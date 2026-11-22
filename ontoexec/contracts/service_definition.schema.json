@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://onto.example/contracts/service_definition.schema.json",
+  "title": "ServiceDefinition v0.1",
+  "description": "E1 服务定义。steps 是线性数组，不允许多步骤嵌套、分支、循环。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["service_id", "version", "kind", "purpose", "input_schema", "output_schema", "dependencies", "steps", "constraints"],
+  "properties": {
+    "service_id": { "type": "string", "pattern": "^svc\\.[a-z0-9_.\\-]+$" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "kind": { "type": "string", "enum": ["BASIC", "SCENARIO"] },
+    "purpose": { "type": "string", "minLength": 4, "maxLength": 200 },
+    "input_schema": { "type": "object" },
+    "output_schema": { "type": "object" },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assets", "capabilities"],
+      "properties": {
+        "assets": { "type": "array", "items": { "type": "string" } },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "enum": ["RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL", "BASIC_METRIC", "BASIC_RULE"]
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^s\\d+$" },
+          "type": { "type": "string", "enum": ["D_CALL", "RULE", "TRANSFORM"] },
+          "capability_type": {
+            "enum": ["RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL", "BASIC_METRIC", "BASIC_RULE"]
+          },
+          "metric_ref": { "type": "string" },
+          "rule_ref": { "type": "string" },
+          "payload": { "type": "object" },
+          "inputs": { "type": "object" },
+          "output_as": { "type": "string" },
+          "on_empty": {
+            "type": "string",
+            "enum": ["CONTINUE", "FAIL"],
+            "default": "CONTINUE",
+            "description": "该步返回 EMPTY 时是否终止整个服务"
+          }
+        }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_steps": { "type": "integer", "maximum": 8 },
+        "timeout_ms": { "type": "integer", "maximum": 30000 },
+        "fail_policy": { "type": "string", "enum": ["FAIL_FAST", "CONTINUE_WITH_PARTIAL"] }
+      }
+    },
+    "output_mapping": {
+      "type": "object",
+      "description": "从步骤结果映射到 output_schema 的字段，值用 $step.attr 引用",
+      "additionalProperties": { "type": "string" }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "given", "expect"],
+        "properties": {
+          "name": { "type": "string" },
+          "given": { "type": "object" },
+          "expect": { "type": "object" }
+        }
+      }
+    }
+  },
+  "not": {
+    "anyOf": [
+      { "required": ["flow"] },
+      { "required": ["branches"] },
+      { "required": ["loop"] }
+    ]
+  }
+}

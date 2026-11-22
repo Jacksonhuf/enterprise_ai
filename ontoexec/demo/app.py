@@ -1,0 +1,335 @@
+"""Demo Agent：一个**外部客户端**，不是 F。
+
+它演示 HFJ 的 F 应该怎么接我们：
+  问题 → 理解 → 组装 Task Envelope / 服务调用 → 拿到结果与证据 → 组织回答
+
+刻意不在 D/E 内部实现：F 是 HFJ 的域，这里只是给它一个可运行的参照。
+两条路径都会走：
+  路径一（直调 D）：库存 / 状态 / 文档
+  路径二（经 E）  ：交付承诺判断
+
+启动：uvicorn demo.app:app --port 8034
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import uuid
+from pathlib import Path
+from typing import Any
+
+import httpx
+from fastapi import Body, FastAPI
+from fastapi.responses import HTMLResponse
+
+DE_BASE = os.getenv("DE_BASE_URL", "http://127.0.0.1:8033")
+LLM_KEY = os.getenv("LLM_API_KEY", "")
+LLM_BASE = os.getenv("LLM_BASE_URL", "https://api.deepseek.com/v1")
+LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-chat")
+
+app = FastAPI(title="Demo Agent (external client)", version="0.1.0")
+client = httpx.Client(base_url=DE_BASE, timeout=20.0)
+
+ORDER_RE = re.compile(r"[A-Za-z]{2}\d{3,}")
+ITEM_RE = re.compile(r"[A-Z]{2,}_[A-Z0-9_]+")
+
+INTENTS: list[tuple[list[str], str]] = [
+    (["按期", "交付", "能不能交", "会不会晚", "晚几天", "来得及", "赶不", "准时"], "delivery"),
+    (["库存", "可用", "还剩", "有多少", "现货"], "stock"),
+    (["状态", "发货", "进展", "到哪"], "status"),
+    (["工艺", "作业指导", "合同", "条款", "认证", "文档", "规定", "包装"], "doc"),
+]
+
+
+def _load_env() -> None:
+    """允许直接读 onto-copilot 的 .env，方便本地调试。"""
+    global LLM_KEY
+    if LLM_KEY:
+        return
+    p = Path(r"D:\XXY\AI大模型\TOB多智能体\代码相关\onto-copilot\.env")
+    if not p.exists():
+        return
+    for line in p.read_text(encoding="utf-8").splitlines():
+        if line.startswith("LLM_API_KEY="):
+            LLM_KEY = line.split("=", 1)[1].strip()
+
+
+def understand(question: str) -> dict[str, Any]:
+    """先规则，后模型。规则能判定的不调模型，保证可复现。"""
+    order = ORDER_RE.search(question)
+    item = ITEM_RE.search(question)
+    intent = next((name for words, name in INTENTS if any(w in question for w in words)), None)
+    engine = "rules" if intent else None
+
+    if intent is None and LLM_KEY:
+        llm_intent = _llm_intent(question)
+        if llm_intent:
+            intent, engine = llm_intent, "llm"
+
+    return {
+        "intent": intent,
+        "order_id": order.group(0) if order else None,
+        "item_id": item.group(0) if item else None,
+        "plant_id": "PLANT1",
+        "engine": engine or "none",
+    }
+
+
+def _llm_intent(question: str) -> str | None:
+    _load_env()
+    if not LLM_KEY:
+        return None
+    try:
+        r = httpx.post(
+            f"{LLM_BASE.rstrip('/')}/chat/completions",
+            headers={"Authorization": f"Bearer {LLM_KEY}"},
+            json={
+                "model": LLM_MODEL,
+                "messages": [
+                    {"role": "system", "content":
+                     "你是意图分类器。只输出 JSON：{\"intent\": \"delivery|stock|status|doc|null\"}。"
+                     "delivery=能否按期交付；stock=库存可用量；status=订单状态；doc=查文档条款。"},
+                    {"role": "user", "content": question},
+                ],
+                "temperature": 0,
+                "response_format": {"type": "json_object"},
+            },
+            timeout=15.0,
+        )
+        r.raise_for_status()
+        data = json.loads(r.json()["choices"][0]["message"]["content"])
+        v = data.get("intent")
+        return v if v in ("delivery", "stock", "status", "doc") else None
+    except Exception:  # noqa: BLE001  模型失败不影响主链
+        return None
+
+
+def _envelope(cap: str, asset: str, payload: dict[str, Any], user: str) -> dict[str, Any]:
+    return {
+        "task_id": f"tsk_{uuid.uuid4().hex[:12]}",
+        "capability_type": cap,
+        "target": {"asset_id": asset},
+        "payload": payload,
+        "execution_options": {"limit": 20, "timeout_ms": 5000},
+        "correlation_context": {"request_id": f"req_{uuid.uuid4().hex[:8]}",
+                                "application_id": "demo-agent"},
+        "principal_context": {"user_id": user, "roles": ["manager"],
+                              "application_id": "demo-agent", "client_type": "AGENT"},
+    }
+
+
+def _post(path: str, body: dict[str, Any]) -> dict[str, Any]:
+    r = client.post(path, json=body)
+    try:
+        return r.json()
+    except Exception:  # noqa: BLE001
+        return {"status": "FAILED", "error": {"code": "INTERNAL_ERROR", "message": r.text[:200]}}
+
+
+def answer_delivery(u: dict[str, Any], user: str) -> dict[str, Any]:
+    body = {"input": {"order_id": u["order_id"], "plant_id": u["plant_id"]},
+            "principal_context": {"user_id": user, "roles": ["manager"]},
+            "correlation_context": {"request_id": f"req_{uuid.uuid4().hex[:8]}"}}
+    r = _post("/e/v1/services/svc.delivery.commit-check/versions/1.0.0/invoke", body)
+    d = r.get("data") or {}
+    if r.get("status") == "FAILED":
+        return {"path": "E", "result": r, "text": _err_text(r)}
+    if r.get("status") == "EMPTY":
+        return {"path": "E", "result": r, "text": f"没有查到订单 {u['order_id']}，请确认单号。"}
+    ok = d.get("can_commit")
+    text = (
+        f"订单 {u['order_id']}：{'可以按期交付' if ok else '无法按期交付'}"
+        f"；最早可承诺 {d.get('earliest')}"
+        + (f"，缺口 {d['gap']} 件" if d.get("gap") else "")
+        + (f"；原因：{'；'.join(d.get('reason_chain') or [])}" if d.get("reason_chain") else "")
+    )
+    return {"path": "E", "result": r, "text": text}
+
+
+def answer_stock(u: dict[str, Any], user: str) -> dict[str, Any]:
+    if not u.get("item_id"):
+        return {"path": "D", "result": None,
+                "text": "请提供物料号（例如 FG_A100），我来查它在 PLANT1 的可用量。"}
+    env = _envelope("BASIC_METRIC", "asset:supplychain.inventory",
+                    {"metric_ref": "metric.inventory.available",
+                     "item": u["item_id"], "plant": u["plant_id"]}, user)
+    r = _post("/d/v1/tasks", env)
+    d = r.get("data") or {}
+    text = (f"{u['item_id']} 在 {u['plant_id']} 的可用量 {d.get('value')} 件"
+            f"（现货 {d.get('detail', {}).get('onHand')}，在途 {d.get('detail', {}).get('inTransit')}，"
+            f"占用 {d.get('detail', {}).get('reserved')}）")
+    return {"path": "D", "result": r, "text": text}
+
+
+def answer_status(u: dict[str, Any], user: str) -> dict[str, Any]:
+    if not u.get("order_id"):
+        return {"path": "D", "result": None, "text": "请提供订单号，我来查它的当前状态。"}
+    env = _envelope("RELATIONAL_SEMANTIC_QUERY", "asset:supplychain.customer_order",
+                    {"entity_type": "CustomerOrder",
+                     "filters": [{"property": "orderId", "operator": "eq", "value": u["order_id"]}]},
+                    user)
+    r = _post("/d/v1/tasks", env)
+    rows = (r.get("data") or {}).get("rows") or []
+    if not rows:
+        return {"path": "D", "result": r, "text": f"没有查到订单 {u['order_id']}。"}
+    o = rows[0]
+    return {"path": "D", "result": r,
+            "text": f"订单 {u['order_id']} 状态 {o.get('status')}，数量 {o.get('quantity')}，"
+                    f"要求交期 {o.get('requestedDate')}。"}
+
+
+def answer_doc(question: str, user: str) -> dict[str, Any]:
+    env = _envelope("DOCUMENT_RETRIEVAL", "asset:supplychain.document",
+                    {"query": question, "top_k": 3}, user)
+    r = _post("/d/v1/tasks", env)
+    rows = (r.get("data") or {}).get("rows") or []
+    if not rows:
+        return {"path": "D", "result": r, "text": "没有检索到相关文档。"}
+    lines = [f"· {x.get('title')}（{x.get('docType')}，相关度 {x.get('score')}）" for x in rows]
+    return {"path": "D", "result": r, "text": "找到这些文档：\n" + "\n".join(lines)}
+
+
+def _err_text(r: dict[str, Any]) -> str:
+    e = r.get("error") or {}
+    return f"执行失败：{e.get('code')} — {e.get('message')}"
+
+
+@app.post("/demo/v1/ask")
+def ask(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    question = (body.get("question") or "").strip()
+    user = body.get("user_id") or "u_manager"
+    if not question:
+        return {"question": question, "text": "请输入问题。", "understood": {}}
+
+    u = understand(question)
+    intent = u["intent"]
+
+    if intent == "delivery" and u["order_id"]:
+        out = answer_delivery(u, user)
+    elif intent == "stock":
+        out = answer_stock(u, user)
+    elif intent == "status" and u["order_id"]:
+        out = answer_status(u, user)
+    elif intent == "doc":
+        out = answer_doc(question, user)
+    else:
+        out = {"path": None, "result": None,
+               "text": "我还不能确定你要问什么。可以试试：\n"
+                       "· 订单 SO1001 能不能按期交付？\n"
+                       "· FG_A100 还有多少可用？\n"
+                       "· SO1003 现在什么状态？\n"
+                       "· 贴片的作业指导怎么写？"}
+
+    result = out.get("result") or {}
+    # 收集全部证据引用：E 路径有多份（每一步一份），D 路径一份
+    refs: list[str] = []
+    if isinstance(result, dict):
+        if result.get("evidence_ref"):
+            refs.append(result["evidence_ref"])
+        refs.extend([x for x in (result.get("evidence_refs") or []) if x])
+    seen: set[str] = set()
+    refs = [x for x in refs if not (x in seen or seen.add(x))]
+
+    evidences: list[dict[str, Any]] = []
+    for ref in refs:
+        try:
+            ev = client.get(f"/d/v1/evidence/{ref}").json()
+            if isinstance(ev, dict) and ev.get("evidence_id"):
+                evidences.append(ev)
+        except Exception:  # noqa: BLE001
+            continue
+
+    return {
+        "question": question,
+        "path": out["path"],
+        "understood": u,
+        "text": out["text"],
+        "result": result,
+        "evidence": evidences[0] if evidences else None,   # 兼容旧字段：第一条
+        "evidences": evidences,                            # 新增：全部证据
+        "evidence_refs": refs,                             # 新增：全部证据 id
+        "execution_ids": result.get("execution_ids") or ([result["execution_id"]] if result.get("execution_id") else []),
+    }
+
+
+@app.get("/healthz")
+def healthz() -> dict[str, Any]:
+    _load_env()
+    ok = True
+    try:
+        client.get("/healthz", timeout=3)
+    except Exception:  # noqa: BLE001
+        ok = False
+    return {"ok": ok, "service": "demo-agent", "de_base": DE_BASE,
+            "llm": bool(LLM_KEY), "role": "external client（不是 F）"}
+
+
+PAGE = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>Demo Agent · 外部客户端</title>
+<style>
+ body{margin:0;background:#0b1220;color:#e8eef7;font:14px/1.7 "PingFang SC","Microsoft YaHei",sans-serif}
+ .wrap{max-width:900px;margin:0 auto;padding:40px 24px}
+ h1{font-size:24px;margin:0 0 6px}
+ .sub{color:#7d90a8;font-size:13px;margin-bottom:24px}
+ .row{display:flex;gap:10px}
+ input{flex:1;background:#111c2c;border:1px solid #1e3049;color:#e8eef7;border-radius:9px;padding:11px 14px;font-size:14px;outline:0}
+ button{background:#1b6b5f;border:1px solid #2a8a78;color:#d8f7ee;border-radius:9px;padding:11px 20px;font-size:14px;cursor:pointer}
+ button:hover{background:#22806f}
+ .chips{margin:14px 0 26px;display:flex;gap:8px;flex-wrap:wrap}
+ .chip{background:#111c2c;border:1px solid #1e3049;color:#9fb8cc;border-radius:20px;padding:6px 13px;font-size:12.5px;cursor:pointer}
+ .chip:hover{border-color:#2a6b5c;color:#8fe6cf}
+ .card{background:#111c2c;border:1px solid #1e3049;border-radius:12px;padding:18px 20px;margin-bottom:14px}
+ .tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;background:#12283a;color:#8fd4e8;margin-right:8px}
+ .k{color:#7d90a8;font-size:12px;margin-bottom:6px}
+ .ans{font-size:15px;white-space:pre-wrap}
+ pre{background:#0c1520;border:1px solid #1e3049;border-radius:8px;padding:12px;overflow-x:auto;font-size:11.5px;color:#9fb8cc;margin:8px 0 0}
+ code{color:#5aa9e6}
+ .muted{color:#5b6d84;font-size:12px}
+</style></head><body><div class="wrap">
+<h1>Demo Agent</h1>
+<div class="sub">一个<b>外部客户端</b>：问题 → 理解 → 调用 D/E → 组织回答。它不是 F，只演示 F 该怎么接。</div>
+<div class="row"><input id="q" placeholder="例如：订单 SO1001 能不能按期交付？"><button id="go">问</button></div>
+<div class="chips">
+ <span class="chip">订单 SO1001 能不能按期交付？</span>
+ <span class="chip">FG_A100 还有多少可用？</span>
+ <span class="chip">SO1003 现在什么状态？</span>
+ <span class="chip">贴片的作业指导怎么写？</span>
+</div>
+<div id="out"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => { $('#q').value = c.textContent; go(); });
+$('#go').onclick = go;
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+async function go(){
+  const q = $('#q').value.trim(); if(!q) return;
+  $('#out').innerHTML = '<div class="card muted">查询中…</div>';
+  const r = await fetch('/demo/v1/ask', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+  const d = await r.json();
+  const ev = d.evidence;
+  $('#out').innerHTML = `
+    <div class="card">
+      <div class="k">回答</div>
+      <div class="ans">${esc(d.text)}</div>
+    </div>
+    <div class="card">
+      <div class="k">走的哪条路径</div>
+      <div><span class="tag">${d.path === 'E' ? '路径二 · 经 E 服务' : d.path === 'D' ? '路径一 · 直调 D' : '未识别'}</span>
+      理解：意图 <code>${esc(d.understood.intent || '—')}</code> · 订单 <code>${esc(d.understood.order_id || '—')}</code> · 引擎 <code>${esc(d.understood.engine)}</code></div>
+    </div>
+    ${ev ? `<div class="card">
+      <div class="k">证据（${ev.steps.length} 步）</div>
+      <pre>${esc(ev.steps.map(s => `· ${s.adapter || s.capability_type} → ${s.rows ?? '-'} 行 · ${s.duration_ms ?? 0} ms`).join('\\n'))}
+版本：mapping=${esc(ev.mapping_version || '-')} · runtime=${esc(ev.runtime_config_version || '-')}
+摘要：${esc(ev.result_digest || '-')}</pre></div>` : ''}
+  `;
+}
+function esc(s){return String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+</script></body></html>"""
+
+
+@app.get("/", response_class=HTMLResponse)
+def home() -> str:
+    return PAGE

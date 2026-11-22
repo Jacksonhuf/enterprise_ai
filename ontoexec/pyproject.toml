@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# 名字待定（本轮给了候选），定下来后改这一行 + 目录名即可
+name = "ontoexec"
+version = "0.1.0"
+description = "本体驱动的受控执行与认知服务层：D 通用受控执行 + E 固定认知服务"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "D/E 团队" }]
+keywords = ["ontology", "governed-execution", "evidence", "supply-chain", "atp"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Framework :: FastAPI",
+  "Operating System :: OS Independent",
+]
+
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.27",
+  "jsonschema>=4.20",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+ontoexec = "app.__main__:main"
+
+[project.urls]
+Documentation = "./README.md"
+Handbook = "http://127.0.0.1:8033/manual"
+
+[tool.setuptools]
+packages = ["app", "join", "join.mock_c2", "join.mock_g1", "join.mock_d", "demo"]
+
+[tool.setuptools.package-data]
+app = ["*.html"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-q"

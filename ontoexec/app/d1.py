@@ -1,0 +1,210 @@
+﻿"""D1 校验与解析。
+
+对外两个口子：
+  validate(env)   → 通过返回 resolved，失败抛 DeError（执行路径用）
+  diagnose(env)   → 永远返回逐项检查清单（控制台/联调用，能看清每一步过没过）
+"""
+from __future__ import annotations
+
+import json
+from typing import Any, Callable
+
+from . import contracts
+from . import resolver
+from .config import DATA_DIR
+from .errors import DeError
+
+CAPABILITY_TYPES = {
+    "RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL",
+    "BASIC_METRIC", "BASIC_RULE",
+}
+MAX_LIMIT = 1000
+MAX_TIMEOUT = 30000
+
+
+def _assets() -> dict[str, Any]:
+    p = DATA_DIR / "assets.json"
+    if not p.exists():
+        return {}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------- 单项检查
+FORBIDDEN_KEYS = ("sql", "cypher", "sparql", "script")
+
+
+def _c_envelope(env: dict, ctx: dict) -> str:
+    payload = env.get("payload")
+    if isinstance(payload, dict):
+        bad = [k for k in FORBIDDEN_KEYS if k in payload]
+        if bad:
+            raise DeError(
+                "INVALID_REQUEST",
+                f"payload 不允许包含 {', '.join(bad)}：只接受结构化查询意图，"
+                f"不接受直接下发 SQL / SPARQL / Cypher / 脚本",
+                detail={"field": "payload", "forbidden": bad,
+                        "allowed": sorted(payload.keys())},
+            )
+    contracts.envelope(env)
+    return "六字段齐全，类型正确"
+
+
+def _c_capability(env: dict, ctx: dict) -> str:
+    cap = env["capability_type"]
+    if cap not in CAPABILITY_TYPES:
+        raise DeError("CAPABILITY_UNAVAILABLE", f"未启用的能力类型：{cap}",
+                      detail={"known": sorted(CAPABILITY_TYPES)})
+    return f"{cap} 已启用"
+
+
+def _c_asset(env: dict, ctx: dict) -> str:
+    assets = _assets()
+    asset_id = env["target"]["asset_id"]
+    asset = assets.get(asset_id)
+    if not asset:
+        raise DeError("ASSET_UNAVAILABLE", f"资产不存在：{asset_id}",
+                      detail={"asset_id": asset_id, "known": sorted(assets)})
+    if asset.get("status") != "EFFECTIVE":
+        raise DeError("ASSET_UNAVAILABLE", f"资产状态为 {asset.get('status')}",
+                      detail={"asset_id": asset_id, "asset_status": asset.get("status")})
+    ctx["asset"] = asset
+    return f"{asset_id}@{asset['version']} 生效中"
+
+
+def _c_version(env: dict, ctx: dict) -> str:
+    asset = ctx["asset"]
+    want = env["target"].get("asset_version")
+    if want and want != asset.get("version"):
+        raise DeError("VERSION_INCOMPATIBLE",
+                      f"请求版本 {want} 与当前有效版本 {asset.get('version')} 不兼容",
+                      detail={"requested": want, "effective": asset.get("version")})
+    return f"版本兼容（{asset.get('version')}）"
+
+
+def _c_auth(env: dict, ctx: dict) -> str:
+    decision = resolver.g1().decide(
+        env.get("principal_context") or {},
+        {"type": "asset", "id": env["target"]["asset_id"]},
+        "EXECUTE",
+        {"task_id": env["task_id"], "capability_type": env["capability_type"]},
+    )
+    ctx["decision"] = decision
+    if decision.get("decision") != "ALLOW":
+        raise DeError("AUTHORIZATION_DENIED", decision.get("reason", "拒绝"),
+                      detail={"policy_id": decision.get("policy_id")})
+    obs = decision.get("obligations") or []
+    return f"ALLOW，携带 {len(obs)} 条 obligations"
+
+
+def _c_limit(env: dict, ctx: dict) -> str:
+    opts = env.get("execution_options") or {}
+    limit = int(opts.get("limit", 100))
+    timeout = int(opts.get("timeout_ms", 5000))
+    if limit > MAX_LIMIT:
+        raise DeError("RESOURCE_LIMIT_EXCEEDED", f"limit 超过上限 {MAX_LIMIT}",
+                      detail={"limit": limit})
+    if timeout > MAX_TIMEOUT:
+        raise DeError("RESOURCE_LIMIT_EXCEEDED", f"timeout_ms 超过上限 {MAX_TIMEOUT}",
+                      detail={"timeout_ms": timeout})
+    return f"limit={limit}, timeout={timeout}ms，均在约束内"
+
+
+CHECKS: list[tuple[str, Callable[[dict, dict], str]]] = [
+    ("① 信封结构", _c_envelope),
+    ("② 能力类型", _c_capability),
+    ("③ 资产有效性", _c_asset),
+    ("④ 版本兼容", _c_version),
+    ("⑤ 授权与数据范围", _c_auth),
+    ("⑥ 执行约束", _c_limit),
+]
+
+
+def diagnose(env: dict) -> dict[str, Any]:
+    """逐项检查，不提前中断——控制台要看到每一格。"""
+    checks: list[dict[str, Any]] = []
+    ctx: dict[str, Any] = {}
+    for name, fn in CHECKS:
+        try:
+            detail = fn(env, ctx)
+            checks.append({"name": name, "ok": True, "detail": detail})
+        except DeError as e:
+            checks.append({"name": name, "ok": False, "detail": e.message,
+                           "error": e.to_dict()})
+            # 后续检查依赖 ctx，缺了就跳过
+            checks.append({"name": "（后续检查）", "ok": False,
+                           "detail": "前置检查未通过，已跳过", "skipped": True})
+            return {"ok": False, "checks": checks, "resolved": None}
+    return {"ok": True, "checks": checks, "resolved": _resolved(env, ctx)}
+
+
+def _resolved(env: dict, ctx: dict) -> dict[str, Any]:
+    opts = env.get("execution_options") or {}
+    asset = ctx["asset"]
+    decision = ctx.get("decision") or {}
+    return {
+        "envelope": env,
+        "asset": asset,
+        "asset_kind": env["target"].get("asset_kind") or asset.get("kind", "B1"),
+        "obligations": decision.get("obligations") or [],
+        "policy_id": decision.get("policy_id"),
+        "limit": int(opts.get("limit", 100)),
+        "timeout_ms": int(opts.get("timeout_ms", 5000)),
+    }
+
+
+def validate(env: dict[str, Any]) -> dict[str, Any]:
+    d = diagnose(env)
+    if d["ok"]:
+        return d["resolved"]
+    # 抛出第一个真正的失败项
+    for c in d["checks"]:
+        if not c["ok"] and not c.get("skipped"):
+            err = c.get("error") or {}
+            raise DeError(err.get("code", "INVALID_REQUEST"), err.get("message", c["detail"]),
+                          stage=err.get("stage", "D1"), detail=err.get("detail") or {})
+    raise DeError("INVALID_REQUEST", "校验未通过", stage="D1")
+
+
+def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
+                      ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """把 G1 的行级约束合并进查询条件——不是只在门口拦一下。
+
+    返回 (payload, skipped)。实体没有该属性时记入 skipped，进证据可查。
+    """
+    if not obligations:
+        return payload, []
+    from . import scenario
+
+    out = dict(payload)
+    ir = dict(out.get("query_ir") or out)
+    entity = ir.get("entity_type") or ir.get("entity")
+    cols = scenario.columns_of(entity) if entity else {}
+    filters = list(ir.get("filters") or [])
+    skipped: list[dict[str, Any]] = []
+
+    for ob in obligations:
+        if ob.get("type") != "ROW_FILTER":
+            continue
+        for prop, allowed in (ob.get("scope") or {}).items():
+            if not isinstance(allowed, list):
+                continue
+            if prop not in cols:
+                skipped.append({"type": "ROW_FILTER", "property": prop,
+                                "reason": f"实体 {entity} 无此属性"})
+                continue
+            existing = next((f for f in filters if f.get("property") == prop), None)
+            if existing:
+                if existing.get("operator") == "in":
+                    existing["value"] = [v for v in existing.get("value", []) if v in allowed]
+                elif existing.get("value") not in allowed:
+                    existing["value"] = allowed[0] if allowed else None
+            else:
+                filters.append({"property": prop, "operator": "in", "value": allowed})
+
+    ir["filters"] = filters
+    if "query_ir" in out:
+        out["query_ir"] = ir
+    else:
+        out = ir
+    return out, skipped
+

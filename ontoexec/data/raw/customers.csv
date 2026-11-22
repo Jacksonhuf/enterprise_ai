@@ -1,0 +1,5 @@
+﻿customer_id,customer_name,priority_level,penalty_threshold_days,penalty_rate,delivery_reliability,complaint_sensitivity
+CUST_VIP_01,华东终端集团,VIP,2,0.08,0.97,High
+CUST_KEY_01,华南渠道客户,Key,3,0.05,0.92,Medium
+CUST_STD_01,北方标准客户,Standard,5,0.03,0.9,Low
+CUST_STD_02,海外OEM客户,Standard,4,0.04,0.88,Medium

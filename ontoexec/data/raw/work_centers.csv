@@ -1,0 +1,6 @@
+﻿wc_id,wc_name,wc_type,plant_id,standard_capacity_per_day,efficiency_factor,overtime_capacity_per_day,bottleneck_flag,utilization_target
+WC_SMT_01,SMT-01贴片线,Machine,PLANT1,16.0,0.9,4.0,1,0.85
+WC_ASM_01,组装线-01,Mixed,PLANT1,18.0,0.95,3.0,0,0.88
+WC_TEST_01,测试线-01,Machine,PLANT1,14.0,0.92,2.0,0,0.85
+WC_PACK_01,包装线-01,Labor,PLANT1,20.0,0.97,2.0,0,0.9
+WC_MANUAL_01,手工替代线,Labor,PLANT1,12.0,0.82,3.0,0,0.8

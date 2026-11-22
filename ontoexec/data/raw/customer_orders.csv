@@ -1,0 +1,5 @@
+﻿order_id,customer_id,item_id,quantity,requested_date,committed_date,order_priority,order_type,status,created_at
+SO1001,CUST_VIP_01,FG_A100,180.0,2026-04-10,2026-04-10,1,Rush,Confirmed,2026-04-01 09:00:00
+SO1002,CUST_KEY_01,FG_A100,200.0,2026-04-12,2026-04-12,2,Standard,Confirmed,2026-04-01 09:10:00
+SO1003,CUST_STD_01,FG_B200,120.0,2026-04-08,2026-04-08,3,Standard,InProgress,2026-03-31 11:00:00
+SO1004,CUST_STD_02,FG_C300,90.0,2026-04-14,2026-04-14,4,Frame,Confirmed,2026-04-01 14:00:00

@@ -1,0 +1,13 @@
+﻿op_id,wo_id,op_sequence,op_name,wc_id,setup_time_hours,process_time_per_unit_hours,queue_time_hours,move_time_hours,completion_percentage,parallel_flag,quality_hold_flag
+OP1001,WO1001,10,SMT贴片,WC_SMT_01,2.0,0.035,1.5,0.5,55.0,0,0
+OP1002,WO1001,20,总装,WC_ASM_01,1.0,0.025,1.0,0.5,30.0,0,0
+OP1003,WO1001,30,测试,WC_TEST_01,0.5,0.02,1.0,0.2,0.0,0,0
+OP1004,WO1001,40,包装,WC_PACK_01,0.3,0.012,0.5,0.2,0.0,0,0
+OP2001,WO1002,10,SMT贴片,WC_SMT_01,2.0,0.035,1.5,0.5,0.0,0,0
+OP2002,WO1002,20,总装,WC_ASM_01,1.0,0.025,1.0,0.5,0.0,0,0
+OP2003,WO1002,30,测试,WC_TEST_01,0.5,0.02,1.0,0.2,0.0,0,0
+OP2004,WO1002,40,包装,WC_PACK_01,0.3,0.012,0.5,0.2,0.0,0,0
+OP3001,WO1003,10,总装,WC_ASM_01,1.0,0.02,0.8,0.2,70.0,0,0
+OP3002,WO1003,20,测试,WC_TEST_01,0.5,0.015,0.6,0.2,40.0,0,0
+OP4001,WO1004,10,预装,WC_MANUAL_01,1.5,0.03,0.8,0.3,0.0,0,0
+OP4002,WO1004,20,测试,WC_TEST_01,0.5,0.02,0.8,0.2,0.0,0,1

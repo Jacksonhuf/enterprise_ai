@@ -1,0 +1,159 @@
+"""平台库：任务、执行、证据、服务、发布。表前缀 de_，不与 A/B/C 混。"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any
+
+from .config import PLATFORM_DB
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS de_task(
+  task_id TEXT PRIMARY KEY, envelope TEXT, status TEXT, execution_id TEXT,
+  created_at TEXT, error TEXT, result TEXT
+);
+CREATE TABLE IF NOT EXISTS de_execution(
+  execution_id TEXT PRIMARY KEY, task_id TEXT, capability_type TEXT,
+  capability_version TEXT, status TEXT, duration_ms INTEGER, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS de_evidence(
+  evidence_id TEXT PRIMARY KEY, execution_id TEXT, payload TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS de_service(
+  service_id TEXT, version TEXT, definition TEXT, status TEXT, created_at TEXT,
+  PRIMARY KEY(service_id, version)
+);
+CREATE TABLE IF NOT EXISTS de_release(
+  service_id TEXT, version TEXT, channel TEXT, auth_policy TEXT, created_at TEXT,
+  PRIMARY KEY(service_id, version, channel)
+);
+"""
+
+
+def connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(PLATFORM_DB)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init() -> None:
+    with connect() as c:
+        c.executescript(SCHEMA)
+        try:  # 兼容旧库
+            c.execute("ALTER TABLE de_task ADD COLUMN result TEXT")
+        except sqlite3.OperationalError:
+            pass
+
+
+# ---------------------------------------------------------------- task
+def get_task(task_id: str) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute("SELECT * FROM de_task WHERE task_id=?", (task_id,)).fetchone()
+    return dict(r) if r else None
+
+
+def save_task(task_id: str, envelope: dict[str, Any], status: str,
+              execution_id: str | None, created_at: str, error: str | None = None,
+              result: dict[str, Any] | None = None) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT OR REPLACE INTO de_task VALUES (?,?,?,?,?,?,?)",
+            (task_id, json.dumps(envelope, ensure_ascii=False), status, execution_id,
+             created_at, error, json.dumps(result, ensure_ascii=False) if result else None),
+        )
+
+
+def save_execution(ex: dict[str, Any]) -> None:
+    with connect() as c:
+        c.execute("INSERT OR REPLACE INTO de_execution VALUES (?,?,?,?,?,?,?)",
+                  (ex["execution_id"], ex["task_id"], ex["capability_type"],
+                   ex["capability_version"], ex["status"], ex["duration_ms"], ex["created_at"]))
+
+
+def save_evidence(evidence_id: str, execution_id: str, payload: dict[str, Any], created_at: str) -> None:
+    with connect() as c:
+        c.execute("INSERT OR REPLACE INTO de_evidence VALUES (?,?,?,?)",
+                  (evidence_id, execution_id, json.dumps(payload, ensure_ascii=False), created_at))
+
+
+def get_evidence(evidence_id: str) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute("SELECT * FROM de_evidence WHERE evidence_id=?", (evidence_id,)).fetchone()
+    if not r:
+        return None
+    return {"evidence_id": r["evidence_id"], "execution_id": r["execution_id"],
+            "created_at": r["created_at"], **json.loads(r["payload"])}
+
+
+# ---------------------------------------------------------------- service
+def save_service(defn: dict[str, Any], created_at: str) -> None:
+    with connect() as c:
+        c.execute("INSERT OR REPLACE INTO de_service VALUES (?,?,?,?,?)",
+                  (defn["service_id"], defn["version"],
+                   json.dumps(defn, ensure_ascii=False), "REGISTERED", created_at))
+
+
+def list_services() -> list[dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute("SELECT * FROM de_service ORDER BY service_id, version").fetchall()
+    out = []
+    for r in rows:
+        d = json.loads(r["definition"])
+        out.append({"service_id": r["service_id"], "version": r["version"],
+                    "kind": d.get("kind"), "purpose": d.get("purpose"),
+                    "status": r["status"], "created_at": r["created_at"]})
+    return out
+
+
+def get_service(service_id: str, version: str | None = None) -> dict[str, Any] | None:
+    with connect() as c:
+        if version:
+            r = c.execute("SELECT * FROM de_service WHERE service_id=? AND version=?",
+                          (service_id, version)).fetchone()
+        else:
+            r = c.execute("SELECT * FROM de_service WHERE service_id=? ORDER BY version DESC LIMIT 1",
+                          (service_id,)).fetchone()
+    return json.loads(r["definition"]) if r else None
+
+
+def set_service_status(service_id: str, version: str, status: str) -> None:
+    with connect() as c:
+        c.execute("UPDATE de_service SET status=? WHERE service_id=? AND version=?",
+                  (status, service_id, version))
+
+
+# ---------------------------------------------------------------- release
+def save_release(service_id: str, version: str, channel: str,
+                 auth_policy: dict[str, Any], created_at: str) -> None:
+    with connect() as c:
+        c.execute("INSERT OR REPLACE INTO de_release VALUES (?,?,?,?,?)",
+                  (service_id, version, channel, json.dumps(auth_policy, ensure_ascii=False), created_at))
+
+
+def list_releases() -> list[dict[str, Any]]:
+    with connect() as c:
+        rows = c.execute("SELECT * FROM de_release ORDER BY service_id, version, channel").fetchall()
+    return [{"service_id": r["service_id"], "version": r["version"], "channel": r["channel"],
+             "auth_policy": json.loads(r["auth_policy"]), "created_at": r["created_at"]} for r in rows]
+
+
+def released_on(service_id: str, version: str, channel: str) -> bool:
+    with connect() as c:
+        r = c.execute("SELECT 1 FROM de_release WHERE service_id=? AND version=? AND channel=?",
+                      (service_id, version, channel)).fetchone()
+    return r is not None
+
+
+def purge_evidence_before(cutoff: str) -> int:
+    with connect() as c:
+        cur = c.execute("DELETE FROM de_evidence WHERE created_at < ?", (cutoff,))
+        return cur.rowcount or 0
+
+
+def purge_test_services() -> int:
+    """清掉测试夹具留下的服务（svc.test.*），保持目录干净。"""
+    with connect() as c:
+        c.execute("DELETE FROM de_release WHERE service_id LIKE 'svc.test.%'")
+        cur = c.execute("DELETE FROM de_service WHERE service_id LIKE 'svc.test.%'")
+        return cur.rowcount or 0
+

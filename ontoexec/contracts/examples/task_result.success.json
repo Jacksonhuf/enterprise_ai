@@ -1,0 +1,31 @@
+{
+  "task_id": "tsk_01HQ8Z3K9V",
+  "execution_id": "exe_01HQ8Z3KA0",
+  "status": "SUCCESS",
+  "data": {
+    "rows": [
+      {
+        "orderId": "SO1001",
+        "customerId": "CUST_VIP_01",
+        "quantity": 180,
+        "requestedDate": "2026-04-10",
+        "committedDate": "2026-04-10",
+        "status": "Confirmed"
+      }
+    ],
+    "row_count": 1,
+    "columns": ["orderId", "customerId", "quantity", "requestedDate", "committedDate", "status"]
+  },
+  "error": null,
+  "meta": {
+    "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+    "capability_version": "1.0.0",
+    "asset_id": "asset:supplychain.customer_order",
+    "asset_version": "1.2.0",
+    "mapping_version": "map_v3",
+    "runtime_config_version": "cfg_v7",
+    "duration_ms": 128,
+    "degraded": false
+  },
+  "evidence_ref": "evd_01HQ8Z3KA1"
+}

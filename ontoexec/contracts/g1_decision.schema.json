@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://onto.example/contracts/g1_decision.schema.json",
+  "title": "G1Decision v0.1",
+  "description": "G1 授权决策。obligations 必须能被下推到实际访问层——否则权限只是门口拦一下。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["decision", "reason"],
+  "properties": {
+    "decision": { "type": "string", "enum": ["ALLOW", "DENY"] },
+    "reason": { "type": "string" },
+    "obligations": {
+      "type": "array",
+      "description": "放行时必须满足的附加约束。D 负责合并进 payload，Adapter 负责二次校验。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "enum": ["ROW_FILTER", "COLUMN_MASK", "ROW_LIMIT", "TIME_WINDOW"]
+          },
+          "scope": {
+            "type": "object",
+            "description": "ROW_FILTER 时为 property→允许值数组；COLUMN_MASK 时为属性名数组"
+          }
+        }
+      }
+    },
+    "policy_id": { "type": "string" },
+    "expires_at": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "decision": { "const": "ALLOW" } } },
+      "then": { "properties": { "obligations": { "type": "array" } } }
+    },
+    {
+      "if": { "properties": { "decision": { "const": "DENY" } } },
+      "then": { "not": { "required": ["obligations"] } }
+    }
+  ]
+}

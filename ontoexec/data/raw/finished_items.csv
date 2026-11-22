@@ -1,0 +1,5 @@
+﻿item_id,item_name,item_category,safety_stock,min_order_quantity,lot_size_rule,abc_classification
+FG_A100,智能网关A100,MTO,20.0,50.0,Multiples,A
+FG_B200,控制器B200,MTS,30.0,40.0,Fixed,B
+FG_C300,边缘终端C300,ATO,10.0,20.0,Multiples,A
+FG_D400,工业采集器D400,MTO,15.0,30.0,Multiples,B

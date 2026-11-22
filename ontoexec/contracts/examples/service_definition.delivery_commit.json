@@ -1,0 +1,84 @@
+{
+  "service_id": "svc.delivery.commit-check",
+  "version": "1.0.0",
+  "kind": "SCENARIO",
+  "purpose": "判断订单能否按期交付，并给出最早可承诺日期与原因链",
+  "input_schema": {
+    "type": "object",
+    "required": ["order_id"],
+    "properties": {
+      "order_id": { "type": "string" },
+      "plant_id": { "type": "string" }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "can_commit": { "type": "boolean" },
+      "earliest": { "type": "string" },
+      "gap": { "type": "integer" },
+      "reason_chain": { "type": "array", "items": { "type": "string" } }
+    }
+  },
+  "dependencies": {
+    "assets": [
+      "asset:supplychain.customer_order",
+      "asset:supplychain.inventory",
+      "asset:supplychain.production_order"
+    ],
+    "capabilities": ["RELATIONAL_SEMANTIC_QUERY", "BASIC_METRIC", "BASIC_RULE"]
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "type": "D_CALL",
+      "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+      "payload": {
+        "entity": "CustomerOrder",
+        "filters": [{ "property": "orderId", "operator": "eq", "value": "$input.order_id" }]
+      },
+      "output_as": "order"
+    },
+    {
+      "id": "s2",
+      "type": "D_CALL",
+      "capability_type": "BASIC_METRIC",
+      "metric_ref": "metric.inventory.available",
+      "payload": { "item": "$order.itemId", "plant": "$order.plantId" },
+      "output_as": "inv"
+    },
+    {
+      "id": "s3",
+      "type": "D_CALL",
+      "capability_type": "BASIC_METRIC",
+      "metric_ref": "metric.order.earliest_completion",
+      "payload": { "order": "$order.orderId" },
+      "output_as": "earliest"
+    },
+    {
+      "id": "s4",
+      "type": "RULE",
+      "rule_ref": "rule.atp.can_commit",
+      "inputs": {
+        "qty": "$order.quantity",
+        "available": "$s2.available",
+        "earliest": "$s3.earliest",
+        "requested_date": "$order.requestedDate"
+      },
+      "output_as": "verdict"
+    }
+  ],
+  "constraints": { "max_steps": 8, "timeout_ms": 8000, "fail_policy": "FAIL_FAST" },
+  "tests": [
+    {
+      "name": "SO1001 按期可承诺",
+      "given": { "order_id": "SO1001" },
+      "expect": { "can_commit": true }
+    },
+    {
+      "name": "SO1003 低于最小批量不可承诺",
+      "given": { "order_id": "SO1003" },
+      "expect": { "can_commit": false }
+    }
+  ]
+}

@@ -1,0 +1,474 @@
+"""HTTP 接口：D 与 E。"""
+from __future__ import annotations
+
+from typing import Any
+
+import os
+from pathlib import Path
+
+from fastapi import Body, FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from . import bootstrap, e, resolver, store
+from .adapters import MetricAdapter, RuleAdapter, MockAuthAdapter
+from .d import handle
+from .errors import DeError
+from . import scenario as scn
+
+app = FastAPI(title="OntoExec", version="0.1.0")
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    bootstrap.ensure()
+
+
+@app.get("/upstream/v1/status")
+def upstream_status() -> dict[str, Any]:
+    """联调视图：上游 A/B/C 给了什么，我们用了什么。"""
+    from . import upstream
+    st = upstream.status()
+    if not st.get("available"):
+        return st
+    st["mapping"] = {
+        "source": scn.source(),
+        "entities": sorted((scn.UP_ENTITY_TABLE if scn.use_upstream()
+                            else scn.CSV_ENTITY_TABLE).keys()),
+        "db": str(upstream.UPSTREAM_DB) if scn.use_upstream() else str(scn.CSV_DB),
+    }
+    return st
+
+
+@app.get("/upstream/v1/ontology")
+def upstream_ontology() -> dict[str, Any]:
+    """B1 本体：类 → 属性（含源字段）。"""
+    from . import upstream
+    return upstream.ontology()
+
+
+@app.get("/upstream/v1/relations")
+def upstream_relations() -> dict[str, Any]:
+    from . import upstream
+    return upstream.relations()
+
+
+@app.get("/upstream/v1/tables/{name}")
+def upstream_table(name: str, limit: int = Query(default=20)) -> dict[str, Any]:
+    from . import upstream
+    return upstream.table_detail(name, limit)
+
+
+DOCS_DIR = Path(os.getenv(
+    "DE_DOCS_DIR",
+    r"D:\XXY\AI大模型\TOB多智能体\方案材料\架构方案20261109\DE模块设计_20261115"))
+DOC_FILES = {
+    "manual": "19_手册_20261121.html",
+    "api-manual": "19_手册_20261121.html",
+}
+
+
+@app.get("/manual", response_class=HTMLResponse)
+@app.get("/api-manual", response_class=HTMLResponse)
+def manual(request: Request) -> str:
+    """把 docs 目录里的手册直接挂在服务上，会上点开就能看。"""
+    name = request.url.path.strip("/").split("/")[-1]
+    p = DOCS_DIR / DOC_FILES.get(name, "")
+    if p.exists():
+        return p.read_text(encoding="utf-8")
+    return ("<h1>手册未生成</h1><p>请先生成 docs 目录下的 "
+            f"<code>{DOC_FILES.get(name, '')}</code></p>")
+
+
+# ---------------------------------------------------------------- 内置 Mock（同进程，单端口）
+# F/G 联调时可以直接打这几个地址，不需要再起独立进程。
+@app.post("/mock/c2/v1/semantic-query")
+def mock_c2(payload: dict[str, Any] = Body(...)) -> Any:
+    """Mock C2：把下游语义查询模拟成 HTTP 服务（同进程）。"""
+    from join.mock_c2.app import semantic_query
+    return semantic_query(payload)
+
+
+@app.post("/mock/g/v1/decide")
+def mock_g1(payload: dict[str, Any] = Body(...)) -> Any:
+    """Mock G1：把上游授权决策模拟成 HTTP 服务（同进程）。"""
+    from join.mock_g1.app import decide
+    return decide(payload)
+
+
+@app.get("/mock/g/v1/users")
+def mock_g1_users() -> Any:
+    from join.mock_g1.app import users
+    return users()
+
+
+@app.post("/mock/d/v1/tasks")
+def mock_d_task(payload: dict[str, Any] = Body(...)) -> Any:
+    """Mock D：给 F/G 一个假执行服务，payload.mock_case 指定返回状态。"""
+    from join.mock_d.app import task
+    return task(payload)
+
+
+@app.get("/mock/d/v1/evidence/{evidence_id}")
+def mock_d_evidence(evidence_id: str) -> Any:
+    from join.mock_d.app import evidence
+    return evidence(evidence_id)
+
+
+@app.get("/mock/d/e/v1/services")
+def mock_d_services() -> Any:
+    from join.mock_d.app import services
+    return services()
+
+
+@app.post("/demo/v1/ask")
+def demo_ask(payload: dict[str, Any] = Body(...)) -> Any:
+    """对话演示：自然语言 → 判断走 E 还是 D → 调我们的服务。"""
+    from demo.app import ask
+    return ask(payload)
+
+
+@app.get("/demo", response_class=HTMLResponse)
+def demo_page() -> Any:
+    from demo.app import home
+    return home()
+
+
+@app.get("/console", response_class=HTMLResponse)
+def console() -> str:
+    """验收台：校验逐项 / 执行步骤 / 证据全文 / 原始数据核对 / 重放比对。"""
+    from .console import page
+    return page()
+
+
+@app.get("/", response_class=HTMLResponse)
+def home() -> str:
+    """入口页：所有可用地址在这里列全，避免直接访问根路径看到 404。"""
+    mode = resolver.mode()
+    return f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>OntoExec</title><style>
+body{{margin:0;background:#0b1220;color:#e8eef7;font:14px/1.75 "PingFang SC","Microsoft YaHei",sans-serif}}
+.w{{max-width:860px;margin:0 auto;padding:56px 28px}}
+h1{{font-size:26px;margin:0 0 6px}} .sub{{color:#7d90a8;font-size:13px;margin-bottom:30px}}
+h2{{font-size:15px;margin:28px 0 10px;color:#8fd4e8}}
+a{{color:#7ee7c7;text-decoration:none}} a:hover{{text-decoration:underline}}
+.row{{display:flex;gap:14px;align-items:baseline;background:#111c2c;border:1px solid #1e3049;
+ border-radius:10px;padding:11px 16px;margin-bottom:8px}}
+.row .m{{font:600 11px/1 monospace;color:#5aa9e6;width:46px}}
+.row .u{{flex:1;font-family:Consolas,monospace;font-size:12.5px;color:#b9c8db}}
+.tag{{font-size:11px;padding:2px 8px;border-radius:20px;background:#16324a;color:#8fd4e8}}
+</style></head><body><div class="w">
+<h1>OntoExec</h1>
+<div class="sub">D 通用受控执行 + E 固定认知服务 · 契约 v0.1 ·
+适配器 c2={mode['c2']} / g1={mode['g1']}</div>
+
+<h2>先看这两个</h2>
+<a class="row" href="/console"><span class="m">GET</span><span class="u">/console</span><span class="tag">验收台（主要入口）</span></a>
+<a class="row" href="/manual"><span class="m">GET</span><span class="u">/manual</span><span class="tag">手册：能力 / 架构 / 联调</span></a>
+<a class="row" href="/demo"><span class="m">GET</span><span class="u">/demo</span><span class="tag">对话演示（模拟 F）</span></a>
+<a class="row" href="/docs"><span class="m">GET</span><span class="u">/docs</span><span class="tag">OpenAPI，可点着调</span></a>
+<a class="row" href="/healthz"><span class="m">GET</span><span class="u">/healthz</span><span class="tag">健康检查 + 适配器模式</span></a>
+
+<h2>D 执行</h2>
+<a class="row" href="/d/v1/capabilities"><span class="m">GET</span><span class="u">/d/v1/capabilities</span><span class="tag">五类能力</span></a>
+<a class="row" href="/d/v1/metrics"><span class="m">GET</span><span class="u">/d/v1/metrics</span><span class="tag">指标目录</span></a>
+<a class="row" href="/d/v1/rules"><span class="m">GET</span><span class="u">/d/v1/rules</span><span class="tag">规则目录</span></a>
+<a class="row" href="/d/v1/assets"><span class="m">GET</span><span class="u">/d/v1/assets</span><span class="tag">资产清单</span></a>
+<a class="row" href="/d/v1/errors"><span class="m">GET</span><span class="u">/d/v1/errors</span><span class="tag">八类错误码</span></a>
+<div class="row"><span class="m">POST</span><span class="u">/d/v1/tasks</span><span class="tag">提交任务（去 /docs 里调）</span></div>
+
+<h2>E 服务</h2>
+<a class="row" href="/e/v1/services"><span class="m">GET</span><span class="u">/e/v1/services</span><span class="tag">服务目录</span></a>
+<a class="row" href="/e/v1/releases"><span class="m">GET</span><span class="u">/e/v1/releases</span><span class="tag">发布矩阵</span></a>
+<a class="row" href="/e/v1/services/svc.delivery.commit-check/versions/1.0.0/graph"><span class="m">GET</span><span class="u">/e/v1/services/{{id}}/versions/{{v}}/graph</span><span class="tag">依赖图</span></a>
+<a class="row" href="/e/v1/impact?asset_id=asset:supplychain.customer_order"><span class="m">GET</span><span class="u">/e/v1/impact?asset_id=…</span><span class="tag">影响分析</span></a>
+
+<h2>其他端口</h2>
+<div class="row"><span class="m">8034</span><span class="u"><a href="http://127.0.0.1:8034/">Demo Agent</a> —— 外部客户端，演示两条路径</span></div>
+<div class="row"><span class="m">8041</span><span class="u"><a href="http://127.0.0.1:8041/">Mock C2</a> —— 给 SHJ 对照</span></div>
+<div class="row"><span class="m">8042</span><span class="u"><a href="http://127.0.0.1:8042/">Mock G1</a> —— 给 HFJ 对照</span></div>
+<div class="row"><span class="m">8043</span><span class="u">Mock D —— 给 HFJ 开发前端（未启动时需手动起）</span></div>
+</div></body></html>"""
+
+
+@app.get("/healthz")
+def healthz() -> dict[str, Any]:
+    services = store.list_services()
+    return {"ok": True, "service": "ontoexec", "contracts": "v0.1",
+            "services": len(services), "entities": sorted(scn.UP_ENTITY_TABLE if scn.use_upstream() else scn.CSV_ENTITY_TABLE),
+            "capabilities": ["RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY",
+                             "DOCUMENT_RETRIEVAL", "BASIC_METRIC", "BASIC_RULE"],
+            "metrics": sorted(MetricAdapter.METRICS),
+            "rules": sorted(RuleAdapter.RULES),
+            "adapters": resolver.mode()}
+
+
+@app.get("/d/v1/capabilities")
+def d_capabilities() -> dict[str, Any]:
+    return {"capabilities": [
+        {"type": t, "version": "1.0.0", "status": "ENABLED",
+         "handler": t.lower()}
+        for t in ("RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY",
+                  "DOCUMENT_RETRIEVAL", "BASIC_METRIC", "BASIC_RULE")
+    ]}
+
+
+@app.get("/d/v1/metrics")
+def d_metrics() -> dict[str, Any]:
+    from .capabilities_ext import EXT_METRICS
+    base = [
+        {"ref": "metric.inventory.available", "formula": "onHand + inTransit − reserved",
+         "source": "B2.2 / CALC-004", "label": "库存可用数量"},
+        {"ref": "metric.wc.daily_capacity", "formula": "standardCapacity × efficiency",
+         "source": "B2.2 / CALC-001", "label": "工作中心日可用产能"},
+        {"ref": "metric.order.earliest_completion", "formula": "max(wo.forecastEnd)",
+         "source": "B2.2 / CALC-003", "label": "生产工单最早完工"},
+    ]
+    ext = [{"ref": ref, "formula": m["formula"], "source": f"B2.2 / {m['calc']}",
+            "label": m["label"], "args": m["args"]} for ref, m in EXT_METRICS.items()]
+    return {"metrics": base + ext, "enabled": sorted(MetricAdapter.METRICS)}
+
+
+@app.get("/d/v1/rules")
+def d_rules() -> dict[str, Any]:
+    from .capabilities_ext import EXT_RULES
+    base = [
+        {"ref": "rule.atp.can_commit", "source": "B2.3 / RULE-003",
+         "inputs": ["qty", "available", "earliest", "requested_date"],
+         "semantics": "true=可承诺", "label": "能否按期承诺"},
+        {"ref": "rule.moq.min_batch", "source": "B2.3 / RULE-009",
+         "inputs": ["qty", "min_batch"], "semantics": "true=满足最小批量",
+         "label": "最小起订量限制"},
+        {"ref": "rule.capacity.overload", "source": "B2.3 / RULE-001",
+         "inputs": ["load", "capacity"], "semantics": "true=超负荷（注意方向与其他规则相反）",
+         "label": "产能超负荷"},
+    ]
+    ext = [{"ref": ref, "source": m["source"], "inputs": m["inputs"],
+            "semantics": m["semantics"], "label": m["label"]} for ref, m in EXT_RULES.items()]
+    return {"rules": base + ext, "enabled": sorted(RuleAdapter.RULES)}
+
+
+@app.get("/d/v1/assets")
+def d_assets() -> dict[str, Any]:
+    import json
+
+    from .config import DATA_DIR
+    p = DATA_DIR / "assets.json"
+    data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    return {"assets": list(data.values())}
+
+
+@app.get("/d/v1/errors")
+def d_errors() -> dict[str, Any]:
+    from .errors import CODES
+    return {"errors": [{"code": c, "message": m, "retryable": r}
+                       for c, (m, r) in CODES.items()]}
+
+
+@app.get("/d/v1/tasks/{task_id}")
+def d_task_status(task_id: str) -> dict[str, Any]:
+    t = store.get_task(task_id)
+    if not t:
+        raise HTTPException(status_code=404, detail={"error": {"code": "INVALID_REQUEST",
+                                                              "message": "任务不存在"}})
+    return {"task_id": t["task_id"], "status": t["status"],
+            "execution_id": t["execution_id"], "created_at": t["created_at"]}
+
+
+@app.post("/d/v1/validate")
+def d_validate(envelope: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """逐项校验，不执行。控制台用它显示"每一步过没过"。"""
+    from . import d1
+    return d1.diagnose(envelope)
+
+
+@app.post("/d/v1/tasks/{task_id}/replay")
+def d_replay(task_id: str) -> dict[str, Any]:
+    """重放：用同一信封再跑一次，比对结果摘要，验证可复现。"""
+    import json as _json
+    import uuid as _uuid
+
+    t = store.get_task(task_id)
+    if not t or not t.get("envelope"):
+        raise HTTPException(status_code=404, detail={"error": {
+            "code": "INVALID_REQUEST", "message": "任务不存在或无可重放的信封"}})
+    env = _json.loads(t["envelope"])
+    env["task_id"] = f"tsk_replay_{_uuid.uuid4().hex[:10]}"
+    result, code = handle(env)
+
+    def _digest(ref: str | None) -> str | None:
+        if not ref:
+            return None
+        ev = store.get_evidence(ref)
+        return (ev or {}).get("result_digest")
+
+    original = _json.loads(t["result"]) if t.get("result") else None
+    old_d = _digest(original.get("evidence_ref") if original else None)
+    new_d = _digest(result.get("evidence_ref"))
+    return {
+        "original_task_id": task_id,
+        "replay_task_id": env["task_id"],
+        "original_execution": original.get("execution_id") if original else None,
+        "replay_execution": result.get("execution_id"),
+        "original_digest": old_d, "replay_digest": new_d,
+        "match": bool(old_d) and old_d == new_d,
+        "original_status": original.get("status") if original else None,
+        "replay_status": result.get("status"),
+        "replay_result": result,
+    }
+
+
+@app.get("/dev/raw")
+def dev_raw(entity: str = Query(...), limit: int = Query(default=20)) -> dict[str, Any]:
+    """开发期数据核对：直接看库里原始行，用来跟接口结果比对。
+
+    默认关闭，DE_DEV=1 时可用。**这不是产品接口**，联调结束后应移除。
+    """
+    import os as _os
+
+    if _os.getenv("DE_DEV", "0") != "1":
+        raise HTTPException(status_code=403, detail={"error": {
+            "code": "AUTHORIZATION_DENIED", "message": "开发核对接口未启用（设置 DE_DEV=1）"}})
+    from . import scenario
+    try:
+        table = scenario.table_of(entity)
+    except Exception:
+        raise HTTPException(status_code=400, detail={"error": {
+            "code": "INVALID_REQUEST", "message": f"未知实体 {entity}"}})
+    with scenario.connect() as c:
+        rows = [dict(r) for r in c.execute(
+            f"SELECT * FROM {table} LIMIT ?", (min(limit, 200),)).fetchall()]
+    return {"entity": entity, "table": table, "row_count": len(rows), "rows": rows,
+            "note": "原始物理列名，未做本体映射"}
+
+
+@app.post("/d/v1/tasks")
+def d_task(envelope: dict[str, Any] = Body(...)) -> Any:
+    result, _ = handle(envelope)
+    if result["status"] == "FAILED":
+        return JSONResponse(status_code=_status(result["error"]["code"]), content=result)
+    return result
+
+
+@app.get("/d/v1/evidence/{evidence_id}")
+def d_evidence(evidence_id: str) -> dict[str, Any]:
+    ev = store.get_evidence(evidence_id)
+    if not ev:
+        raise HTTPException(status_code=404, detail={"error": {"code": "INVALID_REQUEST",
+                                                              "message": "证据不存在"}})
+    return ev
+
+
+@app.post("/e/v1/services")
+def e_define(defn: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    try:
+        return e.define(defn)
+    except DeError as err:
+        raise HTTPException(status_code=400, detail={"error": err.to_dict()})
+
+
+@app.get("/e/v1/services")
+def e_catalog() -> dict[str, Any]:
+    return {"services": e.catalog()}
+
+
+@app.get("/e/v1/services/{service_id}")
+def e_detail(service_id: str, version: str | None = Query(default=None)) -> dict[str, Any]:
+    try:
+        return e.detail(service_id, version)
+    except DeError as err:
+        raise HTTPException(status_code=404, detail={"error": err.to_dict()})
+
+
+@app.post("/e/v1/services/{service_id}/versions/{version}/publish")
+def e_publish(service_id: str, version: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    try:
+        return e.publish(service_id, version, body.get("channel", "default"),
+                         body.get("auth_policy"))
+    except DeError as err:
+        raise HTTPException(status_code=400, detail={"error": err.to_dict()})
+
+
+@app.get("/e/v1/releases")
+def e_releases() -> dict[str, Any]:
+    return {"releases": e.releases()}
+
+
+@app.post("/e/v1/services/{service_id}/versions/{version}/deprecate")
+def e_deprecate(service_id: str, version: str) -> dict[str, Any]:
+    if not store.get_service(service_id, version):
+        raise HTTPException(status_code=404, detail={"error": {
+            "code": "CAPABILITY_UNAVAILABLE", "message": "服务版本不存在"}})
+    store.set_service_status(service_id, version, "DEPRECATED")
+    return {"service_id": service_id, "version": version, "status": "DEPRECATED",
+            "note": "已弃用但仍可调用；退役前需确认无活跃引用"}
+
+
+@app.get("/e/v1/services/{service_id}/versions")
+def e_versions(service_id: str) -> dict[str, Any]:
+    try:
+        return {"service_id": service_id, "versions": e.versions(service_id)}
+    except DeError as err:
+        raise HTTPException(status_code=404, detail={"error": err.to_dict()})
+
+
+@app.get("/e/v1/services/{service_id}/versions/{version}/graph")
+def e_graph(service_id: str, version: str) -> dict[str, Any]:
+    try:
+        return e.graph(service_id, version)
+    except DeError as err:
+        raise HTTPException(status_code=404, detail={"error": err.to_dict()})
+
+
+@app.get("/e/v1/impact")
+def e_impact(asset_id: str = Query(...)) -> dict[str, Any]:
+    return e.impact(asset_id)
+
+
+@app.post("/e/v1/services/{service_id}/versions/{version}/retire")
+def e_retire(service_id: str, version: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    try:
+        return e.retire(service_id, version, bool(body.get("force")))
+    except DeError as err:
+        raise HTTPException(status_code=_status(err.code), detail={"error": err.to_dict()})
+
+
+@app.post("/admin/evidence/purge")
+def admin_purge(days: int | None = Query(default=None)) -> dict[str, Any]:
+    from . import d3
+    return d3.purge(days)
+
+
+@app.post("/e/v1/services/{service_id}/versions/{version}/invoke")
+def e_invoke(service_id: str, version: str, body: dict[str, Any] = Body(...)) -> Any:
+    try:
+        out = e.invoke(service_id, version, body.get("input") or {},
+                       channel=body.get("channel"),
+                       principal=body.get("principal_context") or {},
+                       correlation=body.get("correlation_context"))
+        # PARTIAL 仍返回 200：有可用结果，只是不完整
+        if out.get("status") == "FAILED":
+            code = (out.get("error") or {}).get("code", "EXECUTION_ERROR")
+            return JSONResponse(status_code=_status(code), content=out)
+        return out
+    except DeError as err:
+        raise HTTPException(status_code=_status(err.code), detail={"error": err.to_dict()})
+
+
+@app.post("/g/v1/decide")
+def g_decide(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    return MockAuthAdapter().decide(body.get("principal") or {},
+                                    body.get("resource") or {},
+                                    body.get("action", "EXECUTE"),
+                                    body.get("context") or {})
+
+
+def _status(code: str) -> int:
+    return {"INVALID_REQUEST": 400, "AUTHORIZATION_DENIED": 403, "ASSET_UNAVAILABLE": 404,
+            "VERSION_INCOMPATIBLE": 409, "CAPABILITY_UNAVAILABLE": 422,
+            "RESOURCE_LIMIT_EXCEEDED": 429, "EXECUTION_ERROR": 502,
+            "INTERNAL_ERROR": 500}.get(code, 500)
+
+
+
+
+

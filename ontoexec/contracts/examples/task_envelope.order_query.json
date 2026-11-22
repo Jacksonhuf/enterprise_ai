@@ -1,0 +1,29 @@
+{
+  "task_id": "tsk_01HQ8Z3K9V",
+  "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+  "target": {
+    "asset_id": "asset:supplychain.customer_order",
+    "asset_version": "1.2.0"
+  },
+  "payload": {
+    "entity": "CustomerOrder",
+    "filters": [
+      { "property": "orderId", "operator": "eq", "value": "SO1001" }
+    ],
+    "select": ["orderId", "customerId", "quantity", "requestedDate", "committedDate", "status"]
+  },
+  "execution_options": { "limit": 10, "timeout_ms": 5000, "dry_run": false, "consistent_read": true },
+  "correlation_context": {
+    "request_id": "req_9f2c",
+    "session_id": "ses_a1",
+    "turn_id": "turn_7",
+    "application_id": "app_delivery_copilot"
+  },
+  "principal_context": {
+    "user_id": "u_1001",
+    "roles": ["planner"],
+    "scope": { "plants": ["PLANT1"] },
+    "application_id": "app_delivery_copilot",
+    "client_type": "AGENT"
+  }
+}

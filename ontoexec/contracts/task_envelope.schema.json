@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://onto.example/contracts/task_envelope.schema.json",
+  "title": "TaskEnvelope v0.1",
+  "description": "D 的唯一入口契约。F / 外部 Agent 提交任务时必须符合本结构。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_id", "capability_type", "target", "payload", "correlation_context", "principal_context"],
+  "properties": {
+    "task_id": { "type": "string", "minLength": 8, "maxLength": 64 },
+    "capability_type": {
+      "type": "string",
+      "enum": [
+        "RELATIONAL_SEMANTIC_QUERY",
+        "GRAPH_QUERY",
+        "DOCUMENT_RETRIEVAL",
+        "BASIC_METRIC",
+        "BASIC_RULE"
+      ]
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_id"],
+      "properties": {
+        "asset_id": { "type": "string" },
+        "asset_version": { "type": "string" },
+        "asset_kind": {
+          "type": "string",
+          "enum": ["B1", "B2", "B3", "C1"],
+          "description": "资产类型。缺省由 A4 判定；显式给出时 D1 据此选 Handler"
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "description": "按 capability_type 校验，见 allOf 分支",
+      "additionalProperties": true,
+      "not": {
+        "anyOf": [
+          { "required": ["sql"] },
+          { "required": ["cypher"] },
+          { "required": ["sparql"] },
+          { "required": ["script"] },
+          { "required": ["python"] }
+        ]
+      }
+    },
+    "execution_options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1, "default": 100, "description": "上限由 D1 判定（超限返回 RESOURCE_LIMIT_EXCEEDED）" },
+        "timeout_ms": { "type": "integer", "minimum": 100, "default": 5000 },
+        "dry_run": { "type": "boolean", "default": false },
+        "consistent_read": { "type": "boolean", "default": true },
+        "shadow_of": { "type": "string", "description": "双跑：同任务对比另一个版本" }
+      }
+    },
+    "correlation_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_id"],
+      "properties": {
+        "request_id": { "type": "string" },
+        "session_id": { "type": "string" },
+        "turn_id": { "type": "string" },
+        "application_id": { "type": "string" }
+      }
+    },
+    "principal_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_id"],
+      "properties": {
+        "user_id": { "type": "string" },
+        "roles": { "type": "array", "items": { "type": "string" } },
+        "scope": { "type": "object" },
+        "application_id": { "type": "string" },
+        "client_type": { "type": "string", "enum": ["USER", "AGENT", "SYSTEM"] }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "capability_type": { "const": "RELATIONAL_SEMANTIC_QUERY" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "description": "entity 与 entity_type 等价，二选一",
+            "anyOf": [ { "required": ["entity"] }, { "required": ["entity_type"] } ]
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "capability_type": { "const": "GRAPH_QUERY" } } },
+      "then": { "properties": { "payload": { "required": ["start", "relations", "depth"],
+        "properties": { "start": { "type": "object" }, "relations": { "type": "array" },
+                        "depth": { "type": "integer", "minimum": 1, "maximum": 5 } } } } }
+    },
+    {
+      "if": { "properties": { "capability_type": { "const": "BASIC_METRIC" } } },
+      "then": { "properties": { "payload": { "required": ["metric_ref"],
+        "properties": { "metric_ref": { "type": "string", "pattern": "^metric\\." } } } } }
+    },
+    {
+      "if": { "properties": { "capability_type": { "const": "BASIC_RULE" } } },
+      "then": { "properties": { "payload": { "required": ["rule_ref", "inputs"],
+        "properties": { "rule_ref": { "type": "string", "pattern": "^rule\\." }, "inputs": { "type": "object" } } } } }
+    }
+  ]
+}

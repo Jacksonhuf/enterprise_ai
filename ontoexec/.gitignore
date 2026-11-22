@@ -1,0 +1,40 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ---- 运行时生成：首次启动自动重建，不入库 ----
+data/*.db
+data/*.db-journal
+data/audit.jsonl
+data/assets.json
+data/roles.json
+data/upstream_status.json
+
+# ---- 来源材料与本地样例：入库，保证 clone 后能直接自举 ----
+# data/upstream_src/   下游 A/B/C 交付物（B1 TTL / B2 / B3 / create-database.sql）
+# data/raw/            本地样例 CSV（仅我们开发自测用）
+
+# ---- 环境与密钥 ----
+.env
+.env.local
+*.pem
+*.key
+
+# ---- 编辑器 / 系统 ----
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 日志 ----
+*.log

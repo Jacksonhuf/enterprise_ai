@@ -1,0 +1,127 @@
+[
+  {"id": "SC-001", "title": "按订单号取订单", "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"entity_type": "CustomerOrder", "filters": [{"property": "orderId", "operator": "eq", "value": "SO1001"}]},
+   "expect": {"status": "SUCCESS", "data_path": "rows.0.quantity", "equals": "180.0"}},
+
+  {"id": "SC-002", "title": "查不存在的订单应为 EMPTY", "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"entity_type": "CustomerOrder", "filters": [{"property": "orderId", "operator": "eq", "value": "SO9999"}]},
+   "expect": {"status": "EMPTY"}},
+
+  {"id": "SC-003", "title": "按客户过滤订单", "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"entity_type": "CustomerOrder", "filters": [{"property": "customerId", "operator": "eq", "value": "CUST_VIP_01"}]},
+   "expect": {"status": "SUCCESS", "min_rows": 1, "rows_field": {"path": "customerId", "equals": "CUST_VIP_01"}}},
+
+  {"id": "SC-004", "title": "FG_A100 可用量（CR-01 四维）", "capability_type": "BASIC_METRIC",
+   "asset": "asset:supplychain.inventory",
+   "payload": {"metric_ref": "metric.inventory.available", "item": "FG_A100", "plant": "PLANT1"},
+   "expect": {"status": "SUCCESS", "data_value": 20}},
+
+  {"id": "SC-005", "title": "FG_B200 可用量", "capability_type": "BASIC_METRIC",
+   "asset": "asset:supplychain.inventory",
+   "payload": {"metric_ref": "metric.inventory.available", "item": "FG_B200", "plant": "PLANT1"},
+   "expect": {"status": "SUCCESS", "data_value": 120}},
+
+  {"id": "SC-006", "title": "FG_C300 可用量", "capability_type": "BASIC_METRIC",
+   "asset": "asset:supplychain.inventory",
+   "payload": {"metric_ref": "metric.inventory.available", "item": "FG_C300", "plant": "PLANT1"},
+   "expect": {"status": "SUCCESS", "data_value": 20}},
+
+  {"id": "SC-007", "title": "SMT 线日可用产能（C-01）", "capability_type": "BASIC_METRIC",
+   "asset": "asset:supplychain.work_center",
+   "payload": {"metric_ref": "metric.wc.daily_capacity", "workCenter": "WC_SMT_01"},
+   "expect": {"status": "SUCCESS", "data_value": 14.4}},
+
+  {"id": "SC-008", "title": "总装线日可用产能", "capability_type": "BASIC_METRIC",
+   "asset": "asset:supplychain.work_center",
+   "payload": {"metric_ref": "metric.wc.daily_capacity", "workCenter": "WC_ASM_01"},
+   "expect": {"status": "SUCCESS", "data_value": 17.1}},
+
+  {"id": "SC-009", "title": "SO1001 最早完工（C-03）", "capability_type": "BASIC_METRIC",
+   "asset": "asset:supplychain.production_order",
+   "payload": {"metric_ref": "metric.order.earliest_completion", "order": "SO1001"},
+   "expect": {"status": "SUCCESS", "data_value": "2026-04-10"}},
+
+  {"id": "SC-010", "title": "SO1002 最早完工", "capability_type": "BASIC_METRIC",
+   "asset": "asset:supplychain.production_order",
+   "payload": {"metric_ref": "metric.order.earliest_completion", "order": "SO1002"},
+   "expect": {"status": "SUCCESS", "data_value": "2026-04-12"}},
+
+  {"id": "SC-011", "title": "SO1001 库存不足不可承诺", "capability_type": "BASIC_RULE",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"rule_ref": "rule.atp.can_commit",
+               "inputs": {"qty": 180, "available": 20, "earliest": "2026-04-10", "requested_date": "2026-04-10"}},
+   "expect": {"status": "SUCCESS", "data_value": false, "data_path": "detail.gap", "equals": 160}},
+
+  {"id": "SC-012", "title": "SO1003 库存与时效均满足", "capability_type": "BASIC_RULE",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"rule_ref": "rule.atp.can_commit",
+               "inputs": {"qty": 120, "available": 120, "earliest": "2026-04-08", "requested_date": "2026-04-08"}},
+   "expect": {"status": "SUCCESS", "data_value": true, "data_path": "detail.gap", "equals": 0}},
+
+  {"id": "SC-013", "title": "SO1004 缺口 70", "capability_type": "BASIC_RULE",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"rule_ref": "rule.atp.can_commit",
+               "inputs": {"qty": 90, "available": 20, "earliest": "2026-04-14", "requested_date": "2026-04-14"}},
+   "expect": {"status": "SUCCESS", "data_value": false, "data_path": "detail.gap", "equals": 70}},
+
+  {"id": "SC-014", "title": "满足最小批量（HC-03）", "capability_type": "BASIC_RULE",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"rule_ref": "rule.moq.min_batch", "inputs": {"qty": 120, "min_batch": 100}},
+   "expect": {"status": "SUCCESS", "data_value": true}},
+
+  {"id": "SC-015", "title": "低于最小批量", "capability_type": "BASIC_RULE",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"rule_ref": "rule.moq.min_batch", "inputs": {"qty": 80, "min_batch": 100}},
+   "expect": {"status": "SUCCESS", "data_value": false}},
+
+  {"id": "SC-016", "title": "工作中心超负荷（T-01）", "capability_type": "BASIC_RULE",
+   "asset": "asset:supplychain.work_center",
+   "payload": {"rule_ref": "rule.capacity.overload", "inputs": {"load": 20, "capacity": 14.4}},
+   "expect": {"status": "SUCCESS", "data_value": true}},
+
+  {"id": "SC-017", "title": "工作中心未超负荷", "capability_type": "BASIC_RULE",
+   "asset": "asset:supplychain.work_center",
+   "payload": {"rule_ref": "rule.capacity.overload", "inputs": {"load": 10, "capacity": 14.4}},
+   "expect": {"status": "SUCCESS", "data_value": false}},
+
+  {"id": "SC-018", "title": "订单→工单→工序 两跳", "capability_type": "GRAPH_QUERY",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"start": {"entity": "CustomerOrder", "id": "SO1001"},
+               "relations": ["triggers", "contains"], "depth": 2},
+   "expect": {"status": "SUCCESS", "min_rows": 4, "rows_field": {"path": "woId", "equals": "WO1001"}}},
+
+  {"id": "SC-019", "title": "订单→产能 三跳", "capability_type": "GRAPH_QUERY",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"start": {"entity": "CustomerOrder", "id": "SO1001"},
+               "relations": ["triggers", "contains", "executed_at"], "depth": 3},
+   "expect": {"status": "SUCCESS", "min_rows": 4}},
+
+  {"id": "SC-020", "title": "关系起点不匹配应报错", "capability_type": "GRAPH_QUERY",
+   "asset": "asset:supplychain.production_order",
+   "payload": {"start": {"entity": "ProductionOrder", "id": "WO1001"},
+               "relations": ["triggers"], "depth": 1},
+   "expect": {"status": "FAILED", "error_code": "INVALID_REQUEST"}},
+
+  {"id": "SC-021", "title": "文档检索命中工艺文件", "capability_type": "DOCUMENT_RETRIEVAL",
+   "asset": "asset:supplychain.document",
+   "payload": {"query": "贴片", "top_k": 3},
+   "expect": {"status": "SUCCESS", "min_rows": 1}},
+
+  {"id": "SC-022", "title": "文档检索按物料过滤", "capability_type": "DOCUMENT_RETRIEVAL",
+   "asset": "asset:supplychain.document",
+   "payload": {"query": "测试", "top_k": 5, "filters": [{"property": "itemId", "operator": "eq", "value": "FG_A100"}]},
+   "expect": {"status": "SUCCESS", "min_rows": 1, "rows_field": {"path": "itemId", "equals": "FG_A100"}}},
+
+  {"id": "SC-023", "title": "payload 塞 sql 必须被拒", "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"entity_type": "CustomerOrder", "sql": "select * from customer_order"},
+   "expect": {"status": "FAILED", "error_code": "INVALID_REQUEST"}},
+
+  {"id": "SC-024", "title": "同 task_id 幂等", "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+   "asset": "asset:supplychain.customer_order",
+   "payload": {"entity_type": "CustomerOrder", "filters": [{"property": "orderId", "operator": "eq", "value": "SO1001"}]},
+   "expect": {"status": "SUCCESS", "idempotent": true}}
+]

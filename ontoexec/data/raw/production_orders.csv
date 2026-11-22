@@ -1,0 +1,5 @@
+﻿wo_id,order_id,item_id,planned_quantity,confirmed_quantity,planned_start,planned_end,actual_start,actual_end,forecast_end,priority,status,delay_risk_score
+WO1001,SO1001,FG_A100,180.0,40.0,2026-04-02 08:00:00,2026-04-09 18:00:00,2026-04-02 08:00:00,,2026-04-10 18:00:00,1,InProgress,0.32
+WO1002,SO1002,FG_A100,200.0,0.0,2026-04-03 08:00:00,2026-04-11 18:00:00,,,2026-04-12 18:00:00,2,Planned,0.46
+WO1003,SO1003,FG_B200,120.0,80.0,2026-04-01 08:00:00,2026-04-07 18:00:00,2026-04-01 08:00:00,,2026-04-08 12:00:00,3,InProgress,0.18
+WO1004,SO1004,FG_C300,90.0,0.0,2026-04-04 08:00:00,2026-04-13 18:00:00,,,2026-04-14 18:00:00,4,Planned,0.29
