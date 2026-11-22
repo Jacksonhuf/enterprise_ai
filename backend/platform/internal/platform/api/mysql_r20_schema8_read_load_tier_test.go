@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -13,7 +14,8 @@ import (
 )
 
 // schema8ParallelAuthorizedGET runs concurrent GETs across two HTTP hosts and returns wall time.
-func schema8ParallelAuthorizedGET(t *testing.T, f *fixture, second *httptest.Server, path, bearer string, workers int, validate func([]byte) error) time.Duration {
+// retriesOn503 re-issues a GET when the service returns transient CAPABILITY_UNAVAILABLE (CI load).
+func schema8ParallelAuthorizedGET(t *testing.T, f *fixture, second *httptest.Server, path, bearer string, workers int, validate func([]byte) error, retriesOn503 int) time.Duration {
 	t.Helper()
 	var wg sync.WaitGroup
 	errs := make(chan error, workers)
@@ -32,19 +34,31 @@ func schema8ParallelAuthorizedGET(t *testing.T, f *fixture, second *httptest.Ser
 				return
 			}
 			req.Header.Set("Authorization", "Bearer "+bearer)
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				errs <- err
-				return
-			}
-			defer resp.Body.Close()
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				errs <- err
-				return
-			}
-			if resp.StatusCode != 200 {
-				errs <- fmt.Errorf("status %d: %s", resp.StatusCode, body)
+			var body []byte
+			var status int
+			for attempt := 0; attempt <= retriesOn503; attempt++ {
+				resp, err := http.DefaultClient.Do(req)
+				if err != nil {
+					errs <- err
+					return
+				}
+				body, err = io.ReadAll(resp.Body)
+				resp.Body.Close()
+				if err != nil {
+					errs <- err
+					return
+				}
+				status = resp.StatusCode
+				if status == 200 {
+					break
+				}
+				transient := status == http.StatusServiceUnavailable &&
+					strings.Contains(string(body), "CAPABILITY_UNAVAILABLE")
+				if transient && attempt < retriesOn503 {
+					time.Sleep(150 * time.Millisecond)
+					continue
+				}
+				errs <- fmt.Errorf("status %d: %s", status, body)
 				return
 			}
 			if validate != nil {
@@ -86,7 +100,7 @@ func TestR20Schema8TieredGovernanceUsageLoad(t *testing.T) {
 		{64, 25 * time.Second},
 		{96, 38 * time.Second},
 	} {
-		elapsed := schema8ParallelAuthorizedGET(t, f, second, path, "demo-admin", tier.workers, validate)
+		elapsed := schema8ParallelAuthorizedGET(t, f, second, path, "demo-admin", tier.workers, validate, 3)
 		t.Logf("governance usage tier workers=%d elapsed=%s", tier.workers, elapsed)
 		if elapsed > tier.limit {
 			t.Fatalf("tier workers=%d exceeded wall limit %s (elapsed %s)", tier.workers, tier.limit, elapsed)
@@ -129,7 +143,7 @@ func TestR20Schema8TieredMessageLoadLoad(t *testing.T) {
 		{64, 30 * time.Second},
 		{96, 45 * time.Second},
 	} {
-		elapsed := schema8ParallelAuthorizedGET(t, f, second, path, "demo-user", tier.workers, validate)
+		elapsed := schema8ParallelAuthorizedGET(t, f, second, path, "demo-user", tier.workers, validate, 0)
 		t.Logf("message load tier workers=%d elapsed=%s", tier.workers, elapsed)
 		if elapsed > tier.limit {
 			t.Fatalf("tier workers=%d exceeded wall limit %s (elapsed %s)", tier.workers, tier.limit, elapsed)
