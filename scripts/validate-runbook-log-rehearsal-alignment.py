@@ -42,8 +42,9 @@ def main() -> None:
         "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V178",
         "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V179",
         "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V180",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V181",
     ):
-        raise SystemExit("alignment_status must be V151–V180")
+        raise SystemExit("alignment_status must be V151–V181")
     table_path = FX / align["rehearsal_table_fixture"]
     log_path = FX / align["production_log_shape_fixture"]
     subprocess.run(
@@ -174,6 +175,9 @@ def main() -> None:
     if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V180":
         if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.80.json":
             raise SystemExit("v1.80 alignment must use v1.80 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V181":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.81.json":
+            raise SystemExit("v1.81 alignment must use v1.81 rehearsal table")
     for mapping in align.get("row_field_map", []):
         if mapping.get("require_log_nonempty"):
             for field in mapping.get("log_fields", []):

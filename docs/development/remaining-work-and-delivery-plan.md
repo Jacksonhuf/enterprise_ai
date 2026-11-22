@@ -730,4 +730,8 @@ R22 **真人 UAT dry-run** 与 **v1.78 UAT↔SLO 交叉引用同窗复检** 台�
 
 R20 **SLO 团队采纳 shape** 台账与 **同窗 dry-run 门禁**（mock）。见 test-report-v1.80.md。
 
-**建议下一轮（v1.81+）**：R21 SLO 签收 pending 与团队采纳 shape **同窗复检**，或 UAT/SLO 交叉引用与正式 SLO 台账三向登记（仍为彩排）。
+### 第181轮增量（v1.81）
+
+R21 **SLO 签收 pending** 与 **v1.80 团队采纳 shape 同窗复检** 及联合门禁（mock）。见 test-report-v1.81.md。
+
+**建议下一轮（v1.82+）**：UAT/SLO 交叉引用、正式 SLO 台账与 pending 签收 **三向登记**（仍为彩排）。
