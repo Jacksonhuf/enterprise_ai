@@ -86,6 +86,10 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
 
 def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, Any]:
     """记录这次执行引用了上游 A/B/C 的什么——联调时用来对账。"""
+    from .fg_context import authorization
+    if authorization.get() is not None:
+        return {"source": "EXPLICIT_REQUEST_INPUT", "c1_tables": [],
+                "note": "No A/B/C integration in F/G-D/E-only mode"}
     from . import scenario as scn
     from . import upstream
 

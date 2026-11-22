@@ -25,6 +25,9 @@ def c2() -> Any:
 
 
 def g1() -> Any:
+    from .fg_context import authorization
+    if authorization.get() is not None:
+        return authorization.get()
     mode = os.getenv("DE_G1_MODE", "mock").lower()
     if mode == "http":
         url = os.getenv("DE_G1_URL", "http://127.0.0.1:8042")

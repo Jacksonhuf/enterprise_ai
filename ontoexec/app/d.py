@@ -19,6 +19,11 @@ def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
     task_id = (env or {}).get("task_id") or ""
     started = time.perf_counter()
 
+    # F/G integration must authorize before replay, including after revocation.
+    from .fg_context import authorization
+    if authorization.get() is not None:
+        d1.validate(env)
+
     # 幂等：同 task_id 直接回放
     if task_id:
         prev = store.get_task(task_id)
