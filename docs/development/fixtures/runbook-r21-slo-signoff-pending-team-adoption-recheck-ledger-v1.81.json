@@ -1,0 +1,35 @@
+{
+  "ledger_status": "R21_SLO_SIGNOFF_PENDING_TEAM_ADOPTION_RECHECK_V181",
+  "not_production": true,
+  "slo_signoff_pending_fixture": "r21-slo-signoff-record-pending.json",
+  "slo_team_adoption_ledger_fixture": "runbook-r20-slo-team-adoption-shape-ledger-v1.80.json",
+  "slo_team_adoption_gate_fixture": "runbook-r20-slo-team-adoption-rehearsal-gate-v1.80.json",
+  "recheck_items": [
+    {
+      "recheck_id": "pending-signoff-adoption-window",
+      "slo_signoff_pending_fixture": "r21-slo-signoff-record-pending.json",
+      "adoption_ledger_fixture": "runbook-r20-slo-team-adoption-shape-ledger-v1.80.json",
+      "recheck_executed": false
+    },
+    {
+      "recheck_id": "team-adoption-not-adopted",
+      "team_slo_adopted_allowed": false,
+      "team_review_recorded_allowed": false,
+      "recheck_executed": false
+    },
+    {
+      "recheck_id": "adoption-gate-same-window",
+      "adoption_gate_fixture": "runbook-r20-slo-team-adoption-rehearsal-gate-v1.80.json",
+      "recheck_documented": true
+    }
+  ],
+  "expected_recheck_count": 3,
+  "joint_recheck_passed": false,
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "pilot_docs": [
+    "mysql-schema8-r21-slo-pilot-signoff.md",
+    "remaining-work-and-delivery-plan.md"
+  ],
+  "notes": "R21 SLO pending 签收与 v1.80 团队采纳 shape 同窗复检；无团队签"
+}

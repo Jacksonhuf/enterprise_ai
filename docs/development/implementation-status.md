@@ -804,6 +804,10 @@ R22 UAT/SLO dry-run recheck ledger；dry-run gate；彩排链 **V179**（67 步�
 
 R20 SLO team adoption ledger；adoption rehearsal gate；彩排链 **V180**（69 步）。见 test-report-v1.80.md、progress-completion-v1.80.md。
 
+## 第181轮（v1.81）：R21 SLO pending 与采纳同窗复检
+
+R21 SLO pending / team adoption recheck ledger；rehearsal gate；彩排链 **V181**（71 步）。见 test-report-v1.81.md、progress-completion-v1.81.md。
+
 ## 第119轮（v1.19）：tier 联动 OpenMetrics
 
 35 抽页。见 test-report-v1.19.md。

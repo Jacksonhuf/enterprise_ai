@@ -46,8 +46,9 @@ def main() -> None:
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V178",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V179",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V180",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V181",
     ):
-        raise SystemExit("rehearsal_status must be V150–V180")
+        raise SystemExit("rehearsal_status must be V150–V181")
     if not doc.get("not_production"):
         raise SystemExit("not_production must be true")
     links = doc.get("links", {})
@@ -373,6 +374,18 @@ def main() -> None:
         ):
             if "v1.80" not in links.get(key, ""):
                 raise SystemExit(f"V180 requires {key} v1.80")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V181":
+        for need in ("C71", "C72"):
+            if need not in refs:
+                raise SystemExit(f"V181 checklist_rows must include {need}")
+        if "v1.81" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V181 requires log_alignment_fixture v1.81")
+        for key in (
+            "r21_slo_signoff_pending_adoption_recheck_ledger_fixture",
+            "r21_slo_signoff_pending_adoption_gate_fixture",
+        ):
+            if "v1.81" not in links.get(key, ""):
+                raise SystemExit(f"V181 requires {key} v1.81")
     for row in doc.get("checklist_rows", []):
         val = str(row.get("rehearsal_value", ""))
         if "PLACEHOLDER" in val.upper():

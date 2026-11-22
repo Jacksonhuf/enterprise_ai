@@ -1,0 +1,9 @@
+{
+  "gate_status": "R21_SLO_SIGNOFF_PENDING_TEAM_ADOPTION_REHEARSAL_GATE_V181",
+  "not_production": true,
+  "slo_signoff_pending_adoption_recheck_fixture": "runbook-r21-slo-signoff-pending-team-adoption-recheck-ledger-v1.81.json",
+  "slo_team_adoption_gate_fixture": "runbook-r20-slo-team-adoption-rehearsal-gate-v1.80.json",
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "notes": "SLO pending 复检与 v1.80 团队采纳门禁同窗"
+}
