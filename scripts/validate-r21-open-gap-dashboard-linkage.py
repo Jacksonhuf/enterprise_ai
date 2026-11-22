@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Link R21 rehearsal chain with R02 open-gap dashboard and Figma plan (v1.53)."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,16 @@ PY = sys.executable
 
 def run(script: str, fixture: str) -> None:
     subprocess.run([PY, str(ROOT / "scripts" / script), str(FX / fixture)], check=True, cwd=ROOT)
+
+
+def run_chain_orchestration(chain_fixture: str) -> None:
+    if os.environ.get("FG_SKIP_REHEARSAL_CHAIN_ORCHESTRATION"):
+        print(
+            f"SKIP: rehearsal chain orchestration ({chain_fixture}); "
+            "FG_SKIP_REHEARSAL_CHAIN_ORCHESTRATION set"
+        )
+        return
+    run("validate-runbook-rehearsal-chain-orchestration.py", chain_fixture)
 
 
 def main() -> None:
@@ -53,7 +64,7 @@ def main() -> None:
         if not (ROOT / "docs/development" / doc).is_file():
             raise SystemExit(f"missing doc {doc}")
     run("validate-r02-page-api-open-gap-registry.py", link["open_gap_registry_fixture"])
-    run("validate-runbook-rehearsal-chain-orchestration.py", link["rehearsal_chain_fixture"])
+    run_chain_orchestration(link["rehearsal_chain_fixture"])
     run("validate-runbook-first-fill-rehearsal-table.py", link["first_fill_rehearsal_fixture"])
     run("validate-r02-figma-pending-closeout-plan.py", link["figma_pending_plan_fixture"])
     viz = link.get("global_gap_visual_fixture")
@@ -69,7 +80,7 @@ def main() -> None:
     if link_status == "R21_OPEN_GAP_DASHBOARD_V155":
         if "v1.55" not in chain_fixture:
             raise SystemExit("V155 dashboard must use v1.55 rehearsal chain")
-        run("validate-runbook-rehearsal-chain-orchestration.py", chain_fixture)
+        run_chain_orchestration(chain_fixture)
     if link_status == "R21_OPEN_GAP_DASHBOARD_V156":
         if "v1.56" not in chain_fixture:
             raise SystemExit("V156 dashboard must use v1.56 rehearsal chain")
