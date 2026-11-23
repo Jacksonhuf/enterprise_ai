@@ -6,7 +6,7 @@
 
 MySQL关系模型与只读应用迁移预检见[关系模型设计](docs/architecture/fg-mysql-relational-design.md)。本轮尚未切换schema3。
 
-后续任务与验收入口：[F/G剩余任务与开发测试计划](docs/development/remaining-work-and-delivery-plan.md)。按任务ID记录每轮实现、测试证据与外部依赖。
+后续任务与验收入口：[F/G剩余任务与开发测试计划](docs/development/remaining-work-and-delivery-plan.md)；**D/E 真实联调队列**见 [fg-de-integration-roadmap](docs/development/fg-de-integration-roadmap.md)。按任务ID记录每轮实现、测试证据与外部依赖。
 
 ## 本次可运行范围
 
@@ -16,24 +16,34 @@ MySQL关系模型与只读应用迁移预检见[关系模型设计](docs/archite
 - Cognara 蓝色视觉主题、可折叠侧栏、左下账户、按角色显示入口。
 - 资产与服务授权目录；配置页的只读连接状态及个人非敏感偏好保存。
 
-**这是本地契约验证版本，尚不是完整产品。** A–E 使用独立 HTTP Mock；开发主程序默认采用确定性场景调度；配置模型后，已接入 WeKnora ReAct Agent 引擎与原协议客户端。原生产 Session 服务、SSO与数据库服务尚未完成整合。上游主服务、前端组件与源码通过导入脚本保留在功能目录中，供后续逐步移植。不能把导入源码等同于所有功能已经上线。
+**这是本地契约验证版本，尚不是完整产品。** 认知业务默认应接 **D/E**（`ontoexec/app.fg_api`）；未配置时 `cognara-dev` 仍会起本机 `mockae` 夹具作对照。配置模型后，已接入 WeKnora ReAct Agent 引擎与原协议客户端。原生产 Session 服务、SSO与数据库服务尚未完成整合。不能把导入源码等同于所有功能已经上线。
 
 ## 启动
 
-要求 Go 1.26.0+、Node.js 24、npm、Python 3（仅用于开发导入脚本）、git。首次需联网获取固定提交，先运行`make bootstrap`；源码展开到功能目录，已有产品文件不会被覆盖。两个终端运行：
+要求 Go 1.26.0+、Node.js 24、npm、Python 3（仅用于开发导入脚本）、git。首次需联网获取固定提交，先运行`make bootstrap`；源码展开到功能目录，已有产品文件不会被覆盖。**推荐（真实 D/E）** — 三个终端，先导出同一服务令牌：
+
+```bash
+export COGNARA_SERVICE_TOKEN=$(openssl rand -hex 16)
+export DE_FG_URL=http://127.0.0.1:8080
+make dev-de        # :8033  fg_api
+make dev-api-de    # :8080  F/G，--cognitive-url → D/E
+make dev-ui        # :5173
+```
+
+**仅 F/G + Mock 对照**（无 Python）：
 
 ```bash
 make dev-api
 make dev-ui
 ```
 
-访问 `http://127.0.0.1:5173`。API 8080，A–E Mock 8081，均只监听本机。API 启动必须显式提供 `--demo`；不要用于生产或向公网暴露。
+访问 `http://127.0.0.1:5173`。API 与 D/E 均只监听本机。API 启动必须显式提供 `--demo`；不要用于生产或向公网暴露。一键烟测：`make fg-de-smoke`。
 
 登录页选择普通用户、应用开发者、管理员或隔离验证账户。选择普通用户 → 渠道补货助手 → 进入应用 → 提问“SO1002需求增加到350后，有多少物料缺口？” → 查看依据与来源。
 
 验证时点为 **2026-04-02**，目标350、成品可用20、待产330、芯片需求336.6、当前可用60、原始缺口276.6。未纳入替代料和后续到货，不构成交期承诺。来源可用量可能含在途，不代表当天实物库存。
 
-A–E具备契约端点后，可用`--cognitive-url`指定目标并通过`COGNARA_SERVICE_TOKEN`提供服务凭据；此时不启动本地Mock。目标必须能回调Go内部身份/授权端点。这个开关只替换业务适配，浏览器身份仍为本地验证账户，不能据此用于生产。
+`--cognitive-url` 指向 D/E `fg_api` 基址（如 `http://127.0.0.1:8033`），并与 `COGNARA_SERVICE_TOKEN`、`DE_FG_URL` 配对；此时不启动本地 Mock。D/E 必须能回调 Go 内部身份/授权端点。这个开关只替换业务适配，浏览器身份仍为本地验证账户，不能据此用于生产。详见 [FG_INTEGRATION.md](ontoexec/FG_INTEGRATION.md)。
 
 开发数据保存在 `backend/platform/.devdata/state.json`；仅适用于单进程开发。不要放入真实客户数据或凭据。
 

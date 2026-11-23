@@ -1,5 +1,7 @@
 GO ?= go
-.PHONY: bootstrap dev-api dev-ui check
+DE_PORT ?= 8033
+FG_PORT ?= 8080
+.PHONY: bootstrap dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de
 
 bootstrap:
 	python3 scripts/import-source.py
@@ -7,10 +9,30 @@ bootstrap:
 dev-api: bootstrap
 	cd backend/platform && $(GO) run ./cmd/cognara-dev --demo
 
+# 终端 B：F/G API，认知后端指向本机 D/E（fg_api）。需与 dev-de 共用 COGNARA_SERVICE_TOKEN。
+dev-api-de: bootstrap
+	@test -n "$$COGNARA_SERVICE_TOKEN" || (echo 'Set COGNARA_SERVICE_TOKEN (same value as dev-de)' >&2; exit 1)
+	cd backend/platform && DE_FG_URL=http://127.0.0.1:$(FG_PORT) $(GO) run ./cmd/cognara-dev --demo --port=$(FG_PORT) --cognitive-url=http://127.0.0.1:$(DE_PORT)
+
+# 终端 A：D/E fg_api（无 mock 路由）。
+dev-de:
+	@test -n "$$COGNARA_SERVICE_TOKEN" || (echo 'Set COGNARA_SERVICE_TOKEN' >&2; exit 1)
+	@test -n "$$DE_FG_URL" || (echo 'Set DE_FG_URL=http://127.0.0.1:$(FG_PORT) when F/G is on dev-api-de' >&2; exit 1)
+	cd ontoexec && python3 -m pip install -q -r requirements.txt && python3 -m uvicorn app.fg_api:app --host 127.0.0.1 --port $(DE_PORT)
+
+fg-de-smoke: bootstrap build-dev
+	python3 -m pip install -q -r ontoexec/requirements.txt httpx
+	@test -n "$$COGNARA_SERVICE_TOKEN" || (echo 'Set COGNARA_SERVICE_TOKEN' >&2; exit 1)
+	python3 ontoexec/scripts/fg_de_smoke.py
+
+check-de:
+	python3 -m pip install -q -r ontoexec/requirements.txt pytest
+	python3 -m pytest -q ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py
+
 dev-ui: bootstrap
 	cd frontend && npm ci && npm run dev
 
-check: bootstrap
+check: bootstrap check-de
 	cd backend/platform && GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications
 	cd frontend && npm run test:cognara && npx vue-tsc --noEmit -p tsconfig.cognara.json && npm run build
 
