@@ -22,9 +22,30 @@ F/G 当前宿主仍须 `--demo`，代表本地验证身份，不代表 D/E 使�
 资产元数据 assets.json、E 服务定义与发布、F/G 同名资源授权需要显式准备；入口不自动授予权限或创建合成业务数据。
 服务 ID/版本原样使用，不把 replenishment-gap 冒充为 OntoExec 的其他服务。
 
-尚未完成：前端完整目录/引用发布检查协议、执行上下文收据、证据读取、服务调用原子幂等、G2 审计回传、真实 F/G 进程端到端验证。
-本入口不是全量替代 A—E 网关，不支持的路径返回 404，不回退 Mock。
-E 调用当前不承诺跨重启幂等；不得自动重试不确定的服务调用。
-平台本地审计仍保留，不等同于已接通 G2。
+### 已实现 internal 路由（相对 F/G `cognitive.Client`）
 
-验证：`python tests/test_fg_boundary.py`。这是边界单元测试，不能当作真实 F/G 联调通过证据。
+| 路由 | 说明 |
+|------|------|
+| `POST /internal/v1/assets/discover` | F/G 资产选择器 |
+| `POST /internal/v1/assets/context` | 发布前引用解析 / 运行时资产上下文 |
+| `POST /internal/v1/references/validate` | 草稿引用版本与 `reference.validate` 授权 |
+| `POST /internal/v1/services/discover` | E 服务目录（授权过滤） |
+| `POST /internal/v1/executions` | 直接 D 执行 |
+| `POST /internal/v1/service-executions` | E 服务调用 |
+| `GET /internal/v1/executions/{id}/evidence` | 证据读取（`evidence_read` 用途） |
+
+### 能力面开关
+
+| 变量 | 默认 | 行为 |
+|------|------|------|
+| `DE_FG_DOWNSTREAM` | `rules` | 仅允许三条纯输入 `BASIC_RULE`；不引导 A/B/C |
+| `DE_FG_DOWNSTREAM` | `integrated` | 执行 `bootstrap.ensure()`，放开 D 五类能力；`DE_C2_MODE=http` / `DE_G1_MODE=http` 接真实下游 |
+| `DE_C2_MODE` / `DE_C2_URL` | mock | integrated 模式下 C2 HTTP 适配器 |
+| `DE_FG_URL` | 必填 | D/E → F/G 回调基址 |
+
+尚未完成：G2 审计回传、跨重启原子幂等、execution cancel / lookup、content-projection。
+本入口不是全量替代 A—E 网关；未实现路由仍 404，不回退 Mock。
+
+验证：
+- `python -m pytest ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py`
+- 双进程烟测：`python3 ontoexec/scripts/fg_de_smoke.py`（需本机可 `go build` cognara-dev）

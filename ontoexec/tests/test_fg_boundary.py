@@ -21,6 +21,16 @@ class BoundaryTests(unittest.TestCase):
         self.assertFalse(any(p.startswith(("/mock", "/demo", "/dev")) for p in paths))
         self.assertNotIn("/g/v1/decide", paths)
 
+    def test_fg_internal_routes_registered(self):
+        paths = {r.path for r in app.routes}
+        for required in (
+            "/internal/v1/assets/discover",
+            "/internal/v1/assets/context",
+            "/internal/v1/references/validate",
+            "/internal/v1/executions/{execution_id}/evidence",
+        ):
+            self.assertIn(required, paths)
+
     def test_pure_rule_inputs(self):
         rule_only("BASIC_RULE", {"rule_ref": "rule.moq.min_batch",
                                  "inputs": {"qty": 5, "min_batch": 10}})

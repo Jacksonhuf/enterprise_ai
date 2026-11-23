@@ -85,6 +85,30 @@ def get_evidence(evidence_id: str) -> dict[str, Any] | None:
             "created_at": r["created_at"], **json.loads(r["payload"])}
 
 
+def get_evidence_by_execution(execution_id: str) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute(
+            "SELECT * FROM de_evidence WHERE execution_id=? ORDER BY created_at DESC LIMIT 1",
+            (execution_id,),
+        ).fetchone()
+    if not r:
+        return None
+    return {"evidence_id": r["evidence_id"], "execution_id": r["execution_id"],
+            "created_at": r["created_at"], **json.loads(r["payload"])}
+
+
+def get_execution(execution_id: str) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute("SELECT * FROM de_execution WHERE execution_id=?", (execution_id,)).fetchone()
+    return dict(r) if r else None
+
+
+def get_task_by_execution(execution_id: str) -> dict[str, Any] | None:
+    with connect() as c:
+        r = c.execute("SELECT * FROM de_task WHERE execution_id=?", (execution_id,)).fetchone()
+    return dict(r) if r else None
+
+
 # ---------------------------------------------------------------- service
 def save_service(defn: dict[str, Any], created_at: str) -> None:
     with connect() as c:

@@ -30,8 +30,8 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     payload = env.get("payload") or {}
     from .fg_context import authorization
     if authorization.get() is not None:
-        from .fg_api import rule_only
-        rule_only(cap, payload)
+        from .fg_support import guard_capability
+        guard_capability(cap, payload)
     ctx = {"limit": resolved["limit"], "obligations": resolved.get("obligations")}
     payload, skipped = apply_obligations(payload, resolved.get("obligations") or [])
 

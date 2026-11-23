@@ -1,13 +1,12 @@
 """F/G-only entry point. No mock routes, demo data bootstrap or C2 fallback.
 
-Run uvicorn app.fg_api:app from ontoexec. Only input-only rules are enabled
-until downstream data and scope enforcement are integrated.
+Run uvicorn app.fg_api:app from ontoexec. Default DE_FG_DOWNSTREAM=rules keeps pure-input rules only.
+Set DE_FG_DOWNSTREAM=integrated to enable full D capabilities (A/B/C bootstrap, HTTP adapters).
 """
 from contextlib import asynccontextmanager
 import hashlib
 import hmac
 import json
-import math
 import os
 import uuid
 
@@ -19,12 +18,23 @@ from . import d, e, store
 from .config import DATA_DIR
 from .errors import DeError
 from .fg_context import authorization
+from .fg_support import (
+    FG_ASSET_CATALOG,
+    asset_context_items,
+    downstream_integrated,
+    ensure_data_plane,
+    evidence_response,
+    guard_capability,
+    invocation_purpose,
+    issue_context_receipt,
+    paginate,
+    rule_only,
+    service_steps_allowed,
+    validate_references,
+)
 
-RULE_INPUTS = {
-    "rule.moq.min_batch": {"qty", "min_batch"},
-    "rule.capacity.overload": {"load", "capacity"},
-    "rule.atp.can_commit": {"qty", "available", "earliest", "requested_date"},
-}
+# Re-export for tests
+__all__ = ["app", "rule_only", "FGAuthorization"]
 
 
 @asynccontextmanager
@@ -32,7 +42,8 @@ async def lifespan(app):
     if not os.getenv("COGNARA_SERVICE_TOKEN") or not os.getenv("DE_FG_URL"):
         raise RuntimeError("COGNARA_SERVICE_TOKEN and DE_FG_URL are required")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    store.init()  # Deliberately do not bootstrap A/B/C snapshots or mock roles.
+    store.init()
+    ensure_data_plane()
     yield
 
 
@@ -41,29 +52,46 @@ app = FastAPI(title="OntoExec F/G integration", lifespan=lifespan)
 
 @app.exception_handler(DeError)
 async def error_handler(request, exc):
-    codes = {"AUTHORIZATION_DENIED": 403, "INVALID_REQUEST": 400,
-             "VERSION_INCOMPATIBLE": 409, "ASSET_UNAVAILABLE": 404,
-             "CAPABILITY_UNAVAILABLE": 503}
-    return JSONResponse(status_code=codes.get(exc.code, 502),
-                        content={"error": exc.to_dict()})
+    codes = {
+        "AUTHORIZATION_DENIED": 403,
+        "INVALID_REQUEST": 400,
+        "VERSION_INCOMPATIBLE": 409,
+        "ASSET_UNAVAILABLE": 404,
+        "CAPABILITY_UNAVAILABLE": 503,
+        "IDEMPOTENCY_CONFLICT": 409,
+    }
+    return JSONResponse(
+        status_code=codes.get(exc.code, 502), content={"error": exc.to_dict()}
+    )
 
 
 class FGAuthorization:
-    def __init__(self, request):
+    def __init__(self, request: Request):
         token = os.getenv("COGNARA_SERVICE_TOKEN", "")
         if not token or not hmac.compare_digest(
-                request.headers.get("authorization", ""), "Bearer " + token):
+            request.headers.get("authorization", ""), "Bearer " + token
+        ):
             raise DeError("AUTHORIZATION_DENIED", "Invalid service credential")
-        self.headers = {"Authorization": "Bearer " + token,
-                        "X-Delegation-Token": request.headers.get("x-delegation-token", "")}
-        purpose = request.headers.get("x-invocation-purpose", "")
-        expected = "application_configuration" if request.url.path.endswith("discover") else "application_turn"
-        if purpose != expected:
+        self.headers = {
+            "Authorization": "Bearer " + token,
+            "X-Delegation-Token": request.headers.get("x-delegation-token", ""),
+        }
+        header_purpose = request.headers.get("x-invocation-purpose", "")
+        if not header_purpose:
             raise DeError("AUTHORIZATION_DENIED", "Invalid invocation purpose")
-        identity = self.callback("identity/introspect", {
-            "audience": "cognitive-business", "purpose": purpose})
+        expected = invocation_purpose(request.url.path, header_purpose)
+        if header_purpose != expected:
+            raise DeError("AUTHORIZATION_DENIED", "Invalid invocation purpose")
+        identity = self.callback(
+            "identity/introspect",
+            {"audience": "cognitive-business", "purpose": header_purpose},
+        )
         self.principal = identity.get("principal_context") or {}
-        if identity.get("active") is not True or not self.principal.get("actor_user_id") or not self.principal.get("tenant_id"):
+        if (
+            identity.get("active") is not True
+            or not self.principal.get("actor_user_id")
+            or not self.principal.get("tenant_id")
+        ):
             raise DeError("AUTHORIZATION_DENIED", "Invalid delegation")
 
     def callback(self, path, body):
@@ -71,58 +99,123 @@ class FGAuthorization:
         if not base:
             raise DeError("CAPABILITY_UNAVAILABLE", "F/G callback URL is missing")
         try:
-            response = httpx.post(base + "/internal/v1/" + path, json=body,
-                                  headers=self.headers, timeout=5)
+            response = httpx.post(
+                base + "/internal/v1/" + path,
+                json=body,
+                headers=self.headers,
+                timeout=5,
+            )
             response.raise_for_status()
             result = response.json()
             if not isinstance(result, dict):
                 raise ValueError("Invalid callback result")
             return result
-        except (httpx.HTTPError, ValueError):
-            raise DeError("AUTHORIZATION_DENIED", "F/G callback failed; access denied")
+        except (httpx.HTTPError, ValueError) as err:
+            raise DeError("AUTHORIZATION_DENIED", "F/G callback failed; access denied") from err
 
     def check(self, kind, resource_id, action):
-        result = self.callback("authorization/check", {
-            "resource": {"type": kind, "id": resource_id}, "action": action,
-            "context": {"entrypoint": "APPLICATION_RUNTIME"}})
+        result = self.callback(
+            "authorization/check",
+            {
+                "resource": {"type": kind, "id": resource_id},
+                "action": action,
+                "context": {"entrypoint": "APPLICATION_RUNTIME"},
+            },
+        )
         if result.get("decision") != "ALLOW":
             raise DeError("AUTHORIZATION_DENIED", "F/G denied resource access")
         return result
 
     def decide(self, principal, resource, action, context):
-        # Only pure input rules are admitted below. No row scope is discarded
-        # to access a dataset: all data-reading capabilities remain disabled.
+        del principal, action, context
         result = self.check("ASSET", resource["id"], "execution.invoke")
-        return {"decision": "ALLOW", "policy_id": result.get("policy_revision"),
-                "obligations": []}
+        return {
+            "decision": "ALLOW",
+            "policy_id": result.get("policy_revision"),
+            "obligations": [],
+        }
 
     def native_principal(self):
-        return {"user_id": self.principal["actor_user_id"],
-                "application_id": self.principal.get("application_id", ""),
-                "client_type": "AGENT"}
-
-
-def rule_only(capability, payload):
-    fields = RULE_INPUTS.get(payload.get("rule_ref"))
-    if capability != "BASIC_RULE" or fields is None:
-        raise DeError("CAPABILITY_UNAVAILABLE", "Downstream data integration is disabled; no Mock fallback")
-    inputs = payload.get("inputs")
-    if not isinstance(inputs, dict) or any(inputs.get(k) is None for k in fields):
-        raise DeError("INVALID_REQUEST", "Explicit rule inputs are required")
-    for field in fields - {"earliest", "requested_date"}:
-        value = inputs[field]
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
-            raise DeError("INVALID_REQUEST", "Rule numeric inputs must be finite and non-negative")
+        return {
+            "user_id": self.principal["actor_user_id"],
+            "application_id": self.principal.get("application_id", ""),
+            "client_type": "AGENT",
+        }
 
 
 @app.get("/healthz")
 def health():
-    return {"status": "UP", "mode": "fg-de-only", "mock": False,
-            "downstream_data": "NOT_INTEGRATED"}
+    mode = "integrated" if downstream_integrated() else "rules-only"
+    return {
+        "status": "UP",
+        "mode": "fg-de-only",
+        "mock": False,
+        "downstream_data": "INTEGRATED" if downstream_integrated() else "RULES_ONLY",
+        "fg_downstream": mode,
+        "adapters": {
+            "c2": os.getenv("DE_C2_MODE", "mock"),
+            "g1": "fg-callback",
+            "g1_url": os.getenv("DE_FG_URL", ""),
+        },
+    }
+
+
+@app.post("/internal/v1/assets/discover")
+def assets_discover(request: Request, body: dict = Body(default={})):
+    auth = FGAuthorization(request)
+    query = (body.get("query") or "").strip()
+    types = set(body.get("asset_types") or [])
+    rows = []
+    for item in FG_ASSET_CATALOG:
+        if query and query not in item["name"] and query not in item.get("summary", ""):
+            continue
+        if types and item["asset_type"] not in types:
+            continue
+        try:
+            auth.check("ASSET", item["asset_id"], "asset.discover")
+        except DeError:
+            continue
+        rows.append(dict(item))
+    return paginate(rows, body)
+
+
+@app.post("/internal/v1/assets/context")
+def assets_context(request: Request, body: dict = Body(...)):
+    auth = FGAuthorization(request)
+    refs = body.get("asset_refs") or []
+    level = body.get("level") or "SUMMARY"
+    if not refs or len(refs) > 20:
+        raise DeError("INVALID_REQUEST", "asset_refs count must be between 1 and 20")
+    if level not in ("SUMMARY", "STANDARD", "EXECUTION_CONTEXT"):
+        raise DeError("INVALID_REQUEST", "Invalid context level")
+    items = []
+    versions: dict[str, str] = {}
+    for ref in refs:
+        asset_id = ref.get("asset_id") if isinstance(ref, dict) else ref
+        if not asset_id:
+            raise DeError("INVALID_REQUEST", "asset_id required")
+        auth.check("ASSET", str(asset_id), "asset.context.read")
+        try:
+            items.append(asset_context_items(str(asset_id), level))
+        except DeError:
+            raise
+        except Exception as err:
+            raise DeError("ASSET_UNAVAILABLE", "Asset not in F/G catalog") from err
+        versions[str(asset_id)] = "v1"
+    receipt = issue_context_receipt(auth.principal, versions, level)
+    return {"items": items, "context_receipt": receipt}
+
+
+@app.post("/internal/v1/references/validate")
+def references_validate(request: Request, body: dict = Body(...)):
+    auth = FGAuthorization(request)
+    return validate_references(
+        auth, body.get("references") or [], body.get("draft_revision") or "", body.get("purpose") or ""
+    )
 
 
 @app.post("/internal/v1/services/discover")
-def services(request: Request, body: dict = Body(...)):
+def services(request: Request, body: dict = Body(default={})):
     auth = FGAuthorization(request)
     items = []
     for service in e.catalog():
@@ -131,26 +224,38 @@ def services(request: Request, body: dict = Body(...)):
         except DeError:
             continue
         items.append({**service, "effective_version": service["version"]})
-    return {"items": items, "next_cursor": None}
+    return paginate(items, body)
 
 
 @app.post("/internal/v1/executions")
 def execute(request: Request, body: dict = Body(...)):
     auth = FGAuthorization(request)
     payload = body.get("payload") or {}
-    rule_only(body.get("capability_type"), payload)
+    guard_capability(body.get("capability_type"), payload)
     target = body.get("target") or body.get("asset_ref") or {}
     key = request.headers.get("idempotency-key", "")
     if not key or not target.get("asset_id"):
         raise DeError("INVALID_REQUEST", "Idempotency-Key and target.asset_id are required")
-    binding = [auth.principal.get(k, "") for k in (
-        "tenant_id", "actor_user_id", "application_id", "application_release_id", "turn_id")]
+    binding = [
+        auth.principal.get(k, "")
+        for k in (
+            "tenant_id",
+            "actor_user_id",
+            "application_id",
+            "application_release_id",
+            "turn_id",
+        )
+    ]
     task_id = "fg_" + hashlib.sha256(json.dumps([binding, key]).encode()).hexdigest()[:60]
-    env = {"task_id": task_id, "capability_type": body["capability_type"],
-           "target": target, "payload": payload,
-           "principal_context": auth.native_principal(),
-           "correlation_context": {"request_id": task_id},
-           "execution_options": body.get("execution_options") or {}}
+    env = {
+        "task_id": task_id,
+        "capability_type": body["capability_type"],
+        "target": target,
+        "payload": payload,
+        "principal_context": auth.native_principal(),
+        "correlation_context": {"request_id": task_id},
+        "execution_options": body.get("execution_options") or {},
+    }
     current = authorization.set(auth)
     try:
         auth.check("ASSET", target["asset_id"], "execution.invoke")
@@ -172,26 +277,40 @@ def invoke(request: Request, body: dict = Body(...)):
         raise DeError("INVALID_REQUEST", "An explicit service ID and version are required")
     auth.check("SERVICE", service_id, "service.invoke")
     definition = e.detail(service_id, version)
-    if not any(s["service_id"] == service_id and s["version"] == version
-               and s["status"] == "PUBLISHED" for s in e.catalog()):
+    if not any(
+        s["service_id"] == service_id
+        and s["version"] == version
+        and s["status"] == "PUBLISHED"
+        for s in e.catalog()
+    ):
         raise DeError("CAPABILITY_UNAVAILABLE", "Service is not published")
-    # Preflight all steps before any execution; never partially run a service
-    # that would read the bundled A/B/C snapshot.
-    for step in definition.get("steps", []):
-        if step.get("type") == "TRANSFORM":
-            continue
-        cap = "BASIC_RULE" if step.get("type") == "RULE" else step.get("capability_type")
-        ref_rule = step.get("rule_ref") or (step.get("payload") or {}).get("rule_ref")
-        if cap != "BASIC_RULE" or ref_rule not in RULE_INPUTS:
-            raise DeError("CAPABILITY_UNAVAILABLE", "Service requires downstream modules outside this integration")
+    service_steps_allowed(definition)
     current = authorization.set(auth)
     try:
-        result = e.invoke(service_id, version, body.get("arguments") or {},
-                          channel=body.get("channel"), principal=auth.native_principal(),
-                          correlation={"request_id": uuid.uuid4().hex,
-                                       "application_id": auth.principal.get("application_id", "")})
-        return {"status": result["status"], "result": result.get("data"),
-                "step_executions": result.get("steps", []),
-                "evidence_refs": result.get("evidence_refs", []), "error": result.get("error")}
+        result = e.invoke(
+            service_id,
+            version,
+            body.get("arguments") or {},
+            channel=body.get("channel"),
+            principal=auth.native_principal(),
+            correlation={
+                "request_id": uuid.uuid4().hex,
+                "application_id": auth.principal.get("application_id", ""),
+            },
+        )
+        return {
+            "status": result["status"],
+            "result": result.get("data"),
+            "step_executions": result.get("steps", []),
+            "evidence_refs": result.get("evidence_refs", []),
+            "error": result.get("error"),
+        }
     finally:
         authorization.reset(current)
+
+
+@app.get("/internal/v1/executions/{execution_id}/evidence")
+def execution_evidence(request: Request, execution_id: str):
+    auth = FGAuthorization(request)
+    auth.check("EXECUTION", execution_id, "evidence.read")
+    return evidence_response(execution_id, auth.principal)
