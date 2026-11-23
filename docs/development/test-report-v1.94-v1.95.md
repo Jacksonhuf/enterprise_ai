@@ -1,0 +1,26 @@
+# F/G–D/E 测试报告 v1.94–v1.95
+
+日期：2026-11-23（UTC）
+
+## v1.94 MySQL schema9 轮次与 outbox 同事务
+
+- `mutateMySQLSessionsV5` 支持 schema 9：会话变更与 `cognara_fg_audit`、`cognara_fg_outbox` 追加同一 Serializable 事务。
+- `chat`：schema 9 下轮次持久化与 JSON store 一致，同提交 `application.turn` 审计及 `audit.mirror` outbox；schema 8 仍走独立 `AppendMySQLAudit`。
+- `PrepareSchema9IntegrationDB` 供集成夹具一键升到 schema 9。
+
+### 命令与结果
+
+```bash
+make check-de
+COGNARA_REQUIRE_FG_DE_TESTS=1 go test -C backend/platform -count=1 \
+  -run 'TestFGDE|TestOutbox|TestTurnPersist|TestChat|TestStop' ./internal/platform/api
+```
+
+- JSON store：`TestTurnPersistCreatesAuditOutboxInSameCommit` 通过。
+- D/E 联调：`TestStopClearsActiveTurnAndReportsRemoteCancel` 通过（见 v1.95）。
+- MySQL（`COGNARA_REQUIRE_MYSQL_TESTS=1`）：`TestSessionWriterCoCommitsOutboxOnSchema9`、`TestTurnPersistCreatesAuditOutboxMySQLSchema9`。
+
+## v1.95 R14 停止接收与远端取消 Stub 联动
+
+- `POST /api/v1/sessions/{session_id}/stop`：在清理 `active_turn_id` 与本地 SSE 取消后，若助手消息含 `execution_id`，以 `execution_cancel` purpose 调用 D/E `POST /internal/v1/executions/{id}/cancel`。
+- 响应增加 `remote_cancel_status`（`NOT_SUPPORTED` / `UNREACHABLE` / `ACCEPTED`）与 `execution_id`，不将 stub 宣称为已完成远端取消。

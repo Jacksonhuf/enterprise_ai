@@ -180,6 +180,14 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	if ctx.Err() != nil {
 		return fail(409, "EXECUTION_TIMEOUT", "本次接收已停止；远端执行状态须另行确认")
 	}
+	coCommitTurnOutbox := s.Store.Dialect() != "mysql"
+	if s.Store.Dialect() == "mysql" {
+		var coErr error
+		coCommitTurnOutbox, coErr = s.Store.MySQLOutboxTurnCoCommitEnabled(r.Context())
+		if coErr != nil {
+			return coErr
+		}
+	}
 	if e = s.applySessionMutation(r.Context(), func(st *app.State) error {
 		current, exists := st.Apps[session.AppID]
 		if !exists || !s.canUse(*st, p, current) {
@@ -199,7 +207,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		v.ActiveTurnID = ""
 		v.UpdatedAt = app.Now()
 		st.Sessions[v.ID] = v
-		if s.Store.Dialect() != "mysql" {
+		if coCommitTurnOutbox {
 			ev := app.Event{
 				TenantID: p.TenantID, ID: app.ID("event"), OccurredAt: app.Now(),
 				ActorID: p.UserID, ClientID: p.ApplicationID, Action: "application.turn",
@@ -212,7 +220,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	}); e != nil {
 		return e
 	}
-	if s.Store.Dialect() == "mysql" {
+	if s.Store.Dialect() == "mysql" && !coCommitTurnOutbox {
 		s.event(p, "application.turn", a.ID, "success", answer.ExecutionID)
 	}
 	stream := completedStream(answer, req.Query)
@@ -239,13 +247,16 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	if req.MessageID == "" {
 		return fail(400, "INVALID_REQUEST", "message_id为必填项")
 	}
-	found := false
-	for _, m := range v.Messages {
+	var assistant *app.Message
+	for i := range v.Messages {
+		m := v.Messages[i]
 		if m.ID == req.MessageID && m.Role == "assistant" {
-			found = true
+			copy := m
+			assistant = &copy
+			break
 		}
 	}
-	if !found {
+	if assistant == nil {
 		return fail(404, "ASSET_UNAVAILABLE", "消息不存在或不属于当前会话")
 	}
 	s.mu.Lock()
@@ -253,6 +264,19 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	s.mu.Unlock()
 	if cancel != nil {
 		cancel()
+	}
+	remoteCancel := ""
+	if assistant.ExecutionID != "" {
+		cp := p
+		cp.Purpose = "execution_cancel"
+		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop", "session_id": v.ID, "message_id": req.MessageID}, "")
+		if err != nil {
+			remoteCancel = "UNREACHABLE"
+		} else if strings.Contains(string(raw), "NOT_SUPPORTED") {
+			remoteCancel = "NOT_SUPPORTED"
+		} else if strings.Contains(string(raw), `"status":"ACCEPTED"`) || strings.Contains(string(raw), `"status":"CANCELED"`) {
+			remoteCancel = "ACCEPTED"
+		}
 	}
 	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
 		cur := st.Sessions[v.ID]
@@ -263,7 +287,12 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		}
 		return nil
 	})
-	Write(w, map[string]any{"success": true, "message": "停止接收已处理；本地验证执行通常已结束，不能据此声称远端已取消"})
+	out := map[string]any{"success": true, "message": "停止接收已处理；本地验证执行通常已结束，不能据此声称远端已取消"}
+	if remoteCancel != "" {
+		out["remote_cancel_status"] = remoteCancel
+		out["execution_id"] = assistant.ExecutionID
+	}
+	Write(w, out)
 	return nil
 }
 func (s *Server) continueStream(w http.ResponseWriter, r *http.Request) error {
