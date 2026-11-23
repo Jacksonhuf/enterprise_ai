@@ -40,3 +40,4 @@ desktop.ini
 *.log
 *.fg_smoke_data
 .fg_smoke_abc_data/
+.fg_smoke_abc_data*/
