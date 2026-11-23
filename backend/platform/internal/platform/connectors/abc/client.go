@@ -1,0 +1,169 @@
+package abc
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Client performs read-only BE-09 A4 catalog HTTP calls from F/G server-side only.
+type Client struct {
+	BaseURL string
+	HTTP    *http.Client
+}
+
+func (c *Client) httpClient() *http.Client {
+	if c.HTTP != nil {
+		return c.HTTP
+	}
+	return &http.Client{Timeout: 8 * time.Second}
+}
+
+// Discover maps GET /api/a4/assets into F/G selector item rows.
+func (c *Client) Discover(ctx context.Context, query, after string, limit int) ([]map[string]any, string, error) {
+	if strings.TrimSpace(c.BaseURL) == "" {
+		return nil, "", fmt.Errorf("ABC_BASE_URL unset")
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 20 {
+		limit = 20
+	}
+	q := url.Values{}
+	q.Set("view", "CONSUMER")
+	q.Set("limit", strconv.Itoa(limit))
+	if after != "" {
+		q.Set("after", after)
+	}
+	endpoint := strings.TrimRight(c.BaseURL, "/") + "/api/a4/assets?" + q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(body) > 1<<20 {
+		return nil, "", fmt.Errorf("ABC response too large")
+	}
+	if resp.StatusCode >= 400 {
+		var errBody struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(body, &errBody)
+		code := errBody.Error.Code
+		if code == "" {
+			code = "UNAVAILABLE"
+		}
+		return nil, "", &RemoteError{Status: resp.StatusCode, Code: code}
+	}
+	var parsed struct {
+		Items     []map[string]any `json:"items"`
+		NextAfter any              `json:"next_after"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, "", err
+	}
+	items := make([]map[string]any, 0, len(parsed.Items))
+	for _, raw := range parsed.Items {
+		item := MapDiscoverItem(raw)
+		if query != "" && !strings.Contains(strings.ToLower(item["name"].(string)), strings.ToLower(query)) {
+			if s, ok := item["summary"].(string); !ok || !strings.Contains(strings.ToLower(s), strings.ToLower(query)) {
+				continue
+			}
+		}
+		items = append(items, item)
+	}
+	next := ""
+	if parsed.NextAfter != nil {
+		next = fmt.Sprint(parsed.NextAfter)
+		if next == "<nil>" {
+			next = ""
+		}
+	}
+	return items, next, nil
+}
+
+// RemoteError is a non-sensitive ABC catalog failure for fallback handling.
+type RemoteError struct {
+	Status int
+	Code   string
+}
+
+func (e *RemoteError) Error() string { return e.Code }
+
+func MapKindToAssetType(kind string) string {
+	switch kind {
+	case "B1_MODEL":
+		return "KNOWLEDGE"
+	case "METRIC", "RULE":
+		return strings.ToUpper(kind)
+	default:
+		return "KNOWLEDGE"
+	}
+}
+
+func MapDiscoverItem(a4 map[string]any) map[string]any {
+	id, _ := a4["asset_id"].(string)
+	kind, _ := a4["kind"].(string)
+	name, _ := a4["name"].(string)
+	version := formatVersion(a4)
+	return map[string]any{
+		"asset_id":             id,
+		"asset_type":           MapKindToAssetType(kind),
+		"name":                 name,
+		"summary":              joinDomains(a4),
+		"effective_version":    version,
+		"lifecycle_revision":   a4["lifecycle_revision"],
+		"data_source":          "ABC_A4",
+		"kind":                 kind,
+		"status":               a4["status"],
+	}
+}
+
+func formatVersion(a4 map[string]any) string {
+	if rev, ok := a4["lifecycle_revision"]; ok && rev != nil {
+		switch v := rev.(type) {
+		case float64:
+			return fmt.Sprintf("r%d", int(v))
+		case json.Number:
+			if i, err := v.Int64(); err == nil {
+				return fmt.Sprintf("r%d", i)
+			}
+		}
+	}
+	return "目录未提供版本"
+}
+
+func joinDomains(a4 map[string]any) string {
+	raw, ok := a4["domains"].([]any)
+	if !ok || len(raw) == 0 {
+		return "认知平台 A4 目录"
+	}
+	parts := make([]string, 0, len(raw))
+	for _, d := range raw {
+		if s, ok := d.(string); ok && s != "" {
+			parts = append(parts, s)
+		}
+	}
+	if len(parts) == 0 {
+		return "认知平台 A4 目录"
+	}
+	return strings.Join(parts, " · ")
+}

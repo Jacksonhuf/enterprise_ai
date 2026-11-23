@@ -8,6 +8,7 @@ import (
 	"errors"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"io"
@@ -69,6 +70,11 @@ type Server struct {
 	PlatformURL string
 	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
 	PeerDeliveryURL string
+	// CatalogMode: bridge (D/E discover) or abc (BE-09 A4 HTTP).
+	CatalogMode string
+	ABCBaseURL  string
+	// CatalogSource: FG_VALIDATION | DE_BRIDGE | ABC_A4 for runtime-status.
+	CatalogSource string
 	mu             sync.Mutex
 	running        map[string]context.CancelFunc
 	reconcileState reconcileState
@@ -774,13 +780,77 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	if t := r.URL.Query()["asset_types"]; len(t) > 0 {
 		body["asset_types"] = t
 	}
+	limit := 20
+	if raw, ok := body["limit"].(int); ok {
+		limit = raw
+	}
+	cursor, _ := body["cursor"].(string)
+	query, _ := body["query"].(string)
+	if s.catalogMode() == "abc" && s.abcBaseURL() != "" {
+		items, next, err := (&abc.Client{BaseURL: s.abcBaseURL()}).Discover(r.Context(), query, cursor, limit)
+		if err == nil {
+			items = filterAssetTypes(items, body["asset_types"])
+			Write(w, map[string]any{"items": items, "next_cursor": nullableCursor(next), "catalog_source": "ABC_A4"})
+			return nil
+		}
+	}
 	p.Purpose = "application_configuration"
 	b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/discover", body, "")
 	if e != nil {
 		return e
 	}
-	Write(w, b)
+	payload, err := mergeCatalogSource(b, s.deCatalogSource())
+	if err != nil {
+		return err
+	}
+	Write(w, payload)
 	return nil
+}
+
+func nullableCursor(c string) any {
+	if c == "" {
+		return nil
+	}
+	return c
+}
+
+func filterAssetTypes(items []map[string]any, types any) []map[string]any {
+	list, ok := types.([]string)
+	if !ok || len(list) == 0 {
+		return items
+	}
+	allowed := map[string]bool{}
+	for _, t := range list {
+		allowed[t] = true
+	}
+	out := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		at, _ := item["asset_type"].(string)
+		if allowed[at] {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func mergeCatalogSource(raw json.RawMessage, source string) (map[string]any, error) {
+	payload := map[string]any{}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "认知服务响应格式错误")
+	}
+	if items, ok := payload["items"].([]any); ok {
+		for _, item := range items {
+			row, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			if _, ok := row["data_source"]; !ok {
+				row["data_source"] = source
+			}
+		}
+	}
+	payload["catalog_source"] = source
+	return payload, nil
 }
 func (s *Server) services(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)

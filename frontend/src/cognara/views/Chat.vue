@@ -134,6 +134,10 @@
                 供应链合成种子 · 订单 {{ s.order }} · {{ s.as_of }}
               </p>
             </div>
+            <div v-if="evidenceUpstream">
+              <span>上游引用</span>
+              <p>{{ evidenceUpstream }}</p>
+            </div>
           </div>
           <t-alert
             v-for="limit in evidence.calculation_basis.limitations"
@@ -181,6 +185,14 @@ const history = reactive(new MessageHistory(cursor => {
   return api(`/api/v1/messages/${encodeURIComponent(String(route.params.sessionId))}/load?` + params);
 }));
 const messages = computed(() => history.items);
+const evidenceUpstream = computed(() => {
+  const up = evidence.value?.upstream;
+  if (!up || typeof up !== "object") return "";
+  const src = up.source ? String(up.source) : "";
+  const tables = Array.isArray(up.c1_tables) ? up.c1_tables.join(", ") : "";
+  if (src && tables) return `${src} · 数据表 ${tables}`;
+  return src || tables || "";
+});
 async function refreshHistory() {
   evidenceVisible.value = false; evidence.value = null;
   await history.refresh(); invalidateSessionHistory(); await bottom();

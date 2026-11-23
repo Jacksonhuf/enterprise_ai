@@ -1,0 +1,38 @@
+package abc_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
+)
+
+func TestDiscoverMapsA4Items(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/a4/assets" {
+			t.Fatal(r.URL.Path)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{{
+				"asset_id": "supply-chain-model",
+				"kind":     "B1_MODEL",
+				"name":     "供应链本体",
+				"status":   "EFFECTIVE",
+				"domains":  []string{"supply"},
+				"lifecycle_revision": 7,
+			}},
+			"next_after": "supply-chain-model",
+		})
+	}))
+	defer srv.Close()
+	items, next, err := (&abc.Client{BaseURL: srv.URL}).Discover(context.Background(), "", "", 10)
+	if err != nil || len(items) != 1 || next != "supply-chain-model" {
+		t.Fatal(err, items, next)
+	}
+	if items[0]["asset_id"] != "supply-chain-model" || items[0]["data_source"] != "ABC_A4" {
+		t.Fatal(items[0])
+	}
+}
