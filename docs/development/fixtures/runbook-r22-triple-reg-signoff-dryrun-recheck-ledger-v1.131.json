@@ -1,0 +1,33 @@
+{
+  "ledger_status": "R22_TRIPLE_REG_SIGNOFF_DRYRUN_RECHECK_V1131",
+  "not_production": true,
+  "triple_registration_ledger_fixture": "runbook-r22-uat-slo-formal-pending-triple-registration-ledger-v1.130.json",
+  "uat_signoff_dryrun_ledger_fixture": "r22-real-human-uat-signoff-dryrun-ledger-v1.72.json",
+  "recheck_items": [
+    {
+      "recheck_id": "triple-reg-same-window",
+      "triple_registration_fixture": "runbook-r22-uat-slo-formal-pending-triple-registration-ledger-v1.130.json",
+      "recheck_documented": true
+    },
+    {
+      "recheck_id": "dryrun-signoff-ledger-present",
+      "dryrun_ledger_fixture": "r22-real-human-uat-signoff-dryrun-ledger-v1.72.json",
+      "recheck_executed": false
+    },
+    {
+      "recheck_id": "no-real-human-signoff",
+      "real_human_signoff_obtained_allowed": false,
+      "triple_registration_complete_allowed": false,
+      "recheck_executed": false
+    }
+  ],
+  "expected_recheck_count": 3,
+  "joint_recheck_passed": false,
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "pilot_docs": [
+    "remaining-work-and-delivery-plan.md",
+    "mysql-schema8-r21-slo-pilot-signoff.md"
+  ],
+  "notes": "v1.130 三向登记与真人 UAT dry-run 签收台账同窗复检（mock）"
+}

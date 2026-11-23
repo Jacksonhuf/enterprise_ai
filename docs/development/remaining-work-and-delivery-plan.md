@@ -934,4 +934,8 @@ R19：`test_so1002_multi_material_rows_at_target_350`（四行物料缺口表 + 
 
 R22 **UAT/SLO 交叉引用**、R20 **正式 SLO 台账** 与 R21 **pending 复检** **三向登记** 及联合门禁（mock，链 **V130** 73 步）。见 test-report-v1.130.md、progress-completion-v1.130.md。
 
-**建议下一轮（v1.131+）**：SO1003 独立订单夹具（integrated 数据面）；三向登记与团队签收 dry-run 同窗复检（runbook）。
+### 第231轮增量（v1.131，runbook 续轨）
+
+R22 **v1.130 三向登记** 与 **v1.72 真人 UAT dry-run 签收** 同窗复检及联合门禁（mock，链 **V1131** 75 步）。见 test-report-v1.131.md。
+
+**建议下一轮（v1.132+）**：SO1003 独立订单夹具（integrated 数据面）；三向 + dry-run 复检纳入 signoff path dry-run 台账（runbook）。
