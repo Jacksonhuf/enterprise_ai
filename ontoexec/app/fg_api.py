@@ -29,6 +29,7 @@ from .fg_support import (
     issue_context_receipt,
     paginate,
     rule_only,
+    service_discovery_rows,
     service_steps_allowed,
     validate_references,
 )
@@ -217,13 +218,11 @@ def references_validate(request: Request, body: dict = Body(...)):
 @app.post("/internal/v1/services/discover")
 def services(request: Request, body: dict = Body(default={})):
     auth = FGAuthorization(request)
-    items = []
-    for service in e.catalog():
-        try:
-            auth.check("SERVICE", service["service_id"], "service.invoke")
-        except DeError:
-            continue
-        items.append({**service, "effective_version": service["version"]})
+    channel = body.get("channel") or "INTERNAL_APPLICATION"
+    if channel != "INTERNAL_APPLICATION":
+        raise DeError("INVALID_REQUEST", "只允许内部应用渠道")
+    query = (body.get("query") or "").strip()
+    items = service_discovery_rows(auth, channel, query)
     return paginate(items, body)
 
 

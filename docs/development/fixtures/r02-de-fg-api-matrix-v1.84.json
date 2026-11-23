@@ -5,6 +5,9 @@
   "evidence_tests": [
     "TestFGDESO1002ReleaseChatEvidenceChain",
     "TestFGDERevocationAndIsolation",
+    "TestFGDEServiceDiscoverListsReplenishmentGap",
+    "TestFGDEModelAgentCallServiceUsesDE",
+    "TestFGDEExecutionRuleDirectInvoke",
     "TestFGDEContractCaptureCoverage"
   ],
   "entries": [

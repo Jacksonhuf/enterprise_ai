@@ -14,10 +14,18 @@
 
 门禁：`scripts/validate-fg-de-contract-coverage.py`（Go `TestFGDEContractCaptureCoverage`）。
 
+## R12-δ 增补路径（v1.85）
+
+| 方法 | 路径 | 测试 |
+|---|---|---|
+| POST | `/internal/v1/services/discover` | `TestFGDEServiceDiscoverListsReplenishmentGap` |
+| POST | `/internal/v1/executions` | `TestFGDEExecutionRuleDirectInvoke` |
+
+`TestFGDEContractCaptureCoverage` 合并 SO1002 链 + 上两项写入同一 capture 文件。
+
 ## 尚未纳入 capture 的 FGX（登记豁免）
 
 | FGX | 路径 | 原因 |
 |---|---|---|
-| 04 | `/internal/v1/services/discover` | 种子应用已内置服务引用；择器专项另测 |
-| 05 | `/internal/v1/executions` | SO1002 主链走 service-executions；metric 另测 |
+| 01 | `/internal/v1/assets/discover` | 选择器专项；资产 discover 另测 |
 | 08–18 | 事件/outbox/取消等 | R13/R14；mockae 回归保留 |

@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,14 +12,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	api "github.com/Tencent/WeKnora/internal/platform/api"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
+	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
 func repoRoot(t *testing.T) string {
@@ -190,13 +194,151 @@ func TestFGDEInvalidOrderSkipsCalculation(t *testing.T) {
 	}
 }
 
+func TestFGDEServiceDiscoverListsReplenishmentGap(t *testing.T) {
+	f := setupDE(t)
+	before := f.store.Read()
+	listing := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/services?query=补货&limit=1", nil, 200))
+	items := listing["items"].([]any)
+	if len(items) != 1 {
+		t.Fatal(listing)
+	}
+	service := items[0].(map[string]any)
+	if service["service_id"] != "replenishment-gap" || service["service_version"] != "v1.1" {
+		t.Fatal(service)
+	}
+	input := service["input_schema"].(map[string]any)
+	props := input["properties"].(map[string]any)
+	qty := props["target_quantity"].(map[string]any)
+	if qty["type"] != "integer" || qty["minimum"] != float64(1) {
+		t.Fatal(qty)
+	}
+	f.request("demo-user", "GET", "/api/v1/cognitive/selectors/services", nil, 403)
+	after := f.store.Read()
+	if !reflect.DeepEqual(before.Usage, after.Usage) || !reflect.DeepEqual(before.Sessions, after.Sessions) {
+		t.Fatal("service discover must not execute or bill")
+	}
+}
+
+func TestFGDEModelAgentCallServiceUsesDE(t *testing.T) {
+	f := setupDE(t)
+	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
+	t.Setenv("COGNARA_DE_MODEL_KEY", "de-model-fixture")
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		json.NewDecoder(r.Body).Decode(&req)
+		hasTool := false
+		for _, m := range req.Messages {
+			if m["role"] == "tool" {
+				hasTool = true
+			}
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if !hasTool {
+			fmt.Fprint(w, `data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"de-tool","type":"function","function":{"name":"cognitive_call_service","arguments":"{\"service_id\":\"replenishment-gap\",\"arguments\":{\"order_id\":\"SO1002\",\"target_quantity\":350}}"}}]},"finish_reason":"tool_calls"}]}`+"\n\n")
+		} else {
+			fmt.Fprint(w, `data: {"choices":[{"index":0,"delta":{"content":"芯片原始缺口276.6。"},"finish_reason":"stop"}]}`+"\n\n")
+		}
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	defer provider.Close()
+	models, err := agentruntime.New([]agentruntime.ModelConfig{{ID: "de-model", Name: "D/E 联调模型夹具", Model: "fixture", BaseURL: provider.URL + "/v1", APIKeyEnv: "COGNARA_DE_MODEL_KEY", HTTP: provider.Client()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.server.Models = models
+	if err = f.store.Update(func(st *app.State) error {
+		a := st.Apps["channel-replenishment"]
+		rel, _ := app.Current(a)
+		rel.ID = "de-model-release"
+		rel.Config.ModelPrompt.ModelID = "de-model"
+		a.Releases = append(a.Releases, rel)
+		a.CurrentReleaseID = &rel.ID
+		st.Apps[a.ID] = a
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	id := f.session()
+	out := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "核查SO1002增加到350的原始缺口"}, 200)
+	if !bytes.Contains(out, []byte("276.6")) {
+		t.Fatal(string(out))
+	}
+}
+
+func TestFGDEIncompatibleServiceVersionBlocksRelease(t *testing.T) {
+	f := setupDE(t)
+	before := f.store.Read().Apps["channel-replenishment"]
+	cfg := before.Draft
+	cfg.CapabilityRefs.ServiceRefs = []app.ServiceRef{{ServiceID: "replenishment-gap", Version: "v9.9"}}
+	raw, _ := json.Marshal(cfg)
+	body := map[string]any{}
+	json.Unmarshal(raw, &body)
+	body["expected_draft_revision"] = before.Revision
+	f.request("demo-engineer", "PUT", "/api/v1/cognitive/apps/"+before.ID, body, 200)
+	rev := f.store.Read().Apps[before.ID].Revision
+	check := decode(t, f.request("demo-engineer", "POST", "/api/v1/cognitive/apps/"+before.ID+"/release-checks", map[string]any{"expected_draft_revision": rev}, 200))
+	if check["status"] != "BLOCKED" {
+		t.Fatal(check)
+	}
+}
+
+func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
+	f := setupDE(t)
+	p, _ := governance.DemoIdentity("demo-user")
+	p.ApplicationID = "channel-replenishment"
+	p.ReleaseID = "release-seed-1"
+	p.TurnID = "de-exec-turn"
+	p.Purpose = "application_turn"
+	body := map[string]any{
+		"capability_type": "BASIC_RULE",
+		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"payload": map[string]any{
+			"rule_ref": "rule.fg.so1002_replenishment",
+			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
+		},
+		"correlation_context": map[string]string{
+			"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "msg-de-exec", "tool_call_id": "tool-de-exec",
+		},
+	}
+	raw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", body, "de-exec-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(raw, []byte("276.6")) {
+		t.Fatalf("%s", raw)
+	}
+}
+
 func TestFGDEContractCaptureCoverage(t *testing.T) {
 	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
 		t.Skip("D/E integration gated")
 	}
 	capture := filepath.Join(t.TempDir(), "de-contract.jsonl")
 	t.Setenv("COGNARA_CONTRACT_CAPTURE", capture)
-	runSO1002Chain(t, setupDE(t))
+	f := setupDE(t)
+	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/services?query=补货&limit=1", nil, 200)
+	p, _ := governance.DemoIdentity("demo-user")
+	p.ApplicationID = "channel-replenishment"
+	p.ReleaseID = "release-seed-1"
+	p.TurnID = "capture-exec-turn"
+	p.Purpose = "application_turn"
+	execBody := map[string]any{
+		"capability_type": "BASIC_RULE",
+		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"payload": map[string]any{
+			"rule_ref": "rule.fg.so1002_replenishment",
+			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
+		},
+		"correlation_context": map[string]string{
+			"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "capture-msg", "tool_call_id": "capture-tool",
+		},
+	}
+	if _, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", execBody, "capture-exec-key"); err != nil {
+		t.Fatal(err)
+	}
+	runSO1002Chain(t, f)
 	root := repoRoot(t)
 	cmd := exec.Command("python3", filepath.Join(root, "scripts", "validate-fg-de-contract-coverage.py"), capture)
 	cmd.Dir = root

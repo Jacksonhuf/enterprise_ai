@@ -52,9 +52,9 @@ mockae：**保留**，用途改为 (1) 无 Python 环境的纯 Go CI 子集；(2
 | 2 | **R12-β** | Go HTTP：发布检查 → 会话 → `cognitive_call_service`（SO1002）→ 证据 GET，对真实 `fg_api` | `TestFGDESO1002ReleaseChatEvidenceChain`（`COGNARA_REQUIRE_FG_DE_TESTS=1`） | ✅ |
 | 3 | **R11-β** | `validate-fg-de-contract-coverage` + ledger；`Client.Do` capture | SO1002 链 5 类路径 + 豁免表 | ✅ |
 | 4 | **R12-γ** | 403/撤权/退役/超时/`VERSION_INCOMPATIBLE` 矩阵（D/E + F/G 双侧） | 撤权/外租户/非法数量；超时另测 | 部分 ✅ |
-| 5 | **R12-δ** | `service-executions` + `services/discover`（E 路径）与聊天 `cognitive_call_service` | integrated 模式下一跳成功或登记 503 范围 | 2 |
-| 6 | **R19-β** | 无缺口/无权限/退役版本夹具在 D/E 可重复 | 与 R12-γ 用例共享数据目录 | 1–2 |
-| 7 | **R02-β** | 17 条目 matrix JSON：`provider: de-fg-api` / `identity: demo` | CI 校验 matrix 与 hooklist 一致 | 1 |
+| 5 | **R12-δ** | `services/discover`、模型 `cognitive_call_service`、`/executions` 规则 | `TestFGDE*` v1.85 | ✅ |
+| 6 | **R19-β** | 无缺口/无权限/退役版本夹具在 D/E 可重复 | `TestFGDEIncompatibleServiceVersionBlocksRelease` | 部分 ✅ |
+| 7 | **R02-β** | 17 条目 matrix JSON：`provider: de-fg-api` / `identity: demo` | v1.84 fixture + CI | ✅ |
 
 **不阻塞**：R05–R08 生产 MySQL apply、R09 生产 SSO。S2 与 S1 可并行，但 **R12-β 完成前不登记 R12 已验收**。
 

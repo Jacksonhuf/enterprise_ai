@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -15,9 +16,9 @@ REQUIRED = [
     ("POST", r"^/internal/v1/authorization/check$"),
 ]
 
-OPTIONAL_HINTS = [
-    ("POST", r"^/internal/v1/assets/"),
+EXTENDED = [
     ("POST", r"^/internal/v1/services/discover$"),
+    ("POST", r"^/internal/v1/executions$"),
 ]
 
 
@@ -50,6 +51,21 @@ def main() -> int:
         for m in missing:
             print(f"  - {m}")
         return 1
+    extended_missing = [
+        f"{method} {pattern}"
+        for method, pattern in EXTENDED
+        if not any(
+            row.get("method") == method and re.fullmatch(pattern, row.get("path", ""))
+            for row in rows
+        )
+    ]
+    if extended_missing and os.environ.get("COGNARA_REQUIRE_FG_DE_EXTENDED") == "1":
+        print("Missing extended D/E capture paths:")
+        for m in extended_missing:
+            print(f"  - {m}")
+        return 1
+    if extended_missing:
+        print("WARN: extended D/E paths not captured:", ", ".join(extended_missing))
     print(
         f"OK: D/E contract coverage ({len(de_rows)} de-fg-api rows; "
         f"{len(REQUIRED)} required path kinds present)"

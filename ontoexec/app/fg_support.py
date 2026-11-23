@@ -171,6 +171,38 @@ FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
 }
 
 
+def service_discovery_rows(auth, channel: str, query: str) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    q = (query or "").strip()
+    for service in e.catalog():
+        if service.get("status") != "PUBLISHED":
+            continue
+        sid = service["service_id"]
+        version = service["version"]
+        try:
+            auth.check("SERVICE", sid, "service.discover")
+        except DeError:
+            continue
+        defn = store.get_service(sid, version) or {}
+        purpose = defn.get("purpose") or service.get("purpose") or sid
+        if q and q not in purpose and q not in sid and q not in "补货缺口":
+            continue
+        contract = "gap-contract-v1" if sid == "replenishment-gap" else "fg-bridge-v1"
+        rows.append(
+            {
+                "service_id": sid,
+                "service_version": version,
+                "name": purpose,
+                "service_kind": defn.get("kind", "SCENARIO"),
+                "channel": channel or "INTERNAL_APPLICATION",
+                "input_schema": defn.get("input_schema") or {"type": "object"},
+                "output_schema": defn.get("output_schema") or {"type": "object"},
+                "contract_revision": contract,
+            }
+        )
+    return rows
+
+
 def ensure_fg_validation_services() -> None:
     """注册 F/G 契约里的 replenishment-gap；ID 与 OntoExec svc.* 命名空间不同，不经 e.define 冻结。"""
     sid, ver, channel = "replenishment-gap", "v1.1", "INTERNAL_APPLICATION"

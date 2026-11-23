@@ -746,4 +746,8 @@ R12-β：D/E `rules` 模式注册 `replenishment-gap@v1.1`（`rule.fg.so1002_rep
 
 R11-β：`cognitive.Client` contract capture（`provider: de-fg-api`）、[fg-de-contract-capture-ledger.md](./fg-de-contract-capture-ledger.md)、`validate-fg-de-contract-coverage.py`。R12-γ：`TestFGDERevocationAndIsolation`、`TestFGDEInvalidOrderSkipsCalculation`。R02-β：`r02-de-fg-api-matrix-v1.84.json` + CI 门禁。
 
-**建议下一轮（v1.85+）**：R12-δ E 服务 `services/discover`；capture 扩展至 `cognitive_execute`；R12-γ 超时/退役版本夹具。
+### 第185轮增量（v1.85）
+
+R12-δ：D/E `services/discover` 返回与 mockae 对齐的 schema；`TestFGDEServiceDiscoverListsReplenishmentGap`、`TestFGDEModelAgentCallServiceUsesDE`、`TestFGDEExecutionRuleDirectInvoke`。R12-γ：`TestFGDEIncompatibleServiceVersionBlocksRelease`。Capture 扩展 executions/discover。
+
+**建议下一轮（v1.86+）**：R12-γ 远端超时/不可达；R13 outbox；`integrated` 下游烟测。
