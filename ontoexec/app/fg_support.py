@@ -77,6 +77,16 @@ def downstream_integrated() -> bool:
     return downstream_mode() == "integrated"
 
 
+def service_correlation_request_id(idempotency_key: str) -> str:
+    """Align D correlation.request_id with the HTTP Idempotency-Key for replay tracing."""
+    key = (idempotency_key or "").strip()
+    if not key:
+        raise DeError("INVALID_REQUEST", "Idempotency-Key is required")
+    if len(key) > 256:
+        raise DeError("INVALID_REQUEST", "Idempotency-Key too long")
+    return key
+
+
 def _decimal_hundredths(v: int) -> str:
     if v % 100 == 0:
         return str(v // 100)

@@ -770,4 +770,16 @@ R13：`FlushOutboxEntries` + 治理 flush 端点；`TestOutboxFlushMarksMirrorDe
 
 R14：D/E cancel 路由 `NOT_SUPPORTED` 契约；R13：`PlanMySQLOutbox` + `cognara-migrate-outbox --check`；治理 outbox 计数 + D/E `healthz.outbox_pending`。
 
-**建议下一轮（v1.91+）**：schema9 outbox apply；远端取消真实现；轮次中断状态机。
+### 第191轮增量（v1.91）
+
+R13：`008_outbox.sql`、`ApplyMySQLOutbox`、`readMySQLApplicationV9`、`cognara-migrate-outbox --apply`；运行时 schema9 outbox 关系读写（append delta）。
+
+### 第192轮增量（v1.92）
+
+R14：`Session.ActiveTurnID` 持久化中断闸门；`TestChatRejectsPersistedActiveTurn` / `TestChatClearsActiveTurnAfterTurn`；stop 清除活跃轮次。
+
+### 第193轮增量（v1.93）
+
+R14 种子：D/E `service-executions` 以 `Idempotency-Key` 作为 `correlation.request_id`；`test_fg_service_correlation.py`。
+
+**建议下一轮（v1.94+）**：MySQL schema9 轮次 outbox 写入路径；远端取消真实现；FGX 证据链端到端。

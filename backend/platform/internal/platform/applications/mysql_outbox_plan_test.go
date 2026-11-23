@@ -18,7 +18,8 @@ func TestOutboxMigrationPlanOnSchema8(t *testing.T) {
 		t.Fatal(err)
 	}
 	report, err := PlanMySQLOutbox(ctx, dsn)
-	if err != nil || report.Status != "PLAN_VALIDATED" || report.SourceSchemaVersion != 8 || report.TargetSchemaVersion != 9 || report.ApplySupported {
+	if err != nil || report.Status != "PLAN_VALIDATED" || report.SourceSchemaVersion != 8 || report.TargetSchemaVersion != 9 ||
+		!report.RoundTripVerified || !report.ApplySupported {
 		t.Fatal(report, err)
 	}
 }

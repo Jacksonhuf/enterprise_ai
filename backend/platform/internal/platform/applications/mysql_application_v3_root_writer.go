@@ -38,7 +38,7 @@ func updateMySQLV3RootTx(ctx context.Context, tx *sql.Tx, operational bool, fn f
 		return zero, err
 	}
 	if !mySQLRelationalRuntimeVersion(version) {
-		return zero, errors.New("relational root writer requires schema 3, 4, 5, 6, 7, or 8")
+		return zero, errors.New("relational root writer requires schema 3, 4, 5, 6, 7, 8, or 9")
 	}
 	var st State
 	var err error
@@ -55,6 +55,8 @@ func updateMySQLV3RootTx(ctx context.Context, tx *sql.Tx, operational bool, fn f
 		st, _, err = readMySQLApplicationV7(ctx, tx, !operational)
 	case 8:
 		st, _, err = readMySQLApplicationV8(ctx, tx, !operational)
+	case 9:
+		st, _, err = readMySQLApplicationV9(ctx, tx, !operational)
 	default:
 		return zero, errors.New("relational root writer schema unsupported")
 	}
@@ -83,6 +85,10 @@ func updateMySQLV3RootTx(ctx context.Context, tx *sql.Tx, operational bool, fn f
 		return zero, err
 	}
 	usageBefore, err := json.Marshal(st.Usage)
+	if err != nil {
+		return zero, err
+	}
+	outboxBefore, err := json.Marshal(st.Outbox)
 	if err != nil {
 		return zero, err
 	}
@@ -165,6 +171,19 @@ func updateMySQLV3RootTx(ctx context.Context, tx *sql.Tx, operational bool, fn f
 			return zero, err
 		}
 	}
+	outboxAfter, err := json.Marshal(st.Outbox)
+	if err != nil {
+		return zero, err
+	}
+	if version == 9 && !equalApplicationJSON(outboxBefore, outboxAfter) {
+		var beforeEntries []OutboxEntry
+		if json.Unmarshal(outboxBefore, &beforeEntries) != nil {
+			return zero, errRelationalOutboxDomain
+		}
+		if err = applyMySQLOutboxAppendDelta(ctx, tx, beforeEntries, st.Outbox); err != nil {
+			return zero, err
+		}
+	}
 	if operational {
 		if len(st.Audit) > 0 {
 			var last uint64
@@ -206,6 +225,8 @@ func updateMySQLV3RootTx(ctx context.Context, tx *sql.Tx, operational bool, fn f
 		_, _, err = readMySQLApplicationV7(ctx, tx, false)
 	case 8:
 		_, _, err = readMySQLApplicationV8(ctx, tx, false)
+	case 9:
+		_, _, err = readMySQLApplicationV9(ctx, tx, false)
 	}
 	if err != nil {
 		return zero, err
@@ -239,6 +260,9 @@ func rootDomainsJSON(st State, version int) ([]byte, error) {
 	}
 	if version >= 8 {
 		delete(fields, "usage")
+	}
+	if version >= 9 {
+		delete(fields, "outbox")
 	}
 	return json.Marshal(fields)
 }

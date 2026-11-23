@@ -48,6 +48,7 @@ jobs:
       COGNARA_TEST_SETTINGS_PLAN_BINARY: /tmp/cognara-migrate-settings
       COGNARA_TEST_EXCEPTION_PLAN_BINARY: /tmp/cognara-migrate-exceptions
       COGNARA_TEST_USAGE_PLAN_BINARY: /tmp/cognara-migrate-usage
+      COGNARA_TEST_OUTBOX_PLAN_BINARY: /tmp/cognara-migrate-outbox
       COGNARA_TEST_MIGRATE_BINARY: /tmp/cognara-migrate-audit
       COGNARA_TEST_IMPORT_BINARY: /tmp/cognara-state-import
       COGNARA_TEST_RUNTIME_BINARY: /tmp/cognara-dev
@@ -78,6 +79,7 @@ jobs:
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-settings ./cmd/cognara-migrate-settings
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-exceptions ./cmd/cognara-migrate-exceptions
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-usage ./cmd/cognara-migrate-usage
+      - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-outbox ./cmd/cognara-migrate-outbox
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-audit ./cmd/cognara-migrate-audit
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-import ./cmd/cognara-state-import
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-dev ./cmd/cognara-dev
@@ -92,7 +94,7 @@ jobs:
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
             ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-state-export ./cmd/cognara-state-import ./cmd/cognara-migrate-audit \
             ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-grants ./cmd/cognara-migrate-sessions ./cmd/cognara-migrate-settings \
-            ./cmd/cognara-migrate-exceptions ./cmd/cognara-migrate-usage 2>&1 | tee /tmp/platform-go-test.log
+            ./cmd/cognara-migrate-exceptions ./cmd/cognara-migrate-usage ./cmd/cognara-migrate-outbox 2>&1 | tee /tmp/platform-go-test.log
       - name: Runbook smoke summary artifact
         if: always()
         run: python scripts/collect-runbook-smoke-summary.py /tmp/platform-go-test.log /tmp/runbook-smoke-summary.json

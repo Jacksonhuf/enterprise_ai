@@ -9,7 +9,7 @@ import (
 )
 
 func mySQLRelationalRuntimeVersion(version int) bool {
-	return version == 3 || version == 4 || version == 5 || version == 6 || version == 7 || version == 8
+	return version == 3 || version == 4 || version == 5 || version == 6 || version == 7 || version == 8 || version == 9
 }
 
 func readMySQLApplicationRelational(ctx context.Context, tx *sql.Tx, includeAudit bool, version int) (State, []byte, error) {
@@ -26,9 +26,11 @@ func readMySQLApplicationRelational(ctx context.Context, tx *sql.Tx, includeAudi
 		return readMySQLApplicationV7(ctx, tx, includeAudit)
 	case 8:
 		return readMySQLApplicationV8(ctx, tx, includeAudit)
+	case 9:
+		return readMySQLApplicationV9(ctx, tx, includeAudit)
 	default:
 		var empty State
-		return empty, nil, errors.New("relational runtime reader requires schema 3, 4, 5, 6, 7, or 8")
+		return empty, nil, errors.New("relational runtime reader requires schema 3, 4, 5, 6, 7, 8, or 9")
 	}
 }
 

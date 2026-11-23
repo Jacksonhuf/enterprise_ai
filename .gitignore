@@ -48,6 +48,7 @@ __pycache__/
 !/backend/platform/cmd/cognara-migrate-settings/
 !/backend/platform/cmd/cognara-migrate-exceptions/
 !/backend/platform/cmd/cognara-migrate-usage/
+!/backend/platform/cmd/cognara-migrate-outbox/
 !/backend/platform/internal/
 /backend/platform/internal/*
 !/backend/platform/internal/platform/

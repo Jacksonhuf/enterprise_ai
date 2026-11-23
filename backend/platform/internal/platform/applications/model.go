@@ -101,6 +101,7 @@ type Session struct {
 	TenantID        string    `json:"tenant_id"`
 	OwnerID         string    `json:"owner_id"`
 	Title           string    `json:"title"`
+	ActiveTurnID    string    `json:"active_turn_id,omitempty"`
 	Messages        []Message `json:"messages"`
 }
 type Check struct {

@@ -36,6 +36,9 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return fail(409, "VERSION_INCOMPATIBLE", "应用没有有效发布")
 	}
+	if session.ActiveTurnID != "" {
+		return fail(409, "VERSION_INCOMPATIBLE", "当前会话仍有执行，请等待或停止")
+	}
 	s.mu.Lock()
 	if _, busy := s.running[session.ID]; busy {
 		s.mu.Unlock()
@@ -46,6 +49,30 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	s.mu.Unlock()
 	defer func() { cancel(); s.mu.Lock(); delete(s.running, session.ID); s.mu.Unlock() }()
 	turn := app.ID("turn")
+	if e := s.applySessionMutation(r.Context(), func(st *app.State) error {
+		v := st.Sessions[session.ID]
+		if v.ActiveTurnID != "" {
+			return fail(409, "VERSION_INCOMPATIBLE", "当前会话仍有执行，请等待或停止")
+		}
+		v.ActiveTurnID = turn
+		v.UpdatedAt = app.Now()
+		st.Sessions[v.ID] = v
+		return nil
+	}); e != nil {
+		return e
+	}
+	defer func() {
+		_ = s.applySessionMutation(context.Background(), func(st *app.State) error {
+			v, ok := st.Sessions[session.ID]
+			if !ok || v.ActiveTurnID != turn {
+				return nil
+			}
+			v.ActiveTurnID = ""
+			v.UpdatedAt = app.Now()
+			st.Sessions[v.ID] = v
+			return nil
+		})
+	}()
 	user := app.Message{ID: app.ID("message"), SessionID: session.ID, Role: "user", Content: req.Query, CreatedAt: app.Now(), Completed: true}
 	answer := app.Message{ID: app.ID("message"), SessionID: session.ID, Role: "assistant", CreatedAt: app.Now(), ReleaseID: release.ID, TurnID: turn, Completed: true, AuthorizationProfile: 1}
 	p.ApplicationID = a.ID
@@ -169,6 +196,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 			v.Revision = app.ID("revision")
 		}
 		v.Messages = append(v.Messages, user, answer)
+		v.ActiveTurnID = ""
 		v.UpdatedAt = app.Now()
 		st.Sessions[v.ID] = v
 		if s.Store.Dialect() != "mysql" {
@@ -226,6 +254,15 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	if cancel != nil {
 		cancel()
 	}
+	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
+		cur := st.Sessions[v.ID]
+		if cur.ActiveTurnID != "" {
+			cur.ActiveTurnID = ""
+			cur.UpdatedAt = app.Now()
+			st.Sessions[cur.ID] = cur
+		}
+		return nil
+	})
 	Write(w, map[string]any{"success": true, "message": "停止接收已处理；本地验证执行通常已结束，不能据此声称远端已取消"})
 	return nil
 }

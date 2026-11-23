@@ -42,6 +42,7 @@ from .fg_support import (
     service_steps_allowed,
     validate_references,
     validate_service_arguments,
+    service_correlation_request_id,
 )
 
 # Re-export for tests
@@ -339,6 +340,7 @@ def invoke(request: Request, body: dict = Body(...)):
     service_steps_allowed(definition)
     validate_service_arguments(definition, body.get("arguments") or {})
     current = authorization.set(auth)
+    execution_id = ""
     try:
         result = e.invoke(
             service_id,
@@ -347,7 +349,7 @@ def invoke(request: Request, body: dict = Body(...)):
             channel=body.get("channel"),
             principal=auth.native_principal(),
             correlation={
-                "request_id": uuid.uuid4().hex,
+                "request_id": service_correlation_request_id(idem),
                 "application_id": auth.principal.get("application_id", ""),
             },
         )

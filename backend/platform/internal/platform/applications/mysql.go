@@ -177,6 +177,39 @@ func OpenMySQLContext(parent context.Context, dsn string) (*Store, error) {
 			startup.Rollback()
 			return bad("MySQL schema8 application state incompatible")
 		}
+	case 9:
+		if err = validateMySQLApplicationSchema(ctx, startup); err != nil {
+			startup.Rollback()
+			return bad("MySQL schema9 application schema incompatible")
+		}
+		if err = validateMySQLGrantSchema(ctx, startup); err != nil {
+			startup.Rollback()
+			return bad("MySQL schema9 grant schema incompatible")
+		}
+		if err = validateMySQLSessionSchema(ctx, startup); err != nil {
+			startup.Rollback()
+			return bad("MySQL schema9 session schema incompatible")
+		}
+		if err = validateMySQLSettingsSchema(ctx, startup); err != nil {
+			startup.Rollback()
+			return bad("MySQL schema9 settings schema incompatible")
+		}
+		if err = validateMySQLExceptionSchema(ctx, startup); err != nil {
+			startup.Rollback()
+			return bad("MySQL schema9 exception schema incompatible")
+		}
+		if err = validateMySQLUsageSchema(ctx, startup); err != nil {
+			startup.Rollback()
+			return bad("MySQL schema9 usage schema incompatible")
+		}
+		if err = validateMySQLOutboxSchema(ctx, startup); err != nil {
+			startup.Rollback()
+			return bad("MySQL schema9 outbox schema incompatible")
+		}
+		if _, _, err = readMySQLApplicationV9(ctx, startup, true); err != nil {
+			startup.Rollback()
+			return bad("MySQL schema9 application state incompatible")
+		}
 	default:
 		startup.Rollback()
 		return bad("MySQL stored state or schema version unsupported")

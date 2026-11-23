@@ -25,6 +25,7 @@
 | 4 | 6 | `cognara-migrate-settings --check` / `--apply` | 6 |
 | 5 | 7 | `cognara-migrate-exceptions --check` / `--apply` | 7 |
 | 6 | 8 | `cognara-migrate-usage --check` / `--apply` | 8 |
+| 7 | 9 | `cognara-migrate-outbox --check` / `--apply` | 9 |
 
 验证（每步后）：
 
