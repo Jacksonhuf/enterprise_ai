@@ -3,6 +3,7 @@ package api
 import (
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -32,6 +33,10 @@ func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 	payload := map[string]any{
 		"mode": "validation", "agent_engine": "weknora-react", "models_configured": enabled,
 		"outbox_pending": app.CountPendingOutbox(st),
+		"catalog_source": s.effectiveCatalogSource(),
+	}
+	if s.Client != nil && strings.TrimSpace(s.Client.BaseURL) != "" {
+		payload["cognitive_url"] = s.Client.BaseURL
 	}
 	reconcile := s.reconcileState.get()
 	if !reconcile.At.IsZero() && !reconcile.stale(time.Now(), 10*time.Minute) {

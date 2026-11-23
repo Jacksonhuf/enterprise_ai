@@ -521,6 +521,8 @@ func TestFGDEContractCaptureCoverage(t *testing.T) {
 	capture := filepath.Join(t.TempDir(), "de-contract.jsonl")
 	t.Setenv("COGNARA_CONTRACT_CAPTURE", capture)
 	f := setupDE(t)
+	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 200)
+	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=STANDARD", nil, 200)
 	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/services?query=补货&limit=1", nil, 200)
 	p, _ := governance.DemoIdentity("demo-user")
 	p.ApplicationID = "channel-replenishment"

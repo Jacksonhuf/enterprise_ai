@@ -1,6 +1,9 @@
 package api
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 func (s *Server) observabilityHints() map[string]any {
 	reconcile := s.reconcileState.get()
@@ -10,6 +13,10 @@ func (s *Server) observabilityHints() map[string]any {
 		"outbox_worker_interval_sec":  ParseOutboxFlushInterval().Seconds(),
 		"outbox_reconcile_fail_ready": s.reconcileFailReadyEnabled(),
 		"outbox_worker":               s.outboxWorkerSnapshot(),
+		"catalog_source":              s.effectiveCatalogSource(),
+	}
+	if s.Client != nil && strings.TrimSpace(s.Client.BaseURL) != "" {
+		hints["cognitive_url"] = s.Client.BaseURL
 	}
 	if !reconcile.At.IsZero() && !reconcile.stale(time.Now(), 15*time.Minute) {
 		hints["delivery_reconcile"] = map[string]any{

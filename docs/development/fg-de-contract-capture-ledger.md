@@ -20,8 +20,10 @@
 |---|---|---|
 | POST | `/internal/v1/services/discover` | `TestFGDEServiceDiscoverListsReplenishmentGap` |
 | POST | `/internal/v1/executions` | `TestFGDEExecutionRuleDirectInvoke` |
+| POST | `/internal/v1/assets/discover` | `TestFGDEContractCaptureCoverage`（选择器资产目录） |
+| POST | `/internal/v1/assets/context` | `TestFGDEContractCaptureCoverage`（选择器资产上下文） |
 
-`TestFGDEContractCaptureCoverage` 合并 SO1002 链 + 上两项写入同一 capture 文件。
+`TestFGDEContractCaptureCoverage` 合并 SO1002 链 + 上四项写入同一 capture 文件。`TestFGABCModeWithLiveDE` 验证 `FG_CATALOG_MODE=abc` 时 SO1002 与 capture 仍有效。
 
 ## v1.88 ingress（D/E→F/G，provider: fg-callback）
 
