@@ -233,6 +233,7 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/sessions/continue-stream/{session_id}", s.continueStream)
 	add("GET /api/v1/cognitive/governance/{section}", s.governanceList)
 	add("POST /api/v1/cognitive/governance/exceptions/{id}/status", s.updateException)
+	add("POST /api/v1/cognitive/governance/outbox/flush", s.flushOutbox)
 	add("POST /api/v1/cognitive/governance/grants", s.createGrant)
 	add("DELETE /api/v1/cognitive/governance/grants/{id}", s.revokeGrant)
 	add("GET /api/v1/cognitive/settings/{section}", s.settings)

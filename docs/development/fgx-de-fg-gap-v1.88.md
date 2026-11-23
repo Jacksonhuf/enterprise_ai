@@ -13,6 +13,7 @@
 | **10** | **audit-events** | **发** | **收** | `TestFGDEServiceExecutionDeliversUsageToFG`；capture `fg-callback` |
 | **11** | receipts | ✓ | ✓ | `Receipts` 去重；无独立路由 |
 | **12** | **usage-events** | **发** | **收** | 同上 |
-| 13–18 | cancel/lookup/outbox | — | R13 种子 | D/E `fg_event_outbox`；F/G `State.Outbox` 同事务种子；传输/取消待 R14 |
+| **14** | **execution-requests/lookup** | **✓** | n/a | `TestFGDEExecutionLookupAfterService`；idempotency 持久化 |
+| 13–18 | cancel/outbox flush | 部分 | R13 | F/G `POST .../outbox/flush`；D/E outbox；取消待 R14 |
 
 门禁：`COGNARA_REQUIRE_FG_DE_EXTENDED=1` 时 `validate-fg-de-contract-coverage.py` 要求 ingress capture。

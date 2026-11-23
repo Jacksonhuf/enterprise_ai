@@ -3,6 +3,7 @@ package api_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -447,6 +448,41 @@ func TestFGDESO1002NoGapLowQuantity(t *testing.T) {
 	}
 	if !bytes.Contains(out, []byte("原始缺口0")) {
 		t.Fatal(string(out))
+	}
+}
+
+func TestFGDEExecutionLookupAfterService(t *testing.T) {
+	f := setupDE(t)
+	p, _ := governance.DemoIdentity("demo-user")
+	p.ApplicationID = "channel-replenishment"
+	p.ReleaseID = "release-seed-1"
+	p.TurnID = "de-lookup-turn"
+	p.Purpose = "application_turn"
+	body := map[string]any{
+		"service_ref": map[string]string{"service_id": "replenishment-gap", "version": "v1.1"},
+		"channel":     "INTERNAL_APPLICATION",
+		"arguments":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
+		"correlation_context": map[string]string{
+			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
+			"assistant_message_id": "lookup-msg", "tool_call_id": "lookup-tool",
+		},
+	}
+	key := "de-lookup-service-key"
+	first, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/service-executions", body, key)
+	if err != nil || !bytes.Contains(first, []byte("276.6")) {
+		t.Fatalf("%v %s", err, first)
+	}
+	canonical, _ := json.Marshal(body)
+	sum := sha256.Sum256(canonical)
+	recovery := p
+	recovery.Purpose = "execution_recovery"
+	lookupBody := map[string]any{
+		"operation": "SERVICE_EXECUTION", "idempotency_key": key,
+		"request_digest": fmt.Sprintf("sha256:%x", sum),
+	}
+	raw, err := f.client.Do(context.Background(), recovery, "POST", "/internal/v1/execution-requests/lookup", lookupBody, "")
+	if err != nil || !bytes.Contains(raw, []byte("COMPLETED")) || !bytes.Contains(raw, []byte("276.6")) {
+		t.Fatalf("%v %s", err, raw)
 	}
 }
 

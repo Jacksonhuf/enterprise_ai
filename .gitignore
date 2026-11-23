@@ -59,3 +59,4 @@ __pycache__/
 ontoexec/.fg_smoke_data/
 
 ontoexec/data/fg_event_outbox.jsonl
+ontoexec/data/fg_idempotency.json

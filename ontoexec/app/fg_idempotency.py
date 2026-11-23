@@ -1,0 +1,99 @@
+"""FGX-14 seed: service/execution idempotency and lookup for fg_api."""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+from .config import DATA_DIR
+
+_STORE_NAME = "fg_idempotency.json"
+
+
+def _path():
+    return DATA_DIR / _STORE_NAME
+
+
+def _load() -> dict[str, Any]:
+    path = _path()
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _save(data: dict[str, Any]) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    _path().write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def owner_key(principal: dict[str, Any]) -> str:
+    return ":".join(
+        str(principal.get(k) or "")
+        for k in ("tenant_id", "application_id", "actor_user_id")
+    )
+
+
+def request_digest(body: dict[str, Any]) -> str:
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
+    return "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _record_key(owner: str, operation: str, idem_key: str) -> str:
+    return f"{owner}:{operation}:{idem_key}"
+
+
+def get_completed(owner: str, operation: str, idem_key: str, digest: str) -> dict[str, Any] | None:
+    row = _load().get(_record_key(owner, operation, idem_key))
+    if not row or row.get("digest") != digest or row.get("operation") != operation:
+        return None
+    return row
+
+
+def digest_conflict(owner: str, operation: str, idem_key: str, digest: str) -> bool:
+    row = _load().get(_record_key(owner, operation, idem_key))
+    return bool(row and row.get("digest") != digest)
+
+
+def save_completed(
+    owner: str,
+    operation: str,
+    idem_key: str,
+    digest: str,
+    result: dict[str, Any],
+    execution_id: str = "",
+    service_execution_id: str = "",
+) -> None:
+    data = _load()
+    data[_record_key(owner, operation, idem_key)] = {
+        "operation": operation,
+        "digest": digest,
+        "execution_id": execution_id,
+        "service_execution_id": service_execution_id,
+        "result": result,
+    }
+    _save(data)
+
+
+def lookup(owner: str, operation: str, idem_key: str, digest: str) -> dict[str, Any]:
+    row = get_completed(owner, operation, idem_key, digest)
+    if not row:
+        return {
+            "operation": operation,
+            "state": "UNKNOWN",
+            "safe_to_resubmit_same_key": False,
+        }
+    if operation == "DIRECT_EXECUTION":
+        return {
+            "operation": operation,
+            "state": "COMPLETED",
+            "execution_id": row.get("execution_id", ""),
+            "execution_result": row.get("result"),
+            "safe_to_resubmit_same_key": False,
+        }
+    return {
+        "operation": operation,
+        "state": "COMPLETED",
+        "service_execution_id": row.get("service_execution_id", ""),
+        "service_result": row.get("result"),
+        "safe_to_resubmit_same_key": False,
+    }

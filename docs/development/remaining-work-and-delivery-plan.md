@@ -42,7 +42,7 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R11 | P0 | A–E契约与输出Schema冻结 | 逐操作核对当前契约、错误码、分页、版本、幂等、超时与输出字段；拒绝未知能力；变更需版本化；维护HTTP捕获验证 | F/G+D/E；以 fg_api 为联调基线 | 2–3 | **开发中**：主路径已由 D/E 实现；capture 扩展与 FGX 差异冻结见 roadmap R11-β |
 | R12 | P0 | 真实A–E调用与权限链验收 | 目录→配置引用→发布→会话→执行→证据追溯完整真实链；双身份和权限/范围；403/撤权/退役/超时/不可用；不用Mock替代真实通过 | demo 身份可启 R12-α；生产身份仍依赖 R09 | 3–5 | **开发中**：双进程烟测+CI；全链 HTTP 验收见 roadmap R12-β–δ |
 | R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中（种子）**：D/E `fg_event_outbox` + FGX-10/12 回调；F/G 同事务 outbox 待实施 |
-| R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | 待开发；远端取消需提供方支持 |
+| R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中（种子）**：D/E lookup + 幂等；Turn 中断与 cancel 仍待 |
 | R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | 待开发 |
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调；协议测试已有 |
 | R17 | P1 | 启用能力的Go组件接入 | 逐项选择MCP/网页搜索/文档读取/存储/向量/队列/Skills中首期实际需要项；复用Go组件；有权才执行、参数校验、超时、脱敏、真实连接；未启用保持明确禁用 | R09、R16；每个提供方单独验收 | 每项2–4 | 待范围确认，不能承诺全部移植 |
@@ -762,4 +762,8 @@ R12-γ D/E 侧：`TestFGDECallbackUnreachableDeniesSignedCall`、`test_fg_callba
 
 R13 F/G 种子：`OutboxEntry` 与轮次同事务审计；`TestTurnPersistCreatesAuditOutboxInSameCommit`。D/E→F/G：capture 门禁扩展 FGX-10/12；[fgx-de-fg-gap-v1.88.md](./fgx-de-fg-gap-v1.88.md)。`fg_de_smoke` 支持 `FG_DE_SMOKE_INTEGRATED=1`。
 
-**建议下一轮（v1.89+）**：outbox flush/重试 worker；MySQL outbox 表；R14 取消/lookup。
+### 第189轮增量（v1.89）
+
+R13：`FlushOutboxEntries` + 治理 flush 端点；`TestOutboxFlushMarksMirrorDelivered`。R14 种子：D/E `execution-requests/lookup` + service 幂等；`TestFGDEExecutionLookupAfterService`。
+
+**建议下一轮（v1.90+）**：MySQL outbox 表；execution cancel；D/E outbox 与 F/G flush 统一观测。

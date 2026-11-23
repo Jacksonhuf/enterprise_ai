@@ -96,6 +96,17 @@ func (s *Server) governanceList(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 		items = rows
+	case "outbox":
+		rows := []map[string]any{}
+		for _, item := range st.Outbox {
+			if item.TenantID == p.TenantID {
+				rows = append(rows, map[string]any{
+					"outbox_id": item.ID, "kind": item.Kind, "status": item.Status,
+					"attempts": item.Attempts, "ref_event_id": item.RefEventID, "created_at": item.CreatedAt,
+				})
+			}
+		}
+		items = rows
 	case "status":
 		p.Purpose = "application_configuration"
 		b, e := s.Client.Do(r.Context(), p, "GET", "/internal/v1/operations/status", nil, "")

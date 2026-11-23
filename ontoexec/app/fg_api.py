@@ -19,6 +19,14 @@ from .config import DATA_DIR
 from .errors import DeError
 from .fg_context import authorization
 from .fg_events import deliver_service_completion_events, flush_event_outbox
+from .fg_idempotency import (
+    digest_conflict,
+    get_completed,
+    lookup as idempotency_lookup,
+    owner_key,
+    request_digest,
+    save_completed,
+)
 from .fg_support import (
     FG_ASSET_CATALOG,
     asset_context_items,
@@ -264,15 +272,56 @@ def execute(request: Request, body: dict = Body(...)):
         previous = store.get_task(task_id)
         if previous and json.loads(previous["envelope"]) != env:
             raise DeError("VERSION_INCOMPATIBLE", "Idempotency key reused with different input")
+        body_digest = request_digest(body)
+        owner = owner_key(auth.principal)
+        cached = get_completed(owner, "DIRECT_EXECUTION", key, body_digest)
+        if cached:
+            return JSONResponse(status_code=200, content=cached["result"])
+        if digest_conflict(owner, "DIRECT_EXECUTION", key, body_digest):
+            raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
         result, status = d.handle(env)
+        if status == 200 and isinstance(result, dict):
+            save_completed(
+                owner,
+                "DIRECT_EXECUTION",
+                key,
+                body_digest,
+                result,
+                execution_id=str(result.get("execution_id") or ""),
+            )
         return JSONResponse(status_code=status, content=result)
     finally:
         authorization.reset(current)
 
 
+@app.post("/internal/v1/execution-requests/lookup")
+def execution_lookup(request: Request, body: dict = Body(...)):
+    auth = FGAuthorization(request)
+    operation = body.get("operation") or ""
+    idem_key = body.get("idempotency_key") or ""
+    digest = body.get("request_digest") or ""
+    if operation not in ("DIRECT_EXECUTION", "SERVICE_EXECUTION") or not idem_key or not digest.startswith("sha256:"):
+        raise DeError("INVALID_REQUEST", "恢复参数无效")
+    owner = owner_key(auth.principal)
+    row = idempotency_lookup(owner, operation, idem_key, digest)
+    if digest_conflict(owner, operation, idem_key, digest):
+        raise DeError("IDEMPOTENCY_CONFLICT", "原请求摘要不一致")
+    return row
+
+
 @app.post("/internal/v1/service-executions")
 def invoke(request: Request, body: dict = Body(...)):
     auth = FGAuthorization(request)
+    idem = request.headers.get("idempotency-key", "")
+    if not idem:
+        raise DeError("INVALID_REQUEST", "Idempotency-Key is required")
+    body_digest = request_digest(body)
+    owner = owner_key(auth.principal)
+    cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
+    if cached:
+        return cached["result"]
+    if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
+        raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
     ref = body.get("service_ref") or {}
     service_id, version = ref.get("service_id"), ref.get("version")
     if not service_id or not version:
@@ -322,6 +371,15 @@ def invoke(request: Request, body: dict = Body(...)):
                     service_id,
                     execution_id,
                 )
+        save_completed(
+            owner,
+            "SERVICE_EXECUTION",
+            idem,
+            body_digest,
+            payload,
+            execution_id=execution_id,
+            service_execution_id="svc_" + idem[:24],
+        )
         return payload
     finally:
         authorization.reset(current)
