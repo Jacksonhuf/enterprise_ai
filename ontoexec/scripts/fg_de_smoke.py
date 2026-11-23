@@ -12,6 +12,7 @@
   FG_PORT=8080          F/G 监听端口
   DE_PORT=8033          D/E fg_api 端口
   DE_FG_DOWNSTREAM=rules|integrated
+  FG_DE_SMOKE_INTEGRATED=1   run smoke with DE_FG_DOWNSTREAM=integrated
 """
 from __future__ import annotations
 
@@ -47,7 +48,10 @@ def main() -> int:
     env = os.environ.copy()
     env["COGNARA_SERVICE_TOKEN"] = token
     env["DE_FG_URL"] = f"http://127.0.0.1:{fg_port}"
-    env.setdefault("DE_FG_DOWNSTREAM", "rules")
+    if os.getenv("FG_DE_SMOKE_INTEGRATED") == "1":
+        env["DE_FG_DOWNSTREAM"] = "integrated"
+    else:
+        env.setdefault("DE_FG_DOWNSTREAM", "rules")
     env["DE_DATA_DIR"] = str(ONTOEXEC / ".fg_smoke_data")
 
     DEVDATA.mkdir(parents=True, exist_ok=True)
@@ -132,7 +136,8 @@ def main() -> int:
             print("expected denial for unsigned request")
             return 1
 
-        print("Smoke OK — F/G and fg_api are up; unsigned probes denied as expected.")
+        downstream = env.get("DE_FG_DOWNSTREAM", "rules")
+        print(f"Smoke OK — F/G and fg_api are up (downstream={downstream}); unsigned probes denied.")
         print("For full delegation flow, exercise via cognara UI or release-check with demo identity.")
         return 0
     finally:

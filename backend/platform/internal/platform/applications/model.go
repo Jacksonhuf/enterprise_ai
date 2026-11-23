@@ -145,6 +145,7 @@ type State struct {
 	Settings         map[string]json.RawMessage `json:"settings"`
 	SettingRevisions map[string]string          `json:"setting_revisions"`
 	Exceptions       []map[string]any           `json:"exceptions"`
+	Outbox           []OutboxEntry              `json:"outbox,omitempty"`
 }
 type Store struct {
 	dialect string
@@ -189,7 +190,11 @@ func initializeState(state *State) {
 	if state.Receipts == nil {
 		state.Receipts = map[string]string{}
 	}
+	if state.Outbox == nil {
+		state.Outbox = []OutboxEntry{}
+	}
 }
+func (s *Store) Dialect() string { return s.dialect }
 func clone(v State) State {
 	b, _ := json.Marshal(v)
 	var out State

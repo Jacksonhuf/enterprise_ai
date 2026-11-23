@@ -758,4 +758,8 @@ R12-γ：`TestFGDECognitiveUnreachableBlocksReleaseAndChat`、`TestFGDECognitive
 
 R12-γ D/E 侧：`TestFGDECallbackUnreachableDeniesSignedCall`、`test_fg_callback_unreachable.py`。`integrated`：`ensure_fg_validation_services` 与 bootstrap 并存；`TestFGDEIntegratedDownstreamSO1002Chain`。R13 种子：D/E `fg_events.py`（usage/audit 回调 + `fg_event_outbox.jsonl` 重试）；`TestFGDEServiceExecutionDeliversUsageToFG`。
 
-**建议下一轮（v1.88+）**：F/G 侧 outbox 与业务同事务；`fg_de_smoke` integrated 可选路径；FGX-08–18 事件路由差距表。
+### 第188轮增量（v1.88）
+
+R13 F/G 种子：`OutboxEntry` 与轮次同事务审计；`TestTurnPersistCreatesAuditOutboxInSameCommit`。D/E→F/G：capture 门禁扩展 FGX-10/12；[fgx-de-fg-gap-v1.88.md](./fgx-de-fg-gap-v1.88.md)。`fg_de_smoke` 支持 `FG_DE_SMOKE_INTEGRATED=1`。
+
+**建议下一轮（v1.89+）**：outbox flush/重试 worker；MySQL outbox 表；R14 取消/lookup。

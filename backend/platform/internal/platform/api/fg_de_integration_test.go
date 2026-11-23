@@ -481,6 +481,7 @@ func TestFGDEContractCaptureCoverage(t *testing.T) {
 	root := repoRoot(t)
 	cmd := exec.Command("python3", filepath.Join(root, "scripts", "validate-fg-de-contract-coverage.py"), capture)
 	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "COGNARA_REQUIRE_FG_DE_EXTENDED=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s\n%s", err, out)

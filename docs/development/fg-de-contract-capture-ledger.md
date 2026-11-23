@@ -23,9 +23,16 @@
 
 `TestFGDEContractCaptureCoverage` 合并 SO1002 链 + 上两项写入同一 capture 文件。
 
+## v1.88 ingress（D/E→F/G，provider: fg-callback）
+
+| 方法 | 路径 | 测试 |
+|---|---|---|
+| POST | `/internal/v1/audit-events` | `TestFGDEServiceExecutionDeliversUsageToFG` + capture |
+| POST | `/internal/v1/usage-events` | 同上 |
+
 ## 尚未纳入 capture 的 FGX（登记豁免）
 
 | FGX | 路径 | 原因 |
 |---|---|---|
 | 01 | `/internal/v1/assets/discover` | 选择器专项；资产 discover 另测 |
-| 08–18 | 事件/outbox/取消等 | R13/R14；mockae 回归保留 |
+| 13–18 | cancel/lookup/远端 outbox | R14；见 [fgx-de-fg-gap-v1.88.md](./fgx-de-fg-gap-v1.88.md) |

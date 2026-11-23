@@ -21,6 +21,11 @@ EXTENDED = [
     ("POST", r"^/internal/v1/executions$"),
 ]
 
+INGRESS = [
+    ("POST", r"^/internal/v1/usage-events$"),
+    ("POST", r"^/internal/v1/audit-events$"),
+]
+
 
 def main() -> int:
     path = Path(sys.argv[1])
@@ -66,6 +71,23 @@ def main() -> int:
         return 1
     if extended_missing:
         print("WARN: extended D/E paths not captured:", ", ".join(extended_missing))
+    ingress_missing = [
+        f"{method} {pattern}"
+        for method, pattern in INGRESS
+        if not any(
+            row.get("provider") == "fg-callback"
+            and row.get("method") == method
+            and re.fullmatch(pattern, row.get("path", ""))
+            for row in rows
+        )
+    ]
+    if ingress_missing and os.environ.get("COGNARA_REQUIRE_FG_DE_EXTENDED") == "1":
+        print("Missing D/E→F/G ingress capture paths:")
+        for m in ingress_missing:
+            print(f"  - {m}")
+        return 1
+    if ingress_missing:
+        print("WARN: FGX-10/12 ingress not captured:", ", ".join(ingress_missing))
     print(
         f"OK: D/E contract coverage ({len(de_rows)} de-fg-api rows; "
         f"{len(REQUIRED)} required path kinds present)"

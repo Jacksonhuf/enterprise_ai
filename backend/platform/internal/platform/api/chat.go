@@ -171,11 +171,22 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		v.Messages = append(v.Messages, user, answer)
 		v.UpdatedAt = app.Now()
 		st.Sessions[v.ID] = v
+		if s.Store.Dialect() != "mysql" {
+			ev := app.Event{
+				TenantID: p.TenantID, ID: app.ID("event"), OccurredAt: app.Now(),
+				ActorID: p.UserID, ClientID: p.ApplicationID, Action: "application.turn",
+				ResourceID: a.ID, Outcome: "success", RequestID: requestID(r), ExecutionID: answer.ExecutionID,
+			}
+			st.Audit = append(st.Audit, ev)
+			app.EnqueueAuditMirror(st, ev, "/internal/v1/audit-events")
+		}
 		return nil
 	}); e != nil {
 		return e
 	}
-	s.event(p, "application.turn", a.ID, "success", answer.ExecutionID)
+	if s.Store.Dialect() == "mysql" {
+		s.event(p, "application.turn", a.ID, "success", answer.ExecutionID)
+	}
 	stream := completedStream(answer, req.Query)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
