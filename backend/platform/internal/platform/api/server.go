@@ -72,6 +72,7 @@ type Server struct {
 	mu             sync.Mutex
 	running        map[string]context.CancelFunc
 	reconcileState reconcileState
+	workerState    outboxWorkerState
 }
 
 func (s *Server) event(p governance.Principal, action, resource, outcome, execution string) {

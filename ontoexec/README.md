@@ -260,6 +260,8 @@ python run.py
 |---|---|
 | `DE_FG_VALIDATE_DELAY_MS` | 服务执行前可选 sleep，用于 in-flight cancel 窗口测试 |
 | `DE_FG_ASYNC_ABORT=1` | in-flight cancel 写协作式中止信号；配合上项可在延迟中真实退出 |
+| `DE_FG_ASYNC_TASKS=1` | 启用 `POST/GET /internal/v1/async-tasks` 异步服务执行队列 |
+| `DE_FG_ASYNC_POLL_MS` | 轮询建议间隔（默认 200） |
 | `DE_FG_URL` / `DE_FG_DOWNSTREAM` | F/G 回调与下游模式（`rules` / `integrated`） |
 
 ---

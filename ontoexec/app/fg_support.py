@@ -271,6 +271,10 @@ def invocation_purpose(path: str, header: str) -> str:
         return "execution_cancel"
     if "execution-requests/lookup" in path:
         return "execution_recovery"
+    if "/async-tasks/" in path:
+        return "execution_recovery"
+    if path.endswith("/async-tasks"):
+        return "application_turn"
     if "service-executions" in path or path.endswith("/executions"):
         return "application_turn"
     return header or "application_configuration"

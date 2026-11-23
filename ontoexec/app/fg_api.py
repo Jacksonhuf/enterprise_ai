@@ -158,6 +158,8 @@ class FGAuthorization:
 
 @app.get("/healthz")
 def health():
+    from .fg_async_tasks import async_tasks_enabled
+
     mode = "integrated" if downstream_integrated() else "rules-only"
     return {
         "status": "UP",
@@ -171,6 +173,7 @@ def health():
             "g1_url": os.getenv("DE_FG_URL", ""),
         },
         "outbox_pending": outbox_pending_count(),
+        "async_tasks_enabled": async_tasks_enabled(),
     }
 
 
@@ -319,86 +322,39 @@ def invoke(request: Request, body: dict = Body(...)):
     idem = request.headers.get("idempotency-key", "")
     if not idem:
         raise DeError("INVALID_REQUEST", "Idempotency-Key is required")
-    body_digest = request_digest(body)
-    owner = owner_key(auth.principal)
-    cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
-    if cached:
-        return cached["result"]
-    if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
-        raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
-    ref = body.get("service_ref") or {}
-    service_id, version = ref.get("service_id"), ref.get("version")
-    if not service_id or not version:
-        raise DeError("INVALID_REQUEST", "An explicit service ID and version are required")
-    auth.check("SERVICE", service_id, "service.invoke")
-    service_execution_id = "svc_" + idem[:24]
-    definition = e.detail(service_id, version)
-    if not any(
-        s["service_id"] == service_id
-        and s["version"] == version
-        and s["status"] == "PUBLISHED"
-        for s in e.catalog()
-    ):
-        raise DeError("CAPABILITY_UNAVAILABLE", "Service is not published")
-    service_steps_allowed(definition)
-    validate_service_arguments(definition, body.get("arguments") or {})
-    from .fg_in_flight import service_execution_in_flight
-    from .fg_support import optional_validate_delay
+    from .fg_service_invoke import execute_service_execution
 
-    current = authorization.set(auth)
-    execution_id = ""
-    try:
-        with service_execution_in_flight(service_execution_id):
-            try:
-                optional_validate_delay(service_execution_id)
-            finally:
-                from .fg_abort_signal import clear_abort
+    return execute_service_execution(auth, idem, body)
 
-                clear_abort(service_execution_id)
-            result = e.invoke(
-                service_id,
-                version,
-                body.get("arguments") or {},
-                channel=body.get("channel"),
-                principal=auth.native_principal(),
-                correlation={
-                    "request_id": service_correlation_request_id(idem),
-                    "application_id": auth.principal.get("application_id", ""),
-                },
-            )
-            payload = {
-                "status": result["status"],
-                "result": result.get("data"),
-                "step_executions": result.get("steps", []),
-                "evidence_refs": result.get("evidence_refs", []),
-                "error": result.get("error"),
-            }
-            if result.get("status") == "SUCCESS":
-                steps = result.get("steps") or []
-                execution_id = ""
-                if steps:
-                    execution_id = steps[-1].get("execution_id") or ""
-                if not execution_id and result.get("execution_ids"):
-                    execution_id = result["execution_ids"][-1]
-                if execution_id:
-                    deliver_service_completion_events(
-                        auth.headers,
-                        auth.principal,
-                        service_id,
-                        execution_id,
-                    )
-            save_completed(
-                owner,
-                "SERVICE_EXECUTION",
-                idem,
-                body_digest,
-                payload,
-                execution_id=execution_id,
-                service_execution_id=service_execution_id,
-            )
-            return payload
-    finally:
-        authorization.reset(current)
+
+@app.post("/internal/v1/async-tasks")
+def async_task_submit(request: Request, body: dict = Body(...)):
+    auth = FGAuthorization(request)
+    idem = request.headers.get("idempotency-key", "")
+    if not idem:
+        raise DeError("INVALID_REQUEST", "Idempotency-Key is required")
+    from .fg_async_tasks import submit_service_task
+
+    return submit_service_task(auth, idem, body)
+
+
+@app.get("/internal/v1/async-tasks/{task_id}")
+def async_task_poll(request: Request, task_id: str):
+    FGAuthorization(request)
+    from .fg_async_tasks import get_task, public_task_view
+
+    row = get_task(task_id)
+    if not row:
+        raise DeError("ASSET_UNAVAILABLE", "异步任务不存在")
+    return public_task_view(row)
+
+
+@app.post("/internal/v1/async-tasks/{task_id}/cancel")
+def async_task_cancel(request: Request, task_id: str):
+    FGAuthorization(request)
+    from .fg_async_tasks import cancel_task
+
+    return cancel_task(task_id)
 
 
 @app.get("/internal/v1/executions/{execution_id}/evidence")

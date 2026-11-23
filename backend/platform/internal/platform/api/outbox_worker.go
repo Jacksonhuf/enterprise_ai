@@ -23,6 +23,7 @@ func ParseOutboxFlushInterval() time.Duration {
 
 // StartOutboxWorker periodically flushes pending outbox rows when PlatformURL is set.
 func (s *Server) StartOutboxWorker(ctx context.Context, interval time.Duration) {
+	s.noteOutboxWorkerConfig(interval)
 	if interval <= 0 || strings.TrimSpace(s.PlatformURL) == "" {
 		return
 	}
@@ -34,7 +35,8 @@ func (s *Server) StartOutboxWorker(ctx context.Context, interval time.Duration) 
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				_, _ = s.runOutboxFlush(ctx)
+				n, err := s.runOutboxFlush(ctx)
+				s.noteOutboxWorkerTick(n, err != nil)
 				s.maybeReconcileAfterFlush(ctx, "42")
 			}
 		}

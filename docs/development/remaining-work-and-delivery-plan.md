@@ -866,4 +866,12 @@ R13：`GET /internal/v1/outbox-metrics?format=prometheus` 输出 OpenMetrics 文
 
 R21：`GET /api/v1/cognitive/runtime-status` 增加 `observability`（outbox 指标路径、worker 间隔、reconcile 快照字段）；`TestRuntimeStatusObservabilityHints`。`ontoexec/README.md` 补充 `DE_FG_*` 联调变量说明。
 
-**建议下一轮（v1.114+）**：DE 真异步任务队列与生产级 poll；MySQL outbox worker 运维手册。
+### 第214轮增量（v1.114）
+
+R14：`DE_FG_ASYNC_TASKS=1` 启用 `POST/GET/POST-cancel /internal/v1/async-tasks`（`SERVICE_EXECUTION` 后台队列、`recommended_poll_interval_ms`）；共享 `fg_service_invoke.execute_service_execution`；`invocation_purpose` 覆盖 async 路径；`test_fg_async_tasks.py`。
+
+### 第215轮增量（v1.115）
+
+R13/R21：outbox worker 记录 `last_tick_at` / `last_tick_delivered` → `runtime-status.observability.outbox_worker`；`docs/development/outbox-worker-operations.md` 运维手册。
+
+**建议下一轮（v1.116+）**：MySQL 单 leader 选举；DE async 与真实 E 执行栈贯通验收。

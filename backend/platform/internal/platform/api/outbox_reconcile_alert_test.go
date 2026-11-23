@@ -54,7 +54,12 @@ func TestOutboxWorkerUpdatesReconcileSnapshot(t *testing.T) {
 	for time.Now().Before(deadline) {
 		out := decode(t, f.request("demo-admin", "GET", "/api/v1/cognitive/governance/outbox", nil, 200))
 		if dr, ok := out["delivery_reconcile"].(map[string]any); ok && dr["matched"].(float64) >= 1 {
-			return
+			rt := decode(t, f.request("demo-user", "GET", "/api/v1/cognitive/runtime-status", nil, 200))
+			obs := rt["observability"].(map[string]any)
+			worker := obs["outbox_worker"].(map[string]any)
+			if worker["last_tick_delivered"].(float64) >= 1 {
+				return
+			}
 		}
 		time.Sleep(40 * time.Millisecond)
 	}
