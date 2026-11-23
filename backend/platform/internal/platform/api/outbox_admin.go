@@ -32,7 +32,10 @@ func (s *Server) flushOutbox(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) flushOutboxBestEffort(ctx context.Context) {
 	if s.Store.Dialect() == "mysql" {
-		return
+		ok, err := s.Store.MySQLOutboxTurnCoCommitEnabled(ctx)
+		if err != nil || !ok {
+			return
+		}
 	}
 	_ = s.Store.UpdateOperationalContext(ctx, func(st *app.State) error {
 		app.FlushOutboxEntries(st, time.Now())

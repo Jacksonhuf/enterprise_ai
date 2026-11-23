@@ -24,3 +24,8 @@ COGNARA_REQUIRE_FG_DE_TESTS=1 go test -C backend/platform -count=1 \
 
 - `POST /api/v1/sessions/{session_id}/stop`：在清理 `active_turn_id` 与本地 SSE 取消后，若助手消息含 `execution_id`，以 `execution_cancel` purpose 调用 D/E `POST /internal/v1/executions/{id}/cancel`。
 - 响应增加 `remote_cancel_status`（`NOT_SUPPORTED` / `UNREACHABLE` / `ACCEPTED`）与 `execution_id`，不将 stub 宣称为已完成远端取消。
+
+## v1.96 MySQL schema9 outbox flush 持久化
+
+- `applyMySQLOutboxAppendDelta` 允许投递字段（status/attempts/next_attempt_at）补丁更新。
+- 治理 `outbox/flush` 在 schema9 MySQL 上可将 `audit.mirror` 标为 `DELIVERED`；`TestOutboxFlushMarksMirrorDeliveredMySQLSchema9`（MySQL 门禁）。

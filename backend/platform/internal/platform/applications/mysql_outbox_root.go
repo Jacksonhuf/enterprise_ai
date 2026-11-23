@@ -155,6 +155,41 @@ func insertMySQLOutboxRow(ctx context.Context, tx *sql.Tx, entry OutboxEntry) er
 	return err
 }
 
+func outboxDeliveryPatchOnly(before, after json.RawMessage) bool {
+	var a, b OutboxEntry
+	if json.Unmarshal(before, &a) != nil || json.Unmarshal(after, &b) != nil {
+		return false
+	}
+	a.Status, a.Attempts, a.NextAttemptAt = "", 0, ""
+	b.Status, b.Attempts, b.NextAttemptAt = "", 0, ""
+	left, err := json.Marshal(a)
+	if err != nil {
+		return false
+	}
+	right, err := json.Marshal(b)
+	if err != nil {
+		return false
+	}
+	return equalApplicationJSON(left, right)
+}
+
+func patchMySQLOutboxDelivery(ctx context.Context, tx *sql.Tx, entry OutboxEntry) error {
+	var ordinal uint64
+	if err := tx.QueryRowContext(ctx, `SELECT ordinal FROM cognara_fg_outbox WHERE outbox_id=?`, entry.ID).Scan(&ordinal); err != nil {
+		return err
+	}
+	meta, err := json.Marshal(map[string]any{
+		"kind": entry.Kind, "target_path": entry.TargetPath, "ref_event_id": entry.RefEventID,
+		"status": entry.Status, "attempts": entry.Attempts, "ordinal": ordinal,
+	})
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE cognara_fg_outbox SET status=?, attempts=?, next_attempt_at=?, metadata=? WHERE outbox_id=?`,
+		entry.Status, entry.Attempts, entry.NextAttemptAt, string(meta), entry.ID)
+	return err
+}
+
 func applyMySQLOutboxAppendDelta(ctx context.Context, tx *sql.Tx, before, after []OutboxEntry) error {
 	beforeByID := map[string]json.RawMessage{}
 	for _, item := range before {
@@ -170,11 +205,18 @@ func applyMySQLOutboxAppendDelta(ctx context.Context, tx *sql.Tx, before, after 
 			return err
 		}
 		if prev, ok := beforeByID[item.ID]; ok {
-			if !equalApplicationJSON(prev, raw) {
-				return errRelationalOutboxDomain
+			if equalApplicationJSON(prev, raw) {
+				delete(beforeByID, item.ID)
+				continue
 			}
-			delete(beforeByID, item.ID)
-			continue
+			if outboxDeliveryPatchOnly(prev, raw) {
+				if err = patchMySQLOutboxDelivery(ctx, tx, item); err != nil {
+					return err
+				}
+				delete(beforeByID, item.ID)
+				continue
+			}
+			return errRelationalOutboxDomain
 		}
 		if err = insertMySQLOutboxRow(ctx, tx, item); err != nil {
 			return err

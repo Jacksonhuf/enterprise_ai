@@ -790,4 +790,8 @@ R13：MySQL schema9 聊天轮次与 audit/outbox 同事务（session writer + `M
 
 R14：会话 stop 在清理 `active_turn_id` 后联动 D/E cancel stub，响应 `remote_cancel_status`；`TestStopClearsActiveTurnAndReportsRemoteCancel`。
 
-**建议下一轮（v1.96+）**：D/E 远端取消真实现；outbox worker 投递；FGX 证据链端到端 capture。
+### 第196轮增量（v1.96）
+
+R13：MySQL schema9 outbox 投递状态补丁（flush 持久化 DELIVERED）；治理 flush 不再仅限 JSON store。
+
+**建议下一轮（v1.97+）**：向 D/E 真实 POST audit mirror；远端取消真实现；FGX 证据链端到端 capture。
