@@ -953,4 +953,11 @@ v1.132 签收路径联席与主表 **#8 dashboard 签核路径** dry-run 同窗�
 
 见 `test-report-v1.134.md`。
 
-**建议下一轮（v1.135+）**：SO1003 integrated smoke 探针（可选链）；linkage v1.65 与 V1134 链顶 dashboard 一步去重审计。
+### 第235轮增量（v1.135）
+
+- runbook **V1135**（84 步）：V1134 dashboard CI 去重审计（C83–C84）；链内含 SO1003 烟测探针步骤。
+- R19：`FG_DE_SMOKE_SO1003` + `probe-fg-de-so1003-replenishment-boundary.py`（无需 chat 链）。
+
+见 `test-report-v1.135.md`。
+
+**建议下一轮（v1.136+）**：integrated 下 SO1003 delivery-commit 只读探针；fg-validation 链长/耗时预算登记。

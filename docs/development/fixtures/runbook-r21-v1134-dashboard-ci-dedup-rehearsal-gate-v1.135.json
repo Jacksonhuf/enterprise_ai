@@ -1,0 +1,7 @@
+{
+  "gate_status": "R21_DASHBOARD_V1134_CI_DEDUP_REHEARSAL_GATE_V1135",
+  "not_production": true,
+  "ci_dedup_audit_ledger_fixture": "runbook-r21-v1134-dashboard-ci-dedup-audit-ledger-v1.135.json",
+  "production_apply_forbidden": true,
+  "notes": "dashboard CI 去重审计门禁"
+}
