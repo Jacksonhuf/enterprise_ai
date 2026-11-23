@@ -252,7 +252,19 @@ python run.py
 
 ---
 
-## 10. 相关文档
+## 10. F/G 联调进程（`app.fg_api`）
+
+`make dev-de` / `uvicorn app.fg_api:app` 时可用下列环境变量（验证集，非生产语义）：
+
+| 变量 | 作用 |
+|---|---|
+| `DE_FG_VALIDATE_DELAY_MS` | 服务执行前可选 sleep，用于 in-flight cancel 窗口测试 |
+| `DE_FG_ASYNC_ABORT=1` | in-flight cancel 写协作式中止信号；配合上项可在延迟中真实退出 |
+| `DE_FG_URL` / `DE_FG_DOWNSTREAM` | F/G 回调与下游模式（`rules` / `integrated`） |
+
+---
+
+## 11. 相关文档
 
 | 文档 | 内容 |
 |---|---|

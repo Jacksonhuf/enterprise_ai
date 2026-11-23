@@ -37,6 +37,7 @@ func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 	if !reconcile.At.IsZero() && !reconcile.stale(time.Now(), 10*time.Minute) {
 		payload["delivery_reconcile_alert"] = reconcile.alert()
 	}
+	payload["observability"] = s.observabilityHints()
 	Write(w, payload)
 	return nil
 }

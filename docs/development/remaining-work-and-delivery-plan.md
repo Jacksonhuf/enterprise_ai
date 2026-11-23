@@ -862,4 +862,8 @@ R14：`DE_FG_ASYNC_ABORT=1` 时 in-flight cancel 返回 **`CANCEL_ACCEPTED`** �
 
 R13：`GET /internal/v1/outbox-metrics?format=prometheus` 输出 OpenMetrics 文本（`cognara_outbox_*`）；`TestOutboxMetricsPrometheusText`。
 
-**建议下一轮（v1.113+）**：DE 真异步任务队列与生产级 poll；MySQL outbox worker 运维手册。
+### 第213轮增量（v1.113）
+
+R21：`GET /api/v1/cognitive/runtime-status` 增加 `observability`（outbox 指标路径、worker 间隔、reconcile 快照字段）；`TestRuntimeStatusObservabilityHints`。`ontoexec/README.md` 补充 `DE_FG_*` 联调变量说明。
+
+**建议下一轮（v1.114+）**：DE 真异步任务队列与生产级 poll；MySQL outbox worker 运维手册。
