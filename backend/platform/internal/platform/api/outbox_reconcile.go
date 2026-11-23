@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
-	app "github.com/Tencent/WeKnora/internal/platform/applications"
 )
 
 func (s *Server) peerDeliveryBase() string {
@@ -39,6 +37,10 @@ func (s *Server) reconcileOutbox(w http.ResponseWriter, r *http.Request) error {
 	if peer == "" {
 		return fail(400, "INVALID_REQUEST", "请提供 peer_base_url 或配置 PlatformURL/OutboxPeerURL")
 	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	snap := s.buildOutboxReconcileReport(ctx, peer, p.TenantID)
+	s.reconcileState.set(snap)
 	st := s.Store.ReadOperational()
 	type row struct {
 		OutboxID   string `json:"outbox_id"`
@@ -47,9 +49,6 @@ func (s *Server) reconcileOutbox(w http.ResponseWriter, r *http.Request) error {
 		Peer       string `json:"peer_receipt"`
 	}
 	var rows []row
-	matched, missing := 0, 0
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
 	for _, item := range st.Outbox {
 		if item.TenantID != p.TenantID || item.Kind != "audit.mirror" {
 			continue
@@ -61,17 +60,17 @@ func (s *Server) reconcileOutbox(w http.ResponseWriter, r *http.Request) error {
 				peerStatus = "UNREACHABLE"
 			} else if ok {
 				peerStatus = "PRESENT"
-				matched++
 			} else {
 				peerStatus = "MISSING"
-				missing++
 			}
 		}
 		rows = append(rows, row{item.ID, item.RefEventID, item.Status, peerStatus})
 	}
+	alert := snap.alert()
 	Write(w, map[string]any{
-		"peer_base_url": peer, "checked": len(rows), "matched": matched, "missing": missing,
-		"items": rows, "sampled_at": app.Now(),
+		"peer_base_url": peer, "checked": snap.Checked, "matched": snap.Matched,
+		"missing": snap.Missing, "unreachable": snap.Unreachable, "reconcile_alert": alert,
+		"items": rows, "sampled_at": snap.SampledAt,
 	})
 	return nil
 }

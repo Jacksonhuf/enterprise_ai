@@ -46,3 +46,9 @@ COGNARA_REQUIRE_FG_DE_TESTS=1 go test -C backend/platform -count=1 \
 
 - 独立 peer store 投递 + `governance/outbox/reconcile` 探针 `delivery-receipts`。
 - `COGNARA_OUTBOX_PENDING_MAX` 触发 `/ready` 降级；lookup 回传 `cancel_intent_recorded`。
+
+## v1.106–v1.108 自动对账与取消窗口
+
+- Worker/flush 后写入 `delivery_reconcile`；治理 outbox 与 `/ready` 展示 `missing`/`unreachable`。
+- `COGNARA_OUTBOX_RECONCILE_FAIL_READY=1`：peer 回执异常时 `/ready` DEGRADED。
+- D/E：`optional_validate_delay` + in-flight 优先于 completed 的 cancel 判定。

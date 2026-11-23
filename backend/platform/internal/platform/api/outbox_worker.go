@@ -35,6 +35,7 @@ func (s *Server) StartOutboxWorker(ctx context.Context, interval time.Duration) 
 				return
 			case <-ticker.C:
 				_, _ = s.runOutboxFlush(ctx)
+				s.maybeReconcileAfterFlush(ctx, "42")
 			}
 		}
 	}()

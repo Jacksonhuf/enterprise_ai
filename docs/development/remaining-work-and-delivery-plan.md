@@ -830,4 +830,16 @@ R21：`COGNARA_OUTBOX_PENDING_MAX` → `/ready` `status: DEGRADED`；`TestReadyD
 
 R14：`fg_cancel_intent` + lookup `cancel_intent_recorded`；`test_fg_cancel_intent_lookup.py`。
 
-**建议下一轮（v1.106+）**：异步下游真取消；reconcile 自动告警；独立 store 审计去重策略。
+### 第206轮增量（v1.106）
+
+R13：worker/flush 后自动 reconcile 快照；治理 `outbox` 与 `runtime-status` 输出 `delivery_reconcile`。
+
+### 第207轮增量（v1.107）
+
+R21：`COGNARA_OUTBOX_RECONCILE_FAIL_READY=1` → peer 回执缺口时 `/ready` DEGRADED。
+
+### 第208轮增量（v1.108）
+
+R14：cancel 先判 in-flight；`DE_FG_VALIDATE_DELAY_MS` / `optional_validate_delay`（联调/压测窗口种子）。
+
+**建议下一轮（v1.109+）**：独立 store 审计去重；指标导出；异步下游真中止。

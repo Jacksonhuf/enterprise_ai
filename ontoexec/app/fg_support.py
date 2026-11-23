@@ -480,3 +480,16 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
         },
         "redactions": list(evidence.get("redactions") or []),
     }
+
+
+def optional_validate_delay() -> None:
+    """Optional sleep for R14 in-flight cancel window tests (DE_FG_VALIDATE_DELAY_MS)."""
+    import os
+    import time
+
+    try:
+        ms = int(os.getenv("DE_FG_VALIDATE_DELAY_MS", "0") or 0)
+    except ValueError:
+        return
+    if ms > 0:
+        time.sleep(ms / 1000.0)

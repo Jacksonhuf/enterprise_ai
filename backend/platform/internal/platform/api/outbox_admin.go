@@ -120,6 +120,9 @@ func (s *Server) flushOutbox(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
+	if strings.TrimSpace(s.peerDeliveryBase()) != "" {
+		s.maybeReconcileAfterFlush(r.Context(), p.TenantID)
+	}
 	pending := 0
 	for _, row := range s.Store.ReadOperational().Outbox {
 		if row.Status == "PENDING" && row.TenantID == p.TenantID {

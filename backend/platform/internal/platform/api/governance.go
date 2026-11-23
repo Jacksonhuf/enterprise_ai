@@ -114,10 +114,19 @@ func (s *Server) governanceList(w http.ResponseWriter, r *http.Request) error {
 				"attempts": item.Attempts, "ref_event_id": item.RefEventID, "created_at": item.CreatedAt,
 			})
 		}
-		Write(w, map[string]any{
+		payload := map[string]any{
 			"items": rows, "pending_count": pending, "delivered_count": delivered,
 			"sampled_at": app.Now(), "mode": "validation",
-		})
+		}
+		reconcile := s.reconcileState.get()
+		if reconcile.TenantID == p.TenantID && !reconcile.stale(time.Now(), 10*time.Minute) {
+			payload["delivery_reconcile"] = map[string]any{
+				"peer_base_url": reconcile.PeerBaseURL, "matched": reconcile.Matched,
+				"missing": reconcile.Missing, "unreachable": reconcile.Unreachable,
+				"reconcile_alert": reconcile.alert(), "sampled_at": reconcile.SampledAt,
+			}
+		}
+		Write(w, payload)
 		return nil
 	case "status":
 		p.Purpose = "application_configuration"

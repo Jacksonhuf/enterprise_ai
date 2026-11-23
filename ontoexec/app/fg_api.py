@@ -343,11 +343,13 @@ def invoke(request: Request, body: dict = Body(...)):
     service_steps_allowed(definition)
     validate_service_arguments(definition, body.get("arguments") or {})
     from .fg_in_flight import service_execution_in_flight
+    from .fg_support import optional_validate_delay
 
     current = authorization.set(auth)
     execution_id = ""
     try:
         with service_execution_in_flight(service_execution_id):
+            optional_validate_delay()
             result = e.invoke(
                 service_id,
                 version,
@@ -409,18 +411,18 @@ def _cancel_response(target_id: str) -> dict:
         "cancel_request_id": "cancel_" + uuid.uuid4().hex[:12],
         "target_id": target_id,
     }
-    row = execution_record_by_id(target_id)
-    if row and row.get("result"):
-        msg = "执行已完成，取消为无操作；不能声称已经中止进行中的远端任务"
-        if row.get("service_execution_id") == target_id:
-            msg = "服务执行已完成，取消为无操作"
-        return {**base, "status": "NO_OP_ALREADY_COMPLETED", "message": msg}
     if is_in_flight(target_id):
         return {
             **base,
             "status": "CANCEL_RECEIVED",
             "message": "已记录取消意图；同步验证路径无法中断进行中的计算",
         }
+    row = execution_record_by_id(target_id)
+    if row and row.get("result"):
+        msg = "执行已完成，取消为无操作；不能声称已经中止进行中的远端任务"
+        if row.get("service_execution_id") == target_id:
+            msg = "服务执行已完成，取消为无操作"
+        return {**base, "status": "NO_OP_ALREADY_COMPLETED", "message": msg}
     return {
         **base,
         "status": "NOT_SUPPORTED",

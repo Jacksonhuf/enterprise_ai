@@ -69,8 +69,9 @@ type Server struct {
 	PlatformURL string
 	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
 	PeerDeliveryURL string
-	mu          sync.Mutex
-	running     map[string]context.CancelFunc
+	mu             sync.Mutex
+	running        map[string]context.CancelFunc
+	reconcileState reconcileState
 }
 
 func (s *Server) event(p governance.Principal, action, resource, outcome, execution string) {
@@ -214,9 +215,20 @@ func (s *Server) Handler() http.Handler {
 		if alert && pending > max {
 			status = "DEGRADED"
 		}
+		reconcile := s.reconcileState.get()
+		if s.reconcileFailReadyEnabled() && !reconcile.stale(time.Now(), 5*time.Minute) && reconcile.alert() {
+			status = "DEGRADED"
+		}
 		payload := map[string]any{"status": status, "persistence": "UP", "mode": "validation", "outbox_pending": pending}
 		if alert {
 			payload["outbox_pending_max"] = max
+		}
+		if !reconcile.At.IsZero() {
+			payload["delivery_reconcile"] = map[string]any{
+				"matched": reconcile.Matched, "missing": reconcile.Missing,
+				"unreachable": reconcile.Unreachable, "alert": reconcile.alert(),
+				"sampled_at": reconcile.SampledAt,
+			}
 		}
 		Write(w, payload)
 	})

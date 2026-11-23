@@ -1,7 +1,9 @@
 package api
 
 import (
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"net/http"
+	"time"
 )
 
 func (s *Server) models(w http.ResponseWriter, r *http.Request) error {
@@ -26,7 +28,16 @@ func (s *Server) testModel(w http.ResponseWriter, r *http.Request) error {
 }
 func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 	enabled := s.configuredModels()
-	Write(w, map[string]any{"mode": "validation", "agent_engine": "weknora-react", "models_configured": enabled})
+	st := s.Store.ReadOperational()
+	payload := map[string]any{
+		"mode": "validation", "agent_engine": "weknora-react", "models_configured": enabled,
+		"outbox_pending": app.CountPendingOutbox(st),
+	}
+	reconcile := s.reconcileState.get()
+	if !reconcile.At.IsZero() && !reconcile.stale(time.Now(), 10*time.Minute) {
+		payload["delivery_reconcile_alert"] = reconcile.alert()
+	}
+	Write(w, payload)
 	return nil
 }
 
