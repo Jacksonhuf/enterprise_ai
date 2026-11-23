@@ -974,4 +974,11 @@ v1.132 签收路径联席与主表 **#8 dashboard 签核路径** dry-run 同窗�
 
 见 `test-report-v1.137.md`。
 
-**建议下一轮（v1.138+）**：delivery-commit 经 F/G `service-executions` 发布路径探针；链耗时与 billing 空跑登记联动。
+### 第238轮增量（v1.138）
+
+- **V1138**（93 步）：SO1003 **service-executions** 发布路径探针（C89）；**CI billing 空跑**与耗时分级联动（C90）。
+- 探针内 `save_release` + `PUBLISHED` 后 `execute_service_execution`；`DE_FG_URL` + mock 回调。
+
+见 `test-report-v1.138.md`。
+
+**建议下一轮（v1.139+）**：delivery-commit 默认发布进 `ensure_data_plane`；billing 空跑写入 workflow annotation 样例。

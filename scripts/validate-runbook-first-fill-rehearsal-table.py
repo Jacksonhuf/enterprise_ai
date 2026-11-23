@@ -55,8 +55,9 @@ def main() -> None:
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1135",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1136",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1137",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1138",
     ):
-        raise SystemExit("rehearsal_status must be V150–V1137")
+        raise SystemExit("rehearsal_status must be V150–V1138")
     if not doc.get("not_production"):
         raise SystemExit("not_production must be true")
     links = doc.get("links", {})
@@ -508,6 +509,20 @@ def main() -> None:
                 raise SystemExit(f"V1137 requires {key} v1.137")
         if "v1.136" not in links.get("fg_de_integrated_so1003_delivery_commit_probe_fixture", ""):
             raise SystemExit("V1137 must retain v1.136 readonly delivery-commit probe")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1138":
+        for need in ("C89", "C90"):
+            if need not in refs:
+                raise SystemExit(f"V1138 checklist_rows must include {need}")
+        if "v1.138" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1138 requires log_alignment_fixture v1.138")
+        for key in (
+            "fg_de_integrated_so1003_delivery_commit_service_execution_probe_fixture",
+            "runbook_fg_validation_ci_billing_empty_run_rehearsal_gate_fixture",
+        ):
+            if "v1.138" not in links.get(key, ""):
+                raise SystemExit(f"V1138 requires {key} v1.138")
+        if "v1.137" not in links.get("fg_de_integrated_so1003_delivery_commit_execute_probe_fixture", ""):
+            raise SystemExit("V1138 must retain v1.137 execute probe link")
     for row in doc.get("checklist_rows", []):
         val = str(row.get("rehearsal_value", ""))
         if "PLACEHOLDER" in val.upper():

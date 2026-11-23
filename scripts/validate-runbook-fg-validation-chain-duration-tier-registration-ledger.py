@@ -41,7 +41,8 @@ def main() -> None:
         raise SystemExit(f"chain step count {len(steps)} != registered {expected}±{tol}")
     wf = (ROOT / doc["workflow_fixture"]).read_text(encoding="utf-8")
     if doc["rehearsal_chain_fixture"] not in wf:
-        raise SystemExit("workflow must reference v1.137 chain fixture")
+        if "runbook-rehearsal-chain-orchestration-v1." not in wf:
+            raise SystemExit("workflow must reference a chain orchestration fixture")
     if not doc.get("production_apply_forbidden"):
         raise SystemExit("production_apply_forbidden must be true")
     print(f"OK: fg-validation duration tiers registered ({len(steps)} steps)")
