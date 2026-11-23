@@ -960,4 +960,11 @@ v1.132 签收路径联席与主表 **#8 dashboard 签核路径** dry-run 同窗�
 
 见 `test-report-v1.135.md`。
 
-**建议下一轮（v1.136+）**：integrated 下 SO1003 delivery-commit 只读探针；fg-validation 链长/耗时预算登记。
+### 第236轮增量（v1.136）
+
+- **V1136**（87 步）：`fg-validation` 链长预算登记（C86）+ SO1003 **delivery-commit 只读探针**（C85）。
+- `FG_DE_SMOKE_SO1003_DELIVERY=1` 在 integrated smoke 下核对契约，不调用 execution。
+
+见 `test-report-v1.136.md`。
+
+**建议下一轮（v1.137+）**：integrated 下 SO1003 delivery-commit 真执行探针（bootstrap 数据）；链耗时 CI 分级告警登记。

@@ -65,8 +65,9 @@ def main() -> None:
         "R21_OPEN_GAP_DASHBOARD_V1133",
         "R21_OPEN_GAP_DASHBOARD_V1134",
         "R21_OPEN_GAP_DASHBOARD_V1135",
+        "R21_OPEN_GAP_DASHBOARD_V1136",
     ):
-        raise SystemExit("linkage_status must be V153–V1135")
+        raise SystemExit("linkage_status must be V153–V1136")
     for doc in link.get("runbook_docs", []):
         if not (ROOT / "docs/development" / doc).is_file():
             raise SystemExit(f"missing doc {doc}")
@@ -551,6 +552,35 @@ def main() -> None:
         run(
             "validate-runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate.py",
             link["r21_dashboard_v1133_v165_linkage_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1136":
+        if "v1.136" not in chain_fixture:
+            raise SystemExit("V1136 dashboard must use v1.136 rehearsal chain")
+        for key, script in (
+            (
+                "fg_de_integrated_so1003_delivery_commit_probe_fixture",
+                "validate-fg-de-integrated-so1003-delivery-commit-probe.py",
+            ),
+            (
+                "runbook_fg_validation_chain_budget_registration_ledger_fixture",
+                "validate-runbook-fg-validation-chain-budget-registration-ledger.py",
+            ),
+            (
+                "runbook_fg_validation_chain_budget_rehearsal_gate_fixture",
+                "validate-runbook-fg-validation-chain-budget-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1136 dashboard must name {key}")
+            run(script, fx)
+        fx = link.get("r21_v1134_dashboard_ci_dedup_audit_ledger_fixture", "")
+        if not fx:
+            raise SystemExit("V1136 must name r21_v1134_dashboard_ci_dedup_audit_ledger_fixture")
+        run("validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py", fx)
+        run(
+            "validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py",
+            link["r21_v1134_dashboard_ci_dedup_rehearsal_gate_fixture"],
         )
     print("OK: R21 open-gap dashboard linkage")
     print(f"Validated {path}")

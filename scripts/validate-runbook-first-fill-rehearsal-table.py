@@ -53,8 +53,9 @@ def main() -> None:
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1133",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1134",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1135",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1136",
     ):
-        raise SystemExit("rehearsal_status must be V150–V1135")
+        raise SystemExit("rehearsal_status must be V150–V1136")
     if not doc.get("not_production"):
         raise SystemExit("not_production must be true")
     links = doc.get("links", {})
@@ -478,6 +479,20 @@ def main() -> None:
             raise SystemExit("V1135 requires SO1003 smoke probe fixture v1.135")
         if "v1.134" not in links.get("r21_dashboard_v1133_v165_linkage_registration_ledger_fixture", ""):
             raise SystemExit("V1135 must retain v1.134 linkage registration")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1136":
+        for need in ("C85", "C86"):
+            if need not in refs:
+                raise SystemExit(f"V1136 checklist_rows must include {need}")
+        if "v1.136" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1136 requires log_alignment_fixture v1.136")
+        for key in (
+            "fg_de_integrated_so1003_delivery_commit_probe_fixture",
+            "runbook_fg_validation_chain_budget_rehearsal_gate_fixture",
+        ):
+            if "v1.136" not in links.get(key, ""):
+                raise SystemExit(f"V1136 requires {key} v1.136")
+        if "v1.135" not in links.get("fg_de_integrated_so1003_smoke_probe_fixture", ""):
+            raise SystemExit("V1136 must retain v1.135 SO1003 smoke probe")
     for row in doc.get("checklist_rows", []):
         val = str(row.get("rehearsal_value", ""))
         if "PLACEHOLDER" in val.upper():

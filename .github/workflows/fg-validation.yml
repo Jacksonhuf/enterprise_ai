@@ -94,7 +94,7 @@ jobs:
           FG_DE_SMOKE_SO1003=1 COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-token python3 ontoexec/scripts/fg_de_smoke.py
       - name: F/G ↔ D/E integrated smoke (SO1002 usage + outbox)
         run: |
-          COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-integrated FG_DE_SMOKE_INTEGRATED=1 \
+          COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-integrated FG_DE_SMOKE_INTEGRATED=1 FG_DE_SMOKE_SO1003_DELIVERY=1 \
             python3 ontoexec/scripts/fg_de_smoke.py
       - name: Platform Go tests
         run: |
@@ -318,19 +318,22 @@ jobs:
       - run: python scripts/validate-runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate.py docs/development/fixtures/runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate-v1.134.json
       - run: python scripts/validate-fg-de-integrated-so1003-order.py docs/development/fixtures/fg-de-integrated-so1003-order-v1.134.json
       - run: python scripts/validate-fg-de-integrated-so1003-smoke-probe.py docs/development/fixtures/fg-de-integrated-so1003-smoke-probe-v1.135.json
-      - run: python scripts/validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py docs/development/fixtures/runbook-r21-v1134-dashboard-ci-dedup-audit-ledger-v1.135.json
+      - run: python scripts/validate-fg-de-integrated-so1003-delivery-commit-probe.py docs/development/fixtures/fg-de-integrated-so1003-delivery-commit-probe-v1.136.json
+      - run: python scripts/validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py docs/development/fixtures/runbook-r21-v1134-dashboard-ci-dedup-audit-ledger-v1.136.json
       - run: python scripts/validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py docs/development/fixtures/runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate-v1.135.json
-      - run: python scripts/validate-runbook-first-fill-rehearsal-table.py docs/development/fixtures/schema8-runbook-first-fill-rehearsal-table-v1.135.json
-      - run: python scripts/validate-runbook-log-rehearsal-alignment.py docs/development/fixtures/runbook-log-rehearsal-alignment-v1.135.json
+      - run: python scripts/validate-runbook-fg-validation-chain-budget-registration-ledger.py docs/development/fixtures/runbook-fg-validation-chain-budget-registration-ledger-v1.136.json
+      - run: python scripts/validate-runbook-fg-validation-chain-budget-rehearsal-gate.py docs/development/fixtures/runbook-fg-validation-chain-budget-rehearsal-gate-v1.136.json
+      - run: python scripts/validate-runbook-first-fill-rehearsal-table.py docs/development/fixtures/schema8-runbook-first-fill-rehearsal-table-v1.136.json
+      - run: python scripts/validate-runbook-log-rehearsal-alignment.py docs/development/fixtures/runbook-log-rehearsal-alignment-v1.136.json
       - run: python scripts/validate-production-exporter-review.py docs/development/fixtures/production-exporter-review-g4-appendix-rehearsal-v1.60.json
       - run: python scripts/validate-r02-matrix-global-gap-r18-cross-index.py docs/development/fixtures/r02-matrix-global-gap-r18-cross-index-v1.57.json
       - run: python scripts/validate-r02-matrix-global-gap-visualization.py docs/development/fixtures/r02-matrix-global-gap-visualization-v1.57.json
       - run: python scripts/validate-r02-global-gap-dashboard-matrix-joint.py docs/development/fixtures/r02-global-gap-dashboard-matrix-joint-v1.57.json
-      - run: python scripts/validate-runbook-rehearsal-chain-orchestration.py docs/development/fixtures/runbook-rehearsal-chain-orchestration-v1.135.json
+      - run: python scripts/validate-runbook-rehearsal-chain-orchestration.py docs/development/fixtures/runbook-rehearsal-chain-orchestration-v1.136.json
       - name: R21 open-gap dashboard linkage (chain run in previous step)
         env:
           FG_SKIP_REHEARSAL_CHAIN_ORCHESTRATION: "1"
-        run: python scripts/validate-r21-open-gap-dashboard-linkage.py docs/development/fixtures/r21-open-gap-dashboard-linkage-v1.135.json
+        run: python scripts/validate-r21-open-gap-dashboard-linkage.py docs/development/fixtures/r21-open-gap-dashboard-linkage-v1.136.json
       - run: python scripts/validate-r18-implicit-default-spot-catalog.py docs/development/fixtures/r18-implicit-default-spot-catalog-v1.37.json
       - run: python scripts/validate-r18-headroom-slo-linkage.py docs/development/fixtures/r18-headroom-slo-linkage-v1.37.json
       - run: python scripts/validate-r18-tolerance-tightening-candidates.py docs/development/fixtures/r18-tolerance-tightening-candidates-v1.38.json

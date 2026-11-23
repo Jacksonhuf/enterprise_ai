@@ -1,0 +1,21 @@
+{
+  "ledger_status": "RUNBOOK_FG_VALIDATION_CHAIN_BUDGET_REGISTRATION_V1136",
+  "not_production": true,
+  "rehearsal_chain_fixture": "runbook-rehearsal-chain-orchestration-v1.136.json",
+  "workflow_fixture": ".github/workflows/fg-validation.yml",
+  "dashboard_dedup_audit_fixture": "runbook-r21-v1134-dashboard-ci-dedup-audit-ledger-v1.136.json",
+  "registered_budget": {
+    "chain_step_count": 87,
+    "step_count_tolerance": 0,
+    "nested_gate_steps_marked_heavy": [
+      "validate-runbook-r21-dashboard-v1133-v165-linkage-registration-ledger.py",
+      "validate-runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate.py"
+    ],
+    "workflow_run_chain_step": true,
+    "dashboard_skip_env_var": "FG_SKIP_REHEARSAL_CHAIN_ORCHESTRATION"
+  },
+  "budget_registration_complete": false,
+  "production_apply_forbidden": true,
+  "pilot_docs": ["remaining-work-and-delivery-plan.md"],
+  "notes": "V1136 fg-validation 链长与 CI 去重预算登记（mock）"
+}

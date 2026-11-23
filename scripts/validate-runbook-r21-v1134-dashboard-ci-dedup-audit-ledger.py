@@ -18,8 +18,11 @@ def main() -> None:
     rules = doc.get("ci_dedup_rules", {})
     forbidden = rules.get("forbidden_chain_step_script", "")
     chain = json.loads((FX / doc["rehearsal_chain_fixture"]).read_text())
-    if chain.get("chain_status") != "RUNBOOK_REHEARSAL_CHAIN_V1135":
-        raise SystemExit("audit chain must be V1135")
+    if chain.get("chain_status") not in (
+        "RUNBOOK_REHEARSAL_CHAIN_V1135",
+        "RUNBOOK_REHEARSAL_CHAIN_V1136",
+    ):
+        raise SystemExit("audit chain must be V1135 or V1136")
     for step in chain.get("steps", []):
         if step.get("script") == forbidden:
             raise SystemExit("dashboard linkage must not appear as chain step")
