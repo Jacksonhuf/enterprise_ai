@@ -41,6 +41,7 @@ func (s *Server) reconcileOutbox(w http.ResponseWriter, r *http.Request) error {
 	defer cancel()
 	snap := s.buildOutboxReconcileReport(ctx, peer, p.TenantID)
 	s.reconcileState.set(snap)
+	s.syncReconcileException(p.TenantID, snap)
 	st := s.Store.ReadOperational()
 	type row struct {
 		OutboxID   string `json:"outbox_id"`

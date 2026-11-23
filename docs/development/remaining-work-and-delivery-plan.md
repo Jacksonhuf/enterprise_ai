@@ -850,4 +850,8 @@ R13：producer **G** 独立 store 镜像 **DUPLICATE** 不重复追加 audit（`
 
 R14：lookup **UNKNOWN** + 请求体 `execution_id` 命中 cancel intent → `CANCEL_INTENT_RECORDED`（`enrich_lookup` hints；`test_fg_cancel_intent_unknown.py`）；`fg_cancel_intent` 运行时读取 `config.DATA_DIR`。
 
-**建议下一轮（v1.110+）**：异步下游真中止；reconcile 缺口治理异常面；Prometheus 导出（可选）。
+### 第210轮增量（v1.110）
+
+R13/R21：reconcile 发现 peer 回执缺口（`missing` / `unreachable`）时自动 upsert 治理异常 `gov-outbox-delivery-reconcile`（`DELIVERY_RECEIPT_GAP`）；无缺口时自动将同 ID 异常置为 `RESOLVED`；flush/worker 与手动 reconcile 共用 `syncReconcileException`（`TestReconcileGapOpensGovernanceException`）。
+
+**建议下一轮（v1.111+）**：异步下游真中止；Prometheus 导出（可选）。

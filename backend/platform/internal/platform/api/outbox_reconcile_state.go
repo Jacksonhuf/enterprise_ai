@@ -89,7 +89,9 @@ func (s *Server) maybeReconcileAfterFlush(ctx context.Context, tenantID string) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	s.reconcileState.set(s.buildOutboxReconcileReport(ctx, peer, tenantID))
+	snap := s.buildOutboxReconcileReport(ctx, peer, tenantID)
+	s.reconcileState.set(snap)
+	s.syncReconcileException(tenantID, snap)
 }
 
 func (s *Server) reconcileFailReadyEnabled() bool {
