@@ -195,6 +195,42 @@ def main() -> int:
             print("expected denial for unsigned request")
             return 1
 
+        eng = {"Authorization": "Bearer demo-engineer"}
+        rt = httpx.get(
+            f"http://127.0.0.1:{fg_port}/api/v1/cognitive/runtime-status",
+            headers=eng,
+            timeout=10,
+        )
+        rt.raise_for_status()
+        catalog = rt.json().get("catalog_source")
+        if catalog not in ("FG_VALIDATION", "DE_BRIDGE", "ABC_A4"):
+            print("unexpected catalog_source", rt.json())
+            return 1
+        print("runtime-status catalog_source:", catalog)
+
+        assets = httpx.get(
+            f"http://127.0.0.1:{fg_port}/api/v1/cognitive/selectors/assets?limit=5",
+            headers=eng,
+            timeout=10,
+        )
+        assets.raise_for_status()
+        asset_body = assets.json()
+        if not asset_body.get("items"):
+            print("asset selector empty", asset_body)
+            return 1
+        first_id = asset_body["items"][0]["asset_id"]
+        ctx = httpx.get(
+            f"http://127.0.0.1:{fg_port}/api/v1/cognitive/selectors/assets/{first_id}/context",
+            params={"level": "STANDARD"},
+            headers=eng,
+            timeout=10,
+        )
+        ctx.raise_for_status()
+        if not ctx.json().get("items"):
+            print("asset context empty", ctx.text)
+            return 1
+        print("asset selector+context OK:", first_id)
+
         downstream = env.get("DE_FG_DOWNSTREAM", "rules")
         run_chain = (
             downstream == "integrated"

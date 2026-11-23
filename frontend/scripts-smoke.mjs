@@ -102,8 +102,15 @@ try {
  assert.deepEqual(JSON.parse(await contract.locator('pre').innerText()),{type:'object'});
  await page.getByText('输入契约',{exact:true}).click();await quantityRow.waitFor();
  await page.goto('http://127.0.0.1:14173/assets');
+ await page.waitForLoadState('networkidle');
+ const assetsBanner=await page.locator('.t-alert').first().innerText();
+ assert.match(assetsBanner,/目录|D\/E|A4|验证桥接|认知平台|业务服务/);
  await page.locator('.resource-card').first().getByRole('button',{name:'详情',exact:true}).click();
  assert.equal(await page.locator('.service-contract').count(),0);
+ await page.getByText('业务标识',{exact:true}).waitFor();
+ const assetDetail=await page.locator('.t-drawer__body, .t-drawer').first().innerText();
+ assert.match(assetDetail,/业务标识/);
+ assert.match(assetDetail,/渠道库存|物料原始缺口|目录来源|DE_BRIDGE|ABC_A4|FG_VALIDATION/);
  // Change only the draft, then restore through the actual history drawer and dialog.
  const before=await page.evaluate(async()=>{
   const path='/api/v1/cognitive/apps/channel-replenishment',headers={'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('cognara_demo_identity')};

@@ -60,6 +60,12 @@
 - [x] **P5-2** Editor 资产标签/选择器展示 `data_source`、`lifecycle_revision`；A4 目录提示文案。
 - [x] **P5-3** `implementation-status.md` 登记 `catalog_source` 与 assets context 路由。
 
+### P6 — 界面与烟测加固
+
+- [x] **P6-1** `fg_de_smoke.py` 探针：`runtime-status.catalog_source`、F/G assets discover/context。
+- [x] **P6-2** `scripts-smoke.mjs`：`/assets` 断言目录来源文案与详情字段。
+- [ ] **P6-3** GitHub Actions `validation` 若仍「0 steps / log not found」，属仓库计费/配额限制，非本 PR 代码失败（需恢复 Actions 额度后复跑）。
+
 ## 协作项（非 F/G 实现，但需联调窗口）
 
 - D/E：`HttpC2Adapter` 与 BE-10 形状对齐（影响 evidence `upstream`，非阻塞 P1）。
