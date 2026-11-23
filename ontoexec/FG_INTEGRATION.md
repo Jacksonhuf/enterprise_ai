@@ -1,5 +1,22 @@
 # F/G—D/E 接入入口（实现中）
 
+## 独立订单回归（2026-11-23）
+
+`python3 ontoexec/scripts/check_fg_integrated_orders.py` 从版本库中的
+`data/upstream_src/create-database.sql` 构建临时 SQLite 数据面，运行
+SO1003/SO1002、未知订单、幂等冲突及撤权重放六个用例。每次使用新目录和
+独立 Python 进程，不读取已有 platform.db，也不改开发者数据。
+
+也可运行 `FG_DE_CHECK_INTEGRATED_ORDERS=1 make check-de`，在既有门禁后追加
+该专项；CI 在 D/E 测试步骤中直接执行该专项并传播失败退出码。
+
+测试经过 fg_api → E → D 的真实代码和仓库 SQL，但 C2 是本地 SQLite 适配，
+F/G 身份/授权/事件回调为测试夹具。不是 Go 双进程烟测、真实 C2/SSO 或生产验收。
+使用已有 `svc.scenario.rush-insert@1.0.0`，不扩大 SO1002 补货服务 v1.1 的订单输入范围。
+
+修复语义：缓存结果返回前仍检查当前 service.invoke；同键不同请求返回
+409 IDEMPOTENCY_CONFLICT（retryable=false），不再触发未注册错误码断言。
+
 使用 `app.fg_api:app`，不要使用 `run.py` 或 `app.api:app`：原入口会注册 Mock 路由。
 
 ```sh
