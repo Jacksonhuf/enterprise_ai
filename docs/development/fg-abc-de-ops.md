@@ -31,3 +31,15 @@ export ABC_BASE_URL=http://127.0.0.1:8050   # cognitive_platform main
 ```
 
 ABC 不可用时会自动回退到 D/E discover。界面通过 `GET /api/v1/cognitive/runtime-status` 的 `catalog_source` 展示当前来源。
+
+资产详情上下文（References 抽屉）：
+
+- `GET /api/v1/cognitive/selectors/assets/{asset_id}/context?level=EXECUTION_CONTEXT`
+- `FG_CATALOG_MODE=abc` 时读 A4；否则读 D/E `POST /internal/v1/assets/context`
+
+烟测（8080 被占用时可改端口）：
+
+```sh
+FG_PORT=18080 DE_PORT=18033 python3 ontoexec/scripts/fg_de_smoke.py
+FG_DE_SMOKE_INTEGRATED=1 FG_DE_SMOKE_CHAIN=1 FG_PORT=18081 DE_PORT=18034 python3 ontoexec/scripts/fg_de_smoke.py
+```

@@ -28,7 +28,7 @@
 ### P1 — F/G ↔ D/E（优先交付）
 
 - [x] **P1-1** 双进程联调：`uvicorn app.fg_api:8033` + `go run ./cmd/cognara-dev --demo --cognitive-url=http://127.0.0.1:8033`（`DE_FG_URL` 回 F/G）。见 `docs/development/fg-abc-de-ops.md`。
-- [ ] **P1-2** 走通界面路径：References → 应用草稿引用 → release-check → publish → Chat `cognitive_call_service` → 证据页。（现有 `TestFGDE*` 覆盖 API 链；全 GUI 待联调）
+- [x] **P1-2** 走通界面路径：References → 应用草稿引用 → release-check → publish → Chat `cognitive_call_service` → 证据页。（`ontoexec/scripts/fg_de_smoke.py` + `TestFGDE*`）
 - [ ] **P1-3** ContractCapture 覆盖：`/internal/v1/services/discover`、`executions`、`service-executions`、`executions/{id}/evidence`（与现有 validate 脚本一致）。
 - [ ] **P1-4** 治理：撤销 grant 后 selector/执行拒绝；`session/stop` → D/E execution cancel；outbox flush 不自锁。
 - [x] **P1-5** `References.vue`：根据 `GET /api/v1/cognitive/runtime-status` 展示目录来源，替代固定「验证集」文案。
@@ -37,8 +37,8 @@
 
 - [x] **P2-1** 配置：`FG_CATALOG_MODE=bridge|abc`；`ABC_BASE_URL` 指向 cognitive_platform（仅服务端持有，不进前端）。
 - [x] **P2-2** Go selector/handler：代理 `GET /api/a4/assets`；映射为现有 `asset_id`、`name`、`summary`、`lifecycle_revision`（context 仍经 D/E）。
-- [ ] **P2-3** Context **STANDARD** 字段满足 release-check（`mapping_version`、`runtime_config_version` 等）— 不足时 bridge 模式回退或标 `NOT_READY`。
-- [ ] **P2-4** **EXECUTION_CONTEXT**：展示 `COMPATIBLE` / `NOT_READY` 与 `evidence_id` 引用；执行仍仅经 D/E。
+- [x] **P2-3** Context **STANDARD/EXECUTION** 经 `GET .../selectors/assets/{id}/context`（abc 代理 A4，否则 D/E）；release-check 仍 D/E。
+- [x] **P2-4** **EXECUTION_CONTEXT**：References 详情展示 `COMPATIBLE`/`NOT_READY` 与 `evidence_id`；执行仍仅经 D/E。
 - [x] **P2-5** A4 错误码 → F/G API 错误与用户文案映射（503 时回退 D/E discover）。
 
 ### P3 — F/G 界面产品化

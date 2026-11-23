@@ -36,3 +36,21 @@ func TestDiscoverMapsA4Items(t *testing.T) {
 		t.Fatal(items[0])
 	}
 }
+
+func TestGetContextMapsExecution(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"level": "EXECUTION_CONTEXT",
+			"asset": map[string]any{"asset_id": "m1", "version": map[string]any{"package_version": "1.0.0"}},
+			"execution": map[string]any{
+				"status": "COMPATIBLE",
+				"references": []map[string]any{{"dependency": "be08.query", "evidence_id": "ev-1"}},
+			},
+		})
+	}))
+	defer srv.Close()
+	out, err := (&abc.Client{BaseURL: srv.URL}).GetContext(context.Background(), "m1", "EXECUTION_CONTEXT")
+	if err != nil || out["execution_readiness"] != "READY" || out["evidence_id"] != "ev-1" {
+		t.Fatal(err, out)
+	}
+}

@@ -256,6 +256,7 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/cognitive/apps/{app_id}/releases", s.releases)
 	add("POST /api/v1/cognitive/apps/{app_id}/sessions", s.createSession)
 	add("GET /api/v1/cognitive/selectors/assets", s.assets)
+	add("GET /api/v1/cognitive/selectors/assets/{asset_id}/context", s.assetSelectorContext)
 	add("GET /api/v1/cognitive/selectors/services", s.services)
 	add("GET /api/v1/cognitive/evidence/{execution_id}", s.evidence)
 	add("GET /api/v1/sessions", s.sessions)
@@ -804,6 +805,59 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	Write(w, payload)
+	return nil
+}
+
+func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) error {
+	p := Principal(r)
+	if e := s.requireBuild(p); e != nil {
+		return e
+	}
+	assetID := strings.TrimSpace(r.PathValue("asset_id"))
+	if assetID == "" {
+		return fail(400, "INVALID_REQUEST", "资产标识不能为空")
+	}
+	level := strings.TrimSpace(r.URL.Query().Get("level"))
+	if level == "" {
+		level = "STANDARD"
+	}
+	switch level {
+	case "SUMMARY", "STANDARD", "EXECUTION_CONTEXT":
+	default:
+		return fail(400, "INVALID_REQUEST", "不支持的上下文级别")
+	}
+	if s.catalogMode() == "abc" && s.abcBaseURL() != "" {
+		payload, err := (&abc.Client{BaseURL: s.abcBaseURL()}).GetContext(r.Context(), assetID, level)
+		if err == nil {
+			Write(w, payload)
+			return nil
+		}
+	}
+	p.Purpose = "application_configuration"
+	raw, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/context", map[string]any{
+		"asset_refs": []map[string]string{{"asset_id": assetID}},
+		"level":      level,
+	}, "")
+	if e != nil {
+		return e
+	}
+	var de map[string]any
+	if err := json.Unmarshal(raw, &de); err != nil {
+		return fail(503, "CAPABILITY_UNAVAILABLE", "认知服务响应格式错误")
+	}
+	de["catalog_source"] = s.deCatalogSource()
+	if items, ok := de["items"].([]any); ok {
+		for _, row := range items {
+			item, ok := row.(map[string]any)
+			if !ok {
+				continue
+			}
+			if _, ok := item["data_source"]; !ok {
+				item["data_source"] = s.deCatalogSource()
+			}
+		}
+	}
+	Write(w, de)
 	return nil
 }
 

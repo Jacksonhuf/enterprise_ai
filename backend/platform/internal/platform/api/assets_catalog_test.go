@@ -43,6 +43,35 @@ func TestAssetSelectorABCFallsBackToDE(t *testing.T) {
 	}
 }
 
+func TestAssetSelectorABCContext(t *testing.T) {
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/a4/assets/abc-only/context" {
+			t.Fatal(r.URL.Path)
+		}
+		fmt.Fprint(w, `{"level":"EXECUTION_CONTEXT","asset":{"asset_id":"abc-only","version":{"package_version":"2.0.0"}},"execution":{"status":"NOT_READY","references":null}}`)
+	}))
+	defer a4.Close()
+	f := setup(t)
+	f.server.CatalogMode = "abc"
+	f.server.ABCBaseURL = a4.URL
+	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/abc-only/context?level=EXECUTION_CONTEXT", nil, 200))
+	if out["execution_readiness"] != "NOT_READY" {
+		t.Fatal(out)
+	}
+	items := out["items"].([]any)
+	if items[0].(map[string]any)["execution_status"] != "NOT_READY" {
+		t.Fatal(out)
+	}
+}
+
+func TestAssetSelectorContextFallsBackDE(t *testing.T) {
+	f := setup(t)
+	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=EXECUTION_CONTEXT", nil, 200))
+	if len(out["items"].([]any)) != 1 {
+		t.Fatal(out)
+	}
+}
+
 func TestRuntimeStatusCatalogSource(t *testing.T) {
 	f := setup(t)
 	out := decode(t, f.request("demo-user", "GET", "/api/v1/cognitive/runtime-status", nil, 200))

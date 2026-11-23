@@ -100,6 +100,53 @@ func (c *Client) Discover(ctx context.Context, query, after string, limit int) (
 	return items, next, nil
 }
 
+// GetContext reads GET /api/a4/assets/{asset_id}/context for selector detail / release hints.
+func (c *Client) GetContext(ctx context.Context, assetID, level string) (map[string]any, error) {
+	if strings.TrimSpace(c.BaseURL) == "" || strings.TrimSpace(assetID) == "" {
+		return nil, fmt.Errorf("ABC_BASE_URL or asset_id unset")
+	}
+	lvl := strings.ToUpper(strings.TrimSpace(level))
+	if lvl == "" {
+		lvl = "STANDARD"
+	}
+	q := url.Values{}
+	q.Set("level", lvl)
+	q.Set("view", "CONSUMER")
+	path := strings.TrimRight(c.BaseURL, "/") + "/api/a4/assets/" + url.PathEscape(assetID) + "/context?" + q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 400 {
+		var errBody struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(body, &errBody)
+		code := errBody.Error.Code
+		if code == "" {
+			code = "UNAVAILABLE"
+		}
+		return nil, &RemoteError{Status: resp.StatusCode, Code: code}
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, err
+	}
+	return MapContextResponse(parsed), nil
+}
+
 // RemoteError is a non-sensitive ABC catalog failure for fallback handling.
 type RemoteError struct {
 	Status int
@@ -166,4 +213,76 @@ func joinDomains(a4 map[string]any) string {
 		return "认知平台 A4 目录"
 	}
 	return strings.Join(parts, " · ")
+}
+
+// MapContextResponse projects BE-09 context into F/G selector detail fields (release-check still uses D/E).
+func MapContextResponse(a4 map[string]any) map[string]any {
+	asset, _ := a4["asset"].(map[string]any)
+	assetID, _ := asset["asset_id"].(string)
+	out := map[string]any{
+		"asset_id":    assetID,
+		"level":       a4["level"],
+		"data_source": "ABC_A4",
+		"items":       []map[string]any{MapContextItem(assetID, a4)},
+	}
+	if prof, ok := a4["professional"].(map[string]any); ok {
+		out["professional"] = prof
+		if d, ok := prof["model_name"].(string); ok {
+			out["mapping_version"] = d
+		}
+	}
+	if exec, ok := a4["execution"].(map[string]any); ok {
+		out["execution"] = exec
+		status, _ := exec["status"].(string)
+		out["execution_readiness"] = MapExecutionReadiness(status)
+		if refs, ok := exec["references"].([]any); ok {
+			for _, ref := range refs {
+				row, ok := ref.(map[string]any)
+				if !ok {
+					continue
+				}
+				if id, ok := row["evidence_id"].(string); ok && id != "" {
+					out["evidence_id"] = id
+					break
+				}
+			}
+		}
+	} else {
+		out["execution_readiness"] = "NOT_READY"
+	}
+	if ver, ok := asset["version"].(map[string]any); ok {
+		if pv, ok := ver["package_version"].(string); ok {
+			out["resolved_version"] = pv
+		}
+	}
+	return out
+}
+
+func MapContextItem(assetID string, a4 map[string]any) map[string]any {
+	item := map[string]any{"asset_id": assetID, "level": a4["level"], "data_source": "ABC_A4"}
+	if exec, ok := a4["execution"].(map[string]any); ok {
+		status, _ := exec["status"].(string)
+		item["execution_readiness"] = MapExecutionReadiness(status)
+		item["execution_status"] = status
+	} else {
+		item["execution_readiness"] = "NOT_READY"
+		item["execution_status"] = "NOT_READY"
+	}
+	if v, ok := a4["asset"].(map[string]any); ok {
+		if ver, ok := v["version"].(map[string]any); ok {
+			if pv, ok := ver["package_version"].(string); ok {
+				item["resolved_version"] = pv
+			}
+		}
+	}
+	return item
+}
+
+func MapExecutionReadiness(a4Status string) string {
+	switch strings.ToUpper(strings.TrimSpace(a4Status)) {
+	case "COMPATIBLE":
+		return "READY"
+	default:
+		return "NOT_READY"
+	}
 }

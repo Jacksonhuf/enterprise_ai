@@ -30,7 +30,12 @@
         <ServiceContract :key="contractTab" :schema="contractTab === 'input' ? selected.input_schema : selected.output_schema" />
         <t-alert class="spaced" theme="info" message="此页供契约阅读；实际调用仍需参数校验、发布引用及执行授权。" />
       </template>
-      <t-alert class="spaced" theme="info" message="目录可发现不等于已获执行授权。引用时保留服务版本，发布与运行仍重新检查权限。" /></template>
+        <div v-if="contextDetail && !isServices" class="detail-list spaced">
+          <div><span>执行就绪</span><strong>{{ contextDetail.execution_readiness || "未评估" }}</strong></div>
+          <div v-if="contextDetail.execution_status"><span>A4 执行上下文</span><strong>{{ contextDetail.execution_status }}</strong></div>
+          <div v-if="contextDetail.evidence_id"><span>兼容证据</span><strong>{{ contextDetail.evidence_id }}</strong></div>
+        </div>
+        <t-alert class="spaced" theme="info" message="目录可发现不等于已获执行授权。引用时保留服务版本，发布与运行仍重新检查权限。" /></template>
     </t-drawer>
   </section>
 </template>
@@ -48,14 +53,18 @@ import { api, prefix } from "../api";
 import { PagedCollection } from "../pagedCollection";
 import { serviceKey } from "../capabilitySelection";
 import EmptyState from "@/components/EmptyState.vue";
-const route=useRoute(), isServices=computed(()=>route.path==="/services"), query=ref(""), selected=ref<any>(null), contractTab=ref("input");
+const route=useRoute(), isServices=computed(()=>route.path==="/services"), query=ref(""), selected=ref<any>(null), contractTab=ref("input"), contextDetail=ref<any>(null);
 const catalogSource=ref("FG_VALIDATION");
 const catalogMessage=computed(()=>{
   const labels: Record<string,string>={FG_VALIDATION:"资产目录经 D/E 验证桥接（本地联调夹具）。",DE_BRIDGE:"资产目录来自已接入的 D/E 认知桥。",ABC_A4:"资产目录来自认知平台 A4（BE-09）；执行与证据仍经 D/E。"};
   return labels[catalogSource.value]||`当前目录来源：${catalogSource.value}。服务目录仍经 D/E 授权过滤。`;
 });
 onMounted(async()=>{try{const st=await api(prefix+"/runtime-status");catalogSource.value=String(st.catalog_source||"FG_VALIDATION")}catch{/* keep default */}});
-watch(selected,()=>{contractTab.value="input"});
+watch(selected,async item=>{
+  contractTab.value="input"; contextDetail.value=null;
+  if(!item||isServices.value||!item.asset_id) return;
+  try{contextDetail.value=await api(prefix+"/selectors/assets/"+encodeURIComponent(item.asset_id)+"/context?level=EXECUTION_CONTEXT")}catch{contextDetail.value=null}
+});
 const key=(item:any)=>isServices.value?serviceKey({service_id:item.service_id,version:item.service_version}):item.asset_id;
 const collection=reactive(new PagedCollection<any>(async(query,cursor)=>{
   const params=new URLSearchParams({query});if(cursor!==null)params.set("cursor",cursor);
