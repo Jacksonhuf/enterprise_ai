@@ -7,6 +7,7 @@ on:
   pull_request:
 jobs:
   validation:
+    # fg-validation billing note (v1.139): job <10s with zero steps => Actions billing/cap, not code failure.
     runs-on: ubuntu-latest
     concurrency:
       group: fg-validation-${{ github.workflow }}-${{ github.ref }}
@@ -90,11 +91,11 @@ jobs:
       - name: D/E fg_api unit tests and F/G smoke
         run: |
           python -m pip install -q -r ontoexec/requirements.txt httpx pytest
-          python -m pytest -q ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py
-          COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-token python3 ontoexec/scripts/fg_de_smoke.py
+          python -m pytest -q ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py ontoexec/tests/test_fg_validation_fixtures.py
+          FG_DE_SMOKE_SO1003=1 COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-token python3 ontoexec/scripts/fg_de_smoke.py
       - name: F/G ↔ D/E integrated smoke (SO1002 usage + outbox)
         run: |
-          COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-integrated FG_DE_SMOKE_INTEGRATED=1 \
+          COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-integrated FG_DE_SMOKE_INTEGRATED=1 FG_DE_SMOKE_SO1003_DELIVERY=1 FG_DE_SMOKE_SO1003_DELIVERY_EXEC=1 FG_DE_SMOKE_SO1003_DELIVERY_SVC_EXEC=1 \
             python3 ontoexec/scripts/fg_de_smoke.py
       - name: Platform Go tests
         run: |
@@ -306,17 +307,44 @@ jobs:
       - run: python scripts/validate-runbook-r20-slo-team-adoption-rehearsal-gate.py docs/development/fixtures/runbook-r20-slo-team-adoption-rehearsal-gate-v1.80.json
       - run: python scripts/validate-runbook-r21-slo-signoff-pending-team-adoption-recheck-ledger.py docs/development/fixtures/runbook-r21-slo-signoff-pending-team-adoption-recheck-ledger-v1.81.json
       - run: python scripts/validate-runbook-r21-slo-signoff-pending-team-adoption-rehearsal-gate.py docs/development/fixtures/runbook-r21-slo-signoff-pending-team-adoption-rehearsal-gate-v1.81.json
-      - run: python scripts/validate-runbook-first-fill-rehearsal-table.py docs/development/fixtures/schema8-runbook-first-fill-rehearsal-table-v1.81.json
-      - run: python scripts/validate-runbook-log-rehearsal-alignment.py docs/development/fixtures/runbook-log-rehearsal-alignment-v1.81.json
+      - run: python scripts/validate-runbook-r22-uat-slo-formal-pending-triple-registration-ledger.py docs/development/fixtures/runbook-r22-uat-slo-formal-pending-triple-registration-ledger-v1.130.json
+      - run: python scripts/validate-runbook-r22-uat-slo-formal-pending-triple-rehearsal-gate.py docs/development/fixtures/runbook-r22-uat-slo-formal-pending-triple-rehearsal-gate-v1.130.json
+      - run: python scripts/validate-runbook-r22-triple-reg-signoff-dryrun-recheck-ledger.py docs/development/fixtures/runbook-r22-triple-reg-signoff-dryrun-recheck-ledger-v1.131.json
+      - run: python scripts/validate-runbook-r22-triple-reg-signoff-dryrun-rehearsal-gate.py docs/development/fixtures/runbook-r22-triple-reg-signoff-dryrun-rehearsal-gate-v1.131.json
+      - run: python scripts/validate-runbook-r22-triple-dryrun-signoff-path-joint-ledger.py docs/development/fixtures/runbook-r22-triple-dryrun-signoff-path-joint-ledger-v1.132.json
+      - run: python scripts/validate-runbook-r22-triple-dryrun-signoff-path-rehearsal-gate.py docs/development/fixtures/runbook-r22-triple-dryrun-signoff-path-rehearsal-gate-v1.132.json
+      - run: python scripts/validate-runbook-r22-signoff-dashboard-path-dryrun-recheck-ledger.py docs/development/fixtures/runbook-r22-signoff-dashboard-path-dryrun-recheck-ledger-v1.133.json
+      - run: python scripts/validate-runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate.py docs/development/fixtures/runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate-v1.133.json
+      - run: python scripts/validate-runbook-r21-dashboard-v1133-v165-linkage-registration-ledger.py docs/development/fixtures/runbook-r21-dashboard-v1133-v165-linkage-registration-ledger-v1.134.json
+      - run: python scripts/validate-runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate.py docs/development/fixtures/runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate-v1.134.json
+      - run: python scripts/validate-fg-de-integrated-so1003-order.py docs/development/fixtures/fg-de-integrated-so1003-order-v1.134.json
+      - run: python scripts/validate-fg-de-integrated-so1003-smoke-probe.py docs/development/fixtures/fg-de-integrated-so1003-smoke-probe-v1.135.json
+      - run: python scripts/validate-fg-de-integrated-so1003-delivery-commit-probe.py docs/development/fixtures/fg-de-integrated-so1003-delivery-commit-probe-v1.136.json
+      - run: python scripts/validate-fg-de-integrated-so1003-delivery-commit-execute-probe.py docs/development/fixtures/fg-de-integrated-so1003-delivery-commit-execute-probe-v1.137.json
+      - run: python scripts/validate-fg-de-integrated-so1003-delivery-commit-service-execution-probe.py docs/development/fixtures/fg-de-integrated-so1003-delivery-commit-service-execution-probe-v1.138.json
+      - run: python scripts/validate-runbook-fg-validation-delivery-commit-ensure-data-plane-registration-ledger.py docs/development/fixtures/runbook-fg-validation-delivery-commit-ensure-data-plane-registration-ledger-v1.139.json
+      - run: python scripts/validate-runbook-fg-validation-delivery-commit-ensure-data-plane-rehearsal-gate.py docs/development/fixtures/runbook-fg-validation-delivery-commit-ensure-data-plane-rehearsal-gate-v1.139.json
+      - run: python scripts/validate-runbook-fg-validation-ci-billing-workflow-annotation-sample-ledger.py docs/development/fixtures/runbook-fg-validation-ci-billing-workflow-annotation-sample-ledger-v1.139.json
+      - run: python scripts/validate-runbook-fg-validation-ci-billing-workflow-annotation-rehearsal-gate.py docs/development/fixtures/runbook-fg-validation-ci-billing-workflow-annotation-rehearsal-gate-v1.139.json
+      - run: python scripts/validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py docs/development/fixtures/runbook-r21-v1134-dashboard-ci-dedup-audit-ledger-v1.139.json
+      - run: python scripts/validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py docs/development/fixtures/runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate-v1.135.json
+      - run: python scripts/validate-runbook-fg-validation-chain-budget-registration-ledger.py docs/development/fixtures/runbook-fg-validation-chain-budget-registration-ledger-v1.136.json
+      - run: python scripts/validate-runbook-fg-validation-chain-budget-rehearsal-gate.py docs/development/fixtures/runbook-fg-validation-chain-budget-rehearsal-gate-v1.136.json
+      - run: python scripts/validate-runbook-fg-validation-chain-duration-tier-registration-ledger.py docs/development/fixtures/runbook-fg-validation-chain-duration-tier-registration-ledger-v1.137.json
+      - run: python scripts/validate-runbook-fg-validation-chain-duration-tier-rehearsal-gate.py docs/development/fixtures/runbook-fg-validation-chain-duration-tier-rehearsal-gate-v1.137.json
+      - run: python scripts/validate-runbook-fg-validation-ci-billing-empty-run-linkage-ledger.py docs/development/fixtures/runbook-fg-validation-ci-billing-empty-run-linkage-ledger-v1.138.json
+      - run: python scripts/validate-runbook-fg-validation-ci-billing-empty-run-rehearsal-gate.py docs/development/fixtures/runbook-fg-validation-ci-billing-empty-run-rehearsal-gate-v1.138.json
+      - run: python scripts/validate-runbook-first-fill-rehearsal-table.py docs/development/fixtures/schema8-runbook-first-fill-rehearsal-table-v1.139.json
+      - run: python scripts/validate-runbook-log-rehearsal-alignment.py docs/development/fixtures/runbook-log-rehearsal-alignment-v1.139.json
       - run: python scripts/validate-production-exporter-review.py docs/development/fixtures/production-exporter-review-g4-appendix-rehearsal-v1.60.json
       - run: python scripts/validate-r02-matrix-global-gap-r18-cross-index.py docs/development/fixtures/r02-matrix-global-gap-r18-cross-index-v1.57.json
       - run: python scripts/validate-r02-matrix-global-gap-visualization.py docs/development/fixtures/r02-matrix-global-gap-visualization-v1.57.json
       - run: python scripts/validate-r02-global-gap-dashboard-matrix-joint.py docs/development/fixtures/r02-global-gap-dashboard-matrix-joint-v1.57.json
-      - run: python scripts/validate-runbook-rehearsal-chain-orchestration.py docs/development/fixtures/runbook-rehearsal-chain-orchestration-v1.81.json
+      - run: python scripts/validate-runbook-rehearsal-chain-orchestration.py docs/development/fixtures/runbook-rehearsal-chain-orchestration-v1.139.json
       - name: R21 open-gap dashboard linkage (chain run in previous step)
         env:
           FG_SKIP_REHEARSAL_CHAIN_ORCHESTRATION: "1"
-        run: python scripts/validate-r21-open-gap-dashboard-linkage.py docs/development/fixtures/r21-open-gap-dashboard-linkage-v1.81.json
+        run: python scripts/validate-r21-open-gap-dashboard-linkage.py docs/development/fixtures/r21-open-gap-dashboard-linkage-v1.139.json
       - run: python scripts/validate-r18-implicit-default-spot-catalog.py docs/development/fixtures/r18-implicit-default-spot-catalog-v1.37.json
       - run: python scripts/validate-r18-headroom-slo-linkage.py docs/development/fixtures/r18-headroom-slo-linkage-v1.37.json
       - run: python scripts/validate-r18-tolerance-tightening-candidates.py docs/development/fixtures/r18-tolerance-tightening-candidates-v1.38.json

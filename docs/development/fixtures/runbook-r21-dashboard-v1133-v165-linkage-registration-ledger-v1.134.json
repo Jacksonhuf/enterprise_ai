@@ -1,0 +1,41 @@
+{
+  "ledger_status": "R21_DASHBOARD_V1133_V165_LINKAGE_REGISTRATION_V1134",
+  "not_production": true,
+  "signoff_dashboard_path_dryrun_gate_fixture": "runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate-v1.133.json",
+  "open_gap_dashboard_linkage_baseline_fixture": "r21-open-gap-dashboard-linkage-v1.65.json",
+  "current_dashboard_linkage_fixture": "r21-open-gap-dashboard-linkage-v1.133.json",
+  "shared_baseline_keys": [
+    "triple_gate_window_registry_fixture",
+    "main_table8_signoff_dashboard_path_fixture",
+    "main_table_signoff_path_fixture",
+    "open_gap_registry_fixture",
+    "global_gap_visual_fixture",
+    "dashboard_matrix_joint_fixture"
+  ],
+  "registration_items": [
+    {
+      "registration_id": "v1133-dryrun-gate-present",
+      "gate_fixture": "runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate-v1.133.json",
+      "registration_documented": true
+    },
+    {
+      "registration_id": "v165-linkage-baseline",
+      "linkage_fixture": "r21-open-gap-dashboard-linkage-v1.65.json",
+      "registration_documented": true
+    },
+    {
+      "registration_id": "same-window-keys-aligned",
+      "baseline_key_overlap_required": true,
+      "registration_executed": false
+    }
+  ],
+  "expected_registration_count": 3,
+  "same_window_registration_complete": false,
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "pilot_docs": [
+    "mysql-schema8-r21-open-gap-dashboard-v1.53.md",
+    "remaining-work-and-delivery-plan.md"
+  ],
+  "notes": "v1.133 dashboard dry-run 门禁与 R21 linkage v1.65 基线显式同窗登记（mock）"
+}

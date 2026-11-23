@@ -47,8 +47,18 @@ def main() -> None:
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V179",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V180",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V181",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1130",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1131",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1132",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1133",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1134",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1135",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1136",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1137",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1138",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1139",
     ):
-        raise SystemExit("rehearsal_status must be V150–V181")
+        raise SystemExit("rehearsal_status must be V150–V1139")
     if not doc.get("not_production"):
         raise SystemExit("not_production must be true")
     links = doc.get("links", {})
@@ -386,6 +396,148 @@ def main() -> None:
         ):
             if "v1.81" not in links.get(key, ""):
                 raise SystemExit(f"V181 requires {key} v1.81")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1130":
+        for need in ("C73", "C74"):
+            if need not in refs:
+                raise SystemExit(f"V130 checklist_rows must include {need}")
+        if "v1.130" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V130 requires log_alignment_fixture v1.130")
+        for key in (
+            "r22_uat_slo_formal_pending_triple_registration_ledger_fixture",
+            "r22_uat_slo_formal_pending_triple_rehearsal_gate_fixture",
+        ):
+            if "v1.130" not in links.get(key, ""):
+                raise SystemExit(f"V130 requires {key} v1.130")
+        if "v1.81" not in links.get("r21_slo_signoff_pending_adoption_recheck_ledger_fixture", ""):
+            raise SystemExit("V1130 must retain v1.81 pending recheck ledger")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1131":
+        for need in ("C75", "C76"):
+            if need not in refs:
+                raise SystemExit(f"V1131 checklist_rows must include {need}")
+        if "v1.131" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1131 requires log_alignment_fixture v1.131")
+        for key in (
+            "r22_triple_reg_signoff_dryrun_recheck_ledger_fixture",
+            "r22_triple_reg_signoff_dryrun_rehearsal_gate_fixture",
+        ):
+            if "v1.131" not in links.get(key, ""):
+                raise SystemExit(f"V1131 requires {key} v1.131")
+        if "v1.130" not in links.get("r22_uat_slo_formal_pending_triple_registration_ledger_fixture", ""):
+            raise SystemExit("V1131 must retain v1.130 triple registration ledger")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1132":
+        for need in ("C77", "C78"):
+            if need not in refs:
+                raise SystemExit(f"V1132 checklist_rows must include {need}")
+        if "v1.132" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1132 requires log_alignment_fixture v1.132")
+        for key in (
+            "r22_triple_dryrun_signoff_path_joint_ledger_fixture",
+            "r22_triple_dryrun_signoff_path_rehearsal_gate_fixture",
+        ):
+            if "v1.132" not in links.get(key, ""):
+                raise SystemExit(f"V1132 requires {key} v1.132")
+        if "v1.131" not in links.get("r22_triple_reg_signoff_dryrun_recheck_ledger_fixture", ""):
+            raise SystemExit("V1132 must retain v1.131 dry-run recheck")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1133":
+        for need in ("C79", "C80"):
+            if need not in refs:
+                raise SystemExit(f"V1133 checklist_rows must include {need}")
+        if "v1.133" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1133 requires log_alignment_fixture v1.133")
+        for key in (
+            "r22_signoff_dashboard_path_dryrun_recheck_ledger_fixture",
+            "r22_signoff_dashboard_path_dryrun_rehearsal_gate_fixture",
+        ):
+            if "v1.133" not in links.get(key, ""):
+                raise SystemExit(f"V1133 requires {key} v1.133")
+        if "v1.132" not in links.get("r22_triple_dryrun_signoff_path_joint_ledger_fixture", ""):
+            raise SystemExit("V1133 must retain v1.132 signoff-path joint")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1134":
+        for need in ("C81", "C82"):
+            if need not in refs:
+                raise SystemExit(f"V1134 checklist_rows must include {need}")
+        if "v1.134" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1134 requires log_alignment_fixture v1.134")
+        for key in (
+            "r21_dashboard_v1133_v165_linkage_registration_ledger_fixture",
+            "r21_dashboard_v1133_v165_linkage_rehearsal_gate_fixture",
+        ):
+            if "v1.134" not in links.get(key, ""):
+                raise SystemExit(f"V1134 requires {key} v1.134")
+        if "v1.133" not in links.get("r22_signoff_dashboard_path_dryrun_rehearsal_gate_fixture", ""):
+            raise SystemExit("V1134 must retain v1.133 dashboard dry-run gate")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1135":
+        for need in ("C83", "C84"):
+            if need not in refs:
+                raise SystemExit(f"V1135 checklist_rows must include {need}")
+        if "v1.135" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1135 requires log_alignment_fixture v1.135")
+        for key in (
+            "r21_v1134_dashboard_ci_dedup_audit_ledger_fixture",
+            "r21_v1134_dashboard_ci_dedup_rehearsal_gate_fixture",
+        ):
+            if "v1.135" not in links.get(key, ""):
+                raise SystemExit(f"V1135 requires {key} v1.135")
+        if "v1.135" not in links.get("fg_de_integrated_so1003_smoke_probe_fixture", ""):
+            raise SystemExit("V1135 requires SO1003 smoke probe fixture v1.135")
+        if "v1.134" not in links.get("r21_dashboard_v1133_v165_linkage_registration_ledger_fixture", ""):
+            raise SystemExit("V1135 must retain v1.134 linkage registration")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1136":
+        for need in ("C85", "C86"):
+            if need not in refs:
+                raise SystemExit(f"V1136 checklist_rows must include {need}")
+        if "v1.136" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1136 requires log_alignment_fixture v1.136")
+        for key in (
+            "fg_de_integrated_so1003_delivery_commit_probe_fixture",
+            "runbook_fg_validation_chain_budget_rehearsal_gate_fixture",
+        ):
+            if "v1.136" not in links.get(key, ""):
+                raise SystemExit(f"V1136 requires {key} v1.136")
+        if "v1.135" not in links.get("fg_de_integrated_so1003_smoke_probe_fixture", ""):
+            raise SystemExit("V1136 must retain v1.135 SO1003 smoke probe")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1137":
+        for need in ("C87", "C88"):
+            if need not in refs:
+                raise SystemExit(f"V1137 checklist_rows must include {need}")
+        if "v1.137" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1137 requires log_alignment_fixture v1.137")
+        for key in (
+            "fg_de_integrated_so1003_delivery_commit_execute_probe_fixture",
+            "runbook_fg_validation_chain_duration_tier_rehearsal_gate_fixture",
+        ):
+            if "v1.137" not in links.get(key, ""):
+                raise SystemExit(f"V1137 requires {key} v1.137")
+        if "v1.136" not in links.get("fg_de_integrated_so1003_delivery_commit_probe_fixture", ""):
+            raise SystemExit("V1137 must retain v1.136 readonly delivery-commit probe")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1138":
+        for need in ("C89", "C90"):
+            if need not in refs:
+                raise SystemExit(f"V1138 checklist_rows must include {need}")
+        if "v1.138" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1138 requires log_alignment_fixture v1.138")
+        for key in (
+            "fg_de_integrated_so1003_delivery_commit_service_execution_probe_fixture",
+            "runbook_fg_validation_ci_billing_empty_run_rehearsal_gate_fixture",
+        ):
+            if "v1.138" not in links.get(key, ""):
+                raise SystemExit(f"V1138 requires {key} v1.138")
+        if "v1.137" not in links.get("fg_de_integrated_so1003_delivery_commit_execute_probe_fixture", ""):
+            raise SystemExit("V1138 must retain v1.137 execute probe link")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1139":
+        for need in ("C91", "C92"):
+            if need not in refs:
+                raise SystemExit(f"V1139 checklist_rows must include {need}")
+        if "v1.139" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1139 requires log_alignment_fixture v1.139")
+        for key in (
+            "runbook_fg_validation_delivery_commit_ensure_data_plane_registration_ledger_fixture",
+            "runbook_fg_validation_ci_billing_workflow_annotation_rehearsal_gate_fixture",
+        ):
+            if "v1.139" not in links.get(key, ""):
+                raise SystemExit(f"V1139 requires {key} v1.139")
+        if "v1.138" not in links.get("fg_de_integrated_so1003_delivery_commit_service_execution_probe_fixture", ""):
+            raise SystemExit("V1139 must retain v1.138 service-execution probe")
     for row in doc.get("checklist_rows", []):
         val = str(row.get("rehearsal_value", ""))
         if "PLACEHOLDER" in val.upper():

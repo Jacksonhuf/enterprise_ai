@@ -1,0 +1,6 @@
+{
+  "gate_status": "RUNBOOK_FG_VALIDATION_CI_BILLING_WORKFLOW_ANNOTATION_REHEARSAL_GATE_V1139",
+  "not_production": true,
+  "billing_annotation_ledger_fixture": "runbook-fg-validation-ci-billing-workflow-annotation-sample-ledger-v1.139.json",
+  "production_apply_forbidden": true
+}

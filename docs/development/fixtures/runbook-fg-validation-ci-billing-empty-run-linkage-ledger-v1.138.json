@@ -1,0 +1,18 @@
+{
+  "ledger_status": "RUNBOOK_FG_VALIDATION_CI_BILLING_EMPTY_RUN_LINKAGE_V1138",
+  "not_production": true,
+  "prior_duration_tier_ledger_fixture": "runbook-fg-validation-chain-duration-tier-registration-ledger-v1.137.json",
+  "rehearsal_chain_fixture": "runbook-rehearsal-chain-orchestration-v1.138.json",
+  "workflow_fixture": ".github/workflows/fg-validation.yml",
+  "billing_empty_run_signals": {
+    "job_completed_under_seconds": 10,
+    "zero_steps_observed": true,
+    "annotation_empty_steps_is_billing": true,
+    "pairs_with_duration_tier_empty_steps_flag": true
+  },
+  "registered_chain_step_count": 93,
+  "step_count_tolerance": 0,
+  "linkage_registration_complete": false,
+  "production_apply_forbidden": true,
+  "notes": "V1138 billing 空跑与耗时分级登记联动（mock）"
+}

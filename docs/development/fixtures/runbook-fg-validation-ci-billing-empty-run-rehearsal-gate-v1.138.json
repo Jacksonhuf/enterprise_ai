@@ -1,0 +1,7 @@
+{
+  "gate_status": "RUNBOOK_FG_VALIDATION_CI_BILLING_EMPTY_RUN_REHEARSAL_GATE_V1138",
+  "not_production": true,
+  "billing_empty_run_linkage_ledger_fixture": "runbook-fg-validation-ci-billing-empty-run-linkage-ledger-v1.138.json",
+  "production_apply_forbidden": true,
+  "notes": "billing 空跑联动门禁"
+}

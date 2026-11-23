@@ -59,8 +59,18 @@ def main() -> None:
         "R21_OPEN_GAP_DASHBOARD_V179",
         "R21_OPEN_GAP_DASHBOARD_V180",
         "R21_OPEN_GAP_DASHBOARD_V181",
+        "R21_OPEN_GAP_DASHBOARD_V1130",
+        "R21_OPEN_GAP_DASHBOARD_V1131",
+        "R21_OPEN_GAP_DASHBOARD_V1132",
+        "R21_OPEN_GAP_DASHBOARD_V1133",
+        "R21_OPEN_GAP_DASHBOARD_V1134",
+        "R21_OPEN_GAP_DASHBOARD_V1135",
+        "R21_OPEN_GAP_DASHBOARD_V1136",
+        "R21_OPEN_GAP_DASHBOARD_V1137",
+        "R21_OPEN_GAP_DASHBOARD_V1138",
+        "R21_OPEN_GAP_DASHBOARD_V1139",
     ):
-        raise SystemExit("linkage_status must be V153–V181")
+        raise SystemExit("linkage_status must be V153–V1139")
     for doc in link.get("runbook_docs", []):
         if not (ROOT / "docs/development" / doc).is_file():
             raise SystemExit(f"missing doc {doc}")
@@ -416,6 +426,256 @@ def main() -> None:
             if not fx:
                 raise SystemExit(f"V181 dashboard must name {key}")
             run(script, fx)
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1130":
+        if "v1.130" not in chain_fixture:
+            raise SystemExit("V130 dashboard must use v1.130 rehearsal chain")
+        for key, script in (
+            (
+                "r22_uat_slo_formal_pending_triple_registration_ledger_fixture",
+                "validate-runbook-r22-uat-slo-formal-pending-triple-registration-ledger.py",
+            ),
+            (
+                "r22_uat_slo_formal_pending_triple_rehearsal_gate_fixture",
+                "validate-runbook-r22-uat-slo-formal-pending-triple-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V130 dashboard must name {key}")
+            run(script, fx)
+        run(
+            "validate-runbook-r21-slo-signoff-pending-team-adoption-recheck-ledger.py",
+            link["r21_slo_signoff_pending_adoption_recheck_ledger_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1131":
+        if "v1.131" not in chain_fixture:
+            raise SystemExit("V1131 dashboard must use v1.131 rehearsal chain")
+        for key, script in (
+            (
+                "r22_triple_reg_signoff_dryrun_recheck_ledger_fixture",
+                "validate-runbook-r22-triple-reg-signoff-dryrun-recheck-ledger.py",
+            ),
+            (
+                "r22_triple_reg_signoff_dryrun_rehearsal_gate_fixture",
+                "validate-runbook-r22-triple-reg-signoff-dryrun-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1131 dashboard must name {key}")
+            run(script, fx)
+        run(
+            "validate-runbook-r22-uat-slo-formal-pending-triple-registration-ledger.py",
+            link["r22_uat_slo_formal_pending_triple_registration_ledger_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1132":
+        if "v1.132" not in chain_fixture:
+            raise SystemExit("V1132 dashboard must use v1.132 rehearsal chain")
+        for key, script in (
+            (
+                "r22_triple_dryrun_signoff_path_joint_ledger_fixture",
+                "validate-runbook-r22-triple-dryrun-signoff-path-joint-ledger.py",
+            ),
+            (
+                "r22_triple_dryrun_signoff_path_rehearsal_gate_fixture",
+                "validate-runbook-r22-triple-dryrun-signoff-path-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1132 dashboard must name {key}")
+            run(script, fx)
+        run(
+            "validate-runbook-r22-triple-reg-signoff-dryrun-recheck-ledger.py",
+            link["r22_triple_reg_signoff_dryrun_recheck_ledger_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1133":
+        if "v1.133" not in chain_fixture:
+            raise SystemExit("V1133 dashboard must use v1.133 rehearsal chain")
+        for key, script in (
+            (
+                "r22_signoff_dashboard_path_dryrun_recheck_ledger_fixture",
+                "validate-runbook-r22-signoff-dashboard-path-dryrun-recheck-ledger.py",
+            ),
+            (
+                "r22_signoff_dashboard_path_dryrun_rehearsal_gate_fixture",
+                "validate-runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1133 dashboard must name {key}")
+            run(script, fx)
+        run(
+            "validate-runbook-r22-triple-dryrun-signoff-path-rehearsal-gate.py",
+            link["r22_triple_dryrun_signoff_path_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1134":
+        if "v1.134" not in chain_fixture:
+            raise SystemExit("V1134 dashboard must use v1.134 rehearsal chain")
+        for key, script in (
+            (
+                "r21_dashboard_v1133_v165_linkage_registration_ledger_fixture",
+                "validate-runbook-r21-dashboard-v1133-v165-linkage-registration-ledger.py",
+            ),
+            (
+                "r21_dashboard_v1133_v165_linkage_rehearsal_gate_fixture",
+                "validate-runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1134 dashboard must name {key}")
+            run(script, fx)
+        run(
+            "validate-runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate.py",
+            link["r22_signoff_dashboard_path_dryrun_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1135":
+        if "v1.135" not in chain_fixture:
+            raise SystemExit("V1135 dashboard must use v1.135 rehearsal chain")
+        for key, script in (
+            (
+                "r21_v1134_dashboard_ci_dedup_audit_ledger_fixture",
+                "validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py",
+            ),
+            (
+                "r21_v1134_dashboard_ci_dedup_rehearsal_gate_fixture",
+                "validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1135 dashboard must name {key}")
+            run(script, fx)
+        run(
+            "validate-fg-de-integrated-so1003-smoke-probe.py",
+            link["fg_de_integrated_so1003_smoke_probe_fixture"],
+        )
+        run(
+            "validate-runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate.py",
+            link["r21_dashboard_v1133_v165_linkage_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1136":
+        if "v1.136" not in chain_fixture:
+            raise SystemExit("V1136 dashboard must use v1.136 rehearsal chain")
+        for key, script in (
+            (
+                "fg_de_integrated_so1003_delivery_commit_probe_fixture",
+                "validate-fg-de-integrated-so1003-delivery-commit-probe.py",
+            ),
+            (
+                "runbook_fg_validation_chain_budget_registration_ledger_fixture",
+                "validate-runbook-fg-validation-chain-budget-registration-ledger.py",
+            ),
+            (
+                "runbook_fg_validation_chain_budget_rehearsal_gate_fixture",
+                "validate-runbook-fg-validation-chain-budget-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1136 dashboard must name {key}")
+            run(script, fx)
+        fx = link.get("r21_v1134_dashboard_ci_dedup_audit_ledger_fixture", "")
+        if not fx:
+            raise SystemExit("V1136 must name r21_v1134_dashboard_ci_dedup_audit_ledger_fixture")
+        run("validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py", fx)
+        run(
+            "validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py",
+            link["r21_v1134_dashboard_ci_dedup_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1137":
+        if "v1.137" not in chain_fixture:
+            raise SystemExit("V1137 dashboard must use v1.137 rehearsal chain")
+        for key, script in (
+            (
+                "fg_de_integrated_so1003_delivery_commit_execute_probe_fixture",
+                "validate-fg-de-integrated-so1003-delivery-commit-execute-probe.py",
+            ),
+            (
+                "runbook_fg_validation_chain_duration_tier_registration_ledger_fixture",
+                "validate-runbook-fg-validation-chain-duration-tier-registration-ledger.py",
+            ),
+            (
+                "runbook_fg_validation_chain_duration_tier_rehearsal_gate_fixture",
+                "validate-runbook-fg-validation-chain-duration-tier-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1137 dashboard must name {key}")
+            run(script, fx)
+        fx = link.get("r21_v1134_dashboard_ci_dedup_audit_ledger_fixture", "")
+        if "v1.137" not in fx:
+            raise SystemExit("V1137 dedup audit ledger must be v1.137")
+        run("validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py", fx)
+        run(
+            "validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py",
+            link["r21_v1134_dashboard_ci_dedup_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1138":
+        if "v1.138" not in chain_fixture:
+            raise SystemExit("V1138 dashboard must use v1.138 rehearsal chain")
+        for key, script in (
+            (
+                "fg_de_integrated_so1003_delivery_commit_service_execution_probe_fixture",
+                "validate-fg-de-integrated-so1003-delivery-commit-service-execution-probe.py",
+            ),
+            (
+                "runbook_fg_validation_ci_billing_empty_run_linkage_ledger_fixture",
+                "validate-runbook-fg-validation-ci-billing-empty-run-linkage-ledger.py",
+            ),
+            (
+                "runbook_fg_validation_ci_billing_empty_run_rehearsal_gate_fixture",
+                "validate-runbook-fg-validation-ci-billing-empty-run-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1138 dashboard must name {key}")
+            run(script, fx)
+        fx = link.get("r21_v1134_dashboard_ci_dedup_audit_ledger_fixture", "")
+        if "v1.138" not in fx:
+            raise SystemExit("V1138 dedup audit ledger must be v1.138")
+        run("validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py", fx)
+        run(
+            "validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py",
+            link["r21_v1134_dashboard_ci_dedup_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1139":
+        if "v1.139" not in chain_fixture:
+            raise SystemExit("V1139 dashboard must use v1.139 rehearsal chain")
+        for key, script in (
+            (
+                "runbook_fg_validation_delivery_commit_ensure_data_plane_registration_ledger_fixture",
+                "validate-runbook-fg-validation-delivery-commit-ensure-data-plane-registration-ledger.py",
+            ),
+            (
+                "runbook_fg_validation_delivery_commit_ensure_data_plane_rehearsal_gate_fixture",
+                "validate-runbook-fg-validation-delivery-commit-ensure-data-plane-rehearsal-gate.py",
+            ),
+            (
+                "runbook_fg_validation_ci_billing_workflow_annotation_sample_ledger_fixture",
+                "validate-runbook-fg-validation-ci-billing-workflow-annotation-sample-ledger.py",
+            ),
+            (
+                "runbook_fg_validation_ci_billing_workflow_annotation_rehearsal_gate_fixture",
+                "validate-runbook-fg-validation-ci-billing-workflow-annotation-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1139 dashboard must name {key}")
+            run(script, fx)
+        fx = link.get("r21_v1134_dashboard_ci_dedup_audit_ledger_fixture", "")
+        if "v1.139" not in fx:
+            raise SystemExit("V1139 dedup audit ledger must be v1.139")
+        run("validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py", fx)
+        run(
+            "validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py",
+            link["r21_v1134_dashboard_ci_dedup_rehearsal_gate_fixture"],
+        )
     print("OK: R21 open-gap dashboard linkage")
     print(f"Validated {path}")
 

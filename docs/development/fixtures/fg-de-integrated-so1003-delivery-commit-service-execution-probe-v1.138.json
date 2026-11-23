@@ -1,0 +1,20 @@
+{
+  "probe_status": "FG_DE_INTEGRATED_SO1003_DELIVERY_COMMIT_SVC_EXEC_PROBE_V138",
+  "not_production": true,
+  "execute_probe_fixture": "fg-de-integrated-so1003-delivery-commit-execute-probe-v1.137.json",
+  "delivery_commit_service_ref": {
+    "service_id": "svc.delivery.commit-check",
+    "version": "1.0.0",
+    "publish_channel": "default"
+  },
+  "execution_path": "fg_service_invoke.execute_service_execution",
+  "integrated_execution_expect": {
+    "status": "SUCCESS",
+    "can_commit": true,
+    "sc_case_ref": "SC-012"
+  },
+  "probe_script": "scripts/probe-fg-de-so1003-delivery-commit-service-execution.py",
+  "smoke_env_flag": "FG_DE_SMOKE_SO1003_DELIVERY_SVC_EXEC",
+  "requires_platform_db": "ontoexec/data/platform.db",
+  "notes": "探针内发布 delivery-commit 后走 F/G service-executions"
+}

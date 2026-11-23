@@ -1,0 +1,33 @@
+{
+  "ledger_status": "R22_UAT_SLO_FORMAL_PENDING_TRIPLE_REGISTRATION_V1130",
+  "not_production": true,
+  "uat_slo_crossref_ledger_fixture": "r22-joint-uat-slo-signoff-crossref-ledger-v1.78.json",
+  "formal_slo_target_ledger_fixture": "runbook-r20-formal-slo-target-shape-ledger-v1.76.json",
+  "slo_signoff_pending_recheck_fixture": "runbook-r21-slo-signoff-pending-team-adoption-recheck-ledger-v1.81.json",
+  "registration_rows": [
+    {
+      "registration_id": "uat-slo-crossref-registered",
+      "crossref_ledger_fixture": "r22-joint-uat-slo-signoff-crossref-ledger-v1.78.json",
+      "registration_documented": true
+    },
+    {
+      "registration_id": "formal-slo-target-registered",
+      "formal_slo_ledger_fixture": "runbook-r20-formal-slo-target-shape-ledger-v1.76.json",
+      "registration_documented": true
+    },
+    {
+      "registration_id": "pending-signoff-recheck-registered",
+      "pending_recheck_fixture": "runbook-r21-slo-signoff-pending-team-adoption-recheck-ledger-v1.81.json",
+      "registration_documented": true
+    }
+  ],
+  "expected_registration_count": 3,
+  "triple_registration_complete": false,
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "pilot_docs": [
+    "mysql-schema8-r21-slo-pilot-signoff.md",
+    "remaining-work-and-delivery-plan.md"
+  ],
+  "notes": "UAT/SLO 交叉引用、正式 SLO 台账与 pending 签收三向登记（mock）"
+}

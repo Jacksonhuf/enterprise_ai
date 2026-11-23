@@ -1,0 +1,9 @@
+{
+  "gate_status": "R22_UAT_SLO_FORMAL_PENDING_TRIPLE_REHEARSAL_GATE_V1130",
+  "not_production": true,
+  "triple_registration_ledger_fixture": "runbook-r22-uat-slo-formal-pending-triple-registration-ledger-v1.130.json",
+  "slo_signoff_pending_adoption_gate_fixture": "runbook-r21-slo-signoff-pending-team-adoption-rehearsal-gate-v1.81.json",
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "notes": "三向登记与 v1.81 pending/采纳联合门禁同窗"
+}

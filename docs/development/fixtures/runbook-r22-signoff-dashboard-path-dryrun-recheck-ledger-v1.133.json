@@ -1,0 +1,33 @@
+{
+  "ledger_status": "R22_SIGNOFF_DASHBOARD_PATH_DRYRUN_RECHECK_V1133",
+  "not_production": true,
+  "signoff_path_joint_gate_fixture": "runbook-r22-triple-dryrun-signoff-path-rehearsal-gate-v1.132.json",
+  "main_table8_signoff_dashboard_path_fixture": "runbook-main-table8-signoff-dashboard-path-v1.65.json",
+  "recheck_items": [
+    {
+      "recheck_id": "signoff-path-gate-same-window",
+      "signoff_path_gate_fixture": "runbook-r22-triple-dryrun-signoff-path-rehearsal-gate-v1.132.json",
+      "recheck_documented": true
+    },
+    {
+      "recheck_id": "dashboard-path-shape-present",
+      "dashboard_path_fixture": "runbook-main-table8-signoff-dashboard-path-v1.65.json",
+      "recheck_executed": false
+    },
+    {
+      "recheck_id": "row8-rehearsal-only",
+      "production_signoff_allowed": false,
+      "joint_recheck_passed_allowed": false,
+      "recheck_executed": false
+    }
+  ],
+  "expected_recheck_count": 3,
+  "joint_recheck_passed": false,
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "pilot_docs": [
+    "remaining-work-and-delivery-plan.md",
+    "mysql-schema8-runbook-production-fill-checklist.md"
+  ],
+  "notes": "v1.132 签收路径联席与主表 #8 dashboard 签核路径同窗复检（mock）"
+}

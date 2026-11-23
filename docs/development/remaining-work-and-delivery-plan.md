@@ -930,4 +930,62 @@ R13/R21：`outbox_mysql_dev_smoke` 纳入 **fg-validation**（复用 `/tmp/cogna
 
 R19：`test_so1002_multi_material_rows_at_target_350`（四行物料缺口表 + 336.6 摘要）。R21/runbook：`collect-runbook-smoke-summary.py` 汇总 **schema9 outbox worker** 专项 pass/fail/skip。
 
-**建议下一轮（v1.130+）**：SO1003 独立订单夹具（integrated 数据面）；fg_de integrated 链纳入 `make check-de` 可选门禁。
+### 第230轮增量（v1.130，runbook 续轨）
+
+R22 **UAT/SLO 交叉引用**、R20 **正式 SLO 台账** 与 R21 **pending 复检** **三向登记** 及联合门禁（mock，链 **V130** 73 步）。见 test-report-v1.130.md、progress-completion-v1.130.md。
+
+### 第231轮增量（v1.131，runbook 续轨）
+
+R22 **v1.130 三向登记** 与 **v1.72 真人 UAT dry-run 签收** 同窗复检及联合门禁（mock，链 **V1131** 75 步）。见 test-report-v1.131.md。
+
+### 第232轮增量（v1.132，runbook 续轨）
+
+v1.131 三向+dry-run 复检 **纳入主表 #1–#8 签收路径** 联席台账与门禁（mock，链 **V1132** 77 步）。见 test-report-v1.132.md。
+
+### 第233轮增量（v1.133，runbook 续轨）
+
+v1.132 签收路径联席与主表 **#8 dashboard 签核路径** dry-run 同窗复检与门禁（mock，链 **V1133** 79 步）。见 test-report-v1.133.md。
+
+### 第234轮增量（v1.134，runbook + R19）
+
+- runbook：**V1134**（81 步）v1.133 dashboard dry-run 与 **R21 linkage v1.65** 显式同窗登记（C81–C82）。
+- integrated：**SO1003** 独立合成订单夹具 + `validate-fg-de-integrated-so1003-order.py`；补货缺口仍仅 SO1002。
+
+见 `test-report-v1.134.md`。
+
+### 第235轮增量（v1.135）
+
+- runbook **V1135**（84 步）：V1134 dashboard CI 去重审计（C83–C84）；链内含 SO1003 烟测探针步骤。
+- R19：`FG_DE_SMOKE_SO1003` + `probe-fg-de-so1003-replenishment-boundary.py`（无需 chat 链）。
+
+见 `test-report-v1.135.md`。
+
+### 第236轮增量（v1.136）
+
+- **V1136**（87 步）：`fg-validation` 链长预算登记（C86）+ SO1003 **delivery-commit 只读探针**（C85）。
+- `FG_DE_SMOKE_SO1003_DELIVERY=1` 在 integrated smoke 下核对契约，不调用 execution。
+
+见 `test-report-v1.136.md`。
+
+### 第237轮增量（v1.137）
+
+- **V1137**（90 步）：SO1003 delivery-commit **真执行**探针（C87，`e.invoke` + SC-012 `can_commit: true`）；链耗时分级登记（C88）。
+- `FG_DE_SMOKE_SO1003_DELIVERY_EXEC=1` 挂在 integrated smoke。
+
+见 `test-report-v1.137.md`。
+
+### 第238轮增量（v1.138）
+
+- **V1138**（93 步）：SO1003 **service-executions** 发布路径探针（C89）；**CI billing 空跑**与耗时分级联动（C90）。
+- 探针内 `save_release` + `PUBLISHED` 后 `execute_service_execution`；`DE_FG_URL` + mock 回调。
+
+见 `test-report-v1.138.md`。
+
+### 第239轮增量（v1.139）
+
+- **V1139**（97 步）：`ensure_delivery_commit_published()` 挂在 integrated `ensure_data_plane`（C91）；`fg-validation.yml` billing 注释样例（C92）。
+- service-execution 探针改为依赖 `ensure_data_plane`，不再内联 publish。
+
+见 `test-report-v1.139.md`。
+
+**建议下一轮（v1.140+）**：workflow 内链长分 job 拆分 PoC；SO1003 与 order fixture bootstrap_expect 对齐文档。

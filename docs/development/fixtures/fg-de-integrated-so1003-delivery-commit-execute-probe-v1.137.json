@@ -1,0 +1,20 @@
+{
+  "probe_status": "FG_DE_INTEGRATED_SO1003_DELIVERY_COMMIT_EXECUTE_PROBE_V137",
+  "not_production": true,
+  "read_only_false": true,
+  "order_fixture": "fg-de-integrated-so1003-order-v1.134.json",
+  "readonly_probe_fixture": "fg-de-integrated-so1003-delivery-commit-probe-v1.136.json",
+  "delivery_commit_service_ref": {
+    "service_id": "svc.delivery.commit-check",
+    "version": "1.0.0"
+  },
+  "integrated_execution_expect": {
+    "status": "SUCCESS",
+    "can_commit": true,
+    "sc_case_ref": "SC-012"
+  },
+  "probe_script": "scripts/probe-fg-de-so1003-delivery-commit-execute.py",
+  "smoke_env_flag": "FG_DE_SMOKE_SO1003_DELIVERY_EXEC",
+  "requires_platform_db": "ontoexec/data/platform.db",
+  "notes": "bootstrap + e.invoke 真执行；与契约样例 tests 期望区分，按集成数据 SC-012"
+}

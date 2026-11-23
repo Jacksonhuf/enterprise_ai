@@ -1,0 +1,11 @@
+{
+  "probe_status": "FG_DE_INTEGRATED_SO1003_DELIVERY_COMMIT_PROBE_V136",
+  "not_production": true,
+  "read_only": true,
+  "order_fixture": "fg-de-integrated-so1003-order-v1.134.json",
+  "delivery_commit_contract": "ontoexec/contracts/examples/service_definition.delivery_commit.json",
+  "probe_script": "scripts/probe-fg-de-so1003-delivery-commit-readonly.py",
+  "smoke_env_flag": "FG_DE_SMOKE_SO1003_DELIVERY",
+  "integrated_downstream_required_for_live_call": true,
+  "notes": "只读核对契约 SO1003 期望；不调用 service-executions"
+}

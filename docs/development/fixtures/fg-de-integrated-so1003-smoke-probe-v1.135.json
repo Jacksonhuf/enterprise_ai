@@ -1,0 +1,10 @@
+{
+  "probe_status": "FG_DE_INTEGRATED_SO1003_SMOKE_PROBE_V135",
+  "not_production": true,
+  "order_fixture": "fg-de-integrated-so1003-order-v1.134.json",
+  "probe_script": "scripts/probe-fg-de-so1003-replenishment-boundary.py",
+  "smoke_env_flag": "FG_DE_SMOKE_SO1003",
+  "requires_servers": false,
+  "expected_probe_exit_code": 0,
+  "notes": "可选 integrated 烟测：入参 schema 拒绝 SO1003，不跑 chat 链"
+}

@@ -1,0 +1,6 @@
+{
+  "gate_status": "RUNBOOK_FG_VALIDATION_DELIVERY_COMMIT_ENSURE_DATA_PLANE_REHEARSAL_GATE_V1139",
+  "not_production": true,
+  "ensure_data_plane_ledger_fixture": "runbook-fg-validation-delivery-commit-ensure-data-plane-registration-ledger-v1.139.json",
+  "production_apply_forbidden": true
+}

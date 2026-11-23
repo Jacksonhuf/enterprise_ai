@@ -14,6 +14,10 @@
   DE_FG_DOWNSTREAM=rules|integrated
   FG_DE_SMOKE_INTEGRATED=1   run smoke with DE_FG_DOWNSTREAM=integrated
   FG_DE_SMOKE_CHAIN=1        with integrated: SO1002 chat + usage/outbox probes (v1.127)
+  FG_DE_SMOKE_SO1003=1       run in-process SO1003 replenishment boundary probe (v1.135)
+  FG_DE_SMOKE_SO1003_DELIVERY=1  with integrated: SO1003 delivery-commit read-only probe (v1.136)
+  FG_DE_SMOKE_SO1003_DELIVERY_EXEC=1 with integrated: SO1003 delivery-commit e.invoke (v1.137)
+  FG_DE_SMOKE_SO1003_DELIVERY_SVC_EXEC=1 integrated: SO1003 service-executions publish path (v1.138)
 """
 from __future__ import annotations
 
@@ -204,6 +208,53 @@ def main() -> int:
             print("Running integrated SO1002 usage/outbox chain …")
             _probe_integrated_so1002_usage(fg_port, de_port)
             print("Integrated chain OK — usage recorded; D/E outbox_pending=0")
+
+        if os.getenv("FG_DE_SMOKE_SO1003", "").strip() == "1":
+            print("Running SO1003 replenishment boundary probe …")
+            subprocess.run(
+                [sys.executable, str(ROOT / "scripts/probe-fg-de-so1003-replenishment-boundary.py")],
+                check=True,
+                cwd=ROOT,
+            )
+        if (
+            downstream == "integrated"
+            and os.getenv("FG_DE_SMOKE_SO1003_DELIVERY", "").strip() == "1"
+        ):
+            print("Running SO1003 delivery-commit read-only probe …")
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/probe-fg-de-so1003-delivery-commit-readonly.py"),
+                ],
+                check=True,
+                cwd=ROOT,
+            )
+        if (
+            downstream == "integrated"
+            and os.getenv("FG_DE_SMOKE_SO1003_DELIVERY_EXEC", "").strip() == "1"
+        ):
+            print("Running SO1003 delivery-commit execute probe …")
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/probe-fg-de-so1003-delivery-commit-execute.py"),
+                ],
+                check=True,
+                cwd=ROOT,
+            )
+        if (
+            downstream == "integrated"
+            and os.getenv("FG_DE_SMOKE_SO1003_DELIVERY_SVC_EXEC", "").strip() == "1"
+        ):
+            print("Running SO1003 delivery-commit service-executions probe …")
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/probe-fg-de-so1003-delivery-commit-service-execution.py"),
+                ],
+                check=True,
+                cwd=ROOT,
+            )
 
         print(f"Smoke OK — F/G and fg_api are up (downstream={downstream}); unsigned probes denied.")
         if not run_chain:

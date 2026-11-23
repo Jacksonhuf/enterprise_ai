@@ -43,8 +43,18 @@ def main() -> None:
         "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V179",
         "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V180",
         "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V181",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1130",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1131",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1132",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1133",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1134",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1135",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1136",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1137",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1138",
+        "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1139",
     ):
-        raise SystemExit("alignment_status must be V151–V181")
+        raise SystemExit("alignment_status must be V151–V1139")
     table_path = FX / align["rehearsal_table_fixture"]
     log_path = FX / align["production_log_shape_fixture"]
     subprocess.run(
@@ -178,6 +188,36 @@ def main() -> None:
     if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V181":
         if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.81.json":
             raise SystemExit("v1.81 alignment must use v1.81 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1130":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.130.json":
+            raise SystemExit("v1.130 alignment must use v1.130 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1131":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.131.json":
+            raise SystemExit("v1.131 alignment must use v1.131 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1132":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.132.json":
+            raise SystemExit("v1.132 alignment must use v1.132 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1133":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.133.json":
+            raise SystemExit("v1.133 alignment must use v1.133 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1134":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.134.json":
+            raise SystemExit("v1.134 alignment must use v1.134 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1135":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.135.json":
+            raise SystemExit("v1.135 alignment must use v1.135 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1136":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.136.json":
+            raise SystemExit("v1.136 alignment must use v1.136 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1137":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.137.json":
+            raise SystemExit("v1.137 alignment must use v1.137 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1138":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.138.json":
+            raise SystemExit("v1.138 alignment must use v1.138 rehearsal table")
+    if align_status == "RUNBOOK_LOG_REHEARSAL_ALIGNMENT_V1139":
+        if table_name != "schema8-runbook-first-fill-rehearsal-table-v1.139.json":
+            raise SystemExit("v1.139 alignment must use v1.139 rehearsal table")
     for mapping in align.get("row_field_map", []):
         if mapping.get("require_log_nonempty"):
             for field in mapping.get("log_fields", []):

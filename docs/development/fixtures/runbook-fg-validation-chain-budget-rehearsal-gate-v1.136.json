@@ -1,0 +1,7 @@
+{
+  "gate_status": "RUNBOOK_FG_VALIDATION_CHAIN_BUDGET_REHEARSAL_GATE_V1136",
+  "not_production": true,
+  "chain_budget_ledger_fixture": "runbook-fg-validation-chain-budget-registration-ledger-v1.136.json",
+  "production_apply_forbidden": true,
+  "notes": "链长预算登记彩排门禁"
+}

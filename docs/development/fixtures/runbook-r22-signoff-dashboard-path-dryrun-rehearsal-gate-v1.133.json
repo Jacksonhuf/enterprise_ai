@@ -1,0 +1,9 @@
+{
+  "gate_status": "R22_SIGNOFF_DASHBOARD_PATH_DRYRUN_REHEARSAL_GATE_V1133",
+  "not_production": true,
+  "signoff_dashboard_path_recheck_fixture": "runbook-r22-signoff-dashboard-path-dryrun-recheck-ledger-v1.133.json",
+  "signoff_path_joint_gate_fixture": "runbook-r22-triple-dryrun-signoff-path-rehearsal-gate-v1.132.json",
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "notes": "签收路径联席与 dashboard 签核路径同窗 dry-run 门禁"
+}
