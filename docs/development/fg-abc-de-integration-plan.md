@@ -66,6 +66,12 @@
 - [x] **P6-2** `scripts-smoke.mjs`：`/assets` 断言目录来源文案与详情字段。
 - [ ] **P6-3** GitHub Actions `validation` 若仍「0 steps / log not found」，属仓库计费/配额限制，非本 PR 代码失败（需恢复 Actions 额度后复跑）。
 
+### P7 — mock A4 夹具与详情页
+
+- [x] **P7-1** `ontoexec/scripts/mock_a4_fixture.py`：可独立启动的 BE-09 形 A4 夹具；烟测复用。
+- [x] **P7-2** browser smoke 自动探测 Chrome/Chromium 可执行文件。
+- [x] **P7-3** ApplicationDetail 展示草稿资产标签（含目录 `data_source`/`revision`）与 `catalog_source`。
+
 ## 协作项（非 F/G 实现，但需联调窗口）
 
 - D/E：`HttpC2Adapter` 与 BE-10 形状对齐（影响 evidence `upstream`，非阻塞 P1）。

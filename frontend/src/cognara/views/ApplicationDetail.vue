@@ -16,7 +16,11 @@
         <div><span>草稿主模型</span><strong>{{ modelLabel(application.draft.model_prompt.model_id, models) }}</strong></div>
         <div><span>当前发布主模型</span><strong>{{ current ? modelLabel(current.config_snapshot.model_prompt.model_id, models) : "尚未发布" }}</strong></div>
         <div><span>草稿能力引用</span><strong>{{ application.draft.capability_refs.asset_refs.length }} 项资产 · {{ application.draft.capability_refs.service_refs.length }} 项服务</strong></div>
+        <div v-if="application.draft.capability_refs.asset_refs.length"><span>草稿资产</span>
+          <div class="ref-tags"><t-tag v-for="ref in application.draft.capability_refs.asset_refs" :key="ref.asset_id" variant="light">{{ assetLabel(ref.asset_id) }}</t-tag></div>
+        </div>
         <div><span>草稿欢迎语</span><strong>{{ application.draft.conversation_defaults.welcome || "未配置" }}</strong></div>
+        <div v-if="catalogSource"><span>目录来源</span><strong>{{ catalogSource }}</strong></div>
       </div>
       <t-alert theme="info" message="草稿、当前发布、使用授权分别管理。修改草稿不会自动改变线上配置。" />
       <t-button v-if="current" class="spaced" variant="outline" @click="selected = current">查看草稿与当前发布差异</t-button>
@@ -84,14 +88,21 @@ import { RadioButton as TRadioButton } from "tdesign-vue-next/es/radio";
 import { RadioGroup as TRadioGroup } from "tdesign-vue-next/es/radio";
 import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
 import { Tabs as TTabs } from "tdesign-vue-next/es/tabs";
+import { Tag as TTag } from "tdesign-vue-next/es/tag";
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, prefix, formatAPIError } from "../api";
+import { assetTagLabel } from "../assetCatalogLabel";
 import { ReleaseRestore } from "../releaseRestore";
 import { PagedCollection } from "../pagedCollection";
 import { compareConfig, modelLabel } from "../configReview";
-import type { Application, Release } from "../types";
+import type { Application, Asset, Release } from "../types";
 const route = useRoute(), router = useRouter();
+const catalogAssets = ref<Asset[]>([]);
+const catalogSource = ref("");
+function assetLabel(id: string) {
+  return assetTagLabel(id, catalogAssets.value);
+}
 const restore = reactive(new ReleaseRestore((id, payload) => api(prefix + `/apps/${id}`, {method:"PUT",body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})));
 async function confirmRestore() {
   const result = await restore.confirm();
@@ -119,11 +130,21 @@ async function load() {
   try { application.value = await api(prefix + `/apps/${route.params.appId}`); await history.reset(); }
   catch (e) { error.value = formatAPIError(e); }
 }
-onMounted(() => { void load(); void api<{items:{id:string;name:string}[]}>(prefix + "/models").then(data => { models.value = data.items; }).catch(() => {}); });
+onMounted(() => {
+  void load();
+  void api<{items:{id:string;name:string}[]}>(prefix + "/models").then(data => { models.value = data.items; }).catch(() => {});
+  void api<{items:Asset[];catalog_source?:string}>(prefix + "/selectors/assets?limit=100")
+    .then(data => { catalogAssets.value = data.items || []; catalogSource.value = String(data.catalog_source || ""); })
+    .catch(() => {});
+  void api<{catalog_source?:string}>(prefix + "/runtime-status")
+    .then(data => { if (!catalogSource.value && data.catalog_source) catalogSource.value = String(data.catalog_source); })
+    .catch(() => {});
+});
 </script>
 <style scoped>
 .restore-cancel { margin-left: 12px; }
 .review-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .config-review { table-layout: fixed; }
 .config-review th:first-child { width: 100px; }
+.ref-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 </style>

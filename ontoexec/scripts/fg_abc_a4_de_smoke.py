@@ -2,19 +2,16 @@
 """F/G abc catalog + live fg_api smoke (mock BE-09 A4 + cognara-dev).
 
   FG_PORT / DE_PORT — same as fg_de_smoke.py
-  A4_PORT — mock A4 listener (auto)
+  Uses ontoexec/scripts/mock_a4_fixture.py (no MySQL / trusted A4 wiring required).
 """
 from __future__ import annotations
 
-import json
 import os
 import secrets
 import signal
-import socket
 import subprocess
 import sys
-import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import time
 from pathlib import Path
 
 import httpx
@@ -25,65 +22,22 @@ PLATFORM = ROOT / "backend" / "platform"
 DEVDATA = PLATFORM / ".devdata"
 BINARY = Path(os.environ.get("COGNARA_RUNTIME_BINARY", str(DEVDATA / "cognara-dev")))
 
-
-class MockA4(BaseHTTPRequestHandler):
-    def log_message(self, *_):
-        return
-
-    def do_GET(self):
-        if self.path.startswith("/api/a4/assets") and "/context" not in self.path:
-            body = {
-                "items": [
-                    {
-                        "asset_id": "smoke-abc-asset",
-                        "kind": "B1_MODEL",
-                        "name": "烟测ABC资产",
-                        "status": "EFFECTIVE",
-                        "lifecycle_revision": 1,
-                    }
-                ],
-                "next_after": None,
-            }
-        elif self.path.startswith("/api/a4/assets/smoke-abc-asset/context"):
-            body = {
-                "level": "EXECUTION_CONTEXT",
-                "asset": {"asset_id": "smoke-abc-asset"},
-                "execution": {"status": "NOT_READY", "references": None},
-            }
-        else:
-            self.send_response(404)
-            self.end_headers()
-            return
-        raw = json.dumps(body).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(raw)
-
-
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+sys.path.insert(0, str(ONTOEXEC / "scripts"))
+from mock_a4_fixture import serve_in_thread  # noqa: E402
 
 
 def main() -> int:
     token = secrets.token_hex(16)
     fg_port = int(os.getenv("FG_PORT", "18082"))
     de_port = int(os.getenv("DE_PORT", "18035"))
-    a4_port = _free_port()
+    a4, a4_port, _ = serve_in_thread("127.0.0.1", 0)
     env = os.environ.copy()
     env["COGNARA_SERVICE_TOKEN"] = token
     env["DE_FG_URL"] = f"http://127.0.0.1:{fg_port}"
     env["FG_CATALOG_MODE"] = "abc"
     env["ABC_BASE_URL"] = f"http://127.0.0.1:{a4_port}"
-    # cognara-dev reads catalog intent at process start via env + cognitive-url.
     env.setdefault("DE_FG_DOWNSTREAM", "rules")
     env["DE_DATA_DIR"] = str(ONTOEXEC / ".fg_smoke_abc_data")
-
-    a4 = HTTPServer(("127.0.0.1", a4_port), MockA4)
-    threading.Thread(target=a4.serve_forever, daemon=True).start()
 
     DEVDATA.mkdir(parents=True, exist_ok=True)
     if os.environ.get("COGNARA_RUNTIME_BINARY"):
@@ -124,6 +78,9 @@ def main() -> int:
 
     try:
         for _ in range(80):
+            if fg.poll() is not None or de.poll() is not None:
+                print("process exited early")
+                return 1
             try:
                 if (
                     httpx.get(f"http://127.0.0.1:{fg_port}/health", timeout=1).status_code == 200
@@ -132,6 +89,7 @@ def main() -> int:
                     break
             except httpx.HTTPError:
                 pass
+            time.sleep(0.25)
         else:
             print("health timeout")
             return 1
@@ -148,18 +106,24 @@ def main() -> int:
             headers=h,
             timeout=10,
         ).json()
-        if assets.get("catalog_source") != "ABC_A4" or not assets.get("items"):
+        if assets.get("catalog_source") != "ABC_A4" or len(assets.get("items") or []) < 1:
             print("ABC discover failed", assets)
             return 1
 
+        metric = next((row for row in assets["items"] if row["asset_id"] == "smoke-abc-metric"), None)
+        target = metric or assets["items"][0]
         ctx = httpx.get(
-            f"http://127.0.0.1:{fg_port}/api/v1/cognitive/selectors/assets/smoke-abc-asset/context",
+            f"http://127.0.0.1:{fg_port}/api/v1/cognitive/selectors/assets/{target['asset_id']}/context",
             params={"level": "EXECUTION_CONTEXT"},
             headers=h,
             timeout=10,
         ).json()
-        if ctx.get("execution_readiness") != "NOT_READY":
+        readiness = ctx.get("execution_readiness")
+        if readiness not in ("READY", "NOT_READY"):
             print("context mapping failed", ctx)
+            return 1
+        if target["asset_id"] == "smoke-abc-metric" and readiness != "READY":
+            print("expected READY for smoke-abc-metric", ctx)
             return 1
 
         svcs = httpx.get(
@@ -171,7 +135,15 @@ def main() -> int:
             print("D/E services discover failed", svcs.status_code, svcs.text)
             return 1
 
-        print("ABC_A4 + D/E smoke OK", {"catalog": assets["items"][0]["asset_id"], "services": len(svcs.json()["items"])})
+        print(
+            "ABC_A4 + D/E smoke OK",
+            {
+                "catalog_count": len(assets["items"]),
+                "context_asset": target["asset_id"],
+                "execution_readiness": readiness,
+                "services": len(svcs.json()["items"]),
+            },
+        )
         return 0
     finally:
         _stop()

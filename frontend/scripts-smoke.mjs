@@ -1,10 +1,17 @@
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { spawn } from 'node:child_process';
+import { accessSync, constants } from 'node:fs';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+function resolveChromium(){
+ const candidates=[process.env.CHROMIUM_EXECUTABLE_PATH,'/usr/bin/chromium','/usr/bin/chromium-browser','/usr/bin/google-chrome-stable','/usr/bin/google-chrome','/usr/local/bin/google-chrome'].filter(Boolean);
+ for(const path of candidates){try{accessSync(path,constants.X_OK);return path;}catch{}}
+ throw new Error('No Chromium/Chrome executable found; set CHROMIUM_EXECUTABLE_PATH');
+}
+const chromiumPath=resolveChromium();
 const temp=await mkdtemp(join(tmpdir(),'cognara-browser-'));
 const backend=spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',['--demo','--port','18080','--mock-port','18081','--data',join(temp,'state.json')],{stdio:'ignore'});
 let server,browser;
@@ -60,7 +67,7 @@ async function assertR18Spot(page,spot){
 try {
  for(let i=0;;i++){try{if((await fetch('http://127.0.0.1:18080/ready')).ok)break;}catch{} if(i===100)throw Error('Backend did not become ready');await new Promise(r=>setTimeout(r,100));}
  server=await preview({preview:{port:14173,strictPort:true,proxy:{'/api':{target:'http://127.0.0.1:18080',changeOrigin:true}}}});
- browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+ browser=await chromium.launch({executablePath:chromiumPath,args:['--no-sandbox']});
  const page=await browser.newPage({timezoneId:'UTC'});const failures=[],diagnostics=[];
  page.on('pageerror',e=>{
   failures.push(e.message);console.error('Browser pageerror at '+page.url()+'\\n'+e.stack);

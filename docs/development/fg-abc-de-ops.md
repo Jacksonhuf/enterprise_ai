@@ -45,4 +45,10 @@ FG_DE_SMOKE_INTEGRATED=1 FG_DE_SMOKE_CHAIN=1 FG_PORT=18081 DE_PORT=18034 python3
 python3 ontoexec/scripts/fg_abc_a4_de_smoke.py
 # CI 可注入预编译二进制：
 COGNARA_RUNTIME_BINARY=/tmp/cognara-dev python3 ontoexec/scripts/fg_abc_a4_de_smoke.py
+
+# 仅起 mock A4（供手工 ABC_BASE_URL）：
+python3 ontoexec/scripts/mock_a4_fixture.py --port 8050
+export FG_CATALOG_MODE=abc ABC_BASE_URL=http://127.0.0.1:8050
 ```
+
+浏览器烟测会自动探测 `google-chrome-stable` / `chromium`；也可设 `CHROMIUM_EXECUTABLE_PATH`。
