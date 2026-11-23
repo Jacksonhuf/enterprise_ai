@@ -39,4 +39,4 @@ desktop.ini
 # ---- 日志 ----
 *.log
 *.fg_smoke_data
-ontoexec/.fg_smoke_abc_data/
+.fg_smoke_abc_data/
