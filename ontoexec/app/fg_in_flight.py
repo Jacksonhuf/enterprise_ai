@@ -5,13 +5,13 @@ import json
 from contextlib import contextmanager
 from typing import Any, Iterator
 
-from .config import DATA_DIR
+from . import config
 
 _STORE = "fg_in_flight.json"
 
 
 def _path():
-    return DATA_DIR / _STORE
+    return config.DATA_DIR / _STORE
 
 
 def _load() -> dict[str, Any]:
@@ -22,7 +22,7 @@ def _load() -> dict[str, Any]:
 
 
 def _save(data: dict[str, Any]) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     _path().write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

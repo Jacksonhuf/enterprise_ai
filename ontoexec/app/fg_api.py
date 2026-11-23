@@ -349,7 +349,12 @@ def invoke(request: Request, body: dict = Body(...)):
     execution_id = ""
     try:
         with service_execution_in_flight(service_execution_id):
-            optional_validate_delay()
+            try:
+                optional_validate_delay(service_execution_id)
+            finally:
+                from .fg_abort_signal import clear_abort
+
+                clear_abort(service_execution_id)
             result = e.invoke(
                 service_id,
                 version,
@@ -412,6 +417,16 @@ def _cancel_response(target_id: str) -> dict:
         "target_id": target_id,
     }
     if is_in_flight(target_id):
+        from .fg_abort_signal import async_abort_enabled, request_abort
+
+        if async_abort_enabled():
+            request_abort(target_id)
+            return {
+                **base,
+                "status": "CANCEL_ACCEPTED",
+                "downstream_abort_signaled": True,
+                "message": "已向下游发出协作式中止信号；进行中任务应尽快退出",
+            }
         return {
             **base,
             "status": "CANCEL_RECEIVED",

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	api "github.com/Tencent/WeKnora/internal/platform/api"
@@ -41,6 +42,23 @@ func TestOutboxMetricsAfterFlush(t *testing.T) {
 	}
 	if metrics["ingress_receipts_g"].(float64) != 0 {
 		t.Fatalf("primary ingress receipts want 0 got %v", metrics)
+	}
+}
+
+func TestOutboxMetricsPrometheusText(t *testing.T) {
+	f := setup(t)
+	id := f.session()
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
+	req, _ := http.NewRequest("GET", f.host.URL+"/internal/v1/outbox-metrics?format=prometheus", nil)
+	req.Header.Set("Authorization", "Bearer "+f.server.ServiceToken)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.Header.Get("Content-Type") == "" || !strings.Contains(string(body), "cognara_outbox_pending") {
+		t.Fatalf("%s %s", resp.Header.Get("Content-Type"), body)
 	}
 }
 

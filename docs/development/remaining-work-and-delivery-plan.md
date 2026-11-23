@@ -854,4 +854,12 @@ R14：lookup **UNKNOWN** + 请求体 `execution_id` 命中 cancel intent → `CA
 
 R13/R21：reconcile 发现 peer 回执缺口（`missing` / `unreachable`）时自动 upsert 治理异常 `gov-outbox-delivery-reconcile`（`DELIVERY_RECEIPT_GAP`）；无缺口时自动将同 ID 异常置为 `RESOLVED`；flush/worker 与手动 reconcile 共用 `syncReconcileException`（`TestReconcileGapOpensGovernanceException`）。
 
-**建议下一轮（v1.111+）**：异步下游真中止；Prometheus 导出（可选）。
+### 第211轮增量（v1.111）
+
+R14：`DE_FG_ASYNC_ABORT=1` 时 in-flight cancel 返回 **`CANCEL_ACCEPTED`** 并写协作式中止信号（`fg_abort_signal`）；`optional_validate_delay(target_id)` 分片 sleep 检测信号并抛 `EXECUTION_ERROR`（`abort_reason=cancel_signal`）。F/G stop 将 `CANCEL_ACCEPTED` 映射为 `remote_cancel_status=ACCEPTED`。`test_fg_async_abort.py`。
+
+### 第212轮增量（v1.112）
+
+R13：`GET /internal/v1/outbox-metrics?format=prometheus` 输出 OpenMetrics 文本（`cognara_outbox_*`）；`TestOutboxMetricsPrometheusText`。
+
+**建议下一轮（v1.113+）**：DE 真异步任务队列与生产级 poll；MySQL outbox worker 运维手册。

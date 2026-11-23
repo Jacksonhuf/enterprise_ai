@@ -482,14 +482,32 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
     }
 
 
-def optional_validate_delay() -> None:
+def optional_validate_delay(target_id: str = "") -> None:
     """Optional sleep for R14 in-flight cancel window tests (DE_FG_VALIDATE_DELAY_MS)."""
     import os
     import time
+
+    from .errors import DeError
+    from .fg_abort_signal import abort_requested, async_abort_enabled
 
     try:
         ms = int(os.getenv("DE_FG_VALIDATE_DELAY_MS", "0") or 0)
     except ValueError:
         return
-    if ms > 0:
-        time.sleep(ms / 1000.0)
+    if ms <= 0:
+        return
+    if async_abort_enabled() and target_id:
+        step = 50
+        left = ms
+        while left > 0:
+            if abort_requested(target_id):
+                raise DeError(
+                    "EXECUTION_ERROR",
+                    "下游执行收到取消信号并已中止",
+                    detail={"abort_reason": "cancel_signal", "target_id": target_id},
+                )
+            chunk = min(step, left)
+            time.sleep(chunk / 1000.0)
+            left -= chunk
+        return
+    time.sleep(ms / 1000.0)
