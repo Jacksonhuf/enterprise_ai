@@ -59,8 +59,9 @@ def main() -> None:
         "R21_OPEN_GAP_DASHBOARD_V179",
         "R21_OPEN_GAP_DASHBOARD_V180",
         "R21_OPEN_GAP_DASHBOARD_V181",
+        "R21_OPEN_GAP_DASHBOARD_V1130",
     ):
-        raise SystemExit("linkage_status must be V153–V181")
+        raise SystemExit("linkage_status must be V153–V1130")
     for doc in link.get("runbook_docs", []):
         if not (ROOT / "docs/development" / doc).is_file():
             raise SystemExit(f"missing doc {doc}")
@@ -416,6 +417,27 @@ def main() -> None:
             if not fx:
                 raise SystemExit(f"V181 dashboard must name {key}")
             run(script, fx)
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1130":
+        if "v1.130" not in chain_fixture:
+            raise SystemExit("V130 dashboard must use v1.130 rehearsal chain")
+        for key, script in (
+            (
+                "r22_uat_slo_formal_pending_triple_registration_ledger_fixture",
+                "validate-runbook-r22-uat-slo-formal-pending-triple-registration-ledger.py",
+            ),
+            (
+                "r22_uat_slo_formal_pending_triple_rehearsal_gate_fixture",
+                "validate-runbook-r22-uat-slo-formal-pending-triple-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V130 dashboard must name {key}")
+            run(script, fx)
+        run(
+            "validate-runbook-r21-slo-signoff-pending-team-adoption-recheck-ledger.py",
+            link["r21_slo_signoff_pending_adoption_recheck_ledger_fixture"],
+        )
     print("OK: R21 open-gap dashboard linkage")
     print(f"Validated {path}")
 

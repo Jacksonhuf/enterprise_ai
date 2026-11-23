@@ -47,8 +47,9 @@ def main() -> None:
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V179",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V180",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V181",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1130",
     ):
-        raise SystemExit("rehearsal_status must be V150–V181")
+        raise SystemExit("rehearsal_status must be V150–V1130")
     if not doc.get("not_production"):
         raise SystemExit("not_production must be true")
     links = doc.get("links", {})
@@ -386,6 +387,20 @@ def main() -> None:
         ):
             if "v1.81" not in links.get(key, ""):
                 raise SystemExit(f"V181 requires {key} v1.81")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1130":
+        for need in ("C73", "C74"):
+            if need not in refs:
+                raise SystemExit(f"V130 checklist_rows must include {need}")
+        if "v1.130" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V130 requires log_alignment_fixture v1.130")
+        for key in (
+            "r22_uat_slo_formal_pending_triple_registration_ledger_fixture",
+            "r22_uat_slo_formal_pending_triple_rehearsal_gate_fixture",
+        ):
+            if "v1.130" not in links.get(key, ""):
+                raise SystemExit(f"V130 requires {key} v1.130")
+        if "v1.81" not in links.get("r21_slo_signoff_pending_adoption_recheck_ledger_fixture", ""):
+            raise SystemExit("V130 must retain v1.81 pending recheck ledger")
     for row in doc.get("checklist_rows", []):
         val = str(row.get("rehearsal_value", ""))
         if "PLACEHOLDER" in val.upper():

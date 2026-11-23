@@ -930,4 +930,8 @@ R13/R21：`outbox_mysql_dev_smoke` 纳入 **fg-validation**（复用 `/tmp/cogna
 
 R19：`test_so1002_multi_material_rows_at_target_350`（四行物料缺口表 + 336.6 摘要）。R21/runbook：`collect-runbook-smoke-summary.py` 汇总 **schema9 outbox worker** 专项 pass/fail/skip。
 
-**建议下一轮（v1.130+）**：SO1003 独立订单夹具（integrated 数据面）；fg_de integrated 链纳入 `make check-de` 可选门禁。
+### 第230轮增量（v1.130，runbook 续轨）
+
+R22 **UAT/SLO 交叉引用**、R20 **正式 SLO 台账** 与 R21 **pending 复检** **三向登记** 及联合门禁（mock，链 **V130** 73 步）。见 test-report-v1.130.md、progress-completion-v1.130.md。
+
+**建议下一轮（v1.131+）**：SO1003 独立订单夹具（integrated 数据面）；三向登记与团队签收 dry-run 同窗复检（runbook）。
