@@ -15,6 +15,10 @@ RULE_INPUTS = {
     "rule.moq.min_batch": {"qty", "min_batch"},
     "rule.capacity.overload": {"load", "capacity"},
     "rule.atp.can_commit": {"qty", "available", "earliest", "requested_date"},
+    "rule.fg.so1002_replenishment": {"order_id", "target_quantity"},
+}
+RULE_STRING_FIELDS = {
+    "rule.fg.so1002_replenishment": {"order_id"},
 }
 
 # F/G 验证集资产摘要（与 mockae 对齐，供 discover/context/validate 使用）
@@ -71,6 +75,113 @@ def downstream_integrated() -> bool:
     return downstream_mode() == "integrated"
 
 
+def _decimal_hundredths(v: int) -> str:
+    if v % 100 == 0:
+        return str(v // 100)
+    whole, frac = divmod(v, 100)
+    s = f"{whole}.{frac:02d}".rstrip("0").rstrip(".")
+    return s
+
+
+def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
+    """与 F/G mockae 验证集对齐的合成缺口表（非生产数据）。"""
+    if target_quantity < 1 or target_quantity > 100_000:
+        raise DeError("INVALID_REQUEST", "数量必须为1至100000的正整数")
+    production = max(target_quantity - 20, 0)
+    rows: list[list[Any]] = []
+    for name, factor, available in (
+        ("芯片", 102, 60),
+        ("电路板", 101, 320),
+        ("外壳", 100, 260),
+        ("测试套件", 100, 220),
+    ):
+        required = production * factor
+        gap = max(required - available * 100, 0)
+        rows.append(
+            [name, _decimal_hundredths(required), str(available), _decimal_hundredths(gap)]
+        )
+    chip_required = production * 102
+    chip_gap = max(chip_required - 6000, 0)
+    summary = (
+        f"SO1002目标数量{target_quantity}，成品可用20，待产{production}。"
+        f"芯片需求{_decimal_hundredths(chip_required)}，当前可用60，"
+        f"原始缺口{_decimal_hundredths(chip_gap)}。"
+    )
+    return {
+        "type": "TABLE",
+        "columns": [
+            {"name": "物料", "data_type": "STRING"},
+            {"name": "需求量", "data_type": "DECIMAL"},
+            {"name": "当前可用", "data_type": "DECIMAL"},
+            {"name": "原始缺口", "data_type": "DECIMAL"},
+        ],
+        "rows": rows,
+        "summary": summary,
+    }
+
+
+def evaluate_so1002_rule(inputs: dict[str, Any]) -> dict[str, Any]:
+    order = str(inputs.get("order_id") or "")
+    qty = int(inputs.get("target_quantity") or 0)
+    if order != "SO1002":
+        raise DeError("INVALID_REQUEST", "验证集未包含该订单")
+    table = calculate_so1002_table(qty)
+    return {"value": True, "detail": table}
+
+
+FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
+    "service_id": "replenishment-gap",
+    "version": "v1.1",
+    "kind": "SCENARIO",
+    "purpose": "补货缺口分析",
+    "input_schema": {
+        "type": "object",
+        "required": ["order_id", "target_quantity"],
+        "additionalProperties": False,
+        "properties": {
+            "order_id": {"type": "string", "enum": ["SO1002"]},
+            "target_quantity": {"type": "integer", "minimum": 1, "maximum": 100000},
+        },
+    },
+    "output_schema": {"type": "object"},
+    "dependencies": {
+        "assets": ["chip-gap-metric"],
+        "capabilities": ["BASIC_RULE"],
+    },
+    "constraints": {"max_steps": 4, "fail_policy": "FAIL_FAST"},
+    "steps": [
+        {
+            "id": "gap-calculation",
+            "type": "RULE",
+            "rule_ref": "rule.fg.so1002_replenishment",
+            "target_asset": "chip-gap-metric",
+            "inputs": {
+                "order_id": "$input.order_id",
+                "target_quantity": "$input.target_quantity",
+            },
+            "output_as": "gap-calculation",
+        }
+    ],
+    "output_mapping": {
+        "summary": "$gap-calculation.detail.summary",
+        "type": "$gap-calculation.detail.type",
+        "columns": "$gap-calculation.detail.columns",
+        "rows": "$gap-calculation.detail.rows",
+    },
+}
+
+
+def ensure_fg_validation_services() -> None:
+    """注册 F/G 契约里的 replenishment-gap；ID 与 OntoExec svc.* 命名空间不同，不经 e.define 冻结。"""
+    sid, ver, channel = "replenishment-gap", "v1.1", "INTERNAL_APPLICATION"
+    now = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    if not store.get_service(sid, ver):
+        store.save_service(FG_REPLENISHMENT_GAP_V11, now)
+        store.set_service_status(sid, ver, "PUBLISHED")
+    if not store.released_on(sid, ver, channel):
+        store.save_release(sid, ver, channel, {"allow_roles": ["planner", "manager"]}, now)
+
+
 def ensure_data_plane() -> None:
     from .config import DATA_DIR
 
@@ -85,6 +196,7 @@ def ensure_data_plane() -> None:
         existing = json.loads(assets_file.read_text(encoding="utf-8"))
     merged = {**FG_BRIDGE_ASSETS, **existing}
     assets_file.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    ensure_fg_validation_services()
 
 
 def invocation_purpose(path: str, header: str) -> str:
@@ -131,8 +243,14 @@ def rule_only(capability: str, payload: dict[str, Any]) -> None:
     inputs = payload.get("inputs")
     if not isinstance(inputs, dict) or any(inputs.get(k) is None for k in fields):
         raise DeError("INVALID_REQUEST", "Explicit rule inputs are required")
+    rule_ref = payload.get("rule_ref")
+    strings = RULE_STRING_FIELDS.get(rule_ref, set())
     for field in fields - {"earliest", "requested_date"}:
         value = inputs[field]
+        if field in strings:
+            if not isinstance(value, str) or not value.strip():
+                raise DeError("INVALID_REQUEST", "Explicit rule inputs are required")
+            continue
         if (
             isinstance(value, bool)
             or not isinstance(value, (int, float))

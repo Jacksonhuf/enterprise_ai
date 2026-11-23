@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import store
 from app.config import DATA_DIR
 from app.fg_support import (
+    calculate_so1002_table,
     evidence_response,
     paginate,
     validate_references,
@@ -106,6 +107,13 @@ class FgInternalTests(unittest.TestCase):
             self.assertEqual(out["execution_id"], execution_id)
             self.assertEqual(out["status"], "SUCCESS")
             self.assertTrue(out["actual_dependencies"])
+
+
+class FgSo1002RuleTests(unittest.TestCase):
+    def test_chip_gap_for_350(self):
+        table = calculate_so1002_table(350)
+        self.assertIn("276.6", table["summary"])
+        self.assertIn("336.6", table["summary"])
 
 
 if __name__ == "__main__":

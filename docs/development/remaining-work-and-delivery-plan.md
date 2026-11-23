@@ -738,4 +738,8 @@ R21 **SLO 签收 pending** 与 **v1.80 团队采纳 shape 同窗复检** 及联�
 
 D/E `fg_api` 可作为 F/G 默认认知后端；新增 `make dev-de` / `dev-api-de` / `fg-de-smoke`，CI 纳入 D/E 单测与双进程烟测。台账 R11/R12/R19 调至 **开发中**；S2 业务门改为 R12-β/γ 在 D/E 下通过。执行队列见 [fg-de-integration-roadmap.md](./fg-de-integration-roadmap.md)。mockae 降级为契约对照。
 
-**建议下一轮（v1.83+）**：交付 R12-β 全链 Go HTTP（SO1002 + 证据）；扩展 contract capture 至 D/E；R02 matrix 登记 `provider: de-fg-api`。
+### 第183轮增量（v1.83）
+
+R12-β：D/E `rules` 模式注册 `replenishment-gap@v1.1`（`rule.fg.so1002_replenishment`）；Go 集成测试 `fg_de_integration_test.go` 覆盖发布检查→会话→聊天→证据；CI 设 `COGNARA_REQUIRE_FG_DE_TESTS=1`。未签名 internal 探针拒止见 `TestFGDEUnsignedInternalDenied`（R12-γ 种子）。
+
+**建议下一轮（v1.84+）**：R11-β contract capture 在 D/E 跑一轮；R12-γ 撤权/超时矩阵；R02 matrix 登记 `provider: de-fg-api`。
