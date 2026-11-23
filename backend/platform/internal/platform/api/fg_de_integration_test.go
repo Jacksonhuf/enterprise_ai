@@ -49,17 +49,20 @@ func freeTCPPort(t *testing.T) int {
 	return port
 }
 
-func startFgAPI(t *testing.T, token string, fgBase string, dataDir string) (deURL string, stop func()) {
+func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string, downstream string) (deURL string, stop func()) {
 	t.Helper()
 	root := repoRoot(t)
 	port := freeTCPPort(t)
+	if downstream == "" {
+		downstream = "rules"
+	}
 	cmd := exec.Command("python3", "-m", "uvicorn", "app.fg_api:app", "--host", "127.0.0.1", fmt.Sprintf("--port=%d", port))
 	cmd.Dir = filepath.Join(root, "ontoexec")
 	cmd.Env = append(os.Environ(),
 		"COGNARA_SERVICE_TOKEN="+token,
-		"DE_FG_URL="+strings.TrimRight(fgBase, "/"),
+		"DE_FG_URL="+strings.TrimRight(fgCallbackURL, "/"),
 		"DE_DATA_DIR="+dataDir,
-		"DE_FG_DOWNSTREAM=rules",
+		"DE_FG_DOWNSTREAM="+downstream,
 	)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -105,7 +108,7 @@ func setupDE(t *testing.T) *fixture {
 	s := &api.Server{Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	dataDir := t.TempDir()
-	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir)
+	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, "rules")
 	c.BaseURL = deURL
 	t.Cleanup(func() {
 		stopDE()
@@ -361,6 +364,78 @@ func TestFGDEUnknownOrderRejectedByService(t *testing.T) {
 	if !strings.Contains(remote.Body, "INVALID_REQUEST") {
 		t.Fatalf("%s", remote.Body)
 	}
+}
+
+func TestFGDECallbackUnreachableDeniesSignedCall(t *testing.T) {
+	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
+		t.Skip("D/E integration gated; set COGNARA_REQUIRE_FG_DE_TESTS=1")
+	}
+	st, e := app.Open(filepath.Join(t.TempDir(), "state.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	token := "fg-de-callback-dead-token"
+	key := []byte("test-key-not-production")
+	c := &cognitive.Client{ServiceToken: token, SigningKey: key}
+	s := &api.Server{Store: st, Client: c, ServiceToken: token, SigningKey: key}
+	h := httptest.NewServer(capture(s.Handler()))
+	defer h.Close()
+	dead := fmt.Sprintf("http://127.0.0.1:%d", freeTCPPort(t))
+	dataDir := t.TempDir()
+	deURL, stopDE := startFgAPI(t, token, dead, dataDir, "rules")
+	defer stopDE()
+	c.BaseURL = deURL
+	p, _ := governance.DemoIdentity("demo-user")
+	p.ApplicationID = "channel-replenishment"
+	p.ReleaseID = "release-seed-1"
+	p.TurnID = "callback-dead-turn"
+	p.Purpose = "application_turn"
+	body := map[string]any{
+		"service_ref": map[string]string{"service_id": "replenishment-gap", "version": "v1.1"},
+		"channel":     "INTERNAL_APPLICATION",
+		"arguments":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
+		"correlation_context": map[string]string{
+			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
+			"assistant_message_id": "msg-dead", "tool_call_id": "tool-dead",
+		},
+	}
+	_, err := c.Do(context.Background(), p, "POST", "/internal/v1/service-executions", body, "callback-dead-key")
+	remote, ok := err.(*cognitive.RemoteError)
+	if !ok || remote.Status != 403 {
+		t.Fatalf("unexpected: %T %v", err, err)
+	}
+}
+
+func TestFGDEServiceExecutionDeliversUsageToFG(t *testing.T) {
+	f := setupDE(t)
+	before := len(f.store.Read().Usage)
+	runSO1002Chain(t, f)
+	after := len(f.store.Read().Usage)
+	if after <= before {
+		t.Fatalf("usage events not recorded: before=%d after=%d", before, after)
+	}
+}
+
+func TestFGDEIntegratedDownstreamSO1002Chain(t *testing.T) {
+	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
+		t.Skip("D/E integration gated; set COGNARA_REQUIRE_FG_DE_TESTS=1")
+	}
+	st, e := app.Open(filepath.Join(t.TempDir(), "state.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	token := "fg-de-integrated-token"
+	key := []byte("test-key-not-production")
+	c := &cognitive.Client{ServiceToken: token, SigningKey: key}
+	s := &api.Server{Store: st, Client: c, ServiceToken: token, SigningKey: key}
+	h := httptest.NewServer(capture(s.Handler()))
+	defer h.Close()
+	dataDir := t.TempDir()
+	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, "integrated")
+	defer stopDE()
+	c.BaseURL = deURL
+	f := &fixture{t, st, h, c, s}
+	runSO1002Chain(t, f)
 }
 
 func TestFGDESO1002NoGapLowQuantity(t *testing.T) {

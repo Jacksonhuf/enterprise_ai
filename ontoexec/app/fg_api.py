@@ -18,6 +18,7 @@ from . import d, e, store
 from .config import DATA_DIR
 from .errors import DeError
 from .fg_context import authorization
+from .fg_events import deliver_service_completion_events, flush_event_outbox
 from .fg_support import (
     FG_ASSET_CATALOG,
     asset_context_items,
@@ -84,6 +85,7 @@ class FGAuthorization:
         expected = invocation_purpose(request.url.path, header_purpose)
         if header_purpose != expected:
             raise DeError("AUTHORIZATION_DENIED", "Invalid invocation purpose")
+        flush_event_outbox(self.headers)
         identity = self.callback(
             "identity/introspect",
             {"audience": "cognitive-business", "purpose": header_purpose},
@@ -299,13 +301,28 @@ def invoke(request: Request, body: dict = Body(...)):
                 "application_id": auth.principal.get("application_id", ""),
             },
         )
-        return {
+        payload = {
             "status": result["status"],
             "result": result.get("data"),
             "step_executions": result.get("steps", []),
             "evidence_refs": result.get("evidence_refs", []),
             "error": result.get("error"),
         }
+        if result.get("status") == "SUCCESS":
+            steps = result.get("steps") or []
+            execution_id = ""
+            if steps:
+                execution_id = steps[-1].get("execution_id") or ""
+            if not execution_id and result.get("execution_ids"):
+                execution_id = result["execution_ids"][-1]
+            if execution_id:
+                deliver_service_completion_events(
+                    auth.headers,
+                    auth.principal,
+                    service_id,
+                    execution_id,
+                )
+        return payload
     finally:
         authorization.reset(current)
 

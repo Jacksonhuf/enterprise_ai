@@ -69,7 +69,7 @@ mockae：**保留**，用途改为 (1) 无 Python 环境的纯 Go CI 子集；(2
 | 05 | executions | ✓ | `cognitive_execute` | R12-β |
 | 06 | service-executions | ✓ | `cognitive_call_service` | R12-δ |
 | 07 | executions/…/evidence | ✓ | 证据面板 | R12-β |
-| 08–18 | 事件/状态/取消等 | 部分 / 待定 | outbox、治理 | R13/R14，不冒充 R12 完成 |
+| 08–18 | 事件/状态/取消等 | 部分 | D/E 已发 audit/usage（outbox 重试）；其余 | R13/R14，不冒充 R12 完成 |
 
 ## 6. 阶段门修订（仅 S2 行）
 

@@ -239,7 +239,6 @@ def ensure_data_plane() -> None:
         from . import bootstrap
 
         bootstrap.ensure()
-        return
     assets_file = DATA_DIR / "assets.json"
     existing: dict[str, Any] = {}
     if assets_file.exists():
