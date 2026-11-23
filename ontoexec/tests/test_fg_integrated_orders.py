@@ -36,7 +36,7 @@ def plane():
         calls.append((url, body))
         if url.endswith("identity/introspect"):
             payload = {"active": True, "principal_context": {
-                "tenant_id": "42", "actor_user_id": "orders-user",
+                "tenant_id": "42", "actor_user_id": kwargs["headers"]["X-Delegation-Token"],
                 "application_id": "orders-app", "turn_id": "orders-turn",
             }}
         elif url.endswith("authorization/check"):
@@ -55,14 +55,14 @@ def plane():
             yield client, calls, denied
 
 
-def invoke(plane, order, key=None):
+def invoke(plane, order, key=None, who="orders-user"):
     return plane[0].post("/internal/v1/service-executions", json={
         "service_ref": {"service_id": SERVICE, "version": VERSION},
         "channel": "INTERNAL_APPLICATION", "arguments": {"order_id": order},
         "correlation_context": {"turn_id": "orders-turn", "application_release_id": "orders-release",
                                 "assistant_message_id": "orders-message", "tool_call_id": "orders-call"},
     }, headers={"Authorization": "Bearer integrated-orders-test-only",
-                "X-Delegation-Token": "callback-fixture",
+                "X-Delegation-Token": who,
                 "X-Invocation-Purpose": "application_turn",
                 "Idempotency-Key": key or uuid.uuid4().hex})
 
@@ -136,3 +136,15 @@ def test_cached_replay_rechecks_current_service_authorization(plane):
         assert sum(url.endswith("usage-events") for url, _ in calls) == before
     finally:
         denied.clear()
+
+
+def test_two_callers_same_key_do_not_reuse_d_step_results(plane):
+    key = uuid.uuid4().hex
+    first = invoke(plane, "SO1002", key, who="orders-user")
+    second = invoke(plane, "SO1003", key, who="other-user")
+    assert first.status_code == second.status_code == 200
+    assert first.json()["result"]["gap"] == 180
+    assert second.json()["result"]["gap"] == 0, second.text
+    first_steps = {step["execution_id"] for step in first.json()["step_executions"]}
+    second_steps = {step["execution_id"] for step in second.json()["step_executions"]}
+    assert first_steps.isdisjoint(second_steps)

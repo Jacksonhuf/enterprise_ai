@@ -178,6 +178,17 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
     step_log: list[dict[str, Any]] = []
     # 每次调用必须是独立 request_id，否则会命中 D 的幂等缓存返回旧结果
     rid = (correlation or {}).get("request_id") or f"req_{uuid.uuid4().hex[:12]}"
+    from .fg_context import authorization
+
+    task_namespace = rid
+    if authorization.get() is not None:
+        from .fg_idempotency import service_execution_id_for
+
+        # FG supplies a trusted caller/key namespace; keep request_id unchanged
+        # for tracing while preventing D's task cache from crossing callers.
+        task_namespace = (correlation or {}).get("execution_namespace") or service_execution_id_for(
+            authorization.get().principal, rid
+        )
 
     for idx, step in enumerate(steps, 1):
         sid = step["id"]
@@ -198,7 +209,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
 
         payload = _resolve(copy.deepcopy(raw), scope)
         env = {
-            "task_id": f"tsk_{rid}_{sid}",
+            "task_id": f"tsk_{task_namespace}_{sid}",
             "capability_type": cap,
             "target": {
                 "asset_id": step.get("target_asset") or default_asset,

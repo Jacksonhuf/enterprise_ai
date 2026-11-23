@@ -1,10 +1,14 @@
 # F/G—D/E 接入入口（实现中）
 
+异步任务的主体隔离、同键摘要、当前授权和旧记录处理见
+[异步任务增量契约](contracts/fg_async_tasks.md)。对应专项纳入 `make check-de` 与CI，
+不能以持有task_id代替权限。旧无归属任务拒绝访问，升级前须核对原执行状态。
+
 ## 独立订单回归（2026-11-23）
 
 `python3 ontoexec/scripts/check_fg_integrated_orders.py` 从版本库中的
 `data/upstream_src/create-database.sql` 构建临时 SQLite 数据面，运行
-SO1003/SO1002、未知订单、幂等冲突及撤权重放六个用例。每次使用新目录和
+SO1003/SO1002、未知订单、幂等冲突及撤权重放七个用例（含两个用户同键的D子执行缓存隔离）。每次使用新目录和
 独立 Python 进程，不读取已有 platform.db，也不改开发者数据。
 
 也可运行 `FG_DE_CHECK_INTEGRATED_ORDERS=1 make check-de`，在既有门禁后追加
