@@ -818,4 +818,16 @@ R13：`StartOutboxWorker` + `COGNARA_OUTBOX_FLUSH_INTERVAL_SEC` / `COGNARA_PLATF
 
 R13/R21：`GET /ready` 返回 `outbox_pending`；`TestReadyIncludesOutboxPendingCount`。
 
-**建议下一轮（v1.103+）**：异步 service 真取消；独立 store 跨实例对账；pending 超阈值告警。
+### 第203轮增量（v1.103）
+
+R13：`GET /internal/v1/delivery-receipts/{event_id}` + `POST governance/outbox/reconcile`；`TestOutboxFlushDeliversToIsolatedPeerStore`（独立 store）。
+
+### 第204轮增量（v1.104）
+
+R21：`COGNARA_OUTBOX_PENDING_MAX` → `/ready` `status: DEGRADED`；`TestReadyDegradedWhenOutboxPendingExceedsMax`。
+
+### 第205轮增量（v1.105）
+
+R14：`fg_cancel_intent` + lookup `cancel_intent_recorded`；`test_fg_cancel_intent_lookup.py`。
+
+**建议下一轮（v1.106+）**：异步下游真取消；reconcile 自动告警；独立 store 审计去重策略。

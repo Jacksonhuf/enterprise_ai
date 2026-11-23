@@ -77,7 +77,8 @@ func main() {
 	}
 	server := &api.Server{
 		Models: models, Store: store, Client: client, ServiceToken: token, SigningKey: key,
-		PlatformURL: os.Getenv("COGNARA_PLATFORM_URL"),
+		PlatformURL:       os.Getenv("COGNARA_PLATFORM_URL"),
+		PeerDeliveryURL:   os.Getenv("COGNARA_PEER_DELIVERY_URL"),
 	}
 	workerCtx, stopWorker := context.WithCancel(context.Background())
 	defer stopWorker()

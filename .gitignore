@@ -63,3 +63,4 @@ ontoexec/data/fg_event_outbox.jsonl
 ontoexec/data/fg_idempotency.json
 ontoexec/data/fg_in_flight.json
 ontoexec/data/fg_cancel_requests.json
+ontoexec/data/fg_cancel_intents.json

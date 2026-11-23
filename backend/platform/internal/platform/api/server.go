@@ -67,6 +67,8 @@ type Server struct {
 	SigningKey   []byte
 	// PlatformURL is the F/G base URL for outbox mirror HTTP delivery (e.g. same host in multi-instance setups).
 	PlatformURL string
+	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
+	PeerDeliveryURL string
 	mu          sync.Mutex
 	running     map[string]context.CancelFunc
 }
@@ -207,7 +209,16 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		pending := app.CountPendingOutbox(s.Store.ReadOperational())
-		Write(w, map[string]any{"status": "UP", "persistence": "UP", "mode": "validation", "outbox_pending": pending})
+		status := "UP"
+		max, alert := s.outboxPendingLimit()
+		if alert && pending > max {
+			status = "DEGRADED"
+		}
+		payload := map[string]any{"status": status, "persistence": "UP", "mode": "validation", "outbox_pending": pending}
+		if alert {
+			payload["outbox_pending_max"] = max
+		}
+		Write(w, payload)
 	})
 	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		Write(w, map[string]any{"status": "UP", "mode": "validation", "model_execution": s.configuredModels()})
@@ -237,6 +248,7 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/cognitive/governance/{section}", s.governanceList)
 	add("POST /api/v1/cognitive/governance/exceptions/{id}/status", s.updateException)
 	add("POST /api/v1/cognitive/governance/outbox/flush", s.flushOutbox)
+	add("POST /api/v1/cognitive/governance/outbox/reconcile", s.reconcileOutbox)
 	add("POST /api/v1/cognitive/governance/grants", s.createGrant)
 	add("DELETE /api/v1/cognitive/governance/grants/{id}", s.revokeGrant)
 	add("GET /api/v1/cognitive/settings/{section}", s.settings)
@@ -870,6 +882,11 @@ func (s *Server) InternalHandler() http.Handler {
 			scopes = append(scopes, map[string]string{"resource_id": req.Resource.ID, "scope_ref": "scope-east-42"})
 		}
 		Write(w, map[string]any{"decision": decision, "decision_id": app.ID("decision"), "policy_revision": "demo-policy-v1", "scope_constraints": scopes})
+	}))
+	m.HandleFunc("GET /internal/v1/delivery-receipts/{event_id}", wrap(func(w http.ResponseWriter, r *http.Request) {
+		if e := s.deliveryReceipt(w, r); e != nil {
+			ErrorResponse(w, e)
+		}
 	}))
 	for _, kind := range []string{"audit-events", "usage-events"} {
 		kind := kind

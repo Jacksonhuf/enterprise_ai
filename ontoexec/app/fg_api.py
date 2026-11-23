@@ -305,10 +305,12 @@ def execution_lookup(request: Request, body: dict = Body(...)):
     if operation not in ("DIRECT_EXECUTION", "SERVICE_EXECUTION") or not idem_key or not digest.startswith("sha256:"):
         raise DeError("INVALID_REQUEST", "恢复参数无效")
     owner = owner_key(auth.principal)
+    from .fg_cancel_intent import enrich_lookup
+
     row = idempotency_lookup(owner, operation, idem_key, digest)
     if digest_conflict(owner, operation, idem_key, digest):
         raise DeError("IDEMPOTENCY_CONFLICT", "原请求摘要不一致")
-    return row
+    return enrich_lookup(operation, row)
 
 
 @app.post("/internal/v1/service-executions")
@@ -434,7 +436,11 @@ def _cancel_handler(request: Request, target_id: str) -> dict:
         cached = replay(idem)
         if cached:
             return cached
+    from .fg_cancel_intent import record_intent
+
     body = _cancel_response(target_id)
+    if body.get("status") == "CANCEL_RECEIVED":
+        record_intent(target_id)
     if idem:
         body = record(idem, body)
     return body

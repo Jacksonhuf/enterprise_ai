@@ -41,3 +41,8 @@ COGNARA_REQUIRE_FG_DE_TESTS=1 go test -C backend/platform -count=1 \
 - 共享存储双 HTTP 实例：`PlatformURL` 指向 peer 完成 audit mirror 投递与回执。
 - D/E：`CANCEL_RECEIVED`（in-flight）、cancel 幂等键重放；`make check-de` 增 `test_fg_execution_cancel_inflight` / `test_fg_cancel_idempotent`。
 - `cognara-dev`：可选 `COGNARA_PLATFORM_URL` + `COGNARA_OUTBOX_FLUSH_INTERVAL_SEC` 后台 flush。
+
+## v1.103–v1.105 对账、阈值与取消意图
+
+- 独立 peer store 投递 + `governance/outbox/reconcile` 探针 `delivery-receipts`。
+- `COGNARA_OUTBOX_PENDING_MAX` 触发 `/ready` 降级；lookup 回传 `cancel_intent_recorded`。
