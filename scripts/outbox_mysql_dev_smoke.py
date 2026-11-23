@@ -25,8 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM = ROOT / "backend" / "platform"
 DEVDATA = PLATFORM / ".devdata"
-BINARY = DEVDATA / "cognara-dev"
-PREPARE = DEVDATA / "cognara-prepare-schema9"
+BINARY = Path(os.environ.get("COGNARA_RUNTIME_BINARY", str(DEVDATA / "cognara-dev")))
+PREPARE = Path(os.environ.get("COGNARA_PREPARE_SCHEMA9_BINARY", str(DEVDATA / "cognara-prepare-schema9")))
 
 
 def free_port() -> int:

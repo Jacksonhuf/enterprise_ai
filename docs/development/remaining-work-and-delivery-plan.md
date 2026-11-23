@@ -47,7 +47,7 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调；协议测试已有 |
 | R17 | P1 | 启用能力的Go组件接入 | 逐项选择MCP/网页搜索/文档读取/存储/向量/队列/Skills中首期实际需要项；复用Go组件；有权才执行、参数校验、超时、脱敏、真实连接；未启用保持明确禁用 | R09、R16；每个提供方单独验收 | 每项2–4 | 待范围确认，不能承诺全部移植 |
 | R18 | P1 | 全页面视觉与交互验收 | 逐页对照当前Figma/UI规范；角色导航、蓝色主题、字体/间距/密度、左下账户、无架构编号；空/错/加载/拒绝/窄屏/键盘；截图差异闭环 | R02，F/G；当前设计文件 | 3–5 | 开发中：38 抽页 CI+缺口清单 v1.43；Figma/键盘关项仍开放 |
-| R19 | P1 | 供应链验证数据扩展 | 增加无缺口/多物料/无权限/退役版本/缺数据等可重复夹具；记录来源、脱敏与预期值；规则计算正确，模型不编数字；真实数据与合成数据分开 | R11；D/E `rules` 模式 | 2–3 | **开发中**：SO1002 + 无缺口/非法订单 schema；多物料/缺数据仍待 |
+| R19 | P1 | 供应链验证数据扩展 | 增加无缺口/多物料/无权限/退役版本/缺数据等可重复夹具；记录来源、脱敏与预期值；规则计算正确，模型不编数字；真实数据与合成数据分开 | R11；D/E `rules` 模式 | 2–3 | **开发中**：SO1002 四物料表 + 无缺口/非法订单；SO1003/缺数据仍待 |
 | R20 | P0 | 多实例、容量与故障测试 | 两个Go实例共享MySQL；并发CAS/幂等/撤销一致；压力、连接池、SSE中断和依赖故障；记录测量值，与团队约定SLO对照；未约定不编造达标 | R05–R08、R13–R16 | 3–5 | 开发中：双 HTTP 矩阵 + continue-stream 重放 + /ready 轻量探测；正式压力/SSE断连/SLO 另验 |
 | R21 | P0 | 生产部署/备份/恢复/可观测性 | 常规容器+入口/MySQL方案；健康/就绪、指标、日志关联、配置校验；数据库备份还原演练、升级失败演练、运维说明；RPO/RTO待团队定标后实测 | R08、R13、R20；运维协作 | 3–5 | 待开发；Cloudflare方案继续暂停 |
 | R22 | P0 | 联合UAT与发布关闭 | 业务用户/应用开发者/管理员真实端到端验收；安全隔离、性能和恢复证据；P0缺陷清零；已知限制与回退版本登记；完整范围才称生产可用 | R10、R12、R15–R21 | 2–3 | 待开发，依赖联合环境 |
@@ -918,4 +918,16 @@ R13：同上链路后治理 **`outbox/reconcile`** 对 peer 回执 `matched>=1`�
 
 R13/R21：`cmd/cognara-prepare-schema9` + `scripts/outbox_mysql_dev_smoke.py`（双 cognara-dev：MySQL producer + JSON peer → chat → `/ready` `outbox_pending=0`）；`make outbox-mysql-dev-smoke`。
 
-**建议下一轮（v1.127+）**：`outbox_mysql_dev_smoke` 纳入 fg-validation（专用库或可重复 apply）；D/E integrated 烟测下 outbox usage 回调计数。
+### 第227轮增量（v1.127）
+
+R12/R13：`fg_de_smoke.py` integrated 模式补 **SO1002 全链**（release-check → chat → 治理 usage 增长；D/E `healthz.outbox_pending=0`）；CI 独立步骤 + `make fg-de-smoke-integrated`。
+
+### 第228轮增量（v1.128）
+
+R13/R21：`outbox_mysql_dev_smoke` 纳入 **fg-validation**（复用 `/tmp/cognara-dev` + `cognara-prepare-schema9`）；脚本支持 `COGNARA_RUNTIME_BINARY` / `COGNARA_PREPARE_SCHEMA9_BINARY`。
+
+### 第229轮增量（v1.129）
+
+R19：`test_so1002_multi_material_rows_at_target_350`（四行物料缺口表 + 336.6 摘要）。R21/runbook：`collect-runbook-smoke-summary.py` 汇总 **schema9 outbox worker** 专项 pass/fail/skip。
+
+**建议下一轮（v1.130+）**：SO1003 独立订单夹具（integrated 数据面）；fg_de integrated 链纳入 `make check-de` 可选门禁。

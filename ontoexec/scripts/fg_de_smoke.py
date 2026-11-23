@@ -13,6 +13,7 @@
   DE_PORT=8033          D/E fg_api 端口
   DE_FG_DOWNSTREAM=rules|integrated
   FG_DE_SMOKE_INTEGRATED=1   run smoke with DE_FG_DOWNSTREAM=integrated
+  FG_DE_SMOKE_CHAIN=1        with integrated: SO1002 chat + usage/outbox probes (v1.127)
 """
 from __future__ import annotations
 
@@ -39,6 +40,64 @@ def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def _probe_integrated_so1002_usage(fg_port: int, de_port: int) -> None:
+    """R12/R13: release-check → chat → F/G usage growth; D/E event outbox drained."""
+    base = f"http://127.0.0.1:{fg_port}"
+    admin_h = {"Authorization": "Bearer demo-admin"}
+    user_h = {"Authorization": "Bearer demo-user", "Content-Type": "application/json"}
+    engineer_h = {"Authorization": "Bearer demo-engineer", "Content-Type": "application/json"}
+
+    usage0 = httpx.get(f"{base}/api/v1/cognitive/governance/usage", headers=admin_h, timeout=30).json()
+    before = len(usage0.get("items") or [])
+
+    app = httpx.get(
+        f"{base}/api/v1/cognitive/apps/channel-replenishment",
+        headers=engineer_h,
+        timeout=30,
+    ).json()
+    revision = app.get("draft_revision") or app.get("revision")
+    if not revision:
+        raise RuntimeError(f"missing app draft_revision: {app}")
+    rc = httpx.post(
+        f"{base}/api/v1/cognitive/apps/channel-replenishment/release-checks",
+        json={"expected_draft_revision": revision},
+        headers=engineer_h,
+        timeout=90,
+    )
+    rc.raise_for_status()
+    body = rc.json()
+    if body.get("status") != "PASS":
+        raise RuntimeError(f"release-check failed: {body}")
+
+    sid = httpx.post(
+        f"{base}/api/v1/cognitive/apps/channel-replenishment/sessions",
+        headers=user_h,
+        json={},
+        timeout=30,
+    ).json()["session_id"]
+
+    with httpx.stream(
+        "POST",
+        f"{base}/api/v1/agent-chat/{sid}",
+        json={"query": "SO1002需求增加到350后，有多少物料缺口？"},
+        headers=user_h,
+        timeout=120,
+    ) as stream:
+        chat = stream.read().decode()
+    if "276.6" not in chat or "event: done" not in chat:
+        raise RuntimeError("SO1002 integrated chat did not return expected business SSE")
+
+    usage1 = httpx.get(f"{base}/api/v1/cognitive/governance/usage", headers=admin_h, timeout=30).json()
+    after = len(usage1.get("items") or [])
+    if after <= before:
+        raise RuntimeError(f"usage not recorded after service chain before={before} after={after}")
+
+    de_health = httpx.get(f"http://127.0.0.1:{de_port}/healthz", timeout=10).json()
+    pending = de_health.get("outbox_pending", -1)
+    if pending != 0:
+        raise RuntimeError(f"D/E fg_event_outbox still pending: {de_health}")
 
 
 def main() -> int:
@@ -137,8 +196,18 @@ def main() -> int:
             return 1
 
         downstream = env.get("DE_FG_DOWNSTREAM", "rules")
+        run_chain = (
+            downstream == "integrated"
+            and (os.getenv("FG_DE_SMOKE_CHAIN", "").strip() == "1" or os.getenv("FG_DE_SMOKE_INTEGRATED") == "1")
+        )
+        if run_chain:
+            print("Running integrated SO1002 usage/outbox chain …")
+            _probe_integrated_so1002_usage(fg_port, de_port)
+            print("Integrated chain OK — usage recorded; D/E outbox_pending=0")
+
         print(f"Smoke OK — F/G and fg_api are up (downstream={downstream}); unsigned probes denied.")
-        print("For full delegation flow, exercise via cognara UI or release-check with demo identity.")
+        if not run_chain:
+            print("For full delegation flow, exercise via cognara UI or release-check with demo identity.")
         return 0
     finally:
         _stop()

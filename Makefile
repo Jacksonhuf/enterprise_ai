@@ -25,6 +25,12 @@ fg-de-smoke: bootstrap build-dev
 	@test -n "$$COGNARA_SERVICE_TOKEN" || (echo 'Set COGNARA_SERVICE_TOKEN' >&2; exit 1)
 	python3 ontoexec/scripts/fg_de_smoke.py
 
+.PHONY: fg-de-smoke-integrated
+fg-de-smoke-integrated: bootstrap build-dev
+	python3 -m pip install -q -r ontoexec/requirements.txt httpx
+	@test -n "$$COGNARA_SERVICE_TOKEN" || (echo 'Set COGNARA_SERVICE_TOKEN' >&2; exit 1)
+	FG_DE_SMOKE_INTEGRATED=1 python3 ontoexec/scripts/fg_de_smoke.py
+
 check-de:
 	python3 -m pip install -q -r ontoexec/requirements.txt pytest
 	python3 -m pytest -q ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py ontoexec/tests/test_fg_validation_fixtures.py ontoexec/tests/test_fg_events.py ontoexec/tests/test_fg_callback_unreachable.py ontoexec/tests/test_fg_execution_lookup.py ontoexec/tests/test_fg_execution_cancel.py ontoexec/tests/test_fg_execution_cancel_completed.py ontoexec/tests/test_fg_execution_cancel_inflight.py ontoexec/tests/test_fg_cancel_idempotent.py ontoexec/tests/test_fg_cancel_intent_lookup.py ontoexec/tests/test_fg_cancel_intent_unknown.py ontoexec/tests/test_fg_async_abort.py ontoexec/tests/test_fg_async_tasks.py ontoexec/tests/test_fg_async_tasks_e2e.py ontoexec/tests/test_fg_async_tasks_idempotent.py ontoexec/tests/test_fg_async_task_lookup.py ontoexec/tests/test_fg_async_task_idempotency_lookup.py ontoexec/tests/test_fg_async_task_lookup_failed.py ontoexec/tests/test_fg_validate_delay.py ontoexec/tests/test_fg_service_correlation.py
