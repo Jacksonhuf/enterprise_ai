@@ -1,0 +1,27 @@
+{
+  "fixture_status": "FG_DE_INTEGRATED_SO1003_ORDER_V134",
+  "not_production": true,
+  "synthetic_only": true,
+  "order_id": "SO1003",
+  "source_artifacts": [
+    "ontoexec/data/raw/customer_orders.csv",
+    "ontoexec/data/upstream_src/create-database.sql",
+    "ontoexec/contracts/examples/service_definition.delivery_commit.json"
+  ],
+  "expected_order_shape": {
+    "customer_id": "CUST_STD_01",
+    "item_id": "FG_B200",
+    "quantity": 120,
+    "requested_date": "2026-04-08",
+    "status": "InProgress"
+  },
+  "replenishment_gap_allowed_order_ids": ["SO1002"],
+  "delivery_commit_fixture": "ontoexec/contracts/examples/service_definition.delivery_commit.json",
+  "delivery_commit_service_id": "delivery-commit",
+  "delivery_commit_bootstrap_expect": {
+    "order_id": "SO1003",
+    "can_commit": false
+  },
+  "separate_from_so1002_replenishment": true,
+  "notes": "integrated 数据面独立 SO1003 合成订单；补货缺口 v1.1 仅 SO1002"
+}

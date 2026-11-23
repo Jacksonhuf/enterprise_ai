@@ -63,8 +63,9 @@ def main() -> None:
         "R21_OPEN_GAP_DASHBOARD_V1131",
         "R21_OPEN_GAP_DASHBOARD_V1132",
         "R21_OPEN_GAP_DASHBOARD_V1133",
+        "R21_OPEN_GAP_DASHBOARD_V1134",
     ):
-        raise SystemExit("linkage_status must be V153–V1133")
+        raise SystemExit("linkage_status must be V153–V1134")
     for doc in link.get("runbook_docs", []):
         if not (ROOT / "docs/development" / doc).is_file():
             raise SystemExit(f"missing doc {doc}")
@@ -503,6 +504,27 @@ def main() -> None:
         run(
             "validate-runbook-r22-triple-dryrun-signoff-path-rehearsal-gate.py",
             link["r22_triple_dryrun_signoff_path_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1134":
+        if "v1.134" not in chain_fixture:
+            raise SystemExit("V1134 dashboard must use v1.134 rehearsal chain")
+        for key, script in (
+            (
+                "r21_dashboard_v1133_v165_linkage_registration_ledger_fixture",
+                "validate-runbook-r21-dashboard-v1133-v165-linkage-registration-ledger.py",
+            ),
+            (
+                "r21_dashboard_v1133_v165_linkage_rehearsal_gate_fixture",
+                "validate-runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1134 dashboard must name {key}")
+            run(script, fx)
+        run(
+            "validate-runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate.py",
+            link["r22_signoff_dashboard_path_dryrun_rehearsal_gate_fixture"],
         )
     print("OK: R21 open-gap dashboard linkage")
     print(f"Validated {path}")

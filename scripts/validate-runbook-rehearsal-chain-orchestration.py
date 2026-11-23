@@ -47,8 +47,9 @@ def main() -> None:
         "RUNBOOK_REHEARSAL_CHAIN_V1131",
         "RUNBOOK_REHEARSAL_CHAIN_V1132",
         "RUNBOOK_REHEARSAL_CHAIN_V1133",
+        "RUNBOOK_REHEARSAL_CHAIN_V1134",
     ):
-        raise SystemExit("chain_status must be V153–V1133")
+        raise SystemExit("chain_status must be V153–V1134")
     if not chain.get("not_production"):
         raise SystemExit("not_production must be true")
     steps = chain.get("steps", [])

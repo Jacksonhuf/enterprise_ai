@@ -51,8 +51,9 @@ def main() -> None:
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1131",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1132",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1133",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1134",
     ):
-        raise SystemExit("rehearsal_status must be V150–V1133")
+        raise SystemExit("rehearsal_status must be V150–V1134")
     if not doc.get("not_production"):
         raise SystemExit("not_production must be true")
     links = doc.get("links", {})
@@ -446,6 +447,20 @@ def main() -> None:
                 raise SystemExit(f"V1133 requires {key} v1.133")
         if "v1.132" not in links.get("r22_triple_dryrun_signoff_path_joint_ledger_fixture", ""):
             raise SystemExit("V1133 must retain v1.132 signoff-path joint")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1134":
+        for need in ("C81", "C82"):
+            if need not in refs:
+                raise SystemExit(f"V1134 checklist_rows must include {need}")
+        if "v1.134" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1134 requires log_alignment_fixture v1.134")
+        for key in (
+            "r21_dashboard_v1133_v165_linkage_registration_ledger_fixture",
+            "r21_dashboard_v1133_v165_linkage_rehearsal_gate_fixture",
+        ):
+            if "v1.134" not in links.get(key, ""):
+                raise SystemExit(f"V1134 requires {key} v1.134")
+        if "v1.133" not in links.get("r22_signoff_dashboard_path_dryrun_rehearsal_gate_fixture", ""):
+            raise SystemExit("V1134 must retain v1.133 dashboard dry-run gate")
     for row in doc.get("checklist_rows", []):
         val = str(row.get("rehearsal_value", ""))
         if "PLACEHOLDER" in val.upper():

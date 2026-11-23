@@ -36,6 +36,15 @@ class ValidationFixtureTests(unittest.TestCase):
             )
         self.assertEqual(result.exception.code, "INVALID_REQUEST")
 
+    def test_service_input_schema_rejects_so1003_for_replenishment(self):
+        """R19 v1.134: SO1003 is a separate integrated order; not in replenishment-gap enum."""
+        with self.assertRaises(DeError) as result:
+            validate_service_arguments(
+                FG_REPLENISHMENT_GAP_V11,
+                {"order_id": "SO1003", "target_quantity": 120},
+            )
+        self.assertEqual(result.exception.code, "INVALID_REQUEST")
+
     def test_so1002_multi_material_rows_at_target_350(self):
         """R19-β: 多物料合成表（芯片/电路板/外壳/测试套件）与 Go SO1002 链对齐。"""
         table = calculate_so1002_table(350)

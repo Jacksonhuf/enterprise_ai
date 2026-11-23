@@ -1,0 +1,9 @@
+{
+  "gate_status": "R21_DASHBOARD_V1133_V165_LINKAGE_REHEARSAL_GATE_V1134",
+  "not_production": true,
+  "linkage_registration_ledger_fixture": "runbook-r21-dashboard-v1133-v165-linkage-registration-ledger-v1.134.json",
+  "signoff_dashboard_path_dryrun_gate_fixture": "runbook-r22-signoff-dashboard-path-dryrun-rehearsal-gate-v1.133.json",
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "notes": "v1.133 与 linkage v1.65 同窗登记彩排门禁"
+}
