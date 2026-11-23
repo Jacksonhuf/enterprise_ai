@@ -310,7 +310,7 @@ def execution_lookup(request: Request, body: dict = Body(...)):
     row = idempotency_lookup(owner, operation, idem_key, digest)
     if digest_conflict(owner, operation, idem_key, digest):
         raise DeError("IDEMPOTENCY_CONFLICT", "原请求摘要不一致")
-    return enrich_lookup(operation, row)
+    return enrich_lookup(operation, row, body)
 
 
 @app.post("/internal/v1/service-executions")

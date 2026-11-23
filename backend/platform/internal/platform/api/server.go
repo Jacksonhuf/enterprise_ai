@@ -895,6 +895,11 @@ func (s *Server) InternalHandler() http.Handler {
 		}
 		Write(w, map[string]any{"decision": decision, "decision_id": app.ID("decision"), "policy_revision": "demo-policy-v1", "scope_constraints": scopes})
 	}))
+	m.HandleFunc("GET /internal/v1/outbox-metrics", wrap(func(w http.ResponseWriter, r *http.Request) {
+		if e := s.outboxMetrics(w, r); e != nil {
+			ErrorResponse(w, e)
+		}
+	}))
 	m.HandleFunc("GET /internal/v1/delivery-receipts/{event_id}", wrap(func(w http.ResponseWriter, r *http.Request) {
 		if e := s.deliveryReceipt(w, r); e != nil {
 			ErrorResponse(w, e)

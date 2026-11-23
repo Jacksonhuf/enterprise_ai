@@ -842,4 +842,12 @@ R21：`COGNARA_OUTBOX_RECONCILE_FAIL_READY=1` → peer 回执缺口时 `/ready` 
 
 R14：cancel 先判 in-flight；`DE_FG_VALIDATE_DELAY_MS` / `optional_validate_delay`（联调/压测窗口种子）。
 
-**建议下一轮（v1.109+）**：独立 store 审计去重；指标导出；异步下游真中止。
+### 第209轮增量（v1.109）
+
+R13：`GET /internal/v1/outbox-metrics`（服务 Bearer：`outbox_pending` / `outbox_delivered` / `ingress_receipts_g` / 可选 `delivery_reconcile` 字段）；`TestOutboxMetricsAfterFlush`。
+
+R13：producer **G** 独立 store 镜像 **DUPLICATE** 不重复追加 audit（`TestProducerGMirrorDedupOnIsolatedPeer`）；清理 `server.go` 重复 receipt 分支。
+
+R14：lookup **UNKNOWN** + 请求体 `execution_id` 命中 cancel intent → `CANCEL_INTENT_RECORDED`（`enrich_lookup` hints；`test_fg_cancel_intent_unknown.py`）；`fg_cancel_intent` 运行时读取 `config.DATA_DIR`。
+
+**建议下一轮（v1.110+）**：异步下游真中止；reconcile 缺口治理异常面；Prometheus 导出（可选）。
