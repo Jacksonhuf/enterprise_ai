@@ -206,7 +206,8 @@ func (s *Server) Handler() http.Handler {
 			Write(w, map[string]any{"status": "DOWN", "persistence": "DOWN", "mode": "validation"})
 			return
 		}
-		Write(w, map[string]any{"status": "UP", "persistence": "UP", "mode": "validation"})
+		pending := app.CountPendingOutbox(s.Store.ReadOperational())
+		Write(w, map[string]any{"status": "UP", "persistence": "UP", "mode": "validation", "outbox_pending": pending})
 	})
 	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		Write(w, map[string]any{"status": "UP", "mode": "validation", "model_execution": s.configuredModels()})

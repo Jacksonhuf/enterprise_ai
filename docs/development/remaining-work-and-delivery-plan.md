@@ -814,4 +814,8 @@ R14：`fg_in_flight` + `CANCEL_RECEIVED`；cancel `Idempotency-Key` 重放（`fg
 
 R13：`StartOutboxWorker` + `COGNARA_OUTBOX_FLUSH_INTERVAL_SEC` / `COGNARA_PLATFORM_URL`（`cognara-dev`）；`TestOutboxWorkerFlushesPendingMirror`。
 
-**建议下一轮（v1.102+）**：异步 service 真取消；多实例独立 store 投递对账；运维指标 pending outbox。
+### 第202轮增量（v1.102）
+
+R13/R21：`GET /ready` 返回 `outbox_pending`；`TestReadyIncludesOutboxPendingCount`。
+
+**建议下一轮（v1.103+）**：异步 service 真取消；独立 store 跨实例对账；pending 超阈值告警。
