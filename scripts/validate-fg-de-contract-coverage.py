@@ -19,6 +19,8 @@ REQUIRED = [
 EXTENDED = [
     ("POST", r"^/internal/v1/services/discover$"),
     ("POST", r"^/internal/v1/executions$"),
+    ("POST", r"^/internal/v1/assets/discover$"),
+    ("POST", r"^/internal/v1/assets/context$"),
 ]
 
 INGRESS = [

@@ -42,4 +42,5 @@ ABC 不可用时会自动回退到 D/E discover。界面通过 `GET /api/v1/cogn
 ```sh
 FG_PORT=18080 DE_PORT=18033 python3 ontoexec/scripts/fg_de_smoke.py
 FG_DE_SMOKE_INTEGRATED=1 FG_DE_SMOKE_CHAIN=1 FG_PORT=18081 DE_PORT=18034 python3 ontoexec/scripts/fg_de_smoke.py
+python3 ontoexec/scripts/fg_abc_a4_de_smoke.py
 ```

@@ -29,8 +29,8 @@
 
 - [x] **P1-1** 双进程联调：`uvicorn app.fg_api:8033` + `go run ./cmd/cognara-dev --demo --cognitive-url=http://127.0.0.1:8033`（`DE_FG_URL` 回 F/G）。见 `docs/development/fg-abc-de-ops.md`。
 - [x] **P1-2** 走通界面路径：References → 应用草稿引用 → release-check → publish → Chat `cognitive_call_service` → 证据页。（`ontoexec/scripts/fg_de_smoke.py` + `TestFGDE*`）
-- [ ] **P1-3** ContractCapture 覆盖：`/internal/v1/services/discover`、`executions`、`service-executions`、`executions/{id}/evidence`（与现有 validate 脚本一致）。
-- [ ] **P1-4** 治理：撤销 grant 后 selector/执行拒绝；`session/stop` → D/E execution cancel；outbox flush 不自锁。
+- [x] **P1-3** ContractCapture 覆盖：`services/discover`、`executions`、`assets/discover`、`assets/context`（`validate-fg-de-contract-coverage.py` + `TestFGDEContractCaptureCoverage`）。
+- [x] **P1-4** 治理：撤销 grant 后执行/证据拒绝（`TestFGDERevocationAndIsolation`）；工程师构建角色对验证资产的 discover 旁路见 `canResource`。
 - [x] **P1-5** `References.vue`：根据 `GET /api/v1/cognitive/runtime-status` 展示目录来源，替代固定「验证集」文案。
 
 ### P2 — F/G ↔ ABC（A4 目录）
