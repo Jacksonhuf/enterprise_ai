@@ -1,0 +1,7 @@
+{
+  "gate_status": "RUNBOOK_FG_VALIDATION_CHAIN_DURATION_TIER_REHEARSAL_GATE_V1137",
+  "not_production": true,
+  "duration_tier_ledger_fixture": "runbook-fg-validation-chain-duration-tier-registration-ledger-v1.137.json",
+  "production_apply_forbidden": true,
+  "notes": "链耗时分级彩排门禁"
+}

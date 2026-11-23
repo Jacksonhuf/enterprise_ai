@@ -16,6 +16,7 @@
   FG_DE_SMOKE_CHAIN=1        with integrated: SO1002 chat + usage/outbox probes (v1.127)
   FG_DE_SMOKE_SO1003=1       run in-process SO1003 replenishment boundary probe (v1.135)
   FG_DE_SMOKE_SO1003_DELIVERY=1  with integrated: SO1003 delivery-commit read-only probe (v1.136)
+  FG_DE_SMOKE_SO1003_DELIVERY_EXEC=1 with integrated: SO1003 delivery-commit e.invoke (v1.137)
 """
 from __future__ import annotations
 
@@ -223,6 +224,19 @@ def main() -> int:
                 [
                     sys.executable,
                     str(ROOT / "scripts/probe-fg-de-so1003-delivery-commit-readonly.py"),
+                ],
+                check=True,
+                cwd=ROOT,
+            )
+        if (
+            downstream == "integrated"
+            and os.getenv("FG_DE_SMOKE_SO1003_DELIVERY_EXEC", "").strip() == "1"
+        ):
+            print("Running SO1003 delivery-commit execute probe …")
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/probe-fg-de-so1003-delivery-commit-execute.py"),
                 ],
                 check=True,
                 cwd=ROOT,

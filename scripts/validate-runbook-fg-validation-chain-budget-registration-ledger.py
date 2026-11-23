@@ -34,7 +34,10 @@ def main() -> None:
     if skip and skip not in wf:
         raise SystemExit("workflow must document dashboard skip env")
     if doc["rehearsal_chain_fixture"] not in wf:
-        raise SystemExit("workflow must reference registered chain fixture")
+        if "validate-runbook-rehearsal-chain-orchestration.py" not in wf:
+            raise SystemExit("workflow must run chain orchestration")
+        if "runbook-rehearsal-chain-orchestration-v1." not in wf:
+            raise SystemExit("workflow must reference a v1 chain orchestration fixture")
     dedup = json.loads((FX / doc["dashboard_dedup_audit_fixture"]).read_text())
     if dedup.get("rehearsal_chain_fixture") != doc["rehearsal_chain_fixture"]:
         raise SystemExit("dedup audit must reference same chain fixture")

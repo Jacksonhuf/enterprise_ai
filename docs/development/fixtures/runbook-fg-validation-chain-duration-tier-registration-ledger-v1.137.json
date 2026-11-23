@@ -1,0 +1,19 @@
+{
+  "ledger_status": "RUNBOOK_FG_VALIDATION_CHAIN_DURATION_TIER_REGISTRATION_V1137",
+  "not_production": true,
+  "prior_chain_budget_ledger_fixture": "runbook-fg-validation-chain-budget-registration-ledger-v1.136.json",
+  "rehearsal_chain_fixture": "runbook-rehearsal-chain-orchestration-v1.137.json",
+  "workflow_fixture": ".github/workflows/fg-validation.yml",
+  "duration_tiers_ci_mock": {
+    "tier_ok_max_seconds": 600,
+    "tier_warn_max_seconds": 900,
+    "tier_fail_min_seconds": 900,
+    "annotates_when_billing_blocks_runner": true,
+    "empty_steps_failure_is_billing_not_code": true
+  },
+  "registered_chain_step_count": 90,
+  "step_count_tolerance": 0,
+  "duration_registration_complete": false,
+  "production_apply_forbidden": true,
+  "notes": "V1137 CI 耗时分级登记（mock）；与链长预算 v1.136 串联"
+}
