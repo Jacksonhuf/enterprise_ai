@@ -1,4 +1,4 @@
-"""八类错误码。D/E 对外只允许这些。
+"""D/E 八类基础错误码，以及 F/G 内部接口的兼容扩展。
 
 判定优先级：INVALID_REQUEST → AUTHORIZATION_DENIED → ASSET_UNAVAILABLE
 → VERSION_INCOMPATIBLE → CAPABILITY_UNAVAILABLE → RESOURCE_LIMIT_EXCEEDED
@@ -19,11 +19,17 @@ CODES = {
     "INTERNAL_ERROR": ("未预期异常", True),
 }
 
+# Keep the legacy D/E catalog and task-result enum unchanged. This extension is
+# already part of the F/G contract and is emitted by the FG HTTP facade only.
+FG_CODES = {
+    "IDEMPOTENCY_CONFLICT": ("同一幂等键对应不同请求内容", False),
+}
+
 
 class DeError(Exception):
     def __init__(self, code: str, message: str, stage: str = "D1",
                  detail: dict[str, Any] | None = None, trace_id: str | None = None):
-        assert code in CODES, f"未注册的错误码: {code}"
+        assert code in CODES or code in FG_CODES, f"未注册的错误码: {code}"
         super().__init__(message)
         self.code = code
         self.message = message
@@ -33,7 +39,7 @@ class DeError(Exception):
 
     @property
     def retryable(self) -> bool:
-        return CODES[self.code][1]
+        return (CODES.get(self.code) or FG_CODES[self.code])[1]
 
     def to_dict(self) -> dict[str, Any]:
         return {

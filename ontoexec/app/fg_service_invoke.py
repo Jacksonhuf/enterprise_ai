@@ -22,6 +22,13 @@ from .fg_support import (
 
 
 def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str, Any]:
+    ref = body.get("service_ref") or {}
+    service_id, version = ref.get("service_id"), ref.get("version")
+    if not service_id or not version:
+        raise DeError("INVALID_REQUEST", "An explicit service ID and version are required")
+    # A completed result is not an authorization grant. Recheck before returning
+    # either a cached payload or an idempotency conflict after revocation.
+    auth.check("SERVICE", service_id, "service.invoke")
     body_digest = request_digest(body)
     owner = owner_key(auth.principal)
     cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
@@ -29,11 +36,6 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
         return cached["result"]
     if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
         raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
-    ref = body.get("service_ref") or {}
-    service_id, version = ref.get("service_id"), ref.get("version")
-    if not service_id or not version:
-        raise DeError("INVALID_REQUEST", "An explicit service ID and version are required")
-    auth.check("SERVICE", service_id, "service.invoke")
     service_execution_id = "svc_" + idem[:24]
     definition = e.detail(service_id, version)
     if not any(
