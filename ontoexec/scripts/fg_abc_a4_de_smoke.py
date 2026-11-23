@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ONTOEXEC = ROOT / "ontoexec"
 PLATFORM = ROOT / "backend" / "platform"
 DEVDATA = PLATFORM / ".devdata"
-BINARY = DEVDATA / "cognara-dev"
+BINARY = Path(os.environ.get("COGNARA_RUNTIME_BINARY", str(DEVDATA / "cognara-dev")))
 
 
 class MockA4(BaseHTTPRequestHandler):
@@ -86,11 +86,16 @@ def main() -> int:
     threading.Thread(target=a4.serve_forever, daemon=True).start()
 
     DEVDATA.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        ["go", "build", "-tags=nomsgpack", "-o", str(BINARY), "./cmd/cognara-dev"],
-        cwd=PLATFORM,
-        check=True,
-    )
+    if os.environ.get("COGNARA_RUNTIME_BINARY"):
+        if not BINARY.exists():
+            print(f"missing COGNARA_RUNTIME_BINARY={BINARY}", file=sys.stderr)
+            return 1
+    else:
+        subprocess.run(
+            ["go", "build", "-tags=nomsgpack", "-o", str(BINARY), "./cmd/cognara-dev"],
+            cwd=PLATFORM,
+            check=True,
+        )
 
     fg = subprocess.Popen(
         [str(BINARY), "--demo", f"--port={fg_port}", f"--cognitive-url=http://127.0.0.1:{de_port}"],

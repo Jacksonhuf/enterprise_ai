@@ -66,6 +66,8 @@ export interface Asset {
   name: string;
   summary: string;
   effective_version: string;
+  data_source?: string;
+  lifecycle_revision?: string | number | null;
 }
 export interface Service {
   service_id: string;

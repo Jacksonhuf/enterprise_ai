@@ -66,7 +66,7 @@
                       (x) => x.asset_id !== a.asset_id,
                     )
                 "
-                >{{ assetName(a.asset_id) }}</t-tag><t-button
+                >{{ assetTag(a.asset_id) }}</t-tag><t-button
                 variant="outline"
                 :loading="pickerLoading" @click="openAssets"
                 >选择资产</t-button
@@ -145,7 +145,7 @@
       </div>
       <t-alert
         theme="info"
-        message="仅展示当前有权发现的资产或内部开放服务；运行时仍重新鉴权。" /></t-drawer
+        :message="pickerKind === 'assets' ? assetPickerHint : '仅展示当前有权发现的内部开放服务；运行时仍重新鉴权。'" /></t-drawer
     ><t-drawer
       v-model:visible="publishVisible"
       header="发布检查与确认"
@@ -230,8 +230,13 @@ import { MessagePlugin } from "tdesign-vue-next/es/message";
 import { ApplicationDraft } from "../applicationDraft";
 import { loadAllOptions } from "../applicationOptions";
 import { serviceKey, toggleServiceVersion, resolveServiceSelection } from "../capabilitySelection";
+import { assetCatalogMeta, assetTagLabel } from "../assetCatalogLabel";
 import { api, put, post, prefix } from "../api";
 import type { Config, Asset, Service } from "../types";
+const FALLBACK_ASSET_NAMES: Record<string, string> = {
+  "inventory-policy": "渠道库存管理制度",
+  "chip-gap-metric": "物料原始缺口",
+};
 const modelOptions = ref([
   { label: "确定性验证 · 不调用模型", value: "validation-only" },
 ]);
@@ -257,9 +262,16 @@ const serviceReferences = computed(() => [
   ...config.value.capability_refs.service_refs,
   ...services.value.map(s => ({service_id:s.service_id,version:s.service_version})),
 ]);
+const assetPickerHint = computed(() => {
+  const sources = [...new Set(assets.value.map((a) => a.data_source).filter(Boolean))];
+  if (sources.includes("ABC_A4")) {
+    return "目录含认知平台 A4 资产；发布与运行时仍经 D/E 重新鉴权。";
+  }
+  return "仅展示当前有权发现的资产；运行时仍重新鉴权。";
+});
 const pickerRows = computed(() => {
   const rows = pickerKind.value === "assets"
-    ? assets.value.map(a => ({id:a.asset_id,name:a.name,description:a.summary}))
+    ? assets.value.map(a => ({id:a.asset_id,name:a.name,description:assetCatalogMeta(a)||a.summary}))
     : services.value.map(s => ({id:serviceKey({service_id:s.service_id,version:s.service_version}),name:s.name,description:s.service_version + " · 内部应用渠道"}));
   const existing = pickerKind.value === "assets"
     ? config.value.capability_refs.asset_refs.map(ref => ({id:ref.asset_id,name:ref.asset_id,description:"已有引用 · 未在可发现目录返回；发布时仍需检查"}))
@@ -272,15 +284,8 @@ function togglePicker(id:string, checked:boolean) {
     ? toggleServiceVersion(selected.value,id,checked,serviceReferences.value)
     : checked ? [...new Set([...selected.value,id])] : selected.value.filter(value=>value!==id);
 }
-function assetName(id: string) {
-  return (
-    assets.value.find((x) => x.asset_id === id)?.name ||
-    {
-      "inventory-policy": "渠道库存管理制度",
-      "chip-gap-metric": "物料原始缺口",
-    }[id] ||
-    id
-  );
+function assetTag(id: string) {
+  return assetTagLabel(id, assets.value, FALLBACK_ASSET_NAMES);
 }
 async function loadModels(){
   modelError.value="";

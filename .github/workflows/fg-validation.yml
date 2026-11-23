@@ -96,6 +96,13 @@ jobs:
         run: |
           COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-integrated FG_DE_SMOKE_INTEGRATED=1 \
             python3 ontoexec/scripts/fg_de_smoke.py
+      - name: F/G ABC A4 catalog + D/E smoke
+        env:
+          COGNARA_RUNTIME_BINARY: /tmp/cognara-dev
+          COGNARA_SERVICE_TOKEN: ci-fg-abc-a4-smoke
+          FG_PORT: '18082'
+          DE_PORT: '18035'
+        run: python3 ontoexec/scripts/fg_abc_a4_de_smoke.py
       - name: Platform Go tests
         run: |
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \

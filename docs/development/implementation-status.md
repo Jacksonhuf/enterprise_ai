@@ -60,7 +60,8 @@ SSE为本轮开发入口的消息协议；还不是对全部WeKnora原流事件�
 |---|---|---|---|
 | GET | /api/v1/cognitive/models | 构建角色 | items: id、name、credential_configured、status；不含密钥 |
 | POST | /api/v1/cognitive/models/{id}/test | 管理员 | 路径id；成功status=VERIFIED；失败503；未知/缺凭据同样失败，不伪报连接成功 |
-| GET | /api/v1/cognitive/runtime-status | 已登录 | mode、agent_engine、models_configured；只表示配置存在，不表示模型已被调用 |
+| GET | /api/v1/cognitive/runtime-status | 已登录 | mode、agent_engine、models_configured、`catalog_source`（`FG_VALIDATION` / `DE_BRIDGE` / `ABC_A4`）、`cognitive_url`；observability 同步目录与 outbox 提示。只表示配置存在，不表示模型已被调用 |
+| GET | /api/v1/cognitive/selectors/assets/{asset_id}/context | 构建角色 | 可选 `level`；`FG_CATALOG_MODE=abc` 时代理 BE-09 A4，否则 D/E `assets/context` |
 
 模型状态 VERIFIED 仅为本次进程内最近一次连通性测试结果，重启后回到 NOT_TESTED；不承诺实时可用。模型主配置由部署者维护，浏览器只选择与测试，不直接修改服务地址或提交秘密。
 

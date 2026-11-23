@@ -54,6 +54,12 @@
 - [x] **P4-2** 可选 nightly：`FG_CATALOG_MODE=abc` + mock A4 或临时 cognitive_platform。（`TestAssetSelectorABC*`）
 - [x] **P4-3** 运维一页纸：`COGNITIVE_URL`、`ABC_BASE_URL`、`FG_CATALOG_MODE`、服务 token 与 delegation 说明（`fg-abc-de-ops.md`）。
 
+### P5 — CI 与编辑器收口
+
+- [x] **P5-1** `fg-validation.yml` 增加 `fg_abc_a4_de_smoke.py`（`COGNARA_RUNTIME_BINARY=/tmp/cognara-dev`）。
+- [x] **P5-2** Editor 资产标签/选择器展示 `data_source`、`lifecycle_revision`；A4 目录提示文案。
+- [x] **P5-3** `implementation-status.md` 登记 `catalog_source` 与 assets context 路由。
+
 ## 协作项（非 F/G 实现，但需联调窗口）
 
 - D/E：`HttpC2Adapter` 与 BE-10 形状对齐（影响 evidence `upstream`，非阻塞 P1）。
