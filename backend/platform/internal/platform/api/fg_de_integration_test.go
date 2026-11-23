@@ -311,6 +311,70 @@ func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
 	}
 }
 
+func TestFGDECognitiveUnreachableBlocksReleaseAndChat(t *testing.T) {
+	f := setupDE(t)
+	dead := fmt.Sprintf("http://127.0.0.1:%d", freeTCPPort(t))
+	f.client.BaseURL = dead
+	a := f.store.Read().Apps["channel-replenishment"]
+	f.request("demo-engineer", "POST", "/api/v1/cognitive/apps/"+a.ID+"/release-checks", map[string]any{"expected_draft_revision": a.Revision}, 503)
+	id := f.session()
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 503)
+	if len(f.store.Read().Sessions[id].Messages) != 0 {
+		t.Fatal("failed turn must not persist messages")
+	}
+}
+
+func TestFGDECognitiveClientTimeout(t *testing.T) {
+	f := setupDE(t)
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(3 * time.Second)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer slow.Close()
+	f.client.BaseURL = slow.URL
+	f.client.HTTP = &http.Client{Timeout: 400 * time.Millisecond}
+	id := f.session()
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 503)
+}
+
+func TestFGDEUnknownOrderRejectedByService(t *testing.T) {
+	f := setupDE(t)
+	p, _ := governance.DemoIdentity("demo-user")
+	p.ApplicationID = "channel-replenishment"
+	p.ReleaseID = "release-seed-1"
+	p.TurnID = "de-unknown-order"
+	p.Purpose = "application_turn"
+	body := map[string]any{
+		"service_ref": map[string]string{"service_id": "replenishment-gap", "version": "v1.1"},
+		"channel":     "INTERNAL_APPLICATION",
+		"arguments":   map[string]any{"order_id": "SO1999", "target_quantity": 350},
+		"correlation_context": map[string]string{
+			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
+			"assistant_message_id": "msg-unknown", "tool_call_id": "tool-unknown",
+		},
+	}
+	_, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/service-executions", body, "unknown-order-key")
+	remote, ok := err.(*cognitive.RemoteError)
+	if !ok || remote.Status != 400 {
+		t.Fatalf("unexpected error: %T %v", err, err)
+	}
+	if !strings.Contains(remote.Body, "INVALID_REQUEST") {
+		t.Fatalf("%s", remote.Body)
+	}
+}
+
+func TestFGDESO1002NoGapLowQuantity(t *testing.T) {
+	f := setupDE(t)
+	id := f.session()
+	out := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到5后，有多少物料缺口？"}, 200)
+	if bytes.Contains(out, []byte("276.6")) {
+		t.Fatal(string(out))
+	}
+	if !bytes.Contains(out, []byte("原始缺口0")) {
+		t.Fatal(string(out))
+	}
+}
+
 func TestFGDEContractCaptureCoverage(t *testing.T) {
 	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
 		t.Skip("D/E integration gated")

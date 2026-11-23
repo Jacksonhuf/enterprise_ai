@@ -8,6 +8,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from jsonschema import Draft7Validator
+
 from . import e, store
 from .errors import DeError
 
@@ -118,6 +120,22 @@ def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
         "rows": rows,
         "summary": summary,
     }
+
+
+def validate_service_arguments(defn: dict[str, Any], arguments: dict[str, Any]) -> None:
+    """对 service-executions 入参做 input_schema 校验（与 FGX 契约一致）。"""
+    schema = defn.get("input_schema") or {"type": "object"}
+    args = arguments if isinstance(arguments, dict) else {}
+    errs = sorted(Draft7Validator(schema).iter_errors(args), key=lambda e: list(e.path))
+    if not errs:
+        return
+    first = errs[0]
+    where = "/".join(str(p) for p in first.path) or "(root)"
+    raise DeError(
+        "INVALID_REQUEST",
+        f"服务入参不符合契约 @ {where}: {first.message[:160]}",
+        detail={"path": where},
+    )
 
 
 def evaluate_so1002_rule(inputs: dict[str, Any]) -> dict[str, Any]:

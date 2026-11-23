@@ -47,7 +47,7 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调；协议测试已有 |
 | R17 | P1 | 启用能力的Go组件接入 | 逐项选择MCP/网页搜索/文档读取/存储/向量/队列/Skills中首期实际需要项；复用Go组件；有权才执行、参数校验、超时、脱敏、真实连接；未启用保持明确禁用 | R09、R16；每个提供方单独验收 | 每项2–4 | 待范围确认，不能承诺全部移植 |
 | R18 | P1 | 全页面视觉与交互验收 | 逐页对照当前Figma/UI规范；角色导航、蓝色主题、字体/间距/密度、左下账户、无架构编号；空/错/加载/拒绝/窄屏/键盘；截图差异闭环 | R02，F/G；当前设计文件 | 3–5 | 开发中：38 抽页 CI+缺口清单 v1.43；Figma/键盘关项仍开放 |
-| R19 | P1 | 供应链验证数据扩展 | 增加无缺口/多物料/无权限/退役版本/缺数据等可重复夹具；记录来源、脱敏与预期值；规则计算正确，模型不编数字；真实数据与合成数据分开 | R11；D/E `rules` 模式 | 2–3 | **开发中**：SO1002 在 D/E 与 mockae 对齐；扩展夹具跟 R12-γ |
+| R19 | P1 | 供应链验证数据扩展 | 增加无缺口/多物料/无权限/退役版本/缺数据等可重复夹具；记录来源、脱敏与预期值；规则计算正确，模型不编数字；真实数据与合成数据分开 | R11；D/E `rules` 模式 | 2–3 | **开发中**：SO1002 + 无缺口/非法订单 schema；多物料/缺数据仍待 |
 | R20 | P0 | 多实例、容量与故障测试 | 两个Go实例共享MySQL；并发CAS/幂等/撤销一致；压力、连接池、SSE中断和依赖故障；记录测量值，与团队约定SLO对照；未约定不编造达标 | R05–R08、R13–R16 | 3–5 | 开发中：双 HTTP 矩阵 + continue-stream 重放 + /ready 轻量探测；正式压力/SSE断连/SLO 另验 |
 | R21 | P0 | 生产部署/备份/恢复/可观测性 | 常规容器+入口/MySQL方案；健康/就绪、指标、日志关联、配置校验；数据库备份还原演练、升级失败演练、运维说明；RPO/RTO待团队定标后实测 | R08、R13、R20；运维协作 | 3–5 | 待开发；Cloudflare方案继续暂停 |
 | R22 | P0 | 联合UAT与发布关闭 | 业务用户/应用开发者/管理员真实端到端验收；安全隔离、性能和恢复证据；P0缺陷清零；已知限制与回退版本登记；完整范围才称生产可用 | R10、R12、R15–R21 | 2–3 | 待开发，依赖联合环境 |
@@ -750,4 +750,8 @@ R11-β：`cognitive.Client` contract capture（`provider: de-fg-api`）、[fg-de
 
 R12-δ：D/E `services/discover` 返回与 mockae 对齐的 schema；`TestFGDEServiceDiscoverListsReplenishmentGap`、`TestFGDEModelAgentCallServiceUsesDE`、`TestFGDEExecutionRuleDirectInvoke`。R12-γ：`TestFGDEIncompatibleServiceVersionBlocksRelease`。Capture 扩展 executions/discover。
 
-**建议下一轮（v1.86+）**：R12-γ 远端超时/不可达；R13 outbox；`integrated` 下游烟测。
+### 第186轮增量（v1.86）
+
+R12-γ：`TestFGDECognitiveUnreachableBlocksReleaseAndChat`、`TestFGDECognitiveClientTimeout`。R19：`validate_service_arguments`（`service-executions` input_schema）；`TestFGDESO1002NoGapLowQuantity`、`TestFGDEUnknownOrderRejectedByService`。D/E 单测：`test_fg_validation_fixtures.py`。
+
+**建议下一轮（v1.87+）**：R13 outbox；`integrated` 下游烟测；R12-γ D/E 侧 F/G 回调不可达。

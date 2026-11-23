@@ -1,0 +1,41 @@
+"""R19: repeatable validation fixtures for F/G ↔ D/E rules mode."""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.errors import DeError
+from app.fg_support import (
+    FG_REPLENISHMENT_GAP_V11,
+    calculate_so1002_table,
+    evaluate_so1002_rule,
+    validate_service_arguments,
+)
+
+
+class ValidationFixtureTests(unittest.TestCase):
+    def test_low_quantity_has_zero_chip_gap(self):
+        table = calculate_so1002_table(5)
+        self.assertIn("原始缺口0", table["summary"])
+        chip_row = table["rows"][0]
+        self.assertEqual(chip_row[0], "芯片")
+        self.assertEqual(chip_row[3], "0")
+
+    def test_unknown_order_rejected(self):
+        with self.assertRaises(DeError) as result:
+            evaluate_so1002_rule({"order_id": "SO1999", "target_quantity": 350})
+        self.assertEqual(result.exception.code, "INVALID_REQUEST")
+
+    def test_service_input_schema_rejects_unknown_order(self):
+        with self.assertRaises(DeError) as result:
+            validate_service_arguments(
+                FG_REPLENISHMENT_GAP_V11,
+                {"order_id": "SO1999", "target_quantity": 350},
+            )
+        self.assertEqual(result.exception.code, "INVALID_REQUEST")
+
+
+if __name__ == "__main__":
+    unittest.main()

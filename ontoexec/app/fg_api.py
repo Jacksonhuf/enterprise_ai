@@ -32,6 +32,7 @@ from .fg_support import (
     service_discovery_rows,
     service_steps_allowed,
     validate_references,
+    validate_service_arguments,
 )
 
 # Re-export for tests
@@ -284,6 +285,7 @@ def invoke(request: Request, body: dict = Body(...)):
     ):
         raise DeError("CAPABILITY_UNAVAILABLE", "Service is not published")
     service_steps_allowed(definition)
+    validate_service_arguments(definition, body.get("arguments") or {})
     current = authorization.set(auth)
     try:
         result = e.invoke(
