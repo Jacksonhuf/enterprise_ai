@@ -45,6 +45,11 @@ def enrich_lookup(operation: str, body: dict[str, Any], hints: dict[str, Any] | 
             if hints.get(key) and not body.get(key):
                 body = dict(body)
                 body[key] = hints[key]
+        task_id = hints.get("async_task_id") or ""
+        if task_id and operation == "SERVICE_EXECUTION":
+            from .fg_async_tasks import enrich_lookup_from_task
+
+            body = enrich_lookup_from_task(body, task_id)
     if body.get("state") == "UNKNOWN":
         for key in ("execution_id", "service_execution_id"):
             target = body.get(key) or ""

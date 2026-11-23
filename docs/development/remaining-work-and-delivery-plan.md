@@ -890,4 +890,8 @@ R13：MySQL outbox worker lease 争用测试（`TestOutboxWorkerLeaseExclusiveUn
 
 R21：[`outbox-worker-production-leader.md`](outbox-worker-production-leader.md)（K8s / StatefulSet 实例 ID、lease、单副本 pin）；`test_fg_async_tasks_idempotent.py`（同 Idempotency-Key 重复 submit）。
 
-**建议下一轮（v1.120+）**：MySQL 双 host worker 并行 soak；async 任务 lookup 贯通。
+### 第220轮增量（v1.120）
+
+R14：`execution-requests/lookup` 支持请求体 `async_task_id` hint → `IN_PROGRESS` / `COMPLETED` / `CANCELED`（`enrich_lookup_from_task`）；`test_fg_async_task_lookup.py`。
+
+**建议下一轮（v1.121+）**：MySQL 双 host worker soak；async SUCCEEDED 后 idempotency 行对齐。

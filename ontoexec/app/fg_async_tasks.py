@@ -57,6 +57,28 @@ def get_task(task_id: str) -> dict[str, Any] | None:
     return _load().get(task_id)
 
 
+def enrich_lookup_from_task(body: dict[str, Any], task_id: str) -> dict[str, Any]:
+    task = get_task(task_id)
+    if not task or body.get("state") not in (None, "UNKNOWN"):
+        return body
+    body = dict(body)
+    body["async_task_id"] = task_id
+    body["async_task_state"] = task.get("state")
+    state = task.get("state")
+    if state == "SUCCEEDED" and task.get("result") is not None:
+        body["state"] = "COMPLETED"
+        body["service_result"] = task["result"]
+        body["safe_to_resubmit_same_key"] = False
+    elif state in ("PENDING", "RUNNING"):
+        body["state"] = "IN_PROGRESS"
+        body["message"] = "异步任务尚未完成，请轮询 async-tasks 或稍后 lookup"
+        body["safe_to_resubmit_same_key"] = False
+    elif state == "CANCELED":
+        body["state"] = "CANCELED"
+        body["message"] = "异步任务已取消"
+    return body
+
+
 def submit_service_task(auth, idem: str, body: dict[str, Any]) -> dict[str, Any]:
     if not async_tasks_enabled():
         raise DeError("CAPABILITY_UNAVAILABLE", "异步任务队列未启用（DE_FG_ASYNC_TASKS）")
