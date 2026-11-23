@@ -10,6 +10,7 @@ from typing import Any
 
 from . import config
 from .errors import DeError
+from .fg_idempotency import request_digest, service_execution_id_for
 from .fg_service_invoke import execute_service_execution
 
 _STORE = "fg_async_tasks.json"
@@ -44,8 +45,17 @@ def _save(data: dict[str, Any]) -> None:
     _path().write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def task_id_for_idempotency(idem: str) -> str:
-    digest = hashlib.sha256(idem.encode("utf-8")).hexdigest()
+def _owner(auth) -> dict[str, str]:
+    owner = {key: str(auth.principal.get(key) or "") for key in
+             ("tenant_id", "actor_user_id", "application_id")}
+    if not all(owner.values()):
+        raise DeError("AUTHORIZATION_DENIED", "异步任务需要完整的用户与应用委托")
+    return owner
+
+
+def task_id_for_idempotency(idem: str, owner: dict[str, str]) -> str:
+    binding = json.dumps([owner, idem], sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(binding.encode("utf-8")).hexdigest()
     return "atask_" + digest[:24]
 
 
@@ -55,6 +65,18 @@ def _now() -> str:
 
 def get_task(task_id: str) -> dict[str, Any] | None:
     return _load().get(task_id)
+
+
+def authorized_task(auth, task_id: str) -> dict[str, Any]:
+    record = get_task(task_id)
+    # Legacy records without a trusted owner cannot be adopted by the first reader.
+    if not record or record.get("owner") != _owner(auth):
+        raise DeError("ASSET_UNAVAILABLE", "异步任务不存在或不可访问")
+    ref = record.get("service_ref") or {}
+    if not ref.get("service_id") or not ref.get("version"):
+        raise DeError("ASSET_UNAVAILABLE", "异步任务不存在或不可访问")
+    auth.check("SERVICE", ref["service_id"], "service.invoke")
+    return record
 
 
 def enrich_lookup_from_task(body: dict[str, Any], task_id: str) -> dict[str, Any]:
@@ -89,18 +111,34 @@ def submit_service_task(auth, idem: str, body: dict[str, Any]) -> dict[str, Any]
     operation = (body.get("operation") or "SERVICE_EXECUTION").strip()
     if operation != "SERVICE_EXECUTION":
         raise DeError("INVALID_REQUEST", "当前仅支持 SERVICE_EXECUTION 异步任务")
-    task_id = task_id_for_idempotency(idem)
-    svc_id = "svc_" + idem[:24]
+    owner = _owner(auth)
+    ref = body.get("service_ref")
+    if not isinstance(ref, dict) or not all(
+        isinstance(ref.get(key), str) and ref[key].strip() for key in ("service_id", "version")
+    ):
+        raise DeError("INVALID_REQUEST", "需要显式服务ID和版本")
+    auth.check("SERVICE", ref["service_id"], "service.invoke")
+    digest = request_digest(body)
+    task_id = task_id_for_idempotency(idem, owner)
+    svc_id = service_execution_id_for(auth.principal, idem)
     with _lock:
         data = _load()
+        legacy_id = "atask_" + hashlib.sha256(idem.encode("utf-8")).hexdigest()[:24]
+        if legacy_id in data:
+            raise DeError("IDEMPOTENCY_CONFLICT", "旧任务缺少可信归属，请先核对原执行状态")
         existing = data.get(task_id)
         if existing:
+            if existing.get("owner") != owner or existing.get("request_digest") != digest:
+                raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
             return public_task_view(existing)
         record = {
             "task_id": task_id,
             "operation": operation,
             "state": "PENDING",
             "idempotency_key": idem,
+            "owner": owner,
+            "request_digest": digest,
+            "service_ref": {"service_id": ref["service_id"], "version": ref["version"]},
             "service_execution_id": svc_id,
             "result": None,
             "error": None,

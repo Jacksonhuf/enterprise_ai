@@ -11,6 +11,7 @@ from .fg_idempotency import (
     get_completed,
     owner_key,
     request_digest,
+    service_execution_id_for,
     save_completed,
 )
 from .fg_support import (
@@ -36,7 +37,7 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
         return cached["result"]
     if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
         raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
-    service_execution_id = "svc_" + idem[:24]
+    service_execution_id = service_execution_id_for(auth.principal, idem)
     definition = e.detail(service_id, version)
     if not any(
         s["service_id"] == service_id
@@ -68,6 +69,7 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                 principal=auth.native_principal(),
                 correlation={
                     "request_id": service_correlation_request_id(idem),
+                    "execution_namespace": service_execution_id,
                     "application_id": auth.principal.get("application_id", ""),
                 },
             )

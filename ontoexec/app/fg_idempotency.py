@@ -33,6 +33,14 @@ def owner_key(principal: dict[str, Any]) -> str:
     )
 
 
+def service_execution_id_for(principal: dict[str, Any], idem_key: str) -> str:
+    """Scope cancellation/in-flight identifiers to the full trusted caller and key."""
+    binding = {key: str(principal.get(key) or "") for key in
+               ("tenant_id", "actor_user_id", "application_id")}
+    raw = json.dumps([binding, idem_key], sort_keys=True, separators=(",", ":"))
+    return "svc_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
 def request_digest(body: dict[str, Any]) -> str:
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
     return "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()

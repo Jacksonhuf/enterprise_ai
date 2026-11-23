@@ -310,6 +310,18 @@ def execution_lookup(request: Request, body: dict = Body(...)):
     owner = owner_key(auth.principal)
     from .fg_cancel_intent import enrich_lookup
 
+    if body.get("async_task_id"):
+        if operation != "SERVICE_EXECUTION":
+            raise DeError("INVALID_REQUEST", "异步任务仅用于服务执行恢复")
+        from .fg_async_tasks import authorized_task
+
+        authorized_task(auth, body["async_task_id"])
+        # Resolve this authorized task only; do not combine it with a different
+        # cached request/result or caller-supplied execution-ID hints.
+        return enrich_lookup(operation, {
+            "operation": operation, "state": "UNKNOWN", "safe_to_resubmit_same_key": False,
+        }, {"async_task_id": body["async_task_id"]})
+
     row = idempotency_lookup(owner, operation, idem_key, digest)
     if digest_conflict(owner, operation, idem_key, digest):
         raise DeError("IDEMPOTENCY_CONFLICT", "原请求摘要不一致")
@@ -340,20 +352,19 @@ def async_task_submit(request: Request, body: dict = Body(...)):
 
 @app.get("/internal/v1/async-tasks/{task_id}")
 def async_task_poll(request: Request, task_id: str):
-    FGAuthorization(request)
-    from .fg_async_tasks import get_task, public_task_view
+    auth = FGAuthorization(request)
+    from .fg_async_tasks import authorized_task, public_task_view
 
-    row = get_task(task_id)
-    if not row:
-        raise DeError("ASSET_UNAVAILABLE", "异步任务不存在")
+    row = authorized_task(auth, task_id)
     return public_task_view(row)
 
 
 @app.post("/internal/v1/async-tasks/{task_id}/cancel")
 def async_task_cancel(request: Request, task_id: str):
-    FGAuthorization(request)
-    from .fg_async_tasks import cancel_task
+    auth = FGAuthorization(request)
+    from .fg_async_tasks import authorized_task, cancel_task
 
+    authorized_task(auth, task_id)
     return cancel_task(task_id)
 
 
