@@ -23,8 +23,9 @@ def main() -> None:
         "RUNBOOK_REHEARSAL_CHAIN_V1136",
         "RUNBOOK_REHEARSAL_CHAIN_V1137",
         "RUNBOOK_REHEARSAL_CHAIN_V1138",
+        "RUNBOOK_REHEARSAL_CHAIN_V1139",
     ):
-        raise SystemExit("audit chain must be V1135–V1138")
+        raise SystemExit("audit chain must be V1135–V1139")
     for step in chain.get("steps", []):
         if step.get("script") == forbidden:
             raise SystemExit("dashboard linkage must not appear as chain step")

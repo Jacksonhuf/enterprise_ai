@@ -68,8 +68,9 @@ def main() -> None:
         "R21_OPEN_GAP_DASHBOARD_V1136",
         "R21_OPEN_GAP_DASHBOARD_V1137",
         "R21_OPEN_GAP_DASHBOARD_V1138",
+        "R21_OPEN_GAP_DASHBOARD_V1139",
     ):
-        raise SystemExit("linkage_status must be V153–V1138")
+        raise SystemExit("linkage_status must be V153–V1139")
     for doc in link.get("runbook_docs", []):
         if not (ROOT / "docs/development" / doc).is_file():
             raise SystemExit(f"missing doc {doc}")
@@ -637,6 +638,39 @@ def main() -> None:
         fx = link.get("r21_v1134_dashboard_ci_dedup_audit_ledger_fixture", "")
         if "v1.138" not in fx:
             raise SystemExit("V1138 dedup audit ledger must be v1.138")
+        run("validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py", fx)
+        run(
+            "validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py",
+            link["r21_v1134_dashboard_ci_dedup_rehearsal_gate_fixture"],
+        )
+    if link_status == "R21_OPEN_GAP_DASHBOARD_V1139":
+        if "v1.139" not in chain_fixture:
+            raise SystemExit("V1139 dashboard must use v1.139 rehearsal chain")
+        for key, script in (
+            (
+                "runbook_fg_validation_delivery_commit_ensure_data_plane_registration_ledger_fixture",
+                "validate-runbook-fg-validation-delivery-commit-ensure-data-plane-registration-ledger.py",
+            ),
+            (
+                "runbook_fg_validation_delivery_commit_ensure_data_plane_rehearsal_gate_fixture",
+                "validate-runbook-fg-validation-delivery-commit-ensure-data-plane-rehearsal-gate.py",
+            ),
+            (
+                "runbook_fg_validation_ci_billing_workflow_annotation_sample_ledger_fixture",
+                "validate-runbook-fg-validation-ci-billing-workflow-annotation-sample-ledger.py",
+            ),
+            (
+                "runbook_fg_validation_ci_billing_workflow_annotation_rehearsal_gate_fixture",
+                "validate-runbook-fg-validation-ci-billing-workflow-annotation-rehearsal-gate.py",
+            ),
+        ):
+            fx = link.get(key, "")
+            if not fx:
+                raise SystemExit(f"V1139 dashboard must name {key}")
+            run(script, fx)
+        fx = link.get("r21_v1134_dashboard_ci_dedup_audit_ledger_fixture", "")
+        if "v1.139" not in fx:
+            raise SystemExit("V1139 dedup audit ledger must be v1.139")
         run("validate-runbook-r21-v1134-dashboard-ci-dedup-audit-ledger.py", fx)
         run(
             "validate-runbook-r21-v1134-dashboard-ci-dedup-rehearsal-gate.py",

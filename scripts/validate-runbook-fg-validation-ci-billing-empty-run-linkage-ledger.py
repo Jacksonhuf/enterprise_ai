@@ -42,6 +42,8 @@ def main() -> None:
     if doc["rehearsal_chain_fixture"] not in wf:
         if "runbook-rehearsal-chain-orchestration-v1." not in wf:
             raise SystemExit("workflow must reference chain orchestration fixture")
+    if signals.get("annotation_empty_steps_is_billing") and "billing note" not in wf:
+        raise SystemExit("workflow should document billing empty-run (v1.139+)")
     if not doc.get("production_apply_forbidden"):
         raise SystemExit("production_apply_forbidden must be true")
     print("OK: fg-validation billing empty-run linkage registered")

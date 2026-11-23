@@ -981,4 +981,11 @@ v1.132 签收路径联席与主表 **#8 dashboard 签核路径** dry-run 同窗�
 
 见 `test-report-v1.138.md`。
 
-**建议下一轮（v1.139+）**：delivery-commit 默认发布进 `ensure_data_plane`；billing 空跑写入 workflow annotation 样例。
+### 第239轮增量（v1.139）
+
+- **V1139**（97 步）：`ensure_delivery_commit_published()` 挂在 integrated `ensure_data_plane`（C91）；`fg-validation.yml` billing 注释样例（C92）。
+- service-execution 探针改为依赖 `ensure_data_plane`，不再内联 publish。
+
+见 `test-report-v1.139.md`。
+
+**建议下一轮（v1.140+）**：workflow 内链长分 job 拆分 PoC；SO1003 与 order fixture bootstrap_expect 对齐文档。

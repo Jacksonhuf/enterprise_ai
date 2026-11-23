@@ -242,6 +242,19 @@ def ensure_fg_validation_services() -> None:
         store.save_release(sid, ver, channel, {"allow_roles": ["planner", "manager"]}, now)
 
 
+def ensure_delivery_commit_published() -> None:
+    """Integrated: publish bootstrap delivery-commit for F/G service-executions (v1.139)."""
+    if not downstream_integrated():
+        return
+    sid, ver, channel = "svc.delivery.commit-check", "1.0.0", "default"
+    if not store.get_service(sid, ver):
+        return
+    now = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    if not store.released_on(sid, ver, channel):
+        store.save_release(sid, ver, channel, {"allow_roles": ["planner", "manager"]}, now)
+    store.set_service_status(sid, ver, "PUBLISHED")
+
+
 def ensure_data_plane() -> None:
     from .config import DATA_DIR
 
@@ -249,6 +262,7 @@ def ensure_data_plane() -> None:
         from . import bootstrap
 
         bootstrap.ensure()
+        ensure_delivery_commit_published()
     assets_file = DATA_DIR / "assets.json"
     existing: dict[str, Any] = {}
     if assets_file.exists():

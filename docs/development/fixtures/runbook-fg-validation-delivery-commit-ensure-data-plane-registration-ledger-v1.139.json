@@ -1,0 +1,14 @@
+{
+  "ledger_status": "RUNBOOK_FG_VALIDATION_DELIVERY_COMMIT_ENSURE_DATA_PLANE_V1139",
+  "not_production": true,
+  "prior_billing_linkage_fixture": "runbook-fg-validation-ci-billing-empty-run-linkage-ledger-v1.138.json",
+  "rehearsal_chain_fixture": "runbook-rehearsal-chain-orchestration-v1.139.json",
+  "fg_support_module": "ontoexec/app/fg_support.py",
+  "ensure_function": "ensure_delivery_commit_published",
+  "service_execution_probe_fixture": "fg-de-integrated-so1003-delivery-commit-service-execution-probe-v1.138.json",
+  "registered_chain_step_count": 97,
+  "step_count_tolerance": 0,
+  "registration_complete": false,
+  "production_apply_forbidden": true,
+  "notes": "V1139 delivery-commit 默认经 ensure_data_plane 发布"
+}

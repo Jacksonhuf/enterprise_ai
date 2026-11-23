@@ -3,7 +3,6 @@
 import os
 import sys
 import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -38,19 +37,6 @@ class _Auth:
         return {"decision": "ALLOW", "policy_revision": "probe-v138", "obligations": []}
 
 
-def _ensure_delivery_commit_published() -> None:
-    from app import bootstrap, store  # noqa: E402
-
-    bootstrap.ensure()
-    sid, ver, channel = "svc.delivery.commit-check", "1.0.0", "default"
-    if not store.get_service(sid, ver):
-        raise SystemExit("delivery-commit service missing after bootstrap")
-    now = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
-    if not store.released_on(sid, ver, channel):
-        store.save_release(sid, ver, channel, {"allow_roles": ["planner", "manager"]}, now)
-    store.set_service_status(sid, ver, "PUBLISHED")
-
-
 def _mock_post(url, **_kwargs):
     class _Resp:
         status_code = 200
@@ -68,9 +54,17 @@ def main() -> None:
     os.environ.setdefault("DE_FG_DOWNSTREAM", "integrated")
     os.environ.setdefault("DE_DATA_DIR", str(ROOT / "ontoexec" / "data"))
     os.environ["DE_FG_URL"] = "http://127.0.0.1:9"
+    from app import e  # noqa: E402
     from app.fg_service_invoke import execute_service_execution  # noqa: E402
+    from app.fg_support import ensure_data_plane  # noqa: E402
 
-    _ensure_delivery_commit_published()
+    ensure_data_plane()
+    sid, ver = "svc.delivery.commit-check", "1.0.0"
+    if not any(
+        s.get("service_id") == sid and s.get("version") == ver and s.get("status") == "PUBLISHED"
+        for s in e.catalog()
+    ):
+        raise SystemExit("delivery-commit must be PUBLISHED after ensure_data_plane")
     body = {
         "service_ref": {"service_id": "svc.delivery.commit-check", "version": "1.0.0"},
         "arguments": {"order_id": "SO1003", "plant_id": "PLANT1"},

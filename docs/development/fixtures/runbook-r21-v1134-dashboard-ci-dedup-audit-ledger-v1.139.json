@@ -1,0 +1,33 @@
+{
+  "ledger_status": "R21_DASHBOARD_V1134_CI_DEDUP_AUDIT_V1135",
+  "not_production": true,
+  "rehearsal_chain_fixture": "runbook-rehearsal-chain-orchestration-v1.139.json",
+  "dashboard_linkage_fixture": "r21-open-gap-dashboard-linkage-v1.139.json",
+  "baseline_linkage_fixture": "r21-open-gap-dashboard-linkage-v1.65.json",
+  "linkage_registration_gate_fixture": "runbook-r21-dashboard-v1133-v165-linkage-rehearsal-gate-v1.134.json",
+  "workflow_fixture": ".github/workflows/fg-validation.yml",
+  "ci_dedup_rules": {
+    "forbidden_chain_step_script": "validate-r21-open-gap-dashboard-linkage.py",
+    "dashboard_step_skip_env_var": "FG_SKIP_REHEARSAL_CHAIN_ORCHESTRATION",
+    "main_table8_step_script": "validate-runbook-main-table8-signoff-dashboard-path.py",
+    "expected_main_table8_step_count": 1
+  },
+  "audit_items": [
+    {
+      "audit_id": "dashboard-linkage-not-in-chain",
+      "audit_documented": true
+    },
+    {
+      "audit_id": "workflow-skip-env-present",
+      "audit_documented": true
+    },
+    {
+      "audit_id": "v165-main-table8-unchanged",
+      "audit_documented": true
+    }
+  ],
+  "expected_audit_count": 3,
+  "ci_dedup_audit_passed": false,
+  "production_apply_forbidden": true,
+  "notes": "V1134 链与 CI dashboard linkage 一步去重审计（mock）"
+}
