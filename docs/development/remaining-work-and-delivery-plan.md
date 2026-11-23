@@ -874,4 +874,12 @@ R14：`DE_FG_ASYNC_TASKS=1` 启用 `POST/GET/POST-cancel /internal/v1/async-task
 
 R13/R21：outbox worker 记录 `last_tick_at` / `last_tick_delivered` → `runtime-status.observability.outbox_worker`；`docs/development/outbox-worker-operations.md` 运维手册。
 
-**建议下一轮（v1.116+）**：MySQL 单 leader 选举；DE async 与真实 E 执行栈贯通验收。
+### 第216轮增量（v1.116）
+
+R13：outbox worker **单 leader** 种子——`COGNARA_OUTBOX_WORKER_LEADER_ID` 静态选主；`COGNARA_OUTBOX_WORKER_MYSQL_LEASE=1` 时 MySQL `GET_LOCK` 包裹 flush；`runtime-status.observability.outbox_worker` 增加 `instance_id` / `skipped_ticks`；`TestRunOutboxFlushAsLeaderRespectsStaticLeader`。
+
+### 第217轮增量（v1.117）
+
+R14：`test_fg_async_tasks_e2e.py` 在仓库 data plane 上跑真实 `execute_service_execution`（async 队列 → `SUCCEEDED` + `replenishment-gap@v1.1`）。
+
+**建议下一轮（v1.118+）**：多实例 MySQL lease 集成测；生产 leader 与 K8s StatefulSet 绑定说明。

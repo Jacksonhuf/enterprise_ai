@@ -1,0 +1,102 @@
+"""Async queue with real execute_service_execution (repo data plane)."""
+from __future__ import annotations
+
+import importlib
+import os
+import sys
+import time
+import uuid
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from starlette.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.fg_api import app
+
+
+def _mock_post(url, **kwargs):
+    class _Resp:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            if "authorization/check" in url:
+                return {"decision": "ALLOW", "policy_revision": "p1"}
+            return {
+                "active": True,
+                "principal_context": {
+                    "tenant_id": "42",
+                    "actor_user_id": "u1",
+                    "application_id": "app1",
+                },
+            }
+
+    return _Resp()
+
+
+@unittest.skipUnless(
+    Path(__file__).resolve().parents[1].joinpath("data", "platform.db").is_file(),
+    "ontoexec data plane required",
+)
+class AsyncTaskE2ETests(unittest.TestCase):
+    def test_real_service_execution_via_async_queue(self):
+        headers = {
+            "Authorization": "Bearer test-token",
+            "X-Delegation-Token": "stub",
+            "X-Invocation-Purpose": "application_turn",
+            "Idempotency-Key": f"async-e2e-{uuid.uuid4().hex}",
+        }
+        poll_headers = {**headers, "X-Invocation-Purpose": "execution_recovery"}
+
+        root = Path(__file__).resolve().parents[1]
+        with unittest.mock.patch.dict(
+            os.environ,
+            {
+                "COGNARA_SERVICE_TOKEN": "test-token",
+                "DE_FG_URL": "http://127.0.0.1:9",
+                "DE_FG_DOWNSTREAM": "rules",
+                "DE_FG_ASYNC_TASKS": "1",
+                "DE_DATA_DIR": str(root / "data"),
+            },
+            clear=False,
+        ):
+            from app import config as de_config
+            from app.fg_support import ensure_data_plane
+
+            importlib.reload(de_config)
+            ensure_data_plane()
+            with patch("app.fg_api.httpx.post", side_effect=_mock_post):
+                with patch("app.fg_events.httpx.post", side_effect=_mock_post):
+                    client = TestClient(app)
+                    submit = client.post(
+                        "/internal/v1/async-tasks",
+                        json={
+                            "operation": "SERVICE_EXECUTION",
+                            "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
+                            "arguments": {"order_id": "SO1002", "target_quantity": 350},
+                        },
+                        headers=headers,
+                    )
+                    self.assertEqual(submit.status_code, 200)
+                    task_id = submit.json()["task_id"]
+                    deadline = time.time() + 15
+                    state = "PENDING"
+                    body = {}
+                    while time.time() < deadline:
+                        poll = client.get(f"/internal/v1/async-tasks/{task_id}", headers=poll_headers)
+                        body = poll.json()
+                        state = body.get("state")
+                        if state in ("SUCCEEDED", "FAILED"):
+                            break
+                        time.sleep(0.1)
+                    self.assertEqual(state, "SUCCEEDED", body)
+                    self.assertEqual(body.get("result", {}).get("status"), "SUCCESS")
+
+
+if __name__ == "__main__":
+    unittest.main()

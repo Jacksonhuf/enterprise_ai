@@ -13,6 +13,9 @@ Set on the **primary** F/G process (`cognara-dev` or production host):
 | `COGNARA_PLATFORM_URL` | Peer base URL for HTTP mirror delivery |
 | `COGNARA_PEER_DELIVERY_URL` | Optional override for reconcile probes only |
 | `COGNARA_OUTBOX_FLUSH_INTERVAL_SEC` | Background flush period; `0` or unset disables worker |
+| `COGNARA_OUTBOX_WORKER_INSTANCE_ID` | Stable instance id (auto-generated if unset) |
+| `COGNARA_OUTBOX_WORKER_LEADER_ID` | When set, only matching instance runs worker ticks |
+| `COGNARA_OUTBOX_WORKER_MYSQL_LEASE=1` | MySQL `GET_LOCK(cognara_outbox_worker)` per tick (dialect mysql) |
 | `COGNARA_SERVICE_TOKEN` | Bearer used for internal delivery and peer probes |
 
 `cmd/cognara-dev` calls `StartOutboxWorker` when interval &gt; 0 and `COGNARA_PLATFORM_URL` is set.

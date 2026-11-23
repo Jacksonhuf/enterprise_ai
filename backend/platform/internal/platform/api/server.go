@@ -73,6 +73,7 @@ type Server struct {
 	running        map[string]context.CancelFunc
 	reconcileState reconcileState
 	workerState    outboxWorkerState
+	workerInstanceID string
 }
 
 func (s *Server) event(p governance.Principal, action, resource, outcome, execution string) {

@@ -12,12 +12,25 @@ type outboxWorkerState struct {
 	lastTickAt      time.Time
 	lastDelivered   int
 	lastTickError   bool
+	instanceID      string
+	configuredLeader string
+	skippedTicks    int
+	lastSkipReason  string
 }
 
 func (s *Server) noteOutboxWorkerConfig(interval time.Duration) {
 	s.workerState.mu.Lock()
 	s.workerState.enabled = interval > 0 && s.peerDeliveryBase() != ""
 	s.workerState.interval = interval
+	s.workerState.instanceID = s.outboxWorkerInstanceID()
+	s.workerState.configuredLeader = outboxWorkerLeaderFromEnv()
+	s.workerState.mu.Unlock()
+}
+
+func (s *Server) noteOutboxWorkerSkip(reason string) {
+	s.workerState.mu.Lock()
+	s.workerState.skippedTicks++
+	s.workerState.lastSkipReason = reason
 	s.workerState.mu.Unlock()
 }
 
@@ -37,6 +50,10 @@ func (s *Server) outboxWorkerSnapshot() map[string]any {
 		"interval_sec":        int(s.workerState.interval.Seconds()),
 		"last_tick_error":     s.workerState.lastTickError,
 		"last_tick_delivered": s.workerState.lastDelivered,
+		"instance_id":         s.workerState.instanceID,
+		"configured_leader":   s.workerState.configuredLeader,
+		"skipped_ticks":       s.workerState.skippedTicks,
+		"last_skip_reason":    s.workerState.lastSkipReason,
 	}
 	if !s.workerState.lastTickAt.IsZero() {
 		snap["last_tick_at"] = s.workerState.lastTickAt.UTC().Format(time.RFC3339Nano)

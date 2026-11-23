@@ -1,0 +1,242 @@
+{
+  "atask_b0c19bd1d0cafc4636576503": {
+    "task_id": "atask_b0c19bd1d0cafc4636576503",
+    "operation": "SERVICE_EXECUTION",
+    "state": "FAILED",
+    "idempotency_key": "async-e2e-so1002",
+    "service_execution_id": "svc_async-e2e-so1002",
+    "result": null,
+    "error": {
+      "code": "ASSET_UNAVAILABLE",
+      "message": "资产不存在：chip-gap-metric",
+      "stage": "D1",
+      "retryable": false,
+      "detail": {
+        "asset_id": "chip-gap-metric",
+        "known": []
+      }
+    },
+    "recommended_poll_interval_ms": 200,
+    "created_at": "2026-11-23T03:54:29.030Z",
+    "updated_at": "2026-11-23T03:54:29.041Z"
+  },
+  "atask_021151d66fcc5c8a29e35a73": {
+    "task_id": "atask_021151d66fcc5c8a29e35a73",
+    "operation": "SERVICE_EXECUTION",
+    "state": "SUCCEEDED",
+    "idempotency_key": "async-e2e-1795406088278",
+    "service_execution_id": "svc_async-e2e-1795406088278",
+    "result": {
+      "status": "SUCCESS",
+      "result": {
+        "summary": "SO1002目标数量350，成品可用20，待产330。芯片需求336.6，当前可用60，原始缺口276.6。",
+        "type": "TABLE",
+        "columns": [
+          {
+            "name": "物料",
+            "data_type": "STRING"
+          },
+          {
+            "name": "需求量",
+            "data_type": "DECIMAL"
+          },
+          {
+            "name": "当前可用",
+            "data_type": "DECIMAL"
+          },
+          {
+            "name": "原始缺口",
+            "data_type": "DECIMAL"
+          }
+        ],
+        "rows": [
+          [
+            "芯片",
+            "336.6",
+            "60",
+            "276.6"
+          ],
+          [
+            "电路板",
+            "333.3",
+            "320",
+            "13.3"
+          ],
+          [
+            "外壳",
+            "330",
+            "260",
+            "70"
+          ],
+          [
+            "测试套件",
+            "330",
+            "220",
+            "110"
+          ]
+        ]
+      },
+      "step_executions": [
+        {
+          "id": "gap-calculation",
+          "status": "SUCCESS",
+          "execution_id": "exe_e1909089c1b0"
+        }
+      ],
+      "evidence_refs": [
+        "evd_bae4ec57d535"
+      ],
+      "error": null
+    },
+    "error": null,
+    "recommended_poll_interval_ms": 200,
+    "created_at": "2026-11-23T03:54:48.285Z",
+    "updated_at": "2026-11-23T03:54:48.304Z"
+  },
+  "atask_e3d47d1afda21126b733e84c": {
+    "task_id": "atask_e3d47d1afda21126b733e84c",
+    "operation": "SERVICE_EXECUTION",
+    "state": "SUCCEEDED",
+    "idempotency_key": "async-e2e-2ed50dca54554920b0a46fce62ddee4a",
+    "service_execution_id": "svc_async-e2e-2ed50dca545549",
+    "result": {
+      "status": "SUCCESS",
+      "result": {
+        "summary": "SO1002目标数量350，成品可用20，待产330。芯片需求336.6，当前可用60，原始缺口276.6。",
+        "type": "TABLE",
+        "columns": [
+          {
+            "name": "物料",
+            "data_type": "STRING"
+          },
+          {
+            "name": "需求量",
+            "data_type": "DECIMAL"
+          },
+          {
+            "name": "当前可用",
+            "data_type": "DECIMAL"
+          },
+          {
+            "name": "原始缺口",
+            "data_type": "DECIMAL"
+          }
+        ],
+        "rows": [
+          [
+            "芯片",
+            "336.6",
+            "60",
+            "276.6"
+          ],
+          [
+            "电路板",
+            "333.3",
+            "320",
+            "13.3"
+          ],
+          [
+            "外壳",
+            "330",
+            "260",
+            "70"
+          ],
+          [
+            "测试套件",
+            "330",
+            "220",
+            "110"
+          ]
+        ]
+      },
+      "step_executions": [
+        {
+          "id": "gap-calculation",
+          "status": "SUCCESS",
+          "execution_id": "exe_2b26cb3ce99e"
+        }
+      ],
+      "evidence_refs": [
+        "evd_3e8c009db7e0"
+      ],
+      "error": null
+    },
+    "error": null,
+    "recommended_poll_interval_ms": 200,
+    "created_at": "2026-11-23T03:55:04.361Z",
+    "updated_at": "2026-11-23T03:55:04.375Z"
+  },
+  "atask_83ee1e6ec17615fa3049e049": {
+    "task_id": "atask_83ee1e6ec17615fa3049e049",
+    "operation": "SERVICE_EXECUTION",
+    "state": "SUCCEEDED",
+    "idempotency_key": "async-e2e-7472791aeba149fca9c9d5ea4b962b88",
+    "service_execution_id": "svc_async-e2e-7472791aeba149",
+    "result": {
+      "status": "SUCCESS",
+      "result": {
+        "summary": "SO1002目标数量350，成品可用20，待产330。芯片需求336.6，当前可用60，原始缺口276.6。",
+        "type": "TABLE",
+        "columns": [
+          {
+            "name": "物料",
+            "data_type": "STRING"
+          },
+          {
+            "name": "需求量",
+            "data_type": "DECIMAL"
+          },
+          {
+            "name": "当前可用",
+            "data_type": "DECIMAL"
+          },
+          {
+            "name": "原始缺口",
+            "data_type": "DECIMAL"
+          }
+        ],
+        "rows": [
+          [
+            "芯片",
+            "336.6",
+            "60",
+            "276.6"
+          ],
+          [
+            "电路板",
+            "333.3",
+            "320",
+            "13.3"
+          ],
+          [
+            "外壳",
+            "330",
+            "260",
+            "70"
+          ],
+          [
+            "测试套件",
+            "330",
+            "220",
+            "110"
+          ]
+        ]
+      },
+      "step_executions": [
+        {
+          "id": "gap-calculation",
+          "status": "SUCCESS",
+          "execution_id": "exe_480f4f1ce4ea"
+        }
+      ],
+      "evidence_refs": [
+        "evd_6cc7201d5406"
+      ],
+      "error": null
+    },
+    "error": null,
+    "recommended_poll_interval_ms": 200,
+    "created_at": "2026-11-23T03:55:13.431Z",
+    "updated_at": "2026-11-23T03:55:13.448Z"
+  }
+}

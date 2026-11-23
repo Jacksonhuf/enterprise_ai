@@ -35,7 +35,10 @@ func (s *Server) StartOutboxWorker(ctx context.Context, interval time.Duration) 
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				n, err := s.runOutboxFlush(ctx)
+				n, skipped, _, err := s.runOutboxFlushAsLeader(ctx)
+				if skipped {
+					continue
+				}
 				s.noteOutboxWorkerTick(n, err != nil)
 				s.maybeReconcileAfterFlush(ctx, "42")
 			}
