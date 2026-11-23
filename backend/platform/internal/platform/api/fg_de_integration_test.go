@@ -542,6 +542,8 @@ func TestFGDEContractCaptureCoverage(t *testing.T) {
 		t.Fatal(err)
 	}
 	runSO1002Chain(t, f)
+	f.server.PlatformURL = f.host.URL
+	f.request("demo-admin", "POST", "/api/v1/cognitive/governance/outbox/flush", map[string]any{}, 200)
 	root := repoRoot(t)
 	cmd := exec.Command("python3", filepath.Join(root, "scripts", "validate-fg-de-contract-coverage.py"), capture)
 	cmd.Dir = root

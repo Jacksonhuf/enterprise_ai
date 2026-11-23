@@ -794,4 +794,12 @@ R14：会话 stop 在清理 `active_turn_id` 后联动 D/E cancel stub，响应 
 
 R13：MySQL schema9 outbox 投递状态补丁（flush 持久化 DELIVERED）；治理 flush 不再仅限 JSON store。
 
-**建议下一轮（v1.97+）**：向 D/E 真实 POST audit mirror；远端取消真实现；FGX 证据链端到端 capture。
+### 第197轮增量（v1.97）
+
+R13：`PlatformURL` + outbox HTTP 投递 `BuildAuditMirrorInboundEvent`（producer G）；`POST /internal/v1/audit-events` 摄入与回执；治理 flush 两阶段避免自调用死锁；`TestOutboxFlushHTTPDeliverAuditMirror`；契约 capture 含 fg-callback audit-events。
+
+### 第198轮增量（v1.98）
+
+R14：D/E 对已完成执行 `NO_OP_ALREADY_COMPLETED`；stop 识别该状态；`test_fg_execution_cancel_completed.py`。
+
+**建议下一轮（v1.99+）**：进行中断 cancel；outbox 向真实第二实例投递；生产 worker 定时 flush。

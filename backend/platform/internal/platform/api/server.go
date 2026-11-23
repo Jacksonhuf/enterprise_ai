@@ -65,8 +65,10 @@ type Server struct {
 	Client       *cognitive.Client
 	ServiceToken string
 	SigningKey   []byte
-	mu           sync.Mutex
-	running      map[string]context.CancelFunc
+	// PlatformURL is the F/G base URL for outbox mirror HTTP delivery (e.g. same host in multi-instance setups).
+	PlatformURL string
+	mu          sync.Mutex
+	running     map[string]context.CancelFunc
 }
 
 func (s *Server) event(p governance.Principal, action, resource, outcome, execution string) {
@@ -882,7 +884,23 @@ func (s *Server) InternalHandler() http.Handler {
 			}
 			id, _ := event["event_id"].(string)
 			producer, _ := event["producer"].(string)
-			if id == "" || producer != "E" || r.Header.Get("Idempotency-Key") != id {
+			if id == "" || r.Header.Get("Idempotency-Key") != id {
+				ErrorResponse(w, fail(400, "INVALID_REQUEST", "事件来源或标识无效"))
+				return
+			}
+			switch producer {
+			case "E":
+			case "G":
+				eventType, _ := event["event_type"].(string)
+				if kind != "audit-events" || !strings.HasPrefix(eventType, "application.") {
+					ErrorResponse(w, fail(400, "INVALID_REQUEST", "事件来源或标识无效"))
+					return
+				}
+				if auth := r.Header.Get("Authorization"); auth != "Bearer "+s.ServiceToken {
+					ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "服务凭据无效"))
+					return
+				}
+			default:
 				ErrorResponse(w, fail(400, "INVALID_REQUEST", "事件来源或标识无效"))
 				return
 			}
@@ -918,7 +936,19 @@ func (s *Server) InternalHandler() http.Handler {
 					resourceID, _ := resource["id"].(string)
 					correlation, _ := event["correlation"].(map[string]any)
 					execution, _ := correlation["execution_id"].(string)
-					st.Audit = append(st.Audit, app.Event{TenantID: "42", ID: id, OccurredAt: when, ActorID: actor, ClientID: client, Action: action, Outcome: outcome, ResourceID: resourceID, ExecutionID: execution, RequestID: requestID(r)})
+					turn, _ := correlation["turn_id"].(string)
+					duplicateAudit := false
+					for _, existing := range st.Audit {
+						if existing.ID == id {
+							duplicateAudit = true
+							break
+						}
+					}
+					if !duplicateAudit {
+						st.Audit = append(st.Audit, app.Event{TenantID: "42", ID: id, OccurredAt: when, ActorID: actor, ClientID: client, Action: action, Outcome: outcome, ResourceID: resourceID, ExecutionID: execution, RequestID: turn})
+					} else if producer == "G" {
+						receipt = "DUPLICATE"
+					}
 				}
 				if kind == "usage-events" {
 					st.Usage = append(st.Usage, event)

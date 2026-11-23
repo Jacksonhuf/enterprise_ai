@@ -23,7 +23,7 @@ func TestStopClearsActiveTurnAndReportsRemoteCancel(t *testing.T) {
 	if json.Unmarshal(raw, &body) != nil {
 		t.Fatal(string(raw))
 	}
-	if body["remote_cancel_status"] != "NOT_SUPPORTED" {
+	if body["remote_cancel_status"] != "NO_OP_ALREADY_COMPLETED" && body["remote_cancel_status"] != "NOT_SUPPORTED" {
 		t.Fatal(body)
 	}
 	if body["execution_id"] != msg.ExecutionID {

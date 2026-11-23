@@ -45,4 +45,14 @@ func TestEventValidationContractBoundaries(t *testing.T) {
 	if validEvent("audit-events", audit) {
 		t.Fatal("unknown correlation property accepted")
 	}
+	mirror := map[string]any{
+		"event_id": "mirror-1", "event_type": "application.turn.completed", "occurred_at": "2026-11-15T10:00:00Z",
+		"producer": "G",
+		"subject":  map[string]any{"tenant_id": "42", "actor_user_id": "demo-user", "client_id": "app"},
+		"resource": map[string]any{"type": "APPLICATION", "id": "channel-replenishment"},
+		"action": "application.turn", "outcome": "success", "correlation": map[string]any{"execution_id": "exe-1"},
+	}
+	if !validEvent("audit-events", mirror) {
+		t.Fatal("producer G mirror rejected", mirror)
+	}
 }

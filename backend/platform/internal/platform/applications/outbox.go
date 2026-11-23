@@ -16,6 +16,37 @@ type OutboxEntry struct {
 	CreatedAt     string          `json:"created_at"`
 }
 
+// BuildAuditMirrorInboundEvent maps a committed F/G audit row to FGX-10 ingress (producer G).
+func BuildAuditMirrorInboundEvent(ev Event) map[string]any {
+	correlation := map[string]any{}
+	if ev.ExecutionID != "" {
+		correlation["execution_id"] = ev.ExecutionID
+	}
+	if ev.RequestID != "" {
+		correlation["turn_id"] = ev.RequestID
+	}
+	body := map[string]any{
+		"event_id":    ev.ID,
+		"event_type":  "application.turn.completed",
+		"occurred_at": ev.OccurredAt,
+		"producer":    "G",
+		"subject": map[string]any{
+			"tenant_id":     ev.TenantID,
+			"actor_user_id": ev.ActorID,
+			"client_id":     ev.ClientID,
+		},
+		"resource": map[string]any{"type": "APPLICATION", "id": ev.ResourceID},
+		"action":   ev.Action,
+		"outcome":  ev.Outcome,
+	}
+	if len(correlation) > 0 {
+		body["correlation"] = correlation
+	} else {
+		body["correlation"] = map[string]any{}
+	}
+	return body
+}
+
 // EnqueueAuditMirror records a pending forward for a committed audit row (JSON store path).
 func EnqueueAuditMirror(st *State, ev Event, targetPath string) {
 	if st.Outbox == nil {

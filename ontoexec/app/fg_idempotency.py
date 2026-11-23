@@ -74,6 +74,16 @@ def save_completed(
     _save(data)
 
 
+def execution_record_by_id(target_id: str) -> dict[str, Any] | None:
+    """Return an idempotency row keyed by execution_id or service_execution_id."""
+    if not target_id:
+        return None
+    for row in _load().values():
+        if row.get("execution_id") == target_id or row.get("service_execution_id") == target_id:
+            return row
+    return None
+
+
 def lookup(owner: str, operation: str, idem_key: str, digest: str) -> dict[str, Any]:
     row = get_completed(owner, operation, idem_key, digest)
     if not row:

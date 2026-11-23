@@ -396,9 +396,20 @@ def execution_evidence(request: Request, execution_id: str):
 
 
 def _cancel_response(target_id: str) -> dict:
-    return {
+    from .fg_idempotency import execution_record_by_id
+
+    base = {
         "cancel_request_id": "cancel_" + uuid.uuid4().hex[:12],
         "target_id": target_id,
+    }
+    row = execution_record_by_id(target_id)
+    if row and row.get("result"):
+        msg = "执行已完成，取消为无操作；不能声称已经中止进行中的远端任务"
+        if row.get("service_execution_id") == target_id:
+            msg = "服务执行已完成，取消为无操作"
+        return {**base, "status": "NO_OP_ALREADY_COMPLETED", "message": msg}
+    return {
+        **base,
         "status": "NOT_SUPPORTED",
         "message": "当前验证执行为同步完成，不支持远端取消；不能声称已经中止",
     }

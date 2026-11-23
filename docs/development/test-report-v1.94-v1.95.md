@@ -29,3 +29,9 @@ COGNARA_REQUIRE_FG_DE_TESTS=1 go test -C backend/platform -count=1 \
 
 - `applyMySQLOutboxAppendDelta` 允许投递字段（status/attempts/next_attempt_at）补丁更新。
 - 治理 `outbox/flush` 在 schema9 MySQL 上可将 `audit.mirror` 标为 `DELIVERED`；`TestOutboxFlushMarksMirrorDeliveredMySQLSchema9`（MySQL 门禁）。
+
+## v1.97–v1.98 outbox HTTP 与取消语义
+
+- 配置 `Server.PlatformURL` 后，治理 flush 以 FGX-10（producer `G`）POST `/internal/v1/audit-events`，写入 ingress 回执。
+- `TestFGDEContractCaptureCoverage` 在 SO1002 链后 flush outbox，补齐 fg-callback audit-events capture。
+- D/E cancel：幂等库中已完成的 `execution_id` 返回 `NO_OP_ALREADY_COMPLETED`。

@@ -272,6 +272,8 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop", "session_id": v.ID, "message_id": req.MessageID}, "")
 		if err != nil {
 			remoteCancel = "UNREACHABLE"
+		} else if strings.Contains(string(raw), "NO_OP_ALREADY_COMPLETED") {
+			remoteCancel = "NO_OP_ALREADY_COMPLETED"
 		} else if strings.Contains(string(raw), "NOT_SUPPORTED") {
 			remoteCancel = "NOT_SUPPORTED"
 		} else if strings.Contains(string(raw), `"status":"ACCEPTED"`) || strings.Contains(string(raw), `"status":"CANCELED"`) {
