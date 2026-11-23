@@ -1,0 +1,6 @@
+# Credential reference TEST_CREDENTIAL_REFERENCE is resolved by the approved launcher.
+jdbc.url=jdbc:mysql://127.0.0.1:3306/ecp_be10_facts
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.user=ecp_be10_ontop_ro
+ontop.applicationName=be10-isolated-poc
+ontop.queryLogging=false

@@ -1,0 +1,18 @@
+{
+  "source_resource_ids": {
+    "customers": "be04-src-customers",
+    "suppliers": "be04-src-suppliers",
+    "finished_items": "be04-src-finished-items",
+    "component_items": "be04-src-component-items",
+    "work_centers": "be04-src-work-centers",
+    "bom_headers": "be04-src-bom-headers",
+    "bom_items": "be04-src-bom-items",
+    "bom_alternatives": "be04-src-bom-alternatives",
+    "item_suppliers": "be04-src-item-suppliers",
+    "routings": "be04-src-routings",
+    "routing_operations": "be04-src-routing-operations",
+    "routing_alternatives": "be04-src-routing-alternatives",
+    "routing_operation_dependencies": "be04-src-routing-operation-dependencies",
+    "work_center_setup_matrix": "be04-src-work-center-setup-matrix"
+  }
+}

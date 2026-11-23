@@ -1,0 +1,5 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix supply: <urn:be03:supply:> .
+
+supply:Supplier a owl:Class ; rdfs:label "供应商"@zh ; rdfs:comment "Original supplier definition" .

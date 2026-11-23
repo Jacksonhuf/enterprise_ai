@@ -1,0 +1,1169 @@
+@prefix sc: <urn:enterprise-cognitive-platform:supply-chain#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+# =============================================================================
+# 供应链业务语义本体（B1）
+# 来源：《供应链本体模型设计详细说明.md》V1.0
+# 范围：11个核心业务实体、其属性、关系及基础 OWL/RDFS 语义公理。
+# 明确排除：计算公式、触发规则、业务约束、流程、决策逻辑和行动规则。
+# =============================================================================
+
+sc:SupplyChainOntology
+    a owl:Ontology ;
+    dcterms:title "供应链业务语义本体"@zh ;
+    dcterms:source "供应链本体模型设计详细说明.md，V1.0" ;
+    owl:versionInfo "1.1.0" ;
+    dcterms:modified "2026-11-17"^^xsd:date ;
+    rdfs:comment "本文件是B1业务语义模型定义，不是业务对象实例图，也不包含B2运营资产或B3推理行动资产的执行逻辑。"@zh ;
+    rdfs:comment "V1.1修订：纠正同方向属性的OWL逆关系公理；将工序重叠比例调整为具体依赖记录的属性；对工单实际工艺路线提供待确认的辅助语义关联；未定义任何数据映射、业务运营规则或执行逻辑。"@zh ;
+    rdfs:comment "源文档总览文字称10个核心实体，但随后清单实际列出序号1至11共11项；本体按清单中的11个实体建模。"@zh ;
+    rdfs:comment "命名空间 urn:enterprise-cognitive-platform:supply-chain# 是本次交付使用的暂定命名空间；项目正式URI/IRI规范尚未提供，发布前应统一替换或确认。"@zh .
+
+# 本体注释属性：用于标明源字段路径、核心实体/辅助值对象身份和源文档中的增补状态。
+sc:sourceFieldPath a owl:AnnotationProperty .
+sc:businessDomain a owl:AnnotationProperty .
+sc:coreEntity a owl:AnnotationProperty .
+sc:modelingStatus a owl:AnnotationProperty .
+sc:sourceNote a owl:AnnotationProperty .
+
+# -----------------------------------------------------------------------------
+# 类别层次
+# -----------------------------------------------------------------------------
+
+sc:CoreBusinessEntity
+    a owl:Class ;
+    rdfs:label "核心业务实体"@zh ;
+    rdfs:comment "用于标识本模型列出的11个核心业务实体；本类为抽象分类类，不代表额外业务实体。"@zh .
+
+sc:ValueObject
+    a owl:Class ;
+    rdfs:label "结构化值对象"@zh ;
+    rdfs:comment "用于承载核心实体属性树中明确出现的嵌套结构。值对象不是本次11个核心业务实体之一，不作为独立核心业务对象登记。"@zh .
+
+# -----------------------------------------------------------------------------
+# 11个核心业务实体（与源文档清单逐项对应）
+# -----------------------------------------------------------------------------
+
+sc:Customer
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "客户"@zh ;
+    sc:businessDomain "需求域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "客户业务主体；包含客户等级、合同条款、交付表现和客户经理等属性。"@zh .
+
+sc:CustomerOrder
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "客户订单"@zh ;
+    sc:businessDomain "需求域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "供应链需求域的中心枢纽，描述客户需求的产品、数量、日期、优先级、类型和状态。"@zh .
+
+sc:FinishedItem
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "成品物料"@zh ;
+    sc:businessDomain "需求域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "可供销售、库存承诺或生产的成品物料，关联BOM和工艺路线。"@zh .
+
+sc:WorkCenter
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "工作中心"@zh ;
+    sc:businessDomain "生产域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "承载生产资源、产能模型、班次、换模矩阵、维护计划和利用率目标的生产资源对象。"@zh .
+
+sc:ProductionOrder
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "生产工单"@zh ;
+    sc:businessDomain "生产域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "描述生产任务、计划/实际/预测时间、数量、优先级、状态及工序组成。"@zh .
+
+sc:Operation
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "工序"@zh ;
+    sc:businessDomain "生产域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "生产工单中的工序节点，关联工作中心、时间模型、前序工序和执行状态。"@zh .
+
+sc:Inventory
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "库存"@zh ;
+    sc:businessDomain "供应域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "特定物料在工厂/库位上的库存对象，包含现货、在途、预留和可用数量模型。"@zh .
+
+sc:BOMLevel
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "BOM层级"@zh ;
+    sc:businessDomain "供应域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "物料清单中的父子物料层级记录，包含版本、用量、损耗、生效期及替代料信息。"@zh .
+
+sc:Supplier
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "供应商"@zh ;
+    sc:businessDomain "供应域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "提供物料或供应能力的外部供应主体，包含供货提前期、采购限制和历史交付绩效。"@zh .
+
+sc:Routing
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "工艺路线"@zh ;
+    sc:businessDomain "计划域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "适用于成品物料的工艺路线，包含路线版本、工序模板、关键路径、瓶颈工作中心及替代路线。"@zh .
+
+sc:ATPCommitment
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "交期承诺"@zh ;
+    sc:businessDomain "计划域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "独立的交期承诺记录，支持同一订单多版本承诺的历史追溯、结果反馈和数据快照。"@zh .
+
+# -----------------------------------------------------------------------------
+# 结构化值对象（源文档中作为实体属性的嵌套结构；非核心业务实体）
+# -----------------------------------------------------------------------------
+
+sc:ContractTerms a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "合同条款集合"@zh .
+sc:CapacityModel a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "产能模型"@zh .
+sc:ShiftDef a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "班次配置"@zh .
+sc:SetupTimeMatrix a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "换模时间矩阵"@zh ;
+    rdfs:comment "源文档仅定义矩阵及非对称换模语义，未定义矩阵内部字段结构；此处保留结构槽位，不推定矩阵数据格式。"@zh .
+sc:MaintenancePlan a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "计划性维护计划"@zh ;
+    rdfs:comment "源文档未给出维护计划内部字段，故只保留值对象类型。"@zh .
+sc:TimeModel a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "工序时间模型"@zh .
+sc:QuantityModel a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "库存数量模型"@zh .
+sc:InTransitItem a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "在途明细"@zh .
+sc:AlternativeItem a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "替代料明细"@zh .
+sc:LeadTimeDef a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "供货提前期定义"@zh .
+sc:DeliveryKPI a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "交付绩效指标集合"@zh .
+sc:BOMSnapshot a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "工单BOM快照"@zh ;
+    rdfs:comment "源文档仅说明工单创建时保存BOM快照以隔离后续BOM变更，未定义快照内部字段。"@zh .
+sc:OperationTemplate a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "工序模板"@zh .
+sc:DataSnapshot a owl:Class ; rdfs:subClassOf sc:ValueObject ; rdfs:label "承诺数据快照"@zh .
+
+# 辅助关系记录类：对precedes具体边的属性进行限定，而不是增加第12个核心业务实体。
+sc:OperationDependency a owl:Class ;
+    rdfs:label "工序依赖关系记录"@zh ;
+    sc:coreEntity false ;
+    sc:modelingStatus "MODELING_REFINEMENT" ;
+    rdfs:comment "对一条前序工序→后续工序的具体依赖进行实例化描述，以承载依赖自身的重叠比例。它不是Operation，不计入11个核心业务实体；其语义来自源文档的precedes特殊结构及Demo SQL中的operation_dependencies。"@zh .
+
+# -----------------------------------------------------------------------------
+# 需求域：Customer 属性
+# -----------------------------------------------------------------------------
+
+sc:customer_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:string ;
+    rdfs:label "客户唯一标识"@zh ; sc:sourceFieldPath "Customer.customer_id" .
+
+sc:customer_name a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:string ;
+    rdfs:label "客户名称"@zh ; sc:sourceFieldPath "Customer.customer_name" .
+
+sc:priority_level a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:string ;
+    rdfs:label "客户战略等级"@zh ;
+    rdfs:comment "源文档枚举：VIP / Key / Standard / Trial。"@zh ;
+    sc:sourceFieldPath "Customer.priority_level" .
+
+sc:credit_limit a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:decimal ;
+    rdfs:label "信用额度"@zh ; sc:sourceFieldPath "Customer.credit_limit" .
+
+sc:contract_terms a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range sc:ContractTerms ;
+    rdfs:label "合同条款集合"@zh ; sc:sourceFieldPath "Customer.contract_terms" .
+
+sc:delivery_reliability a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:decimal ;
+    rdfs:label "历史交期履约率"@zh ;
+    rdfs:comment "源文档给定取值范围为0到1。"@zh ;
+    sc:sourceFieldPath "Customer.delivery_reliability" .
+
+sc:complaint_sensitivity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:string ;
+    rdfs:label "投诉敏感度"@zh ;
+    rdfs:comment "源文档枚举：High / Medium / Low。"@zh ;
+    sc:sourceFieldPath "Customer.complaint_sensitivity" .
+
+sc:account_manager a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:string ;
+    rdfs:label "客户经理"@zh ; sc:sourceFieldPath "Customer.account_manager" .
+
+sc:penalty_threshold_days a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ContractTerms ; rdfs:range xsd:integer ;
+    rdfs:label "罚款起算延误天数"@zh ; sc:sourceFieldPath "Customer.contract_terms.penalty_threshold_days" .
+
+sc:penalty_rate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ContractTerms ; rdfs:range xsd:decimal ;
+    rdfs:label "罚款比率"@zh ; sc:sourceFieldPath "Customer.contract_terms.penalty_rate" .
+
+sc:max_penalty_cap a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ContractTerms ; rdfs:range xsd:decimal ;
+    rdfs:label "最高罚款上限"@zh ; sc:sourceFieldPath "Customer.contract_terms.max_penalty_cap" .
+
+sc:force_majeure_clause a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ContractTerms ; rdfs:range xsd:boolean ;
+    rdfs:label "是否包含不可抗力条款"@zh ; sc:sourceFieldPath "Customer.contract_terms.force_majeure_clause" .
+
+# -----------------------------------------------------------------------------
+# 需求域：CustomerOrder 属性及核心关系
+# -----------------------------------------------------------------------------
+
+sc:order_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:string ;
+    rdfs:label "订单唯一标识"@zh ; sc:sourceFieldPath "CustomerOrder.order_id" .
+
+sc:customer_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range sc:Customer ;
+    rdfs:label "所属客户"@zh ; owl:inverseOf sc:places ;
+    sc:sourceFieldPath "CustomerOrder.customer_ref" .
+
+sc:customer_order_item_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range sc:FinishedItem ;
+    rdfs:label "订单指定成品"@zh ; owl:equivalentProperty sc:orders ;
+    rdfs:comment "该属性与orders均为CustomerOrder→FinishedItem同向关系；等价属性而非反向属性。"@zh ;
+    sc:sourceFieldPath "CustomerOrder.item_ref" .
+
+sc:quantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:decimal ;
+    rdfs:label "需求数量"@zh ; sc:sourceFieldPath "CustomerOrder.quantity" .
+
+sc:unit a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:string ;
+    rdfs:label "计量单位"@zh ;
+    rdfs:comment "源文档示例：PCS / KG / SET。"@zh ;
+    sc:sourceFieldPath "CustomerOrder.unit" .
+
+sc:requested_date a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:date ;
+    rdfs:label "客户要求交期"@zh ; sc:sourceFieldPath "CustomerOrder.requested_date" .
+
+sc:committed_date a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:date ;
+    rdfs:label "系统最新承诺交期"@zh ; sc:sourceFieldPath "CustomerOrder.committed_date" .
+
+sc:order_priority a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:integer ;
+    rdfs:label "当前排程优先级"@zh ;
+    rdfs:comment "源文档说明数值1为最高优先级。"@zh ;
+    sc:sourceFieldPath "CustomerOrder.order_priority" .
+
+sc:order_type a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:string ;
+    rdfs:label "订单类型"@zh ;
+    rdfs:comment "源文档枚举：Standard / Rush / Frame / Sample。"@zh ;
+    sc:sourceFieldPath "CustomerOrder.order_type" .
+
+sc:special_requirements a owl:DatatypeProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:string ;
+    rdfs:label "特殊要求"@zh ;
+    rdfs:comment "多值属性；源文档示例包括包装、认证、分批。"@zh ;
+    sc:sourceFieldPath "CustomerOrder.special_requirements" .
+
+sc:order_status a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:string ;
+    rdfs:label "订单状态"@zh ;
+    rdfs:comment "源文档状态值/流程图涉及：新建、已确认、生产中、完工、发货、关闭、暂挂、取消。状态转换属于B2.4，不在本体中表达为规则。"@zh ;
+    sc:sourceFieldPath "CustomerOrder.status" .
+
+sc:created_at a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:dateTime ;
+    rdfs:label "下单时间"@zh ; sc:sourceFieldPath "CustomerOrder.created_at" .
+
+# 核心关系表中的12种关系：需求域
+sc:places a owl:ObjectProperty ;
+    rdfs:domain sc:Customer ; rdfs:range sc:CustomerOrder ;
+    rdfs:label "下达订单"@zh ;
+    rdfs:comment "客户下达客户订单；源文档基数：1:N。"@zh .
+
+sc:orders a owl:ObjectProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range sc:FinishedItem ;
+    rdfs:label "订单指定产品"@zh ;
+    rdfs:comment "客户订单指定成品物料；源文档基数：N:1。"@zh .
+
+sc:requires a owl:ObjectProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range sc:Inventory ;
+    rdfs:label "需要库存"@zh ;
+    rdfs:comment "客户订单在MTS场景下关联所需库存；源文档基数：N:N。此语义关系不等于订单已实际预留/扣减库存；不能仅凭订单物料号与库存物料号相同而断言具体库存记录被订单占用。"@zh .
+
+# -----------------------------------------------------------------------------
+# 需求域：FinishedItem 属性及其结构化关联
+# -----------------------------------------------------------------------------
+
+sc:item_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:string ;
+    rdfs:label "物料号"@zh ; sc:sourceFieldPath "FinishedItem.item_id" .
+
+sc:item_description a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:string ;
+    rdfs:label "物料描述"@zh ; sc:sourceFieldPath "FinishedItem.item_description" .
+
+sc:item_category a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:string ;
+    rdfs:label "物料类别"@zh ;
+    rdfs:comment "源文档枚举：MTS / MTO / ATO。具体业务处理规则归B2.3。"@zh ;
+    sc:sourceFieldPath "FinishedItem.item_category" .
+
+sc:safety_stock a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:decimal ;
+    rdfs:label "安全库存水位"@zh ; sc:sourceFieldPath "FinishedItem.safety_stock" .
+
+sc:min_order_quantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:decimal ;
+    rdfs:label "最小生产批量"@zh ; sc:sourceFieldPath "FinishedItem.min_order_quantity" .
+
+sc:lot_size_rule a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:string ;
+    rdfs:label "批量规则"@zh ;
+    rdfs:comment "源文档枚举：Fixed / EconomicOrderQty / Multiples；批量规则的执行判断不在本体中定义。"@zh ;
+    sc:sourceFieldPath "FinishedItem.lot_size_rule" .
+
+sc:shelf_life_days a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:integer ;
+    rdfs:label "保质期天数"@zh ;
+    rdfs:comment "源文档说明0表示无限制；保质期承诺约束归B2.3。"@zh ;
+    sc:sourceFieldPath "FinishedItem.shelf_life_days" .
+
+sc:bom_ref a owl:ObjectProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range sc:BOMLevel ;
+    rdfs:label "关联BOM层级"@zh ;
+    owl:equivalentProperty sc:defined_by ;
+    sc:sourceFieldPath "FinishedItem.bom_ref" .
+
+sc:routing_ref a owl:ObjectProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range sc:Routing ;
+    rdfs:label "关联工艺路线"@zh ;
+    owl:equivalentProperty sc:has_routing ;
+    sc:sourceFieldPath "FinishedItem.routing_ref" .
+
+sc:abc_classification a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:string ;
+    rdfs:label "ABC分类"@zh ;
+    rdfs:comment "源文档枚举：A / B / C。"@zh ;
+    sc:sourceFieldPath "FinishedItem.abc_classification" .
+
+# -----------------------------------------------------------------------------
+# 生产域：WorkCenter 及其值对象
+# -----------------------------------------------------------------------------
+
+sc:wc_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range xsd:string ;
+    rdfs:label "工作中心标识"@zh ; sc:sourceFieldPath "WorkCenter.wc_id" .
+
+sc:wc_name a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range xsd:string ;
+    rdfs:label "工作中心名称"@zh ; sc:sourceFieldPath "WorkCenter.wc_name" .
+
+sc:wc_type a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range xsd:string ;
+    rdfs:label "工作中心类型"@zh ;
+    rdfs:comment "源文档枚举：Machine / Labor / Mixed。"@zh ;
+    sc:sourceFieldPath "WorkCenter.wc_type" .
+
+sc:plant_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range xsd:string ;
+    rdfs:label "所属工厂标识"@zh ; sc:sourceFieldPath "WorkCenter.plant_id" .
+
+sc:capacity_model a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range sc:CapacityModel ;
+    rdfs:label "产能模型"@zh ; sc:sourceFieldPath "WorkCenter.capacity_model" .
+
+sc:setup_matrix a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range sc:SetupTimeMatrix ;
+    rdfs:label "换模时间矩阵"@zh ;
+    rdfs:comment "用于表达不同产品切换的耗时；非对称性是源文档明确指出的语义特征。矩阵的内部结构未在源文档定义。"@zh ;
+    sc:sourceFieldPath "WorkCenter.setup_matrix" .
+
+sc:maintenance_schedule a owl:ObjectProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range sc:MaintenancePlan ;
+    rdfs:label "计划性维护窗口"@zh ;
+    rdfs:comment "多值属性；维护计划内部字段未在源文档中定义。"@zh ;
+    sc:sourceFieldPath "WorkCenter.maintenance_schedule" .
+
+sc:bottleneck_flag a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range xsd:boolean ;
+    rdfs:label "瓶颈标识"@zh ; sc:sourceFieldPath "WorkCenter.bottleneck_flag" .
+
+sc:utilization_target a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:WorkCenter ; rdfs:range xsd:decimal ;
+    rdfs:label "目标利用率"@zh ;
+    rdfs:comment "源文档说明超过目标时触发预警；触发条件属于B2.3。"@zh ;
+    sc:sourceFieldPath "WorkCenter.utilization_target" .
+
+sc:has_shift a owl:ObjectProperty ;
+    rdfs:domain sc:CapacityModel ; rdfs:range sc:ShiftDef ;
+    rdfs:label "包含班次配置"@zh .
+
+sc:standard_capacity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CapacityModel ; rdfs:range xsd:decimal ;
+    rdfs:label "标准产能"@zh ;
+    rdfs:comment "单位在源文档中给出两种可能形式：件/小时或小时/天；具体单位体系需确认。"@zh ;
+    sc:sourceFieldPath "WorkCenter.capacity_model.standard_capacity" .
+
+sc:efficiency_factor a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CapacityModel ; rdfs:range xsd:decimal ;
+    rdfs:label "实际效率系数"@zh ;
+    rdfs:comment "源文档属性描述范围0.6-1.0；C-01注释中的常见经验范围0.75-0.85归入B3.1，不在此重复固化为约束。"@zh ;
+    sc:sourceFieldPath "WorkCenter.capacity_model.efficiency_factor" .
+
+sc:overtime_capacity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CapacityModel ; rdfs:range xsd:decimal ;
+    rdfs:label "加班最大产能"@zh ; sc:sourceFieldPath "WorkCenter.capacity_model.overtime_capacity" .
+
+sc:overtime_cost_rate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CapacityModel ; rdfs:range xsd:decimal ;
+    rdfs:label "加班单位成本"@zh ; sc:sourceFieldPath "WorkCenter.capacity_model.overtime_cost_rate" .
+
+sc:shift_name a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ShiftDef ; rdfs:range xsd:string ;
+    rdfs:label "班次名称"@zh ; sc:sourceFieldPath "WorkCenter.capacity_model.shifts.shift_name" .
+
+sc:start_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ShiftDef ; rdfs:range xsd:time ;
+    rdfs:label "班次开始时间"@zh ; sc:sourceFieldPath "WorkCenter.capacity_model.shifts.start_time" .
+
+sc:end_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ShiftDef ; rdfs:range xsd:time ;
+    rdfs:label "班次结束时间"@zh ; sc:sourceFieldPath "WorkCenter.capacity_model.shifts.end_time" .
+
+sc:available_days a owl:DatatypeProperty ;
+    rdfs:domain sc:ShiftDef ; rdfs:range xsd:string ;
+    rdfs:label "班次适用工作日"@zh ;
+    rdfs:comment "多值属性；源文档类型为WeekDay[]，具体枚举表未提供。"@zh ;
+    sc:sourceFieldPath "WorkCenter.capacity_model.shifts.available_days" .
+
+# -----------------------------------------------------------------------------
+# 生产域：ProductionOrder
+# -----------------------------------------------------------------------------
+
+sc:wo_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:string ;
+    rdfs:label "生产工单号"@zh ; sc:sourceFieldPath "ProductionOrder.wo_id" .
+
+sc:production_order_order_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range sc:CustomerOrder ;
+    rdfs:label "来源客户订单"@zh ;
+    owl:inverseOf sc:triggers ;
+    rdfs:comment "源文档允许为空，表示预测性工单。"@zh ;
+    sc:sourceFieldPath "ProductionOrder.order_ref" .
+
+sc:production_order_item_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range sc:FinishedItem ;
+    rdfs:label "生产物料"@zh ;
+    rdfs:comment "源文档字段名为item_ref；为避免与CustomerOrder/Inventory中的同名字段产生域范围冲突，本体中按实体上下文区分属性IRI。"@zh ;
+    sc:sourceFieldPath "ProductionOrder.item_ref" .
+
+# Demo SQL存在production_orders.routing_id；原源文档ProductionOrder属性树未定义本字段。
+# 保留为“待确认的辅助语义关联”，不等同于CustomerOrder.governed_by，也不据物料号自动选路由。
+sc:production_order_routing_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range sc:Routing ;
+    rdfs:label "生产工单实际采用的工艺路线"@zh ;
+    rdfs:comment "SQL候选关联：production_orders.routing_id→routings.routing_id。源文档的11个实体初始属性树未列出该关联，因此属于待业务确认的结构补充，不自动推导订单与路线的governed_by事实。"@zh ;
+    sc:sourceNote "来源：create-database.sql的production_orders.routing_id；原业务本体文档未显式列出本属性。"@zh ;
+    sc:modelingStatus "SQL_ONLY_PROPOSED_OPEN" .
+
+sc:planned_quantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:decimal ;
+    rdfs:label "计划数量"@zh ; sc:sourceFieldPath "ProductionOrder.planned_quantity" .
+
+sc:confirmed_quantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:decimal ;
+    rdfs:label "已确认完工数量"@zh ; sc:sourceFieldPath "ProductionOrder.confirmed_quantity" .
+
+sc:scrap_quantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:decimal ;
+    rdfs:label "报废数量"@zh ; sc:sourceFieldPath "ProductionOrder.scrap_quantity" .
+
+sc:planned_start a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:dateTime ;
+    rdfs:label "计划开工时间"@zh ; sc:sourceFieldPath "ProductionOrder.planned_start" .
+
+sc:planned_end a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:dateTime ;
+    rdfs:label "计划完工时间"@zh ; sc:sourceFieldPath "ProductionOrder.planned_end" .
+
+sc:actual_start a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:dateTime ;
+    rdfs:label "实际开工时间"@zh ; sc:sourceFieldPath "ProductionOrder.actual_start" .
+
+sc:actual_end a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:dateTime ;
+    rdfs:label "实际完工时间"@zh ; sc:sourceFieldPath "ProductionOrder.actual_end" .
+
+sc:forecast_end a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:dateTime ;
+    rdfs:label "AI预测完工时间"@zh ;
+    rdfs:comment "源文档标注由ML模型计算；本体只声明属性，不包含预测算法。"@zh ;
+    sc:sourceFieldPath "ProductionOrder.forecast_end" .
+
+sc:production_priority a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:integer ;
+    rdfs:label "生产工单优先级"@zh ; sc:sourceFieldPath "ProductionOrder.priority" .
+
+sc:production_order_status a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:string ;
+    rdfs:label "生产工单状态"@zh ;
+    rdfs:comment "源文档类型为WOStatus，但未提供完整枚举值。"@zh ;
+    sc:sourceFieldPath "ProductionOrder.status" .
+
+sc:delay_risk_score a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range xsd:decimal ;
+    rdfs:label "延误风险评分"@zh ;
+    rdfs:comment "源文档标注范围0-1且由ML计算；本体不包含模型算法。"@zh ;
+    sc:sourceFieldPath "ProductionOrder.delay_risk_score" .
+
+sc:production_order_operations a owl:ObjectProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range sc:Operation ;
+    rdfs:label "工单包含工序"@zh ;
+    owl:equivalentProperty sc:contains ;
+    sc:sourceFieldPath "ProductionOrder.operations" .
+
+sc:bom_snapshot a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range sc:BOMSnapshot ;
+    rdfs:label "工单BOM快照"@zh ;
+    rdfs:comment "保存工单创建时的BOM快照，防止后续BOM变更影响在制工单；快照内部结构未定义。"@zh ;
+    sc:sourceFieldPath "ProductionOrder.bom_snapshot" .
+
+# 原文在跨工单依赖拓扑说明中提出的扩展字段：保留但明确标记为待确认。
+sc:predecessor_orders a owl:ObjectProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range sc:ProductionOrder ;
+    rdfs:label "前置生产工单"@zh ;
+    sc:sourceFieldPath "ProductionOrder.predecessor_orders" ;
+    sc:modelingStatus "PROPOSED_OPEN" ;
+    rdfs:comment "源文档在跨工单依赖建模段落中提出，但未出现在ProductionOrder初始属性树；本次按建议扩展保留，需确认是否进入正式B1属性。"@zh .
+
+# -----------------------------------------------------------------------------
+# 生产域：Operation
+# -----------------------------------------------------------------------------
+
+sc:op_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:string ;
+    rdfs:label "工序标识"@zh ; sc:sourceFieldPath "Operation.op_id" .
+
+sc:op_sequence a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:integer ;
+    rdfs:label "工序序号"@zh ;
+    rdfs:comment "源文档示例为10、20、30等步进序号。"@zh ;
+    sc:sourceFieldPath "Operation.op_sequence" .
+
+sc:op_description a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:string ;
+    rdfs:label "工序描述"@zh ; sc:sourceFieldPath "Operation.op_description" .
+
+sc:operation_wo_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range sc:ProductionOrder ;
+    rdfs:label "所属生产工单"@zh ;
+    rdfs:comment "源文档字段名wo_ref。"@zh ;
+    sc:sourceFieldPath "Operation.wo_ref" .
+
+sc:operation_wc_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range sc:WorkCenter ;
+    rdfs:label "执行工作中心"@zh ;
+    owl:equivalentProperty sc:executed_at ;
+    rdfs:comment "该属性与executed_at均为Operation→WorkCenter同向关系；等价属性而非反向属性。"@zh ;
+    sc:sourceFieldPath "Operation.wc_ref" .
+
+sc:time_model a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range sc:TimeModel ;
+    rdfs:label "工序时间模型"@zh ; sc:sourceFieldPath "Operation.time_model" .
+
+sc:operation_actual_start a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:dateTime ;
+    rdfs:label "工序实际开工时间"@zh ;
+    rdfs:comment "源文档第十章MES字段映射明确出现Operation.actual_start，但第三章初始属性树未列出；本次作为来源映射中出现的候选B1属性保留，需确认是否正式纳入。"@zh ;
+    sc:sourceFieldPath "Operation.actual_start（第十章数据源映射；初始属性树未列出）" ;
+    sc:modelingStatus "SOURCE_MAPPING_ONLY_OPEN" .
+
+sc:actual_setup_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:decimal ;
+    rdfs:label "实际准备时间"@zh ; sc:sourceFieldPath "Operation.actual_setup_time" .
+
+sc:actual_processing_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:decimal ;
+    rdfs:label "实际加工时间"@zh ; sc:sourceFieldPath "Operation.actual_processing_time" .
+
+sc:predecessor_ops a owl:ObjectProperty ;
+    rdfs:domain sc:Operation ; rdfs:range sc:Operation ;
+    rdfs:label "前置工序"@zh ;
+    owl:inverseOf sc:precedes ;
+    rdfs:comment "允许多前置；可表达线性、并行以及跨工序依赖。DAG/关键路径计算方法归B2.2/B3.2。"@zh ;
+    sc:sourceFieldPath "Operation.predecessor_ops" .
+
+sc:parallel_flag a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:boolean ;
+    rdfs:label "是否可与前序工序并行"@zh ; sc:sourceFieldPath "Operation.parallel_flag" .
+
+sc:operation_status a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:string ;
+    rdfs:label "工序状态"@zh ;
+    rdfs:comment "源文档枚举：Planned / InProgress / Completed / Skipped。"@zh ;
+    sc:sourceFieldPath "Operation.status" .
+
+sc:completion_percentage a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:decimal ;
+    rdfs:label "完成百分比"@zh ;
+    rdfs:comment "源文档给定范围0-100。"@zh ;
+    sc:sourceFieldPath "Operation.completion_percentage" .
+
+sc:quality_hold_flag a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Operation ; rdfs:range xsd:boolean ;
+    rdfs:label "是否因质量问题暂停"@zh ; sc:sourceFieldPath "Operation.quality_hold_flag" .
+
+# 多条前序工序可以对应同一后续工序，其重叠比例可能不同；故必须归属于依赖记录，而非Operation。
+# sc:precedes仍用于Operation→Operation的二元业务关系；其实际边及辅助记录可由同一依赖来源分别构造。
+sc:dependency_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:OperationDependency ; rdfs:range xsd:string ;
+    rdfs:label "工序依赖记录标识"@zh ;
+    sc:sourceNote "Demo SQL：operation_dependencies.id；原业务文档无单独依赖记录ID定义。"@zh ;
+    sc:modelingStatus "SQL_ONLY_PROPOSED_OPEN" .
+
+sc:dependency_predecessor a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:OperationDependency ; rdfs:range sc:Operation ;
+    rdfs:label "依赖记录的前序工序"@zh ;
+    sc:sourceNote "与源文档precedes前序工序语义一致；Demo SQL：operation_dependencies.predecessor_op_id。"@zh ;
+    sc:modelingStatus "MODELING_REFINEMENT" .
+
+sc:dependency_successor a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:OperationDependency ; rdfs:range sc:Operation ;
+    rdfs:label "依赖记录的后续工序"@zh ;
+    sc:sourceNote "与源文档precedes后续工序语义一致；Demo SQL：operation_dependencies.op_id。"@zh ;
+    sc:modelingStatus "MODELING_REFINEMENT" .
+
+sc:overlap_percentage a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:OperationDependency ; rdfs:range xsd:decimal ;
+    rdfs:label "依赖关系的部分完工触发比例"@zh ;
+    sc:sourceFieldPath "Operation.overlap_percentage（源文档precedes部分完工结构中的增补建议）" ;
+    sc:sourceNote "Demo SQL：operation_dependencies.overlap_percentage；数值1代表1%、100%还是比例1.0尚未确认，故本体不强制百分数范围。"@zh ;
+    sc:modelingStatus "PROPOSED_OPEN_REMODELED_AS_DEPENDENCY_PROPERTY" ;
+    rdfs:comment "描述某条具体工序依赖中，前序工序完成到何种比例后允许后续工序启动。它不是Operation的单值属性；具体触发判定属于B2运营规则，不在B1定义。"@zh .
+
+# TimeModel 的属性；这里只声明字段，不表达时间计算公式或负荷调整规则。
+sc:setup_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:TimeModel ; rdfs:range xsd:decimal ;
+    rdfs:label "准备时间"@zh ; sc:sourceFieldPath "Operation.time_model.setup_time" .
+
+sc:processing_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:TimeModel ; rdfs:range xsd:decimal ;
+    rdfs:label "单位加工时间"@zh ; sc:sourceFieldPath "Operation.time_model.processing_time" .
+
+sc:queue_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:TimeModel ; rdfs:range xsd:decimal ;
+    rdfs:label "标准等待时间"@zh ; sc:sourceFieldPath "Operation.time_model.queue_time" .
+
+sc:move_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:TimeModel ; rdfs:range xsd:decimal ;
+    rdfs:label "工序间转移时间"@zh ; sc:sourceFieldPath "Operation.time_model.move_time" .
+
+sc:total_lead_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:TimeModel ; rdfs:range xsd:decimal ;
+    rdfs:label "总提前期"@zh ;
+    rdfs:comment "源文档将其列为时间模型属性；其计算组成/公式归B2.2，不在TTL中表达。"@zh ;
+    sc:sourceFieldPath "Operation.time_model.total_lead_time" .
+
+# -----------------------------------------------------------------------------
+# 供应域：Inventory 及其值对象
+# -----------------------------------------------------------------------------
+
+sc:inventory_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range xsd:string ;
+    rdfs:label "库存记录标识"@zh ; sc:sourceFieldPath "Inventory.inventory_id" .
+
+sc:inventory_item_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range owl:Thing ;
+    rdfs:label "库存对应物料"@zh ;
+    rdfs:comment "源文档允许引用FinishedItem或ComponentItem；ComponentItem不在本次11个核心实体清单中，因此范围暂用owl:Thing，不新增第12个核心实体。"@zh ;
+    sc:sourceFieldPath "Inventory.item_ref" ;
+    sc:modelingStatus "OPEN_EXTERNAL_ENTITY" .
+
+sc:inventory_plant_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range xsd:string ;
+    rdfs:label "库存所在工厂"@zh ; sc:sourceFieldPath "Inventory.plant_id" .
+
+sc:storage_location a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range xsd:string ;
+    rdfs:label "库位"@zh ; sc:sourceFieldPath "Inventory.storage_location" .
+
+sc:quantity_model a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range sc:QuantityModel ;
+    rdfs:label "四维库存数量模型"@zh ; sc:sourceFieldPath "Inventory.quantity_model" .
+
+sc:in_transit_details a owl:ObjectProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range sc:InTransitItem ;
+    rdfs:label "在途明细"@zh ;
+    rdfs:comment "多值属性；明细包括采购订单号、预计到货日期和数量。"@zh ;
+    sc:sourceFieldPath "Inventory.in_transit_details" .
+
+sc:reorder_point a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range xsd:decimal ;
+    rdfs:label "再订货点"@zh ; sc:sourceFieldPath "Inventory.reorder_point" .
+
+sc:last_updated a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range xsd:dateTime ;
+    rdfs:label "最后更新时间"@zh ; sc:sourceFieldPath "Inventory.last_updated" .
+
+sc:data_source a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ; rdfs:range xsd:string ;
+    rdfs:label "库存数据来源"@zh ;
+    rdfs:comment "源文档枚举：SAP_LIVE / SAP_SNAPSHOT / MES_ADJUSTED。"@zh ;
+    sc:sourceFieldPath "Inventory.data_source" .
+
+sc:on_hand_qty a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:QuantityModel ; rdfs:range xsd:decimal ;
+    rdfs:label "现货库存数量"@zh ; sc:sourceFieldPath "Inventory.quantity_model.on_hand_qty" .
+
+sc:in_transit_qty a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:QuantityModel ; rdfs:range xsd:decimal ;
+    rdfs:label "在途数量"@zh ; sc:sourceFieldPath "Inventory.quantity_model.in_transit_qty" .
+
+sc:reserved_qty a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:QuantityModel ; rdfs:range xsd:decimal ;
+    rdfs:label "已预留数量"@zh ; sc:sourceFieldPath "Inventory.quantity_model.reserved_qty" .
+
+sc:available_qty a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:QuantityModel ; rdfs:range xsd:decimal ;
+    rdfs:label "可用数量"@zh ;
+    rdfs:comment "源文档将其列为四维数量模型字段；available_qty的计算定义及ATP时点口径归B2.2/B2.3，本体只声明字段。"@zh ;
+    sc:sourceFieldPath "Inventory.quantity_model.available_qty" .
+
+sc:po_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:InTransitItem ; rdfs:range xsd:string ;
+    rdfs:label "采购订单号"@zh ; sc:sourceFieldPath "Inventory.in_transit_details.po_id" .
+
+sc:expected_arrival a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:InTransitItem ; rdfs:range xsd:date ;
+    rdfs:label "预计到货日"@zh ; sc:sourceFieldPath "Inventory.in_transit_details.expected_arrival" .
+
+sc:in_transit_detail_quantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:InTransitItem ; rdfs:range xsd:decimal ;
+    rdfs:label "在途明细数量"@zh ; sc:sourceFieldPath "Inventory.in_transit_details.quantity" .
+
+# -----------------------------------------------------------------------------
+# 供应域：BOMLevel 及替代料值对象
+# -----------------------------------------------------------------------------
+
+sc:bom_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:string ;
+    rdfs:label "BOM记录标识"@zh ; sc:sourceFieldPath "BOMLevel.bom_id" .
+
+sc:bom_version a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:string ;
+    rdfs:label "BOM版本号"@zh ; sc:sourceFieldPath "BOMLevel.bom_version" .
+
+sc:parent_item a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range owl:Thing ;
+    rdfs:label "父项物料"@zh ;
+    rdfs:comment "源文档类型为FinishedItem / ComponentItem；ComponentItem未列入11个核心实体，故不新增核心类。"@zh ;
+    sc:sourceFieldPath "BOMLevel.parent_item" ;
+    sc:modelingStatus "OPEN_EXTERNAL_ENTITY" .
+
+sc:child_item a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range owl:Thing ;
+    rdfs:label "子项物料"@zh ;
+    rdfs:comment "源文档类型为ComponentItem；该类型未列入11个核心实体清单。"@zh ;
+    sc:sourceFieldPath "BOMLevel.child_item" ;
+    sc:modelingStatus "OPEN_EXTERNAL_ENTITY" .
+
+sc:bom_level a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:integer ;
+    rdfs:label "BOM层级"@zh ;
+    rdfs:comment "源文档示例：0=成品，1=一级组件，2=原材料。"@zh ;
+    sc:sourceFieldPath "BOMLevel.level" .
+
+sc:quantity_per a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:decimal ;
+    rdfs:label "单位父项需用量"@zh ; sc:sourceFieldPath "BOMLevel.quantity_per" .
+
+sc:scrap_factor a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:decimal ;
+    rdfs:label "损耗系数"@zh ; sc:sourceFieldPath "BOMLevel.scrap_factor" .
+
+sc:effective_from a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:date ;
+    rdfs:label "生效日期"@zh ; sc:sourceFieldPath "BOMLevel.effective_from" .
+
+sc:effective_to a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:date ;
+    rdfs:label "失效日期"@zh ; sc:sourceFieldPath "BOMLevel.effective_to" .
+
+sc:alternative_items a owl:ObjectProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range sc:AlternativeItem ;
+    rdfs:label "替代料清单"@zh ;
+    rdfs:comment "多值结构化属性；替代料是否可用的判断条件归B2.3。"@zh ;
+    sc:sourceFieldPath "BOMLevel.alternative_items" .
+
+sc:phantom_flag a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:boolean ;
+    rdfs:label "是否虚拟件"@zh ;
+    rdfs:comment "源文档说明虚拟件展开时跳过且不产生工单；具体展开行为不在本体中表达。"@zh ;
+    sc:sourceFieldPath "BOMLevel.phantom_flag" .
+
+sc:purchase_or_make a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range xsd:string ;
+    rdfs:label "自制或外购方式"@zh ;
+    rdfs:comment "源文档枚举：Make / Buy / Either。"@zh ;
+    sc:sourceFieldPath "BOMLevel.purchase_or_make" .
+
+sc:alt_item_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:AlternativeItem ; rdfs:range owl:Thing ;
+    rdfs:label "替代物料引用"@zh ;
+    rdfs:comment "源文档目标类型为ComponentItem；该类型未列入11个核心实体。"@zh ;
+    sc:sourceFieldPath "BOMLevel.alternative_items.alt_item_ref" ;
+    sc:modelingStatus "OPEN_EXTERNAL_ENTITY" .
+
+sc:usage_priority a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:AlternativeItem ; rdfs:range xsd:integer ;
+    rdfs:label "替代使用优先级"@zh ; sc:sourceFieldPath "BOMLevel.alternative_items.usage_priority" .
+
+sc:substitution_ratio a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:AlternativeItem ; rdfs:range xsd:decimal ;
+    rdfs:label "替代比例"@zh ; sc:sourceFieldPath "BOMLevel.alternative_items.substitution_ratio" .
+
+sc:approval_status a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:AlternativeItem ; rdfs:range xsd:string ;
+    rdfs:label "替代料批准状态"@zh ;
+    rdfs:comment "源文档枚举：Approved / Conditional / Pending。"@zh ;
+    sc:sourceFieldPath "BOMLevel.alternative_items.approval_status" .
+
+# -----------------------------------------------------------------------------
+# 供应域：Supplier
+# -----------------------------------------------------------------------------
+
+sc:supplier_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range xsd:string ;
+    rdfs:label "供应商标识"@zh ; sc:sourceFieldPath "Supplier.supplier_id" .
+
+sc:supplier_name a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range xsd:string ;
+    rdfs:label "供应商名称"@zh ; sc:sourceFieldPath "Supplier.supplier_name" .
+
+sc:supplier_tier a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range xsd:string ;
+    rdfs:label "供应商层级"@zh ;
+    rdfs:comment "源文档枚举：Tier1 / Tier2 / Approved / Backup。"@zh ;
+    sc:sourceFieldPath "Supplier.supplier_tier" .
+
+sc:supply_lead_time a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range sc:LeadTimeDef ;
+    rdfs:label "供货提前期定义"@zh ; sc:sourceFieldPath "Supplier.supply_lead_time" .
+
+sc:moq a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range xsd:decimal ;
+    rdfs:label "供应商最小订购量"@zh ; sc:sourceFieldPath "Supplier.moq" .
+
+sc:capacity_limit a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range xsd:decimal ;
+    rdfs:label "供应商产能上限"@zh ;
+    rdfs:comment "源文档单位示例为件/月。"@zh ;
+    sc:sourceFieldPath "Supplier.capacity_limit" .
+
+sc:delivery_performance a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range sc:DeliveryKPI ;
+    rdfs:label "历史交货绩效"@zh ; sc:sourceFieldPath "Supplier.delivery_performance" .
+
+sc:geo_risk_level a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range xsd:string ;
+    rdfs:label "地缘风险等级"@zh ;
+    rdfs:comment "源文档枚举：Low / Medium / High。"@zh ;
+    sc:sourceFieldPath "Supplier.geo_risk_level" .
+
+sc:single_source_flag a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range xsd:boolean ;
+    rdfs:label "是否单一来源供应商"@zh ; sc:sourceFieldPath "Supplier.single_source_flag" .
+
+sc:active_pos a owl:ObjectProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range owl:Thing ;
+    rdfs:label "当前有效采购订单"@zh ;
+    rdfs:comment "源文档目标类型为PurchaseOrder；PurchaseOrder不在本次11个核心实体清单中，故保留外部对象引用，不新增核心类。"@zh ;
+    sc:sourceFieldPath "Supplier.active_pos" ;
+    sc:modelingStatus "OPEN_EXTERNAL_ENTITY" .
+
+sc:standard_lt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:LeadTimeDef ; rdfs:range xsd:integer ;
+    rdfs:label "标准供货提前期"@zh ; sc:sourceFieldPath "Supplier.supply_lead_time.standard_lt" .
+
+sc:rush_lt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:LeadTimeDef ; rdfs:range xsd:integer ;
+    rdfs:label "紧急供货提前期"@zh ; sc:sourceFieldPath "Supplier.supply_lead_time.rush_lt" .
+
+sc:lt_variability a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:LeadTimeDef ; rdfs:range xsd:decimal ;
+    rdfs:label "提前期变异系数"@zh ; sc:sourceFieldPath "Supplier.supply_lead_time.lt_variability" .
+
+sc:on_time_rate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:DeliveryKPI ; rdfs:range xsd:decimal ;
+    rdfs:label "准时交货率"@zh ;
+    rdfs:comment "源文档统计窗口为近12个月。"@zh ;
+    sc:sourceFieldPath "Supplier.delivery_performance.on_time_rate" .
+
+sc:quality_pass_rate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:DeliveryKPI ; rdfs:range xsd:decimal ;
+    rdfs:label "来料合格率"@zh ; sc:sourceFieldPath "Supplier.delivery_performance.quality_pass_rate" .
+
+sc:average_delay_days a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:DeliveryKPI ; rdfs:range xsd:decimal ;
+    rdfs:label "平均延误天数"@zh ; sc:sourceFieldPath "Supplier.delivery_performance.average_delay_days" .
+
+# -----------------------------------------------------------------------------
+# 计划域：Routing
+# -----------------------------------------------------------------------------
+
+sc:routing_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Routing ; rdfs:range xsd:string ;
+    rdfs:label "工艺路线标识"@zh ; sc:sourceFieldPath "Routing.routing_id" .
+
+sc:routing_version a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Routing ; rdfs:range xsd:string ;
+    rdfs:label "工艺路线版本"@zh ; sc:sourceFieldPath "Routing.routing_version" .
+
+sc:routing_item_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Routing ; rdfs:range sc:FinishedItem ;
+    rdfs:label "适用成品物料"@zh ;
+    owl:inverseOf sc:has_routing ;
+    sc:sourceFieldPath "Routing.item_ref" .
+
+sc:routing_type a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Routing ; rdfs:range xsd:string ;
+    rdfs:label "路线类型"@zh ;
+    rdfs:comment "源文档枚举：Standard / Alternative / Rework。"@zh ;
+    sc:sourceFieldPath "Routing.routing_type" .
+
+sc:routing_total_lead_time a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Routing ; rdfs:range xsd:decimal ;
+    rdfs:label "总理论提前期"@zh ;
+    rdfs:comment "源文档将其列为路线属性；具体计算逻辑归B2.2，不在本体中表达。"@zh ;
+    sc:sourceFieldPath "Routing.total_lead_time" .
+
+sc:critical_path_ops a owl:ObjectProperty ;
+    rdfs:domain sc:Routing ; rdfs:range sc:Operation ;
+    rdfs:label "关键路径工序"@zh ;
+    rdfs:comment "源文档明确标注目标类型Operation[]，故保持该语义范围；Demo SQL中的路线工序明细属于OperationTemplate，存在实例/模板层级差异，未经业务确认不擅自改成OperationTemplate。关键路径计算方法归B2.2/B3.2。"@zh ;
+    sc:modelingStatus "SOURCE_OPERATION_VS_SQL_TEMPLATE_OPEN" ;
+    sc:sourceFieldPath "Routing.critical_path_ops" .
+
+sc:bottleneck_wc a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Routing ; rdfs:range sc:WorkCenter ;
+    rdfs:label "当前识别的瓶颈工作中心"@zh ; sc:sourceFieldPath "Routing.bottleneck_wc" .
+
+sc:routing_operations a owl:ObjectProperty ;
+    rdfs:domain sc:Routing ; rdfs:range sc:OperationTemplate ;
+    rdfs:label "工艺路线工序模板"@zh ;
+    rdfs:comment "多值属性；源文档目标类型为OperationTemplate，不等同于ProductionOrder中的Operation实例。"@zh ;
+    sc:sourceFieldPath "Routing.operations" .
+
+sc:alternative_routings a owl:ObjectProperty ;
+    rdfs:domain sc:Routing ; rdfs:range sc:Routing ;
+    rdfs:label "替代工艺路线"@zh ;
+    rdfs:comment "多值属性；适用条件的判断与路线选择决策归B2/B3。"@zh ;
+    sc:sourceFieldPath "Routing.alternative_routings" .
+
+sc:min_batch_size a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Routing ; rdfs:range xsd:decimal ;
+    rdfs:label "最小批量"@zh ; sc:sourceFieldPath "Routing.min_batch_size" .
+
+sc:max_batch_size a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Routing ; rdfs:range xsd:decimal ;
+    rdfs:label "最大批量"@zh ; sc:sourceFieldPath "Routing.max_batch_size" .
+
+sc:template_wc_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:OperationTemplate ; rdfs:range sc:WorkCenter ;
+    rdfs:label "模板工序工作中心"@zh ; sc:sourceFieldPath "Routing.operations.wc_ref" .
+
+sc:template_standard_setup a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:OperationTemplate ; rdfs:range xsd:decimal ;
+    rdfs:label "标准准备时间"@zh ; sc:sourceFieldPath "Routing.operations.standard_setup" .
+
+sc:template_standard_process a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:OperationTemplate ; rdfs:range xsd:decimal ;
+    rdfs:label "标准单位加工时间"@zh ; sc:sourceFieldPath "Routing.operations.standard_process" .
+
+sc:template_op_sequence a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:OperationTemplate ; rdfs:range xsd:integer ;
+    rdfs:label "模板工序序号"@zh ; sc:sourceFieldPath "Routing.operations.op_sequence" .
+
+# -----------------------------------------------------------------------------
+# 计划域：ATPCommitment
+# -----------------------------------------------------------------------------
+
+sc:commitment_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:string ;
+    rdfs:label "承诺唯一标识"@zh ; sc:sourceFieldPath "ATPCommitment.commitment_id" .
+
+sc:atp_commitment_order_ref a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range sc:CustomerOrder ;
+    rdfs:label "关联客户订单"@zh ;
+    owl:inverseOf sc:generates ;
+    sc:sourceFieldPath "ATPCommitment.order_ref" .
+
+sc:commitment_version a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:integer ;
+    rdfs:label "承诺版本"@zh ; sc:sourceFieldPath "ATPCommitment.commitment_version" .
+
+sc:commitment_committed_date a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:date ;
+    rdfs:label "承诺交期"@zh ; sc:sourceFieldPath "ATPCommitment.committed_date" .
+
+sc:commitment_type a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:string ;
+    rdfs:label "承诺类型"@zh ;
+    rdfs:comment "源文档枚举：Standard / Overtime / PrioritySwap / PartialDelivery / AlternativeRouting。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.commitment_type" .
+
+sc:confidence_score a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:decimal ;
+    rdfs:label "承诺置信度"@zh ;
+    rdfs:comment "源文档给定范围0-100且标注为ML计算；算法不在本体中表达。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.confidence_score" .
+
+sc:risk_level a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:string ;
+    rdfs:label "风险等级"@zh ;
+    rdfs:comment "源文档属性枚举列出High / Medium / Low；T-03另出现Critical，枚举冲突待确认，运营风险分级归B2.3。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.risk_level" .
+
+sc:reason_chain a owl:DatatypeProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:string ;
+    rdfs:label "推理原因链"@zh ;
+    rdfs:comment "多值属性；源文档说明由AI生成。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.reason_chain" .
+
+sc:cost_impact a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:decimal ;
+    rdfs:label "额外成本影响"@zh ; sc:sourceFieldPath "ATPCommitment.cost_impact" .
+
+sc:data_snapshot a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range sc:DataSnapshot ;
+    rdfs:label "承诺时数据快照"@zh ; sc:sourceFieldPath "ATPCommitment.data_snapshot" .
+
+sc:created_by a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:string ;
+    rdfs:label "承诺创建来源"@zh ;
+    rdfs:comment "源文档枚举：AI_AUTO / HUMAN_CONFIRMED / HUMAN_OVERRIDE。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.created_by" .
+
+sc:commitment_created_at a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:dateTime ;
+    rdfs:label "承诺创建时间"@zh ; sc:sourceFieldPath "ATPCommitment.created_at" .
+
+sc:actual_delivery_date a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:date ;
+    rdfs:label "实际交货日期"@zh ; sc:sourceFieldPath "ATPCommitment.actual_delivery_date" .
+
+sc:deviation_days a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:ATPCommitment ; rdfs:range xsd:integer ;
+    rdfs:label "实际交付偏差天数"@zh ;
+    rdfs:comment "源文档定义为actual_delivery_date - committed_date；负值代表提前，正值代表延误。计算/统计口径归B2.2。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.deviation_days" .
+
+sc:capacity_snapshot a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:DataSnapshot ; rdfs:range owl:Thing ;
+    rdfs:label "产能状态快照"@zh ;
+    rdfs:comment "源文档以省略号表示内部结构，故只保留快照槽位；具体结构OPEN。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.data_snapshot.capacity_snapshot" ;
+    sc:modelingStatus "OPEN_STRUCTURE" .
+
+sc:inventory_snapshot a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:DataSnapshot ; rdfs:range owl:Thing ;
+    rdfs:label "库存状态快照"@zh ;
+    rdfs:comment "源文档以省略号表示内部结构，故只保留快照槽位；具体结构OPEN。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.data_snapshot.inventory_snapshot" ;
+    sc:modelingStatus "OPEN_STRUCTURE" .
+
+sc:competing_orders a owl:DatatypeProperty ;
+    rdfs:domain sc:DataSnapshot ; rdfs:range xsd:string ;
+    rdfs:label "竞争资源订单列表"@zh ;
+    rdfs:comment "多值属性；源文档类型为String[]。"@zh ;
+    sc:sourceFieldPath "ATPCommitment.data_snapshot.competing_orders" .
+
+# -----------------------------------------------------------------------------
+# 12种核心关系（完整保留源文档的关系标识、方向、语义和基数）
+# -----------------------------------------------------------------------------
+
+sc:triggers a owl:ObjectProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range sc:ProductionOrder ;
+    rdfs:label "订单触发工单"@zh ;
+    rdfs:comment "MTO场景下客户订单触发生产工单；源文档基数：1:N。"@zh .
+
+sc:governed_by a owl:ObjectProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range sc:Routing ;
+    rdfs:label "订单遵循工艺路线"@zh ;
+    rdfs:comment "客户订单遵循工艺路线；源文档基数：N:1。需要已确认的实际选用路线事实，不能把同一物料的所有备选工艺路线均断言为订单实际遵循的路线。"@zh .
+
+sc:contains a owl:ObjectProperty ;
+    rdfs:domain sc:ProductionOrder ; rdfs:range sc:Operation ;
+    rdfs:label "工单包含工序"@zh ;
+    rdfs:comment "生产工单包含工序；源文档基数：1:N。"@zh .
+
+sc:executed_at a owl:ObjectProperty ;
+    rdfs:domain sc:Operation ; rdfs:range sc:WorkCenter ;
+    rdfs:label "工序在工作中心执行"@zh ;
+    rdfs:comment "工序由工作中心执行；源文档基数：N:1。"@zh .
+
+sc:precedes a owl:ObjectProperty ;
+    rdfs:domain sc:Operation ; rdfs:range sc:Operation ;
+    rdfs:label "工序先后依赖"@zh ;
+    rdfs:comment "表达工序间先后依赖；源文档基数：N:N。该关系不声明为传递属性，亦不在本体中强制DAG校验。"@zh .
+
+sc:defined_by a owl:ObjectProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range sc:BOMLevel ;
+    rdfs:label "成品由BOM层级定义"@zh ;
+    rdfs:comment "成品物料关联其BOM层级；源文档基数：1:N。"@zh .
+
+sc:sourced_from a owl:ObjectProperty ;
+    rdfs:domain sc:BOMLevel ; rdfs:range sc:Supplier ;
+    rdfs:label "物料来源于供应商"@zh ;
+    rdfs:comment "BOM层级所需物料可从供应商采购；源文档基数：N:N。该关系表示供应来源/供货能力，不自动证明某次实际采购由该供应商交付。"@zh .
+
+sc:replenishes a owl:ObjectProperty ;
+    rdfs:domain sc:Supplier ; rdfs:range sc:Inventory ;
+    rdfs:label "供应商补充库存"@zh ;
+    rdfs:comment "供应商补充库存；源文档基数：N:N。需要采购/入库等可识别实际补库来源的业务事实；供应商被配置为可供货者不足以断言该关系。"@zh .
+
+sc:generates a owl:ObjectProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range sc:ATPCommitment ;
+    rdfs:label "订单生成交期承诺"@zh ;
+    rdfs:comment "客户订单生成交期承诺记录；源文档基数：1:N。"@zh .
+
+# 上述关系表未列出但实体属性树明确给出的引用关系。
+sc:has_routing a owl:ObjectProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range sc:Routing ;
+    rdfs:label "成品适用工艺路线"@zh ;
+    rdfs:comment "源文档FinishedItem.routing_ref / Routing.item_ref明确给出；不计入关系表列出的12种核心关系。"@zh .
+
+# -----------------------------------------------------------------------------
+# 本体建模边界与未决项
+# -----------------------------------------------------------------------------
+
+# 源文档第九章提出SupplyChainEvent及DemandChange等事件，但它们不在本次11个核心实体清单中；
+# 本TTL不声明事件类。是否作为B1扩展对象纳入后续版本，需另行确认。
+
+# 以下字段在运营规则中被引用，但未出现在11个核心实体的正式属性树中；不擅自新增到B1：
+# Operation.skip_allowed
+# WorkCenter.current_load
+# Customer.priority_level_weight
+# HC-02中的production_date、delivery_transit_days
+# C-01的daily_available_capacity、C-02的actual_duration、C-03的earliest_completion
+# 这些字段/派生量在B2/B3文件中记录为OPEN或计算资产，不在本体中伪造属性。
+
+# Ontop数据映射与SQL Demo值清洗不属于本TTL交付内容；尤其依赖记录的百分比数值口径仍需数据侧确认。
+# 供应链核心对象仍为11类；辅助OperationDependency不作为新增核心实体。
+
+# 本体只声明语义结构；不在此处表达C-01/C-02/C-03、T-01/T-02/T-03、
+# CR-01/CR-02/CR-03、HC-01/HC-02/HC-03、SC-01/SC-02及其他运营/推理规则。

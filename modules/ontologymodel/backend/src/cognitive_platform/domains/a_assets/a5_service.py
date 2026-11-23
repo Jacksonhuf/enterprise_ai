@@ -1,0 +1,225 @@
+"""A5 application boundary over public B1, C1 and G1 services."""
+
+from datetime import UTC, datetime
+from hashlib import sha256
+from typing import Protocol
+
+from pydantic import TypeAdapter, ValidationError
+
+from cognitive_platform.domains.b_cognition.b1_model import B1Error, Model, Version
+from cognitive_platform.domains.c_resources.c1_model import C1Error
+from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
+from cognitive_platform.shared.errors import AuthorizationDenied
+
+from .a5_model import A5Error, Candidate, DerivationInput, RelationStructure, Resource, Snapshot, Token
+from .a5_validation import inspect, structure_digest, structure_matches
+
+
+class StructureReader(Protocol):
+    def read(self, evidence: object, ref: Resource) -> RelationStructure | None: ...
+
+
+class _Authenticated:
+    def __init__(self, provider, evidence):
+        self.context = provider.authenticate(evidence) if provider is not None else None
+
+    def authenticate(self, evidence):
+        return self.context
+
+
+_TOKEN = TypeAdapter(Token)
+
+
+def _token(value):
+    try:
+        return _TOKEN.validate_python(value, strict=True)
+    except ValidationError:
+        raise A5Error("INVALID_INPUT") from None
+
+
+def _revision(value):
+    if type(value) is not int or not 1 <= value < 2**64 - 1:
+        raise A5Error("INVALID_REVISION")
+
+
+def _candidate(value):
+    if type(value) is not Candidate:
+        raise A5Error("INVALID_INPUT")
+    try:
+        return Candidate.model_validate(value)
+    except ValidationError:
+        raise A5Error("INVALID_INPUT") from None
+
+
+class A5Service:
+    def __init__(self, repository, *, b1, c1, structure=None, identity_provider=None, policy_provider=None):
+        self._repository = repository
+        self._b1, self._c1, self._structure = b1, c1, structure
+        self._identity, self._policy = identity_provider, policy_provider
+
+    def _access(self, evidence):
+        try:
+            identity = _Authenticated(self._identity, evidence)
+        except Exception:
+            raise AuthorizationDenied() from None
+        return AccessControl(identity, self._policy), identity
+
+    @staticmethod
+    def _authorize(access, evidence, action, mapping_id, candidate=None):
+        scope = {f"a5/mapping/{mapping_id}"}
+        if candidate is not None:
+            scope.update(f"c1/resource/{ref.resource_id}" for ref in candidate.resources)
+        access.authorize(evidence, AccessRequest(f"a5.{action}", "a5.mapping", frozenset(scope)))
+
+    def _dependencies(self, evidence, candidate, *, exact):
+        anchor = candidate.b1
+        key = Version(Model(anchor.domain, anchor.model), anchor.version)
+        if not key.valid():
+            raise A5Error("INVALID_B1_VERSION")
+        try:
+            package = self._b1.read_package(evidence, key)
+        except B1Error as failure:
+            if failure.code == "NOT_FOUND":
+                raise A5Error("INVALID_B1_VERSION") from None
+            raise
+        if package["key"] != key or package["digest"] != anchor.digest:
+            raise A5Error("B1_VERSION_MISMATCH")
+        expected_kind = "RELATIONAL" if candidate.kind == "RELATIONAL" else "GRAPH"
+        expected_source = "MYSQL" if expected_kind == "RELATIONAL" else "NEO4J"
+        relations = {}
+        for ref in candidate.resources:
+            try:
+                source = self._c1.get_source(evidence, ref.source_id)
+                resource = self._c1.get_resource(evidence, ref.resource_id, source_ids=(ref.source_id,))
+            except C1Error as failure:
+                if failure.code == "NOT_FOUND":
+                    raise A5Error("INVALID_C1_RESOURCE") from None
+                raise
+            if (source["source_id"], resource["resource_id"], resource["source_id"]) != (
+                    ref.source_id, ref.resource_id, ref.source_id):
+                raise A5Error("INVALID_C1_RESOURCE")
+            if source["kind"] != expected_source or resource["kind"] != expected_kind:
+                raise A5Error("C1_KIND_MISMATCH")
+            if exact and (resource["revision"], source["revision"]) != (ref.revision, ref.source_revision):
+                raise A5Error("C1_VERSION_MISMATCH")
+            if exact and expected_kind == "RELATIONAL":
+                structure = self._structure.read(evidence, ref) if self._structure is not None else None
+                if not structure_matches(structure, ref, resource["location"]):
+                    raise A5Error("STRUCTURE_UNAVAILABLE")
+                relations[ref.resource_id] = structure
+        if len({(value.source_id, value.database, value.table) for value in relations.values()}) != len(relations):
+            raise A5Error("DUPLICATE_RELATION_LOCATION")
+        return key, package, relations
+
+    def _inspect(self, evidence, candidate):
+        key, package, relations = self._dependencies(evidence, candidate, exact=True)
+        entities = self._b1.browse(evidence, key)["entities"] if candidate.kind == "RELATIONAL" else ()
+        return inspect(candidate, entities, relations), package, relations
+
+    def validate(self, evidence, mapping_id, candidate):
+        _token(mapping_id)
+        access, _ = self._access(evidence)
+        candidate = _candidate(candidate)
+        self._authorize(access, evidence, "validate", mapping_id, candidate)
+        return self._inspect(evidence, candidate)[0]
+
+    def create(self, evidence, mapping_id, candidate):
+        return self._write(evidence, mapping_id, candidate, None)
+
+    def revise(self, evidence, mapping_id, candidate, *, expected_revision):
+        _revision(expected_revision)
+        return self._write(evidence, mapping_id, candidate, expected_revision)
+
+    def _write(self, evidence, mapping_id, candidate, expected):
+        _token(mapping_id)
+        access, identity = self._access(evidence)
+        action = "create" if expected is None else "revise"
+        candidate = _candidate(candidate)
+        self._authorize(access, evidence, action, mapping_id, candidate)
+        if expected is not None:
+            with self._repository.transaction(readonly=True) as store:
+                previous = store.get(mapping_id)
+            self._readable(access, evidence, mapping_id, previous, action)
+            if previous.revision != expected:
+                raise A5Error("WRITE_CONFLICT")
+            if previous.candidate.kind != candidate.kind:
+                raise A5Error("IMMUTABLE_KIND")
+        diagnostics, package, relations = self._inspect(evidence, candidate)
+        if diagnostics:
+            raise A5Error("STATIC_INVALID", diagnostics)
+        context = identity.context
+        snapshot = Snapshot(mapping_id=mapping_id, revision=(expected or 0) + 1, candidate=candidate,
+                            members=tuple((name, digest) for name, _, digest in package["members"]),
+                            user=context.user.subject, client=context.client.subject if context.client else None,
+                            recorded_at=datetime.now(UTC).isoformat(), structure_digest=structure_digest(relations),
+                            diagnostics=diagnostics)
+        with self._repository.transaction() as store:
+            store.append(snapshot, expected)
+        return snapshot
+
+    def _readable(self, access, evidence, mapping_id, snapshot, action):
+        if snapshot is None:
+            raise A5Error("NOT_FOUND")
+        self._authorize(access, evidence, action, mapping_id, snapshot.candidate)
+        self._dependencies(evidence, snapshot.candidate, exact=False)
+        return snapshot
+
+    def get(self, evidence, mapping_id, *, revision=None):
+        _token(mapping_id)
+        if revision is not None:
+            _revision(revision)
+        access, _ = self._access(evidence)
+        self._authorize(access, evidence, "read", mapping_id)
+        with self._repository.transaction(readonly=True) as store:
+            snapshot = store.get(mapping_id, revision)
+        return self._readable(access, evidence, mapping_id, snapshot, "read")
+
+    def list(self, evidence, mapping_ids, *, b1=None, resource_id=None, kind=None):
+        if type(mapping_ids) not in (tuple, list) or not 1 <= len(mapping_ids) <= 32:
+            raise AuthorizationDenied()
+        access, _ = self._access(evidence)
+        ids = tuple(dict.fromkeys(_token(mapping_id) for mapping_id in mapping_ids))
+        visible = []
+        for mapping_id in ids:
+            try:
+                self._authorize(access, evidence, "read", mapping_id)
+            except AuthorizationDenied:
+                continue
+            visible.append(mapping_id)
+        if not visible:
+            raise AuthorizationDenied()
+        with self._repository.transaction(readonly=True) as store:
+            rows = [(mapping_id, store.get(mapping_id)) for mapping_id in visible]
+        results = []
+        for mapping_id, snapshot in rows:
+            try:
+                item = self._readable(access, evidence, mapping_id, snapshot, "read")
+            except AuthorizationDenied:
+                continue
+            except A5Error as failure:
+                if failure.code in ("NOT_FOUND", "INVALID_C1_RESOURCE", "INVALID_B1_VERSION", "B1_VERSION_MISMATCH"):
+                    continue
+                raise
+            candidate = item.candidate
+            if ((b1 is None or candidate.b1 == b1) and (kind is None or candidate.kind == kind)
+                    and (resource_id is None or any(ref.resource_id == resource_id for ref in candidate.resources))):
+                results.append(item)
+        return tuple(results)
+
+    def derivation_input(self, evidence, mapping_id, *, revision):
+        _revision(revision)
+        snapshot = self.get(evidence, mapping_id, revision=revision)
+        access, _ = self._access(evidence)
+        self._authorize(access, evidence, "derive", mapping_id, snapshot.candidate)
+        if snapshot.candidate.kind != "RELATIONAL":
+            raise A5Error("NOT_RELATIONAL")
+        diagnostics, package, relations = self._inspect(evidence, snapshot.candidate)
+        if diagnostics:
+            raise A5Error("STATIC_INVALID", diagnostics)
+        if structure_digest(relations) != snapshot.structure_digest:
+            raise A5Error("C1_STRUCTURE_MISMATCH")
+        members = tuple(package["members"])
+        if (not members or tuple((name, digest) for name, _, digest in members) != snapshot.members
+                or any(sha256(content).hexdigest() != digest for _, content, digest in members)):
+            raise A5Error("B1_SOURCE_INTEGRITY_ERROR")
+        return DerivationInput(snapshot, tuple(relations.values()), members)

@@ -1,0 +1,140 @@
+"""Observe exact public A5, B1, C1 and A6 dependencies for C2."""
+
+from dataclasses import dataclass, field
+from hashlib import sha256
+from typing import Protocol
+
+from pydantic import TypeAdapter
+
+from cognitive_platform.domains.a_assets.a123_model import AssetError, AssetKind
+from cognitive_platform.domains.a_assets.a5_model import A5Error, DerivationInput, Resource
+from cognitive_platform.domains.a_assets.a6_model import LifecycleStatus
+from cognitive_platform.domains.b_cognition.b1_model import B1Error, Model, Version
+from cognitive_platform.shared.errors import AuthorizationDenied
+
+from .c1_model import C1Error
+from .c2_model import C2Error, Dependencies, Ref, ResourceRef, RuntimeKey, digest
+
+
+class UpstreamReadiness(Protocol):
+    """C2 expects these decisions from the A5 and C1 owners."""
+
+    def mapping(self, evidence: object, mapping_id: str, revision: int) -> str | None: ...
+
+    def resource(self, evidence: object, resource: Resource) -> str | None: ...
+
+
+@dataclass(frozen=True)
+class ConnectionRef:
+    source_id: str
+    revision: int
+    host: str = field(repr=False)
+    port: int
+    credential_ref: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Observation:
+    dependencies: Dependencies
+    derivation: DerivationInput = field(repr=False)
+    connection: ConnectionRef = field(repr=False)
+
+
+class DependencyReader(Protocol):
+    def observe(self, evidence: object, key: RuntimeKey) -> Observation: ...
+
+
+class PublicDependencies:
+    def __init__(self, *, a5, b1, c1, a6, approvals, readiness: UpstreamReadiness):
+        self._a5 = a5
+        self._b1 = b1
+        self._c1 = c1
+        self._a6 = a6
+        self._approvals = approvals
+        self._readiness = readiness
+
+    def observe(self, evidence, key):
+        try:
+            return self._observe(evidence, key)
+        except AuthorizationDenied:
+            raise
+        except (A5Error, AssetError, B1Error, C1Error) as exc:
+            if exc.code in {"C1_VERSION_MISMATCH", "C1_STRUCTURE_MISMATCH", "B1_VERSION_MISMATCH",
+                            "PROFESSIONAL_EVIDENCE_CHANGED"}:
+                raise C2Error("DEPENDENCY_CHANGED") from None
+            if exc.code == "B1_APPROVAL_REQUIRED":
+                raise C2Error("ASSET_INACTIVE") from None
+            # Upstream NOT_FOUND may be a visibility decision. Only authoritative
+            # lifecycle/readiness results can persist a shared revocation.
+            raise C2Error("DEPENDENCY_UNAVAILABLE") from None
+
+    def _observe(self, evidence, key):
+        current = self._a6.get_lifecycle(evidence, key.asset_id)
+        if current is None or current.status != LifecycleStatus.EFFECTIVE:
+            raise C2Error("ASSET_INACTIVE")
+        version = current.version
+        ref = version.key.ref
+        if (version.asset_id != key.asset_id or version.lifecycle_revision != current.revision
+                or ref.kind is not AssetKind.B1_MODEL):
+            raise C2Error("DEPENDENCY_MISMATCH")
+        latest = self._a5.get(evidence, key.mapping_id)
+        if latest.mapping_id != key.mapping_id or latest.candidate.kind != "RELATIONAL":
+            raise C2Error("DEPENDENCY_MISMATCH")
+        mapping_approval = self._readiness.mapping(evidence, key.mapping_id, latest.revision)
+        if mapping_approval is None:
+            raise C2Error("MAPPING_UNAVAILABLE")
+        anchor = latest.candidate.b1
+        if (ref.domain, ref.object_id, version.key.version, version.digest) != (
+                anchor.domain, anchor.model, anchor.version, anchor.digest):
+            raise C2Error("DEPENDENCY_CHANGED")
+        derivation = self._a5.derivation_input(evidence, key.mapping_id, revision=latest.revision)
+        if derivation.snapshot != latest:
+            raise C2Error("DEPENDENCY_CHANGED")
+        b1_key = Version(Model(anchor.domain, anchor.model), anchor.version)
+        package = self._b1.read_package(evidence, b1_key)
+        if (package["key"] != b1_key or package["digest"] != anchor.digest
+                or tuple(package["members"]) != derivation.members
+                or tuple((name, checksum) for name, _, checksum in derivation.members) != latest.members
+                or not derivation.members
+                or any(sha256(content).hexdigest() != checksum for _, content, checksum in derivation.members)):
+            raise C2Error("DEPENDENCY_CHANGED")
+        approval = self._approvals.read_approval(evidence, version.key)
+        if approval != (version.digest, version.review_revision, version.review_ref):
+            raise C2Error("DEPENDENCY_CHANGED")
+
+        refs = sorted(latest.candidate.resources, key=lambda resource: resource.resource_id)
+        if len({(item.source_id, item.source_revision) for item in refs}) != 1:
+            raise C2Error("UNSUPPORTED_MAPPING")
+        if len({row.database for row in derivation.relations}) != 1:
+            raise C2Error("UNSUPPORTED_MAPPING")
+        source_id, source_revision = refs[0].source_id, refs[0].source_revision
+        source = self._c1.get_source(evidence, source_id)
+        if (source["source_id"], source["revision"], source["kind"]) != (source_id, source_revision, "MYSQL"):
+            raise C2Error("DEPENDENCY_CHANGED")
+        resources = []
+        for ref in refs:
+            row = self._c1.get_resource(evidence, ref.resource_id, source_ids=(source_id,))
+            if (row["resource_id"], row["source_id"], row["revision"], row["kind"]) != (
+                    ref.resource_id, source_id, ref.revision, "RELATIONAL"):
+                raise C2Error("DEPENDENCY_CHANGED")
+            available = self._readiness.resource(evidence, ref)
+            if available is None:
+                raise C2Error("RESOURCE_INACTIVE")
+            resources.append(ResourceRef(resource_id=ref.resource_id, revision=ref.revision,
+                                         availability_ref=available))
+        credential_ref = source.get("credential_ref")
+        if not credential_ref:
+            raise C2Error("CREDENTIAL_UNAVAILABLE")
+        connection = ConnectionRef(source_id, source_revision, source["host"], source["port"],
+                                   TypeAdapter(Ref).validate_python(credential_ref, strict=True))
+        if self._a5.get(evidence, key.mapping_id) != latest or self._a6.get_lifecycle(evidence, key.asset_id) != current:
+            raise C2Error("DEPENDENCY_CHANGED")
+        dependencies = Dependencies(
+            key=key, lifecycle_revision=current.revision, review_revision=version.review_revision,
+            review_ref=version.review_ref, model_domain=anchor.domain, model_id=anchor.model,
+            model_version=anchor.version, model_digest=anchor.digest, mapping_revision=latest.revision,
+            mapping_digest=digest(latest.candidate.model_dump(mode="json")), mapping_approval_ref=mapping_approval,
+            structure_digest=latest.structure_digest, source_id=source_id, source_revision=source_revision,
+            resources=tuple(resources), connection_digest=digest((source["host"], source["port"], credential_ref)),
+        )
+        return Observation(dependencies, derivation, connection)
