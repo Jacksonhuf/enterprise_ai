@@ -41,7 +41,7 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R10 | P0 | 真实登录/用户/组/角色接入 | 使用共享身份源；过期/错aud/跨租户/撤销拒绝；组变化影响授权；UI不把演示固定列表当真实身份；退出清理 | R09，身份团队+F/G | 3–5 | 待外部联调；可先适配Mock |
 | R11 | P0 | A–E契约与输出Schema冻结 | 逐操作核对当前契约、错误码、分页、版本、幂等、超时与输出字段；拒绝未知能力；变更需版本化；维护HTTP捕获验证 | F/G+D/E；以 fg_api 为联调基线 | 2–3 | **开发中**：主路径已由 D/E 实现；capture 扩展与 FGX 差异冻结见 roadmap R11-β |
 | R12 | P0 | 真实A–E调用与权限链验收 | 目录→配置引用→发布→会话→执行→证据追溯完整真实链；双身份和权限/范围；403/撤权/退役/超时/不可用；不用Mock替代真实通过 | demo 身份可启 R12-α；生产身份仍依赖 R09 | 3–5 | **开发中**：双进程烟测+CI；全链 HTTP 验收见 roadmap R12-β–δ |
-| R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：JSON+MySQL schema9 轮次 outbox 同事务；flush/治理可读；worker 与 D/E 回执仍待 |
+| R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：schema9 co-commit + worker 端到端专项（v1.124–125）；D/E 生产回执与运维 SLO 仍待 |
 | R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中**：`ActiveTurnID`、lookup/幂等、stop→cancel stub；真取消与续跑仍待 |
 | R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | 待开发 |
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调；协议测试已有 |
@@ -906,4 +906,16 @@ R14：async 成功后 **`execution-requests/lookup` 按 idempotency_key 返回 `
 
 R14：`async_task_id` hint 在任务 **FAILED** 时 lookup 返回 `FAILED` + `error`；`test_fg_async_task_lookup_failed.py`。
 
-**建议下一轮（v1.124+）**：MySQL outbox co-commit + worker 端到端验收脚本。
+### 第224轮增量（v1.124）
+
+R13：MySQL schema9 **HTTP 聊天轮次** → audit/outbox 同事务 → 后台 outbox worker → 独立 peer 镜像入库；`TestMySQLTurnCoCommitOutboxWorkerE2E`；`scripts/outbox-mysql-co-commit-worker-harness.sh`、`make check-mysql-outbox-e2e`。
+
+### 第225轮增量（v1.125）
+
+R13：同上链路后治理 **`outbox/reconcile`** 对 peer 回执 `matched>=1`、无 `missing`；`TestMySQLTurnCoCommitOutboxWorkerReconcileE2E`。运维手册补充 MySQL 验收命令。
+
+### 第226轮增量（v1.126）
+
+R13/R21：`cmd/cognara-prepare-schema9` + `scripts/outbox_mysql_dev_smoke.py`（双 cognara-dev：MySQL producer + JSON peer → chat → `/ready` `outbox_pending=0`）；`make outbox-mysql-dev-smoke`。
+
+**建议下一轮（v1.127+）**：`outbox_mysql_dev_smoke` 纳入 fg-validation（专用库或可重复 apply）；D/E integrated 烟测下 outbox usage 回调计数。

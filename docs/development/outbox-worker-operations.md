@@ -62,3 +62,15 @@ go run ./cmd/cognara-dev --demo --cognitive-url=http://127.0.0.1:8033
 Trigger a chat turn, then inspect governance outbox and `outbox-metrics`.
 
 Production leader patterns (Kubernetes / StatefulSet): see [outbox-worker-production-leader.md](outbox-worker-production-leader.md).
+
+## MySQL schema9 co-commit acceptance (v1.124+)
+
+With an isolated test DSN (`COGNARA_TEST_MYSQL_DSN`), run:
+
+```bash
+make check-mysql-outbox-e2e
+# or
+bash scripts/outbox-mysql-co-commit-worker-harness.sh
+```
+
+This gates `TestTurnPersistCreatesAuditOutboxMySQLSchema9`, `TestMySQLTurnCoCommitOutboxWorkerE2E`, and `TestMySQLTurnCoCommitOutboxWorkerReconcileE2E` (HTTP turn → co-commit → worker → peer mirror + reconcile).

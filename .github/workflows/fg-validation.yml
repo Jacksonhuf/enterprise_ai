@@ -84,6 +84,8 @@ jobs:
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-import ./cmd/cognara-state-import
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-dev ./cmd/cognara-dev
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-export ./cmd/cognara-state-export
+      - name: MySQL outbox co-commit worker harness
+        run: bash scripts/outbox-mysql-co-commit-worker-harness.sh
       - name: D/E fg_api unit tests and F/G smoke
         run: |
           python -m pip install -q -r ontoexec/requirements.txt httpx pytest

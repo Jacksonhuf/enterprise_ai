@@ -37,7 +37,15 @@ check: bootstrap check-de
 	cd backend/platform && GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications
 	cd frontend && npm run test:cognara && npx vue-tsc --noEmit -p tsconfig.cognara.json && npm run build
 
-.PHONY: check-postgres build-dev verify-runtime verify-postgres
+.PHONY: check-postgres check-mysql-outbox-e2e build-dev verify-runtime verify-postgres
+check-mysql-outbox-e2e: bootstrap
+	@test -n "$${COGNARA_TEST_MYSQL_DSN}" || (echo 'Set COGNARA_TEST_MYSQL_DSN for schema9 outbox worker e2e' >&2; exit 1)
+	bash scripts/outbox-mysql-co-commit-worker-harness.sh
+
+.PHONY: outbox-mysql-dev-smoke
+outbox-mysql-dev-smoke: bootstrap
+	@test -n "$${COGNARA_MYSQL_DSN}" || (echo 'Set COGNARA_MYSQL_DSN for cognara-dev mysql outbox smoke' >&2; exit 1)
+	python3 scripts/outbox_mysql_dev_smoke.py
 check-postgres: bootstrap
 	@test -n "$${COGNARA_TEST_POSTGRES_DSN}" || (echo 'Set a dedicated COGNARA_TEST_POSTGRES_DSN' >&2; exit 1)
 	cd backend/platform && COGNARA_REQUIRE_POSTGRES_TESTS=1 GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications

@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""v1.126: cognara-dev on MySQL schema9 — chat turn → outbox pending → worker → /ready pending=0.
+
+Requires:
+  COGNARA_MYSQL_DSN (upgraded via cognara-prepare-schema9 or CI migrations)
+  COGNARA_SERVICE_TOKEN (optional; generated if unset for mock cognitive)
+
+Usage (repo root):
+  python3 scripts/outbox_mysql_dev_smoke.py
+"""
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLATFORM = ROOT / "backend" / "platform"
+DEVDATA = PLATFORM / ".devdata"
+BINARY = DEVDATA / "cognara-dev"
+PREPARE = DEVDATA / "cognara-prepare-schema9"
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def http_json(base: str, path: str, body: dict | None = None, bearer: str = "demo-user") -> dict:
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(
+        base + path,
+        data=data,
+        method="POST" if body is not None else "GET",
+        headers={"Authorization": f"Bearer {bearer}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.loads(resp.read())
+
+
+def main() -> int:
+    if not os.environ.get("COGNARA_MYSQL_DSN"):
+        print("COGNARA_MYSQL_DSN required", file=sys.stderr)
+        return 2
+    DEVDATA.mkdir(parents=True, exist_ok=True)
+    if not BINARY.exists():
+        subprocess.run(
+            ["go", "build", "-tags=nomsgpack", "-o", str(BINARY), "./cmd/cognara-dev"],
+            cwd=PLATFORM,
+            check=True,
+        )
+    if not PREPARE.exists():
+        subprocess.run(
+            ["go", "build", "-tags=nomsgpack", "-o", str(PREPARE), "./cmd/cognara-prepare-schema9"],
+            cwd=PLATFORM,
+            check=True,
+        )
+    subprocess.run([str(PREPARE), "--demo"], check=True, env=os.environ)
+
+    token = os.environ.get("COGNARA_SERVICE_TOKEN") or secrets.token_hex(16)
+    peer_port = free_port()
+    fg_port = free_port()
+    peer_env = os.environ.copy()
+    peer_env["COGNARA_SERVICE_TOKEN"] = token
+    peer = subprocess.Popen(
+        [str(BINARY), "--demo", f"--port={peer_port}", "--data", str(DEVDATA / "outbox-smoke-peer.json")],
+        cwd=PLATFORM,
+        env=peer_env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    fg_env = peer_env.copy()
+    fg_env.update(
+        {
+            "COGNARA_PLATFORM_URL": f"http://127.0.0.1:{peer_port}",
+            "COGNARA_PEER_DELIVERY_URL": f"http://127.0.0.1:{peer_port}",
+            "COGNARA_OUTBOX_FLUSH_INTERVAL_SEC": "1",
+        }
+    )
+    fg = subprocess.Popen(
+        [
+            str(BINARY),
+            "--demo",
+            "--storage",
+            "mysql",
+            f"--port={fg_port}",
+        ],
+        cwd=PLATFORM,
+        env=fg_env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    procs = [peer, fg]
+    base = f"http://127.0.0.1:{fg_port}"
+
+    def stop(*_):
+        for p in procs:
+            p.send_signal(signal.SIGTERM)
+        for p in procs:
+            try:
+                p.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+
+    try:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if fg.poll() is not None or peer.poll() is not None:
+                raise RuntimeError("cognara-dev exited early")
+            try:
+                if http_json(base, "/ready").get("status") == "UP":
+                    break
+            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+                pass
+            time.sleep(0.15)
+        else:
+            raise RuntimeError("FG not ready")
+
+        sid = http_json(
+            base,
+            "/api/v1/cognitive/apps/channel-replenishment/sessions",
+            {},
+        )["session_id"]
+        req = urllib.request.Request(
+            base + f"/api/v1/agent-chat/{sid}",
+            data=json.dumps({"query": "SO1002需求增加到350"}).encode(),
+            method="POST",
+            headers={"Authorization": "Bearer demo-user", "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            body = resp.read().decode()
+        if "event: done" not in body:
+            raise RuntimeError("chat turn did not complete")
+
+        deadline = time.monotonic() + 45
+        last_ready: dict = {}
+        while time.monotonic() < deadline:
+            last_ready = http_json(base, "/ready", bearer="demo-admin")
+            pending = last_ready.get("outbox_pending", 0)
+            if isinstance(pending, (int, float)) and pending == 0:
+                print("PASS outbox_mysql_dev_smoke: outbox_pending=0 after worker")
+                return 0
+            time.sleep(0.5)
+        raise RuntimeError(f"outbox still pending: {last_ready}")
+    finally:
+        stop()
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

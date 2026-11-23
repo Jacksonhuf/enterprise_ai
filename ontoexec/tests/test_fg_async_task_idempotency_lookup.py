@@ -102,6 +102,7 @@ class AsyncTaskIdempotencyLookupTests(unittest.TestCase):
                     with patch("app.fg_async_tasks.execute_service_execution", side_effect=_fake_execute):
                         client = TestClient(app)
                         submit = client.post("/internal/v1/async-tasks", json=body, headers=submit_headers)
+                        self.assertEqual(submit.status_code, 200, submit.text)
                         task_id = submit.json()["task_id"]
                         deadline = time.time() + 8
                         while time.time() < deadline:
