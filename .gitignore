@@ -54,3 +54,7 @@ __pycache__/
 
 *.local.json
 .venv-integration/
+
+# fg_de_smoke local data
+ontoexec/.fg_smoke_data/
+
