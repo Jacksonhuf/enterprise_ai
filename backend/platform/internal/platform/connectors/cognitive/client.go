@@ -62,6 +62,11 @@ func (c *Client) Do(ctx context.Context, p governance.Principal, method, path st
 	if len(b) > 1<<20 {
 		return nil, fmt.Errorf("认知服务响应超过限制")
 	}
+	var requestBody any
+	if len(data) > 0 {
+		_ = json.Unmarshal(data, &requestBody)
+	}
+	recordContractCapture(method, path, requestBody, resp.StatusCode, decodeJSONBody(b))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, &RemoteError{resp.StatusCode, string(b)}
 	}

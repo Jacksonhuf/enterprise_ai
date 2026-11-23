@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""R11-β: ensure contract-capture jsonl includes D/E fg_api paths from SO1002 chain."""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+REQUIRED = [
+    ("POST", r"^/internal/v1/references/validate$"),
+    ("POST", r"^/internal/v1/service-executions$"),
+    ("GET", r"^/internal/v1/executions/[^/]+/evidence$"),
+    ("POST", r"^/internal/v1/identity/introspect$"),
+    ("POST", r"^/internal/v1/authorization/check$"),
+]
+
+OPTIONAL_HINTS = [
+    ("POST", r"^/internal/v1/assets/"),
+    ("POST", r"^/internal/v1/services/discover$"),
+]
+
+
+def main() -> int:
+    path = Path(sys.argv[1])
+    if not path.is_file():
+        print(f"Missing capture file: {path}", file=sys.stderr)
+        return 1
+    rows: list[dict] = []
+    de_rows: list[dict] = []
+    for line in path.read_text().splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        rows.append(row)
+        if row.get("provider") == "de-fg-api":
+            de_rows.append(row)
+    if not de_rows:
+        print("No de-fg-api rows in capture (set COGNARA_CONTRACT_CAPTURE and run TestFGDE*)")
+        return 1
+    missing = []
+    for method, pattern in REQUIRED:
+        if not any(
+            row.get("method") == method and re.fullmatch(pattern, row.get("path", ""))
+            for row in rows
+        ):
+            missing.append(f"{method} {pattern}")
+    if missing:
+        print("Missing required D/E capture paths:")
+        for m in missing:
+            print(f"  - {m}")
+        return 1
+    print(
+        f"OK: D/E contract coverage ({len(de_rows)} de-fg-api rows; "
+        f"{len(REQUIRED)} required path kinds present)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

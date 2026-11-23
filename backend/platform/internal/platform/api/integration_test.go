@@ -177,7 +177,7 @@ func capture(h http.Handler) http.Handler {
 		var request, response any
 		json.Unmarshal(body, &request)
 		json.Unmarshal(rec.Body.Bytes(), &response)
-		record := map[string]any{"method": r.Method, "path": r.URL.Path, "request": request, "status": rec.Code, "response": response}
+		record := map[string]any{"method": r.Method, "path": r.URL.Path, "request": request, "status": rec.Code, "response": response, "provider": "fg-callback"}
 		b, _ := json.Marshal(record)
 		captureMu.Lock()
 		f, e := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)

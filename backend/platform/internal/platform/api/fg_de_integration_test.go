@@ -110,8 +110,8 @@ func setupDE(t *testing.T) *fixture {
 	return &fixture{t, st, h, c, s}
 }
 
-func TestFGDESO1002ReleaseChatEvidenceChain(t *testing.T) {
-	f := setupDE(t)
+func runSO1002Chain(t *testing.T, f *fixture) {
+	t.Helper()
 	a := f.store.Read().Apps["channel-replenishment"]
 	check := decode(t, f.request("demo-engineer", "POST", "/api/v1/cognitive/apps/"+a.ID+"/release-checks", map[string]any{"expected_draft_revision": a.Revision}, 200))
 	if check["status"] != "PASS" {
@@ -136,6 +136,10 @@ func TestFGDESO1002ReleaseChatEvidenceChain(t *testing.T) {
 	f.request("demo-user", "GET", evidence, nil, 200)
 }
 
+func TestFGDESO1002ReleaseChatEvidenceChain(t *testing.T) {
+	runSO1002Chain(t, setupDE(t))
+}
+
 func TestFGDEUnsignedInternalDenied(t *testing.T) {
 	f := setupDE(t)
 	body, _ := json.Marshal(map[string]any{})
@@ -148,4 +152,57 @@ func TestFGDEUnsignedInternalDenied(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		t.Fatalf("unsigned discover should fail: %d %s", resp.StatusCode, b)
 	}
+}
+
+func TestFGDERevocationAndIsolation(t *testing.T) {
+	f := setupDE(t)
+	id := f.session()
+	path := "/api/v1/agent-chat/" + id
+	out := f.request("demo-user", "POST", path, map[string]string{"query": "SO1002需求增加到350后，有多少物料缺口？"}, 200)
+	if !bytes.Contains(out, []byte("276.6")) {
+		t.Fatal(string(out))
+	}
+	msgs := decode(t, f.request("demo-user", "GET", "/api/v1/messages/"+id+"/load?limit=200", nil, 200))["data"].([]any)
+	answer := msgs[1].(map[string]any)
+	evidence := "/api/v1/cognitive/evidence/" + answer["execution_id"].(string) + "?session_id=" + id + "&message_id=" + answer["id"].(string)
+	f.request("demo-outsider", "GET", evidence, nil, 404)
+	var gid string
+	for _, g := range f.store.Read().Grants {
+		if g.Action == "service.invoke" && g.ResourceID == "replenishment-gap" {
+			gid = g.ID
+		}
+	}
+	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/"+gid, nil, 200)
+	f.request("demo-user", "POST", path, map[string]string{"query": "SO1002需求增加到350"}, 403)
+	f.request("demo-user", "GET", evidence, nil, 403)
+	if len(f.store.Read().Sessions[id].Messages) != 2 {
+		t.Fatal("denied turn must not append assistant output")
+	}
+}
+
+func TestFGDEInvalidOrderSkipsCalculation(t *testing.T) {
+	f := setupDE(t)
+	id := f.session()
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
+	out := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "需求改为0"}, 200)
+	if bytes.Contains(out, []byte("276.6")) || !bytes.Contains(out, []byte("未执行计算")) {
+		t.Fatal(string(out))
+	}
+}
+
+func TestFGDEContractCaptureCoverage(t *testing.T) {
+	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
+		t.Skip("D/E integration gated")
+	}
+	capture := filepath.Join(t.TempDir(), "de-contract.jsonl")
+	t.Setenv("COGNARA_CONTRACT_CAPTURE", capture)
+	runSO1002Chain(t, setupDE(t))
+	root := repoRoot(t)
+	cmd := exec.Command("python3", filepath.Join(root, "scripts", "validate-fg-de-contract-coverage.py"), capture)
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s\n%s", err, out)
+	}
+	t.Log(string(out))
 }

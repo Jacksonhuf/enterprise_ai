@@ -1,0 +1,30 @@
+{
+  "matrix_status": "R02_DE_FG_API_LINKAGE_V184",
+  "cognitive_provider": "de-fg-api",
+  "identity_mode": "demo",
+  "evidence_tests": [
+    "TestFGDESO1002ReleaseChatEvidenceChain",
+    "TestFGDERevocationAndIsolation",
+    "TestFGDEContractCaptureCoverage"
+  ],
+  "entries": [
+    {
+      "design_id": "PAGE-001",
+      "link_mode": "de_fg_api_demo",
+      "primary_cognitive_paths": ["POST /internal/v1/service-executions"]
+    },
+    {
+      "design_id": "PAGE-002",
+      "link_mode": "de_fg_api_demo",
+      "primary_cognitive_paths": [
+        "POST /internal/v1/service-executions",
+        "GET /internal/v1/executions/{id}/evidence"
+      ]
+    },
+    {
+      "design_id": "PAGE-F2-02",
+      "link_mode": "de_fg_api_demo",
+      "primary_cognitive_paths": ["POST /internal/v1/references/validate"]
+    }
+  ]
+}

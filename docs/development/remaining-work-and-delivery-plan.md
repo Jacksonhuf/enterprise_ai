@@ -742,4 +742,8 @@ D/E `fg_api` 可作为 F/G 默认认知后端；新增 `make dev-de` / `dev-api-
 
 R12-β：D/E `rules` 模式注册 `replenishment-gap@v1.1`（`rule.fg.so1002_replenishment`）；Go 集成测试 `fg_de_integration_test.go` 覆盖发布检查→会话→聊天→证据；CI 设 `COGNARA_REQUIRE_FG_DE_TESTS=1`。未签名 internal 探针拒止见 `TestFGDEUnsignedInternalDenied`（R12-γ 种子）。
 
-**建议下一轮（v1.84+）**：R11-β contract capture 在 D/E 跑一轮；R12-γ 撤权/超时矩阵；R02 matrix 登记 `provider: de-fg-api`。
+### 第184轮增量（v1.84）
+
+R11-β：`cognitive.Client` contract capture（`provider: de-fg-api`）、[fg-de-contract-capture-ledger.md](./fg-de-contract-capture-ledger.md)、`validate-fg-de-contract-coverage.py`。R12-γ：`TestFGDERevocationAndIsolation`、`TestFGDEInvalidOrderSkipsCalculation`。R02-β：`r02-de-fg-api-matrix-v1.84.json` + CI 门禁。
+
+**建议下一轮（v1.85+）**：R12-δ E 服务 `services/discover`；capture 扩展至 `cognitive_execute`；R12-γ 超时/退役版本夹具。
