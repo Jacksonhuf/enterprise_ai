@@ -76,6 +76,10 @@ def enrich_lookup_from_task(body: dict[str, Any], task_id: str) -> dict[str, Any
     elif state == "CANCELED":
         body["state"] = "CANCELED"
         body["message"] = "异步任务已取消"
+    elif state == "FAILED":
+        body["state"] = "FAILED"
+        body["error"] = task.get("error")
+        body["message"] = "异步任务执行失败"
     return body
 
 

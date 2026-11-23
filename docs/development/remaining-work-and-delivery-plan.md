@@ -902,4 +902,8 @@ R13：`TestMySQLDualHostOutboxWorkerLeaseSoak` — 两 `OpenMySQL` 连接、共�
 
 R14：async 成功后 **`execution-requests/lookup` 按 idempotency_key 返回 `COMPLETED`**（与 `execute_service_execution` / `save_completed` 对齐）；`test_fg_async_task_idempotency_lookup.py`。
 
-**建议下一轮（v1.123+）**：async 任务失败时 lookup 错误面对齐；MySQL outbox co-commit + worker 端到端。
+### 第223轮增量（v1.123）
+
+R14：`async_task_id` hint 在任务 **FAILED** 时 lookup 返回 `FAILED` + `error`；`test_fg_async_task_lookup_failed.py`。
+
+**建议下一轮（v1.124+）**：MySQL outbox co-commit + worker 端到端验收脚本。
