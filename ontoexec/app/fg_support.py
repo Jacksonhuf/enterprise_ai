@@ -257,6 +257,8 @@ def invocation_purpose(path: str, header: str) -> str:
         if header in ("application_configuration", "application_turn"):
             return header
         return "application_configuration"
+    if path.endswith("/cancel"):
+        return "execution_cancel"
     if "execution-requests/lookup" in path:
         return "execution_recovery"
     if "service-executions" in path or path.endswith("/executions"):

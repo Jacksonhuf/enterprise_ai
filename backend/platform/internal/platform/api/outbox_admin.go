@@ -12,9 +12,6 @@ func (s *Server) flushOutbox(w http.ResponseWriter, r *http.Request) error {
 	if e := s.requireAdmin(p); e != nil {
 		return e
 	}
-	if s.Store.Dialect() == "mysql" {
-		return fail(503, "CAPABILITY_UNAVAILABLE", "关系化 outbox 投递尚未启用")
-	}
 	delivered := 0
 	e := s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
 		delivered = app.FlushOutboxEntries(st, time.Now())

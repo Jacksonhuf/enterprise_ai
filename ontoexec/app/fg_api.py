@@ -18,7 +18,7 @@ from . import d, e, store
 from .config import DATA_DIR
 from .errors import DeError
 from .fg_context import authorization
-from .fg_events import deliver_service_completion_events, flush_event_outbox
+from .fg_events import deliver_service_completion_events, flush_event_outbox, outbox_pending_count
 from .fg_idempotency import (
     digest_conflict,
     get_completed,
@@ -169,6 +169,7 @@ def health():
             "g1": "fg-callback",
             "g1_url": os.getenv("DE_FG_URL", ""),
         },
+        "outbox_pending": outbox_pending_count(),
     }
 
 
@@ -390,3 +391,24 @@ def execution_evidence(request: Request, execution_id: str):
     auth = FGAuthorization(request)
     auth.check("EXECUTION", execution_id, "evidence.read")
     return evidence_response(execution_id, auth.principal)
+
+
+def _cancel_response(target_id: str) -> dict:
+    return {
+        "cancel_request_id": "cancel_" + uuid.uuid4().hex[:12],
+        "target_id": target_id,
+        "status": "NOT_SUPPORTED",
+        "message": "当前验证执行为同步完成，不支持远端取消；不能声称已经中止",
+    }
+
+
+@app.post("/internal/v1/executions/{execution_id}/cancel")
+def execution_cancel(request: Request, execution_id: str):
+    FGAuthorization(request)
+    return _cancel_response(execution_id)
+
+
+@app.post("/internal/v1/service-executions/{execution_id}/cancel")
+def service_execution_cancel(request: Request, execution_id: str):
+    FGAuthorization(request)
+    return _cancel_response(execution_id)

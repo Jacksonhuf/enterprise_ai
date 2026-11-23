@@ -27,7 +27,7 @@ fg-de-smoke: bootstrap build-dev
 
 check-de:
 	python3 -m pip install -q -r ontoexec/requirements.txt pytest
-	python3 -m pytest -q ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py ontoexec/tests/test_fg_validation_fixtures.py ontoexec/tests/test_fg_events.py ontoexec/tests/test_fg_callback_unreachable.py ontoexec/tests/test_fg_execution_lookup.py
+	python3 -m pytest -q ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py ontoexec/tests/test_fg_validation_fixtures.py ontoexec/tests/test_fg_events.py ontoexec/tests/test_fg_callback_unreachable.py ontoexec/tests/test_fg_execution_lookup.py ontoexec/tests/test_fg_execution_cancel.py
 	python3 scripts/validate-r02-de-fg-api-matrix.py
 
 dev-ui: bootstrap

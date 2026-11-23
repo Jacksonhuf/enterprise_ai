@@ -95,6 +95,21 @@ def enqueue_outbox(kind: str, headers: dict[str, str], event: dict[str, Any]) ->
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def outbox_pending_count() -> int:
+    path = _outbox_path()
+    if not path.is_file():
+        return 0
+    count = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        if record.get("attempts", 0) >= MAX_OUTBOX_ATTEMPTS:
+            continue
+        count += 1
+    return count
+
+
 def flush_event_outbox(headers: dict[str, str] | None = None) -> int:
     """Retry pending events. Returns count delivered."""
     path = _outbox_path()

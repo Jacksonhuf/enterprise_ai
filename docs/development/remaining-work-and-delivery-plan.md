@@ -766,4 +766,8 @@ R13 F/G 种子：`OutboxEntry` 与轮次同事务审计；`TestTurnPersistCreate
 
 R13：`FlushOutboxEntries` + 治理 flush 端点；`TestOutboxFlushMarksMirrorDelivered`。R14 种子：D/E `execution-requests/lookup` + service 幂等；`TestFGDEExecutionLookupAfterService`。
 
-**建议下一轮（v1.90+）**：MySQL outbox 表；execution cancel；D/E outbox 与 F/G flush 统一观测。
+### 第190轮增量（v1.90）
+
+R14：D/E cancel 路由 `NOT_SUPPORTED` 契约；R13：`PlanMySQLOutbox` + `cognara-migrate-outbox --check`；治理 outbox 计数 + D/E `healthz.outbox_pending`。
+
+**建议下一轮（v1.91+）**：schema9 outbox apply；远端取消真实现；轮次中断状态机。
