@@ -58,3 +58,4 @@ __pycache__/
 # fg_de_smoke local data
 ontoexec/.fg_smoke_data/
 
+ontoexec/data/fg_event_outbox.jsonl
