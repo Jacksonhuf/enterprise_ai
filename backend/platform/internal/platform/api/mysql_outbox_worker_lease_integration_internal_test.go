@@ -57,5 +57,4 @@ func TestMySQLOutboxWorkerLeaseSkipsSecondFlushWhileHeld(t *testing.T) {
 	if !skipped || reason != "mysql_lease_busy" {
 		t.Fatalf("got skipped=%v reason=%q", skipped, reason)
 	}
-	_ = s
 }

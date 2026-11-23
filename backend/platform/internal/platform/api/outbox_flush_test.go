@@ -28,7 +28,7 @@ func TestOutboxFlushMarksMirrorDelivered(t *testing.T) {
 }
 
 func TestOutboxFlushMarksMirrorDeliveredMySQLSchema9(t *testing.T) {
-	f, _ := mysqlSchema9Fixture(t)
+	f, _, _ := mysqlSchema9Fixture(t)
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
 	if len(f.store.Read().Outbox) == 0 {

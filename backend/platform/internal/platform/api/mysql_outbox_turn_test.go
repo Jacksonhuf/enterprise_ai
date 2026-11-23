@@ -10,7 +10,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/testsupport"
 )
 
-func mysqlSchema9Fixture(t *testing.T) (*fixture, *app.Store) {
+func mysqlSchema9Fixture(t *testing.T) (*fixture, *app.Store, string) {
 	t.Helper()
 	if os.Getenv("COGNARA_REQUIRE_MYSQL_TESTS") != "1" {
 		t.Skip("MySQL gated")
@@ -27,11 +27,11 @@ func mysqlSchema9Fixture(t *testing.T) (*fixture, *app.Store) {
 	f := setup(t)
 	f.store = store
 	f.server.Store = store
-	return f, store
+	return f, store, dsn
 }
 
 func TestTurnPersistCreatesAuditOutboxMySQLSchema9(t *testing.T) {
-	f, _ := mysqlSchema9Fixture(t)
+	f, _, _ := mysqlSchema9Fixture(t)
 	before := f.store.Read()
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)

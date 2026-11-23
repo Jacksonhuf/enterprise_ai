@@ -894,4 +894,12 @@ R21：[`outbox-worker-production-leader.md`](outbox-worker-production-leader.md)
 
 R14：`execution-requests/lookup` 支持请求体 `async_task_id` hint → `IN_PROGRESS` / `COMPLETED` / `CANCELED`（`enrich_lookup_from_task`）；`test_fg_async_task_lookup.py`。
 
-**建议下一轮（v1.121+）**：MySQL 双 host worker soak；async SUCCEEDED 后 idempotency 行对齐。
+### 第221轮增量（v1.121）
+
+R13：`TestMySQLDualHostOutboxWorkerLeaseSoak` — 两 `OpenMySQL` 连接、共享投递面、`MYSQL_LEASE` 下交付且 `skipped_ticks` 争用；`mysqlSchema9Fixture` 返回 DSN。
+
+### 第222轮增量（v1.122）
+
+R14：async 成功后 **`execution-requests/lookup` 按 idempotency_key 返回 `COMPLETED`**（与 `execute_service_execution` / `save_completed` 对齐）；`test_fg_async_task_idempotency_lookup.py`。
+
+**建议下一轮（v1.123+）**：async 任务失败时 lookup 错误面对齐；MySQL outbox co-commit + worker 端到端。
