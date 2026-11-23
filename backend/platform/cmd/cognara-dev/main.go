@@ -75,7 +75,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	server := &api.Server{Models: models, Store: store, Client: client, ServiceToken: token, SigningKey: key}
+	server := &api.Server{
+		Models: models, Store: store, Client: client, ServiceToken: token, SigningKey: key,
+		PlatformURL: os.Getenv("COGNARA_PLATFORM_URL"),
+	}
+	workerCtx, stopWorker := context.WithCancel(context.Background())
+	defer stopWorker()
+	server.StartOutboxWorker(workerCtx, api.ParseOutboxFlushInterval())
 	servers := []*http.Server{{Addr: addr, Handler: server.Handler(), ReadHeaderTimeout: 5 * time.Second}}
 	if *cognitiveURL == "" {
 		servers = append(servers, &http.Server{Addr: mockAddr, Handler: mockae.New("http://"+addr, token).Handler(), ReadHeaderTimeout: 5 * time.Second})
@@ -102,6 +108,7 @@ func main() {
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, os.Interrupt, syscall.SIGTERM)
 	<-ch
+	stopWorker()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	for _, s := range servers {

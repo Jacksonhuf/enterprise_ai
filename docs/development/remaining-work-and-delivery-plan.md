@@ -802,4 +802,16 @@ R13：`PlatformURL` + outbox HTTP 投递 `BuildAuditMirrorInboundEvent`（produc
 
 R14：D/E 对已完成执行 `NO_OP_ALREADY_COMPLETED`；stop 识别该状态；`test_fg_execution_cancel_completed.py`。
 
-**建议下一轮（v1.99+）**：进行中断 cancel；outbox 向真实第二实例投递；生产 worker 定时 flush。
+### 第199轮增量（v1.99）
+
+R13：双实例共享 store 投递验收 `TestOutboxFlushDeliversToSecondInstanceSharedStore`（`PlatformURL` 指向 peer，非本进程回环死锁路径）。
+
+### 第200轮增量（v1.100）
+
+R14：`fg_in_flight` + `CANCEL_RECEIVED`；cancel `Idempotency-Key` 重放（`fg_cancel`）；`service-executions` 同步窗口内 in-flight 登记。
+
+### 第201轮增量（v1.101）
+
+R13：`StartOutboxWorker` + `COGNARA_OUTBOX_FLUSH_INTERVAL_SEC` / `COGNARA_PLATFORM_URL`（`cognara-dev`）；`TestOutboxWorkerFlushesPendingMirror`。
+
+**建议下一轮（v1.102+）**：异步 service 真取消；多实例独立 store 投递对账；运维指标 pending outbox。

@@ -329,6 +329,7 @@ def invoke(request: Request, body: dict = Body(...)):
     if not service_id or not version:
         raise DeError("INVALID_REQUEST", "An explicit service ID and version are required")
     auth.check("SERVICE", service_id, "service.invoke")
+    service_execution_id = "svc_" + idem[:24]
     definition = e.detail(service_id, version)
     if not any(
         s["service_id"] == service_id
@@ -339,51 +340,54 @@ def invoke(request: Request, body: dict = Body(...)):
         raise DeError("CAPABILITY_UNAVAILABLE", "Service is not published")
     service_steps_allowed(definition)
     validate_service_arguments(definition, body.get("arguments") or {})
+    from .fg_in_flight import service_execution_in_flight
+
     current = authorization.set(auth)
     execution_id = ""
     try:
-        result = e.invoke(
-            service_id,
-            version,
-            body.get("arguments") or {},
-            channel=body.get("channel"),
-            principal=auth.native_principal(),
-            correlation={
-                "request_id": service_correlation_request_id(idem),
-                "application_id": auth.principal.get("application_id", ""),
-            },
-        )
-        payload = {
-            "status": result["status"],
-            "result": result.get("data"),
-            "step_executions": result.get("steps", []),
-            "evidence_refs": result.get("evidence_refs", []),
-            "error": result.get("error"),
-        }
-        if result.get("status") == "SUCCESS":
-            steps = result.get("steps") or []
-            execution_id = ""
-            if steps:
-                execution_id = steps[-1].get("execution_id") or ""
-            if not execution_id and result.get("execution_ids"):
-                execution_id = result["execution_ids"][-1]
-            if execution_id:
-                deliver_service_completion_events(
-                    auth.headers,
-                    auth.principal,
-                    service_id,
-                    execution_id,
-                )
-        save_completed(
-            owner,
-            "SERVICE_EXECUTION",
-            idem,
-            body_digest,
-            payload,
-            execution_id=execution_id,
-            service_execution_id="svc_" + idem[:24],
-        )
-        return payload
+        with service_execution_in_flight(service_execution_id):
+            result = e.invoke(
+                service_id,
+                version,
+                body.get("arguments") or {},
+                channel=body.get("channel"),
+                principal=auth.native_principal(),
+                correlation={
+                    "request_id": service_correlation_request_id(idem),
+                    "application_id": auth.principal.get("application_id", ""),
+                },
+            )
+            payload = {
+                "status": result["status"],
+                "result": result.get("data"),
+                "step_executions": result.get("steps", []),
+                "evidence_refs": result.get("evidence_refs", []),
+                "error": result.get("error"),
+            }
+            if result.get("status") == "SUCCESS":
+                steps = result.get("steps") or []
+                execution_id = ""
+                if steps:
+                    execution_id = steps[-1].get("execution_id") or ""
+                if not execution_id and result.get("execution_ids"):
+                    execution_id = result["execution_ids"][-1]
+                if execution_id:
+                    deliver_service_completion_events(
+                        auth.headers,
+                        auth.principal,
+                        service_id,
+                        execution_id,
+                    )
+            save_completed(
+                owner,
+                "SERVICE_EXECUTION",
+                idem,
+                body_digest,
+                payload,
+                execution_id=execution_id,
+                service_execution_id=service_execution_id,
+            )
+            return payload
     finally:
         authorization.reset(current)
 
@@ -397,6 +401,7 @@ def execution_evidence(request: Request, execution_id: str):
 
 def _cancel_response(target_id: str) -> dict:
     from .fg_idempotency import execution_record_by_id
+    from .fg_in_flight import is_in_flight
 
     base = {
         "cancel_request_id": "cancel_" + uuid.uuid4().hex[:12],
@@ -408,6 +413,12 @@ def _cancel_response(target_id: str) -> dict:
         if row.get("service_execution_id") == target_id:
             msg = "服务执行已完成，取消为无操作"
         return {**base, "status": "NO_OP_ALREADY_COMPLETED", "message": msg}
+    if is_in_flight(target_id):
+        return {
+            **base,
+            "status": "CANCEL_RECEIVED",
+            "message": "已记录取消意图；同步验证路径无法中断进行中的计算",
+        }
     return {
         **base,
         "status": "NOT_SUPPORTED",
@@ -415,13 +426,27 @@ def _cancel_response(target_id: str) -> dict:
     }
 
 
+def _cancel_handler(request: Request, target_id: str) -> dict:
+    from .fg_cancel import record, replay
+
+    idem = request.headers.get("Idempotency-Key") or request.headers.get("idempotency-key") or ""
+    if idem:
+        cached = replay(idem)
+        if cached:
+            return cached
+    body = _cancel_response(target_id)
+    if idem:
+        body = record(idem, body)
+    return body
+
+
 @app.post("/internal/v1/executions/{execution_id}/cancel")
 def execution_cancel(request: Request, execution_id: str):
     FGAuthorization(request)
-    return _cancel_response(execution_id)
+    return _cancel_handler(request, execution_id)
 
 
 @app.post("/internal/v1/service-executions/{execution_id}/cancel")
 def service_execution_cancel(request: Request, execution_id: str):
     FGAuthorization(request)
-    return _cancel_response(execution_id)
+    return _cancel_handler(request, execution_id)

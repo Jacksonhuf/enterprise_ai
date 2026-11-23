@@ -35,3 +35,9 @@ COGNARA_REQUIRE_FG_DE_TESTS=1 go test -C backend/platform -count=1 \
 - 配置 `Server.PlatformURL` 后，治理 flush 以 FGX-10（producer `G`）POST `/internal/v1/audit-events`，写入 ingress 回执。
 - `TestFGDEContractCaptureCoverage` 在 SO1002 链后 flush outbox，补齐 fg-callback audit-events capture。
 - D/E cancel：幂等库中已完成的 `execution_id` 返回 `NO_OP_ALREADY_COMPLETED`。
+
+## v1.99–v1.101 双实例、进行中取消与 worker
+
+- 共享存储双 HTTP 实例：`PlatformURL` 指向 peer 完成 audit mirror 投递与回执。
+- D/E：`CANCEL_RECEIVED`（in-flight）、cancel 幂等键重放；`make check-de` 增 `test_fg_execution_cancel_inflight` / `test_fg_cancel_idempotent`。
+- `cognara-dev`：可选 `COGNARA_PLATFORM_URL` + `COGNARA_OUTBOX_FLUSH_INTERVAL_SEC` 后台 flush。
