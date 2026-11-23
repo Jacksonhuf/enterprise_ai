@@ -1,0 +1,9 @@
+{
+  "gate_status": "R22_TRIPLE_DRYRUN_SIGNOFF_PATH_REHEARSAL_GATE_V1132",
+  "not_production": true,
+  "signoff_path_joint_ledger_fixture": "runbook-r22-triple-dryrun-signoff-path-joint-ledger-v1.132.json",
+  "triple_reg_signoff_dryrun_gate_fixture": "runbook-r22-triple-reg-signoff-dryrun-rehearsal-gate-v1.131.json",
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "notes": "签收路径同窗与 v1.131 dry-run 复检门禁"
+}

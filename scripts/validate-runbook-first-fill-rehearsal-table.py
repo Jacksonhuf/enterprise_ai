@@ -49,8 +49,9 @@ def main() -> None:
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V181",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1130",
         "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1131",
+        "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1132",
     ):
-        raise SystemExit("rehearsal_status must be V150–V1131")
+        raise SystemExit("rehearsal_status must be V150–V1132")
     if not doc.get("not_production"):
         raise SystemExit("not_production must be true")
     links = doc.get("links", {})
@@ -416,6 +417,20 @@ def main() -> None:
                 raise SystemExit(f"V1131 requires {key} v1.131")
         if "v1.130" not in links.get("r22_uat_slo_formal_pending_triple_registration_ledger_fixture", ""):
             raise SystemExit("V1131 must retain v1.130 triple registration ledger")
+    if status == "RUNBOOK_FIRST_FILL_REHEARSAL_TABLE_V1132":
+        for need in ("C77", "C78"):
+            if need not in refs:
+                raise SystemExit(f"V1132 checklist_rows must include {need}")
+        if "v1.132" not in links.get("log_alignment_fixture", ""):
+            raise SystemExit("V1132 requires log_alignment_fixture v1.132")
+        for key in (
+            "r22_triple_dryrun_signoff_path_joint_ledger_fixture",
+            "r22_triple_dryrun_signoff_path_rehearsal_gate_fixture",
+        ):
+            if "v1.132" not in links.get(key, ""):
+                raise SystemExit(f"V1132 requires {key} v1.132")
+        if "v1.131" not in links.get("r22_triple_reg_signoff_dryrun_recheck_ledger_fixture", ""):
+            raise SystemExit("V1132 must retain v1.131 dry-run recheck")
     for row in doc.get("checklist_rows", []):
         val = str(row.get("rehearsal_value", ""))
         if "PLACEHOLDER" in val.upper():

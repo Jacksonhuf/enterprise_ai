@@ -1,0 +1,36 @@
+{
+  "ledger_status": "R22_TRIPLE_DRYRUN_SIGNOFF_PATH_JOINT_V1132",
+  "not_production": true,
+  "triple_reg_signoff_dryrun_gate_fixture": "runbook-r22-triple-reg-signoff-dryrun-rehearsal-gate-v1.131.json",
+  "main_table_signoff_path_fixture": "runbook-main-table-signoff-path-rehearsal-v1.65.json",
+  "joint_rows": [
+    {
+      "joint_id": "slo-row6-hooks-triple-reg",
+      "signoff_path_row": "6",
+      "production_gate_hint": "r21_slo_signoff",
+      "triple_reg_fixture": "runbook-r22-uat-slo-formal-pending-triple-registration-ledger-v1.130.json",
+      "joint_documented": true
+    },
+    {
+      "joint_id": "dryrun-row6-not-checked",
+      "signoff_path_row": "6",
+      "rehearsal_checked_allowed": false,
+      "joint_documented": true
+    },
+    {
+      "joint_id": "row8-dashboard-shape-only",
+      "signoff_path_row": "8",
+      "rehearsal_only_required": true,
+      "joint_documented": true
+    }
+  ],
+  "expected_joint_count": 3,
+  "signoff_path_dryrun_joint_complete": false,
+  "production_apply_forbidden": true,
+  "release_window_id": "WIN-WAREHOUSE-REHEARSAL-0146",
+  "pilot_docs": [
+    "mysql-schema8-runbook-production-fill-checklist.md",
+    "remaining-work-and-delivery-plan.md"
+  ],
+  "notes": "三向+dry-run 复检纳入主表签收路径 dry-run 台账（mock）"
+}

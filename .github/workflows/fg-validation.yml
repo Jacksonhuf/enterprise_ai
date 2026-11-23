@@ -310,17 +310,19 @@ jobs:
       - run: python scripts/validate-runbook-r22-uat-slo-formal-pending-triple-rehearsal-gate.py docs/development/fixtures/runbook-r22-uat-slo-formal-pending-triple-rehearsal-gate-v1.130.json
       - run: python scripts/validate-runbook-r22-triple-reg-signoff-dryrun-recheck-ledger.py docs/development/fixtures/runbook-r22-triple-reg-signoff-dryrun-recheck-ledger-v1.131.json
       - run: python scripts/validate-runbook-r22-triple-reg-signoff-dryrun-rehearsal-gate.py docs/development/fixtures/runbook-r22-triple-reg-signoff-dryrun-rehearsal-gate-v1.131.json
-      - run: python scripts/validate-runbook-first-fill-rehearsal-table.py docs/development/fixtures/schema8-runbook-first-fill-rehearsal-table-v1.131.json
-      - run: python scripts/validate-runbook-log-rehearsal-alignment.py docs/development/fixtures/runbook-log-rehearsal-alignment-v1.131.json
+      - run: python scripts/validate-runbook-r22-triple-dryrun-signoff-path-joint-ledger.py docs/development/fixtures/runbook-r22-triple-dryrun-signoff-path-joint-ledger-v1.132.json
+      - run: python scripts/validate-runbook-r22-triple-dryrun-signoff-path-rehearsal-gate.py docs/development/fixtures/runbook-r22-triple-dryrun-signoff-path-rehearsal-gate-v1.132.json
+      - run: python scripts/validate-runbook-first-fill-rehearsal-table.py docs/development/fixtures/schema8-runbook-first-fill-rehearsal-table-v1.132.json
+      - run: python scripts/validate-runbook-log-rehearsal-alignment.py docs/development/fixtures/runbook-log-rehearsal-alignment-v1.132.json
       - run: python scripts/validate-production-exporter-review.py docs/development/fixtures/production-exporter-review-g4-appendix-rehearsal-v1.60.json
       - run: python scripts/validate-r02-matrix-global-gap-r18-cross-index.py docs/development/fixtures/r02-matrix-global-gap-r18-cross-index-v1.57.json
       - run: python scripts/validate-r02-matrix-global-gap-visualization.py docs/development/fixtures/r02-matrix-global-gap-visualization-v1.57.json
       - run: python scripts/validate-r02-global-gap-dashboard-matrix-joint.py docs/development/fixtures/r02-global-gap-dashboard-matrix-joint-v1.57.json
-      - run: python scripts/validate-runbook-rehearsal-chain-orchestration.py docs/development/fixtures/runbook-rehearsal-chain-orchestration-v1.131.json
+      - run: python scripts/validate-runbook-rehearsal-chain-orchestration.py docs/development/fixtures/runbook-rehearsal-chain-orchestration-v1.132.json
       - name: R21 open-gap dashboard linkage (chain run in previous step)
         env:
           FG_SKIP_REHEARSAL_CHAIN_ORCHESTRATION: "1"
-        run: python scripts/validate-r21-open-gap-dashboard-linkage.py docs/development/fixtures/r21-open-gap-dashboard-linkage-v1.131.json
+        run: python scripts/validate-r21-open-gap-dashboard-linkage.py docs/development/fixtures/r21-open-gap-dashboard-linkage-v1.132.json
       - run: python scripts/validate-r18-implicit-default-spot-catalog.py docs/development/fixtures/r18-implicit-default-spot-catalog-v1.37.json
       - run: python scripts/validate-r18-headroom-slo-linkage.py docs/development/fixtures/r18-headroom-slo-linkage-v1.37.json
       - run: python scripts/validate-r18-tolerance-tightening-candidates.py docs/development/fixtures/r18-tolerance-tightening-candidates-v1.38.json

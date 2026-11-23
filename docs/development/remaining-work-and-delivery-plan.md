@@ -938,4 +938,8 @@ R22 **UAT/SLO 交叉引用**、R20 **正式 SLO 台账** 与 R21 **pending 复�
 
 R22 **v1.130 三向登记** 与 **v1.72 真人 UAT dry-run 签收** 同窗复检及联合门禁（mock，链 **V1131** 75 步）。见 test-report-v1.131.md。
 
-**建议下一轮（v1.132+）**：SO1003 独立订单夹具（integrated 数据面）；三向 + dry-run 复检纳入 signoff path dry-run 台账（runbook）。
+### 第232轮增量（v1.132，runbook 续轨）
+
+v1.131 三向+dry-run 复检 **纳入主表 #1–#8 签收路径** 联席台账与门禁（mock，链 **V1132** 77 步）。见 test-report-v1.132.md。
+
+**建议下一轮（v1.133+）**：主表 #8 dashboard 签核路径与 v1.132 联席门禁同窗复检（runbook）；SO1003 独立订单夹具（integrated 数据面）。
