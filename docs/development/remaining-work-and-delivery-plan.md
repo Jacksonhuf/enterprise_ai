@@ -882,4 +882,12 @@ R13：outbox worker **单 leader** 种子——`COGNARA_OUTBOX_WORKER_LEADER_ID`
 
 R14：`test_fg_async_tasks_e2e.py` 在仓库 data plane 上跑真实 `execute_service_execution`（async 队列 → `SUCCEEDED` + `replenishment-gap@v1.1`）。
 
-**建议下一轮（v1.118+）**：多实例 MySQL lease 集成测；生产 leader 与 K8s StatefulSet 绑定说明。
+### 第218轮增量（v1.118）
+
+R13：MySQL outbox worker lease 争用测试（`TestOutboxWorkerLeaseExclusiveUnderContention`、`TestMySQLOutboxWorkerLeaseSkipsSecondFlushWhileHeld`，`COGNARA_REQUIRE_MYSQL_TESTS=1`）；JSON store no-op lease 冒烟。
+
+### 第219轮增量（v1.119）
+
+R21：[`outbox-worker-production-leader.md`](outbox-worker-production-leader.md)（K8s / StatefulSet 实例 ID、lease、单副本 pin）；`test_fg_async_tasks_idempotent.py`（同 Idempotency-Key 重复 submit）。
+
+**建议下一轮（v1.120+）**：MySQL 双 host worker 并行 soak；async 任务 lookup 贯通。

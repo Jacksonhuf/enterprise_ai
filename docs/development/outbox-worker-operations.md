@@ -60,3 +60,5 @@ go run ./cmd/cognara-dev --demo --cognitive-url=http://127.0.0.1:8033
 ```
 
 Trigger a chat turn, then inspect governance outbox and `outbox-metrics`.
+
+Production leader patterns (Kubernetes / StatefulSet): see [outbox-worker-production-leader.md](outbox-worker-production-leader.md).
