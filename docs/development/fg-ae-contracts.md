@@ -571,3 +571,13 @@ Go硬退出、模型多工具调用日志、同步D/E残留及生产MySQL/多实
 
 Go stop向D/E发起取消时，使用可信会话app_id、消息application_release_id和turn_id重建
 委托上下文；取消幂等键固定为该assistant消息关联，重复stop不换新键。
+
+
+## 2026-11-24 验证补充：Go强制退出后的恢复
+
+在Linux Go子进程实际SIGKILL、D/E保持运行时，原服务轮次恢复协议已通过JSON/SQLite
+四场景验证。提供方已保存成功结果但Go尚未收到时，重启只查询原键并完成原消息；
+服务尚未转发提供方时lookup返回UNKNOWN，Go继续保留活动轮次并拒绝新聊天。
+未转发只是故障注入条件，业务代码仍不将UNKNOWN视为“没有执行”。
+MySQL schema5—9会话增量检测已纳入活动Turn和完整恢复凭据，不依赖UpdatedAt变化
+触发写入。真实MySQL/多实例SIGKILL、模型多工具及硬件断电仍另行验收。
