@@ -1035,3 +1035,8 @@ MySQL新字段比较与克隆同时更新，新增模型检查点SQL落盘三场
 正常双工具、响应丢失、重新打开存储与重复请求阻止分别测试；模型是协议夹具，D/E有真实进程验证。
 R14仍开发中：本轮不实现自动重跑或模型轮次自动恢复，不以只保存最后一个工具结果当完整恢复。
 证据见[test-report-r14-model-tool-journal-20261124.md](test-report-r14-model-tool-journal-20261124.md)。
+
+
+PR191最终验证：执行环境恢复后重新执行完整平台Go竞态，runtime/API/applications等全部通过，
+包含模型检查点、真实D/E及SIGKILL；D/E 141项与9个subtests、R02矩阵通过。
+R14本轮完成持久检查点第一切片，逐条lookup/续推理、模型硬退出与生产MySQL/多实例仍待。

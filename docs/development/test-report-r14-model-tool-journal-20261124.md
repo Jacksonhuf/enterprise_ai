@@ -30,12 +30,16 @@ STARTED先于网络，响应后RESPONSE_RECEIVED，异常为UNCERTAIN。收到�
 
 ## 最终门禁
 
-完整Go竞态命令：`COGNARA_REQUIRE_FG_DE_TESTS=1 NO_PROXY=127.0.0.1,localhost GOGC=30 GOMAXPROCS=2 go test -tags=nomsgpack -p 1 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications`
+完整Go竞态命令：`COGNARA_REQUIRE_FG_DE_TESTS=1 NO_PROXY=127.0.0.1,localhost GOGC=50 GOMAXPROCS=4 go test -tags=nomsgpack -p 2 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications`
 
-- 完整平台Go竞态：待最终日志确认。
+- 完整平台Go竞态：环境恢复后重新执行全部通过。runtime 3.101秒，API 38.314秒，applications 1.235秒；含真实D/E和SIGKILL回归。
 - D/E：40+92+9=141项通过，另9个subtests，R02矩阵通过。
 - git diff --check：通过。
 
 本轮模型为OpenAI协议夹具，不能作为商业模型质量验收。真实MySQL/多实例、模型SIGKILL、
 逐条工具lookup与续推理、同步D/E残留和生产UAT仍待验收。R14保持开发中。
 远端CI以实际运行结果为准，不把runner未启动记为CI通过。
+
+
+环境中断后本地改动完整保留，已在PR191首提交f4f97a6f191b53cb8ca35f52bd7e390290a93861
+保存可审阅代码。上述完整回归针对该代码重新执行；本次最终追加仅更新验证/进度文档。
