@@ -104,7 +104,26 @@ type PendingServiceTurn struct {
 	AssistantMessageID string  `json:"assistant_message_id"`
 	DisableTitle       bool    `json:"disable_title,omitempty"`
 }
+
+// ToolCallReceipt keeps request identity, never credentials, arguments or raw results.
+type ToolCallReceipt struct {
+	ID             string `json:"tool_call_id"`
+	Operation      string `json:"operation"`
+	IdempotencyKey string `json:"idempotency_key"`
+	RequestDigest  string `json:"request_digest"`
+	ResourceType   string `json:"resource_type"`
+	ResourceID     string `json:"resource_id"`
+	State          string `json:"state"`
+}
+type PendingToolTurn struct {
+	TurnID             string            `json:"turn_id"`
+	ReleaseID          string            `json:"application_release_id"`
+	AssistantMessageID string            `json:"assistant_message_id"`
+	UserMessage        Message           `json:"user_message"`
+	Calls              []ToolCallReceipt `json:"calls"`
+}
 type Session struct {
+	PendingToolTurn    *PendingToolTurn    `json:"pending_tool_turn,omitempty"`
 	PendingServiceTurn *PendingServiceTurn `json:"pending_service_turn,omitempty"`
 	CreatedAt          string              `json:"created_at,omitempty"`
 	UpdatedAt          string              `json:"updated_at,omitempty"`

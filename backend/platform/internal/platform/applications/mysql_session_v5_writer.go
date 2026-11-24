@@ -21,6 +21,11 @@ func cloneSessionMap(in map[string]Session) map[string]Session {
 			pending := *s.PendingServiceTurn
 			copy.PendingServiceTurn = &pending
 		}
+		if s.PendingToolTurn != nil {
+			pending := *s.PendingToolTurn
+			pending.Calls = append([]ToolCallReceipt(nil), s.PendingToolTurn.Calls...)
+			copy.PendingToolTurn = &pending
+		}
 		copy.Messages = append([]Message(nil), s.Messages...)
 		out[id] = copy
 	}
@@ -127,7 +132,8 @@ func sessionsRelationalEqual(a, b Session) bool {
 	if a.ID != b.ID || a.TenantID != b.TenantID || a.AppID != b.AppID || a.OwnerID != b.OwnerID ||
 		a.Title != b.Title || a.TitleCustomized != b.TitleCustomized || a.Revision != b.Revision ||
 		a.CreatedAt != b.CreatedAt || a.UpdatedAt != b.UpdatedAt || a.ActiveTurnID != b.ActiveTurnID ||
-		!reflect.DeepEqual(a.PendingServiceTurn, b.PendingServiceTurn) {
+		!reflect.DeepEqual(a.PendingServiceTurn, b.PendingServiceTurn) ||
+		!reflect.DeepEqual(a.PendingToolTurn, b.PendingToolTurn) {
 		return false
 	}
 	if len(a.Messages) != len(b.Messages) {

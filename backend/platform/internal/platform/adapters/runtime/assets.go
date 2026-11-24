@@ -57,7 +57,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		return nil, fmt.Errorf("资产能力调用失败；未生成业务结论")
 	}
 	t.run.mu.Lock()
-	if t.run.calls >= 8 {
+	if t.run.failure != nil || t.run.calls >= 8 {
 		t.run.mu.Unlock()
 		return bad(fmt.Errorf("tool budget exceeded"))
 	}
@@ -142,7 +142,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		}
 		id := app.ID("metric")
 		body := map[string]any{"capability_type": "BASIC_METRIC", "target": map[string]string{"asset_id": in.ID}, "payload": map[string]any{"parameters": in.Parameters}, "preconditions": map[string]string{"context_receipt": c.Receipt}, "correlation_context": map[string]string{"turn_id": t.run.request.Principal.TurnID, "application_release_id": t.run.request.Release.ID, "assistant_message_id": t.run.request.MessageID, "tool_call_id": id}}
-		raw, e := t.run.client.Do(ctx, t.run.request.Principal, http.MethodPost, "/internal/v1/executions", body, id)
+		raw, e := t.run.dispatchExecution(ctx, "DIRECT_EXECUTION", "ASSET", in.ID, "/internal/v1/executions", body, id)
 		if e != nil {
 			return bad(e)
 		}

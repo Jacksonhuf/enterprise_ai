@@ -90,6 +90,7 @@ func (s *Server) renameSession(w http.ResponseWriter, r *http.Request) error {
 		result = v
 		result.Messages = nil
 		result.PendingServiceTurn = nil
+		result.PendingToolTurn = nil
 		return nil
 	}); e != nil {
 		return e
@@ -142,6 +143,7 @@ func (s *Server) sessions(w http.ResponseWriter, r *http.Request) error {
 			v = sessionMetadata(v)
 			v.Messages = nil
 			v.PendingServiceTurn = nil
+			v.PendingToolTurn = nil
 			items = append(items, v)
 		}
 	}
