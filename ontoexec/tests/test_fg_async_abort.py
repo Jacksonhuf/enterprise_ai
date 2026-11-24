@@ -25,7 +25,10 @@ class AsyncAbortTests(unittest.TestCase):
         from app.fg_abort_signal import request_abort
         from app.fg_support import optional_validate_delay
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
+                patch("app.fg_cancel.DATA_DIR", Path(tmp)), \
+                patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,
                 {
@@ -60,6 +63,7 @@ class AsyncAbortTests(unittest.TestCase):
 
             def json(self):
                 return {
+                    "decision": "ALLOW",
                     "active": True,
                     "principal_context": {
                         "tenant_id": "42",
@@ -68,7 +72,10 @@ class AsyncAbortTests(unittest.TestCase):
                     },
                 }
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
+                patch("app.fg_cancel.DATA_DIR", Path(tmp)), \
+                patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,
                 {
@@ -84,7 +91,7 @@ class AsyncAbortTests(unittest.TestCase):
 
                 importlib.reload(de_config)
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
-                    with service_execution_in_flight("svc_async_abort"):
+                    with service_execution_in_flight("svc_async_abort", principal={"tenant_id": "42", "application_id": "app1", "actor_user_id": "u1"}, resource={"type": "SERVICE", "id": "svc-1", "actions": ["service.invoke"]}):
                         client = TestClient(app)
                         cancel = client.post(
                             "/internal/v1/service-executions/svc_async_abort/cancel",

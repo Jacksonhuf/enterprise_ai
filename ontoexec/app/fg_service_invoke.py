@@ -54,7 +54,10 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
     current = authorization.set(auth)
     execution_id = ""
     try:
-        with service_execution_in_flight(service_execution_id):
+        with service_execution_in_flight(
+            service_execution_id, principal=auth.principal,
+            resource={"type": "SERVICE", "id": service_id, "actions": ["service.invoke"]},
+        ):
             try:
                 optional_validate_delay(service_execution_id)
             finally:

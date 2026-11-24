@@ -26,6 +26,11 @@ def _save(data: dict[str, Any]) -> None:
     _path().write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def record_by_id(target_id: str) -> dict[str, Any] | None:
+    row = _load().get(target_id)
+    return row if isinstance(row, dict) else None
+
+
 def is_in_flight(target_id: str) -> bool:
     if not target_id:
         return False
@@ -33,11 +38,18 @@ def is_in_flight(target_id: str) -> bool:
 
 
 @contextmanager
-def service_execution_in_flight(service_execution_id: str, execution_id: str = "") -> Iterator[None]:
+def service_execution_in_flight(
+    service_execution_id: str, execution_id: str = "", *,
+    principal: dict[str, Any] | None = None, resource: dict[str, Any] | None = None,
+) -> Iterator[None]:
+    from .fg_idempotency import principal_binding
+
+    binding = {"owner": principal_binding(principal) if principal is not None else None,
+               "resource": resource, "operation": "SERVICE_EXECUTION"}
     data = _load()
-    data[service_execution_id] = {"kind": "SERVICE_EXECUTION"}
+    data[service_execution_id] = {**binding, "kind": "SERVICE_EXECUTION"}
     if execution_id:
-        data[execution_id] = {"kind": "EXECUTION", "service_execution_id": service_execution_id}
+        data[execution_id] = {**binding, "kind": "EXECUTION", "service_execution_id": service_execution_id}
     _save(data)
     try:
         yield

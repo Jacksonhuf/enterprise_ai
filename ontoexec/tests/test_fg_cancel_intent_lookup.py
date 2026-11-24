@@ -62,7 +62,7 @@ class CancelIntentLookupTests(unittest.TestCase):
                 clear=False,
             ):
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
-                    with service_execution_in_flight("svc_intent_1", "exe_intent_1"):
+                    with service_execution_in_flight("svc_intent_1", "exe_intent_1", principal={"tenant_id": "42", "application_id": "app1", "actor_user_id": "u1"}, resource={"type": "SERVICE", "id": "svc-1", "actions": ["service.invoke"]}):
                         client = TestClient(app)
                         client.post(
                             "/internal/v1/service-executions/svc_intent_1/cancel",
