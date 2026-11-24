@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import config
+from app import fg_idempotency
 from app import fg_async_tasks as tasks
 from app.fg_api import app
 
@@ -34,6 +35,8 @@ def headers(who="owner", purpose="application_turn", key="shared-key"):
 @pytest.fixture
 def plane(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    # This module imports DATA_DIR by value, so changing config alone is insufficient.
+    monkeypatch.setattr(fg_idempotency, "DATA_DIR", tmp_path)
     monkeypatch.setenv("COGNARA_SERVICE_TOKEN", "test-token")
     monkeypatch.setenv("DE_FG_URL", "http://fg-fixture.invalid")
     monkeypatch.setenv("DE_FG_ASYNC_TASKS", "1")
