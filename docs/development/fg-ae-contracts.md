@@ -522,3 +522,23 @@ async_task_id分支继续按异步任务归属及当前服务授权恢复，本�
 旧未隔离的取消缓存不自动迁移。服务子执行ID可走直接取消入口，按所属服务判权，
 协作信号指向所属服务执行ID。当前运行跟踪仅覆盖服务路径；未登记的直接执行不会被
 臆测为可取消。JSON验证存储不等同生产多实例原子受理，崩溃残留和中断恢复仍待验收。
+
+
+## 2026-11-24 实现补充：异步队列进程中断恢复（R14-1A）
+
+在DE_FG_ASYNC_TASKS启用时，fg_api启动先取得数据目录的Linux文件独占锁，
+再核对遗留PENDING/RUNNING；共享该JSON目录的第二运行实例启动失败，禁止并发恢复。
+锁由已接收worker持有副本，应用退出后worker未结束也继续保护。
+
+| 启动核对情况 | 持久任务状态与行为 |
+|---|---|
+| 存在完整主体、服务、摘要、执行ID均匹配的可信完成记录 | SUCCEEDED，恢复已保存结果；不重跑业务 |
+| 无可信完成记录或关联不完整/不匹配 | FAILED，error.retryable=false，detail.recovery_required=true、safe_to_resubmit_same_key=false |
+| 原来已经SUCCEEDED/FAILED/CANCELED | 保留终态，不重新写入 |
+
+FAILED表示此任务无法继续管理原执行，不证明外部业务没有成功。客户端保留原幂等键，
+lookup并核实提供方状态，不通过换键或重启自动重提。提交同键同载荷返回现有失败任务。
+轮询、async_task_id恢复和提交重放仍执行归属与当前service.invoke检查，不因启动恢复放行。
+未新增状态枚举，lookup继续返回FAILED及原错误，safe_to_resubmit_same_key=false。
+启动前取消与worker认领在同一锁中提交，迟到worker不得重置CANCELED为RUNNING。
+该范围仅为Linux单进程JSON验证队列；Go Turn/同步执行/生产多实例恢复另验收。

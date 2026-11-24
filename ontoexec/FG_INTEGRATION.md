@@ -64,9 +64,20 @@ F/G 当前宿主仍须 `--demo`，代表本地验证身份，不代表 D/E 使�
 | `DE_C2_MODE` / `DE_C2_URL` | mock | integrated 模式下 C2 HTTP 适配器 |
 | `DE_FG_URL` | 必填 | D/E → F/G 回调基址 |
 
-尚未完成：G2 审计回传、跨重启原子幂等、execution cancel / lookup、content-projection。
+已具备审计/用量回传、执行lookup、受控取消和异步任务恢复的验证实现；跨重启原子受理、生产多实例恢复与content-projection仍未完成。
 本入口不是全量替代 A—E 网关；未实现路由仍 404，不回退 Mock。
 
 验证：
 - `python -m pytest ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py`
 - 双进程烟测：`python3 ontoexec/scripts/fg_de_smoke.py`（需本机可 `go build` cognara-dev）
+
+
+## 异步队列重启行为（2026-11-24）
+
+启用DE_FG_ASYNC_TASKS时，每个DE_DATA_DIR只允许一个fg_api运行实例（Linux文件锁）。
+启动自动核对旧PENDING/RUNNING：可信完成记录的主体、资源、摘要和执行ID完全匹配时
+恢复结果；否则标记FAILED且retryable=false，要求核实原执行，不自动重跑或换键。
+FAILED不表示远端业务一定失败。原终态保持；轮询和lookup继续按当前授权控制结果访问。
+不要以多个uvicorn worker共享此JSON队列；生产多实例需后续持久原子受理方案。
+任务文件采用临时文件fsync后原子replace，写入失败保留旧文档，不声称硬件断电完整性。
+验证：`python -m pytest -q ontoexec/tests/test_fg_async_restart.py`。

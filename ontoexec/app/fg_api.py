@@ -53,9 +53,12 @@ async def lifespan(app):
     if not os.getenv("COGNARA_SERVICE_TOKEN") or not os.getenv("DE_FG_URL"):
         raise RuntimeError("COGNARA_SERVICE_TOKEN and DE_FG_URL are required")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    store.init()
-    ensure_data_plane()
-    yield
+    from .fg_async_recovery import async_runtime
+
+    with async_runtime():
+        store.init()
+        ensure_data_plane()
+        yield
 
 
 app = FastAPI(title="OntoExec F/G integration", lifespan=lifespan)
