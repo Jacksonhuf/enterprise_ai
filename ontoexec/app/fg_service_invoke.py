@@ -58,6 +58,12 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
             service_execution_id, principal=auth.principal,
             resource={"type": "SERVICE", "id": service_id, "actions": ["service.invoke"]},
         ):
+            # Another request may have finished between the initial cache read and this claim.
+            cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
+            if cached:
+                return cached["result"]
+            if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
+                raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
             try:
                 optional_validate_delay(service_execution_id)
             finally:
