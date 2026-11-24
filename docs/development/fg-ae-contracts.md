@@ -542,3 +542,32 @@ lookup并核实提供方状态，不通过换键或重启自动重提。提交�
 未新增状态枚举，lookup继续返回FAILED及原错误，safe_to_resubmit_same_key=false。
 启动前取消与worker认领在同一锁中提交，迟到worker不得重置CANCELED为RUNNING。
 该范围仅为Linux单进程JSON验证队列；Go Turn/同步执行/生产多实例恢复另验收。
+
+
+## 2026-11-24 实现补充：Go服务轮次只读恢复（R14-1B第一切片）
+
+新增浏览器接口：POST /api/v1/sessions/{session_id}/recover，请求体为{}，
+沿用会话登录与所有权检查。调用方不得指定主体、服务、幂等键或摘要；未知字段400。
+当前用于validation-only供应链服务调用路径，不宣称模型驱动多工具轮次已完整恢复。
+
+Go调用服务前，先持久化原Turn、发布、幂等键、请求摘要及消息关联。网络错误或中断后
+保留恢复凭据和ActiveTurnID，后续新聊天409。恢复按原委托调用FGX-14，只查询不执行。
+
+| 条件 | 行为 |
+|---|---|
+| 非本会话所有者/外租户 | 404，不调用提供方 |
+| 应用或服务授权撤销 | 403，不披露结果 |
+| 本Go宿主仍有执行、旧活动轮次缺可信凭据 | 409 REFERENCE_NOT_READY |
+| lookup未知/未完成、无有效SUCCESS结果 | 409，保留待恢复状态，禁止重放 |
+| 已确认原成功结果 | 200 state=COMPLETED、turn_id、message_id、safe_to_resubmit_same_key=false |
+| 无待恢复轮次 | 200 state=NO_PENDING_RECOVERY、safe_to_resubmit_same_key=false，不查询或重新执行 |
+
+完成消息、审计及已启用的outbox沿原事务提交；ActiveTurnID CAS保证并发恢复与原请求
+不会各追加一次。恢复成功后继续流接口重放保存消息，不新增业务执行。停止接收仅取消
+本地接收/按已有证据请求远端取消，不清除结果未知的服务恢复凭据。
+原凭据只在服务端存储，不从浏览器会话读取、列表或重命名响应返回。
+Go硬退出、模型多工具调用日志、同步D/E残留及生产MySQL/多实例另验收。
+
+
+Go stop向D/E发起取消时，使用可信会话app_id、消息application_release_id和turn_id重建
+委托上下文；取消幂等键固定为该assistant消息关联，重复stop不换新键。

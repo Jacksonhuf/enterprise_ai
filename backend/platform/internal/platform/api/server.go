@@ -74,11 +74,11 @@ type Server struct {
 	CatalogMode string
 	ABCBaseURL  string
 	// CatalogSource: FG_VALIDATION | DE_BRIDGE | ABC_A4 for runtime-status.
-	CatalogSource string
-	mu             sync.Mutex
-	running        map[string]context.CancelFunc
-	reconcileState reconcileState
-	workerState    outboxWorkerState
+	CatalogSource    string
+	mu               sync.Mutex
+	running          map[string]context.CancelFunc
+	reconcileState   reconcileState
+	workerState      outboxWorkerState
 	workerInstanceID string
 }
 
@@ -265,6 +265,7 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/messages/{session_id}/load", s.messages)
 	add("POST /api/v1/agent-chat/{session_id}", s.chat)
 	add("POST /api/v1/sessions/{session_id}/stop", s.stop)
+	add("POST /api/v1/sessions/{session_id}/recover", s.recoverServiceTurn)
 	add("GET /api/v1/sessions/continue-stream/{session_id}", s.continueStream)
 	add("GET /api/v1/cognitive/governance/{section}", s.governanceList)
 	add("POST /api/v1/cognitive/governance/exceptions/{id}/status", s.updateException)
@@ -697,6 +698,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	v = sessionMetadata(v)
+	v.PendingServiceTurn = nil // recovery receipts remain server-side
 	a := s.Store.ReadOperational().Apps[v.AppID]
 	rel, _ := app.Current(a)
 	if r.URL.Query().Get("include_messages") == "false" {

@@ -89,6 +89,7 @@ func (s *Server) renameSession(w http.ResponseWriter, r *http.Request) error {
 		}
 		result = v
 		result.Messages = nil
+		result.PendingServiceTurn = nil
 		return nil
 	}); e != nil {
 		return e
@@ -140,6 +141,7 @@ func (s *Server) sessions(w http.ResponseWriter, r *http.Request) error {
 		if v.TenantID == p.TenantID && v.OwnerID == p.UserID && v.AppID == appID && strings.Contains(strings.ToLower(v.Title), query) {
 			v = sessionMetadata(v)
 			v.Messages = nil
+			v.PendingServiceTurn = nil
 			items = append(items, v)
 		}
 	}

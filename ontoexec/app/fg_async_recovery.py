@@ -32,7 +32,12 @@ def _completed_result(task):
             or not isinstance(task.get("request_digest"), str)
             or not re.fullmatch(r"sha256:[0-9a-f]{64}", task["request_digest"])):
         return None
-    completed = record_for(owner_key(owner), "SERVICE_EXECUTION", key)
+    try:
+        completed = record_for(owner_key(owner), "SERVICE_EXECUTION", key)
+    except (OSError, ValueError):
+        # Legacy writes may have been interrupted. Preserve the damaged cache
+        # for inspection; its contents cannot prove business completion.
+        return None
     if (completed is None or completed.get("owner") != owner
             or completed.get("digest") != task.get("request_digest")
             or completed.get("service_execution_id") != task.get("service_execution_id")

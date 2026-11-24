@@ -203,3 +203,26 @@ def test_missing_digests_do_not_prove_completion(plane):
     with TestClient(fg_api.app):
         assert tasks.get_task(TASK)["state"] == "FAILED"
         assert tasks.get_task(TASK)["result"] is None
+
+
+@pytest.mark.parametrize("damaged", [b'{"unfinished":', b'\xff', b'[]'])
+def test_unreadable_completion_cache_does_not_block_startup(plane, damaged):
+    seed()
+    ids._path().write_bytes(damaged)
+    with TestClient(fg_api.app):
+        row = tasks.get_task(TASK)
+        assert row["state"] == "FAILED"
+        assert row["error"]["detail"]["recovery_required"] is True
+        assert row["result"] is None
+    assert ids._path().read_bytes() == damaged
+    plane[3].assert_not_called()
+
+
+def test_completion_atomic_write_failure_preserves_old_cache(plane):
+    cache()
+    before = ids._path().read_bytes()
+    with patch("os.replace", side_effect=OSError("completion disk failure")):
+        with pytest.raises(OSError, match="completion disk failure"):
+            ids._save({"replacement": {}})
+    assert ids._path().read_bytes() == before
+    assert not list(plane[0].glob("fg_idempotency-*.tmp"))
