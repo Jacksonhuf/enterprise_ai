@@ -1,4 +1,4 @@
-"""R14: track synchronous service path while invoke is running (validation window)."""
+"""R14: journal synchronous service and direct execution claims without replay."""
 from __future__ import annotations
 
 import json
@@ -76,40 +76,66 @@ def service_execution_in_flight(
     principal: dict[str, Any] | None = None, resource: dict[str, Any] | None = None,
 ) -> Iterator[None]:
     from .fg_idempotency import principal_binding
+
+    binding = {"owner": principal_binding(principal) if principal is not None else None,
+               "resource": resource, "operation": "SERVICE_EXECUTION"}
+    records = {service_execution_id: {**binding, "kind": "SERVICE_EXECUTION"}}
+    if execution_id:
+        records[execution_id] = {**binding, "kind": "EXECUTION", "service_execution_id": service_execution_id}
+    with _execution_claim(records):
+        yield
+
+
+@contextmanager
+def direct_execution_in_flight(request_id: str, *, principal: dict[str, Any], resource: dict[str, Any]):
+    from .fg_idempotency import principal_binding
+
+    # This ID identifies the original request, not the eventual D3 execution ID.
+    records = {request_id: {"owner": principal_binding(principal), "resource": resource,
+                            "operation": "DIRECT_EXECUTION", "kind": "DIRECT_REQUEST"}}
+    with _execution_claim(records, require_completion=True) as confirm_completed:
+        yield confirm_completed
+
+
+@contextmanager
+def _execution_claim(records: dict[str, Any], require_completion: bool = False):
     from .fg_sync_runtime import acquire_service_lease
     from .errors import DeError
 
-    binding = {"owner": principal_binding(principal) if principal is not None else None,
-               "resource": resource, "operation": "SERVICE_EXECUTION", "state": "RUNNING"}
+    settled = not require_completion
+
+    def confirm_completed():
+        nonlocal settled
+        settled = True
+
+    def finish(uncertain):
+        with _lock:
+            data = _load()
+            for target in records:
+                if uncertain:
+                    if target in data:
+                        data[target]["state"] = "UNCERTAIN"
+                else:
+                    data.pop(target, None)
+            _save(data)
+
     lease = acquire_service_lease()
     try:
         with _lock:
             data = _load()
-            if service_execution_id in data or execution_id and execution_id in data:
+            if any(target in data for target in records):
                 raise DeError("VERSION_INCOMPATIBLE", "原执行仍在运行或结果未知，禁止重复派发",
                               detail={"recovery_required": True, "safe_to_resubmit_same_key": False})
-            data[service_execution_id] = {**binding, "kind": "SERVICE_EXECUTION"}
-            if execution_id:
-                data[execution_id] = {**binding, "kind": "EXECUTION", "service_execution_id": service_execution_id}
+            data.update({key: {**row, "state": "RUNNING"} for key, row in records.items()})
             _save(data)
         try:
-            yield
+            yield confirm_completed
         except BaseException:
             # A thrown response/transport error does not prove that no business effect occurred.
-            with _lock:
-                data = _load()
-                for target in (service_execution_id, execution_id):
-                    if target in data:
-                        data[target]["state"] = "UNCERTAIN"
-                _save(data)
+            finish(uncertain=True)
             raise
         else:
-            with _lock:
-                data = _load()
-                data.pop(service_execution_id, None)
-                if execution_id:
-                    data.pop(execution_id, None)
-                _save(data)
+            finish(uncertain=not settled)
     finally:
         if lease is not None:
             os.close(lease)

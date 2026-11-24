@@ -5,11 +5,13 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
 from typing import Any
 
 from .config import DATA_DIR
 
 _STORE_NAME = "fg_idempotency.json"
+_write_lock = threading.Lock()
 
 
 def _path():
@@ -67,6 +69,12 @@ def service_execution_id_for(principal: dict[str, Any], idem_key: str) -> str:
     return "svc_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
+def direct_request_id_for(principal: dict[str, Any], idem_key: str) -> str:
+    """Internal claim ID scoped like the completion cache, independent of release/turn."""
+    raw = json.dumps([principal_binding(principal), idem_key], sort_keys=True, separators=(",", ":"))
+    return "dreq_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
 def request_digest(body: dict[str, Any]) -> str:
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
     return "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()
@@ -99,17 +107,18 @@ def save_completed(
     principal: dict[str, Any] | None = None,
     resource: dict[str, Any] | None = None,
 ) -> None:
-    data = _load()
-    data[_record_key(owner, operation, idem_key)] = {
-        "operation": operation,
-        "owner": principal_binding(principal) if principal is not None else None,
-        "resource": resource,
-        "digest": digest,
-        "execution_id": execution_id,
-        "service_execution_id": service_execution_id,
-        "result": result,
-    }
-    _save(data)
+    with _write_lock:
+        data = _load()
+        data[_record_key(owner, operation, idem_key)] = {
+            "operation": operation,
+            "owner": principal_binding(principal) if principal is not None else None,
+            "resource": resource,
+            "digest": digest,
+            "execution_id": execution_id,
+            "service_execution_id": service_execution_id,
+            "result": result,
+        }
+        _save(data)
 
 
 def execution_record_by_id(target_id: str) -> dict[str, Any] | None:
