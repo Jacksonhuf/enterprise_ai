@@ -101,6 +101,8 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                 payload,
                 execution_id=execution_id,
                 service_execution_id=service_execution_id,
+                principal=auth.principal,
+                resource={"type": "SERVICE", "id": service_id, "actions": ["service.invoke"]},
             )
             return payload
     finally:

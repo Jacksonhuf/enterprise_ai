@@ -148,3 +148,30 @@ def test_two_callers_same_key_do_not_reuse_d_step_results(plane):
     first_steps = {step["execution_id"] for step in first.json()["step_executions"]}
     second_steps = {step["execution_id"] for step in second.json()["step_executions"]}
     assert first_steps.isdisjoint(second_steps)
+
+
+def test_completed_service_lookup_rechecks_permission_without_reexecuting(plane):
+    from app.fg_idempotency import request_digest
+    import json
+
+    _, calls, denied = plane
+    key = uuid.uuid4().hex
+    first = invoke(plane, "SO1003", key)
+    assert first.status_code == 200 and first.json()["status"] == "SUCCESS"
+    headers = {"Authorization": "Bearer integrated-orders-test-only",
+               "X-Delegation-Token": "orders-user", "X-Invocation-Purpose": "execution_recovery"}
+    body = {"operation": "SERVICE_EXECUTION", "idempotency_key": key,
+            "request_digest": request_digest(json.loads(first.request.content))}
+    before = sum(url.endswith("usage-events") for url, _ in calls)
+    recovered = plane[0].post("/internal/v1/execution-requests/lookup", json=body, headers=headers)
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["state"] == "COMPLETED"
+    assert recovered.json()["service_result"] == first.json()
+    denied.add("service.invoke")
+    try:
+        blocked = plane[0].post("/internal/v1/execution-requests/lookup", json=body, headers=headers)
+        assert blocked.status_code == 403, blocked.text
+        assert "service_result" not in blocked.json()
+        assert sum(url.endswith("usage-events") for url, _ in calls) == before
+    finally:
+        denied.clear()

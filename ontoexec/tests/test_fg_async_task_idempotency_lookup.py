@@ -81,6 +81,9 @@ class AsyncTaskIdempotencyLookupTests(unittest.TestCase):
                 payload,
                 execution_id="exe_async_1",
                 service_execution_id="svc_" + idem[:24],
+                principal=auth.principal,
+                resource={"type": "SERVICE", "id": body["service_ref"]["service_id"],
+                          "actions": ["service.invoke"]},
             )
             return payload
 

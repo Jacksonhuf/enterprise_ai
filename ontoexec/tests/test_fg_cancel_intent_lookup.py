@@ -39,6 +39,7 @@ class CancelIntentLookupTests(unittest.TestCase):
 
             def json(self):
                 return {
+                    "decision": "ALLOW",
                     "active": True,
                     "principal_context": {
                         "tenant_id": "42",
@@ -47,7 +48,9 @@ class CancelIntentLookupTests(unittest.TestCase):
                     },
                 }
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
+                patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,
                 {
@@ -70,10 +73,12 @@ class CancelIntentLookupTests(unittest.TestCase):
                     "42:app1:u1",
                     "SERVICE_EXECUTION",
                     "idem-intent-1",
-                    "sha256:ab",
+                    "sha256:" + "a" * 64,
                     {"status": "SUCCESS"},
                     execution_id="exe_intent_1",
                     service_execution_id="svc_intent_1",
+                    principal={"tenant_id": "42", "application_id": "app1", "actor_user_id": "u1"},
+                    resource={"type": "SERVICE", "id": "svc-1", "actions": ["service.invoke"]},
                 )
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
                     client = TestClient(app)
@@ -82,7 +87,7 @@ class CancelIntentLookupTests(unittest.TestCase):
                         json={
                             "operation": "SERVICE_EXECUTION",
                             "idempotency_key": "idem-intent-1",
-                            "request_digest": "sha256:ab",
+                            "request_digest": "sha256:" + "a" * 64,
                         },
                         headers=headers_lookup,
                     ).json()

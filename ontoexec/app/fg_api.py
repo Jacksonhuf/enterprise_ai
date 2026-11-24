@@ -22,7 +22,6 @@ from .fg_events import deliver_service_completion_events, flush_event_outbox, ou
 from .fg_idempotency import (
     digest_conflict,
     get_completed,
-    lookup as idempotency_lookup,
     owner_key,
     request_digest,
     save_completed,
@@ -293,6 +292,10 @@ def execute(request: Request, body: dict = Body(...)):
                 body_digest,
                 result,
                 execution_id=str(result.get("execution_id") or ""),
+                principal=auth.principal,
+                resource={"type": "ASSET", "id": target["asset_id"],
+                          "actions": ["execution.invoke", "asset.context.read"]
+                          if body["capability_type"] == "BASIC_METRIC" else ["execution.invoke"]},
             )
         return JSONResponse(status_code=status, content=result)
     finally:
@@ -305,9 +308,8 @@ def execution_lookup(request: Request, body: dict = Body(...)):
     operation = body.get("operation") or ""
     idem_key = body.get("idempotency_key") or ""
     digest = body.get("request_digest") or ""
-    if operation not in ("DIRECT_EXECUTION", "SERVICE_EXECUTION") or not idem_key or not digest.startswith("sha256:"):
+    if operation not in ("DIRECT_EXECUTION", "SERVICE_EXECUTION") or not idem_key or not isinstance(digest, str) or not digest.startswith("sha256:"):
         raise DeError("INVALID_REQUEST", "恢复参数无效")
-    owner = owner_key(auth.principal)
     from .fg_cancel_intent import enrich_lookup
 
     if body.get("async_task_id"):
@@ -322,10 +324,9 @@ def execution_lookup(request: Request, body: dict = Body(...)):
             "operation": operation, "state": "UNKNOWN", "safe_to_resubmit_same_key": False,
         }, {"async_task_id": body["async_task_id"]})
 
-    row = idempotency_lookup(owner, operation, idem_key, digest)
-    if digest_conflict(owner, operation, idem_key, digest):
-        raise DeError("IDEMPOTENCY_CONFLICT", "原请求摘要不一致")
-    return enrich_lookup(operation, row, body)
+    from .fg_recovery import recover_completed
+
+    return recover_completed(auth, operation, idem_key, digest)
 
 
 @app.post("/internal/v1/service-executions")
