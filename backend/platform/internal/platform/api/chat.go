@@ -112,7 +112,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	var result json.RawMessage
 	var remoteErr error
 	if release.Config.ModelPrompt.ModelID != "validation-only" {
-		engine := &agentruntime.Engine{Models: s.Models, Client: s.Client, Authorize: s.CanResource, RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID)}
+		engine := &agentruntime.Engine{Models: s.Models, Client: s.Client, Authorize: s.CanResource, RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle)}
 		run, err := engine.Run(ctx, agentruntime.Request{Principal: p, Release: release, Session: app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: s.visibleMessages(p, session)}, MessageID: answer.ID, Query: req.Query})
 		if err != nil {
 

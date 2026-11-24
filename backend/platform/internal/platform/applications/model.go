@@ -115,14 +115,24 @@ type ToolCallReceipt struct {
 	ResourceID     string `json:"resource_id"`
 	State          string `json:"state"`
 }
+type ModelContinuation struct {
+	Version     int             `json:"version"`
+	Messages    json.RawMessage `json:"messages"`
+	Result      json.RawMessage `json:"result"`
+	ExecutionID string          `json:"execution_id"`
+	Resources   []ResourceUse   `json:"resources"`
+	CallCount   int             `json:"call_count"`
+}
 type PendingToolTurn struct {
-	PreparedAnswer     *Message          `json:"prepared_answer,omitempty"`
-	DisableTitle       bool              `json:"disable_title,omitempty"`
-	TurnID             string            `json:"turn_id"`
-	ReleaseID          string            `json:"application_release_id"`
-	AssistantMessageID string            `json:"assistant_message_id"`
-	UserMessage        Message           `json:"user_message"`
-	Calls              []ToolCallReceipt `json:"calls"`
+	Continuation       *ModelContinuation `json:"continuation,omitempty"`
+	ResumeAttempts     int                `json:"resume_attempts,omitempty"`
+	PreparedAnswer     *Message           `json:"prepared_answer,omitempty"`
+	DisableTitle       bool               `json:"disable_title,omitempty"`
+	TurnID             string             `json:"turn_id"`
+	ReleaseID          string             `json:"application_release_id"`
+	AssistantMessageID string             `json:"assistant_message_id"`
+	UserMessage        Message            `json:"user_message"`
+	Calls              []ToolCallReceipt  `json:"calls"`
 }
 type Session struct {
 	PendingToolTurn    *PendingToolTurn    `json:"pending_tool_turn,omitempty"`

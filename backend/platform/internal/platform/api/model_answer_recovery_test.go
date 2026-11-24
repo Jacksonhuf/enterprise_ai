@@ -242,9 +242,11 @@ BEGIN SELECT RAISE(ABORT,'prepared checkpoint write failed'); END`, id)); err !=
 	if v.PendingToolTurn == nil || v.PendingToolTurn.PreparedAnswer != nil || v.ActiveTurnID == "" || len(v.Messages) != 0 {
 		t.Fatal("failed checkpoint bypassed persistence or released turn")
 	}
-	f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 409)
+	// The saved tool boundary now permits a tool-free explanation; the same failing
+	// prepared-answer write still prevents committing it or releasing the turn.
+	f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 503)
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "重试"}, 409)
-	if models.Load() != 2 || loss.serviceCalls.Load() != 2 {
+	if models.Load() != 3 || loss.serviceCalls.Load() != 2 {
 		t.Fatal("failed prepared checkpoint caused replay")
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strings"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
@@ -20,8 +21,12 @@ func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal,
 		if v.PendingToolTurn.PreparedAnswer != nil {
 			return fail(409, "VERSION_INCOMPATIBLE", "模型答案已准备完成")
 		}
+		if session.PendingToolTurn != nil && !reflect.DeepEqual(v.PendingToolTurn, session.PendingToolTurn) {
+			return fail(409, "VERSION_INCOMPATIBLE", "模型恢复上下文已变更")
+		}
 		pending := *v.PendingToolTurn
 		pending.PreparedAnswer = &answer
+		pending.Continuation = nil
 		pending.DisableTitle = disableTitle
 		v.PendingToolTurn = &pending
 		if err := validatePreparedModelAnswer(v); err != nil {
@@ -118,6 +123,9 @@ func (s *Server) authorizePreparedModelAnswer(st app.State, p governance.Princip
 }
 
 func (s *Server) recoverPreparedModelAnswer(w http.ResponseWriter, r *http.Request, p governance.Principal, session app.Session) error {
+	if session.PendingToolTurn.PreparedAnswer == nil && session.PendingToolTurn.Continuation != nil {
+		return s.resumeModelExplanation(w, r, p, session)
+	}
 	s.mu.Lock()
 	_, running := s.running[session.ID]
 	s.mu.Unlock()

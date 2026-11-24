@@ -28,10 +28,11 @@ type Result struct {
 	CheckedResources []ResourceCheck
 }
 type Engine struct {
-	RecordCall func(context.Context, app.ToolCallReceipt) error
-	Models     *Registry
-	Client     *cognitive.Client
-	Authorize  func(governance.Principal, string, string, string) bool
+	RecordContinuation func(context.Context, *app.ModelContinuation) error
+	RecordCall         func(context.Context, app.ToolCallReceipt) error
+	Models             *Registry
+	Client             *cognitive.Client
+	Authorize          func(governance.Principal, string, string, string) bool
 }
 
 func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
@@ -41,6 +42,9 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	}
 	registry := tools.NewToolRegistry()
 	tool := &serviceTool{client: e.Client, request: r, authorize: e.Authorize, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: e.RecordCall}
+	if e.RecordContinuation != nil {
+		model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation}
+	}
 	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
 		if name == tool.Name() {
 			registry.RegisterTool(tool)
