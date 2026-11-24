@@ -173,3 +173,5 @@ MySQL快照深拷贝与SQL落盘专项同时扩展；真实库环境尚未齐备
 服务SIGKILL后重启提交已保存答案。模型均为HTTP协议夹具，未验收商业模型效果。
 R14中“已完成答案准备态提交恢复”已实现；“未完成推理上下文/安全续推理”和对应中途
 硬退出、生产MySQL/多实例仍待。完整证据见[test-report-r14-prepared-model-answer-20261124.md](test-report-r14-prepared-model-answer-20261124.md)。
+
+PR195最终本地验证：完整平台Go竞态（含准备态保存失败、实际模型宿主SIGKILL/真实D/E）通过；D/E172项与9个subtests、R02矩阵通过。R14保持开发中，未完成推理上下文及真实MySQL/多实例仍待。

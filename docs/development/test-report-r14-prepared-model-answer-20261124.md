@@ -33,8 +33,17 @@ SQLite触发器拒绝消息提交后准备态仍在；父测试实际发送SIGKI
 
 ## 执行结果
 
-完整平台Go竞态与真实D/E回归正在执行，提交前补齐最终结果。
-D/E独立门禁也重新执行；接口未改变D/E操作。
+最终完整平台Go竞态通过，包含补齐的准备态写入失败专项：
+
+```sh
+COGNARA_REQUIRE_FG_DE_TESTS=1 go test -tags=nomsgpack -p 2 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications
+```
+
+runtime4.020s、API71.954s、applications1.343s，其余有测试包均通过。
+包含真实D/E、原Go/D/E强制退出矩阵、本批准备态实际SIGKILL、所有原模型检查点/查询回归。
+D/E独立门禁172项与9个subtests、R02矩阵通过。接口未改变D/E操作。
+真实MySQL测试DSN缺失，schema5专项未执行，不以SQLite兼容SQL通过替代真实MySQL。
+本批对应PR195；远端CI须在最终提交核实，不能将本地通过记作远端CI通过。
 
 ## 剩余边界
 
