@@ -162,18 +162,23 @@ def submit_service_task(auth, idem: str, body: dict[str, Any]) -> dict[str, Any]
         data[task_id] = record
         _save(data)
     from .fg_async_recovery import acquire_worker_lease
+    from .fg_sync_runtime import acquire_service_lease
 
     lease = acquire_worker_lease()
+    service_lease = None
     try:
+        service_lease = acquire_service_lease()
         threading.Thread(
             target=_run_service_task_leased,
-            args=(task_id, auth, idem, body, lease),
+            args=(task_id, auth, idem, body, lease, service_lease),
             daemon=True,
             name=f"fg-async-{task_id}",
         ).start()
     except Exception:
         if lease is not None:
             os.close(lease)
+        if service_lease is not None:
+            os.close(service_lease)
         raise
     return public_task_view(record)
 
@@ -273,9 +278,11 @@ def cancel_task(task_id: str) -> dict[str, Any]:
     }
 
 
-def _run_service_task_leased(task_id, auth, idem, body, lease):
+def _run_service_task_leased(task_id, auth, idem, body, lease, service_lease=None):
     try:
         _run_service_task(task_id, auth, idem, body)
     finally:
         if lease is not None:
             os.close(lease)
+        if service_lease is not None:
+            os.close(service_lease)

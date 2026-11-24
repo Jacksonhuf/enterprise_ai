@@ -54,8 +54,9 @@ async def lifespan(app):
         raise RuntimeError("COGNARA_SERVICE_TOKEN and DE_FG_URL are required")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     from .fg_async_recovery import async_runtime
+    from .fg_sync_runtime import service_runtime
 
-    with async_runtime():
+    with service_runtime(), async_runtime():
         store.init()
         ensure_data_plane()
         yield
@@ -422,6 +423,9 @@ def _cancel_handler(request: Request, auth, target_id: str, operation: str) -> d
         if row is None or row.get("kind") != kind:
             raise DeError("ASSET_UNAVAILABLE", "执行记录不可用")
     authorize_execution_record(auth, row)
+    if running and row.get("state", "RUNNING") != "RUNNING":
+        raise DeError("VERSION_INCOMPATIBLE", "原执行进程已中断或结果未知，无法确认取消",
+                      detail={"recovery_required": True, "safe_to_resubmit_same_key": False})
     # Authorization precedes replay: a cached cancellation is never a grant.
     idem = request.headers.get("idempotency-key", "")
     scoped_key = cancel_replay_key(auth.principal, operation, idem) if idem else ""
