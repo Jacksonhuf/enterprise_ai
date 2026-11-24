@@ -664,3 +664,25 @@ Go未知轮次继续保留ActiveTurnID，新聊天和recover不得据UNKNOWN释�
 
 范围：本批覆盖同步服务路径；直接D执行的完整中断日志、模型上下文/续推理及生产多实例
 恢复仍待验收。文件锁和原子替换不构成硬件断电完整性保证，不以重启状态识别代替业务补偿。
+
+
+## 2026-11-24 直接D执行中断日志
+
+POST /internal/v1/executions 在进入D handler前，复用同步JSON日志持久认领DIRECT_EXECUTION。
+内部请求ID由原tenant/application/actor及幂等键确定，不含发布或Turn；与完成缓存归属一致，
+换发布或Turn不能绕过未知原键的阻止。该ID只用于请求认领，kind=DIRECT_REQUEST，
+不会冒充D3执行ID，不向调用方暴露，也不接受其作为executions/{execution_id}/cancel目标。
+日志只保存主体、操作、资源/所需权限和状态，不保存工具参数或模型凭据。
+
+请求仍需execution.invoke；BASIC_METRIC另外在首次派发和完成缓存返回前检查asset.context.read。
+同键完成缓存先于业务派发返回；认领成功后再次核对缓存/摘要冲突，防止缓存读取与认领间的竞态。
+仅在原完成结果成功写入FGX-14缓存后确认清除直接请求日志。D handler异常、非200返回或
+完成缓存保存失败时保留UNCERTAIN；重启后RUNNING转INTERRUPTED，重复原键请求409
+VERSION_INCOMPATIBLE，retryable=false，detail.recovery_required=true，safe_to_resubmit_same_key=false。
+同进程同键同时提交只有一个认领，已完成同键仍复用原结果；不同主体/操作保持隔离。
+
+FGX-14 lookup继续仅认可信完成缓存：没有完成记录就UNKNOWN，不因D平台库已有执行记录
+推断可以恢复或重放。真实HTTP测试已覆盖D实际完成、但F/G缓存尚未保存时SIGKILL：
+原平台执行数保持1，重启提交拒绝且lookup UNKNOWN，不拿不完整记录自动补造成功结果。
+完成缓存的读—改—写现有原子替换之外增加进程内互斥，服务/直接请求并发完成不互相覆盖。
+仍限定单运行实例JSON验证部署，直接D查询状态不等于模型续推理或业务补偿已验收。

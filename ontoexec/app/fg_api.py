@@ -21,6 +21,7 @@ from .fg_context import authorization
 from .fg_events import deliver_service_completion_events, flush_event_outbox, outbox_pending_count
 from .fg_idempotency import (
     digest_conflict,
+    direct_request_id_for,
     get_completed,
     owner_key,
     request_digest,
@@ -277,6 +278,10 @@ def execute(request: Request, body: dict = Body(...)):
     current = authorization.set(auth)
     try:
         auth.check("ASSET", target["asset_id"], "execution.invoke")
+        actions = ["execution.invoke"]
+        if body["capability_type"] == "BASIC_METRIC":
+            auth.check("ASSET", target["asset_id"], "asset.context.read")
+            actions.append("asset.context.read")
         previous = store.get_task(task_id)
         if previous and json.loads(previous["envelope"]) != env:
             raise DeError("VERSION_INCOMPATIBLE", "Idempotency key reused with different input")
@@ -287,21 +292,27 @@ def execute(request: Request, body: dict = Body(...)):
             return JSONResponse(status_code=200, content=cached["result"])
         if digest_conflict(owner, "DIRECT_EXECUTION", key, body_digest):
             raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
-        result, status = d.handle(env)
-        if status == 200 and isinstance(result, dict):
-            save_completed(
-                owner,
-                "DIRECT_EXECUTION",
-                key,
-                body_digest,
-                result,
-                execution_id=str(result.get("execution_id") or ""),
-                principal=auth.principal,
-                resource={"type": "ASSET", "id": target["asset_id"],
-                          "actions": ["execution.invoke", "asset.context.read"]
-                          if body["capability_type"] == "BASIC_METRIC" else ["execution.invoke"]},
-            )
-        return JSONResponse(status_code=status, content=result)
+        from .fg_in_flight import direct_execution_in_flight
+
+        resource = {"type": "ASSET", "id": target["asset_id"], "actions": actions}
+        with direct_execution_in_flight(direct_request_id_for(auth.principal, key),
+                                        principal=auth.principal, resource=resource) as confirm_completed:
+            # A different request may have completed after the initial cache read.
+            cached = get_completed(owner, "DIRECT_EXECUTION", key, body_digest)
+            if cached:
+                confirm_completed()
+                return JSONResponse(status_code=200, content=cached["result"])
+            if digest_conflict(owner, "DIRECT_EXECUTION", key, body_digest):
+                raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
+            result, status = d.handle(env)
+            if status == 200 and isinstance(result, dict):
+                save_completed(
+                    owner, "DIRECT_EXECUTION", key, body_digest, result,
+                    execution_id=str(result.get("execution_id") or ""),
+                    principal=auth.principal, resource=resource,
+                )
+                confirm_completed()
+            return JSONResponse(status_code=status, content=result)
     finally:
         authorization.reset(current)
 
