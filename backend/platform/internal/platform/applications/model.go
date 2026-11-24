@@ -91,18 +91,32 @@ type Message struct {
 	Result               json.RawMessage `json:"result,omitempty"`
 	Completed            bool            `json:"is_completed"`
 }
+
+// PendingServiceTurn is a trusted recovery receipt saved before sending a service call.
+// It never authorizes replaying the business request.
+type PendingServiceTurn struct {
+	TurnID             string  `json:"turn_id"`
+	ReleaseID          string  `json:"application_release_id"`
+	IdempotencyKey     string  `json:"idempotency_key"`
+	RequestDigest      string  `json:"request_digest"`
+	ServiceID          string  `json:"service_id"`
+	UserMessage        Message `json:"user_message"`
+	AssistantMessageID string  `json:"assistant_message_id"`
+	DisableTitle       bool    `json:"disable_title,omitempty"`
+}
 type Session struct {
-	CreatedAt       string    `json:"created_at,omitempty"`
-	UpdatedAt       string    `json:"updated_at,omitempty"`
-	Revision        string    `json:"revision,omitempty"`
-	TitleCustomized bool      `json:"title_customized,omitempty"`
-	ID              string    `json:"session_id"`
-	AppID           string    `json:"app_id"`
-	TenantID        string    `json:"tenant_id"`
-	OwnerID         string    `json:"owner_id"`
-	Title           string    `json:"title"`
-	ActiveTurnID    string    `json:"active_turn_id,omitempty"`
-	Messages        []Message `json:"messages"`
+	PendingServiceTurn *PendingServiceTurn `json:"pending_service_turn,omitempty"`
+	CreatedAt          string              `json:"created_at,omitempty"`
+	UpdatedAt          string              `json:"updated_at,omitempty"`
+	Revision           string              `json:"revision,omitempty"`
+	TitleCustomized    bool                `json:"title_customized,omitempty"`
+	ID                 string              `json:"session_id"`
+	AppID              string              `json:"app_id"`
+	TenantID           string              `json:"tenant_id"`
+	OwnerID            string              `json:"owner_id"`
+	Title              string              `json:"title"`
+	ActiveTurnID       string              `json:"active_turn_id,omitempty"`
+	Messages           []Message           `json:"messages"`
 }
 type Check struct {
 	ID           string    `json:"check_id"`

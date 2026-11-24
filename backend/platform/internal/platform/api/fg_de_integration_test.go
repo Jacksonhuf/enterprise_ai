@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -486,18 +487,16 @@ func TestFGDEExecutionLookupAfterService(t *testing.T) {
 	}
 }
 
-func TestFGDEExecutionCancelReturnsNotSupported(t *testing.T) {
+func TestFGDEUnknownExecutionCancelFailsClosed(t *testing.T) {
 	f := setupDE(t)
 	p, _ := governance.DemoIdentity("demo-user")
 	p.ApplicationID = "channel-replenishment"
 	p.ReleaseID = "release-seed-1"
 	p.Purpose = "execution_cancel"
 	raw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions/exe_fake/cancel", map[string]any{}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(raw, []byte("NOT_SUPPORTED")) {
-		t.Fatalf("%s", raw)
+	var remote *cognitive.RemoteError
+	if !errors.As(err, &remote) || remote.Status != 404 || !strings.Contains(remote.Body, "ASSET_UNAVAILABLE") {
+		t.Fatalf("unknown cancellation must fail closed: %v %s", err, raw)
 	}
 }
 

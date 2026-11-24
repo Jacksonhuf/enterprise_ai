@@ -16,6 +16,10 @@ func cloneSessionMap(in map[string]Session) map[string]Session {
 	out := make(map[string]Session, len(in))
 	for id, s := range in {
 		copy := s
+		if s.PendingServiceTurn != nil {
+			pending := *s.PendingServiceTurn
+			copy.PendingServiceTurn = &pending
+		}
 		copy.Messages = append([]Message(nil), s.Messages...)
 		out[id] = copy
 	}

@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"net/http"
@@ -64,7 +66,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	defer func() {
 		_ = s.applySessionMutation(context.Background(), func(st *app.State) error {
 			v, ok := st.Sessions[session.ID]
-			if !ok || v.ActiveTurnID != turn {
+			if !ok || v.ActiveTurnID != turn || v.PendingServiceTurn != nil {
 				return nil
 			}
 			v.ActiveTurnID = ""
@@ -142,6 +144,27 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 			return fail(403, "AUTHORIZATION_DENIED", "当前发布未选择补货分析服务和受控调用能力")
 		}
 		body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": map[string]any{"order_id": order, "target_quantity": quantity}, "correlation_context": map[string]string{"turn_id": turn, "application_release_id": release.ID, "assistant_message_id": answer.ID, "tool_call_id": key}}
+		if !s.CanResource(p, "SERVICE", ref.ServiceID, "service.invoke") {
+			return fail(403, "AUTHORIZATION_DENIED", "服务授权已撤销")
+		}
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		receipt := &app.PendingServiceTurn{TurnID: turn, ReleaseID: release.ID,
+			IdempotencyKey: key, RequestDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(raw)),
+			ServiceID: ref.ServiceID, UserMessage: user, AssistantMessageID: answer.ID, DisableTitle: req.DisableTitle}
+		if err = s.applySessionMutation(ctx, func(st *app.State) error {
+			v, ok := st.Sessions[session.ID]
+			if !ok || v.ActiveTurnID != turn || v.OwnerID != p.UserID || v.TenantID != p.TenantID {
+				return fail(409, "VERSION_INCOMPATIBLE", "轮次状态已变更")
+			}
+			v.PendingServiceTurn = receipt
+			st.Sessions[v.ID] = v
+			return nil
+		}); err != nil {
+			return err
+		}
 		result, remoteErr = s.Client.Do(ctx, p, "POST", "/internal/v1/service-executions", body, key)
 		if remoteErr != nil {
 			return remoteErr
@@ -180,48 +203,8 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	if ctx.Err() != nil {
 		return fail(409, "EXECUTION_TIMEOUT", "本次接收已停止；远端执行状态须另行确认")
 	}
-	coCommitTurnOutbox := s.Store.Dialect() != "mysql"
-	if s.Store.Dialect() == "mysql" {
-		var coErr error
-		coCommitTurnOutbox, coErr = s.Store.MySQLOutboxTurnCoCommitEnabled(r.Context())
-		if coErr != nil {
-			return coErr
-		}
-	}
-	if e = s.applySessionMutation(r.Context(), func(st *app.State) error {
-		current, exists := st.Apps[session.AppID]
-		if !exists || !s.canUse(*st, p, current) {
-			return fail(403, "AUTHORIZATION_DENIED", "应用使用授权已撤销")
-		}
-		for _, c := range checks {
-			if !s.canResource(*st, p, c.Type, c.ID, c.Action) {
-				return fail(403, "AUTHORIZATION_DENIED", "资源授权已撤销")
-			}
-		}
-		v := st.Sessions[session.ID]
-		if len(v.Messages) == 0 && !req.DisableTitle && !v.TitleCustomized && (v.Title == "新对话" || v.Title == "新的补货分析") {
-			v.Title = string([]rune(req.Query)[:min(len([]rune(req.Query)), 30)])
-			v.Revision = app.ID("revision")
-		}
-		v.Messages = append(v.Messages, user, answer)
-		v.ActiveTurnID = ""
-		v.UpdatedAt = app.Now()
-		st.Sessions[v.ID] = v
-		if coCommitTurnOutbox {
-			ev := app.Event{
-				TenantID: p.TenantID, ID: app.ID("event"), OccurredAt: app.Now(),
-				ActorID: p.UserID, ClientID: p.ApplicationID, Action: "application.turn",
-				ResourceID: a.ID, Outcome: "success", RequestID: requestID(r), ExecutionID: answer.ExecutionID,
-			}
-			st.Audit = append(st.Audit, ev)
-			app.EnqueueAuditMirror(st, ev, "/internal/v1/audit-events")
-		}
-		return nil
-	}); e != nil {
+	if e = s.completeServiceTurn(r.Context(), p, session, turn, user, answer, checks, req.DisableTitle, requestID(r)); e != nil {
 		return e
-	}
-	if s.Store.Dialect() == "mysql" && !coCommitTurnOutbox {
-		s.event(p, "application.turn", a.ID, "success", answer.ExecutionID)
 	}
 	stream := completedStream(answer, req.Query)
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -268,8 +251,11 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	remoteCancel := ""
 	if assistant.ExecutionID != "" {
 		cp := p
+		cp.ApplicationID = v.AppID
+		cp.ReleaseID = assistant.ReleaseID
+		cp.TurnID = assistant.TurnID
 		cp.Purpose = "execution_cancel"
-		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop", "session_id": v.ID, "message_id": req.MessageID}, "")
+		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop", "session_id": v.ID, "message_id": req.MessageID}, "stop_"+assistant.ID)
 		if err != nil {
 			remoteCancel = "UNREACHABLE"
 		} else if strings.Contains(string(raw), "CANCEL_ACCEPTED") {
@@ -286,7 +272,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	}
 	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
 		cur := st.Sessions[v.ID]
-		if cur.ActiveTurnID != "" {
+		if cur.ActiveTurnID != "" && cur.PendingServiceTurn == nil {
 			cur.ActiveTurnID = ""
 			cur.UpdatedAt = app.Now()
 			st.Sessions[cur.ID] = cur
@@ -294,6 +280,9 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	})
 	out := map[string]any{"success": true, "message": "停止接收已处理；本地验证执行通常已结束，不能据此声称远端已取消"}
+	if v.PendingServiceTurn != nil {
+		out["recovery_required"] = true
+	}
 	if remoteCancel != "" {
 		out["remote_cancel_status"] = remoteCancel
 		out["execution_id"] = assistant.ExecutionID
