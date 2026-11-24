@@ -19,7 +19,15 @@
 
 ## 运行结果
 
-完整平台Go竞态及真实D/E回归执行中；最终结果将在提交前补全。
+完整平台Go竞态回归通过：
+
+```sh
+COGNARA_REQUIRE_FG_DE_TESTS=1 go test -tags=nomsgpack -p 2 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications
+```
+
+runtime 3.530s、API 56.208s、applications 1.606s，其余有测试包均通过；包含真实D/E、
+既有SIGKILL矩阵及新增查询场景。模型查询四存储/提供方组合与直接执行组合均通过。
+本批新增4项顶层查询测试，并扩展既有模型重开矩阵；不以测试数换算完成率。
 D/E独立门禁通过：40 + 92 + 9 = 141项顶层测试，另9个subtests；R02矩阵通过。
 首轮发现坏JSON用例错误预期502，连接器实际503；已按连接器现有契约修正测试预期，
 没有改变连接器错误行为。
@@ -28,4 +36,5 @@ D/E独立门禁通过：40 + 92 + 9 = 141项顶层测试，另9个subtests；R02
 
 模型为本地OpenAI协议夹具；未验证真实商业模型效果。查询完成不等于业务成功或模型轮次恢复。
 本批真实D/E的rules模式不支持BASIC_METRIC（503），未用Mock指标成功冒充真实指标集成；
-指标需后续接入integrated/C2提供方并核对输入契约。真实MySQL/PostgreSQL、生产多实例恢复和模型硬退出未在本批关项。远端CI须按最终head另核实。
+指标需后续接入integrated/C2提供方并核对输入契约。真实MySQL/PostgreSQL、生产多实例恢复和模型硬退出未在本批关项。PR192代码提交80b44c2的远端validation检查为queued（run45416962916）；
+最终head仍须另核实。未将本地回归描述为远端CI通过。
