@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"reflect"
 )
 
 var errSessionUnavailable = errors.New("session unavailable")
@@ -125,7 +126,8 @@ func writeMySQLSession(ctx context.Context, tx *sql.Tx, s Session) error {
 func sessionsRelationalEqual(a, b Session) bool {
 	if a.ID != b.ID || a.TenantID != b.TenantID || a.AppID != b.AppID || a.OwnerID != b.OwnerID ||
 		a.Title != b.Title || a.TitleCustomized != b.TitleCustomized || a.Revision != b.Revision ||
-		a.CreatedAt != b.CreatedAt || a.UpdatedAt != b.UpdatedAt {
+		a.CreatedAt != b.CreatedAt || a.UpdatedAt != b.UpdatedAt || a.ActiveTurnID != b.ActiveTurnID ||
+		!reflect.DeepEqual(a.PendingServiceTurn, b.PendingServiceTurn) {
 		return false
 	}
 	if len(a.Messages) != len(b.Messages) {
