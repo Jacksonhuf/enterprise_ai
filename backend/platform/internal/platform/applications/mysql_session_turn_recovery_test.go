@@ -11,7 +11,7 @@ import (
 // Exercise the MySQL delta writer against real SQL tables using SQLite's
 // compatible subset. Production MySQL/schema locks are tested separately below.
 func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
-	for _, change := range []string{"active_turn", "receipt_add", "receipt_change", "receipt_clear", "model_add", "model_change", "model_clear"} {
+	for _, change := range []string{"active_turn", "receipt_add", "receipt_change", "receipt_clear", "model_add", "model_change", "model_clear", "prepared_add", "prepared_change", "prepared_clear"} {
 		t.Run(change, func(t *testing.T) {
 			db, err := sql.Open("sqlite3", filepath.Join(t.TempDir(), "delta.db"))
 			if err != nil {
@@ -38,6 +38,12 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 			if change == "model_change" || change == "model_clear" {
 				before.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1", Calls: []ToolCallReceipt{{ID: "tool-1", State: "STARTED"}}}
 			}
+			if change == "prepared_add" || change == "prepared_change" || change == "prepared_clear" {
+				before.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1"}
+				if change != "prepared_add" {
+					before.PendingToolTurn.PreparedAnswer = &Message{ID: "answer-1", Content: "before"}
+				}
+			}
 			after := before
 			switch change {
 			case "active_turn":
@@ -56,6 +62,13 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 				after.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1", Calls: []ToolCallReceipt{{ID: "tool-1", State: "UNCERTAIN"}}}
 			case "model_clear":
 				after.PendingToolTurn = nil
+			case "prepared_add", "prepared_change", "prepared_clear":
+				v := *before.PendingToolTurn
+				v.PreparedAnswer = &Message{ID: "answer-1", Content: "prepared"}
+				if change == "prepared_clear" {
+					v.PreparedAnswer = nil
+				}
+				after.PendingToolTurn = &v
 			}
 			tx, err := db.Begin()
 			if err != nil {
@@ -142,7 +155,7 @@ func TestMySQLSchema5RecoveryReceiptSurvivesReopen(t *testing.T) {
 		t.Fatal("receipt clear was skipped")
 	}
 	mutate(func(v *Session) {
-		v.PendingToolTurn = &PendingToolTurn{TurnID: "turn-original", Calls: []ToolCallReceipt{{ID: "tool-original", State: "UNCERTAIN"}}}
+		v.PendingToolTurn = &PendingToolTurn{TurnID: "turn-original", Calls: []ToolCallReceipt{{ID: "tool-original", State: "RESPONSE_RECEIVED"}}, PreparedAnswer: &Message{ID: "answer-original", Content: "prepared model answer"}}
 	})
 	if err = store.Close(); err != nil {
 		t.Fatal(err)
@@ -152,7 +165,7 @@ func TestMySQLSchema5RecoveryReceiptSurvivesReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	journal := store.ReadOperational().Sessions[id].PendingToolTurn
-	if journal == nil || len(journal.Calls) != 1 || journal.Calls[0].ID != "tool-original" {
+	if journal == nil || len(journal.Calls) != 1 || journal.Calls[0].ID != "tool-original" || journal.PreparedAnswer == nil || journal.PreparedAnswer.Content != "prepared model answer" {
 		t.Fatal("model journal missing after MySQL reopen")
 	}
 	mutate(func(v *Session) { v.PendingToolTurn = nil })
@@ -160,4 +173,19 @@ func TestMySQLSchema5RecoveryReceiptSurvivesReopen(t *testing.T) {
 		t.Fatal("model journal clear skipped")
 	}
 
+}
+
+func TestSessionCloneIsolatesPreparedAnswer(t *testing.T) {
+	before := map[string]Session{"s": {ID: "s", PendingToolTurn: &PendingToolTurn{PreparedAnswer: &Message{
+		Content: "original", Resources: []ResourceUse{{Type: "SERVICE", ID: "svc", Action: "service.invoke"}}, Result: json.RawMessage(`{"status":"SUCCESS"}`),
+	}}}}
+	after := cloneSessionMap(before)
+	answer := after["s"].PendingToolTurn.PreparedAnswer
+	answer.Content = "changed"
+	answer.Resources[0].ID = "changed"
+	answer.Result[0] = '['
+	original := before["s"].PendingToolTurn.PreparedAnswer
+	if original.Content != "original" || original.Resources[0].ID != "svc" || original.Result[0] != '{' {
+		t.Fatal("prepared result aliases original transaction snapshot")
+	}
 }

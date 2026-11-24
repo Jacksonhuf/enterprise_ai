@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -26,7 +27,7 @@ func (s *Server) recoverServiceTurn(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	if session.PendingToolTurn != nil {
-		return fail(409, "REFERENCE_NOT_READY", "模型工具轮次需要核实原调用，禁止自动重放")
+		return s.recoverPreparedModelAnswer(w, r, p, session)
 	}
 	receipt := session.PendingServiceTurn
 	if receipt == nil {
@@ -127,6 +128,17 @@ func (s *Server) completeServiceTurn(ctx context.Context, p governance.Principal
 		v, exists := st.Sessions[session.ID]
 		if !exists || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.ActiveTurnID != turn {
 			return fail(409, "VERSION_INCOMPATIBLE", "轮次已完成或状态已变更")
+		}
+		if session.PendingToolTurn != nil && !reflect.DeepEqual(v.PendingToolTurn, session.PendingToolTurn) {
+			return fail(409, "VERSION_INCOMPATIBLE", "模型恢复检查点已变更")
+		}
+		if v.PendingToolTurn != nil && v.PendingToolTurn.PreparedAnswer != nil {
+			if err := validatePreparedModelAnswer(v); err != nil {
+				return err
+			}
+			if err := s.authorizePreparedModelAnswer(*st, p, v); err != nil {
+				return err
+			}
 		}
 		if len(v.Messages) == 0 && !disableTitle && !v.TitleCustomized && (v.Title == "新对话" || v.Title == "新的补货分析") {
 			v.Title = string([]rune(user.Content)[:min(len([]rune(user.Content)), 30)])

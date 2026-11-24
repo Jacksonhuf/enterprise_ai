@@ -686,3 +686,36 @@ FGX-14 lookup继续仅认可信完成缓存：没有完成记录就UNKNOWN，不
 原平台执行数保持1，重启提交拒绝且lookup UNKNOWN，不拿不完整记录自动补造成功结果。
 完成缓存的读—改—写现有原子替换之外增加进程内互斥，服务/直接请求并发完成不互相覆盖。
 仍限定单运行实例JSON验证部署，直接D查询状态不等于模型续推理或业务补偿已验收。
+
+
+## 2026-11-24 已完成模型答案的准备态恢复
+
+PendingToolTurn增加服务端prepared_answer及disable_title。模型引擎正常完成、全部受控
+调用已收到响应且工具原成功校验通过后，在提交消息前单独持久保存完整待提交assistant消息。
+这会保存已经验证的最终模型文本、原权威result、执行/发布/Turn/消息ID及资源使用清单；
+原ToolCallReceipt仍不保存工具参数、模型凭据、原始中间推理或完整工具输出序列。
+与已有最终消息一样受会话租户/所有者及当前资源权限保护，不向会话/列表/改名响应输出准备态。
+
+POST /api/v1/sessions/{session_id}/recover 仍严格接受{}。有prepared_answer时，只有当前
+Go宿主没有执行中任务、原发布存在、用户/assistant/Turn/执行/成功result绑定完整、调用
+全部RESPONSE_RECEIVED且资源使用清单覆盖原调用时，才提交原消息。提交前和消息事务内
+均复核当前应用和资源授权；消息事务比较原检查点及ActiveTurnID，防止并发完成或状态变更。
+准备态一旦写入，不再接受该轮次的工具检查点更新。
+
+| 情况 | recover行为 |
+|---|---|
+| 所有者/租户不符 | 404 |
+| 应用或任一结果资源权限撤销 | 403，不展示结果、不清除准备态 |
+| 原发布删除、检查点被改变 | 409 VERSION_INCOMPATIBLE |
+| 无准备态、原工具未确认、消息/结果绑定不完整 | 409 REFERENCE_NOT_READY，禁止业务重放 |
+| 可信准备态完整 | 200 COMPLETED，原turn_id和message_id；reasoning_resumed=false、safe_to_resubmit_same_key=false |
+| 已完成后重复recover | 既有NO_PENDING_RECOVERY，不重复消息/审计/业务/模型 |
+
+此恢复不请求D/E lookup或业务执行，也不请求模型；可以在模型注册表为空时完成。
+原disable_title在恢复中保持，原发布与当前发布可不同但必须仍存在。完成后沿原消息/审计/
+已启用outbox事务清除准备态。停止接收、原模型工具结果未知时的行为保持。
+MySQL关系会话的比较覆盖准备态，事务快照深拷贝prepared_answer、资源切片和result字节；
+SQLite兼容SQL落盘及真实MySQL schema5专项分别维护，不将前者当真实库验收。
+
+该能力只提交已经完成且保存的答案；未完成模型推理、只留下工具结果或旧无准备态记录，
+不能据此续推理，也不能把最后一个工具结果当模型最终结论。此类上下文持久化和恢复仍待开发。
