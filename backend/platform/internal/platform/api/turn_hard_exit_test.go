@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	api "github.com/Tencent/WeKnora/internal/platform/api"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
@@ -41,6 +42,12 @@ func TestTurnHardExitProcessHelper(t *testing.T) {
 	key := []byte("hard-exit-signing-test-only")
 	client := &cognitive.Client{ServiceToken: hardExitToken, SigningKey: key, BaseURL: os.Getenv("TEST_TURN_COGNITIVE_URL"), HTTP: &http.Client{Timeout: 30 * time.Second}}
 	host := &api.Server{Store: store, Client: client, ServiceToken: hardExitToken, SigningKey: key}
+	if modelURL := os.Getenv("TEST_TURN_MODEL_URL"); modelURL != "" {
+		host.Models, err = agentruntime.New([]agentruntime.ModelConfig{{ID: "prepared-model", Name: "prepared protocol fixture", Model: "fixture", BaseURL: modelURL + "/v1", APIKeyEnv: "TEST_TURN_MODEL_KEY"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	listener, err := net.Listen("tcp", os.Getenv("TEST_TURN_ADDRESS"))
 	if err != nil {
 		t.Fatal(err)

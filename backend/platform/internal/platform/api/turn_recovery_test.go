@@ -51,11 +51,14 @@ func (x *lostServiceResponse) RoundTrip(r *http.Request) (*http.Response, error)
 }
 
 func recoveryFixture(t *testing.T, realDE, sqlite bool) (*fixture, *lostServiceResponse, func()) {
+	return recoveryFixtureAt(t, realDE, sqlite, filepath.Join(t.TempDir(), "state"))
+}
+
+func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture, *lostServiceResponse, func()) {
 	t.Helper()
 	if realDE && os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
 		t.Skip("real D/E tests require COGNARA_REQUIRE_FG_DE_TESTS=1")
 	}
-	path := filepath.Join(t.TempDir(), "state")
 	open := func() *app.Store {
 		var store *app.Store
 		var err error

@@ -203,6 +203,11 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	if ctx.Err() != nil {
 		return fail(409, "EXECUTION_TIMEOUT", "本次接收已停止；远端执行状态须另行确认")
 	}
+	if release.Config.ModelPrompt.ModelID != "validation-only" && len(checks) > 0 {
+		if e = s.prepareModelAnswer(ctx, p, session, turn, answer, req.DisableTitle); e != nil {
+			return e
+		}
+	}
 	if e = s.completeServiceTurn(r.Context(), p, session, turn, user, answer, checks, req.DisableTitle, requestID(r)); e != nil {
 		return e
 	}

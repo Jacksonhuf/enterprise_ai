@@ -1,0 +1,142 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/governance"
+)
+
+// Persist only an already verified final answer. Intermediate reasoning cannot be resumed from this record.
+func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal, session app.Session, turn string, answer app.Message, disableTitle bool) error {
+	return s.applySessionMutation(ctx, func(st *app.State) error {
+		v, ok := st.Sessions[session.ID]
+		if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.AppID != p.ApplicationID || v.ActiveTurnID != turn || v.PendingToolTurn == nil {
+			return fail(409, "VERSION_INCOMPATIBLE", "模型轮次状态已变更")
+		}
+		if v.PendingToolTurn.PreparedAnswer != nil {
+			return fail(409, "VERSION_INCOMPATIBLE", "模型答案已准备完成")
+		}
+		pending := *v.PendingToolTurn
+		pending.PreparedAnswer = &answer
+		pending.DisableTitle = disableTitle
+		v.PendingToolTurn = &pending
+		if err := validatePreparedModelAnswer(v); err != nil {
+			return err
+		}
+		if err := s.authorizePreparedModelAnswer(*st, p, v); err != nil {
+			return err
+		}
+		v.UpdatedAt = app.Now()
+		st.Sessions[v.ID] = v
+		return nil
+	})
+}
+
+func validatePreparedModelAnswer(session app.Session) error {
+	bad := func() error {
+		return fail(409, "REFERENCE_NOT_READY", "模型答案或工具凭据尚不完整，禁止重放")
+	}
+	pending := session.PendingToolTurn
+	if pending == nil || session.PendingServiceTurn != nil || pending.TurnID == "" || pending.TurnID != session.ActiveTurnID ||
+		pending.ReleaseID == "" || pending.AssistantMessageID == "" || pending.UserMessage.ID == "" ||
+		pending.UserMessage.Role != "user" || pending.UserMessage.SessionID != session.ID ||
+		!pending.UserMessage.Completed || len(pending.Calls) == 0 || len(pending.Calls) > 8 || pending.PreparedAnswer == nil {
+		return bad()
+	}
+	answer := pending.PreparedAnswer
+	if answer.ID != pending.AssistantMessageID || answer.ID == pending.UserMessage.ID || answer.SessionID != session.ID ||
+		answer.ReleaseID != pending.ReleaseID || answer.TurnID != pending.TurnID || answer.Role != "assistant" ||
+		!answer.Completed || answer.AuthorizationProfile != 1 || answer.ContentRedacted || strings.TrimSpace(answer.Content) == "" ||
+		answer.ExecutionID == "" || len(answer.Resources) == 0 {
+		return bad()
+	}
+	var result struct {
+		Status string `json:"status"`
+		Steps  []struct {
+			ID string `json:"execution_id"`
+		} `json:"step_executions"`
+	}
+	if json.Unmarshal(answer.Result, &result) != nil || result.Status != "SUCCESS" || len(result.Steps) == 0 || result.Steps[0].ID != answer.ExecutionID {
+		return bad()
+	}
+	resources := map[app.ResourceUse]bool{}
+	for _, c := range answer.Resources {
+		if c.ID == "" || (c.Type != "SERVICE" || c.Action != "service.invoke") &&
+			(c.Type != "ASSET" || c.Action != "execution.invoke" && c.Action != "asset.context.read" && c.Action != "asset.discover") {
+			return bad()
+		}
+		resources[c] = true
+	}
+	seen := map[string]bool{}
+	for _, call := range pending.Calls {
+		if call.ID == "" || call.ID != call.IdempotencyKey || seen[call.ID] || !validRecoveryDigest.MatchString(call.RequestDigest) ||
+			call.State != "RESPONSE_RECEIVED" || call.ResourceID == "" {
+			return bad()
+		}
+		seen[call.ID] = true
+		switch {
+		case call.Operation == "SERVICE_EXECUTION" && call.ResourceType == "SERVICE":
+			if !resources[app.ResourceUse{Type: "SERVICE", ID: call.ResourceID, Action: "service.invoke"}] {
+				return bad()
+			}
+		case call.Operation == "DIRECT_EXECUTION" && call.ResourceType == "ASSET":
+			if !resources[app.ResourceUse{Type: "ASSET", ID: call.ResourceID, Action: "execution.invoke"}] ||
+				!resources[app.ResourceUse{Type: "ASSET", ID: call.ResourceID, Action: "asset.context.read"}] {
+				return bad()
+			}
+		default:
+			return bad()
+		}
+	}
+	return nil
+}
+
+func (s *Server) authorizePreparedModelAnswer(st app.State, p governance.Principal, session app.Session) error {
+	a, ok := st.Apps[session.AppID]
+	if !ok || !s.canUse(st, p, a) {
+		return fail(403, "AUTHORIZATION_DENIED", "应用使用授权已撤销")
+	}
+	found := false
+	for _, release := range a.Releases {
+		if release.ID == session.PendingToolTurn.ReleaseID {
+			found = true
+		}
+	}
+	if !found {
+		return fail(409, "VERSION_INCOMPATIBLE", "原发布不存在，不能提交模型答案")
+	}
+	for _, c := range session.PendingToolTurn.PreparedAnswer.Resources {
+		if !s.canResource(st, p, c.Type, c.ID, c.Action) {
+			return fail(403, "AUTHORIZATION_DENIED", "模型答案资源授权已撤销")
+		}
+	}
+	return nil
+}
+
+func (s *Server) recoverPreparedModelAnswer(w http.ResponseWriter, r *http.Request, p governance.Principal, session app.Session) error {
+	s.mu.Lock()
+	_, running := s.running[session.ID]
+	s.mu.Unlock()
+	if running {
+		return fail(409, "REFERENCE_NOT_READY", "原模型轮次仍在执行，请稍后查询")
+	}
+	if err := validatePreparedModelAnswer(session); err != nil {
+		return err
+	}
+	pending := session.PendingToolTurn
+	p.ApplicationID, p.ReleaseID, p.TurnID, p.Purpose = session.AppID, pending.ReleaseID, pending.TurnID, "execution_recovery"
+	if err := s.authorizePreparedModelAnswer(s.Store.ReadOperational(), p, session); err != nil {
+		return err
+	}
+	answer := *pending.PreparedAnswer
+	if err := s.completeServiceTurn(r.Context(), p, session, pending.TurnID, pending.UserMessage, answer, answer.Resources, pending.DisableTitle, requestID(r)); err != nil {
+		return err
+	}
+	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID,
+		"safe_to_resubmit_same_key": false, "reasoning_resumed": false})
+	return nil
+}

@@ -116,6 +116,8 @@ type ToolCallReceipt struct {
 	State          string `json:"state"`
 }
 type PendingToolTurn struct {
+	PreparedAnswer     *Message          `json:"prepared_answer,omitempty"`
+	DisableTitle       bool              `json:"disable_title,omitempty"`
 	TurnID             string            `json:"turn_id"`
 	ReleaseID          string            `json:"application_release_id"`
 	AssistantMessageID string            `json:"assistant_message_id"`

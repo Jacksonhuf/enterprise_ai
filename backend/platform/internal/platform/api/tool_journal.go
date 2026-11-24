@@ -36,6 +36,9 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 			if v.PendingToolTurn != nil {
 				pending = *v.PendingToolTurn
 				pending.Calls = append([]app.ToolCallReceipt(nil), pending.Calls...)
+				if pending.PreparedAnswer != nil {
+					return fail(409, "VERSION_INCOMPATIBLE", "模型答案已准备完成，禁止继续派发工具")
+				}
 				if pending.TurnID != turn || pending.ReleaseID != p.ReleaseID || pending.AssistantMessageID != assistantID {
 					return fail(409, "VERSION_INCOMPATIBLE", "工具轮次关联已变更")
 				}
