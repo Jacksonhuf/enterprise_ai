@@ -92,7 +92,7 @@ jobs:
           python -m pip install -q -r ontoexec/requirements.txt httpx pytest
           python -m pytest -q ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_internal_routes.py
           python3 ontoexec/scripts/check_fg_integrated_orders.py
-          python -m pytest -q ontoexec/tests/test_fg_async_task_security.py ontoexec/tests/test_fg_async_fixture_isolation.py ontoexec/tests/test_fg_recovery_security.py ontoexec/tests/test_fg_cancel_security.py
+          python -m pytest -q ontoexec/tests/test_fg_async_task_security.py ontoexec/tests/test_fg_async_fixture_isolation.py ontoexec/tests/test_fg_recovery_security.py ontoexec/tests/test_fg_cancel_security.py ontoexec/tests/test_fg_async_restart.py
           COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-token python3 ontoexec/scripts/fg_de_smoke.py
       - name: F/G ↔ D/E integrated smoke (SO1002 usage + outbox)
         run: |

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import threading
+import tempfile
 from datetime import datetime, timezone
 from typing import Any
 
@@ -42,7 +43,19 @@ def _load() -> dict[str, Any]:
 
 def _save(data: dict[str, Any]) -> None:
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    _path().write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    # A killed writer must leave either the old or new complete task document.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=config.DATA_DIR,
+                                         prefix="fg_async_tasks-", suffix=".tmp", delete=False) as handle:
+            temporary = handle.name
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, _path())
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def _owner(auth) -> dict[str, str]:
@@ -148,12 +161,20 @@ def submit_service_task(auth, idem: str, body: dict[str, Any]) -> dict[str, Any]
         }
         data[task_id] = record
         _save(data)
-    threading.Thread(
-        target=_run_service_task,
-        args=(task_id, auth, idem, body),
-        daemon=True,
-        name=f"fg-async-{task_id}",
-    ).start()
+    from .fg_async_recovery import acquire_worker_lease
+
+    lease = acquire_worker_lease()
+    try:
+        threading.Thread(
+            target=_run_service_task_leased,
+            args=(task_id, auth, idem, body, lease),
+            daemon=True,
+            name=f"fg-async-{task_id}",
+        ).start()
+    except Exception:
+        if lease is not None:
+            os.close(lease)
+        raise
     return public_task_view(record)
 
 
@@ -187,7 +208,15 @@ def _patch_task(task_id: str, **fields: Any) -> None:
 
 
 def _run_service_task(task_id: str, auth, idem: str, body: dict[str, Any]) -> None:
-    _patch_task(task_id, state="RUNNING")
+    # Claim under the same lock as pending cancellation; a late worker cannot
+    # resurrect a canceled or already claimed task.
+    with _lock:
+        data = _load()
+        row = data.get(task_id)
+        if not row or row.get("state") != "PENDING":
+            return
+        row.update(state="RUNNING", updated_at=_now())
+        _save(data)
     try:
         payload = execute_service_execution(auth, idem, body)
         _patch_task(task_id, state="SUCCEEDED", result=payload, error=None)
@@ -208,17 +237,20 @@ def _run_service_task(task_id: str, auth, idem: str, body: dict[str, Any]) -> No
 
 
 def cancel_task(task_id: str) -> dict[str, Any]:
-    record = get_task(task_id)
-    if not record:
-        raise DeError("ASSET_UNAVAILABLE", "异步任务不存在")
-    state = record.get("state")
-    if state in ("SUCCEEDED", "FAILED", "CANCELED"):
-        return {
-            "task_id": task_id,
-            "status": "NO_OP_ALREADY_COMPLETED",
-            "state": state,
-            "message": "任务已结束",
-        }
+    with _lock:
+        data = _load()
+        record = data.get(task_id)
+        if not record:
+            raise DeError("ASSET_UNAVAILABLE", "异步任务不存在")
+        state = record.get("state")
+        if state in ("SUCCEEDED", "FAILED", "CANCELED"):
+            return {"task_id": task_id, "status": "NO_OP_ALREADY_COMPLETED",
+                    "state": state, "message": "任务已结束"}
+        if state == "PENDING":
+            record.update(state="CANCELED", updated_at=_now(),
+                          error={"code": "EXECUTION_ERROR", "message": "提交后启动前已取消"})
+            _save(data)
+            return {"task_id": task_id, "status": "CANCELED", "state": "CANCELED"}
     from .fg_abort_signal import async_abort_enabled, request_abort
 
     svc = record.get("service_execution_id") or ""
@@ -233,12 +265,17 @@ def cancel_task(task_id: str) -> dict[str, Any]:
             "downstream_abort_signaled": True,
             "message": "已向进行中的异步任务发出协作式中止信号",
         }
-    if state == "PENDING":
-        _patch_task(task_id, state="CANCELED", error={"code": "EXECUTION_ERROR", "message": "提交后启动前已取消"})
-        return {"task_id": task_id, "status": "CANCELED", "state": "CANCELED"}
     return {
         "task_id": task_id,
         "status": "CANCEL_RECEIVED",
         "state": state,
         "message": "已记录取消意图；未启用协作式中止时无法保证立即停下",
     }
+
+
+def _run_service_task_leased(task_id, auth, idem, body, lease):
+    try:
+        _run_service_task(task_id, auth, idem, body)
+    finally:
+        if lease is not None:
+            os.close(lease)
