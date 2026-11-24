@@ -175,3 +175,39 @@ def test_completed_service_lookup_rechecks_permission_without_reexecuting(plane)
         assert sum(url.endswith("usage-events") for url, _ in calls) == before
     finally:
         denied.clear()
+
+
+def test_service_runtime_binds_running_and_completed_cancel(plane, monkeypatch):
+    from app import e
+    from app.fg_in_flight import record_by_id
+
+    original = e.invoke
+    running_ids = []
+
+    def invoke_and_inspect(*args, **kwargs):
+        target = kwargs["correlation"]["execution_namespace"]
+        row = record_by_id(target)
+        assert row["owner"] == {"tenant_id": "42", "actor_user_id": "orders-user", "application_id": "orders-app"}
+        assert row["resource"] == {"type": "SERVICE", "id": SERVICE, "actions": ["service.invoke"]}
+        running_ids.append(target)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(e, "invoke", invoke_and_inspect)
+    response = invoke(plane, "SO1003")
+    assert response.status_code == 200 and response.json()["status"] == "SUCCESS"
+    assert len(running_ids) == 1
+    target = running_ids[0]
+    assert record_by_id(target) is None
+    headers = {"Authorization": "Bearer integrated-orders-test-only", "X-Delegation-Token": "orders-user",
+               "X-Invocation-Purpose": "execution_cancel", "Idempotency-Key": uuid.uuid4().hex}
+    before = sum(url.endswith("usage-events") for url, _ in plane[1])
+    first = plane[0].post(f"/internal/v1/service-executions/{target}/cancel", json={}, headers=headers)
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "NO_OP_ALREADY_COMPLETED"
+    plane[2].add("service.invoke")
+    try:
+        denied = plane[0].post(f"/internal/v1/service-executions/{target}/cancel", json={}, headers=headers)
+        assert denied.status_code == 403, denied.text
+        assert sum(url.endswith("usage-events") for url, _ in plane[1]) == before
+    finally:
+        plane[2].clear()

@@ -16,20 +16,10 @@ def recover_completed(auth, operation: str, idem_key: str, digest: str) -> dict:
     row = record_for(owner_key(auth.principal), operation, idem_key)
     if row is None:
         return result
-    owner = principal_binding(auth.principal)
-    resource = row.get("resource")
-    direct = operation == "DIRECT_EXECUTION"
-    allowed = [["execution.invoke"], ["execution.invoke", "asset.context.read"]] if direct else [["service.invoke"]]
-    if (not all(owner.values()) or row.get("owner") != owner
-            or not isinstance(resource, dict)
-            or resource.get("type") != ("ASSET" if direct else "SERVICE")
-            or not isinstance(resource.get("id"), str) or not resource["id"]
-            or resource.get("actions") not in allowed):
-        raise DeError("ASSET_UNAVAILABLE", "执行恢复记录不可用")
-    for action in resource["actions"]:
-        auth.check(resource["type"], resource["id"], action)
+    authorize_execution_record(auth, row)
     if row.get("digest") != digest:
         raise DeError("IDEMPOTENCY_CONFLICT", "原请求摘要不一致")
+    direct = operation == "DIRECT_EXECUTION"
     result.update(state="COMPLETED")
     result["execution_id" if direct else "service_execution_id"] = row.get(
         "execution_id" if direct else "service_execution_id", "")
@@ -39,3 +29,21 @@ def recover_completed(auth, operation: str, idem_key: str, digest: str) -> dict:
         "execution_id": row.get("execution_id", ""),
         "service_execution_id": row.get("service_execution_id", ""),
     })
+
+
+def authorize_execution_record(auth, row: dict) -> None:
+    """Check trusted ownership and current resource access before any replay/effect."""
+    owner = principal_binding(auth.principal)
+    resource = row.get("resource")
+    operation = row.get("operation")
+    direct = operation == "DIRECT_EXECUTION"
+    allowed = [["execution.invoke"], ["execution.invoke", "asset.context.read"]] if direct else [["service.invoke"]]
+    if (operation not in ("DIRECT_EXECUTION", "SERVICE_EXECUTION")
+            or not all(owner.values()) or row.get("owner") != owner
+            or not isinstance(resource, dict)
+            or resource.get("type") != ("ASSET" if direct else "SERVICE")
+            or not isinstance(resource.get("id"), str) or not resource["id"]
+            or resource.get("actions") not in allowed):
+        raise DeError("ASSET_UNAVAILABLE", "执行记录不可用")
+    for action in resource["actions"]:
+        auth.check(resource["type"], resource["id"], action)

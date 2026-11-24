@@ -1,6 +1,7 @@
 """R14: idempotent cancel request records (validation stub)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from typing import Any
@@ -44,3 +45,10 @@ def record(idempotency_key: str, body: dict[str, Any]) -> dict[str, Any]:
     data[idempotency_key] = {"body": body}
     _save(data)
     return body
+
+def cancel_replay_key(principal: dict[str, Any], operation: str, idem: str) -> str:
+    from .fg_idempotency import principal_binding
+
+    binding = [principal_binding(principal), operation, idem]
+    raw = json.dumps(binding, sort_keys=True, separators=(",", ":"))
+    return "cancel_v2_" + hashlib.sha256(raw.encode()).hexdigest()

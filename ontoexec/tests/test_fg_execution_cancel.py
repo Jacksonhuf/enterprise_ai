@@ -1,4 +1,4 @@
-"""R14: cancel routes return NOT_SUPPORTED (contract stub)."""
+"""R14: unknown cancellation targets fail closed."""
 from __future__ import annotations
 
 import os
@@ -18,7 +18,7 @@ from app.fg_api import app
 
 
 class ExecutionCancelTests(unittest.TestCase):
-    def test_cancel_not_supported(self):
+    def test_unknown_cancel_is_unavailable(self):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
@@ -32,6 +32,7 @@ class ExecutionCancelTests(unittest.TestCase):
 
             def json(self):
                 return {
+                    "decision": "ALLOW",
                     "active": True,
                     "principal_context": {
                         "tenant_id": "42",
@@ -40,7 +41,10 @@ class ExecutionCancelTests(unittest.TestCase):
                     },
                 }
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
+                patch("app.fg_cancel.DATA_DIR", Path(tmp)), \
+                patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,
                 {
@@ -54,10 +58,8 @@ class ExecutionCancelTests(unittest.TestCase):
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
                     client = TestClient(app)
                     r = client.post("/internal/v1/executions/exe_test/cancel", json={}, headers=headers)
-        self.assertEqual(r.status_code, 200)
-        body = r.json()
-        self.assertEqual(body["status"], "NOT_SUPPORTED")
-        self.assertEqual(body["target_id"], "exe_test")
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.json()["error"]["code"], "ASSET_UNAVAILABLE")
 
 
 if __name__ == "__main__":

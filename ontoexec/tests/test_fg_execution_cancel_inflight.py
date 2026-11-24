@@ -34,6 +34,7 @@ class ExecutionCancelInFlightTests(unittest.TestCase):
 
             def json(self):
                 return {
+                    "decision": "ALLOW",
                     "active": True,
                     "principal_context": {
                         "tenant_id": "42",
@@ -42,7 +43,10 @@ class ExecutionCancelInFlightTests(unittest.TestCase):
                     },
                 }
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
+                patch("app.fg_cancel.DATA_DIR", Path(tmp)), \
+                patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,
                 {
@@ -54,7 +58,7 @@ class ExecutionCancelInFlightTests(unittest.TestCase):
                 clear=False,
             ):
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
-                    with service_execution_in_flight("svc_inflight_test"):
+                    with service_execution_in_flight("svc_inflight_test", principal={"tenant_id": "42", "application_id": "app1", "actor_user_id": "u1"}, resource={"type": "SERVICE", "id": "svc-1", "actions": ["service.invoke"]}):
                         client = TestClient(app)
                         r = client.post(
                             "/internal/v1/service-executions/svc_inflight_test/cancel",

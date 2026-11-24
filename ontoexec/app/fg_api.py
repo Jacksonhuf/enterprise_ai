@@ -376,19 +376,16 @@ def execution_evidence(request: Request, execution_id: str):
     return evidence_response(execution_id, auth.principal)
 
 
-def _cancel_response(target_id: str) -> dict:
-    from .fg_idempotency import execution_record_by_id
-    from .fg_in_flight import is_in_flight
-
+def _cancel_response(target_id: str, running: bool, abort_target: str) -> dict:
     base = {
         "cancel_request_id": "cancel_" + uuid.uuid4().hex[:12],
         "target_id": target_id,
     }
-    if is_in_flight(target_id):
+    if running:
         from .fg_abort_signal import async_abort_enabled, request_abort
 
         if async_abort_enabled():
-            request_abort(target_id)
+            request_abort(abort_target)
             return {
                 **base,
                 "status": "CANCEL_ACCEPTED",
@@ -400,44 +397,54 @@ def _cancel_response(target_id: str) -> dict:
             "status": "CANCEL_RECEIVED",
             "message": "已记录取消意图；同步验证路径无法中断进行中的计算",
         }
+    return {**base, "status": "NO_OP_ALREADY_COMPLETED",
+            "message": "执行已完成，取消为无操作；不能声称已经中止进行中的远端任务"}
+
+
+def _cancel_handler(request: Request, auth, target_id: str, operation: str) -> dict:
+    from .fg_cancel import cancel_replay_key, record, replay
+    from .fg_idempotency import execution_record_by_id
+    from .fg_in_flight import record_by_id
+    from .fg_recovery import authorize_execution_record
+
     row = execution_record_by_id(target_id)
-    if row and row.get("result"):
-        msg = "执行已完成，取消为无操作；不能声称已经中止进行中的远端任务"
-        if row.get("service_execution_id") == target_id:
-            msg = "服务执行已完成，取消为无操作"
-        return {**base, "status": "NO_OP_ALREADY_COMPLETED", "message": msg}
-    return {
-        **base,
-        "status": "NOT_SUPPORTED",
-        "message": "当前验证执行为同步完成，不支持远端取消；不能声称已经中止",
-    }
-
-
-def _cancel_handler(request: Request, target_id: str) -> dict:
-    from .fg_cancel import record, replay
-
-    idem = request.headers.get("Idempotency-Key") or request.headers.get("idempotency-key") or ""
-    if idem:
-        cached = replay(idem)
+    running = row is None
+    if row is not None:
+        field = "service_execution_id" if operation == "SERVICE_EXECUTION" else "execution_id"
+        if row.get(field) != target_id:
+            raise DeError("ASSET_UNAVAILABLE", "执行记录不可用")
+    else:
+        row = record_by_id(target_id)
+        kind = "SERVICE_EXECUTION" if operation == "SERVICE_EXECUTION" else "EXECUTION"
+        if row is None or row.get("kind") != kind:
+            raise DeError("ASSET_UNAVAILABLE", "执行记录不可用")
+    authorize_execution_record(auth, row)
+    # Authorization precedes replay: a cached cancellation is never a grant.
+    idem = request.headers.get("idempotency-key", "")
+    scoped_key = cancel_replay_key(auth.principal, operation, idem) if idem else ""
+    if scoped_key:
+        cached = replay(scoped_key)
         if cached:
+            if cached.get("target_id") != target_id:
+                raise DeError("IDEMPOTENCY_CONFLICT", "取消幂等键已绑定其他执行")
             return cached
     from .fg_cancel_intent import record_intent
 
-    body = _cancel_response(target_id)
+    body = _cancel_response(target_id, running, row.get("service_execution_id") or target_id)
     if body.get("status") == "CANCEL_RECEIVED":
         record_intent(target_id)
-    if idem:
-        body = record(idem, body)
+    if scoped_key:
+        body = record(scoped_key, body)
     return body
 
 
 @app.post("/internal/v1/executions/{execution_id}/cancel")
 def execution_cancel(request: Request, execution_id: str):
-    FGAuthorization(request)
-    return _cancel_handler(request, execution_id)
+    auth = FGAuthorization(request)
+    return _cancel_handler(request, auth, execution_id, "DIRECT_EXECUTION")
 
 
 @app.post("/internal/v1/service-executions/{execution_id}/cancel")
 def service_execution_cancel(request: Request, execution_id: str):
-    FGAuthorization(request)
-    return _cancel_handler(request, execution_id)
+    auth = FGAuthorization(request)
+    return _cancel_handler(request, auth, execution_id, "SERVICE_EXECUTION")

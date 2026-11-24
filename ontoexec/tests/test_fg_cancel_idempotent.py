@@ -33,6 +33,7 @@ class CancelIdempotentTests(unittest.TestCase):
 
             def json(self):
                 return {
+                    "decision": "ALLOW",
                     "active": True,
                     "principal_context": {
                         "tenant_id": "42",
@@ -41,7 +42,10 @@ class CancelIdempotentTests(unittest.TestCase):
                     },
                 }
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
+                patch("app.fg_cancel.DATA_DIR", Path(tmp)), \
+                patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,
                 {
@@ -52,10 +56,16 @@ class CancelIdempotentTests(unittest.TestCase):
                 },
                 clear=False,
             ):
+                from app.fg_idempotency import save_completed
+
+                save_completed("42:app1:u1", "DIRECT_EXECUTION", "exec-key", "sha256:" + "a" * 64,
+                               {"status": "SUCCESS"}, execution_id="exe_owned",
+                               principal={"tenant_id": "42", "application_id": "app1", "actor_user_id": "u1"},
+                               resource={"type": "ASSET", "id": "rule-1", "actions": ["execution.invoke"]})
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
                     client = TestClient(app)
-                    first = client.post("/internal/v1/executions/exe_unknown/cancel", json={}, headers=headers).json()
-                    second = client.post("/internal/v1/executions/exe_unknown/cancel", json={}, headers=headers).json()
+                    first = client.post("/internal/v1/executions/exe_owned/cancel", json={}, headers=headers).json()
+                    second = client.post("/internal/v1/executions/exe_owned/cancel", json={}, headers=headers).json()
         self.assertEqual(first["status"], second["status"])
         self.assertEqual(first["cancel_request_id"], second["cancel_request_id"])
 

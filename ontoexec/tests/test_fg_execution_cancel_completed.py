@@ -33,6 +33,7 @@ class ExecutionCancelCompletedTests(unittest.TestCase):
 
             def json(self):
                 return {
+                    "decision": "ALLOW",
                     "active": True,
                     "principal_context": {
                         "tenant_id": "42",
@@ -41,7 +42,10 @@ class ExecutionCancelCompletedTests(unittest.TestCase):
                     },
                 }
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
+                patch("app.fg_cancel.DATA_DIR", Path(tmp)), \
+                patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,
                 {
@@ -60,6 +64,8 @@ class ExecutionCancelCompletedTests(unittest.TestCase):
                     {"status": "SUCCESS"},
                     execution_id="exe_done_1",
                     service_execution_id="svc_done_1",
+                    principal={"tenant_id": "42", "application_id": "app1", "actor_user_id": "u1"},
+                    resource={"type": "SERVICE", "id": "svc-1", "actions": ["service.invoke"]},
                 )
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
                     client = TestClient(app)
