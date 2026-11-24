@@ -603,3 +603,34 @@ ID、原幂等键、SHA256请求摘要、操作及资源，绑定原应用/发�
 生成模型结论，不清除、不换键重跑。stop也不释放未知模型轮次；其他主体仍404。
 该字段从会话读取/列表/重命名响应隐藏。原单服务验证路径的recover行为保持。
 逐条工具lookup、模型续推理、真实模型/多实例恢复另行验收。
+
+
+## 2026-11-24 模型工具原执行状态查询
+
+新增 `POST /api/v1/sessions/{session_id}/tool-executions/lookup`，请求体严格为 `{}`。
+只允许原会话所有者，并检查当前应用使用权限；其他用户/租户404。
+浏览器不能选择调用、原发布、资源、请求摘要或幂等键，未知字段400。
+服务端从持久检查点重建原应用/发布/Turn及 execution_recovery 委托，沿原操作、原键、
+原摘要逐条调用 FGX-14。此接口只观察，不派发业务、不调用模型、不保存工具返回或修改会话。
+
+| 字段 | 语义 |
+|---|---|
+| state | TOOL_EXECUTION_STATUS |
+| turn_id | 原轮次ID |
+| calls[].index | 该检查点内从1起的调用顺序，不返回内部调用ID/幂等键 |
+| calls[].operation | SERVICE_EXECUTION 或 DIRECT_EXECUTION |
+| calls[].resource_type / resource_id | 原SERVICE/ASSET资源 |
+| calls[].checkpoint_state | 原STARTED、RESPONSE_RECEIVED或UNCERTAIN，不因查询改写 |
+| calls[].execution_state | 提供方UNKNOWN或COMPLETED；COMPLETED仅表示有原执行记录，不表示业务SUCCESS |
+| safe_to_resubmit_same_key / reasoning_resumed | 均固定false |
+
+整个调用列表先校验可信绑定、唯一调用、原发布存在及当前资源权限，再查询提供方。
+服务需service.invoke；指标需execution.invoke和asset.context.read。查询完再核对归属、
+应用使用权限、活动Turn、完整检查点及资源权限，防止查询途中撤权或轮次变化后输出旧快照。
+任何一个查询失败，整次返回错误，不输出部分结果。原键、摘要、模型凭据、参数和业务结果均不输出。
+无模型检查点、凭据损坏、本宿主原轮次尚在运行返回409；当前资源撤权403；
+提供方操作不符或非法状态502；损坏JSON由既有连接器归为503。上游授权/冲突等错误沿现有映射。
+
+重复查询不会解除ActiveTurnID，不追加消息/用量/成功事件。即使所有调用COMPLETED，
+原recover仍对模型轮次409，新聊天仍409。完成模型推理需要单独的可信模型上下文恢复协议，
+不将最后一个工具结果当最终模型结论。同步D/E残留、多实例恢复和真实数据库仍另验收。

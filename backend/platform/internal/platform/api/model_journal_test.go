@@ -157,6 +157,26 @@ func TestModelToolJournalBlocksUncertainRunAcrossReopen(t *testing.T) {
 					t.Fatal("journal leaked to browser")
 				}
 				f.request("demo-outsider", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 404)
+
+				lookupPath := "/api/v1/sessions/" + id + "/tool-executions/lookup"
+				f.request("demo-outsider", "POST", lookupPath, map[string]any{}, 404)
+				f.request("demo-engineer", "POST", lookupPath, map[string]any{}, 404)
+				f.request("demo-user", "POST", lookupPath, map[string]any{"idempotency_key": "forged"}, 400)
+				for _, state := range []string{"COMPLETED", "COMPLETED", "UNKNOWN"} {
+					loss.unknown.Store(state == "UNKNOWN")
+					out := f.request("demo-user", "POST", lookupPath, map[string]any{}, 200)
+					view := decode(t, out)
+					calls := view["calls"].([]any)
+					if len(calls) != 1 || calls[0].(map[string]any)["execution_state"] != state || view["reasoning_resumed"] != false || view["safe_to_resubmit_same_key"] != false {
+						t.Fatalf("invalid lookup status: %s", out)
+					}
+					if bytes.Contains(out, []byte(key)) || bytes.Contains(out, []byte(pending.Calls[0].RequestDigest)) || bytes.Contains(out, []byte("service_result")) {
+						t.Fatal("lookup exposed internal receipt or result")
+					}
+				}
+				if loss.lookupCalls.Load() != 3 || f.store.Read().Sessions[id].ActiveTurnID != saved.ActiveTurnID || len(f.store.Read().Sessions[id].Messages) != 0 {
+					t.Fatal("lookup mutated or unlocked model turn")
+				}
 				f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 409)
 				f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "重新核查"}, 409)
 				if models.Load() != modelCount || loss.serviceCalls.Load() != 1 || len(f.store.Read().Usage) != usage {
