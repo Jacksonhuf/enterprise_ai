@@ -26,6 +26,16 @@ def _save(data: dict[str, Any]) -> None:
     _path().write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def principal_binding(principal: dict[str, Any]) -> dict[str, str]:
+    return {k: str(principal.get(k) or "") for k in
+            ("tenant_id", "application_id", "actor_user_id")}
+
+
+def record_for(owner: str, operation: str, idem_key: str) -> dict[str, Any] | None:
+    row = _load().get(_record_key(owner, operation, idem_key))
+    return row if isinstance(row, dict) and row.get("operation") == operation else None
+
+
 def owner_key(principal: dict[str, Any]) -> str:
     return ":".join(
         str(principal.get(k) or "")
@@ -70,10 +80,14 @@ def save_completed(
     result: dict[str, Any],
     execution_id: str = "",
     service_execution_id: str = "",
+    principal: dict[str, Any] | None = None,
+    resource: dict[str, Any] | None = None,
 ) -> None:
     data = _load()
     data[_record_key(owner, operation, idem_key)] = {
         "operation": operation,
+        "owner": principal_binding(principal) if principal is not None else None,
+        "resource": resource,
         "digest": digest,
         "execution_id": execution_id,
         "service_execution_id": service_execution_id,

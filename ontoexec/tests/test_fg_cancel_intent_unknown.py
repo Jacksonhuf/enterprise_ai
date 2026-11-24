@@ -1,4 +1,4 @@
-"""Lookup UNKNOWN becomes CANCEL_INTENT_RECORDED when cancel intent exists."""
+"""Unbound caller hints cannot expose cancellation intents on unknown lookups."""
 from __future__ import annotations
 
 import os
@@ -64,13 +64,14 @@ class CancelIntentUnknownLookupTests(unittest.TestCase):
                         json={
                             "operation": "SERVICE_EXECUTION",
                             "idempotency_key": "missing-key",
-                            "request_digest": "sha256:aa",
+                            "request_digest": "sha256:" + "a" * 64,
                             "execution_id": "exe_orphan_1",
                         },
                         headers=headers_lookup,
                     ).json()
-        self.assertEqual(lookup.get("state"), "CANCEL_INTENT_RECORDED")
-        self.assertTrue(lookup.get("cancel_intent_recorded"))
+        self.assertEqual(lookup.get("state"), "UNKNOWN")
+        self.assertNotIn("cancel_intent_recorded", lookup)
+        self.assertNotIn("execution_id", lookup)
 
 
 if __name__ == "__main__":

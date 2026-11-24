@@ -477,3 +477,25 @@ GET /api/v1/cognitive/governance/audit的参数、错误信封、游标及返回
 成功响应仍为新 Application：独立 app_id/agent_id/draft_revision；name/description使用输入，其余配置复制来源草稿；无当前发布、历史发布、会话或授权继承。该变更不涉及 A–E 内部 HTTP 契约、服务版本或数据库 schema。
 
 模板目录通过已有 GET /apps?purpose=MANAGE&limit=100 按原游标完整读取，独立于管理页搜索和分页；选择后 GET /apps/{id} 获取版本与预览。409要求刷新预览后重新确认；网络/5xx/无效成功响应阻止直接重提，先刷新应用列表核对。接口尚无创建幂等键，不宣称跨重试、跨进程精确一次创建。
+
+
+## 2026-11-24 实现补充：普通执行恢复授权（R14）
+
+适用于D/E `POST /internal/v1/execution-requests/lookup` 不含async_task_id的分支。
+请求operation为DIRECT_EXECUTION或SERVICE_EXECUTION；idempotency_key为1—256字符，
+request_digest为sha256:加64位小写十六进制。沿用execution_recovery身份用途。
+
+| 条件 | HTTP及结果 |
+|---|---|
+| 本主体不存在对应完成记录 | 200 UNKNOWN，safe_to_resubmit_same_key=false |
+| 可信记录归属不匹配、缺少主体或资源动作绑定 | 404 ASSET_UNAVAILABLE，不返回历史结果 |
+| 当前资源权限撤销 | 403 AUTHORIZATION_DENIED |
+| 已授权但摘要不一致 | 409 IDEMPOTENCY_CONFLICT |
+| 参数格式无效 | 400 INVALID_REQUEST |
+| 已授权且摘要一致 | 200 COMPLETED及原结果，不重新执行业务 |
+
+服务恢复检查service.invoke；直接指标恢复检查execution.invoke及asset.context.read；
+纯输入规则恢复检查execution.invoke。资源ID与动作取自执行时保存的可信记录，
+不采用恢复请求携带的资源或主体。普通恢复不使用调用方execution_id/service_execution_id
+提示来查询取消意图。旧记录无可信关联时不自动认领、不建议换键重放，需人工核实。
+async_task_id分支继续按异步任务归属及当前服务授权恢复，本补充不改变其Schema。
