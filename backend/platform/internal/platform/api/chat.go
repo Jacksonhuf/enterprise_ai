@@ -66,7 +66,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	defer func() {
 		_ = s.applySessionMutation(context.Background(), func(st *app.State) error {
 			v, ok := st.Sessions[session.ID]
-			if !ok || v.ActiveTurnID != turn || v.PendingServiceTurn != nil {
+			if !ok || v.ActiveTurnID != turn || (v.PendingServiceTurn != nil || v.PendingToolTurn != nil) {
 				return nil
 			}
 			v.ActiveTurnID = ""
@@ -112,7 +112,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	var result json.RawMessage
 	var remoteErr error
 	if release.Config.ModelPrompt.ModelID != "validation-only" {
-		engine := &agentruntime.Engine{Models: s.Models, Client: s.Client, Authorize: s.CanResource}
+		engine := &agentruntime.Engine{Models: s.Models, Client: s.Client, Authorize: s.CanResource, RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID)}
 		run, err := engine.Run(ctx, agentruntime.Request{Principal: p, Release: release, Session: app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: s.visibleMessages(p, session)}, MessageID: answer.ID, Query: req.Query})
 		if err != nil {
 
@@ -272,7 +272,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	}
 	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
 		cur := st.Sessions[v.ID]
-		if cur.ActiveTurnID != "" && cur.PendingServiceTurn == nil {
+		if cur.ActiveTurnID != "" && cur.PendingServiceTurn == nil && cur.PendingToolTurn == nil {
 			cur.ActiveTurnID = ""
 			cur.UpdatedAt = app.Now()
 			st.Sessions[cur.ID] = cur
@@ -280,7 +280,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	})
 	out := map[string]any{"success": true, "message": "停止接收已处理；本地验证执行通常已结束，不能据此声称远端已取消"}
-	if v.PendingServiceTurn != nil {
+	if v.PendingServiceTurn != nil || v.PendingToolTurn != nil {
 		out["recovery_required"] = true
 	}
 	if remoteCancel != "" {

@@ -28,9 +28,10 @@ type Result struct {
 	CheckedResources []ResourceCheck
 }
 type Engine struct {
-	Models    *Registry
-	Client    *cognitive.Client
-	Authorize func(governance.Principal, string, string, string) bool
+	RecordCall func(context.Context, app.ToolCallReceipt) error
+	Models     *Registry
+	Client     *cognitive.Client
+	Authorize  func(governance.Principal, string, string, string) bool
 }
 
 func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
@@ -39,7 +40,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		return Result{}, err
 	}
 	registry := tools.NewToolRegistry()
-	tool := &serviceTool{client: e.Client, request: r, authorize: e.Authorize, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}}
+	tool := &serviceTool{client: e.Client, request: r, authorize: e.Authorize, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: e.RecordCall}
 	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
 		if name == tool.Name() {
 			registry.RegisterTool(tool)
@@ -85,6 +86,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 
 type ResourceCheck = app.ResourceUse
 type serviceTool struct {
+	recordCall  func(context.Context, app.ToolCallReceipt) error
 	resources   map[string]ResourceCheck
 	mu          sync.Mutex
 	client      *cognitive.Client
@@ -107,6 +109,9 @@ func (*serviceTool) Parameters() json.RawMessage {
 func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.failure != nil {
+		return nil, fmt.Errorf("原工具调用未成功，禁止继续派发")
+	}
 	fail := func(err error) (*types.ToolResult, error) {
 		t.failure = err
 		return nil, fmt.Errorf("认知服务调用失败；未生成业务结论")
@@ -141,7 +146,7 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 		id := app.ID("tool")
 		body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": input.Arguments, "correlation_context": map[string]string{"turn_id": t.request.Principal.TurnID, "application_release_id": t.request.Release.ID, "assistant_message_id": t.request.MessageID, "tool_call_id": id}}
 		var err error
-		raw, err = t.client.Do(ctx, t.request.Principal, "POST", "/internal/v1/service-executions", body, id)
+		raw, err = t.dispatchExecution(ctx, "SERVICE_EXECUTION", "SERVICE", ref.ServiceID, "/internal/v1/service-executions", body, id)
 		if err != nil {
 			return fail(err)
 		}

@@ -25,6 +25,9 @@ func (s *Server) recoverServiceTurn(w http.ResponseWriter, r *http.Request) erro
 	if err = Decode(r, &body); err != nil {
 		return err
 	}
+	if session.PendingToolTurn != nil {
+		return fail(409, "REFERENCE_NOT_READY", "模型工具轮次需要核实原调用，禁止自动重放")
+	}
 	receipt := session.PendingServiceTurn
 	if receipt == nil {
 		if session.ActiveTurnID != "" {
@@ -132,6 +135,7 @@ func (s *Server) completeServiceTurn(ctx context.Context, p governance.Principal
 		v.Messages = append(v.Messages, user, answer)
 		v.ActiveTurnID = ""
 		v.PendingServiceTurn = nil
+		v.PendingToolTurn = nil
 		v.UpdatedAt = app.Now()
 		st.Sessions[v.ID] = v
 		if coCommitTurnOutbox {

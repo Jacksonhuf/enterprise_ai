@@ -11,7 +11,7 @@ import (
 // Exercise the MySQL delta writer against real SQL tables using SQLite's
 // compatible subset. Production MySQL/schema locks are tested separately below.
 func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
-	for _, change := range []string{"active_turn", "receipt_add", "receipt_change", "receipt_clear"} {
+	for _, change := range []string{"active_turn", "receipt_add", "receipt_change", "receipt_clear", "model_add", "model_change", "model_clear"} {
 		t.Run(change, func(t *testing.T) {
 			db, err := sql.Open("sqlite3", filepath.Join(t.TempDir(), "delta.db"))
 			if err != nil {
@@ -35,6 +35,9 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 				v := receipt
 				before.PendingServiceTurn = &v
 			}
+			if change == "model_change" || change == "model_clear" {
+				before.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1", Calls: []ToolCallReceipt{{ID: "tool-1", State: "STARTED"}}}
+			}
 			after := before
 			switch change {
 			case "active_turn":
@@ -47,6 +50,12 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 				after.PendingServiceTurn = &v
 			case "receipt_clear":
 				after.PendingServiceTurn = nil
+			case "model_add":
+				after.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1", Calls: []ToolCallReceipt{{ID: "tool-1", State: "STARTED"}}}
+			case "model_change":
+				after.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1", Calls: []ToolCallReceipt{{ID: "tool-1", State: "UNCERTAIN"}}}
+			case "model_clear":
+				after.PendingToolTurn = nil
 			}
 			tx, err := db.Begin()
 			if err != nil {
@@ -81,6 +90,11 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 			got, _ := json.Marshal(saved.PendingServiceTurn)
 			if saved.ActiveTurnID != after.ActiveTurnID || string(got) != string(want) {
 				t.Fatalf("recovery-only update lost: active=%q want=%q receipt=%s want=%s", saved.ActiveTurnID, after.ActiveTurnID, got, want)
+			}
+			modelWant, _ := json.Marshal(after.PendingToolTurn)
+			modelGot, _ := json.Marshal(saved.PendingToolTurn)
+			if string(modelWant) != string(modelGot) {
+				t.Fatalf("model journal update lost: %s want=%s", modelGot, modelWant)
 			}
 			if saved.UpdatedAt != before.UpdatedAt {
 				t.Fatal("test must not rely on timestamp changes")
@@ -127,4 +141,23 @@ func TestMySQLSchema5RecoveryReceiptSurvivesReopen(t *testing.T) {
 	if store.ReadOperational().Sessions[id].PendingServiceTurn != nil {
 		t.Fatal("receipt clear was skipped")
 	}
+	mutate(func(v *Session) {
+		v.PendingToolTurn = &PendingToolTurn{TurnID: "turn-original", Calls: []ToolCallReceipt{{ID: "tool-original", State: "UNCERTAIN"}}}
+	})
+	if err = store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = OpenMySQL(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	journal := store.ReadOperational().Sessions[id].PendingToolTurn
+	if journal == nil || len(journal.Calls) != 1 || journal.Calls[0].ID != "tool-original" {
+		t.Fatal("model journal missing after MySQL reopen")
+	}
+	mutate(func(v *Session) { v.PendingToolTurn = nil })
+	if store.ReadOperational().Sessions[id].PendingToolTurn != nil {
+		t.Fatal("model journal clear skipped")
+	}
+
 }

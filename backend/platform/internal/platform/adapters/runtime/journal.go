@@ -1,0 +1,40 @@
+package runtime
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
+)
+
+// Only execution operations are journaled. Catalog/context reads remain read-only.
+func (t *serviceTool) dispatchExecution(ctx context.Context, operation, kind, resourceID, path string, body any, key string) (json.RawMessage, error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	record := app.ToolCallReceipt{ID: key, Operation: operation, IdempotencyKey: key,
+		RequestDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(data)), ResourceType: kind, ResourceID: resourceID, State: "STARTED"}
+	if t.recordCall != nil {
+		if err = t.recordCall(ctx, record); err != nil {
+			return nil, fmt.Errorf("tool receipt could not be persisted: %w", err)
+		}
+	}
+	raw, dispatchErr := t.client.Do(ctx, t.request.Principal, "POST", path, body, key)
+	if t.recordCall != nil {
+		record.State = "RESPONSE_RECEIVED"
+		if dispatchErr != nil {
+			record.State = "UNCERTAIN"
+		}
+		// Cancellation of HTTP reception cannot erase the outcome checkpoint.
+		saved, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err = t.recordCall(saved, record); err != nil {
+			return nil, fmt.Errorf("tool outcome could not be persisted: %w", err)
+		}
+	}
+	return raw, dispatchErr
+}
