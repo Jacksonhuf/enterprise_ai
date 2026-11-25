@@ -1,0 +1,8 @@
+# places: recompiled via the actual compiler and fixed KEY grant; not a wire dump.
+SELECT DISTINCT ?subject ?value WHERE { VALUES ?subject { <urn:abc-val:customer/CUST_KEY_01> } ?subject a <urn:enterprise-cognitive-platform:supply-chain#Customer> . ?subject <urn:enterprise-cognitive-platform:supply-chain#places> ?value . VALUES ?value { <urn:abc-val:customer-order/SO1002> } ?value a <urn:enterprise-cognitive-platform:supply-chain#CustomerOrder> . } ORDER BY ASC(?subject) ASC(?value) LIMIT 11 OFFSET 0
+
+# orders: recompiled via the actual compiler and fixed KEY grant; not a wire dump.
+SELECT DISTINCT ?subject ?value WHERE { VALUES ?subject { <urn:abc-val:customer-order/SO1002> } ?subject a <urn:enterprise-cognitive-platform:supply-chain#CustomerOrder> . ?subject <urn:enterprise-cognitive-platform:supply-chain#orders> ?value . VALUES ?value { <urn:abc-val:finished-item/FG_A100> } ?value a <urn:enterprise-cognitive-platform:supply-chain#FinishedItem> . } ORDER BY ASC(?subject) ASC(?value) LIMIT 11 OFFSET 0
+
+# count: recompiled via the actual compiler and fixed KEY grant; not a wire dump.
+SELECT (COUNT(DISTINCT ?subject) AS ?count) WHERE { VALUES ?subject { <urn:abc-val:customer-order/SO1002> } ?subject a <urn:enterprise-cognitive-platform:supply-chain#CustomerOrder> . }

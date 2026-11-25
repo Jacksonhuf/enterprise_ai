@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABC-VAL｜企业认知平台后端验证台</title>
+<style nonce="__CSP_NONCE__">
+:root{color-scheme:light;--navy:#102c3c;--text:#153447;--muted:#4e6878;--line:#ccdae1;--accent:#056d64;--canvas:#f1f5f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--text);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+header{background:var(--navy);color:#f5fbfc;padding:2.4rem max(1.15rem,calc((100% - 1100px)/2));border-bottom:5px solid #38aa98}
+h1{font-size:clamp(1.45rem,4vw,2rem);line-height:1.25;margin:0;letter-spacing:.01em}
+main{max-width:1138px;margin:1.5rem auto;padding:0 1.15rem;display:grid;gap:1rem}
+section{background:white;border:1px solid var(--line);border-radius:12px;padding:1.2rem 1.3rem;min-width:0}
+h2{margin:0;font-size:1.12rem} h3{margin:.8rem 0 .3rem;font-size:.95rem}
+.bar,.actions{display:flex;justify-content:space-between;align-items:center;gap:.65rem;flex-wrap:wrap}
+.actions{justify-content:start;margin:.7rem 0}
+button,select,input{font:inherit;border:1px solid #77929f;border-radius:7px;padding:.4rem .65rem;background:white;color:var(--navy)}
+button{cursor:pointer} button:hover{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.55;cursor:wait} button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #65b7ae;outline-offset:2px}
+input{width:min(100%,23rem)} .message{margin:.5rem 0;color:var(--muted)}
+.good{color:var(--accent);font-weight:650}.warn{color:#9b4710;font-weight:650}
+dl{margin:.6rem 0;display:grid;grid-template-columns:minmax(10rem,1fr) minmax(0,3fr);gap:.2rem .7rem;padding:0}
+dt{color:var(--muted)} dd{margin:0;overflow-wrap:anywhere}
+.table-wrap{overflow:auto} table{width:100%;text-align:left;border-collapse:collapse;min-width:350px}
+td,th{border-bottom:1px solid var(--line);padding:.48rem .55rem;overflow-wrap:anywhere} th{background:#e9f0f2}
+details{margin:.5rem 0} summary{cursor:pointer;color:var(--accent)} code{font-family:ui-monospace,monospace}
+@media(max-width:520px){section{padding:.9rem} dl{grid-template-columns:minmax(0,1fr)} dt{margin-top:.35rem}}
+</style>
+</head>
+<body>
+<header><h1>ABC-VAL｜企业认知平台后端验证台</h1></header>
+<main>
+<section aria-labelledby="status-title">
+<div class="bar"><h2 id="status-title">场景状态</h2><button id="refresh" class="primary">刷新状态</button></div>
+<p class="message" id="runtime" role="status">正在读取运行状态…</p>
+<dl id="scene"></dl>
+</section>
+<section aria-labelledby="query-title">
+<div class="bar"><h2 id="query-title">业务查询</h2><label for="case">测试场景 <select id="case"><option value="vip">VIP</option><option value="key">KEY</option></select></label></div>
+<div class="actions">
+<button data-op="places">客户 → 订单</button><button data-op="orders">订单 → 成品</button>
+<button data-op="chain" class="primary">组合业务链</button><button data-op="count_orders">订单 COUNT</button>
+</div>
+<p class="message" id="query-message" role="status"></p>
+<div class="table-wrap" id="query-result"></div><div id="trace"></div>
+</section>
+<section aria-labelledby="evidence-title">
+<h2 id="evidence-title">执行证据</h2>
+<div class="actions"><label for="evidence-id">证据 ID</label><input id="evidence-id" maxlength="32" spellcheck="false" autocomplete="off"><button id="read">读取证据</button></div>
+<p class="message" id="evidence-message" role="status"></p>
+<dl id="receipt"></dl>
+</section>
+</main>
+<script nonce="__CSP_NONCE__">
+"use strict";
+const byId = id => document.getElementById(id);
+const scene = byId("case");
+const errors = {
+ OPERATOR_AUTH_REQUIRED:"需要本机操作员认证", NOT_FOUND_OR_DENIED:"无权访问或证据不存在",
+ DENIED:"请求被拒绝", NOT_READY:"实时运行尚未就绪", INVALID_REQUEST:"请求格式不正确"
+};
+function message(id, text, state="") {
+ const node=byId(id); node.textContent=text; node.className="message "+state;
+}
+function field(list, label, value) {
+ if (value === null || value === undefined) return;
+ const dt=document.createElement("dt"), dd=document.createElement("dd");
+ dt.textContent=label; dd.textContent=value; list.append(dt,dd);
+}
+function showRef(ref) {return ref ? "r"+ref.revision+" · "+ref.digest : "—";}
+async function api(path, options={}) {
+ const response=await fetch("/api/abc-val/"+path, {cache:"no-store",credentials:"same-origin",...options});
+ const payload=await response.json();
+ if (!response.ok) {
+  const error=payload.error||{};
+  throw new Error((errors[error.code]||"请求失败")+(error.reason?" · "+error.reason:""));
+ }
+ return payload;
+}
+function withCase(path) {return path+"?case="+encodeURIComponent(scene.value);}
+let busy=false;
+async function act(work) {
+ if (busy) return;
+ busy=true; scene.disabled=true; for(const button of document.querySelectorAll("button")) button.disabled=true;
+ try {await work();} finally {busy=false;scene.disabled=false; for(const button of document.querySelectorAll("button")) button.disabled=false;}
+}
+async function status() {
+ const block=byId("scene"); block.replaceChildren();
+ try {
+  const val=await api(withCase("status")), ready=val.status==="READY"&&val.ontop?.available===true;
+  message("runtime",ready?"当前 Ontop 查询可用":"当前不可查询"+(val.ontop?.reason?" · "+val.ontop.reason:""),ready?"good":"warn");
+  field(block,"B1 模型",val.model && [val.model.name,val.model.version?.package_version,val.model.status].filter(Boolean).join(" · "));
+  field(block,"A1 / A6",val.asset && val.asset.id+" · 生效 r"+val.asset.lifecycle_revision);
+  field(block,"A5 Mapping",val.mapping && [val.mapping.id,"r"+val.mapping.revision,"generation "+val.mapping.generation,val.mapping.status].join(" · "));
+  field(block,"C2 当前指针",showRef(val.configuration));
+  field(block,"C2 运行状态",val.activation);
+  for(const [name,item] of Object.entries(val.a4||{})) field(block,"A4 "+name,item.status+" · "+item.elapsed_ms+" ms");
+ } catch(error) {message("runtime",error.message,"warn");}
+}
+function table(rows, operation) {
+ const holder=byId("query-result"); holder.replaceChildren();
+ if (!rows.length) return;
+ const columns=operation==="chain"?[["customer","客户"],["order","客户订单"],["item","成品物料"]]:
+   operation==="places"?[["subject","客户"],["value","客户订单"]]:[["subject","客户订单"],["value","成品物料"]];
+ const table=document.createElement("table"), head=table.createTHead().insertRow(), body=table.createTBody();
+ for(const [,label] of columns) {const cell=document.createElement("th");cell.scope="col";cell.textContent=label;head.append(cell);}
+ for(const item of rows) {const row=body.insertRow();for(const [key] of columns) row.insertCell().textContent=item[key];}
+ holder.append(table);
+}
+function renderEvidence(val) {
+ const block=byId("receipt"); block.replaceChildren();
+ field(block,"证据 / 调用 ID",val.evidence_id+" / "+val.call_id);
+ field(block,"实际 COUNT",val.counts.join(", ")); field(block,"C2 配置",showRef(val.configuration));
+ field(block,"授权引用",val.authorization_ref); field(block,"范围引用",val.scope_ref);
+ if(val.a4) {field(block,"A4 EXECUTION_CONTEXT",val.a4.status+" · "+val.a4.elapsed_ms+" ms");
+   field(block,"A4 授权证据引用",val.a4.data?.references?.evidence_id||"未取得");}
+}
+async function readEvidence() {
+ byId("receipt").replaceChildren();
+ try {
+  const id=byId("evidence-id").value.trim();
+  if(!/^[0-9a-f]{32}$/.test(id)) throw new Error("请输入 32 位证据 ID");
+  const val=await api(withCase("evidence/"+id)); renderEvidence(val); message("evidence-message",val.status,"good");
+ } catch(error){message("evidence-message",error.message,"warn");}
+}
+async function run(operation) {
+ byId("trace").replaceChildren(); byId("query-result").replaceChildren();
+ message("query-message","正在执行…");
+ try {
+  const val=await api("query",{method:"POST",headers:{"Content-Type":"application/json","X-ABC-VAL-Request":"workbench"},
+   body:JSON.stringify({case:scene.value,operation})});
+  if(operation==="count_orders") {byId("evidence-id").value=val.evidence_id; message("query-message","实际 COUNT "+val.counts.join(", "),"good");await readEvidence();return;}
+  table(val.rows,operation);
+  message("query-message",val.rows.length?"返回 "+val.rows.length+" 条":"查询成功，结果为空",val.rows.length?"good":"");
+  for(const [name,call] of Object.entries(val.calls)) {
+   const details=document.createElement("details"), title=document.createElement("summary"), list=document.createElement("dl");
+   title.textContent=name+" · 调用详情";details.append(title,list);
+   field(list,"调用 ID",call.call_id);field(list,"范围引用",call.scope_ref);field(list,"C2 配置",showRef(call.configuration));
+   if(call.has_more) field(list,"结果范围","当前页还有后续结果");
+   byId("trace").append(details);
+  }
+ }catch(error){message("query-message",error.message,"warn");}
+}
+byId("refresh").addEventListener("click",()=>act(status));
+byId("read").addEventListener("click",()=>act(readEvidence));
+scene.addEventListener("change",()=>{byId("query-result").replaceChildren();byId("trace").replaceChildren();byId("receipt").replaceChildren();
+ byId("evidence-id").value="";message("query-message","");message("evidence-message","");act(status);});
+for(const button of document.querySelectorAll("[data-op]")) button.addEventListener("click",()=>act(()=>run(button.dataset.op)));
+act(status);
+</script>
+</body>
+</html>

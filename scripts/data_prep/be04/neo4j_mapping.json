@@ -1,0 +1,670 @@
+{
+  "version": "be04-graph-v1",
+  "source_database": "ontology_demo_database",
+  "ontology": "urn:enterprise-cognitive-platform:supply-chain#SupplyChainOntology",
+  "model_file": "backend/resources/ontology/B1_supply_chain_ontology_v1.1.ttl",
+  "model_version": "1.1.0",
+  "model_sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+  "tables": {
+    "customers": {
+      "key": "customer_id",
+      "columns": {
+        "customer_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "customer_name": {
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        "priority_level": {
+          "type": "varchar(20)",
+          "nullable": false
+        },
+        "credit_limit": {
+          "type": "decimal(18,2)",
+          "nullable": true
+        },
+        "penalty_threshold_days": {
+          "type": "int",
+          "nullable": false
+        },
+        "penalty_rate": {
+          "type": "decimal(8,4)",
+          "nullable": false
+        },
+        "max_penalty_cap": {
+          "type": "decimal(18,2)",
+          "nullable": true
+        },
+        "force_majeure_clause": {
+          "type": "tinyint(1)",
+          "nullable": true
+        },
+        "delivery_reliability": {
+          "type": "decimal(5,4)",
+          "nullable": false
+        },
+        "complaint_sensitivity": {
+          "type": "varchar(10)",
+          "nullable": false
+        },
+        "account_manager": {
+          "type": "varchar(100)",
+          "nullable": true
+        }
+      }
+    },
+    "suppliers": {
+      "key": "supplier_id",
+      "columns": {
+        "supplier_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "supplier_name": {
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        "supplier_tier": {
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        "standard_lt_days": {
+          "type": "int",
+          "nullable": false
+        },
+        "rush_lt_days": {
+          "type": "int",
+          "nullable": false
+        },
+        "lt_variability": {
+          "type": "decimal(10,6)",
+          "nullable": false
+        },
+        "moq": {
+          "type": "decimal(18,4)",
+          "nullable": false
+        },
+        "capacity_limit": {
+          "type": "decimal(18,4)",
+          "nullable": false
+        },
+        "on_time_rate": {
+          "type": "decimal(8,4)",
+          "nullable": false
+        },
+        "quality_pass_rate": {
+          "type": "decimal(8,4)",
+          "nullable": false
+        },
+        "average_delay_days": {
+          "type": "decimal(10,4)",
+          "nullable": false
+        },
+        "geo_risk_level": {
+          "type": "varchar(20)",
+          "nullable": false
+        },
+        "single_source_flag": {
+          "type": "tinyint(1)",
+          "nullable": false
+        }
+      }
+    },
+    "finished_items": {
+      "key": "item_id",
+      "columns": {
+        "item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "item_description": {
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        "item_category": {
+          "type": "varchar(20)",
+          "nullable": false
+        },
+        "safety_stock": {
+          "type": "decimal(18,4)",
+          "nullable": false
+        },
+        "min_order_quantity": {
+          "type": "decimal(18,4)",
+          "nullable": false
+        },
+        "lot_size_rule": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "shelf_life_days": {
+          "type": "int",
+          "nullable": true
+        },
+        "abc_classification": {
+          "type": "varchar(10)",
+          "nullable": false
+        }
+      }
+    },
+    "component_items": {
+      "key": "item_id",
+      "columns": {
+        "item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "item_description": {
+          "type": "varchar(200)",
+          "nullable": true
+        },
+        "item_category": {
+          "type": "varchar(50)",
+          "nullable": true
+        },
+        "base_unit": {
+          "type": "varchar(20)",
+          "nullable": true
+        },
+        "purchase_or_make": {
+          "type": "varchar(20)",
+          "nullable": true
+        }
+      }
+    },
+    "work_centers": {
+      "key": "wc_id",
+      "columns": {
+        "wc_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "wc_name": {
+          "type": "varchar(200)",
+          "nullable": false
+        },
+        "wc_type": {
+          "type": "varchar(20)",
+          "nullable": false
+        },
+        "plant_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "standard_capacity_per_day": {
+          "type": "decimal(18,4)",
+          "nullable": false
+        },
+        "efficiency_factor": {
+          "type": "decimal(8,4)",
+          "nullable": false
+        },
+        "overtime_capacity_per_day": {
+          "type": "decimal(18,4)",
+          "nullable": false
+        },
+        "overtime_cost_rate": {
+          "type": "decimal(18,4)",
+          "nullable": true
+        },
+        "bottleneck_flag": {
+          "type": "tinyint(1)",
+          "nullable": false
+        },
+        "utilization_target": {
+          "type": "decimal(8,4)",
+          "nullable": false
+        }
+      }
+    },
+    "bom_headers": {
+      "key": "bom_id",
+      "columns": {
+        "bom_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "bom_version": {
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        "parent_item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "effective_from": {
+          "type": "date",
+          "nullable": false
+        },
+        "effective_to": {
+          "type": "date",
+          "nullable": true
+        }
+      }
+    },
+    "bom_items": {
+      "key": "bom_item_id",
+      "columns": {
+        "bom_item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "bom_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "child_item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "level": {
+          "type": "int",
+          "nullable": false
+        },
+        "quantity_per": {
+          "type": "decimal(18,6)",
+          "nullable": false
+        },
+        "scrap_factor": {
+          "type": "decimal(10,6)",
+          "nullable": false
+        },
+        "phantom_flag": {
+          "type": "tinyint(1)",
+          "nullable": false
+        },
+        "purchase_or_make": {
+          "type": "varchar(20)",
+          "nullable": false
+        }
+      }
+    },
+    "bom_alternatives": {
+      "key": "alt_id",
+      "columns": {
+        "alt_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "bom_item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "alt_item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "usage_priority": {
+          "type": "int",
+          "nullable": false
+        },
+        "substitution_ratio": {
+          "type": "decimal(12,6)",
+          "nullable": false
+        },
+        "approval_status": {
+          "type": "varchar(30)",
+          "nullable": false
+        }
+      }
+    },
+    "item_suppliers": {
+      "key": "id",
+      "columns": {
+        "id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "supplier_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "is_primary": {
+          "type": "tinyint(1)",
+          "nullable": false
+        }
+      }
+    },
+    "routings": {
+      "key": "routing_id",
+      "columns": {
+        "routing_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "item_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "routing_version": {
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        "routing_type": {
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        "total_lead_time_days": {
+          "type": "decimal(12,4)",
+          "nullable": false
+        },
+        "critical_path_ops": {
+          "type": "json",
+          "nullable": true
+        },
+        "bottleneck_wc_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "min_batch_size": {
+          "type": "decimal(18,4)",
+          "nullable": false
+        },
+        "max_batch_size": {
+          "type": "decimal(18,4)",
+          "nullable": false
+        }
+      }
+    },
+    "routing_operations": {
+      "key": "routing_op_id",
+      "columns": {
+        "routing_op_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "routing_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "op_sequence": {
+          "type": "int",
+          "nullable": false
+        },
+        "wc_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "standard_setup_hours": {
+          "type": "decimal(12,4)",
+          "nullable": false
+        },
+        "standard_process_hours": {
+          "type": "decimal(12,6)",
+          "nullable": false
+        }
+      }
+    },
+    "routing_alternatives": {
+      "key": "id",
+      "columns": {
+        "id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "routing_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "alternative_routing_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "applicability_condition": {
+          "type": "varchar(1000)",
+          "nullable": false
+        }
+      }
+    },
+    "routing_operation_dependencies": {
+      "key": "dependency_id",
+      "columns": {
+        "dependency_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "routing_op_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "predecessor_routing_op_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "overlap_percentage": {
+          "type": "decimal(6,2)",
+          "nullable": true
+        }
+      }
+    },
+    "work_center_setup_matrix": {
+      "key": "setup_id",
+      "columns": {
+        "setup_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "wc_id": {
+          "type": "varchar(50)",
+          "nullable": false
+        },
+        "from_item_id": {
+          "type": "varchar(50)",
+          "nullable": true
+        },
+        "to_item_id": {
+          "type": "varchar(50)",
+          "nullable": true
+        },
+        "setup_time_hours": {
+          "type": "decimal(10,4)",
+          "nullable": true
+        }
+      }
+    }
+  },
+  "nodes": {
+    "customer": {
+      "label": "Customer",
+      "table": "customers",
+      "class": "Customer",
+      "fields": {
+        "customer_id": "customer_id",
+        "customer_name": "customer_name",
+        "priority_level": "priority_level",
+        "delivery_reliability": "delivery_reliability"
+      }
+    },
+    "supplier": {
+      "label": "Supplier",
+      "table": "suppliers",
+      "class": "Supplier",
+      "fields": {
+        "supplier_id": "supplier_id",
+        "supplier_name": "supplier_name",
+        "supplier_tier": "supplier_tier",
+        "moq": "moq",
+        "capacity_limit": "capacity_limit",
+        "geo_risk_level": "geo_risk_level",
+        "single_source_flag": "single_source_flag"
+      }
+    },
+    "lead_time": {
+      "label": "LeadTimeDef",
+      "table": "suppliers",
+      "class": "LeadTimeDef",
+      "fields": {
+        "standard_lt": "standard_lt_days",
+        "rush_lt": "rush_lt_days",
+        "lt_variability": "lt_variability"
+      },
+      "role": "lead-time"
+    },
+    "delivery": {
+      "label": "DeliveryKPI",
+      "table": "suppliers",
+      "class": "DeliveryKPI",
+      "fields": {
+        "on_time_rate": "on_time_rate",
+        "quality_pass_rate": "quality_pass_rate",
+        "average_delay_days": "average_delay_days"
+      },
+      "role": "delivery-kpi"
+    },
+    "finished": {
+      "label": "FinishedItem",
+      "table": "finished_items",
+      "class": "FinishedItem",
+      "fields": {
+        "item_id": "item_id",
+        "item_description": "item_description",
+        "item_category": "item_category",
+        "safety_stock": "safety_stock",
+        "min_order_quantity": "min_order_quantity",
+        "lot_size_rule": "lot_size_rule",
+        "shelf_life_days": "shelf_life_days",
+        "abc_classification": "abc_classification"
+      }
+    },
+    "component": {
+      "label": "BE04Component",
+      "table": "component_items",
+      "class": null,
+      "fields": {
+        "item_id": "item_id",
+        "item_description": "item_description",
+        "item_category": "item_category",
+        "base_unit": "base_unit",
+        "purchase_or_make": "purchase_or_make"
+      }
+    },
+    "center": {
+      "label": "WorkCenter",
+      "table": "work_centers",
+      "class": "WorkCenter",
+      "fields": {
+        "wc_id": "wc_id",
+        "wc_name": "wc_name",
+        "wc_type": "wc_type",
+        "plant_id": "plant_id",
+        "bottleneck_flag": "bottleneck_flag",
+        "utilization_target": "utilization_target"
+      }
+    },
+    "capacity": {
+      "label": "CapacityModel",
+      "table": "work_centers",
+      "class": "CapacityModel",
+      "fields": {
+        "standard_capacity": "standard_capacity_per_day",
+        "efficiency_factor": "efficiency_factor",
+        "overtime_capacity": "overtime_capacity_per_day",
+        "overtime_cost_rate": "overtime_cost_rate"
+      },
+      "role": "capacity"
+    },
+    "header": {
+      "label": "BE04BOMHeader",
+      "table": "bom_headers",
+      "class": null,
+      "fields": {
+        "bom_id": "bom_id",
+        "bom_version": "bom_version",
+        "effective_from": "effective_from",
+        "effective_to": "effective_to"
+      }
+    },
+    "bom_level": {
+      "label": "BOMLevel",
+      "table": "bom_items",
+      "class": "BOMLevel",
+      "fields": {
+        "bom_id": "bom_id",
+        "bom_level": "level",
+        "quantity_per": "quantity_per",
+        "scrap_factor": "scrap_factor",
+        "phantom_flag": "phantom_flag",
+        "purchase_or_make": "purchase_or_make",
+        "bom_version": "bom_version",
+        "effective_from": "effective_from",
+        "effective_to": "effective_to"
+      }
+    },
+    "alternative": {
+      "label": "AlternativeItem",
+      "table": "bom_alternatives",
+      "class": "AlternativeItem",
+      "fields": {
+        "usage_priority": "usage_priority",
+        "substitution_ratio": "substitution_ratio",
+        "approval_status": "approval_status"
+      }
+    },
+    "routing": {
+      "label": "Routing",
+      "table": "routings",
+      "class": "Routing",
+      "fields": {
+        "routing_id": "routing_id",
+        "routing_version": "routing_version",
+        "routing_type": "routing_type",
+        "routing_total_lead_time": "total_lead_time_days",
+        "min_batch_size": "min_batch_size",
+        "max_batch_size": "max_batch_size"
+      }
+    },
+    "template": {
+      "label": "OperationTemplate",
+      "table": "routing_operations",
+      "class": "OperationTemplate",
+      "fields": {
+        "template_op_sequence": "op_sequence",
+        "template_standard_setup": "standard_setup_hours",
+        "template_standard_process": "standard_process_hours"
+      }
+    },
+    "matrix": {
+      "label": "SetupTimeMatrix",
+      "table": "work_centers",
+      "class": "SetupTimeMatrix",
+      "fields": {},
+      "role": "setup-matrix"
+    },
+    "transition": {
+      "label": "BE04SetupTransition",
+      "table": "work_center_setup_matrix",
+      "class": null,
+      "fields": {
+        "setup_time_hours": "setup_time_hours"
+      }
+    }
+  },
+  "relationships": {
+    "SUPPLY_LEAD_TIME": "supply_lead_time",
+    "DELIVERY_PERFORMANCE": "delivery_performance",
+    "CAPACITY_MODEL": "capacity_model",
+    "SETUP_MATRIX": "setup_matrix",
+    "PARENT_ITEM": "parent_item",
+    "CHILD_ITEM": "child_item",
+    "ALTERNATIVE_ITEMS": "alternative_items",
+    "ALT_ITEM_REF": "alt_item_ref",
+    "ROUTING_ITEM_REF": "routing_item_ref",
+    "BOTTLENECK_WC": "bottleneck_wc",
+    "ROUTING_OPERATIONS": "routing_operations",
+    "TEMPLATE_WC_REF": "template_wc_ref",
+    "ALTERNATIVE_ROUTINGS": "alternative_routings",
+    "BE04_BOM_FOR_PARENT": null,
+    "BE04_HAS_LEVEL": null,
+    "BE04_SUPPLIED_BY": null,
+    "BE04_TEMPLATE_PRECEDES": null,
+    "BE04_HAS_TRANSITION": null,
+    "BE04_FROM_ITEM": null,
+    "BE04_TO_ITEM": null
+  }
+}

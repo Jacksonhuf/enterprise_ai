@@ -1,0 +1,520 @@
+{
+  "tables_source": "REPOSITORY_DDL; applied migration history is in ABC-VAL-04",
+  "tables": {
+    "a1_asset": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a1_a2_a3/001_create_a123_assets.sql",
+      "definition_lines": [
+        "    asset_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,",
+        "    module_code VARCHAR(2) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    object_type VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    object_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    domain_key VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    title VARCHAR(160) NOT NULL,",
+        "    technical_type VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    source_revision BIGINT UNSIGNED NULL,",
+        "    verified_at DATETIME(6) NOT NULL,",
+        "    created_at DATETIME(6) NOT NULL,",
+        "    registered_by JSON NOT NULL,",
+        "    snapshot_revision BIGINT UNSIGNED NOT NULL DEFAULT 1,",
+        "    UNIQUE KEY a1_professional_binding (module_code, object_type, object_id, domain_key),",
+        "    CONSTRAINT a1_asset_kind CHECK (",
+        "        (module_code = 'B1' AND object_type = 'MODEL' AND domain_key <> '' AND source_revision IS NULL)",
+        "        OR (module_code = 'C1' AND object_type = 'DATA_RESOURCE' AND domain_key = '' AND source_revision IS NOT NULL)",
+        "        OR (module_code = 'A5' AND object_type = 'MAPPING' AND domain_key = '' AND source_revision IS NOT NULL)",
+        "    )"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    "a2_asset_metadata": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a1_a2_a3/001_create_a123_assets.sql",
+      "definition_lines": [
+        "    asset_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,",
+        "    metadata_json JSON NOT NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL DEFAULT 1,",
+        "    CONSTRAINT a2_asset_identity FOREIGN KEY (asset_id) REFERENCES a1_asset (asset_id)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    "a3_asset_responsibility": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a1_a2_a3/001_create_a123_assets.sql",
+      "definition_lines": [
+        "    asset_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,",
+        "    owner_kind ENUM('USER', 'GROUP') NOT NULL,",
+        "    owner_subject VARCHAR(160) NOT NULL,",
+        "    maintainer_kind ENUM('USER', 'GROUP') NULL,",
+        "    maintainer_subject VARCHAR(160) NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL DEFAULT 1,",
+        "    CONSTRAINT a3_asset_identity FOREIGN KEY (asset_id) REFERENCES a1_asset (asset_id),",
+        "    CONSTRAINT a3_owner_present CHECK (CHAR_LENGTH(owner_subject) > 0),",
+        "    CONSTRAINT a3_maintainer_pair CHECK (",
+        "        (maintainer_kind IS NULL AND maintainer_subject IS NULL)",
+        "        OR (maintainer_kind IS NOT NULL AND maintainer_subject IS NOT NULL AND CHAR_LENGTH(maintainer_subject) > 0)",
+        "    )"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    "a3_asset_responsibility_history": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a1_a2_a3/001_create_a123_assets.sql",
+      "definition_lines": [
+        "    asset_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL,",
+        "    previous_subjects JSON NULL,",
+        "    current_subjects JSON NOT NULL,",
+        "    actor JSON NOT NULL,",
+        "    changed_at DATETIME(6) NOT NULL,",
+        "    reason VARCHAR(512) NOT NULL,",
+        "    PRIMARY KEY (asset_id, revision),",
+        "    CONSTRAINT a3_history_responsibility FOREIGN KEY (asset_id) REFERENCES a3_asset_responsibility (asset_id)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    "a5_mapping": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a5/001_create_a5_mapping.sql",
+      "definition_lines": [
+        "    mapping_id VARBINARY(64) NOT NULL,",
+        "    current_revision BIGINT UNSIGNED NOT NULL,",
+        "    PRIMARY KEY (mapping_id)"
+      ],
+      "storage_options": "ENGINE=InnoDB"
+    },
+    "a5_mapping_revision": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a5/001_create_a5_mapping.sql",
+      "definition_lines": [
+        "    mapping_id VARBINARY(64) NOT NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL,",
+        "    snapshot JSON NOT NULL,",
+        "    PRIMARY KEY (mapping_id, revision),",
+        "    CONSTRAINT fk_a5_revision_mapping FOREIGN KEY (mapping_id) REFERENCES a5_mapping (mapping_id)"
+      ],
+      "storage_options": "ENGINE=InnoDB"
+    },
+    "a5_mapping_formal": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a5/002_add_a5_release.sql",
+      "definition_lines": [
+        "    mapping_id VARBINARY(64) NOT NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL,",
+        "    generation BIGINT UNSIGNED NOT NULL,",
+        "    status VARCHAR(9) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    PRIMARY KEY (mapping_id),",
+        "    CONSTRAINT fk_a5_formal_revision FOREIGN KEY (mapping_id, revision)",
+        "        REFERENCES a5_mapping_revision (mapping_id, revision),",
+        "    CONSTRAINT ck_a5_formal_generation CHECK (generation > 0),",
+        "    CONSTRAINT ck_a5_formal_status CHECK (status IN ('PUBLISHED', 'REVOKED'))"
+      ],
+      "storage_options": "ENGINE=InnoDB"
+    },
+    "a5_publish_operation": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a5/003_add_a5_publish_operation.sql",
+      "definition_lines": [
+        "    operation_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    owner_ref CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    mapping_id VARBINARY(64) NOT NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL,",
+        "    expected_generation BIGINT UNSIGNED NOT NULL,",
+        "    mapping_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    details JSON NOT NULL,",
+        "    published BOOLEAN NOT NULL DEFAULT FALSE,",
+        "    finished BOOLEAN NOT NULL DEFAULT FALSE,",
+        "    failure_code VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,",
+        "    PRIMARY KEY (operation_id),",
+        "    CONSTRAINT fk_a5_publish_operation_revision FOREIGN KEY (mapping_id, revision)",
+        "        REFERENCES a5_mapping_revision (mapping_id, revision)"
+      ],
+      "storage_options": "ENGINE=InnoDB"
+    },
+    "a6_asset_lifecycle_event": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/a6/001_create_a6_lifecycle.sql",
+      "definition_lines": [
+        "    asset_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL,",
+        "    asset_status ENUM('EFFECTIVE', 'INACTIVE') NOT NULL,",
+        "    previous_status ENUM('EFFECTIVE', 'INACTIVE') NULL,",
+        "    activated_revision BIGINT UNSIGNED NOT NULL,",
+        "    professional_kind VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    professional_domain VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    professional_object VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    professional_version VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    version_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    review_revision BIGINT UNSIGNED NOT NULL,",
+        "    review_ref VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    actor JSON NOT NULL,",
+        "    changed_at DATETIME(6) NOT NULL,",
+        "    reason VARCHAR(512) NOT NULL,",
+        "    request_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    PRIMARY KEY (asset_id, revision),",
+        "    CONSTRAINT a6_lifecycle_asset FOREIGN KEY (asset_id) REFERENCES a1_asset (asset_id),",
+        "    CONSTRAINT a6_lifecycle_revision CHECK (activated_revision > 0 AND review_revision > 0 AND (",
+        "        (asset_status = 'EFFECTIVE' AND activated_revision = revision) OR",
+        "        (asset_status = 'INACTIVE' AND activated_revision < revision)",
+        "    ))"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    "b1_model": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/b1/001_create_b1_semantic_assets.sql",
+      "definition_lines": [
+        "    domain_key VARBINARY(64) NOT NULL PRIMARY KEY,",
+        "    model_key VARBINARY(64) NOT NULL UNIQUE,",
+        "    label VARCHAR(160) NOT NULL"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    },
+    "b1_version": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/b1/001_create_b1_semantic_assets.sql",
+      "definition_lines": [
+        "    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,",
+        "    model_key VARBINARY(64) NOT NULL,",
+        "    version_key VARBINARY(64) NOT NULL,",
+        "    digest CHAR(64) CHARACTER SET ascii NOT NULL,",
+        "    validation JSON NOT NULL,",
+        "    graph_metadata JSON NOT NULL,",
+        "    UNIQUE KEY b1_version_model (model_key, version_key),",
+        "    FOREIGN KEY (model_key) REFERENCES b1_model (model_key)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    },
+    "b1_member": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/b1/001_create_b1_semantic_assets.sql",
+      "definition_lines": [
+        "    version_id BIGINT UNSIGNED NOT NULL,",
+        "    name VARBINARY(64) NOT NULL,",
+        "    content MEDIUMBLOB NOT NULL,",
+        "    digest CHAR(64) CHARACTER SET ascii NOT NULL,",
+        "    PRIMARY KEY (version_id, name),",
+        "    FOREIGN KEY (version_id) REFERENCES b1_version (id)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    },
+    "b1_entity": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/b1/001_create_b1_semantic_assets.sql",
+      "definition_lines": [
+        "    version_id BIGINT UNSIGNED NOT NULL,",
+        "    iri VARBINARY(1024) NOT NULL,",
+        "    is_object BOOLEAN NOT NULL,",
+        "    data JSON NOT NULL,",
+        "    search_text MEDIUMTEXT NOT NULL,",
+        "    PRIMARY KEY (version_id, iri),",
+        "    KEY b1_entity_iri (iri, version_id),",
+        "    FOREIGN KEY (version_id) REFERENCES b1_version (id)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    },
+    "b1_annotation": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/b1/001_create_b1_semantic_assets.sql",
+      "definition_lines": [
+        "    version_id BIGINT UNSIGNED NOT NULL,",
+        "    iri VARBINARY(1024) NOT NULL,",
+        "    revision INT UNSIGNED NOT NULL,",
+        "    data JSON NOT NULL,",
+        "    search_text MEDIUMTEXT NOT NULL,",
+        "    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),",
+        "    PRIMARY KEY (version_id, iri, revision),",
+        "    FOREIGN KEY (version_id, iri) REFERENCES b1_entity (version_id, iri)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    },
+    "b1_review": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/b1/001_create_b1_semantic_assets.sql",
+      "definition_lines": [
+        "    version_id BIGINT UNSIGNED NOT NULL,",
+        "    revision INT UNSIGNED NOT NULL,",
+        "    outcome VARCHAR(24) CHARACTER SET ascii NOT NULL,",
+        "    actors JSON NOT NULL,",
+        "    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),",
+        "    PRIMARY KEY (version_id, revision),",
+        "    FOREIGN KEY (version_id) REFERENCES b1_version (id)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    },
+    "b1_reference": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/b1/001_create_b1_semantic_assets.sql",
+      "definition_lines": [
+        "    source_version_id BIGINT UNSIGNED NOT NULL,",
+        "    edge_digest BINARY(32) NOT NULL,",
+        "    source_iri VARBINARY(1024) NOT NULL,",
+        "    relation_iri VARBINARY(1024) NOT NULL,",
+        "    target_iri VARBINARY(1024) NOT NULL,",
+        "    bound_id BIGINT UNSIGNED NULL,",
+        "    candidate_ids JSON NOT NULL,",
+        "    PRIMARY KEY (source_version_id, edge_digest),",
+        "    KEY b1_reference_reverse (bound_id, target_iri, source_version_id),",
+        "    FOREIGN KEY (source_version_id, source_iri) REFERENCES b1_entity (version_id, iri),",
+        "    FOREIGN KEY (bound_id, target_iri) REFERENCES b1_entity (version_id, iri)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    },
+    "be08_runtime_evidence": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/be08/001_create_be08_runtime_evidence.sql",
+      "definition_lines": [
+        "    call_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    started_at DATETIME(6) NOT NULL,",
+        "    finished_at DATETIME(6) NOT NULL,",
+        "    status VARCHAR(9) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    failure_code VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NULL,",
+        "    dependencies JSON NULL,",
+        "    compatibility_ref VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL,",
+        "    authorization_ref VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL,",
+        "    result_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,",
+        "    PRIMARY KEY (call_id),",
+        "    CHECK (finished_at >= started_at),",
+        "    CHECK (",
+        "        (status = 'SUCCEEDED' AND failure_code IS NULL AND dependencies IS NOT NULL",
+        "         AND compatibility_ref IS NOT NULL AND authorization_ref IS NOT NULL AND result_digest IS NOT NULL)",
+        "        OR (status IN ('DENIED', 'FAILED') AND failure_code IS NOT NULL AND result_digest IS NULL)",
+        "    )"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    },
+    "c1_source": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/c1/001_create_c1_metadata.sql",
+      "definition_lines": [
+        "    source_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,",
+        "    kind VARCHAR(16) CHARACTER SET ascii NOT NULL,",
+        "    title VARCHAR(160) NOT NULL,",
+        "    host VARCHAR(253) CHARACTER SET ascii NULL,",
+        "    port SMALLINT UNSIGNED NULL,",
+        "    credential_ref VARCHAR(96) CHARACTER SET ascii NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL DEFAULT 1,",
+        "    CHECK (kind IN ('MYSQL', 'NEO4J', 'DOCUMENT')),",
+        "    CHECK ((host IS NULL) = (port IS NULL))"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    "c1_resource": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/c1/001_create_c1_metadata.sql",
+      "definition_lines": [
+        "    resource_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,",
+        "    source_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    kind VARCHAR(16) CHARACTER SET ascii NOT NULL,",
+        "    title VARCHAR(160) NOT NULL,",
+        "    supply_mode VARCHAR(16) CHARACTER SET ascii NULL,",
+        "    document_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,",
+        "    location JSON NOT NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL DEFAULT 1,",
+        "    FOREIGN KEY (source_id) REFERENCES c1_source (source_id),",
+        "    FOREIGN KEY (document_id) REFERENCES c1_resource (resource_id),",
+        "    CHECK (JSON_TYPE(location) = 'OBJECT'),",
+        "    CHECK (kind IN ('RELATIONAL', 'GRAPH', 'DOCUMENT', 'CHUNK', 'VECTOR', 'INDEX')),",
+        "    CHECK ((kind IN ('CHUNK', 'VECTOR', 'INDEX')) = (document_id IS NOT NULL)),",
+        "    CHECK ((kind = 'RELATIONAL' AND supply_mode IN ('HELD', 'REFERENCED') AND supply_mode IS NOT NULL)",
+        "        OR (kind <> 'RELATIONAL' AND supply_mode IS NULL))"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    "c1_resource_origin": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/c1/001_create_c1_metadata.sql",
+      "definition_lines": [
+        "    resource_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    origin_resource_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    batch_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,",
+        "    PRIMARY KEY (resource_id, origin_resource_id),",
+        "    FOREIGN KEY (resource_id) REFERENCES c1_resource (resource_id),",
+        "    FOREIGN KEY (origin_resource_id) REFERENCES c1_resource (resource_id),",
+        "    CHECK (resource_id <> origin_resource_id)"
+      ],
+      "storage_options": "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    "c2_runtime_slot": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/c2/001_create_c2_runtime.sql",
+      "definition_lines": [
+        "    asset_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    mapping_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    current_revision BIGINT UNSIGNED NULL,",
+        "    last_revision BIGINT UNSIGNED NOT NULL DEFAULT 0,",
+        "    PRIMARY KEY (asset_id, mapping_id),",
+        "    CHECK (current_revision IS NULL OR current_revision BETWEEN 1 AND last_revision)"
+      ],
+      "storage_options": "ENGINE=InnoDB"
+    },
+    "c2_runtime_config": {
+      "schema": "ecp_abcval_meta",
+      "ddl_source": "scripts/migrations/c2/001_create_c2_runtime.sql",
+      "definition_lines": [
+        "    asset_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    mapping_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,",
+        "    revision BIGINT UNSIGNED NOT NULL,",
+        "    configuration JSON NOT NULL,",
+        "    runtime_status JSON NOT NULL,",
+        "    PRIMARY KEY (asset_id, mapping_id, revision),",
+        "    CONSTRAINT fk_c2_runtime_slot FOREIGN KEY (asset_id, mapping_id)",
+        "        REFERENCES c2_runtime_slot (asset_id, mapping_id),",
+        "    CHECK (revision > 0)"
+      ],
+      "storage_options": "ENGINE=InnoDB"
+    },
+    "customers": {
+      "schema": "ecp_abcval_facts",
+      "ddl_source": "scripts/poc/abc_val/fixture.sql",
+      "definition_lines": [
+        "    customer_id VARCHAR(50) NOT NULL PRIMARY KEY,",
+        "    customer_name VARCHAR(200) NOT NULL"
+      ],
+      "storage_options": null
+    },
+    "finished_items": {
+      "schema": "ecp_abcval_facts",
+      "ddl_source": "scripts/poc/abc_val/fixture.sql",
+      "definition_lines": [
+        "    item_id VARCHAR(50) NOT NULL PRIMARY KEY,",
+        "    item_description VARCHAR(200) NOT NULL"
+      ],
+      "storage_options": null
+    },
+    "customer_orders": {
+      "schema": "ecp_abcval_facts",
+      "ddl_source": "scripts/poc/abc_val/fixture.sql",
+      "definition_lines": [
+        "    order_id VARCHAR(50) NOT NULL PRIMARY KEY,",
+        "    customer_id VARCHAR(50) NOT NULL,",
+        "    item_id VARCHAR(50) NOT NULL,",
+        "    quantity DECIMAL(18,4) NOT NULL,",
+        "    requested_date DATE NOT NULL,",
+        "    committed_date DATE NOT NULL,",
+        "    status VARCHAR(30) NOT NULL,",
+        "    FOREIGN KEY (customer_id) REFERENCES customers (customer_id),",
+        "    FOREIGN KEY (item_id) REFERENCES finished_items (item_id)"
+      ],
+      "storage_options": null
+    }
+  },
+  "direct_existing_mysql_view": {
+    "source": "VS Code already-open MySQL SELECT result, no refresh",
+    "omitted": [
+      "registered_by.user_digest",
+      "registered_by.client_digest"
+    ],
+    "a1_asset": [
+      {
+        "asset_id": "317df48ae9394df19c63688e075ada5e",
+        "module_code": "B1",
+        "object_type": "MODEL",
+        "object_id": "supply-chain",
+        "domain_key": "abc-val",
+        "title": "ABC-VAL supply chain",
+        "technical_type": "SEMANTIC_MODEL",
+        "source_revision": null,
+        "verified_at": "2026-11-24 03:59:25.982289",
+        "created_at": "2026-11-24 03:59:25.982289",
+        "registered_by": {
+          "client_kind": "application"
+        },
+        "snapshot_revision": 1
+      }
+    ]
+  },
+  "previous_mysql_fixture_values_verified_by_readback": {
+    "source": ".tmp/abc-val-real-dba-05/result.json",
+    "rows": {
+      "customers": [
+        {
+          "customer_id": "CUST_KEY_01",
+          "customer_name": "华南渠道客户"
+        }
+      ],
+      "customer_orders": [
+        {
+          "order_id": "SO1001",
+          "customer_id": "CUST_VIP_01",
+          "item_id": "FG_A100",
+          "quantity": "180.0000",
+          "requested_date": "2026-04-10",
+          "committed_date": "2026-04-10",
+          "status": "Confirmed"
+        },
+        {
+          "order_id": "SO1002",
+          "customer_id": "CUST_KEY_01",
+          "item_id": "FG_A100",
+          "quantity": "200.0000",
+          "requested_date": "2026-04-12",
+          "committed_date": "2026-04-12",
+          "status": "Confirmed"
+        }
+      ],
+      "finished_items": [
+        {
+          "item_id": "FG_A100",
+          "item_description": "智能网关A100"
+        }
+      ]
+    },
+    "note": "ABC-VAL-04 independently compared all 12 actual rows to the fixture; not a current SELECT",
+    "table_readback": {
+      "customers": {
+        "rows": 4,
+        "digest": "69290ea2ed0b89f4e2db9aeced31c188f35fd1b5d06c747e06e27dea3a049ebc"
+      },
+      "customer_orders": {
+        "rows": 4,
+        "digest": "f45208fe23309d8671b1dc763a0c3acacd782bba6034c4fc0759ddf4a67a66d2"
+      },
+      "finished_items": {
+        "rows": 4,
+        "digest": "73a67c21e8f95ef11a464b412dc3efcd8c59b869b787ad2a188f76a98f5a33e2"
+      }
+    }
+  },
+  "previous_public_service_readback": {
+    "source": ".tmp/abc-val-real-dba-05/result.json",
+    "a6_anchor": {
+      "asset_id": "317df48ae9394df19c63688e075ada5e",
+      "lifecycle_revision": 1,
+      "package_digest": "333c8911637024e63d5c36f4e29a01f37a42bdb3085dd47d1acb28357677ac76"
+    },
+    "c1_resource_refs": {
+      "customers": {
+        "resource_id": "abc-customers",
+        "source_id": "abc-val-source",
+        "revision": 1,
+        "source_revision": 1
+      },
+      "customer_orders": {
+        "resource_id": "abc-customer-orders",
+        "source_id": "abc-val-source",
+        "revision": 1,
+        "source_revision": 1
+      },
+      "finished_items": {
+        "resource_id": "abc-finished-items",
+        "source_id": "abc-val-source",
+        "revision": 1,
+        "source_revision": 1
+      }
+    },
+    "a5_formal": {
+      "mapping_id": "abc-val-replay-e061711db5",
+      "revision": 1,
+      "generation": 1,
+      "status": "PUBLISHED"
+    },
+    "c2_current": {
+      "key": {
+        "asset_id": "317df48ae9394df19c63688e075ada5e",
+        "mapping_id": "abc-val-replay-e061711db5"
+      },
+      "revision": 1,
+      "digest": "7b13096292148c3dd51a0a65f59cf37963bd5d95e91389f1abf3c6d551c673d6"
+    }
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "source": "Actual HTTP response bodies from the in-process offline FastAPI with local fixtures; IDs and timings belong to the offline run",
+  "case": "key",
+  "responses": {
+    "status": {
+      "status": "READY",
+      "model": {
+        "name": "ABC-VAL supply chain",
+        "version": {
+          "package_version": "1.1.0",
+          "activation_revision": 1
+        },
+        "status": "EFFECTIVE"
+      },
+      "asset": {
+        "id": "956b9a1afcf74ad9929bef9572675e11",
+        "lifecycle_revision": 1
+      },
+      "mapping": {
+        "id": "abc-val-chain",
+        "revision": 1,
+        "generation": 1,
+        "status": "PUBLISHED"
+      },
+      "configuration": {
+        "revision": 1,
+        "digest": "0ec29cbc8e37e58ebe49a10e0ffa8f23f9db2fdb75eaa63cfb2e2da4d0e79be8"
+      },
+      "activation": "ACTIVE",
+      "ontop": {
+        "available": true,
+        "reason": null
+      },
+      "a4": {
+        "SUMMARY": {
+          "status": "AVAILABLE",
+          "elapsed_ms": 0.24
+        },
+        "STANDARD": {
+          "status": "AVAILABLE",
+          "elapsed_ms": 14.31
+        },
+        "EXECUTION_CONTEXT": {
+          "status": "COMPATIBLE",
+          "elapsed_ms": 43.07
+        }
+      }
+    },
+    "places": {
+      "status": "OK",
+      "operation": "places",
+      "calls": {
+        "places": {
+          "call_id": "e01332849f9541fb9b00a34359f07f82",
+          "scope_ref": "abc-scope.d2410046ea3fdbf723c556df061bd21a3979623ae6cc61db23a225c588926551",
+          "configuration": {
+            "revision": 1,
+            "digest": "0ec29cbc8e37e58ebe49a10e0ffa8f23f9db2fdb75eaa63cfb2e2da4d0e79be8"
+          },
+          "has_more": false,
+          "rows": [
+            {
+              "subject": "urn:abc-val:customer/CUST_KEY_01",
+              "value": "urn:abc-val:customer-order/SO1002"
+            }
+          ]
+        }
+      },
+      "rows": [
+        {
+          "subject": "urn:abc-val:customer/CUST_KEY_01",
+          "value": "urn:abc-val:customer-order/SO1002"
+        }
+      ]
+    },
+    "orders": {
+      "status": "OK",
+      "operation": "orders",
+      "calls": {
+        "orders": {
+          "call_id": "e70ad5b1f2c741c99450dc1e603aa72c",
+          "scope_ref": "abc-scope.a71fcb1bf2860090118a6b8cd6b70661d8840719756f16ad15f65164543bc37a",
+          "configuration": {
+            "revision": 1,
+            "digest": "0ec29cbc8e37e58ebe49a10e0ffa8f23f9db2fdb75eaa63cfb2e2da4d0e79be8"
+          },
+          "has_more": false,
+          "rows": [
+            {
+              "subject": "urn:abc-val:customer-order/SO1002",
+              "value": "urn:abc-val:finished-item/FG_A100"
+            }
+          ]
+        }
+      },
+      "rows": [
+        {
+          "subject": "urn:abc-val:customer-order/SO1002",
+          "value": "urn:abc-val:finished-item/FG_A100"
+        }
+      ]
+    },
+    "chain": {
+      "status": "OK",
+      "operation": "chain",
+      "calls": {
+        "places": {
+          "call_id": "832e708cfa2b4984935635fefedd90be",
+          "scope_ref": "abc-scope.195674f7c013b643a30b80c58b73faa320bf80bc46e7aeed0d8704c33573815c",
+          "configuration": {
+            "revision": 1,
+            "digest": "0ec29cbc8e37e58ebe49a10e0ffa8f23f9db2fdb75eaa63cfb2e2da4d0e79be8"
+          },
+          "has_more": false,
+          "rows": [
+            {
+              "subject": "urn:abc-val:customer/CUST_KEY_01",
+              "value": "urn:abc-val:customer-order/SO1002"
+            }
+          ]
+        },
+        "orders": {
+          "call_id": "49a9cfdc6d654323a1463c9dc8d0a0b2",
+          "scope_ref": "abc-scope.916f9191a58a362e831c1d794679a1f19ddad93881fd74f3a283e1d62e745599",
+          "configuration": {
+            "revision": 1,
+            "digest": "0ec29cbc8e37e58ebe49a10e0ffa8f23f9db2fdb75eaa63cfb2e2da4d0e79be8"
+          },
+          "has_more": false,
+          "rows": [
+            {
+              "subject": "urn:abc-val:customer-order/SO1002",
+              "value": "urn:abc-val:finished-item/FG_A100"
+            }
+          ]
+        }
+      },
+      "rows": [
+        {
+          "customer": "urn:abc-val:customer/CUST_KEY_01",
+          "order": "urn:abc-val:customer-order/SO1002",
+          "item": "urn:abc-val:finished-item/FG_A100"
+        }
+      ]
+    },
+    "count_orders": {
+      "status": "SUCCEEDED",
+      "operation": "count_orders",
+      "evidence_id": "d22270d9b7644ef0806fc239c1012e48",
+      "call_id": "d22270d9b7644ef0806fc239c1012e48",
+      "counts": [
+        1
+      ],
+      "configuration": {
+        "revision": 1,
+        "digest": "0ec29cbc8e37e58ebe49a10e0ffa8f23f9db2fdb75eaa63cfb2e2da4d0e79be8"
+      },
+      "scope_ref": "abc-scope.feea108affe95b9ac4afe083ad26176e4af502c88d4ca064f258a473affc78a1",
+      "authorization_ref": "abc-auth.1b1bb8dd28a3ab486f3425df0e39e95b5786a1439aee9b6c298a720cf5423a9e",
+      "result_digest": "080a9ed428559ef602668b4c00f114f1a11c3f6b02a435f0bdc154578e4d7f22"
+    },
+    "evidence": {
+      "evidence_id": "d22270d9b7644ef0806fc239c1012e48",
+      "call_id": "d22270d9b7644ef0806fc239c1012e48",
+      "status": "SUCCEEDED",
+      "counts": [
+        1
+      ],
+      "configuration": {
+        "revision": 1,
+        "digest": "0ec29cbc8e37e58ebe49a10e0ffa8f23f9db2fdb75eaa63cfb2e2da4d0e79be8"
+      },
+      "scope_ref": "abc-scope.feea108affe95b9ac4afe083ad26176e4af502c88d4ca064f258a473affc78a1",
+      "authorization_ref": "abc-auth.1b1bb8dd28a3ab486f3425df0e39e95b5786a1439aee9b6c298a720cf5423a9e",
+      "result_digest": "080a9ed428559ef602668b4c00f114f1a11c3f6b02a435f0bdc154578e4d7f22",
+      "a4": {
+        "status": "COMPATIBLE",
+        "elapsed_ms": 33.26,
+        "data": {
+          "status": "COMPATIBLE",
+          "references": {
+            "dependency": {
+              "resource": "be08.query",
+              "object_id": "abc-vip-order-count",
+              "revision": "98b09b3a922e9bd2769c4792570ba6afaa3b4ef6b7ec37481c64bc99e6d528cb"
+            },
+            "compatibility_ref": "abc-test-compat",
+            "evidence_id": "d22270d9b7644ef0806fc239c1012e48"
+          },
+          "hint": "Revalidate authorization and exact dependencies at execution."
+        }
+      }
+    },
+    "other_case_denied": {
+      "http_status": 404,
+      "body": {
+        "error": {
+          "code": "NOT_FOUND_OR_DENIED"
+        }
+      }
+    }
+  }
+}

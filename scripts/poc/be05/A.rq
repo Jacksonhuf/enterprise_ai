@@ -1,0 +1,23 @@
+PREFIX sc: <urn:enterprise-cognitive-platform:supply-chain#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT ?orders ?workOrders ?operations ?triggers ?contains ?dependencies ?precedenceEdges ?directed ?reversed ?dates ?decimals ?timestamps ?booleans ?nonNullScrap
+WHERE {
+  { SELECT (COUNT(DISTINCT ?order) AS ?orders) WHERE { ?order a sc:CustomerOrder } }
+  { SELECT (COUNT(DISTINCT ?wo) AS ?workOrders) WHERE { ?wo a sc:ProductionOrder } }
+  { SELECT (COUNT(DISTINCT ?op) AS ?operations) WHERE { ?order a sc:CustomerOrder ; sc:triggers ?wo . ?wo sc:contains ?op } }
+  { SELECT (COUNT(*) AS ?triggers) WHERE { ?order sc:triggers ?wo } }
+  { SELECT (COUNT(*) AS ?contains) WHERE { ?wo sc:contains ?operation } }
+  { SELECT (COUNT(DISTINCT ?dep) AS ?dependencies) WHERE { ?dep a sc:OperationDependency } }
+  { SELECT (COUNT(*) AS ?precedenceEdges) WHERE { ?before sc:precedes ?after } }
+  { SELECT (COUNT(*) AS ?directed) WHERE {
+      ?dep sc:dependency_predecessor ?before ; sc:dependency_successor ?after . ?before sc:precedes ?after
+    } }
+  { SELECT (COUNT(*) AS ?reversed) WHERE {
+      ?dep sc:dependency_predecessor ?before ; sc:dependency_successor ?after . ?after sc:precedes ?before
+    } }
+  { SELECT (COUNT(*) AS ?dates) WHERE { ?subject sc:requested_date ?value . FILTER(DATATYPE(?value) = xsd:date) } }
+  { SELECT (COUNT(*) AS ?decimals) WHERE { ?subject a sc:CustomerOrder ; sc:quantity ?value . FILTER(DATATYPE(?value) = xsd:decimal) } }
+  { SELECT (COUNT(*) AS ?timestamps) WHERE { ?subject sc:planned_start ?value . FILTER(DATATYPE(?value) = xsd:dateTime) } }
+  { SELECT (COUNT(*) AS ?booleans) WHERE { ?subject sc:parallel_flag ?value . FILTER(?value IN (true, false)) } }
+  { SELECT (COUNT(*) AS ?nonNullScrap) WHERE { ?subject sc:scrap_quantity ?value } }
+}

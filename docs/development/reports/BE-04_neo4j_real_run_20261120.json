@@ -1,0 +1,1266 @@
+{
+  "time_utc": "2026-11-20T10:55:01.358256+00:00",
+  "phases": [
+    {
+      "phase": "source",
+      "result": {
+        "source_version": "8.4.11",
+        "model_version": "1.1.0",
+        "model_sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+        "mapping_sha256": "f72c4017bd08fe0557e707aea60140b5b9ebea585b9a8d3be318f65a5352514c",
+        "source_fingerprint": "929fff7e4edf63621dbac101f059e1a21559679836624621db100ae05ec82b2d",
+        "nodes": 67,
+        "relationships": 83,
+        "tables": [
+          {
+            "table": "customers",
+            "key": "customer_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-customers",
+            "mapped": 4
+          },
+          {
+            "table": "suppliers",
+            "key": "supplier_id",
+            "input": 5,
+            "nodes": 15,
+            "edges": 10,
+            "rejected": 0,
+            "source_resource_id": "be04-src-suppliers",
+            "mapped": 5
+          },
+          {
+            "table": "finished_items",
+            "key": "item_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-finished-items",
+            "mapped": 4
+          },
+          {
+            "table": "component_items",
+            "key": "item_id",
+            "input": 6,
+            "nodes": 6,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-component-items",
+            "mapped": 6
+          },
+          {
+            "table": "work_centers",
+            "key": "wc_id",
+            "input": 5,
+            "nodes": 10,
+            "edges": 5,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-centers",
+            "mapped": 5
+          },
+          {
+            "table": "bom_headers",
+            "key": "bom_id",
+            "input": 3,
+            "nodes": 3,
+            "edges": 3,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-headers",
+            "mapped": 3
+          },
+          {
+            "table": "bom_items",
+            "key": "bom_item_id",
+            "input": 8,
+            "nodes": 8,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-items",
+            "mapped": 8
+          },
+          {
+            "table": "bom_alternatives",
+            "key": "alt_id",
+            "input": 1,
+            "nodes": 1,
+            "edges": 2,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "item_suppliers",
+            "key": "id",
+            "input": 6,
+            "nodes": 0,
+            "edges": 6,
+            "rejected": 0,
+            "source_resource_id": "be04-src-item-suppliers",
+            "mapped": 6
+          },
+          {
+            "table": "routings",
+            "key": "routing_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 8,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routings",
+            "mapped": 4
+          },
+          {
+            "table": "routing_operations",
+            "key": "routing_op_id",
+            "input": 12,
+            "nodes": 12,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operations",
+            "mapped": 12
+          },
+          {
+            "table": "routing_alternatives",
+            "key": "id",
+            "input": 1,
+            "nodes": 0,
+            "edges": 1,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "routing_operation_dependencies",
+            "key": "dependency_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operation-dependencies",
+            "mapped": 0
+          },
+          {
+            "table": "work_center_setup_matrix",
+            "key": "setup_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-center-setup-matrix",
+            "mapped": 0
+          }
+        ],
+        "issues": []
+      }
+    },
+    {
+      "phase": "target",
+      "result": {
+        "database": "neo4j",
+        "port": 7687,
+        "using_configured_account": true
+      }
+    },
+    {
+      "phase": "server",
+      "result": {
+        "server": [
+          {
+            "name": "Neo4j Kernel",
+            "versions": [
+              "5.26.32"
+            ],
+            "edition": "community"
+          }
+        ],
+        "constraints": []
+      }
+    },
+    {
+      "phase": "before_cleanup",
+      "result": {
+        "nodes": 14,
+        "relationships": 8
+      }
+    },
+    {
+      "phase": "cleanup",
+      "result": {
+        "nodes_deleted": 14,
+        "relationships_deleted": 8,
+        "remaining": {
+          "nodes": 0,
+          "relationships": 0
+        }
+      }
+    },
+    {
+      "phase": "constraints",
+      "result": {
+        "server": [
+          {
+            "name": "Neo4j Kernel",
+            "versions": [
+              "5.26.32"
+            ],
+            "edition": "community"
+          }
+        ],
+        "constraints": [
+          {
+            "name": "be04_instance_id",
+            "type": "UNIQUENESS",
+            "labelsOrTypes": [
+              "BE04Entity"
+            ],
+            "properties": [
+              "instance_id"
+            ]
+          },
+          {
+            "name": "be04_load_dataset",
+            "type": "UNIQUENESS",
+            "labelsOrTypes": [
+              "BE04LoadBatch"
+            ],
+            "properties": [
+              "dataset"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "phase": "first_load",
+      "result": {
+        "exit": 0,
+        "run_id": "300edcc0-1f74-423b-9be6-7772443db937",
+        "time_utc": "2026-11-20T10:55:02.291655+00:00",
+        "operation": "neo4j-load",
+        "mapping": "be04-graph-v1",
+        "source_database": "ontology_demo_database",
+        "source_version": "8.4.11",
+        "model_version": "1.1.0",
+        "model_sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+        "mapping_sha256": "f72c4017bd08fe0557e707aea60140b5b9ebea585b9a8d3be318f65a5352514c",
+        "source_fingerprint": "929fff7e4edf63621dbac101f059e1a21559679836624621db100ae05ec82b2d",
+        "nodes": 67,
+        "relationships": 83,
+        "tables": [
+          {
+            "table": "customers",
+            "key": "customer_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-customers",
+            "mapped": 4
+          },
+          {
+            "table": "suppliers",
+            "key": "supplier_id",
+            "input": 5,
+            "nodes": 15,
+            "edges": 10,
+            "rejected": 0,
+            "source_resource_id": "be04-src-suppliers",
+            "mapped": 5
+          },
+          {
+            "table": "finished_items",
+            "key": "item_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-finished-items",
+            "mapped": 4
+          },
+          {
+            "table": "component_items",
+            "key": "item_id",
+            "input": 6,
+            "nodes": 6,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-component-items",
+            "mapped": 6
+          },
+          {
+            "table": "work_centers",
+            "key": "wc_id",
+            "input": 5,
+            "nodes": 10,
+            "edges": 5,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-centers",
+            "mapped": 5
+          },
+          {
+            "table": "bom_headers",
+            "key": "bom_id",
+            "input": 3,
+            "nodes": 3,
+            "edges": 3,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-headers",
+            "mapped": 3
+          },
+          {
+            "table": "bom_items",
+            "key": "bom_item_id",
+            "input": 8,
+            "nodes": 8,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-items",
+            "mapped": 8
+          },
+          {
+            "table": "bom_alternatives",
+            "key": "alt_id",
+            "input": 1,
+            "nodes": 1,
+            "edges": 2,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "item_suppliers",
+            "key": "id",
+            "input": 6,
+            "nodes": 0,
+            "edges": 6,
+            "rejected": 0,
+            "source_resource_id": "be04-src-item-suppliers",
+            "mapped": 6
+          },
+          {
+            "table": "routings",
+            "key": "routing_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 8,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routings",
+            "mapped": 4
+          },
+          {
+            "table": "routing_operations",
+            "key": "routing_op_id",
+            "input": 12,
+            "nodes": 12,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operations",
+            "mapped": 12
+          },
+          {
+            "table": "routing_alternatives",
+            "key": "id",
+            "input": 1,
+            "nodes": 0,
+            "edges": 1,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "routing_operation_dependencies",
+            "key": "dependency_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operation-dependencies",
+            "mapped": 0
+          },
+          {
+            "table": "work_center_setup_matrix",
+            "key": "setup_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-center-setup-matrix",
+            "mapped": 0
+          }
+        ],
+        "issues": [],
+        "target": {
+          "database": "neo4j",
+          "port": 7687,
+          "using_configured_account": true,
+          "server": [
+            {
+              "name": "Neo4j Kernel",
+              "versions": [
+                "5.26.32"
+              ],
+              "edition": "community"
+            }
+          ],
+          "constraints": [
+            {
+              "name": "be04_instance_id",
+              "type": "UNIQUENESS",
+              "labelsOrTypes": [
+                "BE04Entity"
+              ],
+              "properties": [
+                "instance_id"
+              ]
+            },
+            {
+              "name": "be04_load_dataset",
+              "type": "UNIQUENESS",
+              "labelsOrTypes": [
+                "BE04LoadBatch"
+              ],
+              "properties": [
+                "dataset"
+              ]
+            }
+          ],
+          "target_nodes": 68,
+          "target_relationships": 83,
+          "state": "loaded",
+          "load_batch_id": "300edcc0-1f74-423b-9be6-7772443db937"
+        },
+        "status": "loaded"
+      }
+    },
+    {
+      "phase": "independent_verification",
+      "result": {
+        "exit": 0,
+        "run_id": "bd6d9dde-a9c3-4f11-9252-a40ed52bce45",
+        "time_utc": "2026-11-20T10:55:03.874620+00:00",
+        "operation": "neo4j-verify",
+        "mapping": "be04-graph-v1",
+        "source_database": "ontology_demo_database",
+        "source_version": "8.4.11",
+        "model_version": "1.1.0",
+        "model_sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+        "mapping_sha256": "f72c4017bd08fe0557e707aea60140b5b9ebea585b9a8d3be318f65a5352514c",
+        "source_fingerprint": "929fff7e4edf63621dbac101f059e1a21559679836624621db100ae05ec82b2d",
+        "nodes": 67,
+        "relationships": 83,
+        "tables": [
+          {
+            "table": "customers",
+            "key": "customer_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-customers",
+            "mapped": 4
+          },
+          {
+            "table": "suppliers",
+            "key": "supplier_id",
+            "input": 5,
+            "nodes": 15,
+            "edges": 10,
+            "rejected": 0,
+            "source_resource_id": "be04-src-suppliers",
+            "mapped": 5
+          },
+          {
+            "table": "finished_items",
+            "key": "item_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-finished-items",
+            "mapped": 4
+          },
+          {
+            "table": "component_items",
+            "key": "item_id",
+            "input": 6,
+            "nodes": 6,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-component-items",
+            "mapped": 6
+          },
+          {
+            "table": "work_centers",
+            "key": "wc_id",
+            "input": 5,
+            "nodes": 10,
+            "edges": 5,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-centers",
+            "mapped": 5
+          },
+          {
+            "table": "bom_headers",
+            "key": "bom_id",
+            "input": 3,
+            "nodes": 3,
+            "edges": 3,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-headers",
+            "mapped": 3
+          },
+          {
+            "table": "bom_items",
+            "key": "bom_item_id",
+            "input": 8,
+            "nodes": 8,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-items",
+            "mapped": 8
+          },
+          {
+            "table": "bom_alternatives",
+            "key": "alt_id",
+            "input": 1,
+            "nodes": 1,
+            "edges": 2,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "item_suppliers",
+            "key": "id",
+            "input": 6,
+            "nodes": 0,
+            "edges": 6,
+            "rejected": 0,
+            "source_resource_id": "be04-src-item-suppliers",
+            "mapped": 6
+          },
+          {
+            "table": "routings",
+            "key": "routing_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 8,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routings",
+            "mapped": 4
+          },
+          {
+            "table": "routing_operations",
+            "key": "routing_op_id",
+            "input": 12,
+            "nodes": 12,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operations",
+            "mapped": 12
+          },
+          {
+            "table": "routing_alternatives",
+            "key": "id",
+            "input": 1,
+            "nodes": 0,
+            "edges": 1,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "routing_operation_dependencies",
+            "key": "dependency_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operation-dependencies",
+            "mapped": 0
+          },
+          {
+            "table": "work_center_setup_matrix",
+            "key": "setup_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-center-setup-matrix",
+            "mapped": 0
+          }
+        ],
+        "issues": [],
+        "target": {
+          "database": "neo4j",
+          "port": 7687,
+          "using_configured_account": false,
+          "server": [
+            {
+              "name": "Neo4j Kernel",
+              "versions": [
+                "5.26.32"
+              ],
+              "edition": "community"
+            }
+          ],
+          "constraints": [
+            {
+              "name": "be04_instance_id",
+              "type": "UNIQUENESS",
+              "labelsOrTypes": [
+                "BE04Entity"
+              ],
+              "properties": [
+                "instance_id"
+              ]
+            },
+            {
+              "name": "be04_load_dataset",
+              "type": "UNIQUENESS",
+              "labelsOrTypes": [
+                "BE04LoadBatch"
+              ],
+              "properties": [
+                "dataset"
+              ]
+            }
+          ],
+          "target_nodes": 68,
+          "target_relationships": 83,
+          "state": "identical",
+          "load_batch_id": "300edcc0-1f74-423b-9be6-7772443db937"
+        },
+        "status": "verified"
+      }
+    },
+    {
+      "phase": "idempotent_replay",
+      "result": {
+        "exit": 0,
+        "run_id": "63b88f69-6a58-450d-8394-4956d0695eed",
+        "time_utc": "2026-11-20T10:55:04.096232+00:00",
+        "operation": "neo4j-load",
+        "mapping": "be04-graph-v1",
+        "source_database": "ontology_demo_database",
+        "source_version": "8.4.11",
+        "model_version": "1.1.0",
+        "model_sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+        "mapping_sha256": "f72c4017bd08fe0557e707aea60140b5b9ebea585b9a8d3be318f65a5352514c",
+        "source_fingerprint": "929fff7e4edf63621dbac101f059e1a21559679836624621db100ae05ec82b2d",
+        "nodes": 67,
+        "relationships": 83,
+        "tables": [
+          {
+            "table": "customers",
+            "key": "customer_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-customers",
+            "mapped": 4
+          },
+          {
+            "table": "suppliers",
+            "key": "supplier_id",
+            "input": 5,
+            "nodes": 15,
+            "edges": 10,
+            "rejected": 0,
+            "source_resource_id": "be04-src-suppliers",
+            "mapped": 5
+          },
+          {
+            "table": "finished_items",
+            "key": "item_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-finished-items",
+            "mapped": 4
+          },
+          {
+            "table": "component_items",
+            "key": "item_id",
+            "input": 6,
+            "nodes": 6,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-component-items",
+            "mapped": 6
+          },
+          {
+            "table": "work_centers",
+            "key": "wc_id",
+            "input": 5,
+            "nodes": 10,
+            "edges": 5,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-centers",
+            "mapped": 5
+          },
+          {
+            "table": "bom_headers",
+            "key": "bom_id",
+            "input": 3,
+            "nodes": 3,
+            "edges": 3,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-headers",
+            "mapped": 3
+          },
+          {
+            "table": "bom_items",
+            "key": "bom_item_id",
+            "input": 8,
+            "nodes": 8,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-items",
+            "mapped": 8
+          },
+          {
+            "table": "bom_alternatives",
+            "key": "alt_id",
+            "input": 1,
+            "nodes": 1,
+            "edges": 2,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "item_suppliers",
+            "key": "id",
+            "input": 6,
+            "nodes": 0,
+            "edges": 6,
+            "rejected": 0,
+            "source_resource_id": "be04-src-item-suppliers",
+            "mapped": 6
+          },
+          {
+            "table": "routings",
+            "key": "routing_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 8,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routings",
+            "mapped": 4
+          },
+          {
+            "table": "routing_operations",
+            "key": "routing_op_id",
+            "input": 12,
+            "nodes": 12,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operations",
+            "mapped": 12
+          },
+          {
+            "table": "routing_alternatives",
+            "key": "id",
+            "input": 1,
+            "nodes": 0,
+            "edges": 1,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "routing_operation_dependencies",
+            "key": "dependency_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operation-dependencies",
+            "mapped": 0
+          },
+          {
+            "table": "work_center_setup_matrix",
+            "key": "setup_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-center-setup-matrix",
+            "mapped": 0
+          }
+        ],
+        "issues": [],
+        "target": {
+          "database": "neo4j",
+          "port": 7687,
+          "using_configured_account": true,
+          "server": [
+            {
+              "name": "Neo4j Kernel",
+              "versions": [
+                "5.26.32"
+              ],
+              "edition": "community"
+            }
+          ],
+          "constraints": [
+            {
+              "name": "be04_instance_id",
+              "type": "UNIQUENESS",
+              "labelsOrTypes": [
+                "BE04Entity"
+              ],
+              "properties": [
+                "instance_id"
+              ]
+            },
+            {
+              "name": "be04_load_dataset",
+              "type": "UNIQUENESS",
+              "labelsOrTypes": [
+                "BE04LoadBatch"
+              ],
+              "properties": [
+                "dataset"
+              ]
+            }
+          ],
+          "target_nodes": 68,
+          "target_relationships": 83,
+          "state": "identical",
+          "load_batch_id": "300edcc0-1f74-423b-9be6-7772443db937"
+        },
+        "status": "identical"
+      }
+    },
+    {
+      "phase": "post_replay_verification",
+      "result": {
+        "exit": 0,
+        "run_id": "fad47933-3f79-48d3-9a2a-38874f731f9c",
+        "time_utc": "2026-11-20T10:55:04.278927+00:00",
+        "operation": "neo4j-verify",
+        "mapping": "be04-graph-v1",
+        "source_database": "ontology_demo_database",
+        "source_version": "8.4.11",
+        "model_version": "1.1.0",
+        "model_sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+        "mapping_sha256": "f72c4017bd08fe0557e707aea60140b5b9ebea585b9a8d3be318f65a5352514c",
+        "source_fingerprint": "929fff7e4edf63621dbac101f059e1a21559679836624621db100ae05ec82b2d",
+        "nodes": 67,
+        "relationships": 83,
+        "tables": [
+          {
+            "table": "customers",
+            "key": "customer_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-customers",
+            "mapped": 4
+          },
+          {
+            "table": "suppliers",
+            "key": "supplier_id",
+            "input": 5,
+            "nodes": 15,
+            "edges": 10,
+            "rejected": 0,
+            "source_resource_id": "be04-src-suppliers",
+            "mapped": 5
+          },
+          {
+            "table": "finished_items",
+            "key": "item_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-finished-items",
+            "mapped": 4
+          },
+          {
+            "table": "component_items",
+            "key": "item_id",
+            "input": 6,
+            "nodes": 6,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-component-items",
+            "mapped": 6
+          },
+          {
+            "table": "work_centers",
+            "key": "wc_id",
+            "input": 5,
+            "nodes": 10,
+            "edges": 5,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-centers",
+            "mapped": 5
+          },
+          {
+            "table": "bom_headers",
+            "key": "bom_id",
+            "input": 3,
+            "nodes": 3,
+            "edges": 3,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-headers",
+            "mapped": 3
+          },
+          {
+            "table": "bom_items",
+            "key": "bom_item_id",
+            "input": 8,
+            "nodes": 8,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-items",
+            "mapped": 8
+          },
+          {
+            "table": "bom_alternatives",
+            "key": "alt_id",
+            "input": 1,
+            "nodes": 1,
+            "edges": 2,
+            "rejected": 0,
+            "source_resource_id": "be04-src-bom-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "item_suppliers",
+            "key": "id",
+            "input": 6,
+            "nodes": 0,
+            "edges": 6,
+            "rejected": 0,
+            "source_resource_id": "be04-src-item-suppliers",
+            "mapped": 6
+          },
+          {
+            "table": "routings",
+            "key": "routing_id",
+            "input": 4,
+            "nodes": 4,
+            "edges": 8,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routings",
+            "mapped": 4
+          },
+          {
+            "table": "routing_operations",
+            "key": "routing_op_id",
+            "input": 12,
+            "nodes": 12,
+            "edges": 24,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operations",
+            "mapped": 12
+          },
+          {
+            "table": "routing_alternatives",
+            "key": "id",
+            "input": 1,
+            "nodes": 0,
+            "edges": 1,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-alternatives",
+            "mapped": 1
+          },
+          {
+            "table": "routing_operation_dependencies",
+            "key": "dependency_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-routing-operation-dependencies",
+            "mapped": 0
+          },
+          {
+            "table": "work_center_setup_matrix",
+            "key": "setup_id",
+            "input": 0,
+            "nodes": 0,
+            "edges": 0,
+            "rejected": 0,
+            "source_resource_id": "be04-src-work-center-setup-matrix",
+            "mapped": 0
+          }
+        ],
+        "issues": [],
+        "target": {
+          "database": "neo4j",
+          "port": 7687,
+          "using_configured_account": false,
+          "server": [
+            {
+              "name": "Neo4j Kernel",
+              "versions": [
+                "5.26.32"
+              ],
+              "edition": "community"
+            }
+          ],
+          "constraints": [
+            {
+              "name": "be04_instance_id",
+              "type": "UNIQUENESS",
+              "labelsOrTypes": [
+                "BE04Entity"
+              ],
+              "properties": [
+                "instance_id"
+              ]
+            },
+            {
+              "name": "be04_load_dataset",
+              "type": "UNIQUENESS",
+              "labelsOrTypes": [
+                "BE04LoadBatch"
+              ],
+              "properties": [
+                "dataset"
+              ]
+            }
+          ],
+          "target_nodes": 68,
+          "target_relationships": 83,
+          "state": "identical",
+          "load_batch_id": "300edcc0-1f74-423b-9be6-7772443db937"
+        },
+        "status": "verified"
+      }
+    },
+    {
+      "phase": "final",
+      "result": {
+        "nodes": 68,
+        "relationships": 83,
+        "labels": [
+          {
+            "label": "AlternativeItem",
+            "count": 1
+          },
+          {
+            "label": "BE04BOMHeader",
+            "count": 3
+          },
+          {
+            "label": "BE04Component",
+            "count": 6
+          },
+          {
+            "label": "BE04Entity",
+            "count": 67
+          },
+          {
+            "label": "BOMLevel",
+            "count": 8
+          },
+          {
+            "label": "CapacityModel",
+            "count": 5
+          },
+          {
+            "label": "Customer",
+            "count": 4
+          },
+          {
+            "label": "DeliveryKPI",
+            "count": 5
+          },
+          {
+            "label": "FinishedItem",
+            "count": 4
+          },
+          {
+            "label": "LeadTimeDef",
+            "count": 5
+          },
+          {
+            "label": "OperationTemplate",
+            "count": 12
+          },
+          {
+            "label": "Routing",
+            "count": 4
+          },
+          {
+            "label": "Supplier",
+            "count": 5
+          },
+          {
+            "label": "WorkCenter",
+            "count": 5
+          }
+        ],
+        "edge_types": [
+          {
+            "type": "ALTERNATIVE_ITEMS",
+            "count": 1
+          },
+          {
+            "type": "ALTERNATIVE_ROUTINGS",
+            "count": 1
+          },
+          {
+            "type": "ALT_ITEM_REF",
+            "count": 1
+          },
+          {
+            "type": "BE04_BOM_FOR_PARENT",
+            "count": 3
+          },
+          {
+            "type": "BE04_HAS_LEVEL",
+            "count": 8
+          },
+          {
+            "type": "BE04_SUPPLIED_BY",
+            "count": 6
+          },
+          {
+            "type": "BOTTLENECK_WC",
+            "count": 4
+          },
+          {
+            "type": "CAPACITY_MODEL",
+            "count": 5
+          },
+          {
+            "type": "CHILD_ITEM",
+            "count": 8
+          },
+          {
+            "type": "DELIVERY_PERFORMANCE",
+            "count": 5
+          },
+          {
+            "type": "PARENT_ITEM",
+            "count": 8
+          },
+          {
+            "type": "ROUTING_ITEM_REF",
+            "count": 4
+          },
+          {
+            "type": "ROUTING_OPERATIONS",
+            "count": 12
+          },
+          {
+            "type": "SUPPLY_LEAD_TIME",
+            "count": 5
+          },
+          {
+            "type": "TEMPLATE_WC_REF",
+            "count": 12
+          }
+        ],
+        "node_sources": [
+          {
+            "table": "bom_alternatives",
+            "count": 1
+          },
+          {
+            "table": "bom_headers",
+            "count": 3
+          },
+          {
+            "table": "bom_items",
+            "count": 8
+          },
+          {
+            "table": "component_items",
+            "count": 6
+          },
+          {
+            "table": "customers",
+            "count": 4
+          },
+          {
+            "table": "finished_items",
+            "count": 4
+          },
+          {
+            "table": "routing_operations",
+            "count": 12
+          },
+          {
+            "table": "routings",
+            "count": 4
+          },
+          {
+            "table": "suppliers",
+            "count": 15
+          },
+          {
+            "table": "work_centers",
+            "count": 10
+          }
+        ],
+        "edge_sources": [
+          {
+            "table": "bom_alternatives",
+            "count": 2
+          },
+          {
+            "table": "bom_headers",
+            "count": 3
+          },
+          {
+            "table": "bom_items",
+            "count": 24
+          },
+          {
+            "table": "item_suppliers",
+            "count": 6
+          },
+          {
+            "table": "routing_alternatives",
+            "count": 1
+          },
+          {
+            "table": "routing_operations",
+            "count": 24
+          },
+          {
+            "table": "routings",
+            "count": 8
+          },
+          {
+            "table": "suppliers",
+            "count": 10
+          },
+          {
+            "table": "work_centers",
+            "count": 5
+          }
+        ],
+        "batch": [
+          {
+            "batch": {
+              "loaded_at_utc": "2026-11-20T10:55:02.291655+00:00",
+              "batch_id": "300edcc0-1f74-423b-9be6-7772443db937",
+              "mapping_sha256": "f72c4017bd08fe0557e707aea60140b5b9ebea585b9a8d3be318f65a5352514c",
+              "dataset": "be04-supply-chain",
+              "source_fingerprint": "929fff7e4edf63621dbac101f059e1a21559679836624621db100ae05ec82b2d"
+            }
+          }
+        ],
+        "nodes_without_provenance": 0,
+        "edges_without_provenance": 0
+      }
+    }
+  ],
+  "status": "PASSED"
+}

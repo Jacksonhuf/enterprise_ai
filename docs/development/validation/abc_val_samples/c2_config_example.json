@@ -1,0 +1,187 @@
+{
+  "source": "Current worker receipt and configuration reconstructed to the exact current C2 digest",
+  "run_id": "abd7250dbcbe404e93feb524101e3db0",
+  "ref": {
+    "key": {
+      "asset_id": "317df48ae9394df19c63688e075ada5e",
+      "mapping_id": "abc-val-workbench-abd7250dbcbe"
+    },
+    "revision": 1,
+    "digest": "e1031f2af65e51e8cb77c9008f0fef77db77b6a842c984452866a145fb42bdc9"
+  },
+  "operation_id": "45f8d84f34fa4eba9870d150f81ffb3e",
+  "validation": {
+    "cli_exit": 0,
+    "listener": "127.0.0.1:18720",
+    "own_pid": 42676,
+    "ontop_version": "5.5.0",
+    "http_smoke": "PASSED"
+  },
+  "configuration_json_excerpt": {
+    "ref": {
+      "key": {
+        "asset_id": "317df48ae9394df19c63688e075ada5e",
+        "mapping_id": "abc-val-workbench-abd7250dbcbe"
+      },
+      "revision": 1,
+      "digest": "e1031f2af65e51e8cb77c9008f0fef77db77b6a842c984452866a145fb42bdc9"
+    },
+    "dependencies": {
+      "key": {
+        "asset_id": "317df48ae9394df19c63688e075ada5e",
+        "mapping_id": "abc-val-workbench-abd7250dbcbe"
+      },
+      "lifecycle_revision": 1,
+      "review_revision": 1,
+      "review_ref": "abcval-test-review",
+      "model_domain": "abc-val",
+      "model_id": "supply-chain",
+      "model_version": "1.1.0",
+      "model_digest": "333c8911637024e63d5c36f4e29a01f37a42bdb3085dd47d1acb28357677ac76",
+      "mapping_revision": 1,
+      "mapping_digest": "21b61608a351851730d858146b8d9cb341496d479460f1c2abd80a52135dbe97",
+      "mapping_approval_ref": "a5.release.abc-val-workbench-abd7250dbcbe.1",
+      "structure_digest": "cdee98749ad4bfaf90178b63b100e0c9d357006c70a80519c4c11bd26c0d7531",
+      "source_id": "abc-val-source",
+      "source_revision": 1,
+      "resources": [
+        {
+          "resource_id": "abc-customer-orders",
+          "revision": 1,
+          "availability_ref": "abc-available.abc-customer-orders.1.1"
+        },
+        {
+          "resource_id": "abc-customers",
+          "revision": 1,
+          "availability_ref": "abc-available.abc-customers.1.1"
+        },
+        {
+          "resource_id": "abc-finished-items",
+          "revision": 1,
+          "availability_ref": "abc-available.abc-finished-items.1.1"
+        }
+      ],
+      "connection_digest": "1a4f52daf176a9279c31750cfff799cd67a622467226f9b013e70c0875633e36"
+    },
+    "generator": "c2-obda-1",
+    "obda_digest": "fe1bf811254221705c3868215778c6f93f054ab90a9c44b44b89ce167d8a6f0f",
+    "ontology_digest": "381f7268e121f01dbff15e679667ee3c38de92311213b6002d4a63b221a915b4",
+    "terms": [
+      {
+        "item": "customer",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Customer",
+        "subject": "customer",
+        "predicate_kind": "CLASS",
+        "target": null
+      },
+      {
+        "item": "customer-order",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerOrder",
+        "subject": "customer-order",
+        "predicate_kind": "CLASS",
+        "target": null
+      },
+      {
+        "item": "customer-order.committed_date",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#committed_date",
+        "subject": "customer-order",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "customer-order.order_id",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#order_id",
+        "subject": "customer-order",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "customer-order.quantity",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#quantity",
+        "subject": "customer-order",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "customer-order.requested_date",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#requested_date",
+        "subject": "customer-order",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "customer-order.status",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#order_status",
+        "subject": "customer-order",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "customer.customer_id",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#customer_id",
+        "subject": "customer",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "customer.customer_name",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#customer_name",
+        "subject": "customer",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "finished-item",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#FinishedItem",
+        "subject": "finished-item",
+        "predicate_kind": "CLASS",
+        "target": null
+      },
+      {
+        "item": "finished-item.item_description",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#item_description",
+        "subject": "finished-item",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "finished-item.item_id",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#item_id",
+        "subject": "finished-item",
+        "predicate_kind": "DATA_PROPERTY",
+        "target": null
+      },
+      {
+        "item": "orders",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#orders",
+        "subject": "customer-order",
+        "predicate_kind": "OBJECT_PROPERTY",
+        "target": "finished-item"
+      },
+      {
+        "item": "places",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#places",
+        "subject": "customer",
+        "predicate_kind": "OBJECT_PROPERTY",
+        "target": "customer-order"
+      }
+    ]
+  },
+  "artifacts": {
+    "mapping.obda": {
+      "bytes": 5004,
+      "sha256": "fe1bf811254221705c3868215778c6f93f054ab90a9c44b44b89ce167d8a6f0f"
+    },
+    "ontology.ttl": {
+      "bytes": 216032,
+      "sha256": "381f7268e121f01dbff15e679667ee3c38de92311213b6002d4a63b221a915b4"
+    }
+  },
+  "key_observed_calls": {
+    "places": "4efb0203d8874a3e91439d383fa8ca31",
+    "orders": "3b4899b7e91647039451371a0314303e"
+  },
+  "not_verified": [
+    "Full MySQL runtime_status JSON and its activation event reference were not selected"
+  ]
+}

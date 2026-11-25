@@ -1,0 +1,111 @@
+{
+  "CURRENT_LIVE_HTTP_RUN": {
+    "source": ".tmp/abc-val-demo/abd7250dbcbe404e93feb524101e3db0/worker.json",
+    "case": "key",
+    "call_id": "bcfee17cdf7d4b31902a4e4ccb982f9f",
+    "evidence_id": "bcfee17cdf7d4b31902a4e4ccb982f9f",
+    "actual_counts": [
+      1
+    ],
+    "current_configuration": {
+      "key": {
+        "asset_id": "317df48ae9394df19c63688e075ada5e",
+        "mapping_id": "abc-val-workbench-abd7250dbcbe"
+      },
+      "revision": 1,
+      "digest": "e1031f2af65e51e8cb77c9008f0fef77db77b6a842c984452866a145fb42bdc9"
+    },
+    "a4_verified_evidence_link": {
+      "status": "COMPATIBLE",
+      "elapsed_ms": 135.38,
+      "id_matches": true,
+      "connection_prepare_ms": 20.06
+    },
+    "row_fields_not_verified": [
+      "started_at",
+      "finished_at",
+      "dependencies",
+      "compatibility_ref",
+      "authorization_ref",
+      "result_digest"
+    ],
+    "note": "COUNT and authorized read asserted by actual HTTP smoke; not a raw MySQL row export"
+  },
+  "PRIOR_REAL_MYSQL_AUTHORIZED_READBACK": {
+    "source": ".tmp/abc-val-real-dba-05/result.json",
+    "case": "vip",
+    "receipt_projection": {
+      "call_id": "b6850e5dc04b46d3969494217bab4f91",
+      "status": "SUCCEEDED",
+      "result": [
+        1
+      ],
+      "scope_ref": "abc-scope.14503dd689f1d3ef4031101b48b9f0d2250d715dbacaf903ffa71179820f7dd6",
+      "result_digest": "080a9ed428559ef602668b4c00f114f1a11c3f6b02a435f0bdc154578e4d7f22",
+      "config_digest": "7b13096292148c3dd51a0a65f59cf37963bd5d95e91389f1abf3c6d551c673d6"
+    }
+  },
+  "OFFLINE_EVIDENCE_SELECT_PROJECTION": {
+    "receipt": {
+      "call_id": "bdd1bcea0ecd44fb9423dbd7dcaa50cc",
+      "started_at": "2026-11-24T07:22:56.877443+00:00",
+      "finished_at": "2026-11-24T07:22:56.975197+00:00",
+      "status": "SUCCEEDED",
+      "failure_code": null,
+      "dependencies": {
+        "asset_id": "ba87710dc23e44f39443e4430d92b67d",
+        "lifecycle_revision": 1,
+        "review_revision": 1,
+        "review_ref": "abc-test-review-1",
+        "configuration": {
+          "config_id": "d6477384806ab52721f881f650b4e331036b3c420529d94cc1478ee165213488",
+          "revision": "1",
+          "digest": "fb6b84ebe9600959ac980c4d070062fc5c5e7d4f1260f50255460a607df4a172",
+          "validation_ref": "abc-validation-1",
+          "active": true,
+          "mapping": {
+            "mapping_id": "abc-val-chain",
+            "revision": 1,
+            "b1_anchor": [
+              "abc-val",
+              "supply-chain",
+              "1.1.0",
+              "333c8911637024e63d5c36f4e29a01f37a42bdb3085dd47d1acb28357677ac76"
+            ],
+            "structure_digest": "a4711f56b9c72e48cc1d8e266e2252f994448a8acf0dd2d12f0144cf3c47188d",
+            "resources": [
+              {
+                "resource_id": "abc-customer-orders",
+                "revision": 1,
+                "source_id": "abc-val-source",
+                "source_revision": 1
+              },
+              {
+                "resource_id": "abc-customers",
+                "revision": 1,
+                "source_id": "abc-val-source",
+                "source_revision": 1
+              },
+              {
+                "resource_id": "abc-finished-items",
+                "revision": 1,
+                "source_id": "abc-val-source",
+                "source_revision": 1
+              }
+            ],
+            "approval_ref": "a5.release.abc-val-chain.1"
+          },
+          "query_id": "abc-vip-order-count",
+          "query_digest": "f5847e9720b619fc2ec9a09c795c324ec775a4c7743c885797c3dabc5a185451"
+        },
+        "data_scope_ref": "abc-scope.c99e3ee984e7a0f510fcd05f9b6b0ff34a7504d6e840289341207fe9bbcf5059"
+      },
+      "compatibility_ref": "abc-test-compat",
+      "authorization_ref": "abc-auth.4ec6b3b39fbe4458611109b3f7a832d916027684c50813660988a10a7ddabe7f",
+      "result_digest": "080a9ed428559ef602668b4c00f114f1a11c3f6b02a435f0bdc154578e4d7f22"
+    },
+    "counts_from_actual_offline_C2": [
+      1
+    ]
+  }
+}

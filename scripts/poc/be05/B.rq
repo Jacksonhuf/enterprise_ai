@@ -1,0 +1,22 @@
+PREFIX sc: <urn:enterprise-cognitive-platform:supply-chain#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT ?inventory ?completeQuantities ?commitments ?inbound ?shifts ?maintenance
+WHERE {
+  { SELECT (COUNT(DISTINCT ?inv) AS ?inventory) WHERE {
+      ?inv a sc:Inventory ; sc:quantity_model ?model . ?model sc:available_qty ?available
+    } }
+  { SELECT (COUNT(DISTINCT ?model) AS ?completeQuantities) WHERE {
+      ?model a sc:QuantityModel ; sc:on_hand_qty ?onHand ; sc:in_transit_qty ?inTransit ;
+        sc:reserved_qty ?reserved ; sc:available_qty ?available .
+      FILTER(DATATYPE(?available) = xsd:decimal)
+    } }
+  { SELECT (COUNT(DISTINCT ?atp) AS ?commitments) WHERE {
+      ?atp a sc:ATPCommitment ; sc:commitment_id ?id ; sc:commitment_version ?version ; sc:risk_level ?risk ;
+        sc:commitment_committed_date ?due ; sc:commitment_created_at ?created
+    } }
+  { SELECT (COUNT(DISTINCT ?item) AS ?inbound) WHERE {
+      ?item a sc:InTransitItem ; sc:po_id ?po ; sc:expected_arrival ?due ; sc:in_transit_detail_quantity ?quantity
+    } }
+  { SELECT (COUNT(DISTINCT ?shift) AS ?shifts) WHERE { ?shift a sc:ShiftDef } }
+  { SELECT (COUNT(DISTINCT ?plan) AS ?maintenance) WHERE { ?plan a sc:MaintenancePlan } }
+}

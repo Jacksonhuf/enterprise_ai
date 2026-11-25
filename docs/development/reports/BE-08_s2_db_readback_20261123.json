@@ -1,0 +1,335 @@
+{
+  "date": "2026-11-23",
+  "timezone": "Asia/Shanghai",
+  "exit_code": 0,
+  "python": "3.13.8",
+  "mysql_connector_python": "26.7.0",
+  "runner_command": ".\\.venv\\Scripts\\python.exe -I -B -",
+  "runner_payload_sha256": "3ac2742ea270f5089fd4963d208e28f5a0eb922b8e33e139532fb7c1384a0e9f",
+  "event": "FINAL_PASSED",
+  "endpoint": "127.0.0.1:3306",
+  "uuid": "f81673cb-c2d0-11f1-a7b7-2ceafc278d1d",
+  "mysql_version": "8.4.11",
+  "evidence_mode": "REAL_MYSQL_ISOLATED_WITH_TEST_FIXTURE_G1_AND_C2",
+  "report": {
+    "schemas": [
+      "ecp_be08_test",
+      "ecp_be08_facts_test"
+    ],
+    "accounts": [
+      "be08_migrate",
+      "be08_b1",
+      "be08_a123",
+      "be08_a6",
+      "be08_c1",
+      "be08_a5",
+      "be08_evidence",
+      "be08_verify",
+      "be08_fact_seed",
+      "be08_fact_ro"
+    ],
+    "ddl": [
+      "ecp_be08_test.b1_model",
+      "ecp_be08_test.b1_version",
+      "ecp_be08_test.b1_member",
+      "ecp_be08_test.b1_entity",
+      "ecp_be08_test.b1_annotation",
+      "ecp_be08_test.b1_review",
+      "ecp_be08_test.b1_reference",
+      "ecp_be08_test.a1_asset",
+      "ecp_be08_test.a2_asset_metadata",
+      "ecp_be08_test.a3_asset_responsibility",
+      "ecp_be08_test.a3_asset_responsibility_history",
+      "ecp_be08_test.a6_asset_lifecycle_event",
+      "ecp_be08_test.c1_source",
+      "ecp_be08_test.c1_resource",
+      "ecp_be08_test.c1_resource_origin",
+      "ecp_be08_test.a5_mapping",
+      "ecp_be08_test.a5_mapping_revision",
+      "ecp_be08_test.be08_runtime_evidence",
+      "ecp_be08_facts_test.be08_orders"
+    ],
+    "grants": [
+      [
+        "be08_migrate",
+        "ecp_be08_test.b1_model"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.b1_version"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.b1_member"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.b1_entity"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.b1_annotation"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.b1_review"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.b1_reference"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.a1_asset"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.a2_asset_metadata"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.a3_asset_responsibility"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.a3_asset_responsibility_history"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.a6_asset_lifecycle_event"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.c1_source"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.c1_resource"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.c1_resource_origin"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.a5_mapping"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.a5_mapping_revision"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_test.be08_runtime_evidence"
+      ],
+      [
+        "be08_migrate",
+        "ecp_be08_facts_test.be08_orders"
+      ],
+      [
+        "be08_b1",
+        "ecp_be08_test.b1_model"
+      ],
+      [
+        "be08_b1",
+        "ecp_be08_test.b1_version"
+      ],
+      [
+        "be08_b1",
+        "ecp_be08_test.b1_member"
+      ],
+      [
+        "be08_b1",
+        "ecp_be08_test.b1_entity"
+      ],
+      [
+        "be08_b1",
+        "ecp_be08_test.b1_review"
+      ],
+      [
+        "be08_b1",
+        "ecp_be08_test.b1_annotation"
+      ],
+      [
+        "be08_a123",
+        "ecp_be08_test.a1_asset"
+      ],
+      [
+        "be08_a123",
+        "ecp_be08_test.a2_asset_metadata"
+      ],
+      [
+        "be08_a123",
+        "ecp_be08_test.a3_asset_responsibility"
+      ],
+      [
+        "be08_a123",
+        "ecp_be08_test.a3_asset_responsibility_history"
+      ],
+      [
+        "be08_a6",
+        "ecp_be08_test.a6_asset_lifecycle_event"
+      ],
+      [
+        "be08_c1",
+        "ecp_be08_test.c1_source"
+      ],
+      [
+        "be08_c1",
+        "ecp_be08_test.c1_resource"
+      ],
+      [
+        "be08_c1",
+        "ecp_be08_test.c1_resource_origin"
+      ],
+      [
+        "be08_a5",
+        "ecp_be08_test.a5_mapping"
+      ],
+      [
+        "be08_a5",
+        "ecp_be08_test.a5_mapping_revision"
+      ],
+      [
+        "be08_evidence",
+        "ecp_be08_test.be08_runtime_evidence"
+      ],
+      [
+        "be08_verify",
+        "ecp_be08_test.be08_runtime_evidence"
+      ],
+      [
+        "be08_fact_seed",
+        "ecp_be08_facts_test.be08_orders"
+      ],
+      [
+        "be08_fact_ro",
+        "ecp_be08_facts_test.be08_orders"
+      ]
+    ],
+    "locked": [
+      "be08_migrate",
+      "be08_b1",
+      "be08_a123",
+      "be08_a6",
+      "be08_c1",
+      "be08_a5",
+      "be08_evidence",
+      "be08_verify",
+      "be08_fact_seed",
+      "be08_fact_ro"
+    ],
+    "case_ids": {
+      "success": "774701d4709147698073428f26487314",
+      "dual_identity_denial": "82daded493f04035a35ba216fda34acc",
+      "result_mismatch": "b24777ecdabf46c48d5e2a22f1437cf4",
+      "reject_check": "2c187eb3e41c4e28afdfc5b5a15b13c2",
+      "before_commit": "86d910a946b84b019735f71017abde9f",
+      "lost_ack": "5899303f096d4bd7b904b888394c1091",
+      "mapping_drift": "becac8c9b4dd47eb9dd8c08341444379",
+      "a6_stopped_during_query": "242b8b2e6a3e4f67b4314fbcc6abcd1a",
+      "duplicate_evidence_winner": "b411b63d3cbb4391b4f6380ff42f7f75"
+    },
+    "checks": {
+      "empty_preflight": true,
+      "zero_rows_after_ddl": 19,
+      "grants_exact_for_accounts": 10,
+      "fact_fixture_seed": 4,
+      "fact_fixture_readback": 4,
+      "b1_registered": true,
+      "b1_imported": true,
+      "b1_digest": "cbfce48e2de1f4fe2ae9323345ca6ee4068a873ebb69317c9449f25c55fd58dd",
+      "b1_review_revision": 1,
+      "initial_a6_revision": 1,
+      "initial_a5_revision": 1,
+      "public_services_reopened": true,
+      "resource_id": "be08-orders-resource",
+      "source_id": "be08-mysql-source",
+      "mapping_id": "be08-orders-mapping",
+      "resource_revision": 1,
+      "source_revision": 1,
+      "structure_digest": "3c261452bf8214589aab3b83042d512a9b80ebad25e63ab1fe158b06a2a8fff2",
+      "success": [
+        "SUCCEEDED",
+        null
+      ],
+      "dual_identity_denial": [
+        "DENIED",
+        "AUTHORIZATION_DENIED"
+      ],
+      "result_mismatch": [
+        "FAILED",
+        "EXECUTION_MISMATCH"
+      ],
+      "server_check_errno": 3819,
+      "reject_check": "ABSENT",
+      "before_commit": "ABSENT",
+      "lost_ack": [
+        "SUCCEEDED",
+        null
+      ],
+      "lost_ack_simulated_after_real_commit": true,
+      "mapping_drift": [
+        "DENIED",
+        "CONFIGURATION_UNAVAILABLE"
+      ],
+      "a5_final_revision": 2,
+      "a6_competition": [
+        "STOP_COMMITTED",
+        "WRITE_CONFLICT"
+      ],
+      "a6_stopped_during_query": [
+        "DENIED",
+        "ASSET_UNAVAILABLE"
+      ],
+      "a6_history": [
+        [
+          1,
+          "EFFECTIVE"
+        ],
+        [
+          2,
+          "INACTIVE"
+        ]
+      ],
+      "duplicate_evidence_winner": [
+        "DENIED",
+        "DEPENDENCY_UNAVAILABLE"
+      ],
+      "duplicate_evidence_results": [
+        0,
+        1062
+      ],
+      "coordinator_query_invocations": 7,
+      "coordinator_write_attempts": 8
+    },
+    "attempted_ddl": "ecp_be08_facts_test.be08_orders",
+    "asset_id": "164c0976822f4fcea12b44303fda8913",
+    "final_counts": {
+      "ecp_be08_test.b1_model": 1,
+      "ecp_be08_test.b1_version": 1,
+      "ecp_be08_test.b1_member": 1,
+      "ecp_be08_test.b1_entity": 1,
+      "ecp_be08_test.b1_annotation": 0,
+      "ecp_be08_test.b1_review": 1,
+      "ecp_be08_test.b1_reference": 0,
+      "ecp_be08_test.a1_asset": 1,
+      "ecp_be08_test.a2_asset_metadata": 1,
+      "ecp_be08_test.a3_asset_responsibility": 1,
+      "ecp_be08_test.a3_asset_responsibility_history": 1,
+      "ecp_be08_test.a6_asset_lifecycle_event": 2,
+      "ecp_be08_test.c1_source": 1,
+      "ecp_be08_test.c1_resource": 1,
+      "ecp_be08_test.c1_resource_origin": 0,
+      "ecp_be08_test.a5_mapping": 1,
+      "ecp_be08_test.a5_mapping_revision": 2,
+      "ecp_be08_test.be08_runtime_evidence": 7,
+      "ecp_be08_facts_test.be08_orders": 4
+    },
+    "final_evidence_statuses": {
+      "DENIED": 4,
+      "SUCCEEDED": 2,
+      "FAILED": 1
+    }
+  }
+}

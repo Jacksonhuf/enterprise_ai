@@ -1,0 +1,129 @@
+{
+  "source_database": "ontology_demo_database",
+  "target_database": "cognitive_platform_data",
+  "version": "be04-mysql-v1",
+  "tables": {
+    "inventory": {
+      "key": "inventory_id",
+      "columns": [
+        "inventory_id",
+        "item_id",
+        "plant_id",
+        "storage_location",
+        "on_hand_qty",
+        "in_transit_qty",
+        "reserved_qty",
+        "available_qty",
+        "reorder_point",
+        "last_updated",
+        "data_source"
+      ],
+      "source_comment": "库存余额快照；业务含义：保存成品或组件在工厂库位的现货、在途、预留、可用数量和快照来源。；业务域：供应域；责任部门：待确认",
+      "temporal_columns": ["last_updated"],
+      "source_create_sha256": "f5da71ad158356fc6bf0e32b1a0b543bad27cae371128364497c81f48c2ae4ac",
+      "target_create_sha256": "c4d08d557369906ab86754b5568c47a6f034422ee07ea0347e83fefc8345e567"
+    },
+    "inventory_inbound": {
+      "key": "inbound_id",
+      "columns": [
+        "inbound_id",
+        "item_id",
+        "source_type",
+        "source_id",
+        "expected_arrival_date",
+        "quantity",
+        "status"
+      ],
+      "source_comment": "在途入库明细；业务含义：记录物料预计到货数量、来源单据、日期和状态，支持未来库存可用性判断。；业务域：供应域；责任部门：待确认",
+      "temporal_columns": ["expected_arrival_date"],
+      "source_create_sha256": "530f332badb0869dd364a20935f482187bbd58bc1505c21345c8e3dc31ba6d4c",
+      "target_create_sha256": "48b8ff52d0d1f14629b308cafa1f3343876b5dd28fe908ee9906a7e0256973c5"
+    },
+    "purchase_orders": {
+      "key": "po_id",
+      "columns": [
+        "po_id",
+        "supplier_id",
+        "item_id",
+        "ordered_quantity",
+        "expected_arrival_date",
+        "status"
+      ],
+      "source_comment": "采购订单辅助记录；业务含义：保存用于在途入库演示的采购订单编号、物料、预计到货、数量与状态；供应商来源在样例中为空。；业务域：供应域；责任部门：待确认",
+      "temporal_columns": ["expected_arrival_date"],
+      "source_create_sha256": "ecf7b287cdfad0ea7783243cbcd1e0af0725167c8340c844561227b225c6ece1",
+      "target_create_sha256": "76c68a41b2b571d26d4c288e6505f59d7294b0b4c0add16fbcef9bd5850ed5bc"
+    },
+    "work_center_calendar": {
+      "key": "calendar_id",
+      "columns": [
+        "calendar_id",
+        "wc_id",
+        "work_date",
+        "available_hours",
+        "maintenance_hours",
+        "overtime_hours"
+      ],
+      "source_comment": "工作中心可用日历；业务含义：逐工作中心与日期保存可用工时、维护占用和加班工时，供产能计算使用。；业务域：生产域；责任部门：待确认",
+      "temporal_columns": ["work_date"],
+      "source_create_sha256": "e7a96f381b1fd4ba821bfbc5733caea92379f87a5397595d5b9f21f308fe8fdf",
+      "target_create_sha256": "896fa7761fcf46010e1a99dd1a891ff70d8606753c5fb038be68f69afab23906"
+    },
+    "work_center_shifts": {
+      "key": "shift_id",
+      "columns": [
+        "shift_id",
+        "wc_id",
+        "shift_name",
+        "start_time",
+        "end_time",
+        "available_days"
+      ],
+      "source_comment": "工作中心班次配置；业务含义：保存工作中心的班次名称、时间区间和适用工作日。；业务域：生产域；责任部门：待确认",
+      "temporal_columns": ["start_time","end_time"],
+      "source_create_sha256": "dd816afd47a12bba07d4a2a8a23f724b25d4e7b428df53c456a7a21106806334",
+      "target_create_sha256": "9068404db31cc53ff1c4e5036d2aba405f48a4c742b52ee08c3b9ffd7885db84"
+    },
+    "work_center_maintenance_schedule": {
+      "key": "maintenance_id",
+      "columns": [
+        "maintenance_id",
+        "wc_id",
+        "maintenance_type",
+        "start_datetime",
+        "end_datetime",
+        "status",
+        "description"
+      ],
+      "source_comment": "工作中心维护计划；业务含义：维护工作中心的计划维护窗口、状态和维护类型。；业务域：生产域；责任部门：待确认",
+      "temporal_columns": ["start_datetime","end_datetime"],
+      "source_create_sha256": "02c252c587b28cbe09faf4262e70978c938c79f2d8acc4db9a4c9cfcbf4ab8bc",
+      "target_create_sha256": "70a0578b24cab8ed195e70dc05f2047511f5300f7cf95fdc0135aebef1c3414e"
+    },
+    "atp_commitments": {
+      "key": "commitment_id",
+      "columns": [
+        "commitment_id",
+        "order_id",
+        "commitment_version",
+        "committed_date",
+        "commitment_type",
+        "confidence_score",
+        "risk_level",
+        "reason_chain_json",
+        "cost_impact",
+        "capacity_snapshot",
+        "inventory_snapshot",
+        "competing_orders",
+        "created_by",
+        "created_at",
+        "actual_delivery_date",
+        "deviation_days"
+      ],
+      "source_comment": "ATP交期承诺记录；业务含义：记录客户订单历次交期承诺、风险与置信度、原因链、成本影响、数据快照及履约反馈。；业务域：计划域；责任部门：待确认",
+      "temporal_columns": ["committed_date","created_at","actual_delivery_date"],
+      "source_create_sha256": "de56cca64696438b8ad3323daa6aa925ad79d7b1be0ac965122082be7f2878b7",
+      "target_create_sha256": "1c9ff14c750a8f2cb630a36b793e0b2a79cea40a4a26cba90b2d3713e4c3850e"
+    }
+  }
+}
