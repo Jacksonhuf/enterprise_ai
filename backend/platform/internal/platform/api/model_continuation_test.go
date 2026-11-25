@@ -16,11 +16,14 @@ import (
 )
 
 type continuationProvider struct {
-	fail, moreTools, block atomic.Bool
-	calls, explanations    atomic.Int32
-	forbidden              atomic.Int32
-	entered, release       chan struct{}
-	releaseSecond          chan struct{}
+	allowOriginalTools             atomic.Bool
+	blockInitial                   atomic.Bool
+	initialEntered, initialRelease chan struct{}
+	fail, moreTools, block         atomic.Bool
+	calls, explanations            atomic.Int32
+	forbidden                      atomic.Int32
+	entered, release               chan struct{}
+	releaseSecond                  chan struct{}
 }
 
 func TestModelContinuationRechecksStateAfterInference(t *testing.T) {
@@ -86,7 +89,7 @@ func configureContinuationModel(t *testing.T, f *fixture) *continuationProvider 
 	t.Helper()
 	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
 	t.Setenv("BOUNDED_MODEL_KEY", "bounded-protocol-only-key")
-	p := &continuationProvider{entered: make(chan struct{}, 1), release: make(chan struct{})}
+	p := &continuationProvider{entered: make(chan struct{}, 1), release: make(chan struct{}), initialEntered: make(chan struct{}, 1), initialRelease: make(chan struct{})}
 	p.fail.Store(true)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -108,6 +111,14 @@ func configureContinuationModel(t *testing.T, f *fixture) *continuationProvider 
 				hasTool = true
 			}
 		}
+		if !hasTool && p.blockInitial.Load() {
+			p.initialEntered <- struct{}{}
+			select {
+			case <-p.initialRelease:
+			case <-r.Context().Done():
+				return
+			}
+		}
 		if hasTool && p.fail.Load() {
 			w.WriteHeader(400)
 			fmt.Fprint(w, `{"error":{"message":"injected final inference failure"}}`)
@@ -123,7 +134,7 @@ func configureContinuationModel(t *testing.T, f *fixture) *continuationProvider 
 			}
 			delta = map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": callID, "type": "function", "function": map[string]string{"name": "cognitive_call_service", "arguments": fmt.Sprintf(`{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":%d}}`, quantity)}}}}
 		} else {
-			if len(req.Tools) != 0 || req.ToolChoice != "" && req.ToolChoice != "none" {
+			if !p.allowOriginalTools.Load() && (len(req.Tools) != 0 || req.ToolChoice != "" && req.ToolChoice != "none") {
 				t.Error("resume request enabled tools")
 			}
 			ordinal := p.explanations.Add(1)

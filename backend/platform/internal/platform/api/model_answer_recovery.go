@@ -19,6 +19,9 @@ func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal,
 		if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.AppID != p.ApplicationID || v.ActiveTurnID != turn || v.PendingToolTurn == nil {
 			return fail(409, "VERSION_INCOMPATIBLE", "模型轮次状态已变更")
 		}
+		if err := requireChatLease(v, session); err != nil {
+			return err
+		}
 		if v.PendingToolTurn.PreparedAnswer != nil {
 			return fail(409, "VERSION_INCOMPATIBLE", "模型答案已准备完成")
 		}

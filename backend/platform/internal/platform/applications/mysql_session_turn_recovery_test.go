@@ -11,7 +11,7 @@ import (
 // Exercise the MySQL delta writer against real SQL tables using SQLite's
 // compatible subset. Production MySQL/schema locks are tested separately below.
 func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
-	for _, change := range []string{"active_turn", "receipt_add", "receipt_change", "receipt_clear", "model_add", "model_change", "model_clear", "prepared_add", "prepared_change", "prepared_clear", "continuation_add", "continuation_change", "continuation_clear", "resume_attempt", "lease_add", "lease_owner", "lease_expiry", "lease_clear"} {
+	for _, change := range []string{"active_turn", "receipt_add", "receipt_change", "receipt_clear", "model_add", "model_change", "model_clear", "prepared_add", "prepared_change", "prepared_clear", "continuation_add", "continuation_change", "continuation_clear", "resume_attempt", "lease_add", "lease_owner", "lease_expiry", "lease_clear", "run_add", "run_owner", "run_expiry", "run_clear"} {
 		t.Run(change, func(t *testing.T) {
 			db, err := sql.Open("sqlite3", filepath.Join(t.TempDir(), "delta.db"))
 			if err != nil {
@@ -45,6 +45,11 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 				}
 			}
 			after := before
+			if change == "run_owner" || change == "run_expiry" || change == "run_clear" {
+				before.RunLeaseID = "original-run"
+				before.RunLeaseUntil = 1
+				after = before
+			}
 			if change == "lease_add" || change == "lease_owner" || change == "lease_expiry" || change == "lease_clear" {
 				before.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1"}
 				if change != "lease_add" {
@@ -110,6 +115,16 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 					v.ResumeLeaseUntil = 0
 				}
 				after.PendingToolTurn = &v
+			case "run_add":
+				after.RunLeaseID = "new-run"
+				after.RunLeaseUntil = 2
+			case "run_owner":
+				after.RunLeaseID = "replacement-run"
+			case "run_expiry":
+				after.RunLeaseUntil = 2
+			case "run_clear":
+				after.RunLeaseID = ""
+				after.RunLeaseUntil = 0
 			}
 			tx, err := db.Begin()
 			if err != nil {
@@ -153,6 +168,9 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 			if saved.UpdatedAt != before.UpdatedAt {
 				t.Fatal("test must not rely on timestamp changes")
 			}
+			if saved.RunLeaseID != after.RunLeaseID || saved.RunLeaseUntil != after.RunLeaseUntil {
+				t.Fatal("original chat lease-only update lost")
+			}
 		})
 	}
 }
@@ -176,7 +194,11 @@ func TestMySQLSchema5RecoveryReceiptSurvivesReopen(t *testing.T) {
 			t.Fatal(ok, err)
 		}
 	}
-	mutate(func(v *Session) { v.ActiveTurnID = "turn-original" })
+	mutate(func(v *Session) {
+		v.ActiveTurnID = "turn-original"
+		v.RunLeaseID = "original-chat-lease"
+		v.RunLeaseUntil = 1700000000000
+	})
 	mutate(func(v *Session) {
 		v.PendingServiceTurn = &PendingServiceTurn{TurnID: "turn-original", IdempotencyKey: "original-key", RequestDigest: "sha256:original"}
 	})
@@ -190,6 +212,9 @@ func TestMySQLSchema5RecoveryReceiptSurvivesReopen(t *testing.T) {
 	saved := store.ReadOperational().Sessions[id]
 	if saved.ActiveTurnID != "turn-original" || saved.PendingServiceTurn == nil || saved.PendingServiceTurn.IdempotencyKey != "original-key" {
 		t.Fatal("MySQL receipt missing after reopen")
+	}
+	if saved.RunLeaseID != "original-chat-lease" || saved.RunLeaseUntil != 1700000000000 {
+		t.Fatal("chat run lease missing after MySQL reopen")
 	}
 	mutate(func(v *Session) { v.PendingServiceTurn = nil })
 	if store.ReadOperational().Sessions[id].PendingServiceTurn != nil {

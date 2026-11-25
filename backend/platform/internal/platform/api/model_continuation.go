@@ -26,6 +26,9 @@ func (s *Server) modelContinuationRecorder(p governance.Principal, session app.S
 			if !ok || v.OwnerID != p.UserID || v.TenantID != p.TenantID || v.AppID != p.ApplicationID || v.ActiveTurnID != turn || v.PendingToolTurn == nil || v.PendingToolTurn.PreparedAnswer != nil {
 				return fail(409, "VERSION_INCOMPATIBLE", "模型检查点已变更")
 			}
+			if err := requireChatLease(v, session); err != nil {
+				return err
+			}
 			pending := *v.PendingToolTurn
 			pending.Continuation = c
 			pending.DisableTitle = disableTitle

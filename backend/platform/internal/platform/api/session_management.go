@@ -91,6 +91,8 @@ func (s *Server) renameSession(w http.ResponseWriter, r *http.Request) error {
 		result.Messages = nil
 		result.PendingServiceTurn = nil
 		result.PendingToolTurn = nil
+		result.RunLeaseID = ""
+		result.RunLeaseUntil = 0
 		return nil
 	}); e != nil {
 		return e
@@ -144,6 +146,8 @@ func (s *Server) sessions(w http.ResponseWriter, r *http.Request) error {
 			v.Messages = nil
 			v.PendingServiceTurn = nil
 			v.PendingToolTurn = nil
+			v.RunLeaseID = ""
+			v.RunLeaseUntil = 0
 			items = append(items, v)
 		}
 	}

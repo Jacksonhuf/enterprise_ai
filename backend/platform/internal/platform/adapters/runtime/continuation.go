@@ -13,6 +13,7 @@ import (
 )
 
 type continuationModel struct {
+	check              func(context.Context) error
 	inner              chat.Chat
 	tool               *serviceTool
 	save               func(context.Context, *app.ModelContinuation) error
@@ -20,12 +21,20 @@ type continuationModel struct {
 }
 
 func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Message) error {
+	if m.check != nil {
+		if err := m.check(ctx); err != nil {
+			return err
+		}
+	}
 	m.tool.mu.Lock()
 	defer m.tool.mu.Unlock()
 	if m.tool.failure != nil {
 		return fmt.Errorf("controlled tool or model checkpoint failed: %w", m.tool.failure)
 	}
 	if len(m.tool.last) == 0 || m.tool.executionID == "" {
+		return nil
+	}
+	if m.save == nil {
 		return nil
 	}
 	raw, err := json.Marshal(messages)
