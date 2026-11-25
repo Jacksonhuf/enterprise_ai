@@ -18,6 +18,7 @@ import (
 type continuationProvider struct {
 	fail, moreTools, block atomic.Bool
 	calls, explanations    atomic.Int32
+	forbidden              atomic.Int32
 	entered, release       chan struct{}
 }
 
@@ -99,6 +100,9 @@ func configureContinuationModel(t *testing.T, f *fixture) *continuationProvider 
 		p.calls.Add(1)
 		hasTool := false
 		for _, m := range req.Messages {
+			if content, ok := m["content"].(string); ok && strings.Contains(content, "LEGACY_PRIVATE_DO_NOT_RESEND") {
+				p.forbidden.Add(1)
+			}
 			if m["role"] == "tool" {
 				hasTool = true
 			}
@@ -273,4 +277,62 @@ func TestModelContinuationInvalidatedBeforeNextBusinessCall(t *testing.T) {
 	if p.calls.Load() != before || loss.serviceCalls.Load() != 2 {
 		t.Fatal("uncertain second call recovered from stale context")
 	}
+}
+
+func TestModelContinuationRechecksHistoricalResourceBeforeSending(t *testing.T) {
+	f, loss, _ := recoveryFixture(t, false, false)
+	loss.lose.Store(false)
+	p := configureContinuationModel(t, f)
+	id := f.session()
+	if err := f.store.Update(func(st *app.State) error {
+		v := st.Sessions[id]
+		v.Messages = []app.Message{{ID: "prior-context", SessionID: id, Role: "assistant", Content: "authorized prior inventory context", Completed: true, AuthorizationProfile: 1,
+			Resources: []app.ResourceUse{{Type: "ASSET", ID: "inventory-policy", Action: "asset.context.read"}}}}
+		st.Sessions[id] = v
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "核查SO1002"}, 503)
+	v := f.store.Read().Sessions[id]
+	if v.PendingToolTurn == nil || v.PendingToolTurn.Continuation == nil {
+		t.Fatal("history boundary missing")
+	}
+	if err := f.store.Update(func(st *app.State) error {
+		for i, g := range st.Grants {
+			if g.ResourceID == "inventory-policy" && g.Action == "asset.context.read" {
+				st.Grants[i].Active = false
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := p.calls.Load()
+	p.fail.Store(false)
+	f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 403)
+	if p.calls.Load() != before || loss.serviceCalls.Load() != 1 {
+		t.Fatal("revoked historical context was sent to model")
+	}
+}
+
+func TestModelContinuationRejectsUntrackedLegacyHistory(t *testing.T) {
+	f, loss, _ := recoveryFixture(t, false, false)
+	loss.lose.Store(false)
+	p := configureContinuationModel(t, f)
+	id := f.session()
+	if err := f.store.Update(func(st *app.State) error {
+		v := st.Sessions[id]
+		v.Messages = []app.Message{{ID: "legacy", SessionID: id, Role: "assistant", Content: "LEGACY_PRIVATE_DO_NOT_RESEND", ReleaseID: "bounded-release", Completed: true}}
+		st.Sessions[id] = v
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "核查SO1002"}, 503)
+	v := f.store.Read().Sessions[id]
+	if p.forbidden.Load() != 0 || v.PendingToolTurn == nil || v.PendingToolTurn.Continuation != nil {
+		t.Fatal("untracked legacy history was resent or made resumable")
+	}
+	f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 409)
 }

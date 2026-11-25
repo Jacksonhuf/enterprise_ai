@@ -13,9 +13,10 @@ import (
 )
 
 type continuationModel struct {
-	inner chat.Chat
-	tool  *serviceTool
-	save  func(context.Context, *app.ModelContinuation) error
+	inner              chat.Chat
+	tool               *serviceTool
+	save               func(context.Context, *app.ModelContinuation) error
+	unsupportedHistory bool
 }
 
 func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Message) error {
@@ -36,7 +37,7 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 		c.Resources = append(c.Resources, r)
 	}
 	// Opaque reasoning/signatures and multimodal state need their own reviewed protocol.
-	if _, err = ContinuationMessages(*c); err != nil {
+	if _, err = ContinuationMessages(*c); err != nil || m.unsupportedHistory {
 		c = nil
 	}
 	if err = m.save(ctx, c); err != nil {

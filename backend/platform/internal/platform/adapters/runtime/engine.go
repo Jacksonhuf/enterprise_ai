@@ -42,8 +42,25 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	}
 	registry := tools.NewToolRegistry()
 	tool := &serviceTool{client: e.Client, request: r, authorize: e.Authorize, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: e.RecordCall}
+	historyStart := max(0, len(r.Session.Messages)-20)
+	safeHistory := true
+	for _, message := range r.Session.Messages[historyStart:] {
+		if message.ContentRedacted {
+			continue
+		}
+		if message.Role == "assistant" && message.AuthorizationProfile != 1 {
+			safeHistory = false
+			continue
+		}
+		for _, c := range message.Resources {
+			if e.Authorize == nil || !e.Authorize(r.Principal, c.Type, c.ID, c.Action) {
+				return Result{}, fmt.Errorf("history authorization changed")
+			}
+			tool.resources[c.Type+":"+c.ID+":"+c.Action] = c
+		}
+	}
 	if e.RecordContinuation != nil {
-		model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation}
+		model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, unsupportedHistory: !safeHistory}
 	}
 	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
 		if name == tool.Name() {
@@ -59,9 +76,12 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		return Result{}, fmt.Errorf("agent initialization failed")
 	}
 	history := []chat.Message{}
-	start := max(0, len(r.Session.Messages)-20)
-	for _, m := range r.Session.Messages[start:] {
-		history = append(history, chat.Message{Role: m.Role, Content: m.Content})
+	for _, m := range r.Session.Messages[historyStart:] {
+		content := m.Content
+		if m.Role == "assistant" && m.AuthorizationProfile != 1 && !m.ContentRedacted {
+			content = "旧版本业务消息缺少完整资源来源，未载入本次模型上下文。"
+		}
+		history = append(history, chat.Message{Role: m.Role, Content: content})
 	}
 	state, err := engine.Execute(ctx, r.Session.ID, r.MessageID, r.Query, history)
 	if err != nil || state == nil || !state.IsComplete {
