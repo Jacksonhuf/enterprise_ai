@@ -59,6 +59,8 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 				}
 				pending.Calls = append(pending.Calls, record)
 				pending.Continuation = nil // Any new business dispatch invalidates the old model boundary.
+				pending.ResumeLeaseID = ""
+				pending.ResumeLeaseUntil = 0
 			} else {
 				previous := pending.Calls[found]
 				if previous.State != "STARTED" || record.State == "STARTED" || previous.Operation != record.Operation || previous.RequestDigest != record.RequestDigest || previous.ResourceType != record.ResourceType || previous.ResourceID != record.ResourceID || previous.IdempotencyKey != record.IdempotencyKey {

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"time"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
@@ -24,9 +25,14 @@ func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal,
 		if session.PendingToolTurn != nil && !reflect.DeepEqual(v.PendingToolTurn, session.PendingToolTurn) {
 			return fail(409, "VERSION_INCOMPATIBLE", "模型恢复上下文已变更")
 		}
+		if session.PendingToolTurn != nil && session.PendingToolTurn.ResumeLeaseID != "" && session.PendingToolTurn.ResumeLeaseUntil <= time.Now().UnixMilli() {
+			return fail(409, "VERSION_INCOMPATIBLE", "恢复租约已到期，不能提交旧答案")
+		}
 		pending := *v.PendingToolTurn
 		pending.PreparedAnswer = &answer
 		pending.Continuation = nil
+		pending.ResumeLeaseID = ""
+		pending.ResumeLeaseUntil = 0
 		pending.DisableTitle = disableTitle
 		v.PendingToolTurn = &pending
 		if err := validatePreparedModelAnswer(v); err != nil {

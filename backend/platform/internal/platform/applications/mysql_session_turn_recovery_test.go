@@ -11,7 +11,7 @@ import (
 // Exercise the MySQL delta writer against real SQL tables using SQLite's
 // compatible subset. Production MySQL/schema locks are tested separately below.
 func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
-	for _, change := range []string{"active_turn", "receipt_add", "receipt_change", "receipt_clear", "model_add", "model_change", "model_clear", "prepared_add", "prepared_change", "prepared_clear", "continuation_add", "continuation_change", "continuation_clear", "resume_attempt"} {
+	for _, change := range []string{"active_turn", "receipt_add", "receipt_change", "receipt_clear", "model_add", "model_change", "model_clear", "prepared_add", "prepared_change", "prepared_clear", "continuation_add", "continuation_change", "continuation_clear", "resume_attempt", "lease_add", "lease_owner", "lease_expiry", "lease_clear"} {
 		t.Run(change, func(t *testing.T) {
 			db, err := sql.Open("sqlite3", filepath.Join(t.TempDir(), "delta.db"))
 			if err != nil {
@@ -45,6 +45,14 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 				}
 			}
 			after := before
+			if change == "lease_add" || change == "lease_owner" || change == "lease_expiry" || change == "lease_clear" {
+				before.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1"}
+				if change != "lease_add" {
+					before.PendingToolTurn.ResumeLeaseID = "original"
+					before.PendingToolTurn.ResumeLeaseUntil = 1
+				}
+				after = before
+			}
 			if change == "continuation_add" || change == "continuation_change" || change == "continuation_clear" || change == "resume_attempt" {
 				before.PendingToolTurn = &PendingToolTurn{TurnID: "turn-1"}
 				if change != "continuation_add" {
@@ -85,6 +93,21 @@ func TestSessionDeltaPersistsRecoveryOnlyChanges(t *testing.T) {
 				if change == "resume_attempt" {
 					v.Continuation = before.PendingToolTurn.Continuation
 					v.ResumeAttempts = 1
+				}
+				after.PendingToolTurn = &v
+			case "lease_add", "lease_owner", "lease_expiry", "lease_clear":
+				v := *before.PendingToolTurn
+				switch change {
+				case "lease_add":
+					v.ResumeLeaseID = "new"
+					v.ResumeLeaseUntil = 2
+				case "lease_owner":
+					v.ResumeLeaseID = "replacement"
+				case "lease_expiry":
+					v.ResumeLeaseUntil = 2
+				case "lease_clear":
+					v.ResumeLeaseID = ""
+					v.ResumeLeaseUntil = 0
 				}
 				after.PendingToolTurn = &v
 			}
@@ -190,6 +213,8 @@ func TestMySQLSchema5RecoveryReceiptSurvivesReopen(t *testing.T) {
 		v.PendingToolTurn.PreparedAnswer = nil
 		v.PendingToolTurn.Continuation = &ModelContinuation{Version: 1, ExecutionID: "original-execution", Messages: json.RawMessage(`[]`)}
 		v.PendingToolTurn.ResumeAttempts = 1
+		v.PendingToolTurn.ResumeLeaseID = "original-lease"
+		v.PendingToolTurn.ResumeLeaseUntil = 1700000000000
 	})
 	if err = store.Close(); err != nil {
 		t.Fatal(err)
@@ -199,7 +224,7 @@ func TestMySQLSchema5RecoveryReceiptSurvivesReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	journal = store.ReadOperational().Sessions[id].PendingToolTurn
-	if journal.Continuation == nil || journal.Continuation.ExecutionID != "original-execution" || journal.ResumeAttempts != 1 {
+	if journal.Continuation == nil || journal.Continuation.ExecutionID != "original-execution" || journal.ResumeAttempts != 1 || journal.ResumeLeaseID != "original-lease" || journal.ResumeLeaseUntil != 1700000000000 {
 		t.Fatal("continuation or attempt lost after MySQL reopen")
 	}
 	mutate(func(v *Session) { v.PendingToolTurn = nil })
