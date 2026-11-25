@@ -137,6 +137,8 @@ type PendingToolTurn struct {
 	Calls              []ToolCallReceipt  `json:"calls"`
 }
 type Session struct {
+	RunLeaseID         string              `json:"run_lease_id,omitempty"`
+	RunLeaseUntil      int64               `json:"run_lease_until_unix_ms,omitempty"`
 	PendingToolTurn    *PendingToolTurn    `json:"pending_tool_turn,omitempty"`
 	PendingServiceTurn *PendingServiceTurn `json:"pending_service_turn,omitempty"`
 	CreatedAt          string              `json:"created_at,omitempty"`

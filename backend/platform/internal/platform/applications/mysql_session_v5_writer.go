@@ -145,6 +145,7 @@ func sessionsRelationalEqual(a, b Session) bool {
 	if a.ID != b.ID || a.TenantID != b.TenantID || a.AppID != b.AppID || a.OwnerID != b.OwnerID ||
 		a.Title != b.Title || a.TitleCustomized != b.TitleCustomized || a.Revision != b.Revision ||
 		a.CreatedAt != b.CreatedAt || a.UpdatedAt != b.UpdatedAt || a.ActiveTurnID != b.ActiveTurnID ||
+		a.RunLeaseID != b.RunLeaseID || a.RunLeaseUntil != b.RunLeaseUntil ||
 		!reflect.DeepEqual(a.PendingServiceTurn, b.PendingServiceTurn) ||
 		!reflect.DeepEqual(a.PendingToolTurn, b.PendingToolTurn) {
 		return false

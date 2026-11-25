@@ -26,6 +26,10 @@ func (s *Server) recoverServiceTurn(w http.ResponseWriter, r *http.Request) erro
 	if err = Decode(r, &body); err != nil {
 		return err
 	}
+	session, err = s.recoverableChatSession(r.Context(), p, session)
+	if err != nil {
+		return err
+	}
 	if session.PendingToolTurn != nil {
 		return s.recoverPreparedModelAnswer(w, r, p, session)
 	}
@@ -129,6 +133,9 @@ func (s *Server) completeServiceTurn(ctx context.Context, p governance.Principal
 		if !exists || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.ActiveTurnID != turn {
 			return fail(409, "VERSION_INCOMPATIBLE", "轮次已完成或状态已变更")
 		}
+		if err := requireChatLease(v, session); err != nil {
+			return err
+		}
 		if session.PendingToolTurn != nil && !reflect.DeepEqual(v.PendingToolTurn, session.PendingToolTurn) {
 			return fail(409, "VERSION_INCOMPATIBLE", "模型恢复检查点已变更")
 		}
@@ -146,6 +153,8 @@ func (s *Server) completeServiceTurn(ctx context.Context, p governance.Principal
 		}
 		v.Messages = append(v.Messages, user, answer)
 		v.ActiveTurnID = ""
+		v.RunLeaseID = ""
+		v.RunLeaseUntil = 0
 		v.PendingServiceTurn = nil
 		v.PendingToolTurn = nil
 		v.UpdatedAt = app.Now()

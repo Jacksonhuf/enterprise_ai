@@ -120,6 +120,13 @@ func TestModelContinuationSIGKILLBeforeFinalAnswerWithRealDE(t *testing.T) {
 		t.Fatal("original HTTP request unexpectedly completed")
 	}
 	hold.Store(false)
+	waiting := startHardExitProcess(t, "sqlite", path, address, de)
+	hardExitRequest(t, base, "demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 409)
+	if calls.Load() != 2 {
+		t.Fatal("unexpired original chat lease allowed resumed inference")
+	}
+	waiting.stop(t)
+	expireChatLease(t, "sqlite", path, id)
 	startHardExitProcess(t, "sqlite", path, address, de)
 	out := decode(t, hardExitRequest(t, base, "demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 200))
 	if out["reasoning_resumed"] != true || out["tools_enabled"] != false || out["message_id"] != pending.AssistantMessageID {

@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var qtyPattern = regexp.MustCompile(`(?:到|为|至)\s*([+-]?[0-9][0-9.eE,+-]*)`)
@@ -51,25 +52,39 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	s.mu.Unlock()
 	defer func() { cancel(); s.mu.Lock(); delete(s.running, session.ID); s.mu.Unlock() }()
 	turn := app.ID("turn")
+	session.RunLeaseID = app.ID("chat_lease")
 	if e := s.applySessionMutation(r.Context(), func(st *app.State) error {
-		v := st.Sessions[session.ID]
+		v, exists := st.Sessions[session.ID]
+		if !exists || v.OwnerID != p.UserID || v.TenantID != p.TenantID || v.AppID != session.AppID {
+			return fail(404, "ASSET_UNAVAILABLE", "会话不存在或不可访问")
+		}
 		if v.ActiveTurnID != "" {
 			return fail(409, "VERSION_INCOMPATIBLE", "当前会话仍有执行，请等待或停止")
 		}
 		v.ActiveTurnID = turn
+		v.RunLeaseID = session.RunLeaseID
+		v.RunLeaseUntil = time.Now().Add(90 * time.Second).UnixMilli()
 		v.UpdatedAt = app.Now()
 		st.Sessions[v.ID] = v
 		return nil
 	}); e != nil {
 		return e
 	}
+	stopHeartbeat := s.maintainChatLease(ctx, cancel, p, session, turn)
 	defer func() {
-		_ = s.applySessionMutation(context.Background(), func(st *app.State) error {
+		stopHeartbeat()
+		cleanup, done := context.WithTimeout(context.Background(), 5*time.Second)
+		defer done()
+		_ = s.applySessionMutation(cleanup, func(st *app.State) error {
 			v, ok := st.Sessions[session.ID]
-			if !ok || v.ActiveTurnID != turn || (v.PendingServiceTurn != nil || v.PendingToolTurn != nil) {
+			if !ok || v.ActiveTurnID != turn || v.RunLeaseID != session.RunLeaseID {
 				return nil
 			}
-			v.ActiveTurnID = ""
+			v.RunLeaseID = ""
+			v.RunLeaseUntil = 0
+			if v.PendingServiceTurn == nil && v.PendingToolTurn == nil {
+				v.ActiveTurnID = ""
+			}
 			v.UpdatedAt = app.Now()
 			st.Sessions[v.ID] = v
 			return nil
@@ -112,7 +127,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	var result json.RawMessage
 	var remoteErr error
 	if release.Config.ModelPrompt.ModelID != "validation-only" {
-		engine := &agentruntime.Engine{Models: s.Models, Client: s.Client, Authorize: s.CanResource, RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle)}
+		engine := &agentruntime.Engine{Models: s.Models, Client: s.Client, Authorize: s.CanResource, RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
 		run, err := engine.Run(ctx, agentruntime.Request{Principal: p, Release: release, Session: app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: s.visibleMessages(p, session)}, MessageID: answer.ID, Query: req.Query})
 		if err != nil {
 
@@ -158,6 +173,9 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 			v, ok := st.Sessions[session.ID]
 			if !ok || v.ActiveTurnID != turn || v.OwnerID != p.UserID || v.TenantID != p.TenantID {
 				return fail(409, "VERSION_INCOMPATIBLE", "轮次状态已变更")
+			}
+			if err := requireChatLease(v, session); err != nil {
+				return err
 			}
 			v.PendingServiceTurn = receipt
 			st.Sessions[v.ID] = v
@@ -277,7 +295,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	}
 	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
 		cur := st.Sessions[v.ID]
-		if cur.ActiveTurnID != "" && cur.PendingServiceTurn == nil && cur.PendingToolTurn == nil {
+		if cur.ActiveTurnID != "" && cur.PendingServiceTurn == nil && cur.PendingToolTurn == nil && cur.RunLeaseID == "" && cur.RunLeaseUntil == 0 {
 			cur.ActiveTurnID = ""
 			cur.UpdatedAt = app.Now()
 			st.Sessions[cur.ID] = cur
@@ -285,7 +303,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	})
 	out := map[string]any{"success": true, "message": "停止接收已处理；本地验证执行通常已结束，不能据此声称远端已取消"}
-	if v.PendingServiceTurn != nil || v.PendingToolTurn != nil {
+	if v.PendingServiceTurn != nil || v.PendingToolTurn != nil || v.RunLeaseID != "" || v.RunLeaseUntil != 0 {
 		out["recovery_required"] = true
 	}
 	if remoteCancel != "" {

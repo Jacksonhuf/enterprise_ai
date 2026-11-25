@@ -701,6 +701,8 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) error {
 	v = sessionMetadata(v)
 	v.PendingServiceTurn = nil
 	v.PendingToolTurn = nil // recovery receipts remain server-side
+	v.RunLeaseID = ""
+	v.RunLeaseUntil = 0
 	a := s.Store.ReadOperational().Apps[v.AppID]
 	rel, _ := app.Current(a)
 	if r.URL.Query().Get("include_messages") == "false" {

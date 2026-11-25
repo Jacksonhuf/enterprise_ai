@@ -19,6 +19,9 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 			if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.AppID != p.ApplicationID || v.ActiveTurnID != turn {
 				return fail(409, "VERSION_INCOMPATIBLE", "轮次状态已变更")
 			}
+			if err := requireChatLease(v, session); err != nil {
+				return err
+			}
 			current, ok := st.Apps[v.AppID]
 			if !ok || !s.canUse(*st, p, current) {
 				return fail(403, "AUTHORIZATION_DENIED", "应用授权已撤销")

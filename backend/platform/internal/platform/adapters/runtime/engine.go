@@ -28,6 +28,7 @@ type Result struct {
 	CheckedResources []ResourceCheck
 }
 type Engine struct {
+	CheckRun           func(context.Context) error
 	RecordContinuation func(context.Context, *app.ModelContinuation) error
 	RecordCall         func(context.Context, app.ToolCallReceipt) error
 	Models             *Registry
@@ -59,8 +60,8 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 			tool.resources[c.Type+":"+c.ID+":"+c.Action] = c
 		}
 	}
-	if e.RecordContinuation != nil {
-		model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, unsupportedHistory: !safeHistory}
+	if e.RecordContinuation != nil || e.CheckRun != nil {
+		model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, unsupportedHistory: !safeHistory, check: e.CheckRun}
 	}
 	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
 		if name == tool.Name() {

@@ -167,6 +167,26 @@ func hardExitState(t *testing.T, storage, path string) app.State {
 	return store.ReadOperational()
 }
 
+// Advance only test data; production recovery has no early-expiry/reset endpoint.
+func expireChatLease(t *testing.T, storage, path, id string) {
+	t.Helper()
+	store, err := openHardExitStore(storage, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err = store.Update(func(st *app.State) error {
+		v := st.Sessions[id]
+		if v.RunLeaseID != "" {
+			v.RunLeaseUntil = time.Now().Add(-time.Second).UnixMilli()
+			st.Sessions[id] = v
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestTurnSIGKILLRecoveryAgainstRealDE(t *testing.T) {
 	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
 		t.Skip("set COGNARA_REQUIRE_FG_DE_TESTS=1 for real D/E")
@@ -264,6 +284,7 @@ func TestTurnSIGKILLRecoveryAgainstRealDE(t *testing.T) {
 				if receipt == nil || before.Sessions[id].ActiveTurnID == "" || len(before.Sessions[id].Messages) != 0 {
 					t.Fatal("receipt not durable before kill")
 				}
+				expireChatLease(t, storage, data, id)
 				restarted := startHardExitProcess(t, storage, data, address, proxy.URL)
 				defer restarted.stop(t)
 				hardExitRequest(t, base, "demo-outsider", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 404)
