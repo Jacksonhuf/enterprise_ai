@@ -1,0 +1,7 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix orders: <urn:be03:orders:> .
+
+orders:Order a owl:Class ; rdfs:label "订单"@zh ;
+    rdfs:subClassOf [ a owl:Restriction ; owl:onProperty orders:uses ; owl:someValuesFrom <urn:be03:supply:Supplier> ] .
+orders:code a owl:DatatypeProperty ; rdfs:domain orders:Order ; rdfs:range <http://www.w3.org/2001/XMLSchema#string> .

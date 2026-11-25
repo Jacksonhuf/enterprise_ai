@@ -1,0 +1,232 @@
+{
+  "source": "CODE_REPRODUCED_AND_LIVE_CONFIG_DIGEST_MATCHED; not a MySQL row export",
+  "operation_id_observed": "45f8d84f34fa4eba9870d150f81ffb3e",
+  "formal_projection_reproduced": {
+    "mapping_id": "abc-val-workbench-abd7250dbcbe",
+    "revision": 1,
+    "generation": 1,
+    "status": "PUBLISHED"
+  },
+  "approval_ref": "a5.release.abc-val-workbench-abd7250dbcbe.1",
+  "candidate_digest": "21b61608a351851730d858146b8d9cb341496d479460f1c2abd80a52135dbe97",
+  "structure_digest": "cdee98749ad4bfaf90178b63b100e0c9d357006c70a80519c4c11bd26c0d7531",
+  "members": [
+    {
+      "name": "B1_supply_chain_ontology_v1.1.ttl",
+      "digest": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3"
+    }
+  ],
+  "matched_live_c2_digest": "e1031f2af65e51e8cb77c9008f0fef77db77b6a842c984452866a145fb42bdc9",
+  "candidate": {
+    "name": "ABC-VAL customer order chain",
+    "description": "",
+    "kind": "RELATIONAL",
+    "b1": {
+      "domain": "abc-val",
+      "model": "supply-chain",
+      "version": "1.1.0",
+      "digest": "333c8911637024e63d5c36f4e29a01f37a42bdb3085dd47d1acb28357677ac76"
+    },
+    "resources": [
+      {
+        "resource_id": "abc-customers",
+        "source_id": "abc-val-source",
+        "revision": 1,
+        "source_revision": 1
+      },
+      {
+        "resource_id": "abc-customer-orders",
+        "source_id": "abc-val-source",
+        "revision": 1,
+        "source_revision": 1
+      },
+      {
+        "resource_id": "abc-finished-items",
+        "source_id": "abc-val-source",
+        "revision": 1,
+        "source_revision": 1
+      }
+    ],
+    "associations": [
+      {
+        "kind": "SOURCE",
+        "resource_id": "abc-customers"
+      },
+      {
+        "kind": "SOURCE",
+        "resource_id": "abc-customer-orders"
+      },
+      {
+        "kind": "SOURCE",
+        "resource_id": "abc-finished-items"
+      }
+    ],
+    "items": [
+      {
+        "item_id": "customer",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Customer",
+        "source_note": "",
+        "kind": "CLASS",
+        "resource_id": "abc-customers",
+        "keys": [
+          "customer_id"
+        ],
+        "template": "urn:abc-val:customer/{customer_id}"
+      },
+      {
+        "item_id": "customer.customer_id",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#customer_id",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "customer",
+        "column": "customer_id",
+        "datatype": "string",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "customer.customer_name",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#customer_name",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "customer",
+        "column": "customer_name",
+        "datatype": "string",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "customer-order",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerOrder",
+        "source_note": "",
+        "kind": "CLASS",
+        "resource_id": "abc-customer-orders",
+        "keys": [
+          "order_id"
+        ],
+        "template": "urn:abc-val:customer-order/{order_id}"
+      },
+      {
+        "item_id": "customer-order.order_id",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#order_id",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "customer-order",
+        "column": "order_id",
+        "datatype": "string",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "customer-order.quantity",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#quantity",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "customer-order",
+        "column": "quantity",
+        "datatype": "decimal",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "customer-order.requested_date",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#requested_date",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "customer-order",
+        "column": "requested_date",
+        "datatype": "date",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "customer-order.committed_date",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#committed_date",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "customer-order",
+        "column": "committed_date",
+        "datatype": "date",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "customer-order.status",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#order_status",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "customer-order",
+        "column": "status",
+        "datatype": "string",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "finished-item",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#FinishedItem",
+        "source_note": "",
+        "kind": "CLASS",
+        "resource_id": "abc-finished-items",
+        "keys": [
+          "item_id"
+        ],
+        "template": "urn:abc-val:finished-item/{item_id}"
+      },
+      {
+        "item_id": "finished-item.item_id",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#item_id",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "finished-item",
+        "column": "item_id",
+        "datatype": "string",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "finished-item.item_description",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#item_description",
+        "source_note": "",
+        "kind": "DATA_PROPERTY",
+        "subject": "finished-item",
+        "column": "item_description",
+        "datatype": "string",
+        "conversion": "IDENTITY",
+        "equals": null
+      },
+      {
+        "item_id": "places",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#places",
+        "source_note": "",
+        "kind": "OBJECT_PROPERTY",
+        "subject": "customer",
+        "object": "customer-order",
+        "via": "abc-customer-orders",
+        "subject_columns": [
+          "customer_id"
+        ],
+        "object_columns": [
+          "order_id"
+        ]
+      },
+      {
+        "item_id": "orders",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#orders",
+        "source_note": "",
+        "kind": "OBJECT_PROPERTY",
+        "subject": "customer-order",
+        "object": "finished-item",
+        "via": "abc-customer-orders",
+        "subject_columns": [
+          "order_id"
+        ],
+        "object_columns": [
+          "item_id"
+        ]
+      }
+    ],
+    "source_note": "",
+    "review_note": "",
+    "graph_import": null
+  }
+}

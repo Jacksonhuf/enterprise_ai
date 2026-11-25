@@ -1,0 +1,162 @@
+{
+  "offline_http_source": "Actual FastAPI responses with isolated repositories and B1/C2/A4 services; offline IDs",
+  "offline_http_responses": {
+    "SUMMARY": {
+      "level": "SUMMARY",
+      "asset": {
+        "asset_id": "ba87710dc23e44f39443e4430d92b67d",
+        "kind": "B1_MODEL",
+        "name": "ABC-VAL supply chain",
+        "domains": [
+          "abc-val"
+        ],
+        "categories": [
+          "B1"
+        ],
+        "technical_types": [
+          "SEMANTIC_MODEL"
+        ],
+        "tags": [],
+        "status": "EFFECTIVE",
+        "lifecycle_revision": 1,
+        "description": "",
+        "professional_ref": {
+          "domain": "abc-val",
+          "object_id": "supply-chain"
+        },
+        "version": {
+          "package_version": "1.1.0",
+          "activation_revision": 1
+        },
+        "owner": null
+      }
+    },
+    "STANDARD": {
+      "level": "STANDARD",
+      "asset": {
+        "asset_id": "ba87710dc23e44f39443e4430d92b67d",
+        "kind": "B1_MODEL",
+        "name": "ABC-VAL supply chain",
+        "domains": [
+          "abc-val"
+        ],
+        "categories": [
+          "B1"
+        ],
+        "technical_types": [
+          "SEMANTIC_MODEL"
+        ],
+        "tags": [],
+        "status": "EFFECTIVE",
+        "lifecycle_revision": 1,
+        "description": "",
+        "professional_ref": {
+          "domain": "abc-val",
+          "object_id": "supply-chain"
+        },
+        "version": {
+          "package_version": "1.1.0",
+          "activation_revision": 1
+        },
+        "owner": null
+      },
+      "professional": {
+        "model_label": "ABC-VAL supply chain",
+        "package_digest": "333c8911637024e63d5c36f4e29a01f37a42bdb3085dd47d1acb28357677ac76",
+        "technical_validation": "PASSED",
+        "review_revision": 1
+      },
+      "associations": {
+        "visibility": "UNAVAILABLE",
+        "items": []
+      }
+    },
+    "EXECUTION_CONTEXT": {
+      "level": "EXECUTION_CONTEXT",
+      "asset": {
+        "asset_id": "ba87710dc23e44f39443e4430d92b67d",
+        "kind": "B1_MODEL",
+        "name": "ABC-VAL supply chain",
+        "domains": [
+          "abc-val"
+        ],
+        "categories": [
+          "B1"
+        ],
+        "technical_types": [
+          "SEMANTIC_MODEL"
+        ],
+        "tags": [],
+        "status": "EFFECTIVE",
+        "lifecycle_revision": 1,
+        "description": "",
+        "professional_ref": {
+          "domain": "abc-val",
+          "object_id": "supply-chain"
+        },
+        "version": {
+          "package_version": "1.1.0",
+          "activation_revision": 1
+        },
+        "owner": null
+      },
+      "professional": {
+        "model_label": "ABC-VAL supply chain",
+        "package_digest": "333c8911637024e63d5c36f4e29a01f37a42bdb3085dd47d1acb28357677ac76",
+        "technical_validation": "PASSED",
+        "review_revision": 1
+      },
+      "associations": {
+        "visibility": "UNAVAILABLE",
+        "items": []
+      },
+      "execution": {
+        "status": "COMPATIBLE",
+        "references": {
+          "dependency": {
+            "resource": "be08.query",
+            "object_id": "abc-vip-order-count",
+            "revision": "dd71b740432f3095aa25ed32b432ccf3460213920cb6e7d61047b1b0c49598ff"
+          },
+          "compatibility_ref": "abc-test-compat",
+          "evidence_id": "bdd1bcea0ecd44fb9423dbd7dcaa50cc"
+        },
+        "hint": "Revalidate authorization and exact dependencies at execution."
+      }
+    },
+    "DISCOVER": {
+      "items": [
+        {
+          "asset_id": "ba87710dc23e44f39443e4430d92b67d",
+          "kind": "B1_MODEL",
+          "name": "ABC-VAL supply chain",
+          "domains": [
+            "abc-val"
+          ],
+          "categories": [
+            "B1"
+          ],
+          "technical_types": [
+            "SEMANTIC_MODEL"
+          ],
+          "tags": [],
+          "status": "EFFECTIVE",
+          "lifecycle_revision": 1
+        }
+      ],
+      "next_after": null
+    }
+  },
+  "CURRENT_LIVE_HTTP_OBSERVED_PROJECTION": {
+    "source": ".tmp/abc-val-demo/abd7250dbcbe404e93feb524101e3db0/worker.json",
+    "route": "GET /api/abc-val/evidence/{evidence_id}?case=key",
+    "evidence_id": "bcfee17cdf7d4b31902a4e4ccb982f9f",
+    "a4_exec": {
+      "status": "COMPATIBLE",
+      "elapsed_ms": 135.38,
+      "id_matches": true,
+      "connection_prepare_ms": 20.06
+    },
+    "full_current_http_body": "NOT_VERIFIED: not retained in worker receipt"
+  }
+}

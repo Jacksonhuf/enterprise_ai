@@ -1,0 +1,4 @@
+jdbc.url=jdbc:mysql://127.0.0.1:3306/cognitive_platform_data?useCursorFetch=true
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.user=
+jdbc.password=

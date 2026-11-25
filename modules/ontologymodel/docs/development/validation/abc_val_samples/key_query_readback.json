@@ -1,0 +1,58 @@
+{
+  "current_run": {
+    "source": ".tmp/abc-val-demo/abd7250dbcbe404e93feb524101e3db0/worker.json",
+    "workbench": "PASSED",
+    "case": "key",
+    "verified_by_smoke": {
+      "count": [
+        1
+      ],
+      "order_id": "SO1002",
+      "item_id": "FG_A100"
+    },
+    "detail": {
+      "places": {
+        "current_call_id": "4efb0203d8874a3e91439d383fa8ca31",
+        "sql_sha256": "6e9618b5621ddd27dee647ccb1070ef42aa5d6f2be894ce56cb6cdb182255a85",
+        "prior_call_id": "bd0785305ad043cf859a661dfa950551",
+        "prior_scope_ref": "abc-scope.f2b2dfebc0fcea5c0ef1be630c9a50ef612a956f5d4e3ba8875aa65f836f3bcf",
+        "current_scope_ref": "NOT_VERIFIED: not retained in the worker result"
+      },
+      "orders": {
+        "current_call_id": "3b4899b7e91647039451371a0314303e",
+        "sql_sha256": "3fa71670c37b1906333fccf55471c2ffeef83838e928bb885f88e503002f6aee",
+        "prior_call_id": "468e9f8f19344542a584e8e728184a85",
+        "prior_scope_ref": "abc-scope.9c8a58a0ace5db99f3e21fc57cf6f6411c5e08ee17ff2183488ee11568a1c7ac",
+        "current_scope_ref": "NOT_VERIFIED: not retained in the worker result"
+      },
+      "count": {
+        "current_call_id": "bcfee17cdf7d4b31902a4e4ccb982f9f",
+        "sql_sha256": "6521a084ef7fccf44edaf4adc387218067c7e0b997855362bef727579d282dff",
+        "prior_call_id": "db42a4094d38473790cf2f8cb80da715",
+        "prior_scope_ref": "abc-scope.844788cf22e8990cba5d7d80f5bfba22c81e13e11b923092e42788404a6f41c3",
+        "current_scope_ref": "NOT_VERIFIED: not retained in the worker result"
+      }
+    },
+    "full_current_http_body": "NOT_VERIFIED"
+  },
+  "prior_verified_result": {
+    "source": ".tmp/abc-val-real-dba-05/result.json",
+    "places": [
+      [
+        "urn:abc-val:customer/CUST_KEY_01",
+        "urn:abc-val:customer-order/SO1002"
+      ]
+    ],
+    "orders": [
+      [
+        "urn:abc-val:customer-order/SO1002",
+        "urn:abc-val:finished-item/FG_A100"
+      ]
+    ],
+    "count": [
+      [
+        "1"
+      ]
+    ]
+  }
+}

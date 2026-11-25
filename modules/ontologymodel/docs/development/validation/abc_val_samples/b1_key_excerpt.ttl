@@ -1,0 +1,79 @@
+# Exact declarations from B1 v1.1.0; selected subjects only.
+@prefix sc: <urn:enterprise-cognitive-platform:supply-chain#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+sc:Customer
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "客户"@zh ;
+    sc:businessDomain "需求域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "客户业务主体；包含客户等级、合同条款、交付表现和客户经理等属性。"@zh .
+
+sc:CustomerOrder
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "客户订单"@zh ;
+    sc:businessDomain "需求域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "供应链需求域的中心枢纽，描述客户需求的产品、数量、日期、优先级、类型和状态。"@zh .
+
+sc:FinishedItem
+    a owl:Class ;
+    rdfs:subClassOf sc:CoreBusinessEntity ;
+    rdfs:label "成品物料"@zh ;
+    sc:businessDomain "需求域"@zh ;
+    sc:coreEntity true ;
+    rdfs:comment "可供销售、库存承诺或生产的成品物料，关联BOM和工艺路线。"@zh .
+
+sc:customer_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:string ;
+    rdfs:label "客户唯一标识"@zh ; sc:sourceFieldPath "Customer.customer_id" .
+
+sc:customer_name a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Customer ; rdfs:range xsd:string ;
+    rdfs:label "客户名称"@zh ; sc:sourceFieldPath "Customer.customer_name" .
+
+sc:order_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:string ;
+    rdfs:label "订单唯一标识"@zh ; sc:sourceFieldPath "CustomerOrder.order_id" .
+
+sc:quantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:decimal ;
+    rdfs:label "需求数量"@zh ; sc:sourceFieldPath "CustomerOrder.quantity" .
+
+sc:requested_date a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:date ;
+    rdfs:label "客户要求交期"@zh ; sc:sourceFieldPath "CustomerOrder.requested_date" .
+
+sc:committed_date a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:date ;
+    rdfs:label "系统最新承诺交期"@zh ; sc:sourceFieldPath "CustomerOrder.committed_date" .
+
+sc:order_status a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range xsd:string ;
+    rdfs:label "订单状态"@zh ;
+    rdfs:comment "源文档状态值/流程图涉及：新建、已确认、生产中、完工、发货、关闭、暂挂、取消。状态转换属于B2.4，不在本体中表达为规则。"@zh ;
+    sc:sourceFieldPath "CustomerOrder.status" .
+
+sc:places a owl:ObjectProperty ;
+    rdfs:domain sc:Customer ; rdfs:range sc:CustomerOrder ;
+    rdfs:label "下达订单"@zh ;
+    rdfs:comment "客户下达客户订单；源文档基数：1:N。"@zh .
+
+sc:orders a owl:ObjectProperty ;
+    rdfs:domain sc:CustomerOrder ; rdfs:range sc:FinishedItem ;
+    rdfs:label "订单指定产品"@zh ;
+    rdfs:comment "客户订单指定成品物料；源文档基数：N:1。"@zh .
+
+sc:item_id a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:string ;
+    rdfs:label "物料号"@zh ; sc:sourceFieldPath "FinishedItem.item_id" .
+
+sc:item_description a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:FinishedItem ; rdfs:range xsd:string ;
+    rdfs:label "物料描述"@zh ; sc:sourceFieldPath "FinishedItem.item_description" .
