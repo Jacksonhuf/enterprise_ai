@@ -124,6 +124,8 @@ type ModelContinuation struct {
 	CallCount   int             `json:"call_count"`
 }
 type PendingToolTurn struct {
+	ResumeLeaseID      string             `json:"resume_lease_id,omitempty"`
+	ResumeLeaseUntil   int64              `json:"resume_lease_until_unix_ms,omitempty"`
 	Continuation       *ModelContinuation `json:"continuation,omitempty"`
 	ResumeAttempts     int                `json:"resume_attempts,omitempty"`
 	PreparedAnswer     *Message           `json:"prepared_answer,omitempty"`

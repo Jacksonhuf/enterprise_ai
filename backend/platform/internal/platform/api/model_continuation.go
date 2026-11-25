@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"reflect"
+	"time"
 
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
@@ -73,6 +74,8 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}
 	p.ApplicationID, p.ReleaseID, p.TurnID, p.Purpose = session.AppID, pending.ReleaseID, pending.TurnID, "execution_recovery"
 	var modelID string
+	leaseID := app.ID("resume_lease")
+	var leaseUntil int64
 	if err := s.applySessionMutation(ctx, func(st *app.State) error {
 		v, ok := st.Sessions[session.ID]
 		if !ok || v.OwnerID != p.UserID || v.TenantID != p.TenantID || v.ActiveTurnID != pending.TurnID || !reflect.DeepEqual(v.PendingToolTurn, pending) {
@@ -81,6 +84,14 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		if err := s.authorizePreparedModelAnswer(*st, p, check); err != nil {
 			return err
 		}
+		if pending.ResumeLeaseID != "" || pending.ResumeLeaseUntil != 0 {
+			if pending.ResumeLeaseID == "" || pending.ResumeLeaseUntil <= 0 {
+				return fail(409, "REFERENCE_NOT_READY", "恢复租约不完整，需核实原请求")
+			}
+			if pending.ResumeLeaseUntil > time.Now().UnixMilli() {
+				return fail(409, "REFERENCE_NOT_READY", "原恢复请求持有租约，请稍后查询")
+			}
+		}
 		for _, release := range st.Apps[session.AppID].Releases {
 			if release.ID == pending.ReleaseID {
 				modelID = release.Config.ModelPrompt.ModelID
@@ -88,6 +99,9 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		}
 		next := *pending
 		next.ResumeAttempts++
+		leaseUntil = time.Now().Add(90 * time.Second).UnixMilli()
+		next.ResumeLeaseID = leaseID
+		next.ResumeLeaseUntil = leaseUntil
 		v.PendingToolTurn = &next
 		v.UpdatedAt = app.Now()
 		st.Sessions[v.ID] = v
@@ -95,6 +109,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}); err != nil {
 		return err
 	}
+	defer s.releaseModelResumeLease(p, session.ID, pending.TurnID, leaseID)
 	engine := &agentruntime.Engine{Models: s.Models}
 	content, err := engine.ExplainContinuation(ctx, modelID, *c)
 	if err != nil {
@@ -105,6 +120,8 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	answer.CreatedAt = app.Now()
 	expected := *pending
 	expected.ResumeAttempts++
+	expected.ResumeLeaseID = leaseID
+	expected.ResumeLeaseUntil = leaseUntil
 	session.PendingToolTurn = &expected
 	if err = s.prepareModelAnswer(ctx, p, session, pending.TurnID, answer, pending.DisableTitle); err != nil {
 		return err
@@ -119,4 +136,23 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}
 	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": false})
 	return nil
+}
+
+// A late/canceled worker may only release its own lease. Failure leaves a bounded stale lease.
+func (s *Server) releaseModelResumeLease(p governance.Principal, sessionID, turn, leaseID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = s.applySessionMutation(ctx, func(st *app.State) error {
+		v, ok := st.Sessions[sessionID]
+		if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.ActiveTurnID != turn || v.PendingToolTurn == nil || v.PendingToolTurn.ResumeLeaseID != leaseID {
+			return nil
+		}
+		pending := *v.PendingToolTurn
+		pending.ResumeLeaseID = ""
+		pending.ResumeLeaseUntil = 0
+		v.PendingToolTurn = &pending
+		v.UpdatedAt = app.Now()
+		st.Sessions[v.ID] = v
+		return nil
+	})
 }

@@ -20,6 +20,7 @@ type continuationProvider struct {
 	calls, explanations    atomic.Int32
 	forbidden              atomic.Int32
 	entered, release       chan struct{}
+	releaseSecond          chan struct{}
 }
 
 func TestModelContinuationRechecksStateAfterInference(t *testing.T) {
@@ -125,11 +126,15 @@ func configureContinuationModel(t *testing.T, f *fixture) *continuationProvider 
 			if len(req.Tools) != 0 || req.ToolChoice != "" && req.ToolChoice != "none" {
 				t.Error("resume request enabled tools")
 			}
-			p.explanations.Add(1)
+			ordinal := p.explanations.Add(1)
 			if p.block.Load() {
 				p.entered <- struct{}{}
+				release := p.release
+				if ordinal == 2 && p.releaseSecond != nil {
+					release = p.releaseSecond
+				}
 				select {
-				case <-p.release:
+				case <-release:
 				case <-r.Context().Done():
 					return
 				}
