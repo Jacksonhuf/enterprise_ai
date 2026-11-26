@@ -107,7 +107,7 @@ func setupDE(t *testing.T) *fixture {
 	token := "fg-de-integration-token"
 	key := []byte("test-key-not-production")
 	c := &cognitive.Client{ServiceToken: token, SigningKey: key}
-	s := &api.Server{Store: st, Client: c, ServiceToken: token, SigningKey: key}
+	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	dataDir := t.TempDir()
 	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, "rules")
@@ -379,7 +379,7 @@ func TestFGDECallbackUnreachableDeniesSignedCall(t *testing.T) {
 	token := "fg-de-callback-dead-token"
 	key := []byte("test-key-not-production")
 	c := &cognitive.Client{ServiceToken: token, SigningKey: key}
-	s := &api.Server{Store: st, Client: c, ServiceToken: token, SigningKey: key}
+	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	defer h.Close()
 	dead := fmt.Sprintf("http://127.0.0.1:%d", freeTCPPort(t))
@@ -429,7 +429,7 @@ func TestFGDEIntegratedDownstreamSO1002Chain(t *testing.T) {
 	token := "fg-de-integrated-token"
 	key := []byte("test-key-not-production")
 	c := &cognitive.Client{ServiceToken: token, SigningKey: key}
-	s := &api.Server{Store: st, Client: c, ServiceToken: token, SigningKey: key}
+	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	defer h.Close()
 	dataDir := t.TempDir()

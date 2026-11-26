@@ -31,7 +31,7 @@ func TestR20Schema8DualHostReleaseCheckRejectsStaleRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	before := f.store.Read().Apps["channel-replenishment"]
@@ -85,7 +85,7 @@ func TestR20Schema8DualHostReleasePublishCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	appState := f.store.Read().Apps["channel-replenishment"]
@@ -147,7 +147,7 @@ func TestR20Schema8DualHostConcurrentGrantRevoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	grantID := "grant-metric-context"

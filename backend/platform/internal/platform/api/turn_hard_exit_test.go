@@ -41,7 +41,7 @@ func TestTurnHardExitProcessHelper(t *testing.T) {
 	defer store.Close()
 	key := []byte("hard-exit-signing-test-only")
 	client := &cognitive.Client{ServiceToken: hardExitToken, SigningKey: key, BaseURL: os.Getenv("TEST_TURN_COGNITIVE_URL"), HTTP: &http.Client{Timeout: 30 * time.Second}}
-	host := &api.Server{Store: store, Client: client, ServiceToken: hardExitToken, SigningKey: key}
+	host := &api.Server{AllowDemoIdentities: true, Store: store, Client: client, ServiceToken: hardExitToken, SigningKey: key}
 	if modelURL := os.Getenv("TEST_TURN_MODEL_URL"); modelURL != "" {
 		host.Models, err = agentruntime.New([]agentruntime.ModelConfig{{ID: "prepared-model", Name: "prepared protocol fixture", Model: "fixture", BaseURL: modelURL + "/v1", APIKeyEnv: "TEST_TURN_MODEL_KEY"}})
 		if err != nil {

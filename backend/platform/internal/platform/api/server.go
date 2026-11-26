@@ -61,11 +61,14 @@ func Principal(r *http.Request) governance.Principal {
 
 type Handler func(http.ResponseWriter, *http.Request) error
 type Server struct {
-	Models       *agentruntime.Registry
-	Store        *app.Store
-	Client       *cognitive.Client
-	ServiceToken string
-	SigningKey   []byte
+	// AllowDemoIdentities must only be enabled by explicit development hosts or fixtures.
+	// The zero value rejects browser credentials until a real identity adapter is integrated.
+	AllowDemoIdentities bool
+	Models              *agentruntime.Registry
+	Store               *app.Store
+	Client              *cognitive.Client
+	ServiceToken        string
+	SigningKey          []byte
 	// PlatformURL is the F/G base URL for outbox mirror HTTP delivery (e.g. same host in multi-instance setups).
 	PlatformURL string
 	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
@@ -94,7 +97,12 @@ func (s *Server) event(p governance.Principal, action, resource, outcome, execut
 }
 func (s *Server) authenticated(h Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		p, err := governance.DemoIdentity(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		values := r.Header.Values("Authorization")
+		if !s.AllowDemoIdentities || len(values) != 1 || !strings.HasPrefix(values[0], "Bearer ") {
+			ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "请先登录"))
+			return
+		}
+		p, err := governance.DemoIdentity(strings.TrimPrefix(values[0], "Bearer "))
 		if err != nil {
 			ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "请先选择验证账户登录"))
 			return

@@ -42,7 +42,7 @@ func TestMySQLSchema3ApplyConcurrentSessionRenames(t *testing.T) {
 	defer b.Close()
 	f.store = a
 	f.server.Store = a
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	id := f.session()

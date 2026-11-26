@@ -198,3 +198,17 @@ key. The existing HMAC signer/verifier reject an empty key. G audit/usage ingres
 only service identity: it does not require online user delegation. This is configuration safety,
 not SSO/JWT, secret rotation, production key-strength or multi-instance acceptance.
 See [test report](test-report-r09-service-auth-default-deny-20261126.md).
+
+
+## Browser demo identity is opt-in (2026-11-26)
+
+The Go API Server now defaults AllowDemoIdentities to false. A nonempty service token
+and signing key do not enable browser demo accounts. Only the explicit cognara-dev --demo
+host (or a deliberate test fixture) enables them. Embedded validation hosts that previously
+relied on the implicit demo behavior must update their assembly explicitly. Never use this
+option as a substitute for production SSO/JWT integration.
+
+Disabling browser demo identity does not disable authenticated service ingress or event
+receipts. Keep service credentials configured for workers and callbacks. Health/ready retain
+their existing scope and do not assert that production identity is connected.
+See [test report](test-report-r09-demo-identity-opt-in-20261126.md).

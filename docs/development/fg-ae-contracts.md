@@ -1009,3 +1009,17 @@ introspect维持200 active=false，authorization/check维持401。认知HTTP客�
 也不发HTTP，不能当投递成功。该规则不是生产JWT/SSO方案，也未新增密钥强度
 或轮换平台验收。审计/用量接收仅需服务身份，不因缺用户委托签名密钥被阻断。
 既有JSON Schema、事件ID/ACCEPTED与DUPLICATE回执及业务权限边界不变。
+
+
+## 2026-11-26：浏览器演示身份默认关闭
+
+Go API Server.AllowDemoIdentities零值false；受保护浏览器路由默认返回既有401
+AUTHENTICATION_REQUIRED，不访问存储或解析业务体。服务凭据配置不启用此选项，
+请求头/请求体也不能启用。cognara-dev在已有--demo检查后显式开启；测试夹具
+需要显式设置。其他宿主若此前依赖隐式演示身份，必须调整装配，不能直接用于生产。
+
+显式开启仍仅接受单个Authorization: Bearer <既有demo账户>，不接受裸账户字符串、
+其他认证方案或重复Authorization值。该选项不赋予额外权限，不改变角色/租户映射。
+内部ServiceAuth与浏览器身份独立；关闭demo不阻断合法审计/用量回调。公开健康/
+就绪探针不作为身份配置或生产就绪证明。未新增SSO/JWT验证器、登录接口或身份
+提供方，不把此选项命名为生产身份模式；既有响应Schema/下游委托协议不变。

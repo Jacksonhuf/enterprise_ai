@@ -37,7 +37,7 @@ func TestRestartReplayRedactionAndModelHistoryIsolation(t *testing.T) {
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { restored.Close() })
-	next := &api.Server{Store: restored, Client: f.client, ServiceToken: old.ServiceToken, SigningKey: old.SigningKey}
+	next := &api.Server{AllowDemoIdentities: true, Store: restored, Client: f.client, ServiceToken: old.ServiceToken, SigningKey: old.SigningKey}
 	host := httptest.NewServer(next.Handler())
 	t.Cleanup(host.Close)
 	f.host = host

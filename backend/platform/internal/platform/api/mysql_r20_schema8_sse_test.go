@@ -22,7 +22,7 @@ func schema8DualHTTPFixture(t *testing.T) (*fixture, string, *httptest.Server) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = b.Close() })
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	t.Cleanup(host.Close)
 	return f, dsn, host
