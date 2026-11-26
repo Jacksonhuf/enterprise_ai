@@ -143,3 +143,23 @@ Inspect queue health/metadata for pending or exhausted rows. Default deployment 
 production credentials/rotation, alert wiring, MySQL transactions and multi-instance readiness
 are separate acceptance work. This supersedes the earlier statement that D/E has only
 request/completion-triggered retries when the optional interval is explicitly enabled.
+
+
+## D/E event service credential rotation (2026-11-26)
+
+FGX-10/12 callbacks use ServiceAuth only. Set the current COGNARA_SERVICE_TOKEN consistently
+on the G receiver and D/E sender, then restart the affected processes as required by deployment.
+Each event attempt builds Authorization from current process configuration; saved request headers
+are never a fallback. This does not add an environment hot-reload API or change delegated business
+execution authorization.
+
+New queue rows retain an empty headers object for format compatibility and do not store request
+credentials. Normal enqueue rewrites and valid-config delivery preparation atomically remove
+legacy headers before callbacks, without changing event bodies, IDs or retry accounting. Failed
+migration preserves the original file and prevents that delivery. With missing URL/token, flushing
+returns without delivery, attempt increments or migration. Read-only health/inspection stays read-only.
+
+After configuration recovery, pending events retry with their original IDs. Exhausted rows remain
+exhausted; rotation does not reset attempts or authorize replay. Use the existing metadata inspector
+and receiver receipts to confirm progress. Migration concerns the active queue file; historical
+backups and production secret-management/identity rotation systems remain separate operations.
