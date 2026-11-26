@@ -130,8 +130,13 @@ def _post_event(base: str, headers: dict[str, str], kind: str, event: dict[str, 
 
 
 def enqueue_outbox(kind: str, headers: dict[str, str], event: dict[str, Any]) -> None:
+    _enqueue_outbox_batch(headers, [(kind, event)])
+
+
+def _enqueue_outbox_batch(headers: dict[str, str], batch: list[tuple[str, dict[str, Any]]]) -> None:
+    """Persist related completion events together before any callback is sent."""
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    record = {
+    records = [{
         "outbox_id": uuid.uuid4().hex,
         "kind": kind,
         "headers": {
@@ -141,10 +146,10 @@ def enqueue_outbox(kind: str, headers: dict[str, str], event: dict[str, Any]) ->
         "event": event,
         "attempts": 0,
         "next_at": time.time(),
-    }
+    } for kind, event in batch]
     with _store_lock:
         rows = _load_outbox()
-        rows.append(record)
+        rows.extend(records)
         _save_outbox(rows)
 
 
@@ -212,14 +217,11 @@ def deliver_service_completion_events(
     service_id: str,
     execution_id: str,
 ) -> None:
-    """Best-effort FGX-10/12 callbacks; failures go to outbox (R13 seed)."""
+    """Durably queue both completion events, then attempt their normal delivery."""
     sid = "svc_" + uuid.uuid4().hex[:12]
     audit, usage = service_completion_events(principal, service_id, sid, execution_id)
     base = os.getenv("DE_FG_URL", "").rstrip("/")
     if not base:
         raise DeError("CAPABILITY_UNAVAILABLE", "F/G callback URL is missing")
-    for kind, event in (("audit-events", audit), ("usage-events", usage)):
-        try:
-            _post_event(base, headers, kind, event)
-        except (httpx.HTTPError, ValueError, OSError):
-            enqueue_outbox(kind, headers, event)
+    _enqueue_outbox_batch(headers, [("audit-events", audit), ("usage-events", usage)])
+    flush_event_outbox(headers)
