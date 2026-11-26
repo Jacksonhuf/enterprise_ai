@@ -47,7 +47,9 @@ class FgEventOutboxTests(unittest.TestCase):
 
         def fake_post(url, json, headers, timeout):
             calls.append(url)
-            return Resp()
+            response = Resp()
+            response.json = lambda: {"event_id": json["event_id"], "receipt_status": "ACCEPTED"}
+            return response
 
         with patch.dict("os.environ", {"DE_FG_URL": "http://fg.test", "COGNARA_SERVICE_TOKEN": "tok"}):
             with patch("app.fg_events.httpx.post", side_effect=fake_post):

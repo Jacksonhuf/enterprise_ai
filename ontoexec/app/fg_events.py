@@ -121,6 +121,12 @@ def _post_event(base: str, headers: dict[str, str], kind: str, event: dict[str, 
         timeout=5,
     )
     response.raise_for_status()
+    receipt = response.json()
+    if (response.status_code != 200 or not isinstance(receipt, dict)
+            or set(receipt) != {"event_id", "receipt_status"}
+            or receipt.get("event_id") != event["event_id"]
+            or receipt.get("receipt_status") not in ("ACCEPTED", "DUPLICATE")):
+        raise ValueError("Invalid event receipt")
 
 
 def enqueue_outbox(kind: str, headers: dict[str, str], event: dict[str, Any]) -> None:

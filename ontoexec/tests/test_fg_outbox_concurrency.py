@@ -139,6 +139,7 @@ def test_sigkill_after_callback_before_ack_replays_same_event_after_restart(queu
             received.append((self.headers["Idempotency-Key"], body["event_id"]))
             self.send_response(200)
             self.end_headers()
+            self.wfile.write(json.dumps({"event_id": body["event_id"], "receipt_status": "ACCEPTED"}).encode())
         def log_message(self, *_): pass
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)

@@ -303,3 +303,25 @@ HTTP成功后本地删除前硬退出仍允许重复发送原event_id/Idempotenc
 test-report-r13-outbox-concurrency-20261126.md。R13仍部分交付：业务成功到初次入队
 的事务缝隙、严格业务接收回执、schema9真实MySQL同事务及生产多实例尚未验收。
 本地JSON队列沿用独占运行目录约束，不支持多进程共享该队列文件。
+
+
+## 2026-11-26 R13：核对原事件接收回执后确认outbox
+
+基线main@90a62be（PR202）。目标：避免仅凭HTTP成功就删除本地待投递事件。
+依据既有EventReceipt冻结Schema（原event_id与ACCEPTED/DUPLICATE）、R13批次3及
+G审计/用量接收权威。修改范围限D/E发送端、测试、Makefile和开发文档；不修改G接口、
+前端、DDL或A/B/C业务模型，也不把发送回执等同于下游业务已消费。
+
+_post_event现在要求HTTP200、JSON对象、恰好两个契约字段、event_id与原事件相同，
+receipt_status仅ACCEPTED或DUPLICATE。空/坏JSON、错事件、缺/多字段、未知状态及
+202/204等非契约成功均不确认。初次发送失败沿原事件入队；重试失败保留记录并按既有
+退避增加次数；成功/DUPLICATE才进入本地原子确认回写，不重新生成event_id。
+
+新增27项Python回执边界与冻结Schema核查。真实Python独立发送进程→Go接收端测试
+覆盖审计/用量、JSON/SQLite四种组合：G已存储后代理篡改回执事件ID，发送端保留；
+重开G存储并重启发送进程，G返回DUPLICATE，发送端清队列且G仍只有一条事件。
+代理及期限推进仅限测试，不新增生产故障开关。测试报告见
+test-report-r13-event-receipts-20261126.md。
+
+R13发送端EventReceipt校验切片完成；业务成功到初次入队的事务缝隙、schema9真实
+MySQL同事务、生产多实例与真实接收/消费验收继续开放，不声称跨系统exactly-once。
