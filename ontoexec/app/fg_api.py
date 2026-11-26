@@ -28,6 +28,7 @@ from .fg_idempotency import (
     save_completed,
 )
 from .fg_support import (
+    ASSET_CONTEXT_REQUEST,
     FG_ASSET_CATALOG,
     asset_context_items,
     downstream_integrated,
@@ -203,18 +204,13 @@ def assets_discover(request: Request, body: dict = Body(default={})):
 @app.post("/internal/v1/assets/context")
 def assets_context(request: Request, body: dict = Body(...)):
     auth = FGAuthorization(request)
-    refs = body.get("asset_refs") or []
-    level = body.get("level") or "SUMMARY"
-    if not refs or len(refs) > 20:
-        raise DeError("INVALID_REQUEST", "asset_refs count must be between 1 and 20")
-    if level not in ("SUMMARY", "STANDARD", "EXECUTION_CONTEXT"):
-        raise DeError("INVALID_REQUEST", "Invalid context level")
+    if not ASSET_CONTEXT_REQUEST.is_valid(body):
+        raise DeError("INVALID_REQUEST", "Request does not match AssetContextRequest")
+    refs, level = body["asset_refs"], body["level"]
     items = []
     versions: dict[str, str] = {}
     for ref in refs:
-        asset_id = ref.get("asset_id") if isinstance(ref, dict) else ref
-        if not asset_id:
-            raise DeError("INVALID_REQUEST", "asset_id required")
+        asset_id = ref["asset_id"]
         auth.check("ASSET", str(asset_id), "asset.context.read")
         try:
             items.append(asset_context_items(str(asset_id), level))
@@ -282,6 +278,8 @@ def execute(request: Request, body: dict = Body(...)):
         if body["capability_type"] == "BASIC_METRIC":
             auth.check("ASSET", target["asset_id"], "asset.context.read")
             actions.append("asset.context.read")
+            if target["asset_id"] == "chip-gap-metric":
+                raise DeError("CAPABILITY_UNAVAILABLE", "F/G metric execution contract is not connected")
         previous = store.get_task(task_id)
         if previous and json.loads(previous["envelope"]) != env:
             raise DeError("VERSION_INCOMPATIBLE", "Idempotency key reused with different input")
