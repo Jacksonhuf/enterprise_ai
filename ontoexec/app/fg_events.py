@@ -33,9 +33,11 @@ def _outbox_path():
 
 def _load_outbox() -> list[dict[str, Any]]:
     path = _outbox_path()
-    if not path.is_file():
+    try:
+        content = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return []
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in content.splitlines() if line.strip()]
     ids = set()
     for row in rows:
         if (not isinstance(row, dict) or row.get("kind") not in ("audit-events", "usage-events")
@@ -161,16 +163,46 @@ def outbox_pending_count() -> int:
 def outbox_delivery_snapshot() -> dict[str, Any]:
     """Aggregate only; never expose event payloads or saved authentication headers."""
     with _store_lock:
-        rows = _load_outbox()
-        now = time.time()
-        exhausted = sum(row.get("attempts", 0) >= MAX_OUTBOX_ATTEMPTS for row in rows)
-        ready = sum(row.get("attempts", 0) < MAX_OUTBOX_ATTEMPTS and row.get("next_at", 0) <= now for row in rows)
-        pending = len(rows) - exhausted
+        return _delivery_snapshot(_load_outbox(), time.time())
+
+
+def _delivery_state(row: dict[str, Any], now: float) -> str:
+    if row.get("attempts", 0) >= MAX_OUTBOX_ATTEMPTS:
+        return "EXHAUSTED"
+    return "READY" if row.get("next_at", 0) <= now else "WAITING"
+
+
+def _delivery_snapshot(rows: list[dict[str, Any]], now: float) -> dict[str, Any]:
+    states = [_delivery_state(row, now) for row in rows]
+    exhausted, ready = states.count("EXHAUSTED"), states.count("READY")
+    pending = len(rows) - exhausted
+    return {
+        "outbox_total": len(rows), "outbox_pending": pending,
+        "outbox_retry_ready": ready, "outbox_retry_waiting": pending - ready,
+        "outbox_exhausted": exhausted,
+        "outbox_delivery_status": "EXHAUSTED" if exhausted else "PENDING" if pending else "CLEAR",
+    }
+
+
+def inspect_event_outbox(*, state: str = "EXHAUSTED", limit: int = 50, offset: int = 0) -> dict[str, Any]:
+    """Local operator diagnostics only; no event bodies, headers, I/O mutation or delivery."""
+    if (state not in ("ALL", "READY", "WAITING", "EXHAUSTED")
+            or type(limit) is not int or not 1 <= limit <= 200
+            or type(offset) is not int or offset < 0):
+        raise ValueError("Invalid outbox inspection filters")
+    with _store_lock:
+        rows, now = _load_outbox(), time.time()
+        matched = [row for row in rows if state == "ALL" or _delivery_state(row, now) == state]
+        items = [{
+            "outbox_id": row.get("outbox_id"), "event_id": row["event"]["event_id"],
+            "kind": row["kind"], "attempts": row.get("attempts", 0),
+            "state": _delivery_state(row, now), "next_at_unix_seconds": row.get("next_at", 0),
+        } for row in matched[offset:offset + limit]]
         return {
-            "outbox_total": len(rows), "outbox_pending": pending,
-            "outbox_retry_ready": ready, "outbox_retry_waiting": pending - ready,
-            "outbox_exhausted": exhausted,
-            "outbox_delivery_status": "EXHAUSTED" if exhausted else "PENDING" if pending else "CLEAR",
+            "summary": _delivery_snapshot(rows, now), "sampled_at_unix_seconds": now,
+            "state_filter": state, "matched_count": len(matched), "items": items,
+            "offset": offset, "limit": limit,
+            "next_offset": offset + limit if offset + limit < len(matched) else None,
         }
 
 

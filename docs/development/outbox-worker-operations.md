@@ -94,3 +94,27 @@ connectivity/configuration and receipts. This batch does not add a reset/replay 
 scheduler or production alert thresholds. Do not infer that health probing retries exhausted rows.
 Keep the existing single-runtime directory constraint; production alert wiring, safe per-event
 diagnostics/recovery and real MySQL/multi-instance validation remain separate acceptance tasks.
+
+
+## D/E read-only per-event inspection (2026-11-26)
+
+Run as an operator who already has local read access to the D/E data directory:
+
+```sh
+python ontoexec/scripts/fg_outbox_inspect.py --data-dir /path/to/de-data
+python ontoexec/scripts/fg_outbox_inspect.py --data-dir /path/to/de-data --state ALL --limit 50 --offset 0
+```
+
+The default filter is EXHAUSTED; READY and WAITING are also available. Default page size is 50,
+maximum 200. next_offset is null at the end. Each invocation is a fresh atomic-file snapshot, so
+concurrent delivery may change the queue between pages. A zero exit code means the inspection
+succeeded, not that failed records were delivered. Check summary and items explicitly.
+
+Items allow only queue id (null for legacy records), event_id, kind, attempt count, state and retry
+time. Use event_id to correlate with controlled G receipt records. Raw event bodies, saved headers
+and arbitrary extra metadata are excluded. The command never flushes, edits, resets or migrates the
+queue and does not create a missing directory. It adds no public diagnostic HTTP endpoint.
+
+Unreadable/corrupt queues, including a directory at the queue-file path, fail with no JSON output,
+a fixed non-sensitive stderr message and a nonzero exit. Preserve the original data for controlled
+recovery; this command does not authorize or implement automatic replay, attempt reset or repair.
