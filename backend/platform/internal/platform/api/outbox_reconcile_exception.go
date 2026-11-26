@@ -32,6 +32,10 @@ func (s *Server) syncReconcileException(tenantID string, snap OutboxReconcileSna
 			if item["tenant_id"] != tenantID || item["id"] != reconcileExceptionID {
 				continue
 			}
+			if item["status"] == "RESOLVED" {
+				item["status"] = "OPEN"
+				item["occurred_at"] = snap.SampledAt
+			}
 			if item["status"] != "OPEN" {
 				return nil
 			}

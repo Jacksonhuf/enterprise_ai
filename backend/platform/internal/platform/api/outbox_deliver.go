@@ -70,33 +70,41 @@ func (s *Server) outboxDeliverer(ctx context.Context) app.OutboxDeliverFunc {
 // EventReceipt is exactly one object bound to the original event. Duplicate
 // members are rejected rather than relying on a JSON parser's last-value rule.
 func validOutboxMirrorReceipt(body []byte, eventID string) bool {
+	fields, ok := decodeOutboxReceiptFields(body, "event_id", "receipt_status")
+	return ok && eventID != "" && fields["event_id"] == eventID &&
+		(fields["receipt_status"] == "ACCEPTED" || fields["receipt_status"] == "DUPLICATE")
+}
+
+func decodeOutboxReceiptFields(body []byte, names ...string) (map[string]string, bool) {
+	allowed := map[string]bool{}
+	for _, name := range names {
+		allowed[name] = true
+	}
 	d := json.NewDecoder(bytes.NewReader(body))
 	open, err := d.Token()
 	if err != nil || open != json.Delim('{') {
-		return false
+		return nil, false
 	}
 	fields := map[string]string{}
 	for d.More() {
 		token, err := d.Token()
 		key, ok := token.(string)
-		if err != nil || !ok || (key != "event_id" && key != "receipt_status") {
-			return false
+		if err != nil || !ok || !allowed[key] {
+			return nil, false
 		}
 		if _, exists := fields[key]; exists {
-			return false
+			return nil, false
 		}
 		var value string
 		if d.Decode(&value) != nil {
-			return false
+			return nil, false
 		}
 		fields[key] = value
 	}
 	close, err := d.Token()
 	if err != nil || close != json.Delim('}') {
-		return false
+		return nil, false
 	}
 	var extra any
-	return d.Decode(&extra) == io.EOF && eventID != "" && len(fields) == 2 &&
-		fields["event_id"] == eventID &&
-		(fields["receipt_status"] == "ACCEPTED" || fields["receipt_status"] == "DUPLICATE")
+	return fields, d.Decode(&extra) == io.EOF && len(fields) == len(allowed)
 }

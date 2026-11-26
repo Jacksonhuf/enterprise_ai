@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -88,7 +87,13 @@ func (s *Server) probePeerReceipt(ctx context.Context, base, eventID string) (bo
 		return false, err
 	}
 	req.Header.Set("Authorization", "Bearer "+s.ServiceToken)
-	resp, err := http.DefaultClient.Do(req)
+	client := http.DefaultClient
+	if client == nil {
+		client = &http.Client{}
+	}
+	probeClient := *client
+	probeClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := probeClient.Do(req)
 	if err != nil {
 		return false, err
 	}
@@ -96,13 +101,17 @@ func (s *Server) probePeerReceipt(ctx context.Context, base, eventID string) (bo
 	if resp.StatusCode == http.StatusNotFound {
 		return false, nil
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return false, fmt.Errorf("peer probe %d: %s", resp.StatusCode, string(b))
+	if resp.StatusCode != http.StatusOK {
+		return false, fmt.Errorf("peer probe HTTP %d", resp.StatusCode)
 	}
-	var body map[string]any
-	if json.NewDecoder(resp.Body).Decode(&body) != nil {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
+	if err != nil {
+		return false, err
+	}
+	fields, valid := decodeOutboxReceiptFields(body, "event_id", "receipt_status", "producer")
+	if len(body) > 1<<20 || !valid || eventID == "" || fields["event_id"] != eventID ||
+		fields["receipt_status"] != "PRESENT" || fields["producer"] != "G" {
 		return false, fmt.Errorf("invalid peer receipt response")
 	}
-	return body["receipt_status"] == "PRESENT", nil
+	return true, nil
 }

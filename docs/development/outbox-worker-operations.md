@@ -242,3 +242,18 @@ A peer may already have accepted an event when its acknowledgement fails, so ret
 original ID for retry and receiver deduplication. No counter-reset/replay endpoint is added.
 See [test report](test-report-r13-g-mirror-receipt-20261127.md). Receipt confirmation does
 not assert all downstream consumers completed or production delivery SLOs were met.
+
+
+## G reconcile receipt validation and recurring gaps (2026-11-27)
+
+Receipt lookup uses its existing three-field response (event_id, PRESENT, producer G),
+not the ACCEPTED/DUPLICATE write receipt. Only a complete HTTP200 response bound to
+the requested ID counts as matched. HTTP404 is missing; invalid/unexpected/oversized
+responses or other status codes are unreachable. Redirects are not followed, and response
+content is not echoed in errors. A false PRESENT cannot clear a reconcile alert.
+
+When a previously RESOLVED gap recurs, the same exception reopens with a new revision
+and occurrence time. Manual ACKNOWLEDGED state is preserved; tenant boundaries remain.
+With COGNARA_OUTBOX_RECONCILE_FAIL_READY enabled, invalid/missing receipts keep the
+existing readiness state DEGRADED until valid receipts recover. No events are replayed by
+reconciliation. See [test report](test-report-r13-r21-peer-reconcile-20261127.md).
