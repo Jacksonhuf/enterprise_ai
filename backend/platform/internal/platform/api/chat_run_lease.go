@@ -2,11 +2,14 @@ package api
 
 import (
 	"context"
+	"regexp"
 	"time"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
+
+var journaledChatLease = regexp.MustCompile(`^chat_journal_v1_[0-9a-f]{24}$`)
 
 func requireChatLease(current, expected app.Session) error {
 	if expected.RunLeaseID == "" {
@@ -83,12 +86,21 @@ func (s *Server) recoverableChatSession(ctx context.Context, p governance.Princi
 		if v.ActiveTurnID != session.ActiveTurnID {
 			return fail(409, "VERSION_INCOMPATIBLE", "聊天轮次已变更")
 		}
+		current, exists := st.Apps[v.AppID]
+		if !exists || !s.canUse(*st, p, current) {
+			return fail(403, "AUTHORIZATION_DENIED", "应用使用授权已撤销")
+		}
 		if v.RunLeaseID != "" || v.RunLeaseUntil != 0 {
 			if v.RunLeaseID == "" || v.RunLeaseUntil <= 0 {
 				return fail(409, "REFERENCE_NOT_READY", "原聊天运行租约不完整")
 			}
 			if v.RunLeaseUntil > time.Now().UnixMilli() {
 				return fail(409, "REFERENCE_NOT_READY", "原聊天仍持有运行租约")
+			}
+			// This proof is valid only for this journal protocol. Legacy/unknown
+			// writers and any persisted receipt must retain the active turn.
+			if journaledChatLease.MatchString(v.RunLeaseID) && v.PendingServiceTurn == nil && v.PendingToolTurn == nil {
+				v.ActiveTurnID = ""
 			}
 			v.RunLeaseID = ""
 			v.RunLeaseUntil = 0

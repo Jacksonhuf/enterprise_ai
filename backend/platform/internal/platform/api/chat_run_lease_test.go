@@ -182,16 +182,32 @@ func TestExpiredOriginalChatCannotStartBusinessAfterTakeover(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// No trusted business receipt exists: recovery relinquishes the expired lease but cannot unlock the turn.
-	g.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 409)
+	// The versioned journal proves that no business dispatch was accepted.
+	out := decode(t, g.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 200))
+	if out["state"] != "ABANDONED_BEFORE_EXECUTION" || out["safe_to_resubmit_same_key"] != false {
+		t.Fatal(out)
+	}
+	// A different host accepts a genuinely new turn before the stale model returns.
+	if err := g.store.Update(func(st *app.State) error {
+		a := st.Apps["channel-replenishment"]
+		for i := range a.Releases {
+			a.Releases[i].Config.ModelPrompt.ModelID = "validation-only"
+		}
+		st.Apps[a.ID] = a
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	g.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "你好"}, 200)
 	close(p.initialRelease)
 	released = true
 	if recoveryStatus(t, old) != 503 {
 		t.Fatal("stale original model call was accepted")
 	}
-	if loss.serviceCalls.Load() != 0 || len(g.store.Read().Sessions[id].Messages) != 0 || g.store.Read().Sessions[id].ActiveTurnID == "" {
-		t.Fatal("old owner dispatched business or unknown turn unlocked")
+	if loss.serviceCalls.Load() != 0 || len(g.store.Read().Sessions[id].Messages) != 2 || g.store.Read().Sessions[id].ActiveTurnID != "" {
+		t.Fatal("old owner dispatched business or abandoned turn stayed locked")
 	}
+	g.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 200)
 }
 
 func TestOriginalChatHeartbeatLossCancelsItsModelRequest(t *testing.T) {
