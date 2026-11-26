@@ -267,7 +267,7 @@ func TestPreparedModelAnswerJSONCheckpointRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	server := &api.Server{Store: store, Client: f.client, ServiceToken: f.client.ServiceToken, SigningKey: f.client.SigningKey}
+	server := &api.Server{AllowDemoIdentities: true, Store: store, Client: f.client, ServiceToken: f.client.ServiceToken, SigningKey: f.client.SigningKey}
 	host := httptest.NewServer(server.Handler())
 	defer host.Close()
 	g := &fixture{t, store, host, f.client, server}

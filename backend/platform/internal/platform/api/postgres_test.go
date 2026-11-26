@@ -27,7 +27,7 @@ func TestPostgresHTTPSharedPermissionsReplayAndEventRedelivery(t *testing.T) {
 	defer b.Close()
 	f.store = a
 	f.server.Store = a
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	other := &fixture{t: t, store: b, host: host, client: f.client, server: second}
@@ -107,7 +107,7 @@ func TestPostgresSettingsCASAcrossHostsAndReopen(t *testing.T) {
 	defer b.Close()
 	f.store = a
 	f.server.Store = a
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	other := &fixture{t: t, store: b, host: host, client: f.client, server: second}

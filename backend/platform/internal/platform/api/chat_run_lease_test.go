@@ -24,7 +24,7 @@ func originalChatLeaseFixture(t *testing.T) (*fixture, *fixture, *lostServiceRes
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &api.Server{Store: store, Models: f.server.Models, Client: f.client, ServiceToken: f.client.ServiceToken, SigningKey: f.client.SigningKey}
+	server := &api.Server{AllowDemoIdentities: true, Store: store, Models: f.server.Models, Client: f.client, ServiceToken: f.client.ServiceToken, SigningKey: f.client.SigningKey}
 	host := httptest.NewServer(server.Handler())
 	t.Cleanup(func() { host.Close(); store.Close() })
 	return f, &fixture{t, store, host, f.client, server}, loss, p, id

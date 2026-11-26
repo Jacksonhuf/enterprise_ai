@@ -39,7 +39,7 @@ func TestR20Schema8DualHostSessionRenameCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	id := f.session()
@@ -119,7 +119,7 @@ func TestR20Schema8DualHostConcurrentGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	assertConcurrentGrant(t, f, []string{f.host.URL, host.URL})
@@ -135,7 +135,7 @@ func TestR20Schema8DualHostSettingsProfileCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	revision := settingsRead(t, f, "demo-user", "profile")["revision"].(string)
@@ -180,7 +180,7 @@ func TestR20Schema8DualHostExceptionStatusCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	var wg sync.WaitGroup
@@ -222,7 +222,7 @@ func TestR20Schema8DualHostApplicationDraftCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	before := f.store.Read().Apps["channel-replenishment"]

@@ -75,7 +75,7 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 	store := open()
 	key := []byte("test-key-not-production")
 	client := &cognitive.Client{ServiceToken: "fixture-service", SigningKey: key}
-	server := &api.Server{Store: store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
+	server := &api.Server{AllowDemoIdentities: true, Store: store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
 	var handler atomic.Value
 	handler.Store(server.Handler())
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.Load().(http.Handler).ServeHTTP(w, r) }))
@@ -99,7 +99,7 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 			t.Fatal(err)
 		}
 		f.store = open()
-		f.server = &api.Server{Store: f.store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
+		f.server = &api.Server{AllowDemoIdentities: true, Store: f.store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
 		handler.Store(f.server.Handler())
 	}
 	return f, loss, restart

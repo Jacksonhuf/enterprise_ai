@@ -162,7 +162,7 @@ func TestR20Schema8DualHostSessionRenameUsesWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	id := postSessionHTTP(t, f.host.URL, "demo-user", "/api/v1/cognitive/apps/channel-replenishment/sessions", "rename-after-chat")

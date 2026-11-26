@@ -1,0 +1,94 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDevHostProcessHelper(t *testing.T) {
+	if os.Getenv("COGNARA_TEST_DEV_HOST_CHILD") != "1" {
+		t.Skip("owned subprocess only")
+	}
+	for i, arg := range os.Args {
+		if arg == "--" {
+			os.Args = append([]string{"cognara-dev"}, os.Args[i+1:]...)
+			main()
+			return
+		}
+	}
+	t.Fatal("missing helper arguments")
+}
+
+func devHostCommand(t *testing.T, args ...string) *exec.Cmd {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+	cmd := exec.CommandContext(ctx, os.Args[0], append([]string{"-test.run=^TestDevHostProcessHelper$", "--"}, args...)...)
+	cmd.Env = append(os.Environ(), "COGNARA_TEST_DEV_HOST_CHILD=1", "COGNARA_PLATFORM_URL=", "COGNARA_OUTBOX_FLUSH_INTERVAL_SEC=0", "FG_CATALOG_MODE=bridge", "ABC_BASE_URL=")
+	return cmd
+}
+
+func TestDevHostRejectsImplicitDemoBeforeCreatingStore(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "not-created", "state.json")
+	cmd := devHostCommand(t, "--data", data)
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "Pass --demo") {
+		t.Fatalf("implicit demo not rejected: %v %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Dir(data)); !os.IsNotExist(err) {
+		t.Fatal("implicit demo initialized persistence")
+	}
+}
+
+func TestDevHostExplicitDemoEnablesBrowserIdentity(t *testing.T) {
+	a, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		a.Close()
+		t.Fatal(err)
+	}
+	port, mockPort := a.Addr().(*net.TCPAddr).Port, b.Addr().(*net.TCPAddr).Port
+	a.Close()
+	b.Close()
+	cmd := devHostCommand(t, "--demo", "--port", fmt.Sprint(port), "--mock-port", fmt.Sprint(mockPort), "--data", filepath.Join(t.TempDir(), "state.json"))
+	var logs bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &logs, &logs
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cmd.Process.Kill()
+		cmd.Wait()
+		if t.Failed() {
+			t.Log(logs.String())
+		}
+	})
+	client := &http.Client{Timeout: 200 * time.Millisecond}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		r, _ := http.NewRequest("GET", fmt.Sprintf("http://127.0.0.1:%d/api/v1/cognitive/me", port), nil)
+		r.Header.Set("Authorization", "Bearer demo-user")
+		resp, err := client.Do(r)
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode != 200 {
+				t.Fatalf("explicit --demo failed: status=%d", resp.StatusCode)
+			}
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatal("explicit demo host did not become available")
+}

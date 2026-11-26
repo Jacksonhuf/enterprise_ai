@@ -21,7 +21,7 @@ func TestR20Schema8DualHostSettingsPublicCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	revision := settingsRead(t, f, "demo-admin", "public")["revision"].(string)
@@ -75,7 +75,7 @@ func dualHostSettingsCAS(t *testing.T, f *fixture, dsn string, actor, section st
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	revision := settingsRead(t, f, actor, section)["revision"].(string)

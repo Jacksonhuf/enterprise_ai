@@ -32,7 +32,7 @@ func TestR20Schema8DualHostTemplateCopyRejectsStaleRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	source := f.store.Read().Apps["channel-replenishment"]
@@ -92,7 +92,7 @@ func TestR20Schema8DualHostGrantRevokePostRace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	grantID := "grant-app"
@@ -170,7 +170,7 @@ func TestR20Schema8DualHostTemplateCopyConcurrentFresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	second := &api.Server{Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	second := &api.Server{AllowDemoIdentities: true, Store: b, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
 	host := httptest.NewServer(second.Handler())
 	defer host.Close()
 	source := f.store.Read().Apps["channel-replenishment"]
@@ -187,9 +187,9 @@ func TestR20Schema8DualHostTemplateCopyConcurrentFresh(t *testing.T) {
 		go func(i int, address string) {
 			defer wg.Done()
 			payload, _ := json.Marshal(map[string]any{
-				"creation_mode": "TEMPLATE",
-				"name":          fmt.Sprintf("schema8-dual-copy-%d", i),
-				"template_id":   source.ID,
+				"creation_mode":              "TEMPLATE",
+				"name":                       fmt.Sprintf("schema8-dual-copy-%d", i),
+				"template_id":                source.ID,
 				"expected_template_revision": rev,
 			})
 			req, _ := http.NewRequest("POST", address+"/api/v1/cognitive/apps", bytes.NewReader(payload))
