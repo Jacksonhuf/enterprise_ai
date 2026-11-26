@@ -37,7 +37,7 @@ func outboxDeadlineOperations() []outboxDeadlineOperation {
 		},
 		{
 			name:    "probe",
-			receipt: "{\"receipt_status\":\"PRESENT\"}",
+			receipt: "{\"event_id\":\"deadline-event\",\"receipt_status\":\"PRESENT\",\"producer\":\"G\"}",
 			invoke: func(ctx context.Context, s *Server, base string) (bool, error) {
 				return s.probePeerReceipt(ctx, base, "deadline-event")
 			},

@@ -548,3 +548,25 @@ EventReceipt（contracts/api/fg-ae-v0.3.json），修复Go镜像仅凭2xx和状�
 模拟回执以符合原冻结Schema。证据见test-report-r13-g-mirror-receipt-20261127.md。
 R13仍部分交付，首次入队事务缝隙、真实MySQL/多实例及生产投递SLO未关闭；
 20个一级任务未关闭口径不变。回执仅证明对端确认，不代表所有下游消费者完成。
+
+
+## 2026-11-27 R13/R21：对账回执绑定与重复缺口再打开
+
+基线main@649589d14b0beeb0a304ecdeea0de682b4f56cb4（PR214）。承接批次3/8，
+修复probe只看PRESENT便计matched、未验证原ID与生产者的问题。沿用
+delivery_receipt.go既有查询响应event_id/receipt_status/producer，和写入
+EventReceipt是不同协议；不修改接收端返回或新增接口。
+
+仅HTTP200、原ID/PRESENT/G且单个完整三字段对象才matched；404保持missing，
+错误/未知/重复字段、多值、畸形或过大响应及其他状态码为unreachable。不跟随
+重定向、不回显对端正文；原10秒期限与服务身份保持。复用G outbox私有严格
+字段解析器，保留上一批写入回执行为；不是全局Adapter或新Runtime。
+
+同时修复既有同ID对账异常RESOLVED后再次缺口不重新打开：新缺口使其OPEN，
+更新发生时间/版本；ACKNOWLEDGED按既有规则保持，跨租户不更新。实际API
+验证缺失→外来ID→错误生产者→恢复→再次缺失→再次恢复，错误回执不能清告警；
+显式开启COGNARA_OUTBOX_RECONCILE_FAIL_READY时就绪状态同步DEGRADED/UP。
+新增4项专项/42个子场景（33种协议、6阶段流程、3种状态）与重定向拒绝，复跑
+镜像/期限回归。证据见test-report-r13-r21-peer-reconcile-20261127.md。
+R13/R21仍部分交付；真实MySQL、多实例、生产SLO/告警接入与UAT未关闭，
+20项一级未关闭口径不变。范围限Go G后端/测试/交付文档，无前端、DDL或依赖变更。

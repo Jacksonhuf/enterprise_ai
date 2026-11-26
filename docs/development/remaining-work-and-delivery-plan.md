@@ -1309,3 +1309,14 @@ ACCEPTED/DUPLICATE；拒绝未知/重复成员、错误类型、多值和过大/
 范围/接口/运维和test-report-r13-g-mirror-receipt-20261127.md同步。R13本批切片
 完成后整体仍部分交付，真实MySQL、首次入队事务缝隙及生产SLO继续待验收；
 20个一级任务未关闭，不用专项数量推导总体完成率。
+
+
+## 2026-11-27 增量：R13/R21对账回执与重复缺口
+
+基线PR214。对账probe核对现有查询响应的原event_id、PRESENT与producer=G，
+404为missing，非法响应/其他状态为unreachable；不随重定向派发或回显正文。
+错误回执不能计matched或清告警。补齐RESOLVED后再次缺口自动OPEN，保留
+人工ACKNOWLEDGED、租户隔离及版本更新。33种协议、6阶段真实API流程、
+3种状态与重定向专项纳入回归，见test-report-r13-r21-peer-reconcile-20261127.md。
+本批切片不代表R13/R21整体验收；生产MySQL、SLO/多实例/UAT待，20项一级
+未关闭口径不变。

@@ -1047,3 +1047,16 @@ event_id与原发送审计ID一致、状态为ACCEPTED/DUPLICATE时确认DELIVER
 G退避路径重试；超时或回执错误不证明对端未接收，重试必须保持原event_id和
 Idempotency-Key，允许对端返回DUPLICATE后确认。错误信息不透传对端正文/
 任意字段。确认只表示对端回执，不代表所有下游消费或跨系统事务已完成。
+
+
+## 2026-11-27：G投递回执查询与对账判定
+
+GET /internal/v1/delivery-receipts/{event_id}沿用现有服务认证与查询响应
+event_id/receipt_status=PRESENT/producer=G，区别于写入的ACCEPTED/DUPLICATE
+EventReceipt。probe仅在HTTP200、原ID匹配及完整单个三字段对象时计matched。
+未知/重复成员、错误类型、多值/畸形、超过1MiB或其他非404状态码计unreachable，
+404计missing；不跟随重定向、不将对端正文放入错误信息。服务端响应未变。
+
+对账异常在无缺口时按原规则恢复；已RESOLVED后新缺口重新OPEN并更新版本/
+发生时间，ACKNOWLEDGED不被重写。错误回执不能使其恢复。对账是接收回执
+观察，不重新投递事件、不保证所有下游消费；就绪降级仍需原配置显式开启。
