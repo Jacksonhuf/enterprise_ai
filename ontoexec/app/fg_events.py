@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import tempfile
@@ -224,4 +225,9 @@ def deliver_service_completion_events(
     if not base:
         raise DeError("CAPABILITY_UNAVAILABLE", "F/G callback URL is missing")
     _enqueue_outbox_batch(headers, [("audit-events", audit), ("usage-events", usage)])
-    flush_event_outbox(headers)
+    try:
+        flush_event_outbox(headers)
+    except (OSError, ValueError):
+        # The pair is already durable. Delivery/acknowledgement failure must not
+        # prevent the caller from saving its completed business result.
+        logging.getLogger(__name__).warning("Completion event delivery remains pending after durable enqueue")
