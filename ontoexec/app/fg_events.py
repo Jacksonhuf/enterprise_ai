@@ -114,9 +114,13 @@ def service_completion_events(
 
 
 def _post_event(base: str, headers: dict[str, str], kind: str, event: dict[str, Any]) -> None:
-    hdrs = dict(headers)
-    hdrs["Content-Type"] = "application/json"
-    hdrs["Idempotency-Key"] = str(event["event_id"])
+    # FGX-10/12 require ServiceAuth, not the original user's delegation. Use
+    # current configuration, so persisted/replayed headers cannot pin an old key.
+    token = os.getenv("COGNARA_SERVICE_TOKEN", "")
+    if not token or kind not in ("audit-events", "usage-events"):
+        raise ValueError("Event service authentication is unavailable")
+    hdrs = {"Authorization": "Bearer " + token, "Content-Type": "application/json",
+            "Idempotency-Key": str(event["event_id"])}
     response = httpx.post(
         base.rstrip("/") + "/internal/v1/" + kind,
         json=event,
@@ -136,22 +140,29 @@ def enqueue_outbox(kind: str, headers: dict[str, str], event: dict[str, Any]) ->
     _enqueue_outbox_batch(headers, [(kind, event)])
 
 
+def _strip_outbox_headers(rows: list[dict[str, Any]]) -> bool:
+    changed = False
+    for row in rows:
+        if row["headers"]:
+            row["headers"] = {}
+            changed = True
+    return changed
+
+
 def _enqueue_outbox_batch(headers: dict[str, str], batch: list[tuple[str, dict[str, Any]]]) -> None:
     """Persist related completion events together before any callback is sent."""
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     records = [{
         "outbox_id": uuid.uuid4().hex,
         "kind": kind,
-        "headers": {
-            "Authorization": headers.get("Authorization", ""),
-            "X-Delegation-Token": headers.get("X-Delegation-Token", ""),
-        },
+        "headers": {},  # Keep the legacy record shape, never persist request credentials.
         "event": event,
         "attempts": 0,
         "next_at": time.time(),
     } for kind, event in batch]
     with _store_lock:
         rows = _load_outbox()
+        _strip_outbox_headers(rows)
         rows.extend(records)
         _save_outbox(rows)
 
@@ -224,10 +235,11 @@ def _flush_event_outbox(headers: dict[str, str] | None, *, stop_event: threading
     with _store_lock:
         rows = _load_outbox()
         legacy = any("outbox_id" not in row for row in rows)
+        scrubbed = _strip_outbox_headers(rows)
         for row in rows:
             row.setdefault("outbox_id", uuid.uuid4().hex)
-        if legacy:
-            _save_outbox(rows)  # Persist identities before any callback can succeed.
+        if legacy or scrubbed:
+            _save_outbox(rows)  # Persist identities/header removal before any callback.
     outcomes: dict[str, dict[str, Any] | None] = {}
     delivered = 0
     now = time.time()
@@ -238,14 +250,8 @@ def _flush_event_outbox(headers: dict[str, str] | None, *, stop_event: threading
             continue
         if record.get("next_at", 0) > now:
             continue
-        hdrs = dict(record.get("headers") or {})
-        if headers:
-            hdrs.setdefault("Authorization", headers.get("Authorization", ""))
-            hdrs.setdefault("X-Delegation-Token", headers.get("X-Delegation-Token", ""))
-        if not hdrs.get("Authorization"):
-            hdrs["Authorization"] = "Bearer " + token
         try:
-            _post_event(base, hdrs, record["kind"], record["event"])
+            _post_event(base, {}, record["kind"], record["event"])
             delivered += 1
             outcomes[record["outbox_id"]] = None
         except (httpx.HTTPError, ValueError, OSError):
