@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import math
 import os
+import tempfile
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -15,6 +18,8 @@ from .errors import DeError
 
 MAX_OUTBOX_ATTEMPTS = 8
 OUTBOX_NAME = "fg_event_outbox.jsonl"
+_store_lock = threading.RLock()
+_flush_lock = threading.Lock()
 
 
 def _now_iso() -> str:
@@ -23,6 +28,45 @@ def _now_iso() -> str:
 
 def _outbox_path():
     return config.DATA_DIR / OUTBOX_NAME
+
+
+def _load_outbox() -> list[dict[str, Any]]:
+    path = _outbox_path()
+    if not path.is_file():
+        return []
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    ids = set()
+    for row in rows:
+        if (not isinstance(row, dict) or row.get("kind") not in ("audit-events", "usage-events")
+                or not isinstance(row.get("event"), dict)
+                or not isinstance(row["event"].get("event_id"), str) or not row["event"]["event_id"]
+                or not isinstance(row.get("headers"), dict)
+                or type(row.get("attempts", 0)) is not int or row.get("attempts", 0) < 0
+                or type(row.get("next_at", 0)) not in (int, float)
+                or not math.isfinite(row.get("next_at", 0)) or row.get("next_at", 0) < 0):
+            raise ValueError("Invalid event outbox record")
+        if "outbox_id" in row:
+            if not isinstance(row["outbox_id"], str) or not row["outbox_id"] or row["outbox_id"] in ids:
+                raise ValueError("Invalid event outbox identity")
+            ids.add(row["outbox_id"])
+    return rows
+
+
+def _save_outbox(rows: list[dict[str, Any]]) -> None:
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=config.DATA_DIR,
+                                         prefix="fg_event_outbox-", suffix=".tmp", delete=False) as handle:
+            temporary = handle.name
+            for row in rows:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, _outbox_path())
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def service_completion_events(
@@ -82,6 +126,7 @@ def _post_event(base: str, headers: dict[str, str], kind: str, event: dict[str, 
 def enqueue_outbox(kind: str, headers: dict[str, str], event: dict[str, Any]) -> None:
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     record = {
+        "outbox_id": uuid.uuid4().hex,
         "kind": kind,
         "headers": {
             "Authorization": headers.get("Authorization", ""),
@@ -91,46 +136,46 @@ def enqueue_outbox(kind: str, headers: dict[str, str], event: dict[str, Any]) ->
         "attempts": 0,
         "next_at": time.time(),
     }
-    with _outbox_path().open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    with _store_lock:
+        rows = _load_outbox()
+        rows.append(record)
+        _save_outbox(rows)
 
 
 def outbox_pending_count() -> int:
-    path = _outbox_path()
-    if not path.is_file():
-        return 0
-    count = 0
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        record = json.loads(line)
-        if record.get("attempts", 0) >= MAX_OUTBOX_ATTEMPTS:
-            continue
-        count += 1
-    return count
+    with _store_lock:
+        return sum(row.get("attempts", 0) < MAX_OUTBOX_ATTEMPTS for row in _load_outbox())
 
 
 def flush_event_outbox(headers: dict[str, str] | None = None) -> int:
-    """Retry pending events. Returns count delivered."""
-    path = _outbox_path()
-    if not path.is_file():
+    """One local flusher; network I/O never holds the queue storage lock."""
+    if not _flush_lock.acquire(blocking=False):
         return 0
+    try:
+        return _flush_event_outbox(headers)
+    finally:
+        _flush_lock.release()
+
+
+def _flush_event_outbox(headers: dict[str, str] | None) -> int:
     base = os.getenv("DE_FG_URL", "").rstrip("/")
     token = os.getenv("COGNARA_SERVICE_TOKEN", "")
     if not base or not token:
         return 0
-    remaining: list[dict[str, Any]] = []
+    with _store_lock:
+        rows = _load_outbox()
+        legacy = any("outbox_id" not in row for row in rows)
+        for row in rows:
+            row.setdefault("outbox_id", uuid.uuid4().hex)
+        if legacy:
+            _save_outbox(rows)  # Persist identities before any callback can succeed.
+    outcomes: dict[str, dict[str, Any] | None] = {}
     delivered = 0
     now = time.time()
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        record = json.loads(line)
+    for record in rows:
         if record.get("attempts", 0) >= MAX_OUTBOX_ATTEMPTS:
-            remaining.append(record)
             continue
         if record.get("next_at", 0) > now:
-            remaining.append(record)
             continue
         hdrs = dict(record.get("headers") or {})
         if headers:
@@ -141,14 +186,17 @@ def flush_event_outbox(headers: dict[str, str] | None = None) -> int:
         try:
             _post_event(base, hdrs, record["kind"], record["event"])
             delivered += 1
+            outcomes[record["outbox_id"]] = None
         except (httpx.HTTPError, ValueError, OSError):
             record["attempts"] = int(record.get("attempts", 0)) + 1
             record["next_at"] = now + min(60, 2 ** record["attempts"])
-            remaining.append(record)
-    path.write_text(
-        "\n".join(json.dumps(r, ensure_ascii=False) for r in remaining) + ("\n" if remaining else ""),
-        encoding="utf-8",
-    )
+            outcomes[record["outbox_id"]] = record
+    if outcomes:
+        with _store_lock:
+            # Merge into the current queue, preserving entries enqueued during I/O.
+            current = _load_outbox()
+            remaining = [outcomes.get(row.get("outbox_id"), row) for row in current]
+            _save_outbox([row for row in remaining if row is not None])
     return delivered
 
 
