@@ -111,7 +111,7 @@ func TestReusedEngineCallsControlledService(t *testing.T) {
 func TestUnselectedServiceAndIdentityInjectionNeverDispatch(t *testing.T) {
 	for _, args := range []string{`{"service_id":"unselected","arguments":{"order_id":"SO1002","target_quantity":350}}`, `{"service_id":"replenishment-gap","tenant_id":"other","arguments":{"order_id":"SO1002","target_quantity":350}}`} {
 		models, _ := fixtureModel(t, args)
-		engine := &Engine{Models: models, Client: &cognitive.Client{BaseURL: "http://127.0.0.1:1"}, Authorize: func(governance.Principal, string, string, string) bool { return true }}
+		engine := &Engine{Models: models, Client: &cognitive.Client{BaseURL: "http://127.0.0.1:1", ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, Authorize: func(governance.Principal, string, string, string) bool { return true }}
 		if _, e := engine.Run(context.Background(), runtimeRequest(t)); e == nil {
 			t.Fatal("unsafe tool call accepted")
 		}

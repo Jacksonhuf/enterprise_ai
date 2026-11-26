@@ -52,6 +52,9 @@ func DemoIdentity(token string) (Principal, error) {
 }
 func (p Principal) CanBuild() bool { return p.Role == "engineer" || p.Role == "admin" }
 func Sign(p Principal, key []byte) string {
+	if len(key) == 0 {
+		return "" // No delegation can be issued without configured signing material.
+	}
 	p.Expires = time.Now().Add(5 * time.Minute).Unix()
 	b, _ := json.Marshal(p)
 	v := base64.RawURLEncoding.EncodeToString(b)
@@ -61,6 +64,9 @@ func Sign(p Principal, key []byte) string {
 }
 func Verify(token string, key []byte) (Principal, error) {
 	var p Principal
+	if len(key) == 0 {
+		return p, errors.New("delegation authentication unavailable")
+	}
 	a := strings.Split(token, ".")
 	if len(a) != 2 {
 		return p, errors.New("invalid delegation")

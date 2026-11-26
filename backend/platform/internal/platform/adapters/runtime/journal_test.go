@@ -30,7 +30,7 @@ func TestServiceJournalPrecedesDispatchAndCacheDoesNotAppend(t *testing.T) {
 		fmt.Fprint(w, `{"status":"SUCCESS","result":{"summary":"ok"},"step_executions":[{"execution_id":"exec-1"}]}`)
 	}))
 	defer host.Close()
-	tool := &serviceTool{request: runtimeRequest(t), client: &cognitive.Client{BaseURL: host.URL}, authorize: func(governance.Principal, string, string, string) bool { return true }, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
+	tool := &serviceTool{request: runtimeRequest(t), client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, authorize: func(governance.Principal, string, string, string) bool { return true }, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
 	args := json.RawMessage(`{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":350}}`)
 	if _, err := tool.Execute(context.Background(), args); err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func TestServiceJournalFailureStopsFurtherDispatch(t *testing.T) {
 				fmt.Fprint(w, `{"status":"SUCCESS","step_executions":[{"execution_id":"exec-1"}]}`)
 			}))
 			defer host.Close()
-			client := &cognitive.Client{BaseURL: host.URL, HTTP: &http.Client{Transport: journalTransport(func(r *http.Request) (*http.Response, error) {
+			client := &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key"), HTTP: &http.Client{Transport: journalTransport(func(r *http.Request) (*http.Response, error) {
 				calls.Add(1)
 				if phase == "network" {
 					cancel()
@@ -110,7 +110,7 @@ func TestMetricExecutionIsJournaledAfterReadOnlyContext(t *testing.T) {
 	defer host.Close()
 	request := runtimeRequest(t)
 	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "chip-gap-metric"}}
-	run := &serviceTool{request: request, client: &cognitive.Client{BaseURL: host.URL}, authorize: func(governance.Principal, string, string, string) bool { return true }, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
+	run := &serviceTool{request: request, client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, authorize: func(governance.Principal, string, string, string) bool { return true }, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
 	tool := &assetTool{kind: "cognitive_execute", run: run}
 	if _, err := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350}}`)); err != nil {
 		t.Fatal(err)

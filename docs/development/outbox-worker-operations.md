@@ -183,3 +183,18 @@ This bounds attempts per flush, not queue-file parsing/memory, individual HTTP d
 end-to-end latency or production capacity SLO. Large files still load in full. No exhausted
 record reset, model/business replay or multi-instance support is added. See
 [test report](test-report-r13-r20-r21-event-batches-20261126.md).
+
+
+## G service credentials fail closed (2026-11-26)
+
+Configure a nonempty, non-whitespace service token on G and its peers. Internal ingress and
+trusted request-ID propagation reject missing/incorrect credentials and multiple Authorization
+values. Missing G service credentials prevent mirror delivery and receipt probes before HTTP;
+a configured peer remains a failing delivery target, never local delivery success. Retain and
+inspect the original queue, repair the configuration and retry under existing policy.
+
+D/E calls made by the Go cognitive client additionally require a nonempty delegation signing
+key. The existing HMAC signer/verifier reject an empty key. G audit/usage ingress still requires
+only service identity: it does not require online user delegation. This is configuration safety,
+not SSO/JWT, secret rotation, production key-strength or multi-instance acceptance.
+See [test report](test-report-r09-service-auth-default-deny-20261126.md).

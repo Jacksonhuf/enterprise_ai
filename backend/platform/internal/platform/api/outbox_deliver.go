@@ -20,6 +20,9 @@ func (s *Server) outboxDeliverer(ctx context.Context) app.OutboxDeliverFunc {
 	}
 	token := s.ServiceToken
 	return func(entry app.OutboxEntry, audit app.Event) (bool, error) {
+		if strings.TrimSpace(token) == "" {
+			return false, fmt.Errorf("service authentication unavailable")
+		}
 		path := entry.TargetPath
 		if path == "" {
 			path = "/internal/v1/audit-events"

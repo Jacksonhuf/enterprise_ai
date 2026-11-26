@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Server) outboxMetrics(w http.ResponseWriter, r *http.Request) error {
-	if r.Header.Get("Authorization") != "Bearer "+s.ServiceToken {
+	if !s.serviceAuthenticated(r) {
 		return fail(401, "AUTHENTICATION_REQUIRED", "服务凭据无效")
 	}
 	st := s.Store.ReadOperational()

@@ -30,7 +30,7 @@ func TestAssetDiscoveryRestrictsReleaseAndContextHidesReceipt(t *testing.T) {
 	defer host.Close()
 	request := runtimeRequest(t)
 	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "inventory-policy"}}
-	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL}, request: request, authorize: func(governance.Principal, string, string, string) bool { return true }, resources: map[string]ResourceCheck{}}
+	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: request, authorize: func(governance.Principal, string, string, string) bool { return true }, resources: map[string]ResourceCheck{}}
 	discover := &assetTool{kind: "cognitive_discover_assets", run: run}
 	out, e := discover.Execute(context.Background(), json.RawMessage(`{"query":""}`))
 	if e != nil || strings.Contains(out.Output, "chip-gap-metric") || !strings.Contains(out.Output, "inventory-policy") {
@@ -58,7 +58,7 @@ func TestContextRevocationBeforeOutputIsDenied(t *testing.T) {
 		fmt.Fprint(w, `{"items":[{"asset_id":"inventory-policy","resolved_version":"v1"}],"context_receipt":"opaque"}`)
 	}))
 	defer host.Close()
-	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() }, resources: map[string]ResourceCheck{}}
+	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() }, resources: map[string]ResourceCheck{}}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
 	if _, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"inventory-policy"}`)); e == nil {
 		t.Fatal("context leaked after revocation")
@@ -73,7 +73,7 @@ func TestNotReadyMetricNeverExecutes(t *testing.T) {
 		fmt.Fprint(w, `{"items":[{"asset_id":"chip-gap-metric","resolved_version":"v1","execution_readiness":"NOT_READY"}],"context_receipt":"opaque"}`)
 	}))
 	defer host.Close()
-	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return true }, resources: map[string]ResourceCheck{}}
+	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return true }, resources: map[string]ResourceCheck{}}
 	tool := &assetTool{kind: "cognitive_execute", run: run}
 	if _, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350}}`)); e == nil || executions.Load() != 0 {
 		t.Fatal("not-ready context executed")

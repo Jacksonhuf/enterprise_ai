@@ -11,7 +11,7 @@ func TestCanceledTurnDoesNotDispatchBusinessCall(t *testing.T) {
 	models, _ := fixtureModel(t, `{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":350}}`)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	engine := &Engine{Models: models, Client: &cognitive.Client{BaseURL: "http://127.0.0.1:1"}, Authorize: func(governance.Principal, string, string, string) bool {
+	engine := &Engine{Models: models, Client: &cognitive.Client{BaseURL: "http://127.0.0.1:1", ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, Authorize: func(governance.Principal, string, string, string) bool {
 		t.Error("canceled turn attempted a tool")
 		return false
 	}}
