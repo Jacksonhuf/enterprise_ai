@@ -78,7 +78,8 @@ This gates `TestTurnPersistCreatesAuditOutboxMySQLSchema9`, `TestMySQLTurnCoComm
 ## D/E local event queue health (2026-11-26)
 
 The Go mirror-worker controls above do not schedule the D/E JSONL queue. D/E uses its existing
-request/completion-triggered delivery path; GET /healthz only observes it.
+request/completion-triggered delivery path by default; the optional interval below enables idle retries.
+GET /healthz only observes it.
 
 Check outbox_delivery_status together with outbox_total, outbox_pending, outbox_retry_ready,
 outbox_retry_waiting and outbox_exhausted. Pending excludes exhausted rows. A live process can
@@ -118,3 +119,27 @@ queue and does not create a missing directory. It adds no public diagnostic HTTP
 Unreadable/corrupt queues, including a directory at the queue-file path, fail with no JSON output,
 a fixed non-sensitive stderr message and a nonzero exit. Preserve the original data for controlled
 recovery; this command does not authorize or implement automatic replay, attempt reset or repair.
+
+
+## Optional D/E idle retry worker (2026-11-26)
+
+Set DE_FG_EVENT_OUTBOX_INTERVAL_SEC to an integer from 1 to 3600 to enable the in-process
+event retry worker, then restart D/E. Default 0 disables it. Existing COGNARA_SERVICE_TOKEN
+and DE_FG_URL configuration remains required. Invalid intervals reject startup.
+
+The first tick waits one interval after initialization; each completed iteration waits again. It
+only consumes the original audit/usage queue, honoring next_at and the eight-attempt cap. It
+shares the foreground flusher lock; it does not reset exhausted rows or execute business work.
+Health probes and the inspection CLI remain read-only even when idle delivery is enabled.
+
+On shutdown the worker cancels its wait and stops starting further callbacks after the current
+request. Completed receipts still merge atomically. The host waits up to six seconds; a draining
+thread retains a duplicate runtime-lock descriptor until it actually exits. A new D/E runtime must
+not take over that directory meanwhile. The wait bound is not a guarantee of forced network
+cancellation. Actual drain time can be longer; existing queued-event crash/retry semantics apply.
+
+Iteration failures emit fixed non-sensitive warnings and keep the worker retrying on later ticks.
+Inspect queue health/metadata for pending or exhausted rows. Default deployment remains off;
+production credentials/rotation, alert wiring, MySQL transactions and multi-instance readiness
+are separate acceptance work. This supersedes the earlier statement that D/E has only
+request/completion-triggered retries when the optional interval is explicitly enabled.

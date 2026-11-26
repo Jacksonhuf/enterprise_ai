@@ -206,17 +206,17 @@ def inspect_event_outbox(*, state: str = "EXHAUSTED", limit: int = 50, offset: i
         }
 
 
-def flush_event_outbox(headers: dict[str, str] | None = None) -> int:
+def flush_event_outbox(headers: dict[str, str] | None = None, *, stop_event: threading.Event | None = None) -> int:
     """One local flusher; network I/O never holds the queue storage lock."""
     if not _flush_lock.acquire(blocking=False):
         return 0
     try:
-        return _flush_event_outbox(headers)
+        return _flush_event_outbox(headers, stop_event=stop_event)
     finally:
         _flush_lock.release()
 
 
-def _flush_event_outbox(headers: dict[str, str] | None) -> int:
+def _flush_event_outbox(headers: dict[str, str] | None, *, stop_event: threading.Event | None = None) -> int:
     base = os.getenv("DE_FG_URL", "").rstrip("/")
     token = os.getenv("COGNARA_SERVICE_TOKEN", "")
     if not base or not token:
@@ -232,6 +232,8 @@ def _flush_event_outbox(headers: dict[str, str] | None) -> int:
     delivered = 0
     now = time.time()
     for record in rows:
+        if stop_event is not None and stop_event.is_set():
+            break
         if record.get("attempts", 0) >= MAX_OUTBOX_ATTEMPTS:
             continue
         if record.get("next_at", 0) > now:

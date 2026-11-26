@@ -57,11 +57,14 @@ async def lifespan(app):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     from .fg_async_recovery import async_runtime
     from .fg_sync_runtime import service_runtime
+    from .fg_event_worker import event_delivery_interval, event_delivery_runtime
 
+    interval = event_delivery_interval()
     with service_runtime(), async_runtime():
         store.init()
         ensure_data_plane()
-        yield
+        with event_delivery_runtime(interval):
+            yield
 
 
 app = FastAPI(title="OntoExec F/G integration", lifespan=lifespan)
