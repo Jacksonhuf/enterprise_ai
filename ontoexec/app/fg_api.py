@@ -18,7 +18,7 @@ from . import d, e, store
 from .config import DATA_DIR
 from .errors import DeError
 from .fg_context import authorization
-from .fg_events import deliver_service_completion_events, flush_event_outbox, outbox_pending_count
+from .fg_events import deliver_service_completion_events, flush_event_outbox, outbox_delivery_snapshot
 from .fg_idempotency import (
     digest_conflict,
     direct_request_id_for,
@@ -165,6 +165,13 @@ class FGAuthorization:
 def health():
     from .fg_async_tasks import async_tasks_enabled
 
+    try:
+        outbox = outbox_delivery_snapshot()
+    except (OSError, ValueError):
+        # Unknown counts must not masquerade as an empty/delivered queue.
+        return JSONResponse(status_code=503, content={
+            "status": "DEGRADED", "outbox_delivery_status": "UNAVAILABLE",
+        })
     mode = "integrated" if downstream_integrated() else "rules-only"
     return {
         "status": "UP",
@@ -177,7 +184,7 @@ def health():
             "g1": "fg-callback",
             "g1_url": os.getenv("DE_FG_URL", ""),
         },
-        "outbox_pending": outbox_pending_count(),
+        **outbox,
         "async_tasks_enabled": async_tasks_enabled(),
     }
 

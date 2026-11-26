@@ -74,3 +74,23 @@ bash scripts/outbox-mysql-co-commit-worker-harness.sh
 ```
 
 This gates `TestTurnPersistCreatesAuditOutboxMySQLSchema9`, `TestMySQLTurnCoCommitOutboxWorkerE2E`, and `TestMySQLTurnCoCommitOutboxWorkerReconcileE2E` (HTTP turn → co-commit → worker → peer mirror + reconcile).
+
+## D/E local event queue health (2026-11-26)
+
+The Go mirror-worker controls above do not schedule the D/E JSONL queue. D/E uses its existing
+request/completion-triggered delivery path; GET /healthz only observes it.
+
+Check outbox_delivery_status together with outbox_total, outbox_pending, outbox_retry_ready,
+outbox_retry_waiting and outbox_exhausted. Pending excludes exhausted rows. A live process can
+report status=UP and outbox_pending=0 while delivery_status=EXHAUSTED. CLEAR means no local rows,
+not proof that every downstream consumer completed its work. Counts are one read-only snapshot.
+
+An unreadable/corrupt queue returns HTTP503 with delivery_status=UNAVAILABLE and omits counts;
+it is never reported as empty. The response excludes event bodies, saved headers and raw errors.
+The integrated smoke probe rejects missing, unavailable, exhausted or nonzero snapshots.
+
+Investigate exhausted records through the controlled operational process and verify callback
+connectivity/configuration and receipts. This batch does not add a reset/replay endpoint, a background
+scheduler or production alert thresholds. Do not infer that health probing retries exhausted rows.
+Keep the existing single-runtime directory constraint; production alert wiring, safe per-event
+diagnostics/recovery and real MySQL/multi-instance validation remain separate acceptance tasks.

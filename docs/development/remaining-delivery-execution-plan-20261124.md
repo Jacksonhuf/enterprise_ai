@@ -366,3 +366,23 @@ https://github.com/Jacksonhuf/enterprise_ai/pull/204#discussion_r4703823189
 独立发送进程重启后的缓存命中与事件DUPLICATE。证据见
 test-report-r13-post-enqueue-failure-20261126.md。
 R13仍部分交付，首次入队事务缝隙、真实MySQL同事务和生产多实例等开放项不变。
+
+
+## 2026-11-26 R13/R21：区分待重试、耗尽与不可读队列
+
+基线main@0b60464（PR205）。目标：避免重试已耗尽的队列仅因outbox_pending=0而被
+误认为投递完成。依据R13“失败可查”及R21运行指标/联调门禁；D/E只汇总自身队列，
+不修改G审计/用量权威或业务数据。修改范围：D/E事件/健康接口、联调脚本、测试、
+Makefile和开发/运维文档，无前端、A/B/C、DDL、凭据或依赖变更。
+
+一次锁内读取与同一时钟采样返回total、pending、retry_ready、retry_waiting、
+exhausted及delivery_status。pending沿用未达8次上限的旧语义；耗尽记录单独计数，
+不因pending为0隐去。状态优先EXHAUSTED，其次PENDING，真正无记录才CLEAR。
+GET /healthz保留进程存活status=UP，另报投递状态；队列损坏/不可读时503、
+UNAVAILABLE且不编造零计数、不回传敏感异常或事件内容。探针只读、不投递、不迁移记录。
+
+联调脚本要求CLEAR且五项计数均为整数零，不接受旧缺字段、耗尽或不可用快照。
+新增17项Python专项及真实D/E进程HTTP探针，覆盖耗尽/损坏/恢复、隐私与不触发业务。
+证据见test-report-r13-r21-outbox-metrics-20261126.md。
+R13/R21仍部分交付，生产告警接线、逐事件安全排障/恢复、真实MySQL/多实例等保持开放；
+不将健康接口的UP、pending=0或本地队列CLEAR当作全业务已消费验收。
