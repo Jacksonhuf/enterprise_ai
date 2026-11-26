@@ -87,6 +87,10 @@ def test_immediate_bad_receipts_enqueue_original_completion_events(queue, monkey
         calls.append(kwargs["headers"]["Idempotency-Key"])
         return response({"event_id": kwargs["json"]["event_id"], "receipt_status": "DUPLICATE"})
     monkeypatch.setattr(events.httpx, "post", accept)
+    # The failed initial attempts now use the same durable queue/retry policy.
+    for row in original:
+        row["next_at"] = 0
+    events._save_outbox(original)
     assert events.flush_event_outbox() == 2
     assert calls == [row["event"]["event_id"] for row in original]
     assert queue.read_text() == ""
