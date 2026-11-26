@@ -68,6 +68,20 @@ FG_BRIDGE_ASSETS: dict[str, dict[str, Any]] = {
 
 _CONTEXT_RECEIPTS: dict[str, dict[str, Any]] = {}
 
+# Mirror the frozen AssetContextRequest, without introducing a runtime dependency
+# on the monorepo's contracts directory (the D/E image is built from ontoexec).
+ASSET_CONTEXT_REQUEST = Draft7Validator({
+    "type": "object",
+    "properties": {
+        "asset_refs": {"type": "array", "minItems": 1, "maxItems": 20,
+                       "items": {"type": "object", "properties": {
+                           "asset_id": {"type": "string", "minLength": 1, "maxLength": 128}},
+                           "required": ["asset_id"], "additionalProperties": False}},
+        "level": {"type": "string", "enum": ["SUMMARY", "STANDARD", "EXECUTION_CONTEXT"]},
+    },
+    "required": ["asset_refs", "level"], "additionalProperties": False,
+})
+
 
 def downstream_mode() -> str:
     return os.getenv("DE_FG_DOWNSTREAM", "rules").strip().lower()
@@ -353,7 +367,9 @@ def asset_context_items(asset_id: str, level: str) -> dict[str, Any]:
         readiness = "NOT_APPLICABLE"
         definition = "库存可用量口径需核对在途与占用；分析不等于交期承诺。"
     elif asset_id == "chip-gap-metric":
-        readiness = "READY"
+        # Integrated native D metrics do not implement this F/G catalog metric's
+        # parameters/result contract. Enabling C2 alone cannot make it executable.
+        readiness = "NOT_READY"
         definition = "原始缺口=max(生产需求×单位用量×损耗系数−当前可用量,0)"
     else:
         raise DeError("ASSET_UNAVAILABLE", "Asset not in F/G catalog")
@@ -365,9 +381,10 @@ def asset_context_items(asset_id: str, level: str) -> dict[str, Any]:
             "as_of": "2026-04-02",
         },
         "execution_readiness": readiness,
-        "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"],
+        "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"] + (
+            ["该指标尚未接通受支持的执行契约；上下文回执不代表允许执行"]
+            if readiness == "NOT_READY" else []),
         "related_refs": [],
-        "level": level,
     }
 
 

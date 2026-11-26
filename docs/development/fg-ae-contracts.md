@@ -834,3 +834,22 @@ POST /api/v1/sessions/{session_id}/recover，严格空对象请求、当前所�
 
 该证明依赖受支持的一致部署和可信存储，不能外推老版本/混合写入、跨机时钟或生产
 MySQL多实例已通过验收。JSON仅单宿主，SQLite双宿主用于本次并发专项。
+
+
+## 2026-11-26：真实D/E的资产上下文契约与就绪状态校正
+
+POST /internal/v1/assets/context继续使用既有AssetContextRequest/Response，无Schema扩展。
+asset_refs为1—20个仅包含asset_id的对象（字符串长度1—128）；level必填，可选SUMMARY、
+STANDARD、EXECUTION_CONTEXT。缺字段、类型不符、未知字段、字符串简写及version字段
+返回400 INVALID_REQUEST。AssetRef没有客户端版本锁定字段；不静默忽略请求版本。
+响应不再含Schema以外的item.level，resolved_version保持服务端解析的版本。
+
+真实D/E的chip-gap-metric目前仅有F/G验证目录上下文，没有受支持的正式指标执行桥接。
+所有级别在rules/integrated模式均返回NOT_READY，usage_constraints说明尚未接通；
+inventory-policy保持NOT_APPLICABLE。上下文回执不表示运行已就绪或执行已授权。
+直接BASIC_METRIC目标chip-gap-metric返回503 CAPABILITY_UNAVAILABLE、retryable=false，
+不调用D处理器、不认领执行日志、不生成缓存或业务用量。native D的其他指标未作改动。
+
+授权仍先于资产上下文读取；授权通过后资产不可用404、撤权或回调不可达403，整批不签发回执。
+该验证目录不是A/B/C生产资产生命周期接口；退役/版本锁定及回执消费另行联调。
+mockae里的READY/指标成功仅为协议测试替身，不能推断真实D/E已接通。
