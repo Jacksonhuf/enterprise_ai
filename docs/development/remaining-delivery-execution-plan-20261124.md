@@ -228,3 +228,26 @@ R14新增原始运行与恢复阶段隔离；生产MySQL、跨机时钟/混合�
 证据见[test-report-r14-chat-run-lease-20261125.md](test-report-r14-chat-run-lease-20261125.md)。
 
 本批最终本地验证：完整平台Go竞态（原聊天心跳/接管/旧工作隔离和Go/D/E实际退出矩阵）通过；D/E172项与9个subtests、R02矩阵通过。R14仍开发中，生产MySQL、多机时钟/混合版本和全业务水平扩展等尚待。
+
+
+## 2026-11-26 R14：首次业务派发前退出的保守释放
+
+基线main@b922059（含最新A/B/C subtree），本批只修改现有Go F/G后端、测试和交付文档。
+任务依据：R14-1B、F轻量会话运行与G权限/执行追踪边界；Session写入权威仍为F/G Store，
+不读取A—E内部数据库，不调整模块职责、前端或业务执行契约。
+
+新运行在认领ActiveTurnID的同一事务生成chat_journal_v1_<24位十六进制>租约ID，
+表示当前宿主每次业务派发前均持久写入受租约保护的调用凭据。recover事务复核所有者、
+租户、应用当前使用权限和原Turn，再校验租约。仅明确版本、租约已到期且两类Pending
+指针均为空时清除原活动Turn，响应ABANDONED_BEFORE_EXECUTION。整个恢复不调用模型、
+lookup或业务，不保存未完成消息，不产生成功轮次；safe_to_resubmit_same_key始终false。
+允许用户新建后续请求，不自动恢复或重放原请求。旧模型迟到调用仍被原Turn/租约隔离。
+
+任何Pending记录（即使字段为空）、旧chat_lease、未知版本、损坏或无期限记录均不获得
+此释放资格。旧无凭据活动Turn仍阻断；已有业务执行继续沿原凭据恢复。
+验收包括九种协议边界、共享SQLite双宿主的新旧Turn交错、JSON/SQLite独立Go进程
+真实SIGKILL及真实D/E集成回归。详见test-report-r14-predispatch-recovery-20261126.md。
+
+R14仍开发中：一般多轮工具的完整续跑、真实MySQL、多机时钟/一致版本部署和生产水平
+扩展未验收。本次不改变这些关项条件。新导入设计仍描述Python模块化单体，而既有
+F/G按此前用户确认采用Go；保持当前工程，跨团队统一架构记录仍待协调，不擅自迁移。

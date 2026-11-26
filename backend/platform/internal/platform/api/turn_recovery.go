@@ -26,9 +26,14 @@ func (s *Server) recoverServiceTurn(w http.ResponseWriter, r *http.Request) erro
 	if err = Decode(r, &body); err != nil {
 		return err
 	}
+	originalTurn := session.ActiveTurnID
 	session, err = s.recoverableChatSession(r.Context(), p, session)
 	if err != nil {
 		return err
+	}
+	if originalTurn != "" && session.ActiveTurnID == "" {
+		Write(w, map[string]any{"state": "ABANDONED_BEFORE_EXECUTION", "turn_id": originalTurn, "safe_to_resubmit_same_key": false})
+		return nil
 	}
 	if session.PendingToolTurn != nil {
 		return s.recoverPreparedModelAnswer(w, r, p, session)

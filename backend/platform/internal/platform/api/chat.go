@@ -52,7 +52,8 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	s.mu.Unlock()
 	defer func() { cancel(); s.mu.Lock(); delete(s.running, session.ID); s.mu.Unlock() }()
 	turn := app.ID("turn")
-	session.RunLeaseID = app.ID("chat_lease")
+	// Versioned IDs attest that every business dispatch first writes a fenced receipt.
+	session.RunLeaseID = app.ID("chat_journal_v1")
 	if e := s.applySessionMutation(r.Context(), func(st *app.State) error {
 		v, exists := st.Sessions[session.ID]
 		if !exists || v.OwnerID != p.UserID || v.TenantID != p.TenantID || v.AppID != session.AppID {

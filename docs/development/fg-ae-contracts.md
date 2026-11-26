@@ -811,3 +811,26 @@ recover在读取可信准备态或续答上下文前，先在事务中检查原�
 本批以共享SQLite双宿主及实际Go/D/E进程验证。JSON仍仅单宿主；MySQL真实DSN、跨机
 时钟、混合版本及业务整体多实例扩展另验收。租约与持久凭据共同隔离结果提交，不替代
 跨系统业务事务、补偿或模型计费幂等。
+
+
+## 2026-11-26：recover可证明的首次业务派发前中断
+
+补充上一节的无凭据阻断规则：仅新宿主生成的内部租约ID
+chat_journal_v1_<24位小写十六进制>标识“所有业务派发前均持久写入受租约保护凭据”
+协议。该ID仍不向浏览器返回，无新DDL。未知/旧版本ID不推断同等保证。
+
+POST /api/v1/sessions/{session_id}/recover，严格空对象请求、当前所有者及应用权限，
+在同一个Session事务复核原Turn、租约过期及PendingServiceTurn/PendingToolTurn均nil。
+全部满足才清除ActiveTurnID与运行租约，200返回：
+
+```json
+{"state":"ABANDONED_BEFORE_EXECUTION","turn_id":"原TurnID","safe_to_resubmit_same_key":false}
+```
+
+含义为原轮次没有取得任何业务派发凭据，已放弃；不表示原模型网络请求未消耗额度，
+也不授权沿原幂等键重放业务。恢复不调用模型、lookup或业务，无成功消息/用量事件；
+用户可以发起新轮次。重复recover返回NO_PENDING_RECOVERY。有效租约、损坏字段、
+未知版本或任何已有Pending记录不能通过此路径释放。原进程晚到仍按Turn/租约拒绝。
+
+该证明依赖受支持的一致部署和可信存储，不能外推老版本/混合写入、跨机时钟或生产
+MySQL多实例已通过验收。JSON仅单宿主，SQLite双宿主用于本次并发专项。
