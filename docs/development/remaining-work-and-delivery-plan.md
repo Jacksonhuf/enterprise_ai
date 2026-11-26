@@ -1191,3 +1191,12 @@ R14及真实MySQL、生产多实例等既有未完成项不因本批测试通过
 确认间退出后，重启仍沿原event_id重试。专项纳入make check-de。
 R13保持部分交付，不以本地文件持久化代替远端消费、真实MySQL同事务或多实例验收。
 证据见test-report-r13-outbox-concurrency-20261126.md。R11/R12/R19、R14等既有开放项不变。
+
+
+## 2026-11-26 增量：R13接收回执校验
+
+基线PR202。本批完成发送端EventReceipt校验：必须原事件ID及ACCEPTED/DUPLICATE，
+不再将任意HTTP成功当作接收确认。错误回执保留原事件，沿原ID有限重试。
+新增27项Python专项，以及审计/用量×JSON/SQLite真实Python→Go接收去重与重启验证。
+相关接口说明、门禁及test-report-r13-event-receipts-20261126.md同步更新。
+R13仍部分交付：初次入队事务缝隙、真实MySQL同事务、生产多实例及生产消费验收未关闭。

@@ -870,3 +870,17 @@ HTTP成功到本地删除之间退出可能重复发送原event_id和Idempotency
 适用范围为现有独占数据目录的单D/E运行实例；不支持多进程共享JSONL，不声称硬件
 断电完整性、严格业务回执、远端消费或跨系统exactly-once。业务成功到初次入队的
 事务缝隙、MySQL同事务及生产多实例仍需后续验证。
+
+
+## 2026-11-26：D/E消费EventReceipt后确认发送完成
+
+沿用现有EventReceipt，无Schema或G端点变更。D/E发送审计/用量事件时，只有HTTP200
+且JSON对象恰含event_id、receipt_status，event_id等于原事件ID、receipt_status为
+ACCEPTED或DUPLICATE才确认接收。空/坏JSON、错事件、缺/多字段、未知状态及202/204
+不能确认。初次投递收到错误回执沿原事件入队；outbox重试失败保留原记录，按既有8次
+上限/退避处理。业务event_id和Idempotency-Key不变，不新造事件以绕过接收去重。
+
+收到合法DUPLICATE也可确认：它表示G已接收相同事件，避免响应丢失后的重复计量。
+确认后仍通过本地原子回写删除队列记录；该回写前退出可再投同ID，由G去重。
+EventReceipt只说明该接收端的接受/去重结果，不是其他下游已消费或跨系统exactly-once
+保证。JSON/SQLite重开验证不替代真实MySQL、生产身份、多实例与消费环境验收。
