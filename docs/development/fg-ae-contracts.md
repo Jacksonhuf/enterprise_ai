@@ -934,3 +934,19 @@ status=UP与投递健康独立，不能用UP或pending=0代替CLEAR。
 队列读取/解析失败返回503 {"status":"DEGRADED","outbox_delivery_status":"UNAVAILABLE"}，
 不提供伪造零计数；不包含事件、凭据、文件路径或原始异常详情。快照不改队列也不触发
 重试。联调脚本要求CLEAR且全部五个计数明确为整数零，旧缺字段快照不能通过。
+
+
+## 2026-11-26：D/E本机只读排障输出
+
+新增本机脚本ontoexec/scripts/fg_outbox_inspect.py，不增加FGX HTTP业务接口；要求
+操作者已有数据目录读取权限。--state可选EXHAUSTED（默认）、READY、WAITING、ALL，
+--limit默认50且为1—200，--offset为非负整数。JSON包含summary、采样时间、筛选状态、
+matched_count、items、offset/limit/next_offset。summary与items来自同一文件读取和
+时钟采样。每条item只含outbox_id（旧记录可null）、event_id、kind、attempts、state、
+next_at_unix_seconds，不透出事件主体、认证头或其他任意字段。
+
+读取成功退出0，即使存在失败记录；不代表已投递，须查看summary和items。输入错误
+或队列不可用时非零退出，队列错误stdout为空且stderr为固定无敏感提示，不回传文件
+内容/路径/原始异常。缺文件返回空快照而不创建目录；目录路径/权限/解析错误不视为空。
+检查不修改记录、不认领、不重试、不重置次数。跨页调用间队列可能变化，next_offset
+不承诺稳定快照游标。既有health汇总与业务事件/回执Schema不变，目录故障返回503。

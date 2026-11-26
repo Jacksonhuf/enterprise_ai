@@ -51,6 +51,18 @@ func TestFGDEOutboxHealthExhaustionAndCorruption(t *testing.T) {
 	if health["outbox_delivery_status"] != "UNAVAILABLE" || health["outbox_pending"] != nil {
 		t.Fatal(health)
 	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if health = get(503); health["outbox_delivery_status"] != "UNAVAILABLE" {
+		t.Fatal(health)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
