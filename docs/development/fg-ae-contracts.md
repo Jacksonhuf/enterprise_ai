@@ -994,3 +994,18 @@ DE_FG_EVENT_OUTBOX_BATCH_SIZE默认20，允许1—200整数，无效值在初始
 不修改FGX-10/12主体/回执、health或只读CLI Schema。flush返回值仍为本轮成功数，
 不是尝试数或全队列已排空证明。interval默认0仍关闭后台重试；未开启时需要后续
 业务触发。批量仅限制尝试数，全文件读取、每请求耗时、吞吐/延迟SLO另行验收。
+
+
+## 2026-11-26：G服务认证缺配置默认拒绝
+
+G内部路由的ServiceAuth必须配置非空且非纯空白的服务令牌，并收到恰好一个
+Authorization值，与既有Bearer格式完全匹配；不做空令牌回退，不接受重复认证头。
+未通过返回既有401 AUTHENTICATION_REQUIRED，在存储访问/业务体解析前拒绝。
+仅同一服务认证通过后才允许沿用合法X-Request-ID；该编号仍不是授权依据。
+
+现有委托HMAC在签名密钥为空时不签发令牌（Sign返回空串），Verify拒绝；身份
+introspect维持200 active=false，authorization/check维持401。认知HTTP客户端
+缺服务令牌或签名密钥时本地失败，不向D/E派发。G镜像发送/回执探测缺服务令牌
+也不发HTTP，不能当投递成功。该规则不是生产JWT/SSO方案，也未新增密钥强度
+或轮换平台验收。审计/用量接收仅需服务身份，不因缺用户委托签名密钥被阻断。
+既有JSON Schema、事件ID/ACCEPTED与DUPLICATE回执及业务权限边界不变。

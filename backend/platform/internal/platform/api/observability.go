@@ -23,7 +23,7 @@ func requestID(r *http.Request) string {
 func (s *Server) trace(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := app.ID("request")
-		if strings.HasPrefix(r.URL.Path, "/internal/v1/") && r.Header.Get("Authorization") == "Bearer "+s.ServiceToken && validRequestID.MatchString(r.Header.Get("X-Request-ID")) {
+		if strings.HasPrefix(r.URL.Path, "/internal/v1/") && s.serviceAuthenticated(r) && validRequestID.MatchString(r.Header.Get("X-Request-ID")) {
 			id = r.Header.Get("X-Request-ID")
 		}
 		w.Header().Set("X-Request-ID", id)

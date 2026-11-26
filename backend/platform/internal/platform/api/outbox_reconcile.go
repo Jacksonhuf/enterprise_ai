@@ -77,6 +77,9 @@ func (s *Server) reconcileOutbox(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) probePeerReceipt(ctx context.Context, base, eventID string) (bool, error) {
+	if strings.TrimSpace(s.ServiceToken) == "" {
+		return false, fmt.Errorf("service authentication unavailable")
+	}
 	url := strings.TrimRight(base, "/") + "/internal/v1/delivery-receipts/" + eventID
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

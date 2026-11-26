@@ -962,7 +962,7 @@ func (s *Server) InternalHandler() http.Handler {
 	m := http.NewServeMux()
 	wrap := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("Authorization") != "Bearer "+s.ServiceToken {
+			if !s.serviceAuthenticated(r) {
 				ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "服务凭据无效"))
 				return
 			}
@@ -1063,7 +1063,7 @@ func (s *Server) InternalHandler() http.Handler {
 					ErrorResponse(w, fail(400, "INVALID_REQUEST", "事件来源或标识无效"))
 					return
 				}
-				if auth := r.Header.Get("Authorization"); auth != "Bearer "+s.ServiceToken {
+				if !s.serviceAuthenticated(r) {
 					ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "服务凭据无效"))
 					return
 				}
