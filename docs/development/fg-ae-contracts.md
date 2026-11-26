@@ -1034,3 +1034,16 @@ G镜像发送及回执查询每次使用10秒子context；调用方已设置的�
 
 此限制适用于遵守context的标准net/http请求和响应体读取，不是业务执行取消、
 全轮flush时限或整个队列排空承诺，不新增HTTP接口/字段或生产SLO。
+
+
+## 2026-11-27：G镜像消费冻结EventReceipt
+
+G audit.mirror发送端只在HTTP200、恰有event_id和receipt_status的单个JSON对象、
+event_id与原发送审计ID一致、状态为ACCEPTED/DUPLICATE时确认DELIVERED。
+重复JSON成员、未知字段、错误类型、多值/畸形JSON及超过1MiB的响应拒绝；不
+跟随重定向（请配置最终对端URL），其他2xx也不是当前契约的成功回执。
+
+不新增响应Schema或改变G接收权威。无效/错误回执保留原待投递记录并按既有
+G退避路径重试；超时或回执错误不证明对端未接收，重试必须保持原event_id和
+Idempotency-Key，允许对端返回DUPLICATE后确认。错误信息不透传对端正文/
+任意字段。确认只表示对端回执，不代表所有下游消费或跨系统事务已完成。

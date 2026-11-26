@@ -45,27 +45,58 @@ func (s *Server) outboxDeliverer(ctx context.Context) app.OutboxDeliverFunc {
 		if client == nil {
 			client = &http.Client{Timeout: 10 * time.Second}
 		}
-		resp, err := client.Do(req)
+		// A redirect is not an EventReceipt and must not forward service credentials.
+		deliveryClient := *client
+		deliveryClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		resp, err := deliveryClient.Do(req)
 		if err != nil {
 			return false, err
 		}
 		defer resp.Body.Close()
-		b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		if resp.StatusCode != http.StatusOK {
+			return false, fmt.Errorf("outbox mirror HTTP %d", resp.StatusCode)
+		}
+		b, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
 		if err != nil {
 			return false, err
 		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return false, fmt.Errorf("outbox mirror HTTP %d: %s", resp.StatusCode, string(b))
-		}
-		var receipt map[string]any
-		if json.Unmarshal(b, &receipt) != nil {
+		if len(b) > 1<<20 || !validOutboxMirrorReceipt(b, audit.ID) {
 			return false, fmt.Errorf("outbox mirror invalid receipt")
 		}
-		switch receipt["receipt_status"] {
-		case "ACCEPTED", "DUPLICATE":
-			return true, nil
-		default:
-			return false, fmt.Errorf("outbox mirror unexpected receipt %v", receipt["receipt_status"])
-		}
+		return true, nil
 	}
+}
+
+// EventReceipt is exactly one object bound to the original event. Duplicate
+// members are rejected rather than relying on a JSON parser's last-value rule.
+func validOutboxMirrorReceipt(body []byte, eventID string) bool {
+	d := json.NewDecoder(bytes.NewReader(body))
+	open, err := d.Token()
+	if err != nil || open != json.Delim('{') {
+		return false
+	}
+	fields := map[string]string{}
+	for d.More() {
+		token, err := d.Token()
+		key, ok := token.(string)
+		if err != nil || !ok || (key != "event_id" && key != "receipt_status") {
+			return false
+		}
+		if _, exists := fields[key]; exists {
+			return false
+		}
+		var value string
+		if d.Decode(&value) != nil {
+			return false
+		}
+		fields[key] = value
+	}
+	close, err := d.Token()
+	if err != nil || close != json.Delim('}') {
+		return false
+	}
+	var extra any
+	return d.Decode(&extra) == io.EOF && eventID != "" && len(fields) == 2 &&
+		fields["event_id"] == eventID &&
+		(fields["receipt_status"] == "ACCEPTED" || fields["receipt_status"] == "DUPLICATE")
 }

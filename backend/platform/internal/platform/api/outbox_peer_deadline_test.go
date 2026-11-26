@@ -29,7 +29,7 @@ func outboxDeadlineOperations() []outboxDeadlineOperation {
 	return []outboxDeadlineOperation{
 		{
 			name:    "mirror",
-			receipt: "{\"receipt_status\":\"ACCEPTED\"}",
+			receipt: "{\"event_id\":\"deadline-event\",\"receipt_status\":\"ACCEPTED\"}",
 			invoke: func(ctx context.Context, s *Server, base string) (bool, error) {
 				s.PlatformURL = base
 				return s.outboxDeliverer(ctx)(app.OutboxEntry{}, app.Event{ID: "deadline-event", TenantID: "42"})
