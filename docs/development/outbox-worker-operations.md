@@ -227,3 +227,18 @@ the event, so retries must retain the original identity and receiver deduplicati
 does not bound the whole flush/backlog or forcibly stop a custom Transport that ignores
 context. It is not a production latency/capacity SLO acceptance. See
 [test record](test-plan-r13-r20-r21-peer-http-deadline-20261126.md).
+
+
+## G mirror receipts bind the original event (2026-11-27)
+
+Mirror delivery now requires HTTP200 and the frozen EventReceipt: exactly event_id and
+receipt_status, matching the original audit ID, with ACCEPTED or DUPLICATE. Missing,
+foreign, malformed, ambiguous or oversized receipts remain failed attempts under existing
+backoff. Responses over 1MiB are rejected rather than accepting a truncated JSON prefix.
+
+Configure the final peer URL. Redirects are not followed and do not forward service requests;
+201/202 are not accepted as delivery receipts. Errors do not echo peer response content.
+A peer may already have accepted an event when its acknowledgement fails, so retain the
+original ID for retry and receiver deduplication. No counter-reset/replay endpoint is added.
+See [test report](test-report-r13-g-mirror-receipt-20261127.md). Receipt confirmation does
+not assert all downstream consumers completed or production delivery SLOs were met.

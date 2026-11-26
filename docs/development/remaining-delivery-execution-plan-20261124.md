@@ -527,3 +527,24 @@ A/B/C、DDL或依赖变更。
 test-plan-r13-r20-r21-peer-http-deadline-20261126.md。R13/R20/R21仍部分交付；
 本次切片不关闭整个任务，20个未关闭一级任务口径不变。真实MySQL、业务首次
 入队事务缝隙、生产多实例、身份/告警及UAT仍需各自验收。
+
+
+## 2026-11-27 R13：G镜像严格核对原事件回执
+
+基线main@a561735e7af180d6f07431ee9a1ccb39ef7ca774（PR213）。承接批次3与冻结
+EventReceipt（contracts/api/fg-ae-v0.3.json），修复Go镜像仅凭2xx和状态字段便
+标为DELIVERED、未绑定原event_id的问题。本批限既有Go G镜像发送端、专项/夹具
+及开发运维文档，不改接收权威、D/E专业实现、前端、DDL或依赖。
+
+镜像仅接受HTTP200且恰有event_id/receipt_status的单个JSON对象，原ID完全匹配，
+状态为ACCEPTED/DUPLICATE。缺失/类型错误/未知字段、重复成员、多值/畸形、其他
+状态码及超过1MiB的回执均拒绝；读取上限多取1字节，避免截断有效前缀后误确认。
+禁止跟随重定向，不将服务请求转发到重定向地址；非200/非法回执返回受控错误，
+不携带对端正文或任意字段。既有10秒期限、认证、原事件ID和退避保持。
+
+新增3项顶层专项：30种HTTP回执矩阵、重定向不派发、JSON/SQLite重开后原ID
+重试。实际G接收先ACCEPTED、代理回错误ID，发送端保持PENDING/退避；重开
+存储后收到原ID DUPLICATE才确认DELIVERED，接收审计仍一次。调整期限测试的
+模拟回执以符合原冻结Schema。证据见test-report-r13-g-mirror-receipt-20261127.md。
+R13仍部分交付，首次入队事务缝隙、真实MySQL/多实例及生产投递SLO未关闭；
+20个一级任务未关闭口径不变。回执仅证明对端确认，不代表所有下游消费者完成。
