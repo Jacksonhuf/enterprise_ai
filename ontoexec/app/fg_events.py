@@ -217,17 +217,30 @@ def inspect_event_outbox(*, state: str = "EXHAUSTED", limit: int = 50, offset: i
         }
 
 
+def event_delivery_batch_size() -> int:
+    try:
+        size = int(os.getenv("DE_FG_EVENT_OUTBOX_BATCH_SIZE", "20"))
+    except ValueError as exc:
+        raise ValueError("DE_FG_EVENT_OUTBOX_BATCH_SIZE must be an integer from 1 to 200") from exc
+    if not 1 <= size <= 200:
+        raise ValueError("DE_FG_EVENT_OUTBOX_BATCH_SIZE must be an integer from 1 to 200")
+    return size
+
+
 def flush_event_outbox(headers: dict[str, str] | None = None, *, stop_event: threading.Event | None = None) -> int:
     """One local flusher; network I/O never holds the queue storage lock."""
+    batch_size = event_delivery_batch_size()
     if not _flush_lock.acquire(blocking=False):
         return 0
     try:
-        return _flush_event_outbox(headers, stop_event=stop_event)
+        return _flush_event_outbox(headers, stop_event=stop_event, batch_size=batch_size)
     finally:
         _flush_lock.release()
 
 
-def _flush_event_outbox(headers: dict[str, str] | None, *, stop_event: threading.Event | None = None) -> int:
+def _flush_event_outbox(
+    headers: dict[str, str] | None, *, stop_event: threading.Event | None = None, batch_size: int,
+) -> int:
     base = os.getenv("DE_FG_URL", "").rstrip("/")
     token = os.getenv("COGNARA_SERVICE_TOKEN", "")
     if not base or not token:
@@ -242,6 +255,7 @@ def _flush_event_outbox(headers: dict[str, str] | None, *, stop_event: threading
             _save_outbox(rows)  # Persist identities/header removal before any callback.
     outcomes: dict[str, dict[str, Any] | None] = {}
     delivered = 0
+    attempted = 0
     now = time.time()
     for record in rows:
         if stop_event is not None and stop_event.is_set():
@@ -250,6 +264,9 @@ def _flush_event_outbox(headers: dict[str, str] | None, *, stop_event: threading
             continue
         if record.get("next_at", 0) > now:
             continue
+        if attempted >= batch_size:
+            break
+        attempted += 1  # Failures consume the budget just like successful callbacks.
         try:
             _post_event(base, {}, record["kind"], record["event"])
             delivered += 1

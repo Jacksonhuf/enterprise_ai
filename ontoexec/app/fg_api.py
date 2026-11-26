@@ -18,7 +18,12 @@ from . import d, e, store
 from .config import DATA_DIR
 from .errors import DeError
 from .fg_context import authorization
-from .fg_events import deliver_service_completion_events, flush_event_outbox, outbox_delivery_snapshot
+from .fg_events import (
+    deliver_service_completion_events,
+    event_delivery_batch_size,
+    flush_event_outbox,
+    outbox_delivery_snapshot,
+)
 from .fg_idempotency import (
     digest_conflict,
     direct_request_id_for,
@@ -60,6 +65,7 @@ async def lifespan(app):
     from .fg_event_worker import event_delivery_interval, event_delivery_runtime
 
     interval = event_delivery_interval()
+    event_delivery_batch_size()  # Validate before starting components or workers.
     with service_runtime(), async_runtime():
         store.init()
         ensure_data_plane()

@@ -163,3 +163,23 @@ After configuration recovery, pending events retry with their original IDs. Exha
 exhausted; rotation does not reset attempts or authorize replay. Use the existing metadata inspector
 and receiver receipts to confirm progress. Migration concerns the active queue file; historical
 backups and production secret-management/identity rotation systems remain separate operations.
+
+
+## D/E bounded event batches (2026-11-26)
+
+Set `DE_FG_EVENT_OUTBOX_BATCH_SIZE` on D/E: default `20`, integer range `1`–`200`.
+Invalid configuration rejects startup before data-plane initialization. Restart after changes.
+Both foreground flushes and optional background ticks share this attempt limit; successful
+and failed HTTP attempts consume it. Future retries and exhausted rows are skipped.
+Unselected records retain IDs and retry state, including completion-event pairs already
+durable behind older backlog. Later flushes/ticks continue delivery; receipts and retry
+limits remain unchanged. The flush return value counts successes, not queue completion.
+
+Example: interval `1` and batch `1` process at most one eligible event per completed tick,
+then wait another second. With interval unset/`0`, retries still require a later foreground
+trigger. Observe health counters for remaining backlog; inspection does not drain it.
+
+This bounds attempts per flush, not queue-file parsing/memory, individual HTTP duration,
+end-to-end latency or production capacity SLO. Large files still load in full. No exhausted
+record reset, model/business replay or multi-instance support is added. See
+[test report](test-report-r13-r20-r21-event-batches-20261126.md).
