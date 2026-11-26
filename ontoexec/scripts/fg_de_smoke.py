@@ -42,6 +42,13 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def _assert_outbox_drained(health: dict) -> None:
+    counts = ("outbox_total", "outbox_pending", "outbox_retry_ready", "outbox_retry_waiting", "outbox_exhausted")
+    if (not isinstance(health, dict) or health.get("outbox_delivery_status") != "CLEAR"
+            or any(type(health.get(key)) is not int or health[key] != 0 for key in counts)):
+        raise RuntimeError("D/E event outbox is not confirmed clear")
+
+
 def _probe_integrated_so1002_usage(fg_port: int, de_port: int) -> None:
     """R12/R13: release-check → chat → F/G usage growth; D/E event outbox drained."""
     base = f"http://127.0.0.1:{fg_port}"
@@ -95,9 +102,7 @@ def _probe_integrated_so1002_usage(fg_port: int, de_port: int) -> None:
         raise RuntimeError(f"usage not recorded after service chain before={before} after={after}")
 
     de_health = httpx.get(f"http://127.0.0.1:{de_port}/healthz", timeout=10).json()
-    pending = de_health.get("outbox_pending", -1)
-    if pending != 0:
-        raise RuntimeError(f"D/E fg_event_outbox still pending: {de_health}")
+    _assert_outbox_drained(de_health)
 
 
 def main() -> int:
@@ -239,7 +244,7 @@ def main() -> int:
         if run_chain:
             print("Running integrated SO1002 usage/outbox chain …")
             _probe_integrated_so1002_usage(fg_port, de_port)
-            print("Integrated chain OK — usage recorded; D/E outbox_pending=0")
+            print("Integrated chain OK — usage recorded; D/E outbox_total=0 (pending=0, exhausted=0)")
 
         print(f"Smoke OK — F/G and fg_api are up (downstream={downstream}); unsigned probes denied.")
         if not run_chain:

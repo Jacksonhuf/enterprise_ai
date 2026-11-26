@@ -913,3 +913,24 @@ pending警告，不反向否定已经完成的业务结果；调用方继续写�
 这不保证真实磁盘故障下完成缓存也可写入：若其自身落盘失败，既有UNCERTAIN保护
 仍生效。也不改变严格EventReceipt、8次上限/退避、首次入队事务缝隙、单D/E目录和
 生产MySQL/多实例验收边界。只抑制成功入队后的已知投递/确认错误，不吞任意编程错误。
+
+
+## 2026-11-26：D/E outbox健康快照与耗尽状态
+
+GET /healthz增加以下只读汇总，原outbox_pending语义保留；业务事件/回执Schema不变。
+
+| 字段 | 语义 |
+|---|---|
+| outbox_total | 文件内所有记录数，包含耗尽记录 |
+| outbox_pending | 未达到8次上限的记录数，包含退避等待 |
+| outbox_retry_ready | pending中next_at不晚于本次采样时间的记录数 |
+| outbox_retry_waiting | pending中next_at晚于本次采样时间的记录数 |
+| outbox_exhausted | 已达8次或以上的留存记录数 |
+| outbox_delivery_status | EXHAUSTED优先，其次PENDING；无记录才CLEAR |
+
+计数来自同一锁内快照；total=pending+exhausted，pending=retry_ready+retry_waiting。
+ready仅代表到期，可能已有flusher正在发送；并非记录认领/远端消费状态。进程存活的
+status=UP与投递健康独立，不能用UP或pending=0代替CLEAR。
+队列读取/解析失败返回503 {"status":"DEGRADED","outbox_delivery_status":"UNAVAILABLE"}，
+不提供伪造零计数；不包含事件、凭据、文件路径或原始异常详情。快照不改队列也不触发
+重试。联调脚本要求CLEAR且全部五个计数明确为整数零，旧缺字段快照不能通过。

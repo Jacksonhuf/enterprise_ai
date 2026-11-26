@@ -155,8 +155,23 @@ def _enqueue_outbox_batch(headers: dict[str, str], batch: list[tuple[str, dict[s
 
 
 def outbox_pending_count() -> int:
+    return outbox_delivery_snapshot()["outbox_pending"]
+
+
+def outbox_delivery_snapshot() -> dict[str, Any]:
+    """Aggregate only; never expose event payloads or saved authentication headers."""
     with _store_lock:
-        return sum(row.get("attempts", 0) < MAX_OUTBOX_ATTEMPTS for row in _load_outbox())
+        rows = _load_outbox()
+        now = time.time()
+        exhausted = sum(row.get("attempts", 0) >= MAX_OUTBOX_ATTEMPTS for row in rows)
+        ready = sum(row.get("attempts", 0) < MAX_OUTBOX_ATTEMPTS and row.get("next_at", 0) <= now for row in rows)
+        pending = len(rows) - exhausted
+        return {
+            "outbox_total": len(rows), "outbox_pending": pending,
+            "outbox_retry_ready": ready, "outbox_retry_waiting": pending - ready,
+            "outbox_exhausted": exhausted,
+            "outbox_delivery_status": "EXHAUSTED" if exhausted else "PENDING" if pending else "CLEAR",
+        }
 
 
 def flush_event_outbox(headers: dict[str, str] | None = None) -> int:
