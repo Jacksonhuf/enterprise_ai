@@ -23,6 +23,8 @@ func (s *Server) outboxDeliverer(ctx context.Context) app.OutboxDeliverFunc {
 		if strings.TrimSpace(token) == "" {
 			return false, fmt.Errorf("service authentication unavailable")
 		}
+		requestCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
 		path := entry.TargetPath
 		if path == "" {
 			path = "/internal/v1/audit-events"
@@ -32,7 +34,7 @@ func (s *Server) outboxDeliverer(ctx context.Context) app.OutboxDeliverFunc {
 		if err != nil {
 			return false, err
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+path, bytes.NewReader(raw))
+		req, err := http.NewRequestWithContext(requestCtx, http.MethodPost, strings.TrimRight(base, "/")+path, bytes.NewReader(raw))
 		if err != nil {
 			return false, err
 		}

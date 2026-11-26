@@ -212,3 +212,18 @@ Disabling browser demo identity does not disable authenticated service ingress o
 receipts. Keep service credentials configured for workers and callbacks. Health/ready retain
 their existing scope and do not assert that production identity is connected.
 See [test report](test-report-r09-demo-identity-opt-in-20261126.md).
+
+
+## G peer HTTP request deadlines (2026-11-27)
+
+Each mirror delivery and peer-receipt probe now has a ten-second child context. Earlier
+caller deadlines and cancellation still take priority. The child context is released on
+return; the caller context is not canceled. This protects the normal default HTTP client
+path, whose overall Timeout is otherwise unset. Existing reconcile-wide deadlines remain.
+
+Standard net/http transport and response-body reads follow the request context. An
+incomplete or timed-out receipt is not delivery success; the peer may already have accepted
+the event, so retries must retain the original identity and receiver deduplication. This
+does not bound the whole flush/backlog or forcibly stop a custom Transport that ignores
+context. It is not a production latency/capacity SLO acceptance. See
+[test record](test-plan-r13-r20-r21-peer-http-deadline-20261126.md).
