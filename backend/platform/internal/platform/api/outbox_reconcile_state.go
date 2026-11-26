@@ -55,31 +55,49 @@ func (rs *reconcileState) get() OutboxReconcileSnapshot {
 	return rs.last
 }
 
+type outboxReconcileRow struct {
+	OutboxID   string `json:"outbox_id"`
+	RefEventID string `json:"ref_event_id"`
+	Status     string `json:"status"`
+	Peer       string `json:"peer_receipt"`
+}
+
 func (s *Server) buildOutboxReconcileReport(ctx context.Context, peer, tenantID string) OutboxReconcileSnapshot {
+	snap, _ := s.sampleOutboxReconcile(ctx, peer, tenantID)
+	return snap
+}
+
+// One local snapshot and one observation per eligible row feed both projections.
+// Peer observations are sequential, not an atomic snapshot across remote systems.
+func (s *Server) sampleOutboxReconcile(ctx context.Context, peer, tenantID string) (OutboxReconcileSnapshot, []outboxReconcileRow) {
 	st := s.Store.ReadOperational()
 	snap := OutboxReconcileSnapshot{
 		PeerBaseURL: peer, TenantID: tenantID, SampledAt: app.Now(), At: time.Now(),
 	}
+	var rows []outboxReconcileRow
 	for _, item := range st.Outbox {
 		if item.TenantID != tenantID || item.Kind != "audit.mirror" {
 			continue
 		}
-		if item.Status != "DELIVERED" || item.RefEventID == "" {
-			continue
+		row := outboxReconcileRow{item.ID, item.RefEventID, item.Status, "SKIPPED"}
+		if item.Status == "DELIVERED" && item.RefEventID != "" {
+			snap.Checked++
+			ok, err := s.probePeerReceipt(ctx, peer, item.RefEventID)
+			switch {
+			case err != nil:
+				snap.Unreachable++
+				row.Peer = "UNREACHABLE"
+			case ok:
+				snap.Matched++
+				row.Peer = "PRESENT"
+			default:
+				snap.Missing++
+				row.Peer = "MISSING"
+			}
 		}
-		snap.Checked++
-		ok, err := s.probePeerReceipt(ctx, peer, item.RefEventID)
-		if err != nil {
-			snap.Unreachable++
-			continue
-		}
-		if ok {
-			snap.Matched++
-		} else {
-			snap.Missing++
-		}
+		rows = append(rows, row)
 	}
-	return snap
+	return snap, rows
 }
 
 func (s *Server) maybeReconcileAfterFlush(ctx context.Context, tenantID string) {
