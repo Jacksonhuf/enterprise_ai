@@ -63,7 +63,9 @@ func TestOutboxPeerRequestsAlwaysHaveDeadlineAndPreserveEarlierParent(t *testing
 				parentDeadline, _ := ctx.Deadline()
 				old := http.DefaultClient
 				t.Cleanup(func() { http.DefaultClient = old })
+				var requestContext context.Context
 				http.DefaultClient = &http.Client{Transport: outboxDeadlineRoundTripper(func(r *http.Request) (*http.Response, error) {
+					requestContext = r.Context()
 					deadline, ok := r.Context().Deadline()
 					if !ok {
 						t.Error("outbox peer request has no deadline")
@@ -85,6 +87,9 @@ func TestOutboxPeerRequestsAlwaysHaveDeadlineAndPreserveEarlierParent(t *testing
 				}
 				if ctx.Err() != nil {
 					t.Fatal("per-call cleanup canceled the caller context")
+				}
+				if requestContext == nil || requestContext.Err() != context.Canceled {
+					t.Fatal("per-call context was not released after the receipt")
 				}
 			})
 		}
