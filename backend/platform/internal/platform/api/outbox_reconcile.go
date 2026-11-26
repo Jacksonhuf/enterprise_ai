@@ -80,8 +80,10 @@ func (s *Server) probePeerReceipt(ctx context.Context, base, eventID string) (bo
 	if strings.TrimSpace(s.ServiceToken) == "" {
 		return false, fmt.Errorf("service authentication unavailable")
 	}
+	requestCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	url := strings.TrimRight(base, "/") + "/internal/v1/delivery-receipts/" + eventID
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, url, nil)
 	if err != nil {
 		return false, err
 	}
