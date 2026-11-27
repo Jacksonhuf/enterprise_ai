@@ -266,3 +266,35 @@ def test_asset_impact_excludes_retired_versions_with_release_records(plane):
     assert e.impact(asset) == {
         "asset_id": asset, "affected": [], "count": 0, "risk": "LOW",
     }
+
+
+
+@pytest.mark.parametrize("channel", [None, "INTERNAL_APPLICATION"])
+def test_native_e_http_rejects_retired_service_version(plane, monkeypatch, channel):
+    from app import d, e
+    from app.api import app as native_app
+
+    version = "98.0.0"
+    definition = {**e.detail(SERVICE, VERSION), "version": version}
+    store.save_service(definition, "2026-11-23T00:00:00Z")
+    e.publish(SERVICE, version, "INTERNAL_APPLICATION")
+    e.retire(SERVICE, version, force=True)
+    assert store.released_on(SERVICE, version, "INTERNAL_APPLICATION")
+
+    def unexpected_dispatch(*args, **kwargs):
+        pytest.fail("E dispatched a D task for a retired service version")
+
+    monkeypatch.setattr(d, "handle", unexpected_dispatch)
+    request = {"input": {"order_id": "SO1003"}}
+    if channel is not None:
+        request["channel"] = channel
+    client = TestClient(native_app)
+    try:
+        response = client.post(f"/e/v1/services/{SERVICE}/versions/{version}/invoke", json=request)
+    finally:
+        client.close()
+    assert response.status_code == 422, response.text
+    error = response.json()["detail"]["error"]
+    assert error["code"] == "CAPABILITY_UNAVAILABLE"
+    assert error["retryable"] is False
+    assert e.detail(SERVICE, version)["version"] == version

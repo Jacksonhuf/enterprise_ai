@@ -159,7 +159,13 @@ def _with_defaults(defn: dict[str, Any], input_data: dict[str, Any]) -> dict[str
 def invoke(service_id: str, version: str, input_data: dict[str, Any],
            channel: str | None = None, principal: dict[str, Any] | None = None,
            correlation: dict[str, Any] | None = None) -> dict[str, Any]:
-    defn = detail(service_id, version)
+    service = store.get_service_record(service_id, version)
+    if not service or not service[0]:
+        raise DeError("CAPABILITY_UNAVAILABLE", f"服务不存在：{service_id}", stage="E1")
+    defn, status = service
+    if status == "RETIRED":
+        raise DeError("CAPABILITY_UNAVAILABLE",
+                      f"服务版本已退役：{service_id}@{version}", stage="E3")
     input_data = _with_defaults(defn, input_data)
     if channel and not store.released_on(service_id, version, channel):
         raise DeError("CAPABILITY_UNAVAILABLE",
