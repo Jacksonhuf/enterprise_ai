@@ -27,7 +27,7 @@ func seedReconcileSnapshotRows(t *testing.T, f *fixture, rows ...app.OutboxEntry
 
 func TestReconcileSummaryAndItemsShareOnePeerObservation(t *testing.T) {
 	for _, tc := range []struct {
-		name, peer string
+		name, peer                    string
 		matched, missing, unreachable float64
 	}{
 		{"present-then-missing", "PRESENT", 1, 0, 0},
@@ -138,13 +138,13 @@ func TestReconcileConcurrentArrivalWaitsForNextLocalSnapshot(t *testing.T) {
 	f.server.PeerDeliveryURL = peer.URL
 	type outcome struct {
 		body []byte
-		err error
+		err  error
 	}
 	done := make(chan outcome, 1)
 	req, _ := http.NewRequest("POST", f.host.URL+"/api/v1/cognitive/governance/outbox/reconcile", strings.NewReader("{}"))
 	req.Header.Set("Authorization", "Bearer demo-admin")
 	go func() {
-		response, err := (&http.Client{Timeout: 5*time.Second}).Do(req)
+		response, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
 		if err != nil {
 			done <- outcome{err: err}
 			return
@@ -158,7 +158,7 @@ func TestReconcileConcurrentArrivalWaitsForNextLocalSnapshot(t *testing.T) {
 	}()
 	select {
 	case <-entered:
-	case <-time.After(2*time.Second):
+	case <-time.After(2 * time.Second):
 		t.Fatal("first probe did not start")
 	}
 	if err := f.store.UpdateOperational(func(st *app.State) error {
@@ -175,7 +175,7 @@ func TestReconcileConcurrentArrivalWaitsForNextLocalSnapshot(t *testing.T) {
 			t.Fatal(result.err)
 		}
 		first = decode(t, result.body)
-	case <-time.After(5*time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("reconcile did not finish")
 	}
 	if first["checked"] != float64(1) || first["matched"] != float64(1) || len(first["items"].([]any)) != 1 || calls.Load() != 1 {

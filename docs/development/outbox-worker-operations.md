@@ -257,3 +257,16 @@ and occurrence time. Manual ACKNOWLEDGED state is preserved; tenant boundaries r
 With COGNARA_OUTBOX_RECONCILE_FAIL_READY enabled, invalid/missing receipts keep the
 existing readiness state DEGRADED until valid receipts recover. No events are replayed by
 reconciliation. See [test report](test-report-r13-r21-peer-reconcile-20261127.md).
+
+
+## Reconcile summary and items share observations (2026-11-27)
+
+Public reconciliation now reads one local Outbox snapshot and probes each eligible row
+once, deriving summary, alert and item status from the same result. Arrivals during a probe
+wait for the next request. Pending/missing-reference rows remain SKIPPED; other tenants
+and kinds are excluded. Response fields and background summary entry point are unchanged.
+
+This avoids contradictory summary/items and duplicate foreground probes. It does not
+provide an atomic snapshot across remote systems, cross-request cursor stability or a
+production latency/capacity SLO. See
+[test record](test-plan-r13-r21-reconcile-snapshot-20261127.md).
