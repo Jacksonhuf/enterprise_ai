@@ -48,8 +48,8 @@ func TestOutboxWorkerUpdatesReconcileSnapshot(t *testing.T) {
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	f.server.StartOutboxWorker(ctx, 30*time.Millisecond)
+	workerDone := f.server.StartOutboxWorker(ctx, 30*time.Millisecond)
+	defer func() { cancel(); <-workerDone }()
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		out := decode(t, f.request("demo-admin", "GET", "/api/v1/cognitive/governance/outbox", nil, 200))

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -49,7 +50,7 @@ func TestDevHostRejectsImplicitDemoBeforeCreatingStore(t *testing.T) {
 	}
 }
 
-func TestDevHostExplicitDemoEnablesBrowserIdentity(t *testing.T) {
+func TestDevHostExplicitDemoEnablesBrowserIdentityAndGracefulShutdown(t *testing.T) {
 	a, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -68,9 +69,12 @@ func TestDevHostExplicitDemoEnablesBrowserIdentity(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	waited := false
 	t.Cleanup(func() {
-		cmd.Process.Kill()
-		cmd.Wait()
+		if !waited {
+			cmd.Process.Kill()
+			cmd.Wait()
+		}
 		if t.Failed() {
 			t.Log(logs.String())
 		}
@@ -85,6 +89,14 @@ func TestDevHostExplicitDemoEnablesBrowserIdentity(t *testing.T) {
 			resp.Body.Close()
 			if resp.StatusCode != 200 {
 				t.Fatalf("explicit --demo failed: status=%d", resp.StatusCode)
+			}
+			if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+				t.Fatal(err)
+			}
+			err := cmd.Wait()
+			waited = true
+			if err != nil {
+				t.Fatalf("graceful shutdown failed: %v", err)
 			}
 			return
 		}

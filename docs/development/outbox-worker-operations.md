@@ -287,3 +287,30 @@ probe deadline retains existing failure semantics. The persistence deadline depe
 storage/lock/filesystem support; it does not force-stop fsync or guarantee confirmation
 after process exit/store closure. No shutdown join, business replay or reset endpoint is added.
 See [test report](test-report-r13-r21-outbox-cancel-progress-20261127.md).
+
+
+## G worker shutdown ownership (2026-11-27)
+
+Keep the completion channel returned by StartOutboxWorker. On graceful shutdown,
+stop/cancel the worker, stop HTTP admission, wait for the worker channel to close,
+then close its Store. cognara-dev implements this ordering for SIGINT/SIGTERM;
+its deferred worker join runs before the previously registered Store.Close defer.
+Existing test hosts now join workers before releasing their stores/peers as well.
+
+The channel closes after the current tick exits, including its acknowledgement
+persistence attempt, tick status update and automatic reconcile call. It closes
+immediately for disabled, missing-PlatformURL or pre-canceled invocations. It is
+per invocation, not a shared global scheduler or a delivery-success signal.
+Cancellation is still recorded as a tick error even when partial progress commits.
+
+This drains the in-flight tick, not all pending rows. Unattempted events retain their
+original IDs/state for later retry. HTTP shutdown's existing five-second context
+and acknowledgement persistence's five-second context do not impose a hard process
+exit bound: a storage/transport implementation may fail to honor cancellation.
+Wait for actual completion before closing the Store; do not release storage merely
+because a shutdown timer expired. SIGKILL, startup log.Fatal, active HTTP handlers
+past their own timeout and formal production host integration are outside this
+worker-only guarantee. Production grace/SLO and MySQL multi-instance tests remain open.
+
+Evidence: test-report-r13-r21-worker-drain-20261127.md (JSON/SQLite, actual G HTTP
+receiver, owned dev-host SIGTERM). No production MySQL acceptance is claimed.

@@ -610,3 +610,18 @@ fsync或进程退出必成功承诺。
 自动观测取消保留旧状态。修改前四组合均失败，修复后专项通过。实际门禁见
 test-report-r13-r21-outbox-cancel-progress-20261127.md。R13/R21仍部分交付，
 真实MySQL/多实例、首次入队事务缝隙及生产SLO/UAT待，20个一级任务未关闭。
+
+
+## 2026-11-27 增量：R13/R21 后台投递退出等待
+
+续接PR217/main@0e4efb361d9ee6439c9a1710c2c54ce72df2d954。StartOutboxWorker
+返回每次调用的完成通道；取消后等待当前tick（含已尝试结果提交和自动观察边界）
+退出，再释放Store。禁用/无PlatformURL/预取消返回已关闭通道。cognara-dev在
+SIGINT/SIGTERM后先取消worker、关闭HTTP接入，返回时由defer等待worker，再关闭
+Store。既有测试宿主也采用取消后等待的清理顺序，避免存储与后台线程竞态。
+
+新增3项worker专项（含JSON/SQLite实际G接收与重开验证），扩展自有开发进程
+SIGTERM正常退出回归。此为本地worker生命周期切片，不排空全部PENDING，不保证
+SIGKILL或存储永久阻塞下限时退出；正式宿主仍须接入相同等待契约。测试证据见
+[test-report-r13-r21-worker-drain-20261127.md](test-report-r13-r21-worker-drain-20261127.md)。
+R13/R21仍部分交付；20个一级任务未关闭，生产MySQL/多实例/SLO/UAT继续待验收。

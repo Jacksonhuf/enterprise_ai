@@ -72,9 +72,9 @@ func TestMySQLDualHostOutboxWorkerLeaseSoak(t *testing.T) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	hostA.StartOutboxWorker(ctx, 25*time.Millisecond)
-	hostB.StartOutboxWorker(ctx, 25*time.Millisecond)
+	doneA := hostA.StartOutboxWorker(ctx, 25*time.Millisecond)
+	doneB := hostB.StartOutboxWorker(ctx, 25*time.Millisecond)
+	defer func() { cancel(); <-doneA; <-doneB }()
 
 	deadline := time.Now().Add(6 * time.Second)
 	var delivered, skippedA, skippedB float64
