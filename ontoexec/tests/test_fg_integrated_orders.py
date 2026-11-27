@@ -211,3 +211,26 @@ def test_service_runtime_binds_running_and_completed_cancel(plane, monkeypatch):
         assert sum(url.endswith("usage-events") for url, _ in plane[1]) == before
     finally:
         plane[2].clear()
+
+
+@pytest.mark.parametrize("channel", [None, "INTERNAL_APPLICATION"])
+def test_direct_e_rejects_retired_service_with_release_record(plane, monkeypatch, channel):
+    from app import d, e
+    from app.errors import DeError
+
+    version = "98.0.0"
+    definition = {**e.detail(SERVICE, VERSION), "version": version}
+    store.save_service(definition, "2026-11-23T00:00:00Z")
+    e.publish(SERVICE, version, "INTERNAL_APPLICATION")
+    e.retire(SERVICE, version, force=True)
+    assert store.released_on(SERVICE, version, "INTERNAL_APPLICATION")
+    assert e.detail(SERVICE, version)["version"] == version
+
+    def unexpected_dispatch(*args, **kwargs):
+        pytest.fail("E dispatched a D task for a retired service version")
+
+    monkeypatch.setattr(d, "handle", unexpected_dispatch)
+    with pytest.raises(DeError) as raised:
+        e.invoke(SERVICE, version, {"order_id": "SO1003"}, channel=channel)
+    assert raised.value.code == "CAPABILITY_UNAVAILABLE"
+    assert e.detail(SERVICE, VERSION)["version"] == VERSION
