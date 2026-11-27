@@ -183,8 +183,12 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request, p map[string]any
 		writeDiscoveryPage(w, rows, req.Limit, req.Cursor)
 		return
 	}
+	query := strings.ToLower(strings.TrimSpace(req.Query))
 	for _, a := range assetItems {
-		if req.Query != "" && !strings.Contains(a["name"].(string), req.Query) {
+		if query != "" &&
+			!strings.Contains(strings.ToLower(a["asset_id"].(string)), query) &&
+			!strings.Contains(strings.ToLower(a["name"].(string)), query) &&
+			!strings.Contains(strings.ToLower(a["summary"].(string)), query) {
 			continue
 		}
 		if len(req.Types) > 0 {
