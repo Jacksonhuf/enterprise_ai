@@ -802,13 +802,29 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	cursor, _ := body["cursor"].(string)
 	query, _ := body["query"].(string)
 	domain, _ := body["domain_ref"].(string)
-	if s.catalogMode() == "abc" && s.abcBaseURL() != "" {
-		items, next, err := (&abc.Client{BaseURL: s.abcBaseURL()}).Discover(r.Context(), query, domain, cursor, limit)
+	const a4CursorPrefix, deCursorPrefix = "a4:", "de:"
+	a4Cursor, fromA4 := strings.CutPrefix(cursor, a4CursorPrefix)
+	deCursor, fromDE := strings.CutPrefix(cursor, deCursorPrefix)
+	if (fromA4 && a4Cursor == "") || (fromDE && deCursor == "") {
+		return fail(400, "INVALID_REQUEST", "分页游标无效")
+	}
+	abcMode := s.catalogMode() == "abc"
+	if !fromDE && abcMode && s.abcBaseURL() != "" {
+		items, next, err := (&abc.Client{BaseURL: s.abcBaseURL()}).Discover(r.Context(), query, domain, a4Cursor, limit)
 		if err == nil {
 			items = filterAssetTypes(items, body["asset_types"])
+			if next != "" {
+				next = a4CursorPrefix + next
+			}
 			Write(w, map[string]any{"items": items, "next_cursor": nullableCursor(next), "catalog_source": "ABC_A4"})
 			return nil
 		}
+	}
+	if fromA4 {
+		return fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录暂不可用，请重试加载")
+	}
+	if fromDE {
+		body["cursor"] = deCursor
 	}
 	p.Purpose = "application_configuration"
 	b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/discover", body, "")
@@ -818,6 +834,9 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	payload, err := mergeCatalogSource(b, s.deCatalogSource())
 	if err != nil {
 		return err
+	}
+	if next, ok := payload["next_cursor"].(string); ok && next != "" && (abcMode || fromDE) {
+		payload["next_cursor"] = deCursorPrefix + next
 	}
 	Write(w, payload)
 	return nil

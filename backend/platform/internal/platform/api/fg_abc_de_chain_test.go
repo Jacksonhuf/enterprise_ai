@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Tencent/WeKnora/internal/platform/governance"
@@ -99,4 +100,55 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 		t.Fatalf("%s\n%s", err, out)
 	}
 	t.Log(string(out))
+}
+
+
+func TestFGABCAssetPagesStayWithTheirCatalog(t *testing.T) {
+	f := setupDE(t)
+	var offline atomic.Bool
+	var requests atomic.Int32
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if offline.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		page := map[string]any{"items": []any{}, "next_after": nil}
+		switch r.URL.Query().Get("after") {
+		case "":
+			page["next_after"] = "asset-1"
+		case "asset-1":
+		default:
+			t.Errorf("unexpected A4 cursor: %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(page)
+	}))
+	defer a4.Close()
+	f.server.CatalogMode = "abc"
+	f.server.ABCBaseURL = a4.URL
+	const discover = "/api/v1/cognitive/selectors/assets?limit=1"
+	first := decode(t, f.request("demo-engineer", "GET", discover, nil, 200))
+	if first["next_cursor"] != "a4:asset-1" || first["catalog_source"] != "ABC_A4" {
+		t.Fatal(first)
+	}
+	second := decode(t, f.request("demo-engineer", "GET", discover+"&cursor=a4:asset-1", nil, 200))
+	if second["next_cursor"] != nil || second["catalog_source"] != "ABC_A4" {
+		t.Fatal(second)
+	}
+
+	offline.Store(true)
+	f.request("demo-engineer", "GET", discover+"&cursor=a4:asset-1", nil, 503)
+	fallback := decode(t, f.request("demo-engineer", "GET", discover, nil, 200))
+	if fallback["next_cursor"] != "de:1" || fallback["catalog_source"] == "ABC_A4" {
+		t.Fatal(fallback)
+	}
+	offline.Store(false)
+	before := requests.Load()
+	last := decode(t, f.request("demo-engineer", "GET", discover+"&cursor=de:1", nil, 200))
+	if last["next_cursor"] != nil || last["catalog_source"] != fallback["catalog_source"] ||
+		len(last["items"].([]any)) != 1 || requests.Load() != before {
+		t.Fatal(last)
+	}
 }
