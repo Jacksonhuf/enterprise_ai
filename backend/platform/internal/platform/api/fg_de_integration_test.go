@@ -330,16 +330,48 @@ func TestFGDECognitiveUnreachableBlocksReleaseAndChat(t *testing.T) {
 }
 
 func TestFGDECognitiveClientTimeout(t *testing.T) {
-	f := setupDE(t)
-	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(3 * time.Second)
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer slow.Close()
-	f.client.BaseURL = slow.URL
-	f.client.HTTP = &http.Client{Timeout: 400 * time.Millisecond}
-	id := f.session()
-	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 503)
+	for _, name := range []string{"before_headers", "partial_body"} {
+		t.Run(name, func(t *testing.T) {
+			f := setupDE(t)
+			stalled := make(chan struct{}, 1)
+			release := make(chan struct{})
+			slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if name == "partial_body" {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusOK)
+					if _, err := io.WriteString(w, `{"status":"SUCCESS","result":`); err != nil {
+						return
+					}
+					if err := http.NewResponseController(w).Flush(); err != nil {
+						return
+					}
+				}
+				select {
+				case stalled <- struct{}{}:
+				default:
+				}
+				select {
+				case <-r.Context().Done():
+				case <-release:
+				}
+			}))
+			defer slow.Close()
+			defer close(release)
+
+			f.client.BaseURL = slow.URL
+			f.client.HTTP = &http.Client{Timeout: time.Second}
+			id := f.session()
+			f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 503)
+			select {
+			case <-stalled:
+			default:
+				t.Fatal("D/E handler did not enter the intended stall before the timeout")
+			}
+			if messages := f.store.Read().Sessions[id].Messages; len(messages) != 0 {
+				t.Fatalf("timeout must not commit chat messages: got %d", len(messages))
+			}
+		})
+	}
 }
 
 func TestFGDEUnknownOrderRejectedByService(t *testing.T) {
