@@ -270,3 +270,20 @@ This avoids contradictory summary/items and duplicate foreground probes. It does
 provide an atomic snapshot across remote systems, cross-request cursor stability or a
 production latency/capacity SLO. See
 [test record](test-plan-r13-r21-reconcile-snapshot-20261127.md).
+
+
+## Cancellation preserves known delivery progress (2026-11-27)
+
+G HTTP flush stops starting new attempts after caller cancellation. Known outcomes are
+merged using a separate five-second persistence context; unattempted/orphan rows and
+concurrent arrivals are preserved. Successful durable confirmations may be nonzero even
+when the call returns cancellation. Commit errors return zero confirmations and an error.
+For worker observations, last_tick_error=true does not imply no progress: inspect
+last_tick_delivered and pending rows together. Retry with original IDs and receiver deduplication.
+
+Automatic post-flush reconciliation skips an already-canceled parent and does not publish
+a snapshot/alter exceptions if its parent is canceled during sampling. Its own ten-second
+probe deadline retains existing failure semantics. The persistence deadline depends on
+storage/lock/filesystem support; it does not force-stop fsync or guarantee confirmation
+after process exit/store closure. No shutdown join, business replay or reset endpoint is added.
+See [test report](test-report-r13-r21-outbox-cancel-progress-20261127.md).

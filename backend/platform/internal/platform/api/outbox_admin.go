@@ -46,6 +46,9 @@ func (s *Server) planOutboxFlush(st app.State, now time.Time) []outboxFlushJob {
 }
 
 func (s *Server) runOutboxFlush(ctx context.Context) (delivered int, err error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	now := time.Now()
 	deliver := s.outboxDeliverer(ctx)
 	if deliver == nil {
@@ -53,13 +56,19 @@ func (s *Server) runOutboxFlush(ctx context.Context) (delivered int, err error) 
 			delivered = app.FlushOutboxEntries(st, now, nil)
 			return nil
 		})
-		return delivered, e
+		if e != nil {
+			return 0, e
+		}
+		return delivered, nil
 	}
 	st := s.Store.ReadOperational()
 	jobs := s.planOutboxFlush(st, now)
 	outcomes := map[string]bool{}
 	errors := map[string]error{}
 	for _, job := range jobs {
+		if ctx.Err() != nil {
+			break
+		}
 		if deliver == nil {
 			outcomes[job.outboxID] = true
 			continue
@@ -68,8 +77,15 @@ func (s *Server) runOutboxFlush(ctx context.Context) (delivered int, err error) 
 		outcomes[job.outboxID] = ok && derr == nil
 		errors[job.outboxID] = derr
 	}
+	if ctx.Err() != nil && len(outcomes) == 0 {
+		return 0, ctx.Err()
+	}
 	nowStamp := now.UTC().Format(time.RFC3339Nano)
-	e := s.Store.UpdateOperationalContext(ctx, func(st *app.State) error {
+	// Persist known network outcomes even if the
+	// request/worker was canceled, without extending network dispatch lifetime.
+	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	e := s.Store.UpdateOperationalContext(commitCtx, func(st *app.State) error {
 		for i := range st.Outbox {
 			e := &st.Outbox[i]
 			if e.Status != "PENDING" {
@@ -90,6 +106,9 @@ func (s *Server) runOutboxFlush(ctx context.Context) (delivered int, err error) 
 				}
 				continue
 			}
+			if ctx.Err() != nil {
+				continue // Do not advance unattempted/orphan rows after interruption.
+			}
 			// not ready in plan (missing audit): apply same backoff as FlushOutboxEntries
 			if e.Kind == "audit.mirror" {
 				found := false
@@ -108,7 +127,10 @@ func (s *Server) runOutboxFlush(ctx context.Context) (delivered int, err error) 
 		}
 		return nil
 	})
-	return delivered, e
+	if e != nil {
+		return 0, e
+	}
+	return delivered, ctx.Err()
 }
 
 func (s *Server) flushOutbox(w http.ResponseWriter, r *http.Request) error {
