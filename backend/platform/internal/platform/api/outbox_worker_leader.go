@@ -49,18 +49,23 @@ func (s *Server) runOutboxFlushAsLeader(ctx context.Context) (delivered int, ski
 		return 0, true, reason, nil
 	}
 	if outboxWorkerMysqlLeaseEnabled() && s.Store.Dialect() == "mysql" {
-		ran, runErr := s.Store.RunWithOutboxWorkerLease(ctx, func() error {
-			var flushErr error
-			delivered, flushErr = s.runOutboxFlush(ctx)
-			err = flushErr
-			return flushErr
-		})
-		if !ran {
-			s.noteOutboxWorkerSkip("mysql_lease_busy")
-			return 0, true, "mysql_lease_busy", nil
-		}
-		return delivered, false, "", runErr
+		return s.runOutboxFlushUnderLease(ctx, s.Store.RunWithOutboxWorkerLease)
 	}
 	delivered, err = s.runOutboxFlush(ctx)
+	return delivered, false, "", err
+}
+
+func (s *Server) runOutboxFlushUnderLease(ctx context.Context, lease func(context.Context, func() error) (bool, error)) (delivered int, skipped bool, skipReason string, err error) {
+	ran, err := lease(ctx, func() error {
+		var flushErr error
+		delivered, flushErr = s.runOutboxFlush(ctx)
+		return flushErr
+	})
+	if !ran && err == nil {
+		s.noteOutboxWorkerSkip("mysql_lease_busy")
+		return 0, true, "mysql_lease_busy", nil
+	}
+	// Connection/acquisition faults are tick errors, not ordinary contention.
+	// If cleanup failed after a successful flush, retain its committed count.
 	return delivered, false, "", err
 }

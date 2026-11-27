@@ -314,3 +314,28 @@ worker-only guarantee. Production grace/SLO and MySQL multi-instance tests remai
 
 Evidence: test-report-r13-r21-worker-drain-20261127.md (JSON/SQLite, actual G HTTP
 receiver, owned dev-host SIGTERM). No production MySQL acceptance is claimed.
+
+
+## MySQL session-lock cleanup and fault classification (2026-11-27)
+
+The optional G worker lease still uses GET_LOCK with the existing lock name and a
+zero acquisition wait. Only a confirmed result of 0 means ordinary contention
+(mysql_lease_busy). Connection/query failures, NULL and unexpected acquisition
+results are errors, not healthy skips; uncertain acquisition sessions are discarded.
+
+After acquiring the lock, cleanup queries RELEASE_LOCK on the same sql.Conn using
+an independent five-second context retaining context values. Cancellation or panic
+in the tick cannot reuse its canceled context for cleanup. Only a confirmed result
+of 1 permits pooling the session. On release errors/NULL/other values, database/sql
+is instructed with driver.ErrBadConn to discard the physical connection. Cleanup
+errors join the callback error; an already committed delivered count is retained.
+This does not roll back a successful flush or rerun business execution.
+
+Monitor last_tick_error separately from skipped_ticks/last_skip_reason. Acquisition
+faults now reach the tick error path; old busy skips may remain historical counters.
+The five seconds depend on driver cancellation support, not a hard shutdown SLO.
+The existing worker completion wait includes this cleanup before Store.Close.
+No new tables, lock namespace, lease expiry, fencing or multi-instance guarantee is
+introduced. SQL-driver fixtures exercise pooling/discard behavior; real MySQL
+cancellation, cross-instance contention and production shutdown still need dedicated
+integration acceptance. Evidence: test-report-r20-r21-mysql-lease-cleanup-20261127.md.

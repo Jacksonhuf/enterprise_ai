@@ -1095,3 +1095,17 @@ worker状态记录及自动对账调用退出之后才发出完成信号。旧�
 无公开HTTP、事件回执、服务认证、租户/授权或跨模块写入权威变更。完成信号
 不是投递成功回执，不清空所有PENDING、不保证下游消费或限时排空；硬退出及
 底层永久阻塞不在保证范围。开发宿主已接入，正式宿主接入/生产SLO仍待验收。
+
+
+## 2026-11-27：G后台MySQL租约结果与清理
+
+内部RunWithOutboxWorkerLease沿用(ran, error)返回：GET_LOCK=0时ran=false且
+error=nil表示明确占用；连接/查询错误或NULL/非法结果返回错误且不执行flush。
+已获得锁后沿原连接，用保留context值但脱离父取消的5秒context查询释放结果。
+仅RELEASE_LOCK=1视为清理确认；其余结果丢弃可能持锁的物理连接，并将清理
+错误与callback错误合并。callback panic保留原传播，defer仍释放/丢弃连接。
+
+worker只把明确占用记mysql_lease_busy；数据库故障记tick错误。若flush已提交
+但释放失败，保留已提交delivered计数并返回错误，不伪报投递回滚。清理context
+期限不是进程硬退出期限；不改变ServiceAuth、事件ID/回执、公开HTTP及跨模块
+写入权威。SQL驱动夹具不构成真实MySQL或双实例验收。
