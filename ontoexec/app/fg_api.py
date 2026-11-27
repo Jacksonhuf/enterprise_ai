@@ -201,6 +201,9 @@ def health():
 @app.post("/internal/v1/assets/discover")
 def assets_discover(request: Request, body: dict = Body(default={})):
     auth = FGAuthorization(request)
+    # The built-in validation catalog contains only supply-chain assets.
+    if body.get("domain_ref") not in (None, "", "supply"):
+        return paginate([], body)
     query = (body.get("query") or "").strip()
     types = set(body.get("asset_types") or [])
     rows = []
