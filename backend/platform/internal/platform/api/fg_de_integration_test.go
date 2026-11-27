@@ -331,15 +331,41 @@ func TestFGDECognitiveUnreachableBlocksReleaseAndChat(t *testing.T) {
 
 func TestFGDECognitiveClientTimeout(t *testing.T) {
 	f := setupDE(t)
+	partialResponse := make(chan struct{}, 1)
+	release := make(chan struct{})
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(3 * time.Second)
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
+		if _, err := io.WriteString(w, `{"status":"SUCCESS","result":`); err != nil {
+			return
+		}
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			return
+		}
+		select {
+		case partialResponse <- struct{}{}:
+		default:
+		}
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
 	}))
 	defer slow.Close()
+	defer close(release)
+
 	f.client.BaseURL = slow.URL
-	f.client.HTTP = &http.Client{Timeout: 400 * time.Millisecond}
+	f.client.HTTP = &http.Client{Timeout: time.Second}
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 503)
+	select {
+	case <-partialResponse:
+	default:
+		t.Fatal("D/E did not send a partial success response before the timeout")
+	}
+	if messages := f.store.Read().Sessions[id].Messages; len(messages) != 0 {
+		t.Fatalf("timeout must not commit chat messages: got %d", len(messages))
+	}
 }
 
 func TestFGDEUnknownOrderRejectedByService(t *testing.T) {
