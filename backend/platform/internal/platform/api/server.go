@@ -62,8 +62,11 @@ func Principal(r *http.Request) governance.Principal {
 type Handler func(http.ResponseWriter, *http.Request) error
 type Server struct {
 	// AllowDemoIdentities must only be enabled by explicit development hosts or fixtures.
-	// The zero value rejects browser credentials until a real identity adapter is integrated.
+	// The zero value rejects browser credentials without a host identity resolver.
 	AllowDemoIdentities bool
+	// ResolveBrowserIdentity is provided by the host and verifies the current user and tenant membership.
+	// If configured, it is authoritative even when it rejects a request.
+	ResolveBrowserIdentity func(*http.Request) (governance.Principal, error)
 	Models              *agentruntime.Registry
 	Store               *app.Store
 	Client              *cognitive.Client
@@ -95,16 +98,35 @@ func (s *Server) event(p governance.Principal, action, resource, outcome, execut
 		return nil
 	})
 }
+func (s *Server) browserPrincipal(r *http.Request) (governance.Principal, error) {
+	if s.ResolveBrowserIdentity != nil {
+		p, err := s.ResolveBrowserIdentity(r)
+		if err != nil || strings.TrimSpace(p.UserID) == "" || strings.TrimSpace(p.TenantID) == "" ||
+			(p.Role != "user" && p.Role != "engineer" && p.Role != "admin") {
+			return governance.Principal{}, fail(401, "AUTHENTICATION_REQUIRED", "请先登录")
+		}
+		return governance.Principal{
+			UserID: p.UserID, TenantID: p.TenantID, Name: p.Name, Role: p.Role,
+			Scope: p.Scope, Audience: "cognitive-business",
+		}, nil
+	}
+
+	values := r.Header.Values("Authorization")
+	if !s.AllowDemoIdentities || len(values) != 1 || !strings.HasPrefix(values[0], "Bearer ") {
+		return governance.Principal{}, fail(401, "AUTHENTICATION_REQUIRED", "请先登录")
+	}
+	p, err := governance.DemoIdentity(strings.TrimPrefix(values[0], "Bearer "))
+	if err != nil {
+		return governance.Principal{}, fail(401, "AUTHENTICATION_REQUIRED", "请先选择验证账户登录")
+	}
+	return p, nil
+}
+
 func (s *Server) authenticated(h Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		values := r.Header.Values("Authorization")
-		if !s.AllowDemoIdentities || len(values) != 1 || !strings.HasPrefix(values[0], "Bearer ") {
-			ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "请先登录"))
-			return
-		}
-		p, err := governance.DemoIdentity(strings.TrimPrefix(values[0], "Bearer "))
+		p, err := s.browserPrincipal(r)
 		if err != nil {
-			ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "请先选择验证账户登录"))
+			ErrorResponse(w, err)
 			return
 		}
 		if err = s.Store.Check(); err != nil {
@@ -118,6 +140,7 @@ func (s *Server) authenticated(h Handler) http.HandlerFunc {
 		}
 	}
 }
+
 func (s *Server) requireBuild(p governance.Principal) error {
 	if !p.CanBuild() {
 		return fail(403, "AUTHORIZATION_DENIED", "当前账户没有应用构建权限")
