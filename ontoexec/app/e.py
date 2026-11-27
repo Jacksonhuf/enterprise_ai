@@ -88,9 +88,11 @@ def graph(service_id: str, version: str) -> dict[str, Any]:
 
 
 def impact(asset_id: str) -> dict[str, Any]:
-    """影响分析：某个资产变更会影响哪些已发布服务。"""
+    """列出受资产变更影响的未退役版本，并按渠道发布情况评估风险。"""
     hits = []
     for s in store.list_services():
+        if s["status"] == "RETIRED":
+            continue
         defn = store.get_service(s["service_id"], s["version"]) or {}
         assets = (defn.get("dependencies") or {}).get("assets", [])
         if asset_id in assets:
