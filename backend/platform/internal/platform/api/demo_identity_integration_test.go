@@ -2,9 +2,12 @@ package api_test
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"testing"
+
+	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
 func TestExplicitDemoIdentityPreservesRoleAndTenantIsolation(t *testing.T) {
@@ -49,4 +52,36 @@ func TestDisabledDemoBrowserIdentityDoesNotDisableServiceIngress(t *testing.T) {
 	if len(f.store.Read().Usage) != 1 {
 		t.Fatal("service event missing")
 	}
+}
+
+func TestHostBrowserIdentityControlsFGAccess(t *testing.T) {
+	f := setup(t)
+	f.server.AllowDemoIdentities = false
+	f.server.ResolveBrowserIdentity = func(r *http.Request) (governance.Principal, error) {
+		switch r.Header.Get("Authorization") {
+		case "Bearer host-engineer":
+			return governance.Principal{TenantID: "42", UserID: "host-user", Role: "engineer", Scope: "east"}, nil
+		case "Bearer host-outsider":
+			return governance.Principal{TenantID: "43", UserID: "host-user", Role: "user", Scope: "west"}, nil
+		case "Bearer incomplete":
+			return governance.Principal{UserID: "host-user", Role: "admin"}, nil
+		case "Bearer unmapped":
+			return governance.Principal{TenantID: "42", UserID: "host-user", Role: "owner"}, nil
+		default:
+			return governance.Principal{}, errors.New("invalid host credential")
+		}
+	}
+	const me = "/api/v1/cognitive/me"
+	p := decode(t, f.request("host-engineer", "GET", me, nil, 200))
+	if p["actor_user_id"] != "host-user" || p["tenant_id"] != "42" || p["role"] != "engineer" {
+		t.Fatal(p)
+	}
+	f.request("host-engineer", "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 200)
+	f.request("host-outsider", "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 403)
+	for _, credential := range []string{"incomplete", "unmapped", "demo-admin"} {
+		f.request(credential, "GET", me, nil, 401)
+	}
+
+	f.server.AllowDemoIdentities = true
+	f.request("demo-admin", "GET", me, nil, 401)
 }
