@@ -381,3 +381,38 @@ def test_fg_rejects_unavailable_version_without_dispatch(plane, monkeypatch, lif
     assert active.status_code == 200, active.text
     assert active.json()["status"] == "SUCCESS"
     assert active.json()["result"]["gap"] == 0
+
+
+@pytest.mark.parametrize("callback_path", ["identity/introspect", "authorization/check"])
+def test_callback_timeout_does_not_dispatch_or_claim_service_request(plane, monkeypatch, callback_path):
+    from app import d
+
+    _, calls, _ = plane
+    original_callback = httpx.post.side_effect
+    attempts = []
+
+    def timeout_callback(url, **kwargs):
+        if url.endswith(callback_path):
+            attempts.append(url)
+            raise httpx.ReadTimeout("fixture callback timed out")
+        return original_callback(url, **kwargs)
+
+    def unexpected_dispatch(*args, **kwargs):
+        pytest.fail("a request with a timed-out authorization callback dispatched a D task")
+
+    key = uuid.uuid4().hex
+    before = len(calls)
+    with monkeypatch.context() as guard, patch("app.fg_api.httpx.post", side_effect=timeout_callback):
+        guard.setattr(d, "handle", unexpected_dispatch)
+        response = invoke(plane, "SO1003", key)
+    assert len(attempts) == 1
+    assert response.status_code == 403, response.text
+    error = response.json()["error"]
+    assert error["code"] == "AUTHORIZATION_DENIED"
+    assert error["retryable"] is False
+    assert not any(url.endswith(("audit-events", "usage-events")) for url, _ in calls[before:])
+
+    recovered = invoke(plane, "SO1003", key)
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["status"] == "SUCCESS"
+    assert recovered.json()["result"]["gap"] == 0
