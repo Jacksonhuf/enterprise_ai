@@ -204,11 +204,11 @@ def assets_discover(request: Request, body: dict = Body(default={})):
     # The built-in validation catalog contains only supply-chain assets.
     if body.get("domain_ref") not in (None, "", "supply"):
         return paginate([], body)
-    query = (body.get("query") or "").strip()
+    query = (body.get("query") or "").strip().lower()
     types = set(body.get("asset_types") or [])
     rows = []
     for item in FG_ASSET_CATALOG:
-        if query and query not in item["name"] and query not in item.get("summary", ""):
+        if query and not any(query in item[field].lower() for field in ("asset_id", "name", "summary")):
             continue
         if types and item["asset_type"] not in types:
             continue

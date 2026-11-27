@@ -426,8 +426,8 @@ def test_asset_discovery_respects_domain_before_pagination(plane):
         "X-Invocation-Purpose": "application_configuration",
     }
 
-    def discover(domain, cursor=None):
-        body = {"domain_ref": domain, "limit": 1}
+    def discover(domain, cursor=None, query=""):
+        body = {"domain_ref": domain, "limit": 1, "query": query}
         if cursor is not None:
             body["cursor"] = cursor
         response = client.post("/internal/v1/assets/discover", json=body, headers=headers)
@@ -445,3 +445,9 @@ def test_asset_discovery_respects_domain_before_pagination(plane):
     second = discover("supply", first["next_cursor"])
     assert [row["asset_id"] for row in second["items"]] == ["chip-gap-metric"]
     assert second["next_cursor"] is None
+
+    by_id = discover("supply", query="  CHIP-GAP-METRIC  ")
+    assert by_id == discover("supply", query="不纳入替代料")
+    assert [row["asset_id"] for row in by_id["items"]] == ["chip-gap-metric"]
+    assert by_id["next_cursor"] is None
+    assert discover("unrelated", query="CHIP-GAP-METRIC") == {"items": [], "next_cursor": None}

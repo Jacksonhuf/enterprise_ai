@@ -29,6 +29,11 @@ func TestAssetSelectorPaginatesAuthorizedResults(t *testing.T) {
 	if len(filtered["items"].([]any)) != 1 || filtered["next_cursor"] != "1" {
 		t.Fatal("supply domain should preserve paging", filtered)
 	}
+	matched := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&domain_ref=supply&query=+CHIP-GAP-METRIC+", nil, 200))
+	items := matched["items"].([]any)
+	if len(items) != 1 || items[0].(map[string]any)["asset_id"] != "chip-gap-metric" || matched["next_cursor"] != nil {
+		t.Fatal("asset ID search should return the matching final page", matched)
+	}
 	unrelated := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&domain_ref=unrelated", nil, 200))
 	if len(unrelated["items"].([]any)) != 0 || unrelated["next_cursor"] != nil {
 		t.Fatal("unrelated domain should be empty", unrelated)
