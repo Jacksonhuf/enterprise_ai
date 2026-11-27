@@ -21,6 +21,11 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/a4/assets":
+			if got := r.URL.Query().Get("domain"); got != "supply" {
+				t.Errorf("A4 domain = %q, want supply", got)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"items": []map[string]any{{
 					"asset_id": "abc-live-metric", "kind": "B1_MODEL", "name": "ABC联调指标",
@@ -47,7 +52,7 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 	f.server.ABCBaseURL = a4.URL
 	f.server.CatalogSource = "ABC_A4"
 
-	discover := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 200))
+	discover := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5&domain_ref=supply", nil, 200))
 	if discover["catalog_source"] != "ABC_A4" {
 		t.Fatal(discover)
 	}

@@ -801,8 +801,9 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	}
 	cursor, _ := body["cursor"].(string)
 	query, _ := body["query"].(string)
+	domain, _ := body["domain_ref"].(string)
 	if s.catalogMode() == "abc" && s.abcBaseURL() != "" {
-		items, next, err := (&abc.Client{BaseURL: s.abcBaseURL()}).Discover(r.Context(), query, cursor, limit)
+		items, next, err := (&abc.Client{BaseURL: s.abcBaseURL()}).Discover(r.Context(), query, domain, cursor, limit)
 		if err == nil {
 			items = filterAssetTypes(items, body["asset_types"])
 			Write(w, map[string]any{"items": items, "next_cursor": nullableCursor(next), "catalog_source": "ABC_A4"})
