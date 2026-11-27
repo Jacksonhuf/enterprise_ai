@@ -19,7 +19,7 @@ if os.getenv("FG_INTEGRATED_ORDERS_TEST") != "1":
     pytest.skip("use check_fg_integrated_orders.py for isolated data", allow_module_level=True)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import store
+from app import scenario, store
 from app.fg_api import app
 
 SERVICE = "svc.scenario.rush-insert"
@@ -51,6 +51,10 @@ def plane():
     # Only callbacks are replaced; E, D, SQL reads, evidence and idempotency run normally.
     with patch("app.fg_api.httpx.post", side_effect=callback):
         with TestClient(app) as client:
+            assert scenario.use_upstream(), (
+                "integrated orders require the repository SQL fixture; "
+                f"selected data source: {scenario.source()}"
+            )
             store.save_release(SERVICE, VERSION, "INTERNAL_APPLICATION", {}, "2026-11-23T00:00:00Z")
             yield client, calls, denied
 
@@ -65,6 +69,21 @@ def invoke(plane, order, key=None, who="orders-user"):
                 "X-Delegation-Token": who,
                 "X-Invocation-Purpose": "application_turn",
                 "Idempotency-Key": key or uuid.uuid4().hex})
+
+
+def test_integrated_order_fixture_contains_distinct_sql_rows(plane):
+    from contextlib import closing
+
+    with closing(scenario.connect()) as db:
+        rows = db.execute(
+            "SELECT order_id, item_id, quantity FROM customer_orders "
+            "WHERE order_id IN (?, ?) ORDER BY order_id",
+            ("SO1002", "SO1003"),
+        ).fetchall()
+    assert [tuple(row) for row in rows] == [
+        ("SO1002", "FG_A100", 200),
+        ("SO1003", "FG_B200", 120),
+    ]
 
 
 def test_so1003_uses_its_own_inventory_and_date(plane):
