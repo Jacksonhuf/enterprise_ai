@@ -65,9 +65,9 @@ def invoke(plane, order, key=None, who="orders-user"):
     return invoke_service(plane, SERVICE, {"order_id": order}, key=key, who=who)
 
 
-def invoke_service(plane, service, arguments, *, key=None, who="orders-user"):
+def invoke_service(plane, service, arguments, *, key=None, who="orders-user", version=VERSION):
     return plane[0].post("/internal/v1/service-executions", json={
-        "service_ref": {"service_id": service, "version": VERSION},
+        "service_ref": {"service_id": service, "version": version},
         "channel": "INTERNAL_APPLICATION", "arguments": arguments,
         "correlation_context": {"turn_id": "orders-turn", "application_release_id": "orders-release",
                                 "assistant_message_id": "orders-message", "tool_call_id": "orders-call"},
@@ -346,3 +346,38 @@ def test_overtime_rate_distinguishes_unknown_zero_and_over_limit(plane):
                     "UPDATE work_centers SET overtime_cost_rate = ? WHERE wc_id = ?",
                     (row[0], work_center),
                 )
+
+
+
+@pytest.mark.parametrize("lifecycle", ["unknown", "registered", "retired"])
+def test_fg_rejects_unavailable_version_without_dispatch(plane, monkeypatch, lifecycle):
+    from app import d, e
+
+    version = {"unknown": "99.0.1", "registered": "99.0.2", "retired": "99.0.3"}[lifecycle]
+    if lifecycle != "unknown":
+        definition = {**e.detail(SERVICE, VERSION), "version": version}
+        store.save_service(definition, "2026-11-23T00:00:00Z")
+        if lifecycle == "retired":
+            e.publish(SERVICE, version, "INTERNAL_APPLICATION")
+            e.retire(SERVICE, version, force=True)
+            assert store.released_on(SERVICE, version, "INTERNAL_APPLICATION")
+
+    def unexpected_dispatch(*args, **kwargs):
+        pytest.fail(f"the {lifecycle} version dispatched a D task")
+
+    _, calls, _ = plane
+    before = len(calls)
+    with monkeypatch.context() as guard:
+        guard.setattr(d, "handle", unexpected_dispatch)
+        response = invoke_service(plane, SERVICE, {"order_id": "SO1003"}, version=version)
+    assert response.status_code == 503, response.text
+    body = response.json()
+    assert set(body) == {"error"}, body
+    assert body["error"]["code"] == "CAPABILITY_UNAVAILABLE"
+    assert body["error"]["retryable"] is False
+    assert not any(url.endswith(("audit-events", "usage-events")) for url, _ in calls[before:])
+
+    active = invoke(plane, "SO1003")
+    assert active.status_code == 200, active.text
+    assert active.json()["status"] == "SUCCESS"
+    assert active.json()["result"]["gap"] == 0
