@@ -24,7 +24,7 @@ func TestDiscoverMapsA4Items(t *testing.T) {
 				"name":     "供应链本体",
 				"status":   "EFFECTIVE",
 				"domains":  []string{"supply"},
-				"lifecycle_revision": 7,
+				"lifecycle_revision": int64(9007199254740993),
 			}},
 			"next_after": "supply-chain-model",
 		})
@@ -36,6 +36,10 @@ func TestDiscoverMapsA4Items(t *testing.T) {
 	}
 	if items[0]["asset_id"] != "supply-chain-model" || items[0]["data_source"] != "ABC_A4" {
 		t.Fatal(items[0])
+	}
+	if items[0]["effective_version"] != "r9007199254740993" ||
+		items[0]["lifecycle_revision"] != json.Number("9007199254740993") {
+		t.Fatalf("discovery must preserve the exact lifecycle revision: %v", items[0])
 	}
 }
 

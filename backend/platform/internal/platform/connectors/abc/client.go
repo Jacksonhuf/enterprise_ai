@@ -1,6 +1,7 @@
 package abc
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -80,8 +81,13 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 		Items     []map[string]any `json:"items"`
 		NextAfter string           `json:"next_after"`
 	}
-	if err := json.Unmarshal(body, &parsed); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(&parsed); err != nil {
 		return nil, "", err
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return nil, "", fmt.Errorf("ABC response must contain a single JSON value")
 	}
 	items := make([]map[string]any, 0, len(parsed.Items))
 	search := strings.ToLower(strings.TrimSpace(query))
