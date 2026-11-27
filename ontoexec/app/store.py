@@ -130,6 +130,13 @@ def list_services() -> list[dict[str, Any]]:
 
 
 def get_service(service_id: str, version: str | None = None) -> dict[str, Any] | None:
+    record = get_service_record(service_id, version)
+    return record[0] if record else None
+
+
+def get_service_record(
+    service_id: str, version: str | None = None,
+) -> tuple[dict[str, Any], str] | None:
     with connect() as c:
         if version:
             r = c.execute("SELECT * FROM de_service WHERE service_id=? AND version=?",
@@ -137,7 +144,7 @@ def get_service(service_id: str, version: str | None = None) -> dict[str, Any] |
         else:
             r = c.execute("SELECT * FROM de_service WHERE service_id=? ORDER BY version DESC LIMIT 1",
                           (service_id,)).fetchone()
-    return json.loads(r["definition"]) if r else None
+    return (json.loads(r["definition"]), r["status"]) if r else None
 
 
 def set_service_status(service_id: str, version: str, status: str) -> None:
