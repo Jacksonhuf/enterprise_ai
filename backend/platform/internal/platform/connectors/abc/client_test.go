@@ -88,3 +88,32 @@ func TestDiscoverSearchesAssetIDAndKeepsCursor(t *testing.T) {
 		})
 	}
 }
+
+
+func TestDiscoverRequiresA4CursorType(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		cursor  string
+		next    string
+		wantErr bool
+	}{
+		{name: "string", cursor: `"asset-2"`, next: "asset-2"},
+		{name: "terminal", cursor: "null"},
+		{name: "number", cursor: "42", wantErr: true},
+		{name: "object", cursor: `{"after":"asset-2"}`, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"items":      []any{},
+					"next_after": json.RawMessage(tc.cursor),
+				})
+			}))
+			defer srv.Close()
+			items, next, err := (&abc.Client{BaseURL: srv.URL}).Discover(context.Background(), "", "", "", 10)
+			if (err != nil) != tc.wantErr || len(items) != 0 || next != tc.next {
+				t.Fatalf("items=%v next=%q err=%v", items, next, err)
+			}
+		})
+	}
+}

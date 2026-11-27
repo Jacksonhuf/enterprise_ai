@@ -78,7 +78,7 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 	}
 	var parsed struct {
 		Items     []map[string]any `json:"items"`
-		NextAfter any              `json:"next_after"`
+		NextAfter string           `json:"next_after"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return nil, "", err
@@ -95,14 +95,7 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 		}
 		items = append(items, item)
 	}
-	next := ""
-	if parsed.NextAfter != nil {
-		next = fmt.Sprint(parsed.NextAfter)
-		if next == "<nil>" {
-			next = ""
-		}
-	}
-	return items, next, nil
+	return items, parsed.NextAfter, nil
 }
 
 // GetContext reads GET /api/a4/assets/{asset_id}/context for selector detail / release hints.
