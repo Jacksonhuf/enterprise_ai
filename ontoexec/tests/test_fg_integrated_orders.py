@@ -55,9 +55,9 @@ def plane():
             yield client, calls, denied
 
 
-def invoke(plane, order, key=None, who="orders-user"):
+def invoke(plane, order, key=None, who="orders-user", *, version=VERSION):
     return plane[0].post("/internal/v1/service-executions", json={
-        "service_ref": {"service_id": SERVICE, "version": VERSION},
+        "service_ref": {"service_id": SERVICE, "version": version},
         "channel": "INTERNAL_APPLICATION", "arguments": {"order_id": order},
         "correlation_context": {"turn_id": "orders-turn", "application_release_id": "orders-release",
                                 "assistant_message_id": "orders-message", "tool_call_id": "orders-call"},
@@ -95,6 +95,36 @@ def test_unknown_order_does_not_generate_success(plane):
     body = response.json()
     assert body["status"] == "EMPTY", body
     assert body["result"] is None
+
+
+
+@pytest.mark.parametrize("retired", [False, True], ids=["unknown-version", "retired-version"])
+def test_unavailable_service_version_does_not_dispatch(plane, monkeypatch, retired):
+    from app import d, e
+
+    version = "99.0.0" if retired else "99.0.1"
+    if retired:
+        definition = {**e.detail(SERVICE, VERSION), "version": version}
+        store.save_service(definition, "2026-11-23T00:00:00Z")
+        e.publish(SERVICE, version, "INTERNAL_APPLICATION")
+        e.retire(SERVICE, version, force=True)
+        assert store.released_on(SERVICE, version, "INTERNAL_APPLICATION")
+
+    def unexpected_dispatch(*args, **kwargs):
+        pytest.fail("an unavailable service version dispatched a D task")
+
+    monkeypatch.setattr(d, "handle", unexpected_dispatch)
+    _, calls, _ = plane
+    before = len(calls)
+    response = invoke(plane, "SO1003", version=version)
+    assert response.status_code == 503, response.text
+    body = response.json()
+    assert set(body) == {"error"}, body
+    assert body["error"]["code"] == "CAPABILITY_UNAVAILABLE"
+    assert body["error"]["retryable"] is False
+    assert not any(
+        url.endswith(("audit-events", "usage-events")) for url, _ in calls[before:]
+    )
 
 
 def test_same_key_different_order_conflicts(plane):
