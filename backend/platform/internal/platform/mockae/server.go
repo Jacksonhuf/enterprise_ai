@@ -178,6 +178,11 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request, p map[string]any
 		return
 	}
 	rows := []map[string]any{}
+	// The mock catalog mirrors the D/E validation catalog's supply domain.
+	if req.Domain != "" && req.Domain != "supply" {
+		writeDiscoveryPage(w, rows, req.Limit, req.Cursor)
+		return
+	}
 	for _, a := range assetItems {
 		if req.Query != "" && !strings.Contains(a["name"].(string), req.Query) {
 			continue

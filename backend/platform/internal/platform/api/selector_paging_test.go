@@ -25,6 +25,14 @@ func TestAssetSelectorPaginatesAuthorizedResults(t *testing.T) {
 	if a == b {
 		t.Fatal("duplicate page")
 	}
+	filtered := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&domain_ref=supply", nil, 200))
+	if len(filtered["items"].([]any)) != 1 || filtered["next_cursor"] != "1" {
+		t.Fatal("supply domain should preserve paging", filtered)
+	}
+	unrelated := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&domain_ref=unrelated", nil, 200))
+	if len(unrelated["items"].([]any)) != 0 || unrelated["next_cursor"] != nil {
+		t.Fatal("unrelated domain should be empty", unrelated)
+	}
 	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?cursor=bad", nil, 400)
 	f.request("demo-user", "GET", "/api/v1/cognitive/selectors/assets?limit=1", nil, 403)
 }
