@@ -26,7 +26,7 @@ func (c *Client) httpClient() *http.Client {
 }
 
 // Discover maps GET /api/a4/assets into F/G selector item rows.
-func (c *Client) Discover(ctx context.Context, query, after string, limit int) ([]map[string]any, string, error) {
+func (c *Client) Discover(ctx context.Context, query, domain, after string, limit int) ([]map[string]any, string, error) {
 	if strings.TrimSpace(c.BaseURL) == "" {
 		return nil, "", fmt.Errorf("ABC_BASE_URL unset")
 	}
@@ -39,6 +39,9 @@ func (c *Client) Discover(ctx context.Context, query, after string, limit int) (
 	q := url.Values{}
 	q.Set("view", "CONSUMER")
 	q.Set("limit", strconv.Itoa(limit))
+	if domain != "" {
+		q.Set("domain", domain)
+	}
 	if after != "" {
 		q.Set("after", after)
 	}

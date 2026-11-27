@@ -12,8 +12,10 @@ import (
 
 func TestDiscoverMapsA4Items(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/a4/assets" {
-			t.Fatal(r.URL.Path)
+		if r.URL.Path != "/api/a4/assets" || r.URL.Query().Get("domain") != "supply" {
+			t.Errorf("unexpected discovery request: %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"items": []map[string]any{{
@@ -28,7 +30,7 @@ func TestDiscoverMapsA4Items(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	items, next, err := (&abc.Client{BaseURL: srv.URL}).Discover(context.Background(), "", "", 10)
+	items, next, err := (&abc.Client{BaseURL: srv.URL}).Discover(context.Background(), "", "supply", "", 10)
 	if err != nil || len(items) != 1 || next != "supply-chain-model" {
 		t.Fatal(err, items, next)
 	}
