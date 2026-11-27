@@ -230,3 +230,39 @@ def test_service_runtime_binds_running_and_completed_cancel(plane, monkeypatch):
         assert sum(url.endswith("usage-events") for url, _ in plane[1]) == before
     finally:
         plane[2].clear()
+
+
+
+def test_asset_impact_excludes_retired_versions_with_release_records(plane):
+    from app import e
+
+    service = "svc.test.impact-lifecycle"
+    asset = "asset:test.impact-lifecycle"
+    published, retired = "1.0.0", "2.0.0"
+    channel = "INTERNAL_APPLICATION"
+    for version in (published, retired):
+        definition = {
+            **e.detail(SERVICE, VERSION),
+            "service_id": service,
+            "version": version,
+            "dependencies": {"assets": [asset]},
+        }
+        store.save_service(definition, "2026-11-23T00:00:00Z")
+        e.publish(service, version, channel)
+    e.retire(service, retired, force=True)
+    assert store.released_on(service, retired, channel)
+
+    assert e.impact(asset) == {
+        "asset_id": asset,
+        "affected": [{
+            "service_id": service, "version": published,
+            "status": "PUBLISHED", "channels": [channel],
+        }],
+        "count": 1,
+        "risk": "HIGH",
+    }
+
+    e.retire(service, published, force=True)
+    assert e.impact(asset) == {
+        "asset_id": asset, "affected": [], "count": 0, "risk": "LOW",
+    }
