@@ -38,34 +38,9 @@ func (s *Server) reconcileOutbox(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	snap := s.buildOutboxReconcileReport(ctx, peer, p.TenantID)
+	snap, rows := s.sampleOutboxReconcile(ctx, peer, p.TenantID)
 	s.reconcileState.set(snap)
 	s.syncReconcileException(p.TenantID, snap)
-	st := s.Store.ReadOperational()
-	type row struct {
-		OutboxID   string `json:"outbox_id"`
-		RefEventID string `json:"ref_event_id"`
-		Status     string `json:"status"`
-		Peer       string `json:"peer_receipt"`
-	}
-	var rows []row
-	for _, item := range st.Outbox {
-		if item.TenantID != p.TenantID || item.Kind != "audit.mirror" {
-			continue
-		}
-		peerStatus := "SKIPPED"
-		if item.Status == "DELIVERED" && item.RefEventID != "" {
-			ok, err := s.probePeerReceipt(ctx, peer, item.RefEventID)
-			if err != nil {
-				peerStatus = "UNREACHABLE"
-			} else if ok {
-				peerStatus = "PRESENT"
-			} else {
-				peerStatus = "MISSING"
-			}
-		}
-		rows = append(rows, row{item.ID, item.RefEventID, item.Status, peerStatus})
-	}
 	alert := snap.alert()
 	Write(w, map[string]any{
 		"peer_base_url": peer, "checked": snap.Checked, "matched": snap.Matched,
