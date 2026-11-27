@@ -23,6 +23,7 @@ from app import store
 from app.fg_api import app
 
 SERVICE = "svc.scenario.rush-insert"
+CAPACITY_SERVICE = "svc.scenario.capacity-bottleneck"
 VERSION = "1.0.0"
 
 
@@ -51,14 +52,19 @@ def plane():
     # Only callbacks are replaced; E, D, SQL reads, evidence and idempotency run normally.
     with patch("app.fg_api.httpx.post", side_effect=callback):
         with TestClient(app) as client:
-            store.save_release(SERVICE, VERSION, "INTERNAL_APPLICATION", {}, "2026-11-23T00:00:00Z")
+            for service in (SERVICE, CAPACITY_SERVICE):
+                store.save_release(service, VERSION, "INTERNAL_APPLICATION", {}, "2026-11-23T00:00:00Z")
             yield client, calls, denied
 
 
 def invoke(plane, order, key=None, who="orders-user"):
+    return invoke_service(plane, SERVICE, {"order_id": order}, key=key, who=who)
+
+
+def invoke_service(plane, service, arguments, *, key=None, who="orders-user"):
     return plane[0].post("/internal/v1/service-executions", json={
-        "service_ref": {"service_id": SERVICE, "version": VERSION},
-        "channel": "INTERNAL_APPLICATION", "arguments": {"order_id": order},
+        "service_ref": {"service_id": service, "version": VERSION},
+        "channel": "INTERNAL_APPLICATION", "arguments": arguments,
         "correlation_context": {"turn_id": "orders-turn", "application_release_id": "orders-release",
                                 "assistant_message_id": "orders-message", "tool_call_id": "orders-call"},
     }, headers={"Authorization": "Bearer integrated-orders-test-only",
@@ -211,3 +217,22 @@ def test_service_runtime_binds_running_and_completed_cancel(plane, monkeypatch):
         assert sum(url.endswith("usage-events") for url, _ in plane[1]) == before
     finally:
         plane[2].clear()
+
+
+def test_missing_overtime_rate_is_preserved_in_fg_result(plane):
+    # The checked-in SQL row for WC_SMT_01 has a NULL overtime_cost_rate.
+    response = invoke_service(
+        plane, CAPACITY_SERVICE,
+        {"work_center": "WC_SMT_01", "load_hours": 20, "overtime_hours": 2},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "SUCCESS", body
+    result = body["result"]
+    assert result["capacity"] == pytest.approx(14.4)
+    assert result["overloaded"] is True
+    assert result["overtime_cost"] is None
+    assert result["overtime_ok"] is None
+    assert "overtime_cost_rate" in result["overtime_missing"]
+    assert len(body["step_executions"]) == 4
+    assert body["evidence_refs"]
