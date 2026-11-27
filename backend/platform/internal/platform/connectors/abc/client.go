@@ -84,12 +84,14 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 		return nil, "", err
 	}
 	items := make([]map[string]any, 0, len(parsed.Items))
+	search := strings.ToLower(strings.TrimSpace(query))
 	for _, raw := range parsed.Items {
 		item := MapDiscoverItem(raw)
-		if query != "" && !strings.Contains(strings.ToLower(item["name"].(string)), strings.ToLower(query)) {
-			if s, ok := item["summary"].(string); !ok || !strings.Contains(strings.ToLower(s), strings.ToLower(query)) {
-				continue
-			}
+		if search != "" &&
+			!strings.Contains(strings.ToLower(item["asset_id"].(string)), search) &&
+			!strings.Contains(strings.ToLower(item["name"].(string)), search) &&
+			!strings.Contains(strings.ToLower(item["summary"].(string)), search) {
+			continue
 		}
 		items = append(items, item)
 	}
