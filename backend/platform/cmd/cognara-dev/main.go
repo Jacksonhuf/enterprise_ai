@@ -86,8 +86,13 @@ func main() {
 		CatalogSource:   api.ResolveCatalogSource(catalogMode, *cognitiveURL),
 	}
 	workerCtx, stopWorker := context.WithCancel(context.Background())
-	defer stopWorker()
-	server.StartOutboxWorker(workerCtx, api.ParseOutboxFlushInterval())
+	workerDone := server.StartOutboxWorker(workerCtx, api.ParseOutboxFlushInterval())
+	defer func() {
+		stopWorker()
+		// Registered after the Store.Close defer: drain before releasing storage.
+		// HTTP shutdown has its own timeout; worker completion is not a hard deadline.
+		<-workerDone
+	}()
 	servers := []*http.Server{{Addr: addr, Handler: server.Handler(), ReadHeaderTimeout: 5 * time.Second}}
 	if *cognitiveURL == "" {
 		servers = append(servers, &http.Server{Addr: mockAddr, Handler: mockae.New("http://"+addr, token).Handler(), ReadHeaderTimeout: 5 * time.Second})
@@ -103,6 +108,9 @@ func main() {
 		}
 		listeners = append(listeners, l)
 	}
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(ch)
 	for i, s := range servers {
 		go func(s *http.Server, l net.Listener) {
 			if e := s.Serve(l); e != nil && e != http.ErrServerClosed {
@@ -111,8 +119,6 @@ func main() {
 		}(s, listeners[i])
 	}
 	log.Printf("Cognara validation API http://%s (validation identities; model execution follows the application release)", addr)
-	ch := make(chan os.Signal, 1)
-	signal.Notify(ch, os.Interrupt, syscall.SIGTERM)
 	<-ch
 	stopWorker()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

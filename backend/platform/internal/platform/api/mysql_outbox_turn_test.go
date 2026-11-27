@@ -73,8 +73,8 @@ func TestMySQLTurnCoCommitOutboxWorkerE2E(t *testing.T) {
 	f.server.PeerDeliveryURL = peerHost.URL
 
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	f.server.StartOutboxWorker(ctx, 25*time.Millisecond)
+	workerDone := f.server.StartOutboxWorker(ctx, 25*time.Millisecond)
+	t.Cleanup(func() { cancel(); <-workerDone })
 
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
@@ -116,8 +116,8 @@ func TestMySQLTurnCoCommitOutboxWorkerReconcileE2E(t *testing.T) {
 	f.server.PeerDeliveryURL = peerHost.URL
 
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	f.server.StartOutboxWorker(ctx, 25*time.Millisecond)
+	workerDone := f.server.StartOutboxWorker(ctx, 25*time.Millisecond)
+	t.Cleanup(func() { cancel(); <-workerDone })
 
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)

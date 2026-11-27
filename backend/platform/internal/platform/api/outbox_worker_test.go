@@ -22,8 +22,8 @@ func TestOutboxWorkerFlushesPendingMirror(t *testing.T) {
 		t.Fatal("expected pending outbox before worker")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	f.server.StartOutboxWorker(ctx, 25*time.Millisecond)
+	workerDone := f.server.StartOutboxWorker(ctx, 25*time.Millisecond)
+	defer func() { cancel(); <-workerDone }()
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		done := true

@@ -22,15 +22,24 @@ func ParseOutboxFlushInterval() time.Duration {
 }
 
 // StartOutboxWorker periodically flushes pending outbox rows when PlatformURL is set.
-func (s *Server) StartOutboxWorker(ctx context.Context, interval time.Duration) {
+// Cancel ctx, then wait for the returned channel before closing the Store.
+// Completion includes the in-flight tick and acknowledgement persistence; disabled
+// or already-canceled workers return a closed channel.
+func (s *Server) StartOutboxWorker(ctx context.Context, interval time.Duration) <-chan struct{} {
+	done := make(chan struct{})
 	s.noteOutboxWorkerConfig(interval)
-	if interval <= 0 || strings.TrimSpace(s.PlatformURL) == "" {
-		return
+	if interval <= 0 || strings.TrimSpace(s.PlatformURL) == "" || ctx.Err() != nil {
+		close(done)
+		return done
 	}
 	go func() {
+		defer close(done)
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
+			if ctx.Err() != nil {
+				return
+			}
 			select {
 			case <-ctx.Done():
 				return
@@ -44,4 +53,5 @@ func (s *Server) StartOutboxWorker(ctx context.Context, interval time.Duration) 
 			}
 		}
 	}()
+	return done
 }
