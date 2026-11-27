@@ -52,7 +52,7 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 	f.server.ABCBaseURL = a4.URL
 	f.server.CatalogSource = "ABC_A4"
 
-	discover := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5&domain_ref=supply", nil, 200))
+	discover := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5&domain_ref=supply&query=abc-live-metric", nil, 200))
 	if discover["catalog_source"] != "ABC_A4" {
 		t.Fatal(discover)
 	}

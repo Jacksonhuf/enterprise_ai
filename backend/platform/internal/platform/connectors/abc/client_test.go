@@ -56,3 +56,35 @@ func TestGetContextMapsExecution(t *testing.T) {
 		t.Fatal(err, out)
 	}
 }
+
+func TestDiscoverSearchesAssetIDAndKeepsCursor(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("after"); got != "previous-page" {
+			t.Errorf("after = %q, want previous-page", got)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{{
+				"asset_id": "supply-chain-model", "name": "供应链本体",
+			}},
+			"next_after": "supply-chain-model",
+		})
+	}))
+	defer srv.Close()
+
+	client := &abc.Client{BaseURL: srv.URL}
+	for _, tc := range []struct {
+		query string
+		count int
+	}{
+		{"  SUPPLY-CHAIN-MODEL  ", 1},
+		{"供应链", 1},
+		{"missing", 0},
+	} {
+		t.Run(tc.query, func(t *testing.T) {
+			items, next, err := client.Discover(context.Background(), tc.query, "supply", "previous-page", 10)
+			if err != nil || len(items) != tc.count || next != "supply-chain-model" {
+				t.Fatalf("items=%v next=%q err=%v", items, next, err)
+			}
+		})
+	}
+}
