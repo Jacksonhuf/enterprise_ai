@@ -23,6 +23,7 @@ from app import scenario, store
 from app.fg_api import app
 
 SERVICE = "svc.scenario.rush-insert"
+CAPACITY_SERVICE = "svc.scenario.capacity-bottleneck"
 VERSION = "1.0.0"
 
 
@@ -55,14 +56,19 @@ def plane():
                 "integrated orders require the repository SQL fixture; "
                 f"selected data source: {scenario.source()}"
             )
-            store.save_release(SERVICE, VERSION, "INTERNAL_APPLICATION", {}, "2026-11-23T00:00:00Z")
+            for service in (SERVICE, CAPACITY_SERVICE):
+                store.save_release(service, VERSION, "INTERNAL_APPLICATION", {}, "2026-11-23T00:00:00Z")
             yield client, calls, denied
 
 
 def invoke(plane, order, key=None, who="orders-user"):
+    return invoke_service(plane, SERVICE, {"order_id": order}, key=key, who=who)
+
+
+def invoke_service(plane, service, arguments, *, key=None, who="orders-user"):
     return plane[0].post("/internal/v1/service-executions", json={
-        "service_ref": {"service_id": SERVICE, "version": VERSION},
-        "channel": "INTERNAL_APPLICATION", "arguments": {"order_id": order},
+        "service_ref": {"service_id": service, "version": VERSION},
+        "channel": "INTERNAL_APPLICATION", "arguments": arguments,
         "correlation_context": {"turn_id": "orders-turn", "application_release_id": "orders-release",
                                 "assistant_message_id": "orders-message", "tool_call_id": "orders-call"},
     }, headers={"Authorization": "Bearer integrated-orders-test-only",
@@ -298,3 +304,45 @@ def test_native_e_http_rejects_retired_service_version(plane, monkeypatch, chann
     assert error["code"] == "CAPABILITY_UNAVAILABLE"
     assert error["retryable"] is False
     assert e.detail(SERVICE, version)["version"] == version
+
+
+
+def test_overtime_rate_distinguishes_unknown_zero_and_over_limit(plane):
+    from contextlib import closing
+
+    work_center = "WC_SMT_01"
+    arguments = {"work_center": work_center, "load_hours": 20, "overtime_hours": 2}
+    with closing(scenario.connect()) as db:
+        row = db.execute(
+            "SELECT overtime_cost_rate FROM work_centers WHERE wc_id = ?", (work_center,),
+        ).fetchone()
+        assert row is not None and row[0] is None
+
+        try:
+            for rate, cost, allowed in ((None, None, None), (0, 0, True), (600, 1200, False)):
+                with db:
+                    db.execute(
+                        "UPDATE work_centers SET overtime_cost_rate = ? WHERE wc_id = ?",
+                        (rate, work_center),
+                    )
+                response = invoke_service(plane, CAPACITY_SERVICE, arguments)
+                assert response.status_code == 200, response.text
+                body = response.json()
+                assert body["status"] == "SUCCESS", body
+                result = body["result"]
+                assert result["capacity"] == pytest.approx(14.4)
+                assert result["overloaded"] is True
+                assert result["overtime_cost"] == cost
+                assert result["overtime_ok"] is allowed
+                if rate is None:
+                    assert "overtime_cost_rate" in result["overtime_missing"]
+                else:
+                    assert result["overtime_missing"] is None
+                assert len(body["step_executions"]) == 4
+                assert body["evidence_refs"]
+        finally:
+            with db:
+                db.execute(
+                    "UPDATE work_centers SET overtime_cost_rate = ? WHERE wc_id = ?",
+                    (row[0], work_center),
+                )
