@@ -101,13 +101,19 @@ func (s *Server) sampleOutboxReconcile(ctx context.Context, peer, tenantID strin
 }
 
 func (s *Server) maybeReconcileAfterFlush(ctx context.Context, tenantID string) {
+	if ctx.Err() != nil {
+		return
+	}
 	peer := s.peerDeliveryBase()
 	if peer == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	snap := s.buildOutboxReconcileReport(ctx, peer, tenantID)
+	snap := s.buildOutboxReconcileReport(probeCtx, peer, tenantID)
+	if ctx.Err() != nil {
+		return // An interrupted observer must not replace the last completed snapshot.
+	}
 	s.reconcileState.set(snap)
 	s.syncReconcileException(tenantID, snap)
 }
