@@ -1,0 +1,115 @@
+"""Persist B2 records through its own MySQL connection factory."""
+
+from contextlib import contextmanager, suppress
+
+from mysql.connector import Error, errorcode
+
+from .b2_model import B2Error, DEFINITIONS, Key, Snapshot, fingerprint
+
+
+_SELECT = """
+    SELECT v.kind, v.object_id, v.revision, v.digest, v.definition_json
+      FROM b2_object o JOIN b2_version v ON v.kind = o.kind AND v.object_id = o.object_id
+"""
+
+
+def _snapshot(row):
+    if row is None:
+        return None
+    try:
+        key = Key(kind=row["kind"], object_id=row["object_id"])
+        content = DEFINITIONS[key.kind].model_validate_json(row["definition_json"])
+        if fingerprint(content) != row["digest"]:
+            raise ValueError
+        return Snapshot(key, row["revision"], row["digest"], content)
+    except (ValueError, KeyError):
+        raise B2Error("STORAGE_ERROR") from None
+
+
+class MySQLRepository:
+    def __init__(self, connect):
+        self._connect = connect
+
+    @contextmanager
+    def transaction(self, *, readonly=False):
+        connection = cursor = None
+        committing = False
+        try:
+            connection = self._connect()
+            connection.start_transaction(isolation_level="READ COMMITTED", readonly=readonly)
+            cursor = connection.cursor(dictionary=True, buffered=True)
+            yield _Store(cursor)
+            committing = not readonly
+            connection.commit()
+            return
+        except BaseException as failure:
+            if connection is not None:
+                with suppress(Exception):
+                    connection.rollback()
+            if not isinstance(failure, Error):
+                raise
+            if committing:
+                code = "COMMIT_OUTCOME_UNKNOWN"
+            elif failure.errno in (errorcode.ER_DUP_ENTRY, errorcode.ER_LOCK_DEADLOCK, errorcode.ER_LOCK_WAIT_TIMEOUT):
+                code = "WRITE_CONFLICT"
+            else:
+                code = "STORAGE_ERROR"
+        finally:
+            if cursor is not None:
+                with suppress(Exception):
+                    cursor.close()
+            if connection is not None:
+                with suppress(Exception):
+                    connection.close()
+        raise B2Error(code) from None
+
+
+class _Store:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def lock_terms(self):
+        self._cursor.execute("SELECT guard_id FROM b2_term_guard WHERE guard_id = 1 FOR UPDATE")
+        if self._cursor.fetchone() is None:
+            raise B2Error("STORAGE_ERROR")
+
+    def get(self, key, revision=None, *, lock=False):
+        args = (key.kind, key.object_id)
+        if revision is None:
+            predicate = "v.revision = o.current_revision"
+        else:
+            predicate = "v.revision = %s"
+            args += (revision,)
+        self._cursor.execute(_SELECT + f" WHERE o.kind = %s AND o.object_id = %s AND {predicate}"
+                             + (" FOR UPDATE OF o" if lock else ""), args)
+        return _snapshot(self._cursor.fetchone())
+
+    def current(self, kind, domains, after):
+        statement = _SELECT + " WHERE v.revision = o.current_revision AND o.kind = %s"
+        args = (kind,)
+        if domains:
+            statement += " AND o.domain_key IN (" + ", ".join("%s" for _ in domains) + ")"
+            args += domains
+        if after is not None:
+            statement += " AND o.object_id > %s"
+            args += (after,)
+        self._cursor.execute(statement + " ORDER BY o.object_id", args)
+        return map(_snapshot, self._cursor.fetchall())
+
+    def append(self, snapshot):
+        key = snapshot.key.kind, snapshot.key.object_id
+        values = (snapshot.definition.domain, snapshot.revision, *key)
+        if snapshot.revision == 1:
+            self._cursor.execute(
+                "INSERT INTO b2_object (domain_key, current_revision, kind, object_id) VALUES (%s, %s, %s, %s)",
+                values,
+            )
+        else:
+            self._cursor.execute(
+                "UPDATE b2_object SET domain_key = %s, current_revision = %s WHERE kind = %s AND object_id = %s",
+                values,
+            )
+        self._cursor.execute(
+            "INSERT INTO b2_version (kind, object_id, revision, digest, definition_json) VALUES (%s, %s, %s, %s, %s)",
+            (*key, snapshot.revision, snapshot.digest, snapshot.definition.model_dump_json()),
+        )

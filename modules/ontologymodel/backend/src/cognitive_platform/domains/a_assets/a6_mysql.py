@@ -18,7 +18,7 @@ from .a6_model import AssetVersion, LifecycleEvent, LifecycleStatus, Professiona
 _SELECT = """
     SELECT asset_id, revision, asset_status, previous_status, activated_revision, professional_kind,
            professional_domain, professional_object, professional_version, version_digest, review_revision,
-           review_ref, actor, changed_at, reason, request_id FROM a6_asset_lifecycle_event WHERE asset_id = %s
+           review_ref, actor, changed_at, reason, request_id FROM a6_asset_lifecycle_event
 """
 
 
@@ -84,12 +84,22 @@ class _Store:
         self._cursor = cursor
 
     def latest(self, asset_id):
-        self._cursor.execute(_SELECT + " ORDER BY revision DESC LIMIT 1", (asset_id,))
+        self._cursor.execute(_SELECT + " WHERE asset_id = %s ORDER BY revision DESC LIMIT 1", (asset_id,))
         row = self._cursor.fetchone()
         return _event(row) if row is not None else None
 
+    def latest_many(self, asset_ids):
+        slots = ", ".join(["%s"] * len(asset_ids))
+        self._cursor.execute(
+            _SELECT + f" WHERE (asset_id, revision) IN (SELECT asset_id, MAX(revision) FROM a6_asset_lifecycle_event"
+            f" WHERE asset_id IN ({slots}) GROUP BY asset_id)",
+            asset_ids,
+        )
+        return {row["asset_id"]: _event(row) for row in self._cursor.fetchall()}
+
     def history(self, asset_id, after_revision, limit):
-        self._cursor.execute(_SELECT + " AND revision > %s ORDER BY revision LIMIT %s", (asset_id, after_revision, limit))
+        self._cursor.execute(_SELECT + " WHERE asset_id = %s AND revision > %s ORDER BY revision LIMIT %s",
+                             (asset_id, after_revision, limit))
         return tuple(map(_event, self._cursor.fetchall()))
 
     def append(self, event):

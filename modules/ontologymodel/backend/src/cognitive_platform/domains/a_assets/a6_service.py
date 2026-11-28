@@ -15,7 +15,7 @@ from uuid import uuid4
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 
-from .a123_model import Actor, Asset, AssetError, AssetKind, ProfessionalRef, text
+from .a123_model import Actor, Asset, AssetError, AssetKind, B3_TYPES, ProfessionalRef, text
 from .a6_model import (
     AssetVersion, CompatibilityProof, ConsumerDependency, LifecycleEvent, LifecycleStatus, ProfessionalVersion,
 )
@@ -175,21 +175,23 @@ class B1LifecycleAdapter:
 
 class LifecycleService:
     def __init__(self, repository, assets: AssetReader, professional: ProfessionalEvidenceReader, *,
-                 identity_provider=None, policy_provider=None, compatibility: CompatibilityChecker | None = None):
+                 identity_provider=None, policy_provider=None, compatibility: CompatibilityChecker | None = None,
+                 projection_changed=None):
         self._repository = repository
         self._assets = assets
         self._professional = professional
         self._identity = identity_provider
         self._policy = policy_provider
         self._compatibility = compatibility
+        self._projection_changed = projection_changed
 
-    def _authorize(self, evidence, action, asset_id, *professional_scopes):
+    def _authorize(self, evidence, action, asset_id, *professional_scopes, resource="a6.lifecycle"):
         if type(asset_id) is not str or re.fullmatch(r"[a-f0-9]{32}", asset_id) is None:
             raise AuthorizationDenied()
         scopes = frozenset((f"a1/asset/{asset_id}", *professional_scopes))
         identity = _AuthorizedIdentity(self._identity)
         AccessControl(identity, self._policy).authorize(
-            evidence, AccessRequest(action, "a6.lifecycle", scopes),
+            evidence, AccessRequest(action, resource, scopes),
         )
         return identity.context
 
@@ -226,6 +228,11 @@ class LifecycleService:
         if self._binding(evidence, asset_id) != key.ref:
             raise AuthorizationDenied()
         digest, review_revision, review_ref = self._professional.read_approval(evidence, key)
+        if key.ref.kind in B3_TYPES:
+            validate = getattr(self._professional, "validate_activation", None)
+            if validate is None:
+                raise AuthorizationDenied()
+            validate(evidence, key, digest)
         actor = _actor(context)
         with self._repository.transaction() as store:
             current = self._current(store, asset_id, expected_revision)
@@ -235,6 +242,8 @@ class LifecycleService:
             event = LifecycleEvent(revision, version, LifecycleStatus.EFFECTIVE, previous_status,
                                    actor, datetime.now(UTC), reason, request_id)
             store.append(event)
+        if self._projection_changed is not None:
+            self._projection_changed(asset_id)
         return event
 
     def deactivate(self, evidence, asset_id, *, expected_revision, reason, request_id=None):
@@ -254,12 +263,31 @@ class LifecycleService:
             event = LifecycleEvent(expected_revision + 1, current.version, LifecycleStatus.INACTIVE, current.status,
                                    actor, datetime.now(UTC), reason, request_id)
             store.append(event)
+        if self._projection_changed is not None:
+            self._projection_changed(asset_id)
         return event
 
     def get_lifecycle(self, evidence, asset_id):
         self._authorize(evidence, "a6.read", asset_id)
         self._binding(evidence, asset_id)
         return self._latest(asset_id)
+
+    def get_lifecycles(self, evidence, asset_ids):
+        """Read a bounded authorized set. The consumer validates event-to-asset bindings."""
+        if type(asset_ids) is not tuple or len(asset_ids) > 32:
+            raise AssetError("INVALID_INPUT")
+        selected = []
+        for asset_id in dict.fromkeys(asset_ids):
+            try:
+                self._authorize(evidence, "a6.read", asset_id)
+                self._authorize(evidence, "a123.read", asset_id, resource="a123.asset")
+            except AuthorizationDenied:
+                continue
+            selected.append(asset_id)
+        if not selected:
+            return {}
+        with self._repository.transaction(readonly=True) as store:
+            return store.latest_many(tuple(selected))
 
     def history(self, evidence, asset_id, *, after_revision=0, limit=50):
         self._authorize(evidence, "a6.history", asset_id)
