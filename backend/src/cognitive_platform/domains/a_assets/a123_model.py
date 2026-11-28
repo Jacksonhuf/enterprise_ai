@@ -26,8 +26,23 @@ class DuplicateBinding(AssetError):
 
 class AssetKind(Enum):
     B1_MODEL = ("B1", "MODEL")
+    B2_TERM = ("B2", "TERM")
+    B2_METRIC = ("B2", "METRIC")
+    B2_RULE = ("B2", "RULE")
+    B31_EXPERIENCE = ("B3", "EXPERIENCE")
+    B32_METHOD = ("B3", "ANALYSIS_METHOD")
+    B33_JUDGMENT = ("B3", "JUDGMENT")
+    B34_DECISION = ("B3", "DECISION_LOGIC")
+    B35_ACTION = ("B3", "ACTION_KNOWLEDGE")
     C1_RESOURCE = ("C1", "DATA_RESOURCE")
     A5_MAPPING = ("A5", "MAPPING")
+
+
+B2_TYPES = {kind: kind.name for kind in AssetKind if kind.value[0] == "B2"}
+B3_TYPES = {
+    AssetKind.B31_EXPERIENCE: "B3.1", AssetKind.B32_METHOD: "B3.2", AssetKind.B33_JUDGMENT: "B3.3",
+    AssetKind.B34_DECISION: "B3.4", AssetKind.B35_ACTION: "B3.5",
+}
 
 
 def token(value):
@@ -76,6 +91,8 @@ class ProfessionalRef:
 COGNITION_CATEGORIES = frozenset({"B1", "B2", "B3"})
 TECHNICAL_TYPES = frozenset({
     "SEMANTIC_MODEL", "RELATIONAL", "GRAPH", "DOCUMENT", "RELATIONAL_MAPPING", "PROPERTY_GRAPH_MAPPING",
+    *B2_TYPES.values(),
+    *(kind.name for kind in B3_TYPES),
 })
 
 

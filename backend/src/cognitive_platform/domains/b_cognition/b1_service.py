@@ -151,6 +151,16 @@ class B1Service:
         with self._repository.transaction() as store:
             return store.browse(self._id(store, key))
 
+    def read_search_index(self, evidence, key, digest, *, iri=None):
+        self._authorize(evidence, "read", "version", (key,))
+        if iri is not None:
+            iri = _iri(iri)
+        with self._repository.transaction() as store:
+            version = self._require(store.version(key))
+            if version["digest"] != digest:
+                raise AuthorizationDenied()
+            return store.search_index(version["id"], iri)
+
     def annotate(self, evidence, key, iri, name, aliases, description):
         self._authorize(evidence, "annotate", "version", (key,))
         iri = _iri(iri)

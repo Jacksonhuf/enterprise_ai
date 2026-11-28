@@ -145,6 +145,15 @@ class _Store:
                             WHERE e.version_id = %s ORDER BY e.iri""", (version_id,))
         return {**json.loads(row["graph_metadata"]), "entities": [self.entity(item) for item in rows]}
 
+    def search_index(self, version_id, iri):
+        query = "SELECT data FROM b1_entity WHERE version_id = %s"
+        args = (version_id,)
+        if iri is not None:
+            query += " AND iri = %s"
+            args += (_bytes(iri),)
+        rows = self.all(query + " ORDER BY iri", args)
+        return tuple(json.loads(row["data"]) for row in rows)
+
     @staticmethod
     def entity(row):
         entity = json.loads(row["data"])

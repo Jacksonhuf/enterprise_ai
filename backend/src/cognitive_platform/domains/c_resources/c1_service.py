@@ -130,6 +130,13 @@ class C1Service:
             evidence, (resource_id,), source_ids, related_ids, catalog=False,
         ))
 
+    def describe_resource(self, evidence, resource_id):
+        """Supply authorized resource metadata without physical locators or connection details."""
+        row = self.get_resource(evidence, resource_id)
+        if row["kind"] not in ("RELATIONAL", "GRAPH", "DOCUMENT"):
+            raise AuthorizationDenied()
+        return {key: row[key] for key in ("resource_id", "kind", "title", "supply_mode", "revision")}
+
     def _read_resources(self, evidence, resource_ids, source_ids, related_ids, *,
                         catalog, kind=None, mode=None, document_id=None, query=None):
         resource_ids = _selectors(resource_ids)

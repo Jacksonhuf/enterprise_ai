@@ -1,5 +1,9 @@
 # BE-09 A4 资产发现与授权上下文
 
+原路径兼容增强查询、带签名分页和精确专业引用。可选字段及装配要求见 [BE-12 契约](BE-12_a4_asset_discovery_contract.md)。
+
+BE-13 为该入口增加已发布 `B32_METHOD` 的专业摘要，并在同进程 Python 服务内新增组合正文读取。原路径、默认层次与响应边界见 [BE-13 契约](BE-13_b3_2_and_context_contract.md)。
+
 2026-11-23。依据 BE-09 V1.1、CAP-004、DEC-037、A-API-01—10、T-ARCH-07 以及 BE-02/06/07/08 公开契约。此契约对应当前后端。F、E 和外部 Agent 可持有 A1 的稳定 `asset_id`，并按权限即时取得 A4 视图。
 
 ## REST
