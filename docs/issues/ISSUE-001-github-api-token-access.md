@@ -109,3 +109,45 @@ curl -s -H "Authorization: Bearer $GH_TOKEN" \
 ---
 
 **联系人**：D/E（`ontoexec`）· 修复后请回复本 Issue 或直接告知，我们当天完成 Issue 创建与用例落库。
+
+## 7. 第二次验证（2026-11-28 22:10，Token 已更换后）
+
+《相关信息汇总.docx》已于 **22:06:48** 更新，里面的 Token 确实换了一张（尾号不同）。
+重新探测结果：
+
+| 检查 | 结果 | 含义 |
+|---|---|---|
+| `GET /user` | 200 · `Jacksonhuf` | 新 Token 有效 |
+| `GET /repos/Jacksonhuf/enterprise_ai` | **404** | 仍无本仓库权限 |
+| `GET /user/repos?visibility=private` | **0 个** | **看不见任何私有仓库** |
+| `GET /user/repos`（全部） | 23 个，全为 public | 与上一张 Token 表现一致 |
+
+**结论：新 Token 的 Repository access 仍然是「Public repositories」，没有切到「Only select repositories + enterprise_ai」。**
+
+`enterprise_ai` 是私有仓库，所以这张 Token 永远看不到它；GitHub 对它返回 404。
+
+### 请在 Token 页面上核对这四个字段
+
+| 字段 | 现在（推断） | 应该改成 |
+|---|---|---|
+| **Resource owner** | `Jacksonhuf` | `Jacksonhuf`（若显示的是某个组织，本仓库永远不会出现，需重建） |
+| **Repository access** | `Public repositories` | **`Only select repositories`** → 勾选 **`enterprise_ai`** |
+| **Permissions → Issues** | `No access` 或 `Read` | **`Read and write`** |
+| **Permissions → Metadata** | `Read-only`（自动） | 保持 `Read-only` |
+
+> 只改 Permissions 不够：**Repository access 不改，仓库根本不在 Token 的范围内**，权限给谁都一样。
+
+### 改完自检
+
+```bash
+export GH_TOKEN=<TOKEN>
+curl -s -H "Authorization: Bearer $GH_TOKEN" \
+  "https://api.github.com/user/repos?per_page=100&visibility=private" | grep -c full_name
+# 期望：≥ 1（能看到 enterprise_ai）
+```
+
+### 如果不想用 fine-grained
+
+给一张 **classic Token**，勾 `repo` 一个范围即可（覆盖私仓读写），这是最省事的路径。
+
+---
