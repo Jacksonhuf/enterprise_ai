@@ -15,7 +15,7 @@ from cognitive_platform.domains.g_governance.access_control import AccessControl
 from cognitive_platform.shared.errors import AuthorizationDenied
 
 from .a123_model import (
-    Actor, Asset, AssetError, AssetKind, COGNITION_CATEGORIES, DuplicateBinding, Metadata, ProfessionalRef,
+    Actor, Asset, AssetError, AssetKind, B2_TYPES, B3_TYPES, COGNITION_CATEGORIES, DuplicateBinding, Metadata, ProfessionalRef,
     ProfessionalSnapshot, RegistrationPreview, Responsibility, ResponsibilityChange, SubjectRef,
     TECHNICAL_TYPES, text, token,
 )
@@ -78,7 +78,8 @@ def _require(asset):
 
 class AssetService:
     def __init__(self, repository, sources: ProfessionalReader, *, identity_provider=None, policy_provider=None,
-                 directory: ResponsibilityDirectory | None = None, business_domains=(), tags=()):
+                 directory: ResponsibilityDirectory | None = None, business_domains=(), tags=(),
+                 projection_changed=None):
         self._repository = repository
         self._sources = sources
         self._identity = identity_provider
@@ -86,6 +87,7 @@ class AssetService:
         self._directory = directory
         self._domains = frozenset(business_domains)
         self._tags = frozenset(tags)
+        self._projection_changed = projection_changed
 
     def _call(self, evidence, resource):
         try:
@@ -114,9 +116,12 @@ class AssetService:
         if ref.kind is AssetKind.B1_MODEL:
             valid = snapshot.technical_type == "SEMANTIC_MODEL" and snapshot.source_revision is None
         else:
-            types = ("RELATIONAL", "GRAPH", "DOCUMENT") if ref.kind is AssetKind.C1_RESOURCE else (
-                "RELATIONAL_MAPPING", "PROPERTY_GRAPH_MAPPING",
-            )
+            types = {
+                AssetKind.C1_RESOURCE: ("RELATIONAL", "GRAPH", "DOCUMENT"),
+                AssetKind.A5_MAPPING: ("RELATIONAL_MAPPING", "PROPERTY_GRAPH_MAPPING"),
+                **{kind: (kind.name,) for kind in B3_TYPES},
+                **{kind: (name,) for kind, name in B2_TYPES.items()},
+            }.get(ref.kind, ())
             valid = (snapshot.technical_type in types and type(snapshot.source_revision) is int
                      and 0 < snapshot.source_revision < 2**64)
         if not valid:
@@ -126,7 +131,10 @@ class AssetService:
     @staticmethod
     def _defaults(snapshot):
         domain = (snapshot.ref.domain,) if snapshot.ref.kind is AssetKind.B1_MODEL else ()
-        return Metadata(snapshot.title, business_domains=domain, cognition_categories=("B1",) if domain else (),
+        category = (snapshot.ref.kind.value[0],) if (
+            domain or snapshot.ref.kind in B2_TYPES or snapshot.ref.kind in B3_TYPES
+        ) else ()
+        return Metadata(snapshot.title, business_domains=domain, cognition_categories=category,
                         technical_types=(snapshot.technical_type,))
 
     def _validate_metadata(self, metadata, ref):
@@ -242,6 +250,8 @@ class AssetService:
             value = self._validate_metadata(metadata, asset.snapshot.ref)
             if not store.update_metadata(asset_id, value, expected_revision):
                 raise AssetError("WRITE_CONFLICT")
+        if self._projection_changed is not None:
+            self._projection_changed(asset_id)
         return expected_revision + 1
 
     def update_responsibility(self, evidence, asset_id, responsibility, *, expected_revision, reason):
