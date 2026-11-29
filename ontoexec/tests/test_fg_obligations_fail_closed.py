@@ -97,6 +97,39 @@ class ObligationFailClosedTests(unittest.TestCase):
             "unsupported_filter_operator",
         )
 
+    def test_empty_scope_and_empty_intersection_deny(self):
+        with self.assertRaises(DeError) as empty_scope:
+            apply_obligations(
+                BODY,
+                [{"type": "ROW_FILTER", "scope": {"plantId": []}}],
+            )
+        self.assertEqual(empty_scope.exception.code, "AUTHORIZATION_DENIED")
+        self.assertEqual(
+            empty_scope.exception.detail["reason"],
+            "empty_scope_values",
+        )
+
+        payload = {
+            "query_ir": {
+                "entity_type": "Inventory",
+                "filters": [{
+                    "property": "plantId",
+                    "operator": "in",
+                    "value": ["PLANT2"],
+                }],
+            }
+        }
+        with self.assertRaises(DeError) as no_intersection:
+            apply_obligations(
+                payload,
+                [{"type": "ROW_FILTER", "scope": {"plantId": ["PLANT1"]}}],
+            )
+        self.assertEqual(no_intersection.exception.code, "AUTHORIZATION_DENIED")
+        self.assertEqual(
+            no_intersection.exception.detail["reason"],
+            "empty_filter_intersection",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
