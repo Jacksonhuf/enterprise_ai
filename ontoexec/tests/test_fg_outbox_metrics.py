@@ -32,15 +32,32 @@ def row(attempts=0, next_at=0):
             "attempts": attempts, "next_at": next_at}
 
 
+def audit_row(outcome, attempts=0, next_at=0, event_id=None):
+    return {
+        "kind": "audit-events",
+        "headers": {},
+        "event": {
+            "event_id": event_id or f"audit-{outcome}",
+            "event_type": "execution.completed",
+            "producer": "D",
+            "outcome": outcome,
+        },
+        "attempts": attempts,
+        "next_at": next_at,
+    }
+
+
 def ready_health(snapshot, async_status="DISABLED"):
     return {
         **snapshot,
         "status": "UP",
         "async_task_store_status": async_status,
         "completion_cache_status": "AVAILABLE",
+        "completion_event_recovery_pending": 0,
         "sync_journal_store_status": "AVAILABLE",
         "cancel_request_store_status": "AVAILABLE",
         "cancel_intent_store_status": "AVAILABLE",
+        "context_receipt_store_status": "AVAILABLE",
         "abort_signal_store_status": "AVAILABLE",
         "platform_database_status": "AVAILABLE",
         "fg_downstream": "rules-only",
@@ -51,7 +68,16 @@ def ready_health(snapshot, async_status="DISABLED"):
 def test_missing_queue_is_clear_without_creating_file(queue):
     snapshot = events.outbox_delivery_snapshot()
     assert snapshot == {"outbox_total": 0, "outbox_pending": 0, "outbox_retry_ready": 0,
-                        "outbox_retry_waiting": 0, "outbox_exhausted": 0, "outbox_delivery_status": "CLEAR"}
+                        "outbox_retry_waiting": 0, "outbox_exhausted": 0,
+                        "outbox_pending_audit_outcomes": {
+                            "success": 0, "accepted": 0, "denied": 0,
+                            "failed": 0, "partial": 0, "canceled": 0,
+                        },
+                        "outbox_exhausted_audit_outcomes": {
+                            "success": 0, "accepted": 0, "denied": 0,
+                            "failed": 0, "partial": 0, "canceled": 0,
+                        },
+                        "outbox_delivery_status": "CLEAR"}
     assert not queue.exists()
     smoke._assert_outbox_drained(ready_health(snapshot))
 
@@ -88,6 +114,38 @@ def test_retry_exhaustion_is_visible_and_does_not_trigger_extra_delivery(queue, 
     before = queue.read_bytes()
     assert events.flush_event_outbox() == 0 and post.call_count == 8
     assert queue.read_bytes() == before
+
+
+def test_health_partitions_audit_outcomes_without_counting_usage(queue):
+    events._save_outbox([
+        audit_row("partial", event_id="audit-partial-ready"),
+        audit_row("failed", attempts=8, event_id="audit-failed-exhausted"),
+        audit_row("success", next_at=101, event_id="audit-success-waiting"),
+        row(0, 100),
+    ])
+
+    health = TestClient(fg_api.app).get("/healthz").json()
+
+    assert health["outbox_pending_audit_outcomes"] == {
+        "success": 1,
+        "accepted": 0,
+        "denied": 0,
+        "failed": 0,
+        "partial": 1,
+        "canceled": 0,
+    }
+    assert health["outbox_exhausted_audit_outcomes"] == {
+        "success": 0,
+        "accepted": 0,
+        "denied": 0,
+        "failed": 1,
+        "partial": 0,
+        "canceled": 0,
+    }
+    assert health["outbox_pending"] == 3
+    assert health["outbox_exhausted"] == 1
+    assert health["outbox_total"] == 4
+    assert "private-" not in TestClient(fg_api.app).get("/healthz").text
 
 
 def test_health_reports_exhausted_counts_without_payload_or_callbacks(queue, monkeypatch):

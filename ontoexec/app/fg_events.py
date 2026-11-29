@@ -29,6 +29,7 @@ _COMPLETION_OUTCOMES = {
     "PARTIAL": "partial",
     "FAILED": "failed",
 }
+_AUDIT_OUTCOMES = ("success", "accepted", "denied", "failed", "partial", "canceled")
 
 
 def _now_iso() -> str:
@@ -341,10 +342,24 @@ def _delivery_snapshot(rows: list[dict[str, Any]], now: float) -> dict[str, Any]
     states = [_delivery_state(row, now) for row in rows]
     exhausted, ready = states.count("EXHAUSTED"), states.count("READY")
     pending = len(rows) - exhausted
+    pending_outcomes = {outcome: 0 for outcome in _AUDIT_OUTCOMES}
+    exhausted_outcomes = {outcome: 0 for outcome in _AUDIT_OUTCOMES}
+    for row, state in zip(rows, states):
+        if row["kind"] != "audit-events":
+            continue
+        outcome = row["event"].get("outcome")
+        if outcome not in _AUDIT_OUTCOMES:
+            continue
+        if state == "EXHAUSTED":
+            exhausted_outcomes[outcome] += 1
+        else:
+            pending_outcomes[outcome] += 1
     return {
         "outbox_total": len(rows), "outbox_pending": pending,
         "outbox_retry_ready": ready, "outbox_retry_waiting": pending - ready,
         "outbox_exhausted": exhausted,
+        "outbox_pending_audit_outcomes": pending_outcomes,
+        "outbox_exhausted_audit_outcomes": exhausted_outcomes,
         "outbox_delivery_status": "EXHAUSTED" if exhausted else "PENDING" if pending else "CLEAR",
     }
 
@@ -362,7 +377,7 @@ def _inspection_event_fields(
     if producer in ("A", "B", "C", "D", "E", "F", "G"):
         fields["producer"] = producer
     outcome = event.get("outcome")
-    if outcome in ("success", "accepted", "denied", "failed", "partial", "canceled"):
+    if outcome in _AUDIT_OUTCOMES:
         fields["outcome"] = outcome
     return fields
 
@@ -376,7 +391,7 @@ def inspect_event_outbox(
 ) -> dict[str, Any]:
     """Local operator diagnostics only; no event bodies, headers, I/O mutation or delivery."""
     if (state not in ("ALL", "READY", "WAITING", "EXHAUSTED")
-            or outcome not in ("", "success", "accepted", "denied", "failed", "partial", "canceled")
+            or outcome not in ("", *_AUDIT_OUTCOMES)
             or type(limit) is not int or not 1 <= limit <= 200
             or type(offset) is not int or offset < 0):
         raise ValueError("Invalid outbox inspection filters")
