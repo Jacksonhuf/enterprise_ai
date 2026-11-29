@@ -41,12 +41,6 @@ class HealthOutboxTests(unittest.TestCase):
             Path(self.temporary.name),
         )
         self.completion_data.start()
-        self.cancel_data = patch.object(
-            fg_cancel,
-            "DATA_DIR",
-            Path(self.temporary.name),
-        )
-        self.cancel_data.start()
         self.platform_db = Path(self.temporary.name) / "platform.db"
         self.store_data = patch.object(store, "PLATFORM_DB", self.platform_db)
         self.store_data.start()
@@ -66,7 +60,6 @@ class HealthOutboxTests(unittest.TestCase):
         self.client.close()
         self.env.stop()
         self.store_data.stop()
-        self.cancel_data.stop()
         self.completion_data.stop()
         self.data.stop()
         self.temporary.cleanup()

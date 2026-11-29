@@ -27,7 +27,6 @@ class AsyncAbortTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, \
                 patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
-                patch("app.fg_cancel.DATA_DIR", Path(tmp)), \
                 patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,
@@ -75,7 +74,6 @@ class AsyncAbortTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, \
                 patch("app.fg_idempotency.DATA_DIR", Path(tmp)), \
-                patch("app.fg_cancel.DATA_DIR", Path(tmp)), \
                 patch("app.config.DATA_DIR", Path(tmp)):
             with unittest.mock.patch.dict(
                 os.environ,

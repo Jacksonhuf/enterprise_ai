@@ -8,7 +8,7 @@ import uuid
 from contextlib import contextmanager
 from typing import Any
 
-from .config import DATA_DIR
+from . import config
 from .fg_json_store import read_json, write_json
 
 _STORE = "fg_cancel_requests.json"
@@ -18,7 +18,7 @@ _key_locks_guard = threading.Lock()
 
 
 def _path():
-    return DATA_DIR / _STORE
+    return config.DATA_DIR / _STORE
 
 
 def _load() -> dict[str, Any]:
