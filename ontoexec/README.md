@@ -328,7 +328,8 @@ python scripts/fg_local_snapshot.py restore \
 快照包含完成缓存、context receipt、outbox、取消/中止及执行恢复JSON；可选通过
 `--platform-db`和`--business-db`分别加入平台/业务SQLite一致性备份。不包含证据文件
 或密钥。恢复前验证全部文件摘要和SQLite完整性；快照缺失文件不会删除目标现有文件。
-多文件恢复不是跨存储原子事务，生产备份/PITR仍需按R21专项执行。
+恢复会先暂存全部组件并备份现有目标；常规替换异常按逆序回滚。进程崩溃/断电仍不是
+跨存储原子事务，生产备份/PITR仍需按R21专项执行。
 
 ## 11. 相关文档
 

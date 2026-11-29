@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "ontoexec/scripts/fg_local_snapshot.py"
@@ -20,6 +21,7 @@ from fg_local_snapshot import (  # noqa: E402
     restore_snapshot,
     verify_snapshot,
 )
+import fg_local_snapshot as snapshot_cli  # noqa: E402
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -215,6 +217,58 @@ class LocalSnapshotCliTests(unittest.TestCase):
                 result.stderr,
                 "Local snapshot operation failed; no unverified file was restored.\n",
             )
+
+    def test_restore_rolls_back_all_targets_after_midway_replace_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            data.mkdir()
+            first = data / CRITICAL_FILES[0]
+            second = data / CRITICAL_FILES[1]
+            first.write_text('{"value":"snapshot-a"}\n', encoding="utf-8")
+            second.write_text('{"value":"snapshot-b"}\n', encoding="utf-8")
+            platform = root / "platform.db"
+            with closing(sqlite3.connect(platform)) as connection, connection:
+                connection.execute("CREATE TABLE marker(value TEXT)")
+                connection.execute("INSERT INTO marker VALUES ('snapshot')")
+            snapshot = root / "snapshot"
+            create_snapshot(data, snapshot, platform_db=platform)
+
+            first.write_text('{"value":"current-a"}\n', encoding="utf-8")
+            second.write_text('{"value":"current-b"}\n', encoding="utf-8")
+            with closing(sqlite3.connect(platform)) as connection, connection:
+                connection.execute("UPDATE marker SET value='current'")
+
+            real_replace = snapshot_cli.os.replace
+            calls = 0
+
+            def fail_second_replace(source, target):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("simulated replace failure")
+                return real_replace(source, target)
+
+            with patch.object(
+                snapshot_cli.os,
+                "replace",
+                side_effect=fail_second_replace,
+            ):
+                with self.assertRaises(OSError):
+                    restore_snapshot(
+                        snapshot,
+                        data,
+                        confirm=True,
+                        target_platform_db=platform,
+                    )
+
+            self.assertIn("current-a", first.read_text(encoding="utf-8"))
+            self.assertIn("current-b", second.read_text(encoding="utf-8"))
+            with closing(sqlite3.connect(platform)) as connection:
+                self.assertEqual(
+                    connection.execute("SELECT value FROM marker").fetchone()[0],
+                    "current",
+                )
 
 
 if __name__ == "__main__":

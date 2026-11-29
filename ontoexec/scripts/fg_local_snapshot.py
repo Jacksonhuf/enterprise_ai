@@ -242,40 +242,76 @@ def restore_snapshot(
     for key in DATABASE_SNAPSHOTS:
         if manifest.get(key) is not None and targets[key] is None:
             raise ValueError("SQLite database restore target is required")
-    restored = []
+    operations: list[tuple[Path, Path, bool]] = []
     for name in manifest["files"]:
-        source = snapshot / name
-        temporary = data_dir / (name + ".restore.tmp")
-        try:
-            data = source.read_bytes()
-            with temporary.open("wb") as handle:
-                handle.write(data)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.chmod(temporary, 0o600)
-            os.replace(temporary, data_dir / name)
-            restored.append(name)
-        finally:
-            if temporary.exists():
-                temporary.unlink()
-    restored_databases = {}
+        operations.append((snapshot / name, data_dir / name, False))
     for key, filename in DATABASE_SNAPSHOTS.items():
         metadata = manifest.get(key)
         if metadata is None:
             continue
         target_database = targets[key]
         assert target_database is not None
-        target_database.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target_database.with_name(target_database.name + ".restore.tmp")
-        try:
-            shutil.copy2(snapshot / filename, temporary)
-            if _sqlite_integrity(temporary) != "ok":
-                raise ValueError("SQLite database restore integrity check failed")
-            os.replace(temporary, target_database)
-            restored_databases[key] = str(target_database.name)
-        finally:
+        operations.append((snapshot / filename, target_database, True))
+
+    staged: dict[Path, Path] = {}
+    rollback: dict[Path, Path | None] = {}
+    replaced: list[Path] = []
+    try:
+        for source, target, check_integrity in operations:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_name(target.name + ".restore.tmp")
+            backup = target.with_name(target.name + ".restore.rollback")
+            if temporary.exists() or backup.exists():
+                raise ValueError("Previous restore staging files require manual review")
+            staged[target] = temporary
+            if check_integrity:
+                shutil.copy2(source, temporary)
+                if _sqlite_integrity(temporary) != "ok":
+                    raise ValueError(
+                        "SQLite database restore integrity check failed"
+                    )
+            else:
+                data = source.read_bytes()
+                with temporary.open("wb") as handle:
+                    handle.write(data)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            os.chmod(temporary, 0o600)
+            if target.exists():
+                rollback[target] = backup
+                shutil.copy2(target, backup)
+            else:
+                rollback[target] = None
+        for _source, target, _check_integrity in operations:
+            os.replace(staged[target], target)
+            replaced.append(target)
+    except Exception:
+        for target in reversed(replaced):
+            backup = rollback.get(target)
+            if backup is not None and backup.exists():
+                os.replace(backup, target)
+            elif target.exists():
+                target.unlink()
+        raise
+    finally:
+        for temporary in staged.values():
             if temporary.exists():
                 temporary.unlink()
+        for backup in rollback.values():
+            if backup is not None and backup.exists():
+                backup.unlink()
+    restored = [
+        target.name
+        for source, target, check_integrity in operations
+        if not check_integrity
+    ]
+    restored_databases = {}
+    for key, filename in DATABASE_SNAPSHOTS.items():
+        if manifest.get(key) is None:
+            continue
+        target_database = targets[key]
+        assert target_database is not None
+        restored_databases[key] = str(target_database.name)
     return {
         "restored_files": restored,
         "missing_in_snapshot": manifest["missing_files"],
