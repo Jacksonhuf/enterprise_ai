@@ -3795,6 +3795,19 @@ discovery `399`项`OK (skipped=3)`。
 Prometheus抓取和联合UAT仍待，R21保持部分交付。证据见
 [test-report-r21-json-replace-retry-20261129.md](test-report-r21-json-replace-retry-20261129.md)。
 
+### 2026-11-29 增量：R19场景服务隔离验收与回归修复
+
+新增隔离场景运行器，在临时目录复制受控上游SQL/CSV并执行指标规则与四场景服务。首次
+运行发现最新场景提交移除了事务/健康/limit门禁和原子重建，并在定义升级后把已发布服务
+重置为REGISTERED；同提交还回退了管理员默认拒绝、有限JSON、UTC、严格JSON、路径脱敏和
+E输出Schema校验。上述门禁均已恢复，场景输出Schema按实际映射类型修正，CI加入隔离场景
+验收步骤。
+
+隔离场景指标/规则`64`项、四场景服务`37`项全绿；受影响专项44项、真实订单SQL核心链和
+完整discovery`400`项`OK (skipped=3)`通过。仓库合成场景不替代生产A/B/C、MySQL、
+多实例或联合UAT，R19/R12保持开发中。证据见
+[test-report-r19-scenario-isolated-acceptance-20261129.md](test-report-r19-scenario-isolated-acceptance-20261129.md)。
+
 ### 2026-11-29 增量：R21控制台LLM接入安全回归修复
 
 最新控制台业务语言/真LLM提交曾移除管理员与开发接口默认拒绝、启动显式初始化、有限

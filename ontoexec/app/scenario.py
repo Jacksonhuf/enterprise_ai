@@ -7,9 +7,12 @@
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import csv
+import os
 import sqlite3
-from typing import Any
+import tempfile
+from typing import Any, Iterator
 
 from .config import DATA_DIR, UPSTREAM_RAW
 from . import upstream
@@ -173,11 +176,59 @@ def source() -> str:
     return "upstream(A/B/C)" if use_upstream() else "local-csv"
 
 
+def database_status() -> str:
+    """Read-only business SQL probe; never creates or migrates the database."""
+    upstream_mode = use_upstream()
+    database = upstream.UPSTREAM_DB if upstream_mode else CSV_DB
+    if not database.is_file():
+        return "UNAVAILABLE"
+    connection = None
+    try:
+        uri = database.resolve().as_uri() + "?mode=ro"
+        connection = sqlite3.connect(uri, uri=True, timeout=1)
+        if upstream_mode:
+            schema = {
+                UP_ENTITY_TABLE[entity]: set(mapping.values())
+                for entity, mapping in UP_PROPERTY_COLUMN.items()
+                if entity != "Document"
+            }
+        else:
+            schema = {
+                table: set(columns)
+                for table, columns in CSV_TABLES.items()
+            }
+        for table, required_columns in schema.items():
+            columns = {
+                row[1]
+                for row in connection.execute(
+                    f'PRAGMA table_info("{table}")'
+                ).fetchall()
+            }
+            if not required_columns.issubset(columns):
+                raise ValueError("required business table columns are missing")
+        return "AVAILABLE"
+    except (OSError, sqlite3.Error, ValueError):
+        return "UNAVAILABLE"
+    finally:
+        if connection is not None:
+            connection.close()
+
+
 def connect() -> sqlite3.Connection:
     db = upstream.UPSTREAM_DB if use_upstream() else CSV_DB
     conn = sqlite3.connect(db)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+@contextmanager
+def transaction() -> Iterator[sqlite3.Connection]:
+    conn = connect()
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def table_of(entity: str) -> str:
@@ -196,8 +247,12 @@ def columns_of(entity: str) -> dict[str, str]:
 
 
 def sample(entity: str, limit: int = 3) -> list[dict[str, Any]]:
+    from .errors import DeError
+    if limit < 1:
+        raise DeError("INVALID_REQUEST", "limit 必须为正整数")
+    limit = min(limit, 1000)
     t = table_of(entity)
-    with connect() as c:
+    with transaction() as c:
         return [dict(r) for r in c.execute(f'SELECT * FROM "{t}" LIMIT ?', (limit,)).fetchall()]
 
 
@@ -223,13 +278,20 @@ CSV_OF_TABLE = {
 
 
 def build(force: bool = False) -> dict[str, int]:
-    if force and CSV_DB.exists():
-        CSV_DB.unlink()
-    conn = sqlite3.connect(CSV_DB)
+    CSV_DB.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    conn = None
     counts: dict[str, int] = {}
     try:
+        with tempfile.NamedTemporaryFile(
+            dir=CSV_DB.parent,
+            prefix=f"{CSV_DB.stem}-",
+            suffix=".tmp.db",
+            delete=False,
+        ) as handle:
+            temporary = handle.name
+        conn = sqlite3.connect(temporary)
         for table, cols in CSV_TABLES.items():
-            conn.execute(f"DROP TABLE IF EXISTS {table}")
             conn.execute(f"CREATE TABLE {table}({','.join(c + ' TEXT' for c in cols)})")
             src = RAW_DIR / CSV_OF_TABLE[table]
             rows: list[tuple] = []
@@ -241,8 +303,15 @@ def build(force: bool = False) -> dict[str, int]:
                 f"INSERT INTO {table} VALUES ({','.join('?' * len(cols))})", rows)
             counts[table] = len(rows)
         conn.commit()
-    finally:
         conn.close()
+        conn = None
+        os.replace(temporary, CSV_DB)
+        temporary = None
+    finally:
+        if conn is not None:
+            conn.close()
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
     return counts
 
 

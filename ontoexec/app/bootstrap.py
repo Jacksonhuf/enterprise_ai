@@ -1,10 +1,9 @@
 """首次启动的初始化：场景数据、平台库、资产表、授权策略、示例服务。"""
 from __future__ import annotations
 
-import json
-
 from . import scenario, store
 from .config import CONTRACTS_DIR, DATA_DIR
+from .fg_json_store import read_json, write_json
 
 ASSETS = {
     "asset:supplychain.customer_order": {
@@ -119,8 +118,11 @@ def _svc(sid: str, purpose: str, inputs: dict, steps: list, mapping: dict,
         "service_id": sid, "version": "1.0.0", "kind": "SCENARIO",
         "purpose": purpose,
         "input_schema": {"type": "object", "required": required, "properties": props},
-        "output_schema": {"type": "object", "properties": {k: {"type": "object"}
-                                                           for k in mapping}},
+        "output_schema": {
+            "type": "object",
+            "properties": {k: {} for k in mapping},
+            "required": list(mapping),
+        },
         "dependencies": {"assets": ["asset:supplychain.customer_order",
                                     "asset:supplychain.inventory",
                                     "asset:supplychain.production_order"],
@@ -283,18 +285,18 @@ def ensure() -> dict[str, object]:
 
     assets_file = DATA_DIR / "assets.json"
     if not assets_file.exists():
-        assets_file.write_text(json.dumps(ASSETS, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_json(assets_file, ASSETS)
     out["assets"] = len(ASSETS)
 
     roles_file = DATA_DIR / "roles.json"
     if not roles_file.exists():
-        roles_file.write_text(json.dumps(ROLES, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_json(roles_file, ROLES)
     out["roles"] = len(ROLES["users"])
 
     # 示例服务：把契约样例补全成可执行的定义
     svc_file = CONTRACTS_DIR / "examples" / "service_definition.delivery_commit.json"
     if svc_file.exists() and not store.get_service("svc.delivery.commit-check", "1.0.0"):
-        defn = json.loads(svc_file.read_text(encoding="utf-8"))
+        defn = read_json(svc_file)
         defn["input_schema"] = {
             "type": "object", "required": ["order_id"],
             "properties": {"order_id": {"type": "string"}, "plant_id": {"type": "string", "default": "PLANT1"}},
@@ -367,10 +369,10 @@ def _upgrade_scenario_defs() -> None:
         "svc.scenario.capacity-bottleneck": {"period_start": {"type": "string"}},
     }
     for sid, extra in add_inputs.items():
-        rec = store.get_service(sid)
-        if not rec:
+        record = store.get_service_record(sid)
+        if not record:
             continue
-        defn = rec
+        defn, original_status = record
         schema = defn.setdefault("input_schema", {"type": "object", "properties": {}})
         props = schema.setdefault("properties", {})
         changed = False
@@ -378,9 +380,24 @@ def _upgrade_scenario_defs() -> None:
             if k not in props:
                 props[k] = v
                 changed = True
+        mapping = defn.get("output_mapping") or {}
+        output_schema = {
+            "type": "object",
+            "properties": {k: {} for k in mapping},
+            "required": list(mapping),
+        }
+        if defn.get("output_schema") != output_schema:
+            defn["output_schema"] = output_schema
+            changed = True
         if not defn.get("output_commitment"):
             defn["output_commitment"] = True
             changed = True
         if changed:
             store.save_service(defn, "2026-11-29T20:00:00+08:00")
+            if original_status in ("PUBLISHED", "DEPRECATED", "RETIRED"):
+                store.set_service_status(
+                    sid,
+                    defn["version"],
+                    original_status,
+                )
 

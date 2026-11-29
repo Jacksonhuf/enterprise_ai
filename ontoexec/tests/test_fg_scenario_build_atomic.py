@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app import scenario
+from app import bootstrap, scenario
 
 
 class ScenarioBuildAtomicTests(unittest.TestCase):
@@ -84,6 +84,32 @@ class ScenarioBuildAtomicTests(unittest.TestCase):
                     "WHERE type='table' AND name='old_marker'"
                 ).fetchone()
             self.assertIsNone(old)
+
+    def test_scenario_definition_upgrade_preserves_published_status(self):
+        def service_record(*_args, **_kwargs):
+            return ({
+                "service_id": "svc.scenario.rush-insert",
+                "version": "1.0.0",
+                "input_schema": {"type": "object", "properties": {}},
+            }, "PUBLISHED")
+
+        with patch.object(
+            bootstrap.store,
+            "get_service_record",
+            side_effect=service_record,
+        ), patch.object(
+            bootstrap.store,
+            "save_service",
+        ) as save, patch.object(
+            bootstrap.store,
+            "set_service_status",
+        ) as set_status:
+            bootstrap._upgrade_scenario_defs()
+
+        self.assertEqual(save.call_count, 4)
+        self.assertEqual(set_status.call_count, 4)
+        for call in set_status.call_args_list:
+            self.assertEqual(call.args[2], "PUBLISHED")
 
 
 if __name__ == "__main__":
