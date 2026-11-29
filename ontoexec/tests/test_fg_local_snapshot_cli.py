@@ -115,19 +115,30 @@ class LocalSnapshotCliTests(unittest.TestCase):
             with closing(sqlite3.connect(platform)) as connection, connection:
                 connection.execute("CREATE TABLE marker(value TEXT)")
                 connection.execute("INSERT INTO marker VALUES ('preserved')")
+            business = root / "business.db"
+            with closing(sqlite3.connect(business)) as connection, connection:
+                connection.execute("CREATE TABLE orders(order_id TEXT)")
+                connection.execute("INSERT INTO orders VALUES ('SO1003')")
             snapshot = root / "snapshot"
 
             manifest = create_snapshot(
                 data,
                 snapshot,
                 platform_db=platform,
+                business_db=business,
             )
             self.assertEqual(
                 manifest["platform_database"]["integrity"],
                 "ok",
             )
+            self.assertEqual(
+                manifest["business_database"]["integrity"],
+                "ok",
+            )
             with closing(sqlite3.connect(platform)) as connection, connection:
                 connection.execute("UPDATE marker SET value='changed'")
+            with closing(sqlite3.connect(business)) as connection, connection:
+                connection.execute("UPDATE orders SET order_id='changed'")
             critical.write_text('{"completed":false}\n', encoding="utf-8")
 
             with self.assertRaises(ValueError):
@@ -137,21 +148,32 @@ class LocalSnapshotCliTests(unittest.TestCase):
             )
 
             restored_database = root / "restored-platform.db"
+            restored_business = root / "restored-business.db"
             result = restore_snapshot(
                 snapshot,
                 data,
                 confirm=True,
                 target_platform_db=restored_database,
+                target_business_db=restored_business,
             )
 
             self.assertTrue(
                 json.loads(critical.read_text(encoding="utf-8"))["completed"]
             )
             self.assertEqual(result["restored_platform_database"], restored_database.name)
+            self.assertEqual(
+                result["restored_business_database"],
+                restored_business.name,
+            )
             with closing(sqlite3.connect(restored_database)) as connection:
                 self.assertEqual(
                     connection.execute("SELECT value FROM marker").fetchone()[0],
                     "preserved",
+                )
+            with closing(sqlite3.connect(restored_business)) as connection:
+                self.assertEqual(
+                    connection.execute("SELECT order_id FROM orders").fetchone()[0],
+                    "SO1003",
                 )
 
     def test_cli_errors_do_not_echo_private_paths_or_content(self):
