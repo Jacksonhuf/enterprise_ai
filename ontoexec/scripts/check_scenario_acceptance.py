@@ -13,6 +13,8 @@ ONTOEXEC = Path(__file__).resolve().parents[1]
 CHECKS = (
     "tests/test_capabilities.py",
     "tests/test_scenario_services.py",
+    "tests/test_console.py",
+    "tests/test_demo.py",
 )
 
 
