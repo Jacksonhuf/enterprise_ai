@@ -25,6 +25,14 @@
 因此回答会说明三项不能可靠排序。不得将缺失费率或单价填成 0，也不得仅凭
 替代料有库存就宣称替代方案更便宜。
 
+同一成本证据链还覆盖另外两种问法：
+
+- 「为什么推荐加班，不推荐替代」：拒绝确认推荐，因为加班费率与替代料成本均缺失；
+- 「这两种差多少钱」：拒绝计算差额，并明确库存数量不能代替金额。
+
+结构化结果中的 `comparison_available=false`、三项 `options`、`missing` 和
+原始 `question` 对所有变体保持一致。
+
 ## 边界
 
 - 这是数据契约缺口的受控反馈，不是成本比较功能已能在真实数据上验收；
@@ -40,17 +48,18 @@
 - 返回三个方案且 `comparison_available=false`；
 - 明确指出加班费率、替代料成本和标准成本口径缺失；
 - 保留 3 份证据和 3 个执行号。
+- 推荐题拒绝生成加班推荐，差额题拒绝生成金额差额。
 
 完整回归：
 
 ```text
-test_demo.py: PASS 70 / ALL GREEN
+test_demo.py: PASS 96 / ALL GREEN
 unittest discovery: 419 tests / OK (skipped=3)
 isolated scenario acceptance:
   metrics/rules 64/64
   four scenarios 49/49
   console 34/34
-  demo 70/70
+  demo 96/96
 ruff (excluding pre-existing Body B008): passed
 compileall: passed
 ```

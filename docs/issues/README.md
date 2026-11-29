@@ -46,4 +46,4 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 | 日期 | 记录 | 内容 |
 |---|---|---|
 | 2026-11-29 | [`PROGRESS-20261129.md`](PROGRESS-20261129.md) | 环境打通、11 条 issue、D/E 七项修复、六套回归全绿、64 题 34%→67%、页面去术语 |
-| [`ISSUE-012-aggregation-orchestration-gap.md`](ISSUE-012-aggregation-orchestration-gap.md) | [#284](https://github.com/Jacksonhuf/enterprise_ai/issues/284) | D/E + F/G | 部分实现 | 已有界PLAN、多工具凭据投影、无LLM订单比较、物料缺口、周风险、工作中心负荷、替代/齐套日期归因与成本数据缺口反馈；真实商业模型10题验收未完成 |
+| [`ISSUE-012-aggregation-orchestration-gap.md`](ISSUE-012-aggregation-orchestration-gap.md) | [#284](https://github.com/Jacksonhuf/enterprise_ai/issues/284) | D/E + F/G | 部分实现 | 已有界PLAN、多工具凭据投影、无LLM订单比较、物料缺口、周风险、工作中心负荷、替代/齐套日期归因与成本推荐/差额数据缺口反馈；真实商业模型10题验收未完成 |

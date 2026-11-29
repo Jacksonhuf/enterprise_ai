@@ -206,6 +206,31 @@ def main() -> int:
             chk(len(r13["evidence_refs"]) >= 2, "齐套日期归因应保留多份场景证据")
             chk(len(r13["execution_ids"]) >= 2, "齐套日期归因应保留多个执行号")
 
+            r14 = c.post(
+                "/demo/v1/ask",
+                json={"question": "为什么推荐加班，不推荐替代？"},
+            ).json()
+            chk("不能确认" in r14["text"], f"缺成本依据时不应推荐加班：{r14['text']}")
+            chk("overtime_cost_rate" in r14["text"], f"应指出加班费率缺失：{r14['text']}")
+            chk("不能代替成本差额" not in r14["text"], "推荐题不应误用差额文案")
+
+            r15 = c.post(
+                "/demo/v1/ask",
+                json={"question": "加班和替代这两种差多少钱？"},
+            ).json()
+            chk("不能计算" in r15["text"], f"缺成本依据时不应编造差额：{r15['text']}")
+            chk("成本差额" in r15["text"], f"应明确缺少成本差额：{r15['text']}")
+            chk("库存数量不能代替成本差额" in r15["text"], "差额题必须区分数量与金额")
+            for result in (r14, r15):
+                chk(result["path"] == "PLAN", f"成本决策应走多步计划：{result}")
+                chk(
+                    (result.get("result") or {}).get("data", {}).get("comparison_available")
+                    is False,
+                    "成本决策不可比较时必须显式标记",
+                )
+                chk(len(result["evidence_refs"]) == 3, "成本决策应保留三份证据")
+                chk(len(result["execution_ids"]) == 3, "成本决策应保留三个执行号")
+
             for result in (
                 r,
                 r2,
@@ -220,6 +245,8 @@ def main() -> int:
                 r11,
                 r12,
                 r13,
+                r14,
+                r15,
             ):
                 chk(bool((result.get("text") or "").strip()), "演示回答不能为空")
                 error = (result.get("result") or {}).get("error") or {}
