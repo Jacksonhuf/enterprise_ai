@@ -417,6 +417,10 @@ PAGE = r"""<!DOCTYPE html>
           <div id="chatPath"><div class="empty">发一句话试试</div></div>
         </div>
         <div class="card">
+          <h3>回答要点<span class="hint">回答为什么是这样：数据、依据、复核</span></h3>
+          <div id="chatBrief"><div class="empty">问一句就有</div></div>
+        </div>
+        <div class="card">
           <h3>依据 / 凭据<span class="hint">点回答下面的「看看依据」，或粘贴凭据号查</span></h3>
           <div style="display:flex;gap:6px;margin-bottom:8px">
             <input id="evSearch" placeholder="粘贴凭据号，或输入关键词" style="flex:1">
@@ -1613,6 +1617,15 @@ async function sendChat() {
   await hydrateChatMeta(last, d);
   const res = d.result || {};
   const steps = res.steps || [];
+  const brief = d.brief || {};
+  const briefBox = $('#chatBrief');
+  if (briefBox) {
+    const rows = [['做了什么', brief.did], ['用了哪些数据', brief.data], ['依据', brief.basis],
+                  ['结论', brief.conclusion], ['怎么复核', brief.check]].filter(x => x[1]);
+    briefBox.innerHTML = rows.length
+      ? `<div class="note">${rows.map(([k, v]) => `<div style="margin-bottom:6px"><b style="color:#cfe3f2">${esc(k)}</b><div>${esc(v)}</div></div>`).join('')}</div>`
+      : '<div class="empty">这次没有额外说明</div>';
+  }
   $('#chatPath').innerHTML = `
     <div class="kv">
       <div class="k">我的理解</div><div class="v">${esc((d.understood || {}).intent || '—')}</div>

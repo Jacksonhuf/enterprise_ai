@@ -21,12 +21,10 @@ import httpx
 
 from . import e as e_mod
 from .errors import DeError
-from .fg_json_store import loads_json
 
 LLM_BASE = os.getenv("DE_LLM_BASE", "https://api.deepseek.com")
 LLM_MODEL = os.getenv("DE_LLM_MODEL", "deepseek-flash")
 ENV_FILE = Path(os.getenv("DE_LLM_ENV_FILE", str(Path(__file__).resolve().parent.parent / ".env")))
-MAX_LLM_RESPONSE_BYTES = 1024 * 1024
 
 # F 侧集成知识：指标/规则入参（D/E 目录里没有，见 ISSUE-007 / #244）
 METRIC_ARGS = {
@@ -73,14 +71,18 @@ SYSTEM_INTENT = """你是制造企业供应链 ATP 助手的前端解析器。�
    指标入参只允许 metrics[].args 里列出的名字；不要写成 metrics 数组或 metric 字段。
 """
 
-SYSTEM_TALK = """你是制造企业供应链业务助手。后端已经算完，你只负责把结果讲给业务人员听。
+SYSTEM_TALK = """你是制造企业供应链业务助手，正在和业务同事对话。后端已经算完，你只负责用自然的话回答。
 
-要求：
-1) 分五段，每段一行，段首用 ①②③④⑤：① 我做了什么 ② 用了哪些数据 ③ 依据是什么 ④ 结论是什么 ⑤ 怎么复核
-2) 只用后端给的数据与证据，禁止自己算、补数、推测。
-3) 不出现表名、字段名、SQL、JSON 键名。
-4) 结论要有数字与单位；要说清"能/不能/需补料/需延期"。
-5) 若状态不是 SUCCESS，或数据为空，要如实说"没有数据/执行失败"，不能编。
+只输出 JSON：
+{"reply":"给同事看的回答","brief":{"did":"做了什么","data":"用了哪些数据","basis":"依据是什么","conclusion":"结论是什么","check":"怎么复核"}}
+
+reply 的要求：
+1) 像同事回话，2~4 句，先直接给结论，再给关键数字；不要分点、不要编号、不要标题。
+2) 只用后端给的数据，禁止自己算、补数、推测；不出现表名、字段名、SQL、JSON 键名、技术标识。
+3) 有数字就带单位；要明确"能/不能/需补料/需延期/没有数据"。
+4) 状态不是成功或数据为空时，直说没查到/没算出来，不要编。
+
+brief 的要求：每个字段一句话，给旁边面板展示用；不要出现技术标识。
 """
 
 
@@ -103,67 +105,18 @@ def _chat(messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
     body: dict[str, Any] = {"model": LLM_MODEL, "messages": messages, "temperature": 0.1}
     if json_mode:
         body["response_format"] = {"type": "json_object"}
-    key = _key()
+    last: Exception | None = None
     for _ in range(3):
         try:
             r = httpx.post(f"{LLM_BASE}/chat/completions",
-                           headers={"Authorization": f"Bearer {key}",
+                           headers={"Authorization": f"Bearer {_key()}",
                                     "Content-Type": "application/json"},
                            json=body, timeout=90)
             r.raise_for_status()
-            if len(r.content) > MAX_LLM_RESPONSE_BYTES:
-                raise ValueError("LLM response is too large")
-            content = r.json()["choices"][0]["message"]["content"]
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError("LLM response content is invalid")
-            return content
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
-            continue
-    raise LLMConfigError("LLM 调用失败，已回退确定性演示")
-
-
-def _intent(raw: str) -> dict[str, Any]:
-    try:
-        intent = loads_json(raw)
-    except ValueError as exc:
-        raise LLMConfigError("LLM 返回的意图不是有效JSON") from exc
-    if not isinstance(intent, dict):
-        raise LLMConfigError("LLM 返回的意图必须是对象")
-    kind = intent.get("kind")
-    if kind == "SERVICE":
-        if (
-            not isinstance(intent.get("service_id"), str)
-            or not intent["service_id"].strip()
-            or (
-                intent.get("version") is not None
-                and (
-                    not isinstance(intent["version"], str)
-                    or not intent["version"].strip()
-                )
-            )
-            or not isinstance(
-                intent.get("input", intent.get("payload", {})),
-                dict,
-            )
-        ):
-            raise LLMConfigError("LLM 返回的服务意图不完整")
-    elif kind == "TASK":
-        if (
-            intent.get("capability_type") not in {
-                "RELATIONAL_SEMANTIC_QUERY",
-                "GRAPH_QUERY",
-                "DOCUMENT_RETRIEVAL",
-                "BASIC_METRIC",
-                "BASIC_RULE",
-            }
-            or not isinstance(intent.get("asset_id"), str)
-            or not intent["asset_id"].strip()
-            or not isinstance(intent.get("payload"), dict)
-        ):
-            raise LLMConfigError("LLM 返回的执行意图不完整")
-    else:
-        raise LLMConfigError("LLM 返回了不支持的意图类型")
-    return intent
+            return r.json()["choices"][0]["message"]["content"]
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+    raise LLMConfigError(f"LLM 调用失败：{last}")
 
 
 def _catalog() -> dict[str, Any]:
@@ -239,7 +192,7 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
     raw = _chat([{"role": "system", "content": SYSTEM_INTENT},
                  {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
                 json_mode=True)
-    intent = _intent(raw)
+    intent = json.loads(raw)
 
     inp = intent.get("input") or intent.get("payload") or {}
     # 修 LLM 常见错形状：metrics:[{ref,args}] / metric:"..." / 嵌套 args
@@ -311,6 +264,9 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
         from . import store
         evidence = store.get_evidence(evidence_refs[0]) or {}
 
+    # 内部口径说明不上桌（业务只需要结论）
+    if isinstance(data, dict):
+        data = {k: v for k, v in data.items() if k not in ("commitment_note", "commitment_error")}
     pack = {
         "用户问题": question,
         "解析出的意图": intent,
@@ -323,11 +279,18 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
             "摘要": (evidence.get("result_digest") or "")[:20],
         },
     }
-    text = _chat([{"role": "system", "content": SYSTEM_TALK},
-                  {"role": "user", "content": json.dumps(pack, ensure_ascii=False)}])
+    raw_talk = _chat([{"role": "system", "content": SYSTEM_TALK},
+                      {"role": "user", "content": json.dumps(pack, ensure_ascii=False)}], json_mode=True)
+    try:
+        talk = json.loads(raw_talk)
+        text = (talk.get("reply") or "").strip()
+        brief = talk.get("brief") or {}
+    except Exception:  # noqa: BLE001
+        text, brief = raw_talk.strip(), {}
 
     return {
         "text": text,
+        "brief": brief,
         "path": path,
         "understood": {"intent": intent.get("plan") or intent.get("capability_type"),
                        "order_id": inp.get("order_id") or ""},
