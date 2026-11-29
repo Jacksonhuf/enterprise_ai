@@ -5,9 +5,8 @@
 """
 from __future__ import annotations
 
-import os
+import json
 import sqlite3
-import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -16,12 +15,10 @@ from . import scenario
 from .config import DATA_DIR
 from . import capabilities_ext
 from .errors import DeError
-from .fg_json_store import dumps_json, read_json
 
 OPS = {
     "eq": "=", "ne": "!=", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=",
 }
-_audit_lock = threading.RLock()
 
 
 # ---------------------------------------------------------------- C2（模拟）
@@ -63,13 +60,10 @@ class MockC2Adapter:
         if where:
             sql += " WHERE " + " AND ".join(where)
         sql += " LIMIT ?"
-        limit = int(ctx.get("limit", 100))
-        if limit < 1:
-            raise DeError("INVALID_REQUEST", "limit 必须为正整数", stage="D2")
-        params.append(min(limit, 1000))
+        params.append(min(int(ctx.get("limit", 100)), 1000))
 
         t0 = time.perf_counter()
-        with scenario.transaction() as c:
+        with scenario.connect() as c:
             rows = [dict(r) for r in c.execute(sql, params).fetchall()]
         duration = int((time.perf_counter() - t0) * 1000)
 
@@ -104,10 +98,7 @@ class GraphAdapter:
         depth = int(payload.get("depth", len(relations)) or len(relations))
         relations = relations[:depth]
 
-        limit = int(ctx.get("limit", 100))
-        if limit < 1:
-            raise DeError("INVALID_REQUEST", "limit 必须为正整数", stage="D2")
-        limit = min(limit, 500)
+        limit = min(int(ctx.get("limit", 100)), 500)
         chain: list[dict[str, Any]] = []
         cur_entity = entity
         cur_rows: list[dict[str, Any]] = []
@@ -131,7 +122,7 @@ class GraphAdapter:
             cols = scenario.columns_of(to)
             col = cols.get(to_prop, to_prop)
             holders = ",".join("?" * len(values))
-            with scenario.transaction() as c:
+            with scenario.connect() as c:
                 rows = [dict(r) for r in c.execute(
                     f"SELECT * FROM {table} WHERE {col} IN ({holders}) LIMIT ?",
                     (*values, limit)).fetchall()]
@@ -256,15 +247,16 @@ class DocAdapter:
         if not query:
             raise DeError("INVALID_REQUEST", "DOCUMENT_RETRIEVAL 需要 query", stage="D2")
         filters = payload.get("filters") or []
-        top_k = int(payload.get("top_k") or ctx.get("limit") or 5)
-        if top_k < 1:
-            raise DeError("INVALID_REQUEST", "top_k 必须为正整数", stage="D2")
-        top_k = min(top_k, 20)
+        top_k = min(int(payload.get("top_k") or ctx.get("limit") or 5), 20)
 
         where, params = self._where(filters)
-        with scenario.transaction() as c:
-            rows = [dict(r) for r in c.execute(
-                f"SELECT * FROM document{where} LIMIT 500", params).fetchall()]
+        try:
+            with scenario.connect() as c:
+                rows = [dict(r) for r in c.execute(
+                    f"SELECT * FROM document{where} LIMIT 500", params).fetchall()]
+        except Exception:  # noqa: BLE001 语料未接入：按"没有资料"处理，不是执行失败
+            return {"rows": [], "row_count": 0, "columns": [], "raw_ref": "doc:no-corpus",
+                    "reason": "NO_CORPUS", "duration_ms": 0}
         if not rows:
             return {"rows": [], "row_count": 0, "columns": [], "raw_ref": "doc:empty",
                     "duration_ms": 0}
@@ -329,7 +321,7 @@ class MockAuthAdapter:
     def _policy(self) -> dict[str, Any]:
         p = DATA_DIR / "roles.json"
         if p.exists():
-            return read_json(p)
+            return json.loads(p.read_text(encoding="utf-8"))
         return {}
 
     def decide(self, principal: dict[str, Any], resource: dict[str, Any],
@@ -360,12 +352,8 @@ class FileAuditAdapter:
 
     def emit(self, event: dict[str, Any]) -> None:
         path = DATA_DIR / "audit.jsonl"
-        line = dumps_json(event) + "\n"
-        with _audit_lock:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("a", encoding="utf-8") as f:
-                f.write(line)
-                f.flush()
-                os.fsync(f.fileno())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(event, ensure_ascii=False) + "\n")
 
 
