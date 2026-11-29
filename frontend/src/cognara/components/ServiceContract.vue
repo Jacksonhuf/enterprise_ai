@@ -3,7 +3,7 @@
     <p class="muted">必填以所在父对象存在为前提。表格仅辅助阅读，完整约束以原始定义为准。</p>
     <t-alert v-for="notice in view.notices" :key="notice" class="spaced" theme="warning" :message="notice" />
     <div v-if="view.rows.length" class="contract-table-wrap">
-      <table class="data-table contract-table"><thead><tr><th>字段 / 路径</th><th>类型</th><th>父对象内必填</th><th>约束与说明</th></tr></thead>
+      <table class="data-table contract-table" aria-label="服务契约字段"><thead><tr><th scope="col">字段 / 路径</th><th scope="col">类型</th><th scope="col">父对象内必填</th><th scope="col">约束与说明</th></tr></thead>
         <tbody><tr v-for="row in view.rows" :key="row.path">
           <td><strong :style="{paddingLeft: row.depth * 10 + 'px'}">{{ row.name }}</strong><code>{{ row.path }}</code></td>
           <td>{{ row.type }}</td><td>{{ row.required }}</td>

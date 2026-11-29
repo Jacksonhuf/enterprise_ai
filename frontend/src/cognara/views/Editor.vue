@@ -1,15 +1,19 @@
 <template>
-  <section v-if="application">
+  <section v-if="application" ref="editorRoot" :aria-busy="state.busy">
     <header class="page-header">
       <div>
         <div class="breadcrumb">
           <router-link to="/build/apps">认知应用管理</router-link> / 应用配置
         </div>
-        <h1>{{ config.basic.name || "新应用配置" }}</h1>
-        <p class="muted">草稿与线上发布分别管理；一个主模型，显式选择能力。</p><t-tag v-if="dirty" theme="warning" variant="light">有未保存修改</t-tag>
+        <div class="editor-title-row">
+          <h1>{{ config.basic.name || "新应用配置" }}</h1>
+          <t-tag theme="primary" variant="light">四组配置</t-tag>
+          <t-tag v-if="dirty" theme="warning" variant="light">有未保存修改</t-tag>
+        </div>
+        <p class="muted">草稿与线上发布分别管理；一个主模型，显式选择能力。</p>
       </div>
-      <div class="header-actions">
-        <t-button :disabled="state.busy" @click="reloadDraft">重新加载</t-button><t-button @click="save" :loading="saving" :disabled="!state.canSave">保存草稿</t-button
+      <div class="header-actions editor-actions" role="group" aria-label="草稿与发布操作">
+        <t-button variant="outline" :disabled="state.busy" @click="reloadDraft">重新加载</t-button><t-button variant="outline" @click="save" :loading="saving" :disabled="!state.canSave">保存草稿</t-button
         ><t-button theme="primary" @click="checkPublish" :loading="checking" :disabled="!state.canCheck"
           >检查并发布</t-button
         >
@@ -19,17 +23,24 @@
       v-if="saved"
       theme="success"
       message="草稿已保存，当前线上发布未改变。"
-    /><t-tabs v-model="tab"
+    /><accessible-tabs v-model="tab" class="config-tabs" label="应用配置分组" panel-id="editor-config-panel"
       ><t-tab-panel value="basic" label="基本信息" /><t-tab-panel
         value="model"
         label="模型与提示词" /><t-tab-panel
         value="refs"
         label="能力引用" /><t-tab-panel value="conversation" label="对话默认项"
-    /></t-tabs>
+    /></accessible-tabs>
     <t-alert v-if="state.conflict" theme="warning" message="当前草稿或发布已被修改。输入仍保留，请重新加载后核对。" />
     <t-alert v-if="tab === 'model' && modelError" theme="warning" :message="modelError" />
     <t-button v-if="tab === 'model' && modelError" variant="text" @click="loadModels">重新加载模型目录</t-button>
-    <div class="form-panel">
+    <div id="editor-config-panel" class="form-panel">
+      <section class="config-section-heading">
+        <span class="config-section-index">{{ tab === "basic" ? "01" : tab === "model" ? "02" : tab === "refs" ? "03" : "04" }}</span>
+        <div>
+          <h2>{{ tab === "basic" ? "基础信息" : tab === "model" ? "模型与提示词" : tab === "refs" ? "能力引用" : "对话默认项" }}</h2>
+          <p>{{ tab === "basic" ? "定义应用名称和业务用途，帮助使用者理解应用边界。" : tab === "model" ? "选择一个主模型并配置受控运行指令；业务数值仍由服务计算。" : tab === "refs" ? "显式选择可引用资产、服务版本和工具；引用不等于使用授权。" : "配置进入应用后的欢迎语与建议问题。" }}</p>
+        </div>
+      </section>
       <t-form label-align="left" :label-width="170" :disabled="state.busy"
         ><template v-if="tab === 'basic'"
           ><t-form-item label="应用名称" required-mark
@@ -56,6 +67,7 @@
         ><template v-if="tab === 'refs'"
           ><t-form-item label="认知资产"
             ><div class="reference-box">
+              <p v-if="!config.capability_refs.asset_refs.length" class="reference-empty">尚未选择认知资产</p>
               <t-tag
                 v-for="a in config.capability_refs.asset_refs"
                 :key="a.asset_id"
@@ -74,6 +86,7 @@
             </div></t-form-item
           ><t-form-item label="认知服务"
             ><div class="reference-box">
+              <p v-if="!config.capability_refs.service_refs.length" class="reference-empty">尚未选择认知服务</p>
               <t-tag
                 v-for="s in config.capability_refs.service_refs"
                 :key="serviceKey(s)"
@@ -85,7 +98,7 @@
               >
             </div></t-form-item
           ><t-form-item label="受控能力"
-            ><t-checkbox-group
+            ><div class="capability-options"><t-checkbox-group
               v-model="config.capability_refs.tool_names"
               :options="[
                 { label: '已授权服务调用', value: 'cognitive_call_service' },
@@ -95,7 +108,7 @@
                 },
                 { label: '资产发现', value: 'cognitive_discover_assets' },
                 { label: '正式指标执行', value: 'cognitive_execute' },
-              ]" /></t-form-item
+              ]" /></div></t-form-item
           ><t-alert
             theme="info"
             message="引用不等于消费授权。应用使用与数据范围由企业管理员独立授权。" /></template
@@ -122,13 +135,29 @@
         ></t-form
       >
     </div>
-    <t-drawer
+    <accessible-drawer
       v-model:visible="pickerVisible"
+      :label="pickerKind === 'assets' ? '选择认知资产' : '选择服务版本'"
       :header="pickerKind === 'assets' ? '选择认知资产' : '选择服务版本'"
       size="640px"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="pickerKind === 'assets' ? '选择认知资产' : '选择服务版本'"
       :confirm-btn="{content:'确认选择',disabled:state.busy}"
+      :close-on-esc-keydown="!state.busy"
       @confirm="confirmPicker"
-      ><t-input v-model="pickerQuery" placeholder="搜索名称与用途" clearable />
+      ><div class="picker-toolbar">
+        <div ref="pickerSearchHost" class="picker-search-host">
+          <t-input
+            v-model="pickerQuery"
+            class="picker-search"
+            :aria-label="`筛选${pickerKind === 'assets' ? '认知资产' : '服务版本'}`"
+            placeholder="搜索名称与用途"
+            clearable
+          />
+        </div>
+        <span class="picker-count">已选 {{ selected.length }} 项</span>
+      </div>
       <div class="selector-items">
         <label v-for="x in pickerRows" :key="x.id" class="selector-item"
           ><t-checkbox
@@ -143,13 +172,39 @@
           </div></label
         >
       </div>
+      <div
+        v-if="!pickerLoading && !pickerRows.length"
+        class="picker-empty"
+        role="status"
+      >
+        <strong>{{ pickerQuery.trim() ? "没有匹配的可选项" : "暂无可选内容" }}</strong>
+        <p>
+          {{
+            pickerQuery.trim()
+              ? "清除筛选条件后可恢复当前有权发现的完整目录。"
+              : "当前目录没有返回可引用的内容，请稍后刷新重试。"
+          }}
+        </p>
+        <button
+          v-if="pickerQuery.trim()"
+          type="button"
+          @click="clearPickerSearch"
+        >
+          清除能力筛选
+        </button>
+      </div>
       <t-alert
         theme="info"
-        :message="pickerKind === 'assets' ? assetPickerHint : '仅展示当前有权发现的内部开放服务；运行时仍重新鉴权。'" /></t-drawer
-    ><t-drawer
+        :message="pickerKind === 'assets' ? assetPickerHint : '仅展示当前有权发现的内部开放服务；运行时仍重新鉴权。'" /></accessible-drawer
+    ><accessible-drawer
       v-model:visible="publishVisible"
+      label="发布检查与确认"
       header="发布检查与确认"
       size="760px"
+      role="dialog"
+      aria-modal="true"
+      aria-label="发布检查与确认"
+      :close-on-esc-keydown="!publishing"
       :confirm-btn="{
         content: '确认发布',
         disabled: !state.canPublishAt(clock),
@@ -163,7 +218,7 @@
             ? state.checkCurrentAt(clock) ? '检查通过，可确认发布' : '检查已过期或草稿有变化，请重新检查'
             : '发布检查存在阻塞项'
         " />
-      <div class="detail-list">
+      <div class="detail-list publish-check-summary">
         <div>
           <span>配置完整性</span><strong>名称、单主模型与提示词</strong>
         </div>
@@ -183,15 +238,21 @@
         {{ issue }}
       </p>
       <p v-if="check?.valid_until" class="meta">检查有效至 {{ formatDateTime(check.valid_until, preferences.timezone) }}</p>
-      <section v-if="state.review" class="publish-review">
-        <h2>本次发布变更</h2>
+      <section v-if="state.review" class="publish-review publish-review-panel">
+        <header class="publish-review-heading">
+          <div>
+            <span>发布检查</span>
+            <h2>本次发布变更</h2>
+          </div>
+          <span class="badge">不可变快照</span>
+        </header>
         <div class="detail-list">
           <div><span>对比基线</span><strong>{{ state.review.firstPublication ? "首次发布 · 尚无线上的发布版本" : state.review.currentReleaseId }}</strong></div>
           <div><span>检查草稿版本</span><strong>{{ state.review.revision }}</strong></div>
         </div>
         <p class="muted">以下是本次检查时的配置快照。草稿或当前发布变化后需重新检查；确认前线上配置保持不变。</p>
         <div v-if="state.review.rows.length" class="publish-review-scroll">
-          <table class="data-table publish-review-table"><thead><tr><th>配置项</th><th>当前发布</th><th>本次发布</th></tr></thead>
+          <table class="data-table publish-review-table" aria-label="发布配置变更"><thead><tr><th scope="col">配置项</th><th scope="col">当前发布</th><th scope="col">本次发布</th></tr></thead>
             <tbody><tr v-for="row in state.review.rows" :key="row.label"><td>{{ row.label }}</td><td>{{ row.before || "（空）" }}</td><td>{{ row.after || "（空）" }}</td></tr></tbody>
           </table>
         </div>
@@ -202,9 +263,24 @@
         class="spaced"
         theme="info"
         message="发布不会自动授予使用权。用户和应用的资源权限仍须由企业管理员配置。"
-    /></t-drawer>
+    /></accessible-drawer>
   </section>
   <section v-else><t-alert v-if="error" theme="error" :message="error" /><t-button v-if="error" @click="reloadDraft">重新加载草稿</t-button><t-loading v-else :loading="true" text="正在读取应用配置" /></section>
+  <accessible-dialog
+    :visible="unsavedPrompt.visible"
+    :label="unsavedPromptTitle"
+    :header="unsavedPromptTitle"
+    theme="warning"
+    :confirm-btn="{ content: unsavedPromptConfirmLabel }"
+    :cancel-btn="{ content: '继续编辑' }"
+    :close-on-overlay-click="false"
+    :close-on-esc-keydown="true"
+    @confirm="resolveUnsavedPrompt(true)"
+    @cancel="resolveUnsavedPrompt(false)"
+    @update:visible="onUnsavedPromptVisible"
+  >
+    <p>{{ unsavedPromptBody }}</p>
+  </accessible-dialog>
 </template>
 <script setup lang="ts">
 import { formatDateTime } from "../dateTime";
@@ -214,24 +290,29 @@ import { Alert as TAlert } from "tdesign-vue-next/es/alert";
 import { Button as TButton } from "tdesign-vue-next/es/button";
 import { Checkbox as TCheckbox } from "tdesign-vue-next/es/checkbox";
 import { CheckboxGroup as TCheckboxGroup } from "tdesign-vue-next/es/checkbox";
-import { Drawer as TDrawer } from "tdesign-vue-next/es/drawer";
 import { Form as TForm } from "tdesign-vue-next/es/form";
 import { FormItem as TFormItem } from "tdesign-vue-next/es/form";
 import { Input as TInput } from "tdesign-vue-next/es/input";
 import { Loading as TLoading } from "tdesign-vue-next/es/loading";
 import { Select as TSelect } from "tdesign-vue-next/es/select";
 import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
-import { Tabs as TTabs } from "tdesign-vue-next/es/tabs";
 import { Tag as TTag } from "tdesign-vue-next/es/tag";
 import { Textarea as TTextarea } from "tdesign-vue-next/es/textarea";
-import { ref, computed, onMounted, onBeforeUnmount, reactive } from "vue";
+import { ref, computed, nextTick, onMounted, onUpdated, onBeforeUnmount, reactive, watch } from "vue";
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import { MessagePlugin } from "tdesign-vue-next/es/message";
 import { ApplicationDraft } from "../applicationDraft";
 import { loadAllOptions } from "../applicationOptions";
 import { serviceKey, toggleServiceVersion, resolveServiceSelection } from "../capabilitySelection";
 import { assetCatalogMeta, assetTagLabel } from "../assetCatalogLabel";
-import { api, put, post, prefix } from "../api";
+import { api, prefix } from "../api";
+import { RequestGeneration } from "../requestGeneration";
+import { announceAssertive, announcePolite } from "../liveAnnouncements";
+import AccessibleTabs from "../components/AccessibleTabs.vue";
+import AccessibleDrawer from "../components/AccessibleDrawer.vue";
+import AccessibleDialog from "../components/AccessibleDialog.vue";
+import { labelNativeFormControls } from "../formLabels";
+import { UnsavedChangesPrompt } from "../unsavedChangesPrompt";
 import type { Config, Asset, Service } from "../types";
 const FALLBACK_ASSET_NAMES: Record<string, string> = {
   "inventory-policy": "渠道库存管理制度",
@@ -249,11 +330,33 @@ const route = useRoute(),
   pickerLoading = ref(false),
   pickerKind = ref("assets"),
   pickerQuery = ref(""),
+  pickerSearchHost = ref<HTMLElement | null>(null),
   selected = ref<string[]>([]),
   assets = ref<Asset[]>([]),
   services = ref<Service[]>([]);
 const editorRoute=route.fullPath, appId=String(route.params.appId), appPath=prefix+`/apps/${encodeURIComponent(appId)}`;
-const state=reactive(new ApplicationDraft({read:()=>api(appPath),save:payload=>put(appPath,payload),check:payload=>post(appPath+"/release-checks",payload),publish:payload=>post(appPath+"/releases",payload)}));
+const pageController = new AbortController();
+const editorRoot = ref<HTMLElement | null>(null);
+const modelRequests = new RequestGeneration();
+const pickerRequests = new RequestGeneration();
+const unsavedPrompt = reactive(new UnsavedChangesPrompt());
+const unsavedPromptTitle = computed(() =>
+  unsavedPrompt.reason === "reload" ? "重新加载未保存草稿？" : "离开未保存草稿？",
+);
+const unsavedPromptConfirmLabel = computed(() =>
+  unsavedPrompt.reason === "reload" ? "重新加载" : "放弃修改并离开",
+);
+const unsavedPromptBody = computed(() =>
+  unsavedPrompt.reason === "reload"
+    ? "重新加载会替换当前未保存的草稿输入。"
+    : "当前草稿尚未保存，离开后这些修改将丢失。",
+);
+const state=reactive(new ApplicationDraft({
+  read:()=>api(appPath,{signal:pageController.signal}),
+  save:payload=>api(appPath,{method:"PUT",body:JSON.stringify(payload),signal:pageController.signal}),
+  check:payload=>api(appPath+"/release-checks",{method:"POST",body:JSON.stringify(payload),signal:pageController.signal}),
+  publish:payload=>api(appPath+"/releases",{method:"POST",body:JSON.stringify(payload),signal:pageController.signal}),
+}));
 const application=computed(()=>state.application), config=computed({get:()=>state.config,set:(value:Config)=>{state.config=value}}),
  error=computed({get:()=>state.error,set:(value:string)=>{state.error=value}}), dirty=computed(()=>state.dirty), saved=computed(()=>state.saved&&!state.dirty), saving=computed(()=>state.saving),checking=computed(()=>state.checking),publishing=computed(()=>state.publishing),check=computed(()=>state.checkResult);
 const modelError=ref(""), clock=ref(Date.now());let clockTimer:ReturnType<typeof setInterval>|undefined;
@@ -288,52 +391,154 @@ function assetTag(id: string) {
   return assetTagLabel(id, assets.value, FALLBACK_ASSET_NAMES);
 }
 async function loadModels(){
+  const request=modelRequests.begin();
+  if(request===null)return;
   modelError.value="";
-  try{modelOptions.value=(await api(prefix+"/models")).items.map((m:any)=>({label:m.name,value:m.id,disabled:m.id!=="validation-only"&&!m.credential_configured}));}
-  catch(e){modelError.value="模型目录读取失败："+(e as Error).message;}
+  try{
+    const data=await api(prefix+"/models",{signal:pageController.signal});
+    if(!modelRequests.isCurrent(request))return;
+    modelOptions.value=data.items.map((m:any)=>({label:m.name,value:m.id,disabled:m.id!=="validation-only"&&!m.credential_configured}));
+  }
+  catch(e){
+    if(pageController.signal.aborted||!modelRequests.isCurrent(request))return;
+    modelError.value="模型目录读取失败："+(e as Error).message;
+  }
 }
-onMounted(()=>{void state.load();void loadModels();clockTimer=setInterval(()=>{clock.value=Date.now()},1000)});
-onBeforeUnmount(()=>{clearInterval(clockTimer);state.invalidate();});
-function confirmNavigation(){return !dirty.value||window.confirm("有尚未保存的修改，确定离开吗？")}
+function labelEditorControls() {
+  labelNativeFormControls(editorRoot.value);
+}
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  if (!dirty.value) return;
+  event.preventDefault();
+  event.returnValue = "";
+}
+onMounted(()=>{
+  window.addEventListener("beforeunload", warnBeforeUnload);
+  void nextTick(labelEditorControls);
+  void state.load().finally(labelEditorControls);
+  void loadModels();
+  clockTimer=setInterval(()=>{clock.value=Date.now()},1000);
+});
+onUpdated(() => {
+  void nextTick(labelEditorControls);
+});
+onBeforeUnmount(()=>{
+  window.removeEventListener("beforeunload", warnBeforeUnload);
+  unsavedPrompt.settle(false);
+  clearInterval(clockTimer);
+  modelRequests.dispose();
+  pickerRequests.dispose();
+  pageController.abort();
+  state.invalidate();
+});
+watch(
+  () => [
+    error.value,
+    modelError.value,
+    state.conflict ? "当前草稿或发布已被修改，请重新加载后核对" : "",
+  ],
+  values => {
+    const message = values.find(value => typeof value === "string" && value.trim());
+    if (message) announceAssertive(message);
+  },
+);
+watch(
+  () => saved.value,
+  savedValue => {
+    if (savedValue) announcePolite("草稿已保存，当前线上发布未改变");
+  },
+);
+function askUnsaved(reason: "leave" | "reload") {
+  if (unsavedPrompt.pending) return Promise.resolve(false);
+  return unsavedPrompt.ask(reason);
+}
+function resolveUnsavedPrompt(allowed: boolean) {
+  unsavedPrompt.settle(allowed);
+}
+function onUnsavedPromptVisible(value: boolean) {
+  if (!value) unsavedPrompt.settle(false);
+}
+function confirmNavigation() {
+  return !dirty.value || askUnsaved("leave");
+}
 onBeforeRouteLeave(confirmNavigation);onBeforeRouteUpdate(confirmNavigation);
-async function reloadDraft(){if(dirty.value&&!window.confirm("重新加载将替换当前未保存草稿，是否继续？"))return;publishVisible.value=false;pickerVisible.value=false;await state.load();}
+async function reloadDraft(){
+  if(dirty.value&&!await askUnsaved("reload"))return;
+  publishVisible.value=false;pickerVisible.value=false;await state.load();
+}
 async function save(){await state.save();}
 async function checkPublish(){if(await state.checkPublish())publishVisible.value=true;}
 async function publish(){
   const released=await state.publish(releaseNote.value);if(!released||route.fullPath!==editorRoute)return;
   publishVisible.value=false;
-  if(state.dirty){MessagePlugin.warning("发布已完成，当前仍有未保存修改");return;}
-  MessagePlugin.success("应用已发布；使用授权独立管理");
+  if(state.dirty){
+    const message="发布已完成，当前仍有未保存修改";
+    MessagePlugin.warning(message);
+    announcePolite(message);
+    return;
+  }
+  const message="应用已发布；使用授权独立管理";
+  MessagePlugin.success(message);
+  announcePolite(message);
   router.push(`/build/apps/${appId}`);
 }
 async function loadOptions<T>(kind:string, key:(value:T)=>string) {
   return loadAllOptions<T>(cursor => {
     const params = new URLSearchParams({limit:"100"});
     if (cursor !== null) params.set("cursor",cursor);
-    return api(prefix + "/selectors/" + kind + "?" + params);
+    return api(prefix + "/selectors/" + kind + "?" + params, {
+      signal: pageController.signal,
+    });
   }, key);
 }
 async function openAssets() {
   if (pickerLoading.value) return;
+  const request=pickerRequests.begin();
+  if(request===null)return;
   pickerLoading.value=true; error.value="";
   try {
-    assets.value = await loadOptions<Asset>("assets", asset=>asset.asset_id);
+    const rows=await loadOptions<Asset>("assets", asset=>asset.asset_id);
+    if(!pickerRequests.isCurrent(request))return;
+    assets.value = rows;
     pickerKind.value = "assets"; pickerQuery.value = "";
     selected.value = config.value.capability_refs.asset_refs.map(x=>x.asset_id);
     pickerVisible.value = true;
-  } catch (e) { error.value=(e as Error).message; }
-  finally { pickerLoading.value=false; }
+  } catch (e) {
+    if(pageController.signal.aborted||!pickerRequests.isCurrent(request))return;
+    error.value=(e as Error).message;
+  }
+  finally { if(pickerRequests.isCurrent(request))pickerLoading.value=false; }
 }
 async function openServices() {
   if (pickerLoading.value) return;
+  const request=pickerRequests.begin();
+  if(request===null)return;
   pickerLoading.value=true; error.value="";
   try {
-    services.value = await loadOptions<Service>("services", service=>serviceKey({service_id:service.service_id,version:service.service_version}));
+    const rows=await loadOptions<Service>("services", service=>serviceKey({service_id:service.service_id,version:service.service_version}));
+    if(!pickerRequests.isCurrent(request))return;
+    services.value = rows;
     pickerKind.value = "services"; pickerQuery.value = "";
     selected.value = config.value.capability_refs.service_refs.map(serviceKey);
     pickerVisible.value = true;
-  } catch (e) { error.value=(e as Error).message; }
-  finally { pickerLoading.value=false; }
+  } catch (e) {
+    if(pageController.signal.aborted||!pickerRequests.isCurrent(request))return;
+    error.value=(e as Error).message;
+  }
+  finally { if(pickerRequests.isCurrent(request))pickerLoading.value=false; }
+}
+async function focusPickerSearch() {
+  await nextTick();
+  pickerSearchHost.value?.querySelector("input")?.focus();
+}
+function clearPickerSearch() {
+  if (!pickerQuery.value.trim()) {
+    void focusPickerSearch();
+    return;
+  }
+  pickerQuery.value = "";
+  void focusPickerSearch();
+  announcePolite("能力筛选条件已清除");
 }
 function confirmPicker() {
   if(state.busy)return;
@@ -346,9 +551,161 @@ function confirmPicker() {
 </script>
 
 <style scoped>
+.editor-title-row {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:9px;
+}
+.editor-title-row h1 { margin:0; }
+.editor-actions {
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+.config-tabs { margin-top:20px; }
+.form-panel {
+  padding:0;
+  overflow:hidden;
+  border-color:#e2e8f1;
+  border-radius:14px;
+  background:#fff;
+  box-shadow:0 10px 30px rgba(31,50,92,.04);
+}
+.config-section-heading {
+  display:flex;
+  align-items:flex-start;
+  gap:13px;
+  padding:20px 24px;
+  border-bottom:1px solid #e8ecf3;
+  background:linear-gradient(135deg,#f8faff,#fff);
+}
+.config-section-index {
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  flex:0 0 34px;
+  border-radius:10px;
+  background:#eaf0ff;
+  color:#3154c7;
+  font-size:11px;
+  font-weight:700;
+}
+.config-section-heading h2 { margin:0 0 4px; font-size:17px; }
+.config-section-heading p { margin:0; color:#6d7788; font-size:12px; line-height:1.6; }
+.form-panel :deep(.t-form) {
+  max-width:none;
+  padding:26px 28px 30px;
+}
+.reference-empty {
+  width:100%;
+  margin:0;
+  padding:11px 12px;
+  border:1px dashed #d9dfea;
+  border-radius:8px;
+  color:#7a8494;
+  font-size:12px;
+}
+.capability-options {
+  width:100%;
+  padding:14px;
+  border:1px solid #e5e9f1;
+  border-radius:10px;
+  background:#fafbfe;
+}
+.picker-toolbar {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding-bottom:14px;
+  border-bottom:1px solid #edf0f4;
+}
+.picker-search-host { flex:1; min-width:0; }
+.picker-search { width:100%; }
+.picker-count {
+  flex:0 0 auto;
+  padding:5px 9px;
+  border-radius:999px;
+  background:#eef3ff;
+  color:#3154c7;
+  font-size:11px;
+  font-weight:600;
+}
+.picker-empty {
+  margin-top:18px;
+  padding:28px 16px;
+  border:1px dashed #d9dfea;
+  border-radius:10px;
+  color:#7a8494;
+  font-size:12px;
+  text-align:center;
+}
+.picker-empty strong,
+.picker-empty p { display:block; }
+.picker-empty strong {
+  color:var(--app-text-primary);
+  font-size:13px;
+}
+.picker-empty p {
+  margin-top:7px;
+  line-height:1.65;
+}
+.picker-empty button {
+  margin-top:13px;
+  padding:6px 11px;
+  border:1px solid #d7dfef;
+  border-radius:7px;
+  background:#fff;
+  color:#3154c7;
+  font-size:11px;
+  font-weight:600;
+}
+.picker-empty button:hover {
+  border-color:#b8c6eb;
+  background:#f7f9ff;
+}
+.publish-check-summary {
+  margin:16px 0 20px;
+  padding:0 16px;
+  border:1px solid #e5e9f1;
+  border-radius:11px;
+  background:#fafbfe;
+}
+.publish-review-panel {
+  padding:18px;
+  border:1px solid #e2e8f1;
+  border-radius:12px;
+  background:#fff;
+}
+.publish-review-heading {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:16px;
+  margin-bottom:14px;
+}
+.publish-review-heading > div > span {
+  color:#6d7788;
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+}
+.publish-review-heading h2 { margin:3px 0 0; }
 .publish-review { margin: 20px 0; }
 .publish-review-scroll { max-height: 360px; overflow: auto; }
 .publish-review-table { table-layout: fixed; }
 .publish-review-table th:first-child { width: 100px; }
 .publish-review-table td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+@media (max-width:720px) {
+  .editor-actions {
+    width:100%;
+    justify-content:flex-start;
+  }
+  .editor-actions .t-button { flex:1 1 140px; }
+  .config-section-heading { padding:17px; }
+  .form-panel :deep(.t-form) { padding:20px 16px 24px; }
+  .picker-toolbar { align-items:stretch; flex-direction:column; }
+  .picker-count { align-self:flex-start; }
+}
 </style>

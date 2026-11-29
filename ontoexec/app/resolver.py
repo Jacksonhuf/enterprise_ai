@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 from typing import Any
+from urllib.parse import urlsplit
 
 from .adapters import MockAuthAdapter, MockC2Adapter
 from .adapters_http import HttpAuthAdapter, HttpC2Adapter
@@ -13,10 +14,43 @@ from .adapters_http import HttpAuthAdapter, HttpC2Adapter
 _cache: dict[str, Any] = {}
 
 
+def _mode(name: str) -> str:
+    mode = os.getenv(name, "mock").strip().lower()
+    if mode not in ("mock", "http"):
+        raise RuntimeError(f"{name} must be mock or http")
+    return mode
+
+
+def _http_url(name: str) -> str:
+    url = os.getenv(name, "").strip()
+    if not url:
+        raise RuntimeError(f"{name} is required when its mode is http")
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise RuntimeError(
+            f"{name} must be an HTTP(S) base URL without userinfo, query or fragment"
+        )
+    return url.rstrip("/")
+
+
+def validate_config() -> None:
+    if _mode("DE_C2_MODE") == "http":
+        _http_url("DE_C2_URL")
+    if _mode("DE_G1_MODE") == "http":
+        _http_url("DE_G1_URL")
+
+
 def c2() -> Any:
-    mode = os.getenv("DE_C2_MODE", "mock").lower()
+    mode = _mode("DE_C2_MODE")
     if mode == "http":
-        url = os.getenv("DE_C2_URL", "http://127.0.0.1:8041")
+        url = _http_url("DE_C2_URL")
         key = f"c2:{url}"
         if key not in _cache:
             _cache[key] = HttpC2Adapter(url)
@@ -28,9 +62,9 @@ def g1() -> Any:
     from .fg_context import authorization
     if authorization.get() is not None:
         return authorization.get()
-    mode = os.getenv("DE_G1_MODE", "mock").lower()
+    mode = _mode("DE_G1_MODE")
     if mode == "http":
-        url = os.getenv("DE_G1_URL", "http://127.0.0.1:8042")
+        url = _http_url("DE_G1_URL")
         key = f"g1:{url}"
         if key not in _cache:
             _cache[key] = HttpAuthAdapter(url)
@@ -42,10 +76,10 @@ def reset() -> None:
     _cache.clear()
 
 
-def mode() -> dict[str, str]:
+def mode() -> dict[str, Any]:
     return {
         "c2": os.getenv("DE_C2_MODE", "mock"),
         "g1": os.getenv("DE_G1_MODE", "mock"),
-        "c2_url": os.getenv("DE_C2_URL", ""),
-        "g1_url": os.getenv("DE_G1_URL", ""),
+        "c2_url_configured": bool(os.getenv("DE_C2_URL", "")),
+        "g1_url_configured": bool(os.getenv("DE_G1_URL", "")),
     }

@@ -46,6 +46,7 @@ class AsyncTaskQueueTests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-task-queue-1",
             "X-Invocation-Purpose": "application_turn",
             "Idempotency-Key": "async-task-so1002",
         }
@@ -80,7 +81,14 @@ class AsyncTaskQueueTests(unittest.TestCase):
                                 json={
                                     "operation": "SERVICE_EXECUTION",
                                     "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
+                                    "channel": "INTERNAL_APPLICATION",
                                     "arguments": {"order_id": "SO1002", "target_quantity": 350},
+                                    "correlation_context": {
+                                        "turn_id": "async-queue-turn",
+                                        "application_release_id": "async-queue-release",
+                                        "assistant_message_id": "async-queue-message",
+                                        "tool_call_id": "async-queue-tool",
+                                    },
                                 },
                                 headers=headers,
                             )
@@ -105,6 +113,7 @@ class AsyncTaskQueueTests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-task-cancel-1",
             "X-Invocation-Purpose": "application_turn",
             "Idempotency-Key": "async-cancel-pending",
         }
@@ -139,7 +148,14 @@ class AsyncTaskQueueTests(unittest.TestCase):
                                 json={
                                     "operation": "SERVICE_EXECUTION",
                                     "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
+                                    "channel": "INTERNAL_APPLICATION",
                                     "arguments": {"order_id": "SO1002", "target_quantity": 350},
+                                    "correlation_context": {
+                                        "turn_id": "async-cancel-turn",
+                                        "application_release_id": "async-cancel-release",
+                                        "assistant_message_id": "async-cancel-message",
+                                        "tool_call_id": "async-cancel-tool",
+                                    },
                                 },
                                 headers=headers,
                             )

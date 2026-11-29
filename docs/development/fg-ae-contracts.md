@@ -65,7 +65,10 @@ C1实现可暂留Go宿主以复用知识库与RAG，业务资源身份仍由C1�
 
 V0.3收紧：直接执行必须提供preconditions.context_receipt；在线应用运行身份必须显式绑定application_id、application_release_id和turn_id。V0.2调用方需同步更新，不能仅替换文档而保持旧载荷。
 
-线协议tenant_id使用十进制字符串，并校验uint64范围。其他ID分别使用app_id、asset_id、resource_id、service_id、session_id、release_id、execution_id，不能互换。时间采用UTC RFC3339；精确Decimal采用字符串并携带类型/单位；禁止NaN与Infinity。
+线协议tenant_id使用十进制字符串，并校验uint64范围。其他ID分别使用app_id、asset_id、resource_id、service_id、session_id、release_id、execution_id，不能互换。时间采用UTC RFC3339；D/E/D3运行时间、完成事件和验证服务初始化均固定`+00:00`，不随服务器本地时区变化。精确Decimal采用字符串并携带类型/单位；禁止NaN与Infinity。
+
+随机不透明执行/证据、取消请求和上下文回执ID使用完整128位UUID十六进制，不截断
+随机熵；确定性幂等/服务执行ID继续使用绑定完整主体的SHA-256命名空间。
 
 ### 3.2 授权与数据范围
 
@@ -107,7 +110,154 @@ D/E结果状态仍为SUCCESS、EMPTY、PARTIAL、FAILED。PARTIAL必须带原因
 
 FGX-14/17采用同一Python业务服务中的薄门面，协调已有模块；不是新增部署服务。FGX-18是可选资源预览，不是重新引入DocReader、文档上传或完整知识库接口。嵌入、解析与原文件下载另行约定；不能拿预览响应代替完整解析链路。
 
+配套OpenAPI的`x-implementation-status`只描述当前固定源码与本地契约测试证据，
+不是部署或生产验收状态。FGX-03/04/05/06/07/08/09/11/14/15/16/17标为
+`LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED`，并通过`x-local-evidence`绑定对应
+非pytest契约测试。Go提供方的FGX-01/02/10/12/13仍为
+`NOT_IMPLEMENTED_IN_AUDITED_FORKS`；FGX-18仍为`PROPOSED_NOT_IMPLEMENTED`。
+状态门禁会用静态AST检查对应Python路由确实存在于`fg_api.py`，并检查证据文件
+存在；它不证明真实Go连接、MySQL多实例、TLS/代理、部署或联合UAT。
+
+FGX-03/05的D/E实现按本文件冻结请求Schema在认证后校验请求对象；未知字段、类型不符、检索词/游标超长、分页越界及缺失服务发现`channel`均返回`INVALID_REQUEST`，且在资源授权与目录筛选前结束。合法请求继续返回`items`和`next_cursor`，本实现不改变目录权威、权限判断或响应结构。
+
+FGX-03/05入口还强制合法X-Request-ID；成功结果分别通过
+DiscoverAssetsResponse/DiscoverServicesResponse Schema，DeError与普通Exception
+返回固定ErrorEnvelope/安全INTERNAL_ERROR。合法发现仍按当前权限逐项过滤，Schema通过
+不等于资源已授权，也不改变本地目录与分页权威。
+
+所有F/G请求校验器及原生D/E写入口递归拒绝NaN和正负Infinity；标准JSON不允许
+这些值，不能利用Python `json`默认扩展绕过对象字段约束。错误返回
+INVALID_REQUEST及不敏感的字段路径，不进入服务定义、任务或D派发。嵌套深度
+最多64层，错误路径截断到256字符；同步服务门面直接调用同样执行有限值检查。
+
+原生上游状态只暴露固定`root=configured`和数据库文件名，不返回材料目录名或
+绝对路径；API层再次覆盖db/root，防止状态实现回退导致路径泄露。
+
+F/G HTTP请求体缺失、畸形JSON或顶层类型不符合FastAPI声明时，统一返回400
+`INVALID_REQUEST`固定安全信封，不返回Pydantic 422明细或输入回显。该映射仅用于
+F/G应用，不改变原生E接口既有的422业务分类。
+
+F/G错误信封包含顶层request_id；合法X-Request-ID仅允许1—128位
+`[A-Za-z0-9_-]`并原样写入body和响应头，缺失/非法值生成安全`request_`加32位hex。
+非法调用方ID不回显，request_id只用于关联追踪，不作为身份或授权依据。
+F/G HTTP响应中间件对成功、框架错误和业务错误统一回写X-Request-ID响应头；成功响应
+不需要为此改变业务JSON Schema。
+D/E调用Go identity/introspect与authorization/check时复用当前请求的安全
+X-Request-ID，使一次业务请求的身份、判权和执行调用可串联；非法/缺失时使用安全生成值。
+D/E调用HTTP C2/G1时同样携带X-Request-ID：优先复用当前执行correlation request_id，
+缺失或非法时生成安全`request_`值。该头只用于跨服务追踪，不改C2/G1业务载荷。
+
+FGX-07的D/E同步路由同样在认证和Idempotency-Key检查后校验完整`ServiceExecutionRequest`：`service_ref`、`channel`、`arguments`、`correlation_context`均必填，渠道固定为`INTERNAL_APPLICATION`，关联上下文的四个ID完整且长度不超过128；未知字段与错误类型不进入资源授权、服务查询或执行。合法请求保持原服务门面参数不变。异步任务入口在可选`operation=SERVICE_EXECUTION`外层下复用同一服务请求校验，非法请求不创建任务或启动worker。
+
+FGX-06直接执行与FGX-07服务执行均在服务身份/委托认证后、请求体和
+Idempotency-Key业务处理前强制合法X-Request-ID。缺失、超长或含非法字符的请求
+返回INVALID_REQUEST固定错误信封，不进入资源授权、执行日志、幂等记录或业务派发；
+合法请求ID原样回显，但只用于追踪，不作为身份或授权依据。
+
+E服务非空SUCCESS输出必须在返回前通过不可变服务定义的output_schema；不匹配返回
+受控EXECUTION_ERROR，路径可记录但不得回显输出值或原始Schema错误。PARTIAL/EMPTY
+结果当前不套用该成功输出校验，需另行冻结语义。PARTIAL的响应状态不变量已收紧：
+必须保留受控error.message作为partial_reason；直接执行仅在可信`data.truncated=true`
+时允许生成明确的截断原因。其他缺少原因的部分成功返回REFERENCE_NOT_READY，不伪造
+通用成功文案。
+
+服务定义提交时还会用Draft7 check_schema校验input_schema与output_schema本身；
+非法Schema返回INVALID_REQUEST且不写入服务目录，避免运行期才出现未受控SchemaError。
+
+FGX-06直接执行的当前兼容Profile要求capability为BASIC_METRIC/BASIC_RULE，target或asset_ref恰有一个且asset_id为1—128字符，payload为对象，幂等键1—256字符；可选preconditions、execution_options和关联字段须符合已知类型/长度/边界，未知字段拒绝。为了兼容现行Go，preconditions/correlation_context仍可省略，payload.rule_ref和asset_ref别名暂保留；这些差异不构成正式Schema冻结。
+
+直接执行`execution_options.max_rows`在进入D前规范化为envelope的`limit`，原请求
+摘要不变；`max_rows`与`limit`同时出现时返回INVALID_REQUEST，避免两个行数口径
+产生歧义。合法范围仍为1—1000。现行Go的limit调用保持原样。
+
+直接执行`execution_options.timeout_ms`与task envelope一致，只接受100—30000的
+真正整数。HTTP Profile对类型或下界错误返回INVALID_REQUEST，D1超上限继续返回
+RESOURCE_LIMIT_EXCEEDED；该约束不等于真实网络请求的硬中止或实际耗时SLO。
+
+直接执行成功结果由D内部结构投影为正式ExecutionResponse：data变为result，
+task_id/meta不返回；实际依赖只从可信资产ID/版本生成，字符串evidence引用投影为
+{execution_id}对象。SUCCESS/EMPTY的error为null，FAILED要求受控错误，PARTIAL带
+partial_reason；错误只保留code/message/retryable。新结果以该形状写入幂等缓存，
+旧D形状缓存命中时仅在响应前投影，不重新派发或就地改写。非成功HTTP兼容错误路径
+与uncertain保护不变。
+
+直接执行payload按capability分支校验：BASIC_METRIC必须有parameters对象，
+parameters最多64个标量；dimensions为ID数组；filters逐项要求property、
+eq/in operator、value（eq为标量、in为标量数组）且禁止未知字段；
+BASIC_RULE必须有rule_ref
+（`rule.`前缀）和inputs对象；inputs最多64个标量属性，禁止未知/嵌套字段。
+rule_ref为现行Go兼容扩展，正式
+ExecutionRequest RulePayload仍只声明inputs，该差异保持OPEN。
+
+BASIC_METRIC例外要求preconditions.context_receipt：D/E验证receipt存在、未过期、
+level为EXECUTION_CONTEXT、包含目标asset_id，且tenant/user/application与当前
+委托一致。缺失/未知/过期/目标或级别错误返回INVALID_REQUEST，主体不匹配返回
+AUTHORIZATION_DENIED。receipt存于D/E数据目录的非秘密原子JSON本地验证库，
+默认5分钟过期；签发和校验会清理过期项，进程重启后可继续校验。存储损坏时
+失败关闭，不签发新回执且不返回畸形成功。该实现不等同生产MySQL多实例共享回执、
+分布式过期索引或持久授权；生产迁移仍需独立评审。BASIC_RULE兼容路径不要求receipt。
+
+同步/异步服务执行与直接执行的correlation_context若携带turn_id或
+application_release_id，而可信principal_context已有同名值，则两者必须完全匹配。
+不一致返回AUTHORIZATION_DENIED，并在服务/D派发前结束。关联上下文只用于追踪，
+不作为授权依据；assistant_message_id/tool_call_id仍只校验格式和长度。
+
+FGX-17的D/E实现按冻结`ReferenceValidationRequest`校验1—100条固定引用、草稿版本及`APPLICATION_RELEASE`用途；每条引用只含`ASSET`/`SERVICE`类型、1—128字符ID/版本和可选契约版本。未知字段或错误类型在资源授权前返回`INVALID_REQUEST`。直接`/executions`已有受控兼容Profile，但正式`ExecutionRequest`的preconditions/rule_ref/profile仍OPEN，待联合冻结。
+
+FGX-17还强制合法X-Request-ID；PASS/BLOCKED成功结果通过
+ReferenceValidationResponse Schema，错误使用固定ErrorEnvelope，普通Exception返回
+安全INTERNAL_ERROR。PASS仍只表示本次逐项检查通过，不构成发布授权、预约或长期有效
+证明。
+
+FGX-09的D/E实现按服务执行ID查询受信完成缓存，重新检查记录owner与当前
+service.invoke后再返回正式`ServiceExecutionResponse`。新记录内部保存service_ref及
+依赖快照引用；旧记录缺失这些元数据时返回409 REFERENCE_NOT_READY，不从当前服务定义
+或调用方输入猜测历史版本。子步骤使用step_id/execution_id/status，错误只投影
+code/message/retryable；evidence_refs、error stage/detail等不进入该契约。POST
+服务执行与异步任务成功结果复用同一正式投影；同键重放返回该正式结果且不重新执行。
+旧缓存缺少服务版本/依赖快照元数据时不得用当前定义补齐。
+
+FGX-07/09错误响应使用固定ErrorEnvelope：request_id与X-Request-ID一致，error仅含
+code/message/retryable；stage/detail/trace_id及原始异常不进入正式响应。其他兼容
+路由保持原错误细节，后续逐路由收口，不把本补充外推为全局错误格式已冻结。
+
+FGX-06直接执行同样使用固定ErrorEnvelope。DeError与D返回的非成功结果均投影为
+code/message/retryable，不返回stage/detail/trace；D路由状态码保留，未知/畸形错误
+回退INTERNAL_ERROR。UNCERTAIN不因错误字段裁剪而丢失，同键重试继续409；调用方从
+execution-requests/lookup读取safe_to_resubmit_same_key=false，不解析error.detail。
+
+FGX-08证据读取响应通过冻结EvidenceResponse：成功只含执行ID、状态、实际依赖、
+来源引用、计算依据和脱敏说明。该路由强制合法X-Request-ID，错误使用固定
+ErrorEnvelope；当前证据权限与owner判断保持不变，不把Schema收口解释为扩大证据访问。
+
+FGX-06/07/08/09路由包装层还捕获普通Exception并返回固定500 INTERNAL_ERROR，
+仅含安全ErrorEnvelope，不暴露异常类型、消息、堆栈或路径。该捕获不改变底层业务
+异常处理；直接执行已写入的UNCERTAIN记录继续保留，必须用原键lookup核实。
+
+FGX-04资产上下文强制合法X-Request-ID，成功通过AssetContextResponse Schema，
+错误使用固定ErrorEnvelope，普通Exception返回安全INTERNAL_ERROR。无权限、未知
+资产或回执失败均不签发context_receipt；chip-gap-metric继续为NOT_READY，Schema
+通过不等于允许执行。该收口不代表真实A目录、版本解析或数据范围已完成。
+
 FGX-11的integration_capabilities用于协商REFERENCE_VALIDATION、ATOMIC_IDEMPOTENCY_LOOKUP、EXECUTION_CANCEL、SERVICE_EXECUTION_CANCEL、RESOURCE_PROJECTION。缺少能力声明按不支持处理。FGX-17未实现时发布链路必须采用已验证的等效逐项检查，不能直接PASS；其余可选能力未实现时不展示可用入口。
+
+FGX-11的D/E实现采用ServiceAuth与必填`X-Request-ID`，不要求用户委托，也不调用
+identity/authorization回调。响应通过冻结`OperationsResponse`；A/B/C无D/E独立探针
+时返回UNKNOWN，D/E按平台存储及集成业务库探针返回UP/DOWN/DEGRADED。能力声明只报告
+可实现事实：REFERENCE_VALIDATION和取消路由依赖可用存储，取消不保证远端终止；
+生产多实例原子幂等与RESOURCE_PROJECTION仍为false。该路由不证明外部C2/G1、真实
+A/B/C服务或生产部署健康，且其Go capture仍待补。执行上下文回执库不可用时，
+D模块报告DEGRADED而非伪造DOWN。可信完成缓存不可用时同样降级D，避免完成结果、
+恢复lookup与幂等查询不可用却仍显示UP。事件outbox不可读或EXHAUSTED时E降级为
+DEGRADED；普通PENDING仍表示可重试，不直接判停。规则执行和服务路由能力声明保持
+既有事实边界。取消请求或取消意图存储不可用时E降级，并关闭
+EXECUTION_CANCEL/SERVICE_EXECUTION_CANCEL能力声明。完成事件恢复计数非零或
+未知时E同样降级，避免业务完成但事件尚未持久入队仍显示UP。同步执行日志不可用时
+D降级；异步任务启用且其存储不可用时E降级，功能禁用则不误报。协作式中止启用且
+信号存储不可用时E降级；中止关闭时该存储不参与健康判断。
+
+FGX-11的DeError与普通Exception同样使用固定安全错误信封；ServiceAuth失败、缺失/
+非法请求ID和不预期探针异常均不返回内部异常、路径或存储细节。
 
 ## 5. F控制面、运行与证据接口
 
@@ -346,9 +496,18 @@ Go模型、MCP、存储等14个支撑配置子视图优先复用上游管理API�
 
 context_receipt、validation_id、scope_ref、release_id与snapshot_ref各自有不同权威，不得互换。发布快照固定能力引用，不冻结动态业务数据；as_of/数据快照需具体服务定义支持，不能由F假定所有调用自动使用同一数据时点。
 
+D/E Python错误目录覆盖正式ErrorDetail全部code。`CANCELLATION_NOT_SUPPORTED`映射为
+409且retryable=false，表示当前目标不支持取消；取消路由仍优先返回正式
+CancelResponse的`NOT_SUPPORTED`业务状态，不以错误码替代成功响应语义。
+
 D/E完整业务结果只在必要运行内存中提供给模型。ToolResult.Data、SSE和AgentSteps只存获权小投影及引用；Output同样需清理，防止通过文本结果持久化整表。委托、凭据和原始秘密不能进入模型、日志、历史或证据链接URL。
 
 G2只保存关键事件和关联，完整执行证据由D3掌握。Python业务与Go审计不能构成单事务：关键写操作必须有可靠事件保护，未完成前不得承诺生产就绪。只读执行的审计失败也需可查并补偿，不能将授权拒绝改成允许。
+
+D3证据的`result_digest`使用完整SHA-256（64位小写hex），对规范化JSON结果计算；
+不再以`sha256:`前缀标注截断到128位的摘要。TTL/B2/B3上游文件sha256同样使用
+完整64位hex，不以前缀标注截断摘要。摘要规范化拒绝NaN/Infinity，不能对非标准JSON
+生成证据摘要。
 
 ## 8. 排除DocReader后的资源交互
 
@@ -500,6 +659,18 @@ request_digest为sha256:加64位小写十六进制。沿用execution_recovery身
 提示来查询取消意图。旧记录无可信关联时不自动认领、不建议换键重放，需人工核实。
 async_task_id分支继续按异步任务归属及当前服务授权恢复，本补充不改变其Schema。
 
+FGX-14入口在认证后校验operation、idempotency_key与request_digest核心字段；为兼容
+现有异步与恢复调用，另校验可选的async_task_id、execution_id、
+service_execution_id。async_task_id必须匹配`atask_`加24位小写hex，提示ID须为
+1—128字符；其他未知字段拒绝。非法请求在恢复或异步任务查询前返回
+`INVALID_REQUEST`。普通lookup仍不得使用调用方execution_id提示进行授权或结果选择。
+
+FGX-14的UNKNOWN成功响应通过ExecutionLookupResponse Schema，DeError及普通Exception
+返回固定安全错误信封。该入口现按通用协议强制合法X-Request-ID：认证后、请求体校验
+及恢复/异步任务查询前，缺失、超长或含非法字符的请求ID返回INVALID_REQUEST固定
+错误信封。Go公共认知客户端已统一生成该请求头；Python异步、恢复、取消关联和订单
+测试调用方均已同步。请求ID只用于追踪，不作为身份、授权或恢复凭据。
+
 
 ## 2026-11-24 实现补充：执行取消可信授权（R14）
 
@@ -508,20 +679,41 @@ async_task_id分支继续按异步任务归属及当前服务授权恢复，本�
 授权规则复用普通恢复：直接指标检查execution.invoke及asset.context.read，
 直接规则检查execution.invoke，服务及所属子执行检查service.invoke。
 
+取消请求在认证后先校验reason为1—256字符。当前Go stop还发送可选session_id与
+message_id各1—128字符，D/E为兼容现链路接受这组字段，但要求二者同时出现并拒绝
+单边字段或其他额外字段；正式
+`CancelRequest`仍只声明reason且禁止额外字段，因此本兼容扩展保持OPEN，需联合
+版本化契约后收口。非法取消请求不得查找记录、写意图或生成幂等响应。
+
+FGX-15/16错误响应使用固定ErrorEnvelope，普通Exception返回安全INTERNAL_ERROR；
+成功响应通过正式CancelResponse并经X-Request-ID门禁。取消入口在认证后、请求体和
+执行记录处理前要求1—128位`[A-Za-z0-9_-]`请求ID；缺失或非法值返回INVALID_REQUEST。
+响应只保留cancel_request_id、target_id、status和可选message，不允许兼容期
+`downstream_abort_signaled`等额外字段。
+
 | 情况 | 响应/行为 |
 |---|---|
 | 未知、跨租户/用户/应用、旧无绑定、错误入口的执行ID | 404 ASSET_UNAVAILABLE，无取消副作用 |
 | 当前权限撤销 | 403 AUTHORIZATION_DENIED，已有取消缓存也不能绕过 |
-| 已完成且有权 | NO_OP_ALREADY_COMPLETED，不执行也不新增用量 |
-| 已授权的进行中服务，协作中止关闭 | CANCEL_RECEIVED并保存取消意图 |
-| 已授权的进行中服务，协作中止开启 | CANCEL_ACCEPTED并发送协作信号；不表示已经终止 |
+| 已完成且有权 | ALREADY_TERMINAL，不执行也不新增用量 |
+| 已授权的进行中服务，协作中止关闭 | ACCEPTED并保存取消意图；不表示已经终止 |
+| 已授权的进行中服务，协作中止开启 | ACCEPTED并发送协作信号；不表示已经终止 |
 | 同主体、同入口、同幂等键、同目标 | 重新授权后重放原取消响应 |
 | 同主体、同入口、同键换另一个已授权目标 | 409 IDEMPOTENCY_CONFLICT |
+
+旧缓存的CANCEL_RECEIVED/CANCEL_ACCEPTED投影为ACCEPTED，
+NO_OP_ALREADY_COMPLETED投影为ALREADY_TERMINAL；旧额外字段不返回。无法映射的
+旧状态、缺失或非法关联ID返回安全INTERNAL_ERROR，不以畸形成功响应放行。
 
 取消幂等键按完整可信主体及入口计算哈希命名空间；不同主体和入口不共享响应。
 旧未隔离的取消缓存不自动迁移。服务子执行ID可走直接取消入口，按所属服务判权，
 协作信号指向所属服务执行ID。当前运行跟踪仅覆盖服务路径；未登记的直接执行不会被
 臆测为可取消。JSON验证存储不等同生产多实例原子受理，崩溃残留和中断恢复仍待验收。
+
+本地单进程实现对完整主体/入口/幂等键使用引用计数键锁，在重新授权和目标查找后，
+串行执行replay、取消副作用和幂等响应记录。同一键并发取消不同已授权目标只能生成
+一个目标响应，其余请求返回409 IDEMPOTENCY_CONFLICT并不得修改取消状态。无幂等键
+时按入口与目标串行。该锁不等同跨进程/MySQL原子幂等，生产多实例仍需数据库门禁。
 
 
 ## 2026-11-24 实现补充：异步队列进程中断恢复（R14-1A）
@@ -542,6 +734,27 @@ lookup并核实提供方状态，不通过换键或重启自动重提。提交�
 未新增状态枚举，lookup继续返回FAILED及原错误，safe_to_resubmit_same_key=false。
 启动前取消与worker认领在同一锁中提交，迟到worker不得重置CANCELED为RUNNING。
 该范围仅为Linux单进程JSON验证队列；Go Turn/同步执行/生产多实例恢复另验收。
+
+异步任务记录持久化为PENDING后，worker租约获取或线程启动失败不再遗留永久PENDING。
+实现关闭已取得的租约副本，将同一任务记录写为FAILED/INTERNAL_ERROR，
+retryable=false，detail.admission_failed=true、recovery_required=true、
+safe_to_resubmit_same_key=false，并只返回固定安全错误信息，不回显原始异常。HTTP
+受理失败不证明业务已经执行或未执行；同键同载荷重放返回该失败记录，继续要求核对原状态，
+不自动重跑或换键。
+
+异步RUNNING任务取消始终先保存取消意图，协作式中止仅作为后续可选能力：
+CANCEL_RECEIVED表示意图已记录但未声称中止，CANCEL_ACCEPTED才表示已保存并发出
+协作信号。按async_task_id恢复会带入任务已有的service_execution_id；IN_PROGRESS
+等非终态响应可标注cancel_intent_recorded=true，但不改变任务状态或结果，也不作为
+重放授权。意图存储失败返回INTERNAL_ERROR且recorded=false；中止信号失败返回
+INTERNAL_ERROR且recorded=true、downstream_abort_signaled=false，不回显原始异常。
+
+异步任务扩展的提交、轮询和取消三个HTTP入口均先完成服务认证与委托认证，再强制
+合法X-Request-ID。非法请求不读取任务、不调用当前service.invoke、不创建任务或
+写取消状态；合法请求ID只用于关联追踪，不替代归属、授权或幂等键。
+三入口的未预期异常统一返回固定安全INTERNAL_ERROR，不返回异常类型、文本、堆栈
+或存储细节。DeError保留既有错误码与HTTP分类，但HTTP响应只含
+request_id/code/message/retryable，stage/detail不进入错误信封。
 
 
 ## 2026-11-24 实现补充：Go服务轮次只读恢复（R14-1B第一切片）
@@ -861,6 +1074,9 @@ mockae里的READY/指标成功仅为协议测试替身，不能推断真实D/E�
 记录身份，不发送给G。队列旧格式在投递前持久分配该ID，独立flusher按快照投递，
 回写时与当前队列合并；同event_id的新记录也不会被误删。网络期间允许并发入队。
 入队、迁移及确认回写通过临时文件fsync+原子替换，失败保留原队列；损坏文件不清空。
+outbox加载与入队同时校验事件/header JSON只含有限数值、嵌套不超过64层，
+event_id和outbox_id不超过128字符；NaN、Infinity或过深结构使队列失败关闭，
+不得继续投递，也不以清理队列方式掩盖损坏。
 
 HTTP成功到本地删除之间退出可能重复发送原event_id和Idempotency-Key；G仍须按
 既有事件身份去重。8次重试上限、退避、未来next_at和失败记录留存不变。
@@ -884,6 +1100,8 @@ ACCEPTED或DUPLICATE才确认接收。空/坏JSON、错事件、缺/多字段、
 确认后仍通过本地原子回写删除队列记录；该回写前退出可再投同ID，由G去重。
 EventReceipt只说明该接收端的接受/去重结果，不是其他下游已消费或跨系统exactly-once
 保证。JSON/SQLite重开验证不替代真实MySQL、生产身份、多实例与消费环境验收。
+每次outbox投递还生成新的安全`X-Request-ID`（`event_`+32位hex），用于关联本次
+HTTP尝试；业务event_id与Idempotency-Key继续稳定，不因request_id变化而重造事件。
 
 
 ## 2026-11-26：完成审计/用量事件组先落盘再投递
@@ -900,6 +1118,59 @@ outbox提交中保存，再调用既有flusher尝试发送。两条事件内容/
 该原子提交只覆盖事件组文件，不包含之前业务执行的数据库事务或之后G接收事务；
 业务成功到首次入队之间仍有窗口。生产MySQL、整体业务事务及多实例需后续验收。
 继续沿用单D/E独占目录与调用路径触发重试，不新增后台调度或跨系统exactly-once保证。
+
+
+## 2026-11-29：服务/直接执行完成事件与完成缓存两阶段恢复
+
+服务成功以及直接执行SUCCESS后的AuditEvent/UsageEvent先在内存生成一次，与可信完成结果一起写入
+完成缓存原子文档的`pending_completion_events`。完成缓存写入失败时不发送任何事件；
+写入成功后才原子入队outbox。入队成功后立即清除待入队标记，再按既有flusher尝试
+网络投递。
+
+直接执行生成`execution.completed`审计事件与`CALL`用量事件，producer为D，审计
+资源为`EXECUTION/{execution_id}`，结构以冻结AuditEvent/UsageEvent为准。EMPTY、PARTIAL和FAILED当前不生成
+成功完成事件；其审计语义仍需单独确认，不能用success事件代替失败或部分结果。
+直接执行与服务执行完成事件的`correlation.turn_id`为可选字段；可信principal缺少
+Turn时省略该键，不写入空字符串或伪造Turn，避免产生不符合ID约束的事件。
+
+若完成写入后、outbox入队前进程退出，启动恢复和事件worker继续扫描待入队标记；
+启动只负责持久入队，网络投递由worker或既有flusher执行，避免启动被外部回调阻塞。
+若outbox已持久但清除标记前退出，恢复按`(kind,event_id)`跳过已有事件，再清除标记，
+避免本地重复append；event_id和Idempotency-Key保持稳定。恢复过程不重执行E业务。
+完成缓存健康检查同时校验待入队批的kind/event/event_id结构；损坏标记使完成缓存
+和总健康明确UNAVAILABLE，不允许恢复流程静默跳过。
+完成缓存、context receipt、中止信号、取消请求、取消意图、异步任务和in-flight
+journal共用严格本地JSON读写：
+拒绝重复对象键、NaN/Infinity、非字符串键、未知值类型和超过64层嵌套；非法写入
+不替换原文件，损坏读取使对应健康检查失败关闭。
+SQLite `de_task`、`de_evidence`、`de_service`和`de_release`的JSON列使用同一严格
+加载/序列化器；任务回放、证据读取、服务定义和发布策略不再接受重复键或非有限值。
+平台库健康使用只读URI，每张表最多抽样100行的JSON列，任一非对象根、重复键、
+非有限值或超深结构均使数据库状态UNAVAILABLE；探测不创建或修复数据库。
+业务场景库健康按当前数据源核对全部必需表：本地CSV使用单数表集合，上游模式
+核对已映射业务表并允许缺少可选document补充表；任一所需要表缺失即UNAVAILABLE。
+证据清理保留期只接受0—3650的显式整数；环境配置非法时F/G与原生API启动失败，
+直接`d3.purge`调用也在访问存储前拒绝负数、布尔、小数和超上限值。
+上游SQLite库强制重建使用同目录临时库，DDL、数据导入和可选文档表全部完成后
+再原子替换旧库；中途失败清理临时库并保留上一份可用数据库。
+本地CSV回退业务库同样使用临时库构建，全部表和CSV读取成功后才原子替换；
+读取或建表失败不会删除上一份场景库。
+角色策略、资产目录、冻结契约、bootstrap示例服务和审计JSONL同样使用共享严格
+读写器，配置歧义或非标准数值在消费前失败关闭。
+上游接入状态缓存使用同一严格原子写入；非法上游统计不会覆盖最近一次有效状态。
+`/healthz`的`completion_event_recovery_pending`只返回待恢复批数量；完成缓存不可读时
+返回null而不是伪报零。计数存在不使健康自动降级，实际投递状态仍以outbox和
+completion_cache_status为准。D/E烟测要求该计数为明确零，避免恢复悬挂时全链仍通过。
+outbox按`(kind,event_id)`去重时若已有事件内容不同，返回本地冲突并保留原记录与
+待入队标记；同ID不同内容不能被静默跳过、覆盖或计作恢复成功。
+完成缓存、同步执行日志、异步任务、取消请求/意图、中止信号和上下文回执照的私有
+读/写入口均自带可重入进程锁，外层事务性调用通过RLock安全重入；Windows原子替换
+不再依赖调用方恰好持有锁。
+
+该两阶段保护当前覆盖服务执行完成、直接执行SUCCESS完成事件和D/E本地JSON完成缓存，关闭单机独占目录下
+“业务完成写入与首次outbox入队”之间的事件丢失/先发后失败缝隙。它不是完成缓存、
+outbox与MySQL业务库的单事务；直接执行非成功事件、其他业务事件、真实MySQL同事务、
+多实例竞争、断电完整性和跨系统exactly-once仍需后续验收。
 
 
 ## 2026-11-26：入队后投递失败与业务完成结果隔离
@@ -934,6 +1205,44 @@ status=UP与投递健康独立，不能用UP或pending=0代替CLEAR。
 队列读取/解析失败返回503 {"status":"DEGRADED","outbox_delivery_status":"UNAVAILABLE"}，
 不提供伪造零计数；不包含事件、凭据、文件路径或原始异常详情。快照不改队列也不触发
 重试。联调脚本要求CLEAR且全部五个计数明确为整数零，旧缺字段快照不能通过。
+
+启用`DE_FG_ASYNC_TASKS`时，`/healthz`同时只读检查异步任务文档。文件损坏、
+不可读、根节点非对象或任务记录非对象返回503 DEGRADED及
+`async_task_store_status=UNAVAILABLE`；功能关闭返回DISABLED且不读取文件，
+可用文档返回AVAILABLE。该探针不修复、重写或迁移任务，也不返回路径、任务内容、
+凭据或原始异常。
+
+`/healthz`还只读检查同步执行日志与可信完成缓存，分别返回
+`sync_journal_store_status`和`completion_cache_status`。文件有效或尚不存在为
+AVAILABLE；损坏、不可读、根节点非对象或记录非对象为UNAVAILABLE，并使总状态
+返回503 DEGRADED。探针不修改文件，也不返回记录主体或原始异常。
+
+取消幂等记录、取消意图与协作中止信号同样纳入只读健康检查，分别返回
+`cancel_request_store_status`、`cancel_intent_store_status`和
+`abort_signal_store_status`。执行上下文回执库返回
+`context_receipt_store_status`；文件有效或尚不存在为AVAILABLE，损坏、不可读、
+根节点非对象、记录/principal/versions/level结构错误或到期时间非法为UNAVAILABLE。
+前三者要求记录对象、取消请求body如存在须为对象，
+中止信号值必须为布尔；协作中止关闭时中止信号状态为DISABLED且不读取旧文件，
+启用时结构不符或不可读才使总状态返回503 DEGRADED。健康探针
+不改变取消状态或远端中止语义。回执健康探针只做内存校验，不清理或重写过期记录；
+过期清理仅在签发或执行校验时发生。
+
+D/E烟测在启动和SO1002全链结束都要求服务status=UP、outbox CLEAR且五项计数明确
+为零；异步任务存储须为DISABLED或AVAILABLE，完成缓存、同步日志、取消请求、
+取消意图、执行上下文回执库和平台数据库须为AVAILABLE，中止信号须为
+DISABLED或AVAILABLE，
+`completion_event_recovery_pending`须为明确整数零。字段缺失、类型错误或UNAVAILABLE
+均阻止烟测成功，不能用outbox=0代替其他关键存储健康。
+
+`/healthz`对平台SQLite使用`mode=ro`只读URI和有界`de_service`表探针，返回
+`platform_database_status`。库缺失、损坏、不可读或缺必需表为UNAVAILABLE并返回
+503 DEGRADED；探针不创建、修复或迁移数据库，也不返回路径或原始SQL错误。
+
+集成模式还对实际业务SQL使用只读`customer_orders`探针，返回
+`scenario_database_status`；优先UPSTREAM DB，否则本地CSV DB。规则模式为
+NOT_REQUIRED，集成模式缺失/损坏/缺表为UNAVAILABLE并使总状态503 DEGRADED。
+烟测在集成模式要求AVAILABLE，规则模式接受NOT_REQUIRED或AVAILABLE。
 
 
 ## 2026-11-26：D/E本机只读排障输出
@@ -1009,6 +1318,12 @@ introspect维持200 active=false，authorization/check维持401。认知HTTP客�
 也不发HTTP，不能当投递成功。该规则不是生产JWT/SSO方案，也未新增密钥强度
 或轮换平台验收。审计/用量接收仅需服务身份，不因缺用户委托签名密钥被阻断。
 既有JSON Schema、事件ID/ACCEPTED与DUPLICATE回执及业务权限边界不变。
+
+D/E在identity/introspect成功后校验principal_context：tenant_id必须为1—20位、
+首位非0且不超过uint64的规范十进制；actor_user_id必须为1—128字符字符串；
+application_id/application_release_id/turn_id如存在也必须为1—128字符。直接、
+同步和异步服务执行额外要求非空application_id。结构错误默认拒绝，不将数字、
+数组或其他类型字符串化后用于owner key。该边界不等同共享SSO/JWT或生产撤销。
 
 
 ## 2026-11-26：浏览器演示身份默认关闭

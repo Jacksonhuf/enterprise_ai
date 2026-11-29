@@ -25,7 +25,7 @@ def queue(tmp_path, monkeypatch):
 def legacy(queue):
     row = {"outbox_id": "stable-record", "kind": "usage-events", "headers": dict(OLD),
            "event": dict(EVENT), "attempts": 0, "next_at": 0}
-    queue.write_text(json.dumps(row) + "\n")
+    queue.write_text(json.dumps(row) + "\n", encoding="utf-8")
     return row
 
 
@@ -38,7 +38,7 @@ def test_new_records_do_not_persist_request_credentials(queue):
     events.enqueue_outbox("usage-events", OLD, EVENT)
     row = events._load_outbox()[0]
     assert row["headers"] == {} and row["event"] == EVENT
-    raw = queue.read_text()
+    raw = queue.read_text(encoding="utf-8")
     assert all(value not in raw for value in OLD.values())
 
 
@@ -81,7 +81,7 @@ def test_legacy_credentials_removed_before_callback_even_when_delivery_fails(que
     assert events.flush_event_outbox(OLD) == 0
     row = events._load_outbox()[0]
     assert row["headers"] == {} and row["event"] == old["event"] and row["outbox_id"] == old["outbox_id"]
-    assert row["attempts"] == 1 and all(value not in queue.read_text() for value in OLD.values())
+    assert row["attempts"] == 1 and all(value not in queue.read_text(encoding="utf-8") for value in OLD.values())
 
 
 def test_enqueue_cleans_existing_headers_in_same_atomic_write(queue):

@@ -52,8 +52,9 @@ def completed(kind="service-executions", suffix="1", owner=None):
 
 
 def cancel(plane, kind, target, key="cancel-key"):
-    return plane[0].post(f"/internal/v1/{kind}/{target}/cancel", json={}, headers={
+    return plane[0].post(f"/internal/v1/{kind}/{target}/cancel", json={"reason": "user_stop"}, headers={
         "Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",
+        "X-Request-ID": "cancel-security-1",
         "X-Invocation-Purpose": "execution_cancel", "Idempotency-Key": key})
 
 
@@ -62,7 +63,7 @@ def test_completed_cancel_authorizes_before_replay(plane, kind):
     target = completed(kind)
     first = cancel(plane, kind, target)
     assert first.status_code == 200, first.text
-    assert first.json()["status"] == "NO_OP_ALREADY_COMPLETED"
+    assert first.json()["status"] == "ALREADY_TERMINAL"
     assert cancel(plane, kind, target).json() == first.json()
     assert len(plane[3]) >= 2
     plane[2].add("execution.invoke" if kind == "executions" else "service.invoke")
@@ -144,7 +145,7 @@ def test_trusted_inflight_cancel_checks_owner_and_permission(plane, monkeypatch,
         plane[2].clear()
         allowed = cancel(plane, "service-executions", "live-svc")
         assert allowed.status_code == 200, allowed.text
-        assert allowed.json()["status"] == ("CANCEL_ACCEPTED" if abort else "CANCEL_RECEIVED")
+        assert allowed.json()["status"] == "ACCEPTED"
         from app.fg_abort_signal import clear_abort, abort_requested
         clear_abort("live-svc")
         child = cancel(plane, "executions", "live-exec")

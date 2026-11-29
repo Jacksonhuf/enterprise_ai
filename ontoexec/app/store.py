@@ -1,11 +1,13 @@
 """平台库：任务、执行、证据、服务、发布。表前缀 de_，不与 A/B/C 混。"""
 from __future__ import annotations
 
-import json
+from contextlib import contextmanager
 import sqlite3
-from typing import Any
+from pathlib import Path
+from typing import Any, Iterator
 
 from .config import PLATFORM_DB
+from .fg_json_store import dumps_json, loads_json
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS de_task(
@@ -29,6 +31,13 @@ CREATE TABLE IF NOT EXISTS de_release(
 );
 """
 
+JSON_PROBE_COLUMNS = {
+    "de_task": ("envelope", "result"),
+    "de_evidence": ("payload",),
+    "de_service": ("definition",),
+    "de_release": ("auth_policy",),
+}
+
 
 def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(PLATFORM_DB)
@@ -36,8 +45,18 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def transaction() -> Iterator[sqlite3.Connection]:
+    conn = connect()
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+
 def init() -> None:
-    with connect() as c:
+    with transaction() as c:
         c.executescript(SCHEMA)
         try:  # 兼容旧库
             c.execute("ALTER TABLE de_task ADD COLUMN result TEXT")
@@ -45,9 +64,40 @@ def init() -> None:
             pass
 
 
+def database_status() -> str:
+    """Read-only schema probe; never creates a missing database."""
+    path = Path(PLATFORM_DB)
+    if not path.is_file():
+        return "UNAVAILABLE"
+    connection = None
+    try:
+        uri = path.resolve().as_uri() + "?mode=ro"
+        connection = sqlite3.connect(uri, uri=True, timeout=1)
+        connection.execute("SELECT 1 FROM de_service LIMIT 1").fetchone()
+        for table, columns in JSON_PROBE_COLUMNS.items():
+            projection = ", ".join(columns)
+            rows = connection.execute(
+                f"SELECT {projection} FROM {table} LIMIT 100"
+            ).fetchall()
+            for row in rows:
+                for value in row:
+                    if value is None:
+                        continue
+                    if not isinstance(value, str):
+                        raise ValueError("JSON column is not text")
+                    if not isinstance(loads_json(value), dict):
+                        raise ValueError("JSON column root must be an object")
+        return "AVAILABLE"
+    except (OSError, sqlite3.Error, ValueError):
+        return "UNAVAILABLE"
+    finally:
+        if connection is not None:
+            connection.close()
+
+
 # ---------------------------------------------------------------- task
 def get_task(task_id: str) -> dict[str, Any] | None:
-    with connect() as c:
+    with transaction() as c:
         r = c.execute("SELECT * FROM de_task WHERE task_id=?", (task_id,)).fetchone()
     return dict(r) if r else None
 
@@ -55,38 +105,38 @@ def get_task(task_id: str) -> dict[str, Any] | None:
 def save_task(task_id: str, envelope: dict[str, Any], status: str,
               execution_id: str | None, created_at: str, error: str | None = None,
               result: dict[str, Any] | None = None) -> None:
-    with connect() as c:
+    with transaction() as c:
         c.execute(
             "INSERT OR REPLACE INTO de_task VALUES (?,?,?,?,?,?,?)",
-            (task_id, json.dumps(envelope, ensure_ascii=False), status, execution_id,
-             created_at, error, json.dumps(result, ensure_ascii=False) if result else None),
+            (task_id, dumps_json(envelope), status, execution_id,
+             created_at, error, dumps_json(result) if result else None),
         )
 
 
 def save_execution(ex: dict[str, Any]) -> None:
-    with connect() as c:
+    with transaction() as c:
         c.execute("INSERT OR REPLACE INTO de_execution VALUES (?,?,?,?,?,?,?)",
                   (ex["execution_id"], ex["task_id"], ex["capability_type"],
                    ex["capability_version"], ex["status"], ex["duration_ms"], ex["created_at"]))
 
 
 def save_evidence(evidence_id: str, execution_id: str, payload: dict[str, Any], created_at: str) -> None:
-    with connect() as c:
+    with transaction() as c:
         c.execute("INSERT OR REPLACE INTO de_evidence VALUES (?,?,?,?)",
-                  (evidence_id, execution_id, json.dumps(payload, ensure_ascii=False), created_at))
+                  (evidence_id, execution_id, dumps_json(payload), created_at))
 
 
 def get_evidence(evidence_id: str) -> dict[str, Any] | None:
-    with connect() as c:
+    with transaction() as c:
         r = c.execute("SELECT * FROM de_evidence WHERE evidence_id=?", (evidence_id,)).fetchone()
     if not r:
         return None
     return {"evidence_id": r["evidence_id"], "execution_id": r["execution_id"],
-            "created_at": r["created_at"], **json.loads(r["payload"])}
+            "created_at": r["created_at"], **loads_json(r["payload"])}
 
 
 def get_evidence_by_execution(execution_id: str) -> dict[str, Any] | None:
-    with connect() as c:
+    with transaction() as c:
         r = c.execute(
             "SELECT * FROM de_evidence WHERE execution_id=? ORDER BY created_at DESC LIMIT 1",
             (execution_id,),
@@ -94,35 +144,35 @@ def get_evidence_by_execution(execution_id: str) -> dict[str, Any] | None:
     if not r:
         return None
     return {"evidence_id": r["evidence_id"], "execution_id": r["execution_id"],
-            "created_at": r["created_at"], **json.loads(r["payload"])}
+            "created_at": r["created_at"], **loads_json(r["payload"])}
 
 
 def get_execution(execution_id: str) -> dict[str, Any] | None:
-    with connect() as c:
+    with transaction() as c:
         r = c.execute("SELECT * FROM de_execution WHERE execution_id=?", (execution_id,)).fetchone()
     return dict(r) if r else None
 
 
 def get_task_by_execution(execution_id: str) -> dict[str, Any] | None:
-    with connect() as c:
+    with transaction() as c:
         r = c.execute("SELECT * FROM de_task WHERE execution_id=?", (execution_id,)).fetchone()
     return dict(r) if r else None
 
 
 # ---------------------------------------------------------------- service
 def save_service(defn: dict[str, Any], created_at: str) -> None:
-    with connect() as c:
+    with transaction() as c:
         c.execute("INSERT OR REPLACE INTO de_service VALUES (?,?,?,?,?)",
                   (defn["service_id"], defn["version"],
-                   json.dumps(defn, ensure_ascii=False), "REGISTERED", created_at))
+                   dumps_json(defn), "REGISTERED", created_at))
 
 
 def list_services() -> list[dict[str, Any]]:
-    with connect() as c:
+    with transaction() as c:
         rows = c.execute("SELECT * FROM de_service ORDER BY service_id, version").fetchall()
     out = []
     for r in rows:
-        d = json.loads(r["definition"])
+        d = loads_json(r["definition"])
         out.append({"service_id": r["service_id"], "version": r["version"],
                     "kind": d.get("kind"), "purpose": d.get("purpose"),
                     "status": r["status"], "created_at": r["created_at"]})
@@ -137,18 +187,18 @@ def get_service(service_id: str, version: str | None = None) -> dict[str, Any] |
 def get_service_record(
     service_id: str, version: str | None = None,
 ) -> tuple[dict[str, Any], str] | None:
-    with connect() as c:
+    with transaction() as c:
         if version:
             r = c.execute("SELECT * FROM de_service WHERE service_id=? AND version=?",
                           (service_id, version)).fetchone()
         else:
             r = c.execute("SELECT * FROM de_service WHERE service_id=? ORDER BY version DESC LIMIT 1",
                           (service_id,)).fetchone()
-    return (json.loads(r["definition"]), r["status"]) if r else None
+    return (loads_json(r["definition"]), r["status"]) if r else None
 
 
 def set_service_status(service_id: str, version: str, status: str) -> None:
-    with connect() as c:
+    with transaction() as c:
         c.execute("UPDATE de_service SET status=? WHERE service_id=? AND version=?",
                   (status, service_id, version))
 
@@ -156,34 +206,34 @@ def set_service_status(service_id: str, version: str, status: str) -> None:
 # ---------------------------------------------------------------- release
 def save_release(service_id: str, version: str, channel: str,
                  auth_policy: dict[str, Any], created_at: str) -> None:
-    with connect() as c:
+    with transaction() as c:
         c.execute("INSERT OR REPLACE INTO de_release VALUES (?,?,?,?,?)",
-                  (service_id, version, channel, json.dumps(auth_policy, ensure_ascii=False), created_at))
+                  (service_id, version, channel, dumps_json(auth_policy), created_at))
 
 
 def list_releases() -> list[dict[str, Any]]:
-    with connect() as c:
+    with transaction() as c:
         rows = c.execute("SELECT * FROM de_release ORDER BY service_id, version, channel").fetchall()
     return [{"service_id": r["service_id"], "version": r["version"], "channel": r["channel"],
-             "auth_policy": json.loads(r["auth_policy"]), "created_at": r["created_at"]} for r in rows]
+             "auth_policy": loads_json(r["auth_policy"]), "created_at": r["created_at"]} for r in rows]
 
 
 def released_on(service_id: str, version: str, channel: str) -> bool:
-    with connect() as c:
+    with transaction() as c:
         r = c.execute("SELECT 1 FROM de_release WHERE service_id=? AND version=? AND channel=?",
                       (service_id, version, channel)).fetchone()
     return r is not None
 
 
 def purge_evidence_before(cutoff: str) -> int:
-    with connect() as c:
+    with transaction() as c:
         cur = c.execute("DELETE FROM de_evidence WHERE created_at < ?", (cutoff,))
         return cur.rowcount or 0
 
 
 def purge_test_services() -> int:
     """清掉测试夹具留下的服务（svc.test.*），保持目录干净。"""
-    with connect() as c:
+    with transaction() as c:
         c.execute("DELETE FROM de_release WHERE service_id LIKE 'svc.test.%'")
         cur = c.execute("DELETE FROM de_service WHERE service_id LIKE 'svc.test.%'")
         return cur.rowcount or 0

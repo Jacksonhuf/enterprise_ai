@@ -25,12 +25,14 @@ class AsyncTaskFailedLookupTests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-task-failed-submit-1",
             "X-Invocation-Purpose": "application_turn",
             "Idempotency-Key": "async-fail-lookup",
         }
         lookup_headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-task-failed-lookup-1",
             "X-Invocation-Purpose": "execution_recovery",
         }
 
@@ -80,7 +82,14 @@ class AsyncTaskFailedLookupTests(unittest.TestCase):
                             json={
                                 "operation": "SERVICE_EXECUTION",
                                 "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
+                                "channel": "INTERNAL_APPLICATION",
                                 "arguments": {},
+                                "correlation_context": {
+                                    "turn_id": "async-failed-turn",
+                                    "application_release_id": "async-failed-release",
+                                    "assistant_message_id": "async-failed-message",
+                                    "tool_call_id": "async-failed-tool",
+                                },
                             },
                             headers=headers,
                         )
@@ -99,7 +108,7 @@ class AsyncTaskFailedLookupTests(unittest.TestCase):
                             json={
                                 "operation": "SERVICE_EXECUTION",
                                 "idempotency_key": "missing",
-                                "request_digest": "sha256:aa",
+                                "request_digest": "sha256:" + "a" * 64,
                                 "async_task_id": task_id,
                             },
                             headers=lookup_headers,

@@ -1,4 +1,4 @@
-"""Cancel on completed execution returns NO_OP_ALREADY_COMPLETED."""
+"""Cancel on completed execution returns ALREADY_TERMINAL."""
 from __future__ import annotations
 
 import os
@@ -23,6 +23,7 @@ class ExecutionCancelCompletedTests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "execution-cancel-completed-1",
             "X-Invocation-Purpose": "execution_cancel",
         }
         class _Resp:
@@ -69,9 +70,9 @@ class ExecutionCancelCompletedTests(unittest.TestCase):
                 )
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
                     client = TestClient(app)
-                    r = client.post("/internal/v1/executions/exe_done_1/cancel", json={}, headers=headers)
+                    r = client.post("/internal/v1/executions/exe_done_1/cancel", json={"reason": "user_stop"}, headers=headers)
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["status"], "NO_OP_ALREADY_COMPLETED")
+        self.assertEqual(r.json()["status"], "ALREADY_TERMINAL")
 
 
 if __name__ == "__main__":

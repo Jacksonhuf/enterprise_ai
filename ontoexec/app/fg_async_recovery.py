@@ -1,12 +1,12 @@
 """Single-process JSON queue recovery; never replay interrupted business work."""
 from contextlib import contextmanager
-import fcntl
 import os
 import re
 import threading
 
 from . import config
 from .fg_idempotency import owner_key, principal_binding, record_for, service_execution_id_for
+from .fg_file_lock import lock_exclusive
 
 
 _guard = threading.Lock()
@@ -85,9 +85,9 @@ def async_runtime():
         return
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     # A second live worker must not interpret the first worker's tasks as crashed.
-    with (config.DATA_DIR / "fg_async_runtime.lock").open("a") as handle:
+    with (config.DATA_DIR / "fg_async_runtime.lock").open("a+b") as handle:
         try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_exclusive(handle)
         except BlockingIOError as exc:
             raise RuntimeError("Async JSON queue requires a single runtime with 独占 data directory") from exc
         with _guard:
@@ -99,3 +99,7 @@ def async_runtime():
             with _guard:
                 _runtime = None
             # close releases flock only after all worker duplicates also close.
+            from .fg_async_tasks import wait_for_async_tasks
+
+            # A timed-out worker keeps its duplicated lock until it actually exits.
+            wait_for_async_tasks(timeout=6)

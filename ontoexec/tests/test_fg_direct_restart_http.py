@@ -66,7 +66,10 @@ def pause(env):
         result = original(env)
         if result[1] != 200 or result[0].get("status") != "SUCCESS":
             raise RuntimeError(str(result))
-    Path(os.environ["TEST_DIRECT_MARKER"]).write_text(json.dumps(result))
+    Path(os.environ["TEST_DIRECT_MARKER"]).write_text(
+        json.dumps(result),
+        encoding="utf-8",
+    )
     signal.pause()
     return result
 fg_api.d.handle = pause
@@ -87,7 +90,7 @@ uvicorn.run(fg_api.app, host="127.0.0.1", port=int(os.environ["TEST_DIRECT_PORT"
         processes.append(process)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
-            assert process.poll() is None, (tmp_path / f"uvicorn-{len(processes)-1}.log").read_text()
+            assert process.poll() is None, (tmp_path / f"uvicorn-{len(processes)-1}.log").read_text(encoding="utf-8")
             try:
                 if httpx.get(base + "/healthz", timeout=.5, trust_env=False).status_code == 200:
                     return process
@@ -98,6 +101,7 @@ uvicorn.run(fg_api.app, host="127.0.0.1", port=int(os.environ["TEST_DIRECT_PORT"
 
     def headers(purpose):
         return {"Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",
+                "X-Request-ID": "direct-restart-http-1",
                 "X-Invocation-Purpose": purpose, "Idempotency-Key": "direct-crash-key"}
 
     def invoke():
@@ -122,17 +126,17 @@ uvicorn.run(fg_api.app, host="127.0.0.1", port=int(os.environ["TEST_DIRECT_PORT"
                 time.sleep(.02)
             assert marker.exists(), "direct handler never reached crash boundary"
             if phase == "after":
-                assert json.loads(marker.read_text())[0]["status"] == "SUCCESS"
+                assert json.loads(marker.read_text(encoding="utf-8"))[0]["status"] == "SUCCESS"
             process.send_signal(signal.SIGKILL)
             assert process.wait(timeout=10) == -signal.SIGKILL
             assert pending.result(timeout=5) is None
         before = execution_count()
         assert before == (1 if phase == "after" else 0)
         marker.unlink()
-        journal_before = json.loads((tmp_path / "fg_in_flight.json").read_text())
+        journal_before = json.loads((tmp_path / "fg_in_flight.json").read_text(encoding="utf-8"))
         assert len(journal_before) == 1 and next(iter(journal_before.values()))["state"] == "RUNNING"
         start()
-        journal_after = json.loads((tmp_path / "fg_in_flight.json").read_text())
+        journal_after = json.loads((tmp_path / "fg_in_flight.json").read_text(encoding="utf-8"))
         assert next(iter(journal_after.values()))["state"] == "INTERRUPTED"
         response = invoke()
         assert response.status_code == 409, response.text

@@ -22,9 +22,9 @@ def main() -> None:
     summary_path = Path(sys.argv[1])
     in_path = Path(sys.argv[2])
     out_path = Path(sys.argv[3]) if len(sys.argv) > 3 else in_path
-    data = json.loads(summary_path.read_text())
+    data = json.loads(summary_path.read_text(encoding="utf-8"))
     seconds = to_seconds(data["elapsed"])
-    text = in_path.read_text()
+    text = in_path.read_text(encoding="utf-8")
     lines = []
     found = False
     for line in text.splitlines():
@@ -39,7 +39,10 @@ def main() -> None:
     if not text.startswith("# OPENMETRICS_MIXED_READ"):
         lines.insert(0, banner.rstrip())
     body = "\n".join(lines)
-    out_path.write_text(body + ("\n" if not body.endswith("\n") else ""))
+    out_path.write_text(
+        body + ("\n" if not body.endswith("\n") else ""),
+        encoding="utf-8",
+    )
     print(f"Wrote {out_path} (mixed read {seconds:.6g}s)")
 
 

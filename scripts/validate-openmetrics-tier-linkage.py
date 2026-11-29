@@ -24,8 +24,8 @@ def to_seconds(elapsed: str) -> float:
 def main() -> None:
     tier_path = Path(sys.argv[1])
     om_path = Path(sys.argv[2])
-    tiers = json.loads(tier_path.read_text())["tiers"]
-    text = om_path.read_text()
+    tiers = json.loads(tier_path.read_text(encoding="utf-8"))["tiers"]
+    text = om_path.read_text(encoding="utf-8")
     got = {
         m.group(1): float(m.group(2))
         for m in re.finditer(r"^(cognara_fg_\w+)\s+([\d.eE+-]+)\s*$", text, re.MULTILINE)

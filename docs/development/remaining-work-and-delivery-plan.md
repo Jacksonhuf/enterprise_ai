@@ -30,26 +30,26 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | ID | 优先级 | 剩余任务/当前缺口 | 验收标准 | 前置/责任 | 粗估 | 当前状态 |
 |---|---|---|---|---|---:|---|
 | R01 | P1 | 公共配置列表仍返回固定值 | 使用已保存的本企业公告；保存/刷新/重启/清空一致；旧版本冲突不覆盖；无权拒绝；HTML按文本展示；数据库失败不伪报成功 | F/G，现有settings接口 | 1 | 专项已验收：PR #40最终head完整CI通过；不含全用户公告投放 |
-| R02 | P1 | 完整页面与API验收映射 | 对本节后的每个F/G设计条目、启用配置页及既有API登记源码、测试、截图或缺口；路由/Tab/Drawer不重复计数；逐项给出Mock/真实状态 | F/G，冻结现有范围 | 2–3 | 部分实现：v1.43 全 17 条目 matrix+CI；API 证据链 v0.85+；字段截图/Figma 仍待 |
-| R03 | P0 | 偶发UI生命周期异常根因未确认 | 保留pageerror失败门禁；复现时记录调用栈并修复；抽屉/Tab/后退/快速导航回归；不能仅因一次通过宣称根治 | F/G；PR39诊断保留 | 1–3 | 部分完成：PR40修复RadioGroup卸载后测量且最终CI通过；其他UI路径仍待R02/R18验收 |
+| R02 | P1 | 完整页面与API验收映射 | 对本节后的每个F/G设计条目、启用配置页及既有API登记源码、测试、截图或缺口；路由/Tab/Drawer不重复计数；逐项给出Mock/真实状态 | F/G，冻结现有范围 | 2–3 | 部分实现：当前 matrix v1.50（17条目、41个R18 slug）+CI；API证据链v0.85+；3个已核对Figma节点已有机器可校验路由/角色/视口/状态映射并纳入`test:cognara`，其余node-id/字段截图仍待 |
+| R03 | P0 | 偶发UI生命周期异常根因未确认 | 保留pageerror失败门禁；复现时记录调用栈并修复；抽屉/Tab/后退/快速导航回归；不能仅因一次通过宣称根治 | F/G；PR39诊断保留 | 1–3 | 部分完成：PR40修复RadioGroup卸载后测量且最终CI通过；新增无node_modules可运行的4项生命周期离线门禁；其他UI路径仍待R02/R18验收 |
 | R04 | P0 | MySQL业务关系模型与迁移设计 | 应用、草稿、发布、授权、会话、消息、异常、用量、设置逐表说明租户键/索引/CAS/事务；明确审计原子性、导入导出、旧格式升级、回退策略；兼容原API | F/G；现有schema1/2 | 2–3 | 设计完成：见关系模型设计；后续实施与迁移门禁分别验收 |
 | R05 | P0 | 应用/草稿/发布/检查拆表 | 真实MySQL升级和重启；不可变快照、检查版本绑定、并发草稿409、发布原子性与租户隔离；旧快照迁移前后API等价 | R04，F/G | 3–5 | 实现完成（代码）：A–D与apply后重启/双连接CAS/编译态GET等价已专项；整项待生产运维apply与R20多实例门禁登记已验收 |
 | R06 | P0 | 授权与租户范围拆表 | 主体/资源/操作/范围索引；创建去重、撤销幂等；并发授权与撤销正确；事务失败无部分审计/授权 | R04，F/G | 2–4 | 实现完成（代码）：schema4 迁移/读/写/快照；R20 多实例并发另验 |
 | R07 | P0 | 会话/消息/Turn拆表 | 按租户/应用/用户/会话分页；重启完成结果重放；撤权后脱敏；并发写无丢失；迁移对账 | R04，F/G | 3–5 | 实现完成（代码）：schema5 迁移/读/写/快照；schema8 治理 usage 分页与撤权脱敏 MySQL 验收（v0.81） |
 | R08 | P1 | 异常/用量/设置拆表及锁收敛 | 筛选分页、异常CAS、配置CAS、用量去重等价；移除对应聚合整段更新；真实MySQL多进程并发及慢查询证据 | R04–R07，F/G | 3–5 | 实现完成（代码）：settings/exceptions/usage schema6–8 迁移/读/写/快照；R20 并发与生产 apply 另验 |
-| R09 | P0 | 共享生产身份方案与接入点 | 与团队明确SSO/JWT发行方、audience、租户/角色映射、撤销及密钥轮换；验证身份只能显式demo启用；缺失配置默认拒绝 | F/G实现端口；共享身份团队提供约定 | 2–3 | 部分实现：服务认证缺配置默认拒绝、演示身份显式启用（2026-11-26）；共享SSO/JWT提供方、真实撤销/轮换仍待对齐 |
+| R09 | P0 | 共享生产身份方案与接入点 | 与团队明确SSO/JWT发行方、audience、租户/角色映射、撤销及密钥轮换；验证身份只能显式demo启用；缺失配置默认拒绝 | F/G实现端口；共享身份团队提供约定 | 2–3 | 部分实现：服务认证缺配置默认拒绝、身份失败401 AUTHENTICATION_REQUIRED、演示身份显式启用、可信principal类型/租户格式及执行application绑定已补；共享SSO/JWT提供方、真实撤销/轮换仍待对齐 |
 | R10 | P0 | 真实登录/用户/组/角色接入 | 使用共享身份源；过期/错aud/跨租户/撤销拒绝；组变化影响授权；UI不把演示固定列表当真实身份；退出清理 | R09，身份团队+F/G | 3–5 | 待外部联调；可先适配Mock |
-| R11 | P0 | A–E契约与输出Schema冻结 | 逐操作核对当前契约、错误码、分页、版本、幂等、超时与输出字段；拒绝未知能力；变更需版本化；维护HTTP捕获验证 | F/G+D/E；以 fg_api 为联调基线 | 2–3 | **开发中**：主路径已由 D/E 实现；capture 扩展与 FGX 差异冻结见 roadmap R11-β |
-| R12 | P0 | 真实A–E调用与权限链验收 | 目录→配置引用→发布→会话→执行→证据追溯完整真实链；双身份和权限/范围；403/撤权/退役/超时/不可用；不用Mock替代真实通过 | demo 身份可启 R12-α；生产身份仍依赖 R09 | 3–5 | **开发中**：双进程烟测+CI；全链 HTTP 验收见 roadmap R12-β–δ |
-| R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：schema9 co-commit + worker 端到端专项（v1.124–125）；D/E 生产回执与运维 SLO 仍待 |
-| R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中**：恢复/取消归属与撤权、异步中断识别已补；Go Turn重启与生产原子恢复仍待 |
-| R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | 待开发 |
+| R11 | P0 | A–E契约与输出Schema冻结 | 逐操作核对当前契约、错误码、分页、版本、幂等、超时与输出字段；拒绝未知能力；变更需版本化；维护HTTP捕获验证 | F/G+D/E；以 fg_api 为联调基线 | 2–3 | **开发中**：主路径已由 D/E 实现；发现、FGX-03/05正式分页响应/错误信封、FGX-04资产上下文正式响应/错误信封、FGX-07服务执行正式POST响应与错误信封、FGX-06直接执行正式成功/错误响应、FGX-06/07请求ID强制、FGX-08证据正式响应与错误信封、FGX-09正式受权查询与错误信封、FGX-06/07/08/09意外异常安全信封、FGX-14恢复lookup正式UNKNOWN响应/错误信封及请求ID强制、FGX-17引用验证正式响应/错误信封、FGX-11运维状态正式响应/错误信封、成功服务输出Schema、PARTIAL真实原因fail-closed、直接执行兼容Profile/载荷分支/max_rows/timeout、F/G与原生写路由有限JSON/深度、400请求体验证/request_id错误信封、metric回执本地持久化/turn/release关联绑定、取消原因入口及Go兼容追踪字段成对约束已严格校验；PARTIAL/EMPTY业务输出Schema策略及正式`ExecutionRequest`差异仍OPEN；capture扩展与FGX差异冻结见roadmap R11-β |
+| R12 | P0 | 真实A–E调用与权限链验收 | 目录→配置引用→发布→会话→执行→证据追溯完整真实链；双身份和权限/范围；403/撤权/退役/超时/不可用；不用Mock替代真实通过 | demo 身份可启 R12-α；生产身份仍依赖 R09 | 3–5 | **开发中**：双进程烟测+CI；identity/authorization本机真实TCP回调成功/拒绝/fail-closed已补；生产SSO/G1与全链HTTP验收仍见roadmap R12-β–δ |
+| R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：schema9 co-commit + worker 端到端专项；本地 outbox 读写锁、事件载荷有限值/64层深度校验、稳定事件身份、服务完成与直接执行SUCCESS两阶段恢复、event_id去重及同ID异内容冲突失败关闭、本机真实TCP 429/DUPLICATE/无效回执/8次耗尽矩阵已补；直接执行非成功/其他业务事件首次入队、真实 MySQL同事务/多实例、生产回执与 SLO 仍待 |
+| R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中**：恢复/取消归属与撤权、异步中断识别、单进程同键取消串行、worker启动失败立即落FAILED、异步取消意图持久化与IN_PROGRESS恢复标注、异步提交/轮询/取消请求ID与受控错误信封、FGX-15/16正式错误信封、正式CancelResponse成功枚举/请求ID及旧缓存投影、前端停止接收警告/远端未知语义已补；Go Turn重启、真实远端强制中止、生产多实例原子恢复仍待 |
+| R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | **开发中**：固定版本`internal/container`、`internal/handler/session`与`cmd/server`已通过`make check-host-compile`；Session handler 498项及SessionService 174项行为测试通过`make check-host-session`；正式Container替换、Session/消息/路由装配、生产配置和真实联调仍待 |
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调；协议测试已有 |
 | R17 | P1 | 启用能力的Go组件接入 | 逐项选择MCP/网页搜索/文档读取/存储/向量/队列/Skills中首期实际需要项；复用Go组件；有权才执行、参数校验、超时、脱敏、真实连接；未启用保持明确禁用 | R09、R16；每个提供方单独验收 | 每项2–4 | 待范围确认，不能承诺全部移植 |
-| R18 | P1 | 全页面视觉与交互验收 | 逐页对照当前Figma/UI规范；角色导航、蓝色主题、字体/间距/密度、左下账户、无架构编号；空/错/加载/拒绝/窄屏/键盘；截图差异闭环 | R02，F/G；当前设计文件 | 3–5 | 开发中：38 抽页 CI+缺口清单 v1.43；Figma/键盘关项仍开放 |
-| R19 | P1 | 供应链验证数据扩展 | 增加无缺口/多物料/无权限/退役版本/缺数据等可重复夹具；记录来源、脱敏与预期值；规则计算正确，模型不编数字；真实数据与合成数据分开 | R11；D/E `rules` 模式 | 2–3 | **开发中**：SO1002 四物料表 + 无缺口/非法订单；SO1003独立SQL回归已补；缺数据仍待 |
+| R18 | P1 | 全页面视觉与交互验收 | 逐页对照当前Figma/UI规范；角色导航、蓝色主题、字体/间距/密度、左下账户、无架构编号；空/错/加载/拒绝/窄屏/键盘；截图差异闭环 | R02，F/G；当前设计文件 | 3–5 | 开发中：当前manifest 41抽页+CI与缺口清单；用户应用卡片及窄屏、导航检索、账户/企业上下文、编辑器选择器与未保存确认、治理筛选、发布历史引导、聊天会话重试与停止语义已专项通过；Figma逐页差异、键盘与最终视觉签收仍开放 |
+| R19 | P1 | 供应链验证数据扩展 | 增加无缺口/多物料/无权限/退役版本/缺数据等可重复夹具；记录来源、脱敏与预期值；规则计算正确，模型不编数字；真实数据与合成数据分开 | R11；D/E `rules` 模式 | 2–3 | **开发中**：SO1002 四物料表、无缺口/非法订单、输入缺失/边界、无权限/退役、NULL值/缺行、超时/PARTIAL门面、无pytest真实SQL订单核心链、服务/直接执行HTTP 403/429/502/504、G1 obligations不可下推fail-closed及C2/G1本机真实TCP超时/3xx/结构畸形已补；真实C2/G1提供方、其余obligation类型与双进程故障矩阵仍待 |
 | R20 | P0 | 多实例、容量与故障测试 | 两个Go实例共享MySQL；并发CAS/幂等/撤销一致；压力、连接池、SSE中断和依赖故障；记录测量值，与团队约定SLO对照；未约定不编造达标 | R05–R08、R13–R16 | 3–5 | 开发中：双 HTTP 矩阵 + continue-stream 重放 + /ready 轻量探测；正式压力/SSE断连/SLO 另验 |
-| R21 | P0 | 生产部署/备份/恢复/可观测性 | 常规容器+入口/MySQL方案；健康/就绪、指标、日志关联、配置校验；数据库备份还原演练、升级失败演练、运维说明；RPO/RTO待团队定标后实测 | R08、R13、R20；运维协作 | 3–5 | 部分实现：容器/运维材料、worker退出与租约清理已有本地验证；真实备份还原/升级回退/SLO及生产验收待，Cloudflare继续暂停 |
+| R21 | P0 | 生产部署/备份/恢复/可观测性 | 常规容器+入口/MySQL方案；健康/就绪、指标、日志关联、配置校验；数据库备份还原演练、升级失败演练、运维说明；RPO/RTO待团队定标后实测 | R08、R13、R20；运维协作 | 3–5 | 部分实现：容器/运维材料、outbox、异步任务、同步日志、完成缓存、取消状态、context receipt、平台库与集成业务库健康失败关闭及烟测、平台JSON列有界只读健康探针、业务场景库必需表/映射列探针、上游库及本地CSV场景库临时构建原子替换、执行与上游状态路径/健康错误脱敏、服务身份FGX-11模块状态/能力协商、平台/业务SQLite及关键本地JSON快照恢复与损坏检测、完成缓存/context receipt/中止/取消/异步任务/in-flight及D任务/证据/服务/发布/角色/资产/契约/上游状态严格JSON读写（重复键/非有限值/深度）、启动初始化/异步任务/中止开关统一布尔fail-fast、证据留存期0—3650启动/直接调用fail-fast、异步轮询/启动关键配置/C2-G1 resolver fail-fast、显式`app.init_db`初始化与默认启动只读schema检查、证据清理默认拒绝、worker退出与租约清理已有本地验证；生产MySQL迁移/备份/PITR告警/升级回退/SLO及生产验收待，Cloudflare继续暂停 |
 | R22 | P0 | 联合UAT与发布关闭 | 业务用户/应用开发者/管理员真实端到端验收；安全隔离、性能和恢复证据；P0缺陷清零；已知限制与回退版本登记；完整范围才称生产可用 | R10、R12、R15–R21 | 2–3 | 待开发，依赖联合环境 |
 
 G3跨域依赖影响治理、完整收费账单、完整国际化、停用/撤回/直接线上回滚、Python技能沙箱不在当前默认首期范围。需要时先补需求和契约；“历史恢复为草稿”不代表已有线上回滚。企业公告本轮只供管理页查看，不代表全用户公告分发。
@@ -1365,3 +1365,2374 @@ test-report-r13-r21-outbox-cancel-progress-20261127.md。该切片不关闭整�
 test-report-r20-r21-mysql-lease-cleanup-20261127.md。SQL驱动夹具验证不替代真实
 MySQL；无专用DSN，本轮不新增该项通过记录。R13/R20/R21仍部分交付，一级
 未关闭仍20项；正式多实例、身份/模型、生产停机SLO和UAT继续待验收。
+
+
+## 2026-11-28 增量：R02跨平台校验与当前门禁复核
+
+基线main@7d018c7。R02/R18的三个核心只读校验入口原使用系统默认编码读取
+UTF-8 JSON、TypeScript与源码，在Windows默认GBK下会于解码阶段失败。
+本批仅为这些入口显式声明UTF-8，不改变矩阵、路由、R18 slug、缺口或验收规则。
+在`PYTHONUTF8=0`下R02 17条目/41 slug、R18 41抽页及3个共享壳豁免均通过；
+297个JSON fixture解析、Python `compileall`及R02 D/E linkage也通过。
+
+远端`main`最近10次validation均为failure；当前提交的作业在
+`runner_id=0`、无runner名称、无执行步骤状态下结束，属CI启动基础设施阻塞，
+不能当作代码门禁通过。Go、pytest、前端依赖及真实MySQL/PostgreSQL环境本机
+均不可用，相关门禁未执行。R02字段/Figma/真实模型与A–E缺口、R18视觉交互
+及20个一级未关闭任务口径不变。证据见
+[test-report-r02-cross-platform-validation-20261128.md](test-report-r02-cross-platform-validation-20261128.md)。
+
+开放Issue #199仍将F/G Go + A–E Python双后端是否正式采用列为待决事项。
+当前代码和本计划虽按该协作形态运行，但不将“双后端”升级为CONFIRMED；
+本批不调整架构、目录或跨后端职责。
+
+
+### 2026-11-28 增量：R14跨平台运行锁与资源生命周期
+
+同日继续处理D/E本地Journal的Windows兼容缺陷。原`fcntl`无条件导入使异步提交、
+in-flight、取消和恢复路径在Windows不可用；现改为Linux `fcntl.flock` /
+Windows `msvcrt.locking`的同一非阻塞排他锁适配，并验证重复worker租约在关闭前
+继续保护数据目录。异步任务新增worker跟踪与最长6秒关闭等待，超时worker保留租约，
+阻止新实例提前接管。`store.py`的SQLite连接由只提交事务改为退出时始终关闭。
+
+Windows既有环境运行全部非pytest D/E unittest：本功能切片54项通过；
+继续合入R19、R13与R21后扩展至131项全通过，并在将`ResourceWarning`提升为错误后
+连续3轮131/131通过；
+新增同步/异步排他锁、worker租约、同键重复提交和数据库文件释放回归。
+异步任务文件读取纳入与原子写入相同的可重入锁，100次写/100次读专项连续10轮
+通过，消除Windows读者与`os.replace`偶发`WinError 5`竞争。
+完成缓存同样补齐锁内读取；取消请求、中止信号、取消意图改为锁内读改写及
+临时文件+fsync+原子替换，三类并发专项各连续10轮通过。
+平台库、场景库、上游库的连接均在事务退出时关闭，SQLite未关闭警告消失，
+仅剩第三方Starlette弃用提示。证据见
+[test-report-r14-cross-platform-lock-20261128.md](test-report-r14-cross-platform-lock-20261128.md)。
+Linux flock分支、pytest事故注入、Go、真实MySQL/多实例和浏览器门禁未执行，
+R13/R14/R20/R21整体状态不变。
+
+
+### 2026-11-28 增量：R19输入缺失与数量边界
+
+沿用现有`rules`模式和服务`input_schema`，补充目标数量缺失、订单缺失、空对象、
+未知订单以及1/100000合法、0/100001非法边界。所有缺字段路径均返回
+`INVALID_REQUEST`，不将缺失数量默认为0，也不生成推断业务数字。
+`test_fg_validation_fixtures.py`共8个测试方法通过；SO1002合成夹具来源边界不变。
+真实上游缺行/缺列/超时、无权限和退役版本HTTP矩阵仍开放，R19继续保持开发中。
+同日补充函数级授权拒绝和退役服务门禁：两者均在`E.invoke`前返回
+`AUTHORIZATION_DENIED` / `CAPABILITY_UNAVAILABLE`，并断言无业务副作用；
+`test_fg_validation_fixtures.py`共10个测试方法通过。另补
+`POST /internal/v1/service-executions` HTTP矩阵：授权拒绝403、退役503且业务
+零副作用；限流429、执行错误502、F/G回调超时504，
+`test_fg_r19_http_matrix.py`共5项通过。
+真实F/G回调与双后端进程仍未接入。
+另用临时SQLite上游表验证`work_centers.overtime_cost_rate=NULL`：加班成本指标和
+规则均返回`value=null`并报告缺字段，不将NULL默认为0、不批准成本约束；
+并补工作中心缺行：指标不可用、规则拒绝。`test_fg_validation_fixtures.py`
+增至17项。服务超时保留不确定认领并阻止原键重提；PARTIAL保留原因并可按原键
+只读复用，不重执行业务；E原生CONTINUE_WITH_PARTIAL验证一步成功/一步失败时
+输出保持PARTIAL及完整失败证据。真实网络与双进程故障矩阵仍待。合并前述
+跨平台、缺值、R13 outbox锁与R21健康/错误输出保护后，全部非pytest D/E测试
+131项连续3轮通过。
+证据见[test-report-r19-missing-input-20261128.md](test-report-r19-missing-input-20261128.md)。
+
+
+### 2026-11-28 增量：R13 outbox存储层自保护
+
+将event outbox的`_load_outbox/_save_outbox`读取与原子写入锁下沉到私有函数，
+现有已持锁调用通过RLock重入。新增两写者各20条、单读者100次snapshot的并发测试，
+校验40条唯一记录及pending=40，连续10轮通过。该切片不改变事件契约、有限重试、
+首次入队顺序、网络投递和G消费边界；首次入队事务缝隙、真实MySQL/多实例、
+生产告警与SLO仍开放，R13整体不关闭。证据见
+[test-report-r13-outbox-store-lock-20261128.md](test-report-r13-outbox-store-lock-20261128.md)。
+完成事件投递新增可选稳定`service_execution_id`，真实D/E调用据此生成
+`audit-<id>`/`usage-<id>`及相同correlation；专项验证原执行身份不被随机值替换。
+真实`execute_service_execution`成功路径测试确认其将同一执行ID传入事件投递。
+
+
+### 2026-11-29 增量：R21 outbox健康失败关闭
+
+新增`/healthz`的本地outbox损坏和权限错误回归：两者均返回503 DEGRADED/
+UNAVAILABLE，不输出伪造pending计数、本地路径、凭据或事件内容，原损坏文件
+保持不变。该测试纳入完整D/E非pytest门禁；生产指标告警、真实MySQL/多实例、
+备份恢复和SLO仍未验收，R21不关闭。证据见
+[test-report-r21-health-outbox-20261129.md](test-report-r21-health-outbox-20261129.md)。
+健康接口不再返回`DE_FG_URL`原值，只暴露`g1_url_configured`布尔状态；
+未认证响应不泄露回调地址或服务令牌。
+同日修复开发/诊断/执行入口的负limit绕过：`/dev/raw`限制1–200，
+`/upstream/v1/tables`由请求校验限制1–200，D1的limit/timeout必须为正，
+关系与图适配器防御性拒绝负limit；新增`test_fg_limit_bounds.py`。
+上游表详情查询先校验安全标识符并由`sqlite_master`确认存在，再使用数据库返回的
+实际表名；恶意引号、空格和不存在表均拒绝，覆盖见
+`test_fg_upstream_table_safety.py`。
+数据库枚举到的特殊表名统一通过标识符转义；包含双引号的表名计数测试通过。
+上游状态/构建失败原因改为固定摘要，成功状态只暴露目录名而非绝对路径。
+底层文档检索top_k、场景采样limit、上游表详情limit也拒绝非正值，
+避免内部直接调用绕过HTTP层边界。
+C2非法JSON/非对象响应返回安全ExecutionError并保留adapter标识，不回显正文；
+G1非法/非对象响应继续固定拒绝。
+证据清理端点默认403，仅在`DE_ADMIN=1`且days为0–3650时调用；
+负留存期、超大留存期和默认关闭路径均有回归。
+上游zip解包增加128文件、25MiB单文件、100MiB总量限制，拒绝加密/空名/重复
+basename，先完整校验后用临时文件+fsync+原子替换写入。
+校验失败不创建输出目录；文件数、单文件和总量限制均有边界测试。
+C2/G1外部HTTP响应增加2MiB/64KiB上限，超限分别失败关闭，不进入业务传播。
+F/G授权回调响应增加64KiB上限，超限返回403且业务零执行。
+原生健康接口不再返回C2/G1 URL，只暴露配置布尔值。
+事件回执响应增加1MiB上限，超限不解析JSON、不确认DELIVERED。
+zip导入拒绝Windows设备名、控制字符、非法字符及尾随点/空格。
+zip basename按casefold去重，避免Windows大小写不敏感路径冲突。
+D3证据plan字段纳入递归脱敏，客户名/电话等不再原样落证据。
+合法zip解包正向路径验证SQL/README输出及无临时文件残留。
+服务定义/发布/弃用/退役与证据清理统一要求`DE_ADMIN=1`，默认403。
+D3凭证类字段改为全量掩码，业务敏感字段仍保留首尾。
+秘密字段覆盖API key、私钥、DSN、数据库URL、连接串、Cookie和session token。
+D1底层执行约束拒绝字符串/布尔型limit/timeout，避免隐式类型转换。
+异步服务提交复用同步幂等键256字符边界，在写任务前拒绝超长键。
+取消接口可选幂等键复用同一长度边界，在读取执行记录前拒绝。
+恢复lookup公共入口严格校验key长度和sha256 64位小写digest。
+async_task_id要求字符串及atask_+24位小写hex，字段存在即校验。
+上游SQL列名/主键标识符白名单和DDL转义已补，主键括号后尾串拒绝。
+zip与现有解包文件内容不同时不静默复用，显式冲突且保留旧文件。
+SO1002规则底层拒绝字符串/布尔/浮点数量，不做隐式int转换。
+同步service_ref要求对象与非空字符串ID，非法类型在E调用前拒绝。
+同步执行门面直接调用也校验body对象及幂等键长度，先于授权和业务派发。
+D2、D总兜底和异步worker的未预期异常改为固定安全摘要，不传播原始异常文本；
+私有路径、token和password注入测试均通过。证据见
+[test-report-r21-error-redaction-20261129.md](test-report-r21-error-redaction-20261129.md)。
+
+
+### 2026-11-29 增量：R11发现接口请求契约
+
+按`contracts/api/fg-ae-v0.3.json`的`DiscoverAssetsRequest`与
+`DiscoverServicesRequest`补D/E内部路由入口校验。此前`limit`会接受字符串和布尔值，
+`cursor`会接受数字，未知字段被静默忽略；服务发现缺少`channel`时还会静默填入默认值，
+与冻结Schema及“显式INTERNAL_APPLICATION渠道”不一致。该批仅收紧现有请求边界，
+不改变资源目录、授权规则、分页顺序、响应结构或跨模块职责。
+
+认证通过后先校验请求对象；未知字段、错误类型、检索词超过256字符、游标超过2048
+字符、分页非整数或不在1—100、非法资产类型、空/超长`domain_ref`及缺少服务
+`channel`均返回400`INVALID_REQUEST`，且在资源授权检查和目录筛选前结束。分页底层
+同时拒绝隐式类型转换，避免内部直接调用绕过HTTP Schema。合法空资产过滤对象、
+资产类型过滤和显式服务渠道仍返回原分页结果。
+
+新增5个unittest方法、26个非法请求/分页子场景及合法回归。专项及受影响的内部路由、
+边界、回调失败测试19项通过；全部55个非pytest模块在`ResourceWarning`提升为错误后
+连续3轮`183/183`通过，四项契约门禁、`compileall`、`pip check`及`git diff --check`
+均通过。pytest、真实F/G双进程、A目录权威和真实数据库仍未在本批执行，R11整体
+保持开发中。证据见
+[test-report-r11-discovery-contract-20261129.md](test-report-r11-discovery-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R11服务执行请求契约
+
+同步服务执行内部路由此前仅检查`service_ref`，冻结`ServiceExecutionRequest`要求的
+显式`INTERNAL_APPLICATION`渠道、服务参数对象及完整关联上下文由下游隐式接受。
+本批按OpenAPI在认证与Idempotency-Key检查后、资源授权和服务查询前校验
+`service_ref/channel/arguments/correlation_context`，并拒绝未知字段、错误类型和
+超过128字符的引用/关联ID。合法请求原样交给既有服务门面，不改变服务定义、
+执行控制、幂等摘要、证据或事件身份。
+
+Go现有资产、聊天和Runtime调用点均携带这四个区块，无需新增默认值或修改跨后端
+协议。测试同步更新R19 HTTP和同步恢复夹具，新增2个unittest方法覆盖13类非法请求
+及合法透传；受影响专项40项通过。全部55个非pytest模块连续3轮`183/183`通过，
+四项契约门禁及静态检查通过。Go未在本机编译，pytest风格矩阵未执行，R11保持
+开发中。证据见
+[test-report-r11-service-execution-contract-20261129.md](test-report-r11-service-execution-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R11引用验证请求契约
+
+`references/validate`此前仅做非空判断，字符串引用列表、非对象条目、超长或错误类型
+字段可能在遍历时产生500或进入授权检查。本批按冻结`ReferenceValidationRequest`
+和`PinnedReference`补认证后入口校验及门面直接调用防护：1—100条引用；每条只允许
+ASSET/SERVICE及1—128字符ID/版本，可选contract_revision；draft_revision和用途
+必填；未知字段拒绝。错误请求在资源授权前返回`INVALID_REQUEST`，合法请求仍逐项
+判定VALID/DENIED/VERSION_INCOMPATIBLE并保持原响应。
+
+新增3个unittest方法覆盖完整非法矩阵、直接调用前置拒绝及合法BLOCKED响应。受影响
+26项通过；全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查均
+通过。直接`/executions`仍存在需联合处理的正式Schema差异，本批未单边改变Go调用
+或契约。R11保持开发中。证据见
+[test-report-r11-reference-validation-contract-20261129.md](test-report-r11-reference-validation-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R11异步服务任务请求契约
+
+异步任务提交此前只检查操作名和部分service_ref，缺少同步执行已要求的channel、
+arguments与完整correlation_context。现复用`ServiceExecutionRequest`，在剥离可选
+异步operation字段后校验完整服务请求；错误请求在任务所有者解析、服务授权、幂等
+任务写入、租约获取和worker启动前返回`INVALID_REQUEST`。
+
+保留现有异步行为：operation省略时仍默认`SERVICE_EXECUTION`，显式值仅支持该操作；
+幂等键范围、任务ID、请求摘要、轮询、取消、恢复和worker执行参数不变。更新所有既有
+异步测试夹具以符合正式服务请求。新增2个unittest方法覆盖11类非法请求及合法worker
+透传；受影响异步/执行/R19专项22项通过。全部55个非pytest模块连续3轮`183/183`
+通过，四项契约门禁与静态检查通过。证据见
+[test-report-r11-async-service-task-contract-20261129.md](test-report-r11-async-service-task-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R11取消请求原因契约
+
+FGX-15/16取消入口此前完全忽略JSON请求体，正式`CancelRequest`必填的
+1—256字符`reason`既未校验也未进入取消处理。现认证后先校验取消请求；缺失、
+空值、非字符串、超长原因、错误追踪字段及任意未知字段在查找完成记录、
+重新判权、写取消意图或生成幂等响应前返回`INVALID_REQUEST`。
+
+当前Go stop除reason外还发送session_id/message_id。为不破坏现有链路，D/E兼容
+这两个1—128字符可选追踪字段并拒绝其他额外字段；正式v0.3 `CancelRequest`仍只
+声明reason且additionalProperties=false，该扩展差异需联合更新契约，不在本批
+单边修改OpenAPI或Go。响应状态继续使用已记录的实现补充枚举。
+
+新增2个unittest方法，对两个取消入口覆盖16个非法HTTP场景及2个认可载荷。
+受影响取消/恢复/R19专项19项通过；全部55个非pytest模块连续3轮`183/183`
+通过，四项契约门禁与静态检查通过。R11/R14保持开发中。证据见
+[test-report-r11-cancel-request-contract-20261129.md](test-report-r11-cancel-request-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R21异步任务存储健康失败关闭
+
+`DE_FG_ASYNC_TASKS`启用后，运行期间异步任务JSON损坏此前可能仍由`/healthz`
+返回UP，掩盖提交/轮询不可用。现在健康探针在功能启用时只读加载任务文档；
+内容损坏、权限错误、根节点非对象或任一任务记录非对象均返回503 DEGRADED及
+`async_task_store_status=UNAVAILABLE`。功能关闭时返回DISABLED且不读取该文件，
+可用队列返回AVAILABLE。
+
+严格化`fg_async_tasks._load`的根对象和记录对象形状检查，使同一损坏不会只在
+健康接口出现不同解释。探针不修复、不重写、不迁移文件，也不返回路径、任务主体、
+凭据或原始异常。新增3个健康测试方法，覆盖4种损坏内容、权限错误及关闭不读取；
+健康/异步/锁17项通过。全部55个非pytest模块连续3轮`183/183`通过，四项契约
+门禁与静态检查通过。生产告警、备份恢复、真实MySQL/多实例和SLO仍未验收，
+R21保持部分交付。证据见
+[test-report-r21-async-task-health-20261129.md](test-report-r21-async-task-health-20261129.md)。
+
+
+### 2026-11-29 增量：R21同步日志与完成缓存健康失败关闭
+
+同步执行日志`fg_in_flight.json`和可信完成缓存`fg_idempotency.json`此前只在
+业务路径读取；运行期间损坏后，`/healthz`仍可能返回UP。现在两者纳入只读健康
+检查，分别暴露`sync_journal_store_status`和`completion_cache_status`：
+文件有效为AVAILABLE，损坏、不可读、根节点非对象或记录非对象为UNAVAILABLE。
+
+完成缓存`_load`同步加强所有记录必须为对象；同步日志原有形状检查继续复用。
+健康响应任一关键存储不可用时返回503 DEGRADED，不修复、重写或迁移文件，
+也不返回私有路径、记录主体、凭据或原始异常。合法/缺失文件仍为AVAILABLE。
+
+新增2个健康测试方法，覆盖两种存储各3类损坏内容。健康、缓存锁与运行锁15项
+通过；全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。
+生产告警、备份恢复、真实MySQL/多实例和SLO仍未验收，R21保持部分交付。证据见
+[test-report-r21-critical-store-health-20261129.md](test-report-r21-critical-store-health-20261129.md)。
+
+
+### 2026-11-29 增量：R21取消状态健康失败关闭
+
+取消幂等记录、取消意图及协作中止信号此前未校验JSON形状，运行期间损坏可能
+导致取消重放、恢复提示或中止检查异常而`/healthz`仍为UP。现三类存储均只读
+纳入健康快照，分别暴露`cancel_request_store_status`、
+`cancel_intent_store_status`和`abort_signal_store_status`。
+
+取消记录与取消意图要求根节点对象且记录为对象；记录中的body如存在必须为对象。
+协作中止信号要求根对象且值为布尔。任一损坏、不可读或结构不符均使总状态返回
+503 DEGRADED，响应不修复、不重写、不迁移文件，也不返回路径、主体或异常。
+
+新增1个健康测试方法，覆盖三类存储各2种损坏形状。取消、健康与锁20项通过；
+全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。
+R21继续保持部分交付。证据见
+[test-report-r21-cancellation-state-health-20261129.md](test-report-r21-cancellation-state-health-20261129.md)。
+
+
+### 2026-11-29 增量：R21 D/E烟测健康门禁
+
+`fg_de_smoke.py`此前只在SO1002全链末检查outbox是否CLEAR，健康字段缺失或关键
+本地存储UNAVAILABLE仍可能被视为烟测成功。现启动阶段和全链结束均要求：
+进程status=UP、event outbox CLEAR且五项计数严格整数零、异步任务存储为
+DISABLED或AVAILABLE，完成缓存/同步日志/取消请求/取消意图/中止信号均为AVAILABLE。
+
+任一字段缺失、类型错误或不可用均以固定非敏感错误阻止烟测。该门禁不修改健康接口、
+取消协议或跨后端调用；正常规则模式无记录时仍通过。新增2个unittest方法覆盖合法
+DISABLED/AVAILABLE状态及7个健康字段各缺失/UNAVAILABLE/错误类型共21种失败状态。
+专项12项通过；全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态
+检查通过。本机无Go，实际双进程烟测未运行，CI仍须按同一head执行。证据见
+[test-report-r21-smoke-health-gate-20261129.md](test-report-r21-smoke-health-gate-20261129.md)。
+
+
+### 2026-11-29 增量：R14取消幂等并发串行
+
+本地取消实现此前先 replay、再执行取消副作用、最后 record；同一幂等键的并发请求
+可能都看到无缓存，随后一方返回另一方目标已记录的错误响应。现按完整主体、入口与
+幂等键生成操作锁，在重新授权和可信目标查找后，将 replay、取消响应生成、取消意图/
+协作信号动作与幂等记录置于同一受控区。
+
+锁仅覆盖相同幂等作用域；无幂等键时按入口与目标串行。引用计数保证最后等待者退出后
+清理锁表，异常路径同样在finally释放。该修复不改变取消响应、权限检查顺序、键哈希、
+缓存格式或跨实例MySQL语义。
+
+新增1个并发unittest：使用慢record扩大竞争窗口，两线程同键取消两个已授权目标，
+稳定得到一个缓存响应及一个409 IDEMPOTENCY_CONFLICT，锁表清空。取消专项7项通过；
+全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。生产
+多实例原子幂等仍待MySQL专项，R14保持开发中。证据见
+[test-report-r14-cancel-idempotency-concurrency-20261129.md](test-report-r14-cancel-idempotency-concurrency-20261129.md)。
+
+
+### 2026-11-29 增量：R11恢复 lookup 请求契约
+
+`execution-requests/lookup`此前手工校验operation、幂等键和digest，但未知字段、
+错误异步任务ID格式及错误执行ID提示类型可能进入恢复分支。现建立
+`ExecutionLookupRequest`入口校验，在正式operation/幂等键/digest之外，受控兼容
+文档已声明的async_task_id、execution_id和service_execution_id提示。
+
+核心字段缺失、未知operation、幂等键非字符串/空/超256、digest格式错误、非法
+async_task_id、超长/错误类型提示及未知字段均返回400`INVALID_REQUEST`；校验在
+普通恢复或异步任务授权查询前结束。合法提示仍不被普通lookup用于授权或结果选择。
+R19原“非法async_task_id返回404不可用”口径同步修正为400。
+
+新增2个unittest方法，覆盖17类非法请求及2类合法lookup。lookup/R19专项16项通过；
+全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。直接
+`/executions`的preconditions/rule_ref正式契约差异仍待联合处理。证据见
+[test-report-r11-execution-lookup-contract-20261129.md](test-report-r11-execution-lookup-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R11直接执行兼容Profile
+
+直接`/executions`此前直接读取capability/payload/target，列表等错误类型可能产生500，
+未知字段被静默忽略，幂等键也没有长度上限。现建立`ExecutionRequest`兼容Profile：
+严格校验capability枚举、target或asset_ref单一目标、payload对象、可选preconditions、
+已知execution_options和关联字段；拒绝双目标、未知字段、错误类型及超长键。
+
+为不破坏现行Go，Profile保留正式Schema尚未收口的兼容差异：preconditions与
+correlation_context可省略，payload保留rule_ref兼容，target/asset_ref均可作为目标。
+这些差异继续OPEN，不能作为正式契约冻结。合法legacy、request_id关联和完整Go关联
+形态仍到达D派发，幂等摘要和日志绑定不变。
+
+新增3个unittest方法，覆盖18类非法请求、3类合法Profile与超长幂等键。受影响
+契约/R19专项30项通过；全部55个非pytest模块连续3轮`183/183`通过，四项契约
+门禁与静态检查通过。证据见
+[test-report-r11-direct-execution-compatibility-contract-20261129.md](test-report-r11-direct-execution-compatibility-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R19直接执行HTTP故障矩阵
+
+在直接执行兼容Profile基础上补充HTTP故障矩阵。授权拒绝返回403且不创建执行日志、
+不调用D；D抛出RESOURCE_LIMIT_EXCEEDED/EXECUTION_ERROR/EXECUTION_TIMEOUT时分别
+映射429/502/504，执行日志保持UNCERTAIN，同键重试返回409 VERSION_INCOMPATIBLE、
+`safe_to_resubmit_same_key=false`且D只调用一次。
+
+新增2个unittest方法覆盖403、429、502、504及同键阻止重复派发。直接执行专项5项
+通过；全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。
+真实网络、双进程和业务数据验收仍待，R19保持开发中。证据见
+[test-report-r19-direct-http-matrix-20261129.md](test-report-r19-direct-http-matrix-20261129.md)。
+
+
+### 2026-11-29 增量：R21平台数据库健康只读探针
+
+`/healthz`此前检查关键JSON状态但未验证平台SQLite。运行中库被删除、损坏或DE表
+缺失时仍可能返回UP。现读取`platform.db`时使用`mode=ro`只读URI并执行有界
+`SELECT 1 FROM de_service LIMIT 1`，不创建、不修复、不迁移数据库。
+
+缺失、损坏、不可读或缺少必需表均返回503 DEGRADED及
+`platform_database_status=UNAVAILABLE`；库和schema可用为AVAILABLE。该字段同步
+纳入D/E烟测，字段缺失或非AVAILABLE即阻止成功。
+
+新增4个数据库健康unittest及1个健康接口场景，覆盖缺失不创建、初始化可用、
+损坏原字节保留和缺表失败。健康/Store/烟测21项通过；全部55个非pytest模块连续
+3轮`183/183`通过，四项契约门禁与静态检查通过。真实MySQL、多实例、备份恢复
+和生产SLO仍未验收，R21保持部分交付。证据见
+[test-report-r21-platform-database-health-20261129.md](test-report-r21-platform-database-health-20261129.md)。
+
+
+### 2026-11-29 增量：R19无pytest真实订单核心链
+
+现有完整集成订单矩阵依赖pytest，在当前环境无法运行。新增
+`fg_integrated_orders_core.py`及unittest子进程包装，在临时目录复制仓库SQL、
+使用真实E/D执行与隔离数据面，验证九个核心场景。
+
+SO1003实际得到缺口0、可承诺、最早2026-04-08、5个子执行及证据；SO1002得到
+缺口180、不可承诺、最早2026-04-12，两者D子执行ID不相交；SO1999返回EMPTY；
+同键SO1003重放一致，换SO1002返回409 IDEMPOTENCY_CONFLICT。子进程不读取已有
+platform.db，不修改开发者数据。扩展场景还验证撤权后的缓存重放返回403且不新增
+usage、完成lookup撤权后不返回历史结果，以及两个不同用户使用同一幂等键时
+SO1002/SO1003的D子执行仍完全不相交。
+
+产能瓶颈服务在临时业务库中分别设置`overtime_cost_rate=NULL/0/600`：NULL返回
+加班成本未知且不批准，0返回成本0并允许，600返回成本1200并拒绝；三次均得到
+4个子执行与证据，结束后恢复原值。
+
+未知服务版本和已退役版本均在D派发与usage事件前返回503
+`CAPABILITY_UNAVAILABLE`；活动版本仍可执行。
+
+新增1个unittest方法，在完整套件中执行真实子进程核心链。测试约3秒；全部54个
+非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。身份/授权/事件
+仍为夹具，SQL为仓库合成数据，不替代真实C2/SSO/双进程或生产UAT。证据见
+[test-report-r19-integrated-orders-core-unittest-20261129.md](test-report-r19-integrated-orders-core-unittest-20261129.md)。
+
+
+### 2026-11-29 增量：R21集成业务数据库健康
+
+集成模式实际依赖UPSTREAM SQL或本地CSV业务库，但健康接口此前只检查平台库。
+现`scenario.database_status()`按现有优先级选择`upstream.db`或`scenario.db`，
+使用`mode=ro`和有界`SELECT 1 FROM customer_orders LIMIT 1`探针，不创建或迁移库。
+
+规则模式返回`scenario_database_status=NOT_REQUIRED`；集成模式要求AVAILABLE。
+库缺失、损坏、不可读或缺customer_orders表返回UNAVAILABLE并使健康503 DEGRADED。
+D/E烟测在集成模式同样要求AVAILABLE，规则模式接受NOT_REQUIRED/AVAILABLE。
+
+新增4个业务库探针测试及1个集成健康接口场景、1个烟测模式场景。受影响20项通过；
+全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。
+真实MySQL/多实例/备份恢复/SLO仍未验收，R21保持部分交付。证据见
+[test-report-r21-scenario-database-health-20261129.md](test-report-r21-scenario-database-health-20261129.md)。
+
+
+### 2026-11-29 增量：R11 metric上下文回执绑定
+
+直接BASIC_METRIC此前只校验preconditions字段格式，未验证context_receipt。现按
+主体tenant/user/application、目标asset_id、EXECUTION_CONTEXT级别及5分钟有效期
+绑定校验；只有与当前授权目标一致的receipt才进入D派发。
+
+缺失、未知或过期receipt返回400 INVALID_REQUEST，目标不在receipt或级别错误同样
+400；主体/应用/用户不匹配返回403 AUTHORIZATION_DENIED。过期项在签发及校验时
+清理。BASIC_RULE兼容路径仍不要求receipt，避免破坏现行Go规则调用；chip-gap-metric
+仍先返回既定503未接通错误。
+
+新增2个receipt单元测试、1个HTTP metric测试及3个既有测试夹具更新。相关专项29项
+通过；全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。
+receipt仅存在当前进程内存，不是共享持久授权，不等于生产多实例回执存储。证据见
+[test-report-r11-context-receipt-20261129.md](test-report-r11-context-receipt-20261129.md)。
+
+
+### 2026-11-29 增量：R11关联上下文委托绑定
+
+同步/异步服务执行和直接执行虽校验turn_id/application_release_id格式，但请求值
+可与可信委托不一致。现若委托包含turn_id或application_release_id，请求correlation
+中同名字段必须完全匹配；伪造任一值返回403 AUTHORIZATION_DENIED，且在服务/D派发
+前结束。委托未提供相关字段的兼容调用继续通过。
+
+关联字段仍只作追踪，不单独作为授权依据；assistant_message_id/tool_call_id继续
+只做格式校验。新增2个绑定单元测试及直接/服务HTTP各1项，相关专项15项通过。
+全部55个非pytest模块连续3轮`183/183`通过，四项契约门禁与静态检查通过。
+证据见[test-report-r11-correlation-binding-20261129.md](test-report-r11-correlation-binding-20261129.md)。
+
+
+### 2026-11-29 增量：R09可信Principal类型与执行应用绑定
+
+F/G回调返回的principal此前仅检查tenant/actor非空，数字、数组或非法租户字符串
+可能在owner key中被字符串化。现要求tenant为规范uint64十进制、actor为1–128字符，
+application/release/turn如存在也必须为1–128字符；身份结构错误默认拒绝。
+
+直接与同步/异步服务执行额外要求显式application_id，缺失返回
+AUTHORIZATION_DENIED且不创建执行/任务副作用。发现与配置类接口仍允许合同中的
+可选application字段，不把服务认证或demo身份冒充生产SSO。
+
+新增3个principal unittest；相关身份/执行/订单专项36项通过；全部55个非pytest模块
+连续3轮`183/183`通过，四项契约门禁与静态检查通过。共享SSO/JWT、真实撤销/轮换、
+R10/R22生产身份仍未验收，R09保持部分实现。证据见
+[test-report-r09-principal-identity-20261129.md](test-report-r09-principal-identity-20261129.md)。
+
+
+### 2026-11-29 增量：R11 max_rows执行限制语义
+
+正式直接执行Schema使用`execution_options.max_rows`，但D1实际读取`limit`，此前
+该字段只通过校验而未生效。现路由在保持原请求body与幂等摘要不变的情况下，将
+唯一的max_rows规范化为D envelope的limit；max_rows与limit同时出现时拒绝歧义。
+
+合法max_rows进入D时只保留对应limit，值范围仍为1—1000；非法类型/越界由Profile
+校验，歧义请求在资源授权和D派发前返回INVALID_REQUEST。不改变Go现有limit调用。
+
+新增1个直接执行unittest，覆盖max_rows=1规范化及双字段拒绝。直接执行与真实订单
+专项9项通过；当前完整55个非pytest模块连续3轮`184/184`通过，四项契约门禁与
+静态检查通过。证据见
+[test-report-r11-max-rows-normalization-20261129.md](test-report-r11-max-rows-normalization-20261129.md)。
+
+
+### 2026-11-29 增量：R11 Direct Timeout最小值
+
+直接执行兼容Profile和D1此前接受1—99ms timeout，低于task envelope的minimum100。
+现HTTP Profile要求100—30000真正整数，D1底层防御同样拒绝小于100或大于30000；
+类型/下界错误在授权/D派发前返回INVALID_REQUEST，超上限继续返回
+RESOURCE_LIMIT_EXCEEDED。
+
+新增1个边界unittest，并将1/99加入直接执行HTTP非法矩阵。timeout专项15项通过；
+当前完整55个非pytest模块连续3轮`185/185`通过，四项契约门禁与静态检查通过。
+真实网络超时、Go Runtime、C2双进程和容量SLO仍未验收。证据见
+[test-report-r11-timeout-minimum-20261129.md](test-report-r11-timeout-minimum-20261129.md)。
+
+
+### 2026-11-29 增量：R11直接执行载荷分支
+
+直接执行Profile此前只要求payload为对象。现BASIC_METRIC要求parameters对象，
+dimensions/filters如存在须为数组，拒绝未知payload字段；BASIC_RULE要求
+rule_ref符合`rule.`前缀且inputs为对象，保留现行Go rule_ref兼容字段。
+
+缺字段、非法rule_ref、错误parameters/inputs和payload未知字段均在授权/D派发前
+400 INVALID_REQUEST。Metric parameters最多64个标量；dimensions单项1—128；
+filters逐项校验property、eq/in operator、标量/数组value及未知字段。Rule inputs
+同样限64个标量属性，嵌套对象和超量输入拒绝。合法Metric/Rule和真实订单链保持通过。
+
+新增18类直接执行非法载荷子场景，测试方法数不变。直接执行/Metric专项10项
+通过；当前完整55个非pytest模块连续3轮`185/185`通过，四项契约门禁与静态检查
+通过。证据见
+[test-report-r11-payload-branches-20261129.md](test-report-r11-payload-branches-20261129.md)。
+
+
+### 2026-11-29 增量：R11请求JSON有限数值
+
+Python JSON解码默认接受NaN/Infinity，而标准JSON不允许，且部分无约束对象/数字
+字段会让这些值进入服务或D。现所有使用统一请求校验器的入口递归检查所有dict/list
+标量；任一非有限float返回400 INVALID_REQUEST及安全字段路径。
+
+该检查覆盖发现、引用、直接能力、兼容对象和后续使用同一校验器的新路由；在服务/
+D派发前结束。新增1个嵌套JSON完整性测试与1个直接执行HTTP NaN测试。相关专项18项
+通过；当前完整56个非pytest模块连续3轮`187/187`通过，四项契约门禁与静态检查
+通过。证据见
+[test-report-r11-finite-json-20261129.md](test-report-r11-finite-json-20261129.md)。
+
+
+### 2026-11-29 增量：R21原生D/E有限JSON入口
+
+统一F/G请求校验器已拒绝NaN/Infinity，但旧`app.api`原生D/E写入口仍直接接收
+Python扩展JSON。现为D任务/校验、服务定义/发布/退役/调用、授权mock及演示/Mock
+写入口统一增加有限值检查。
+
+原生入口检测到非有限数值时返回400 INVALID_REQUEST及安全字段路径，不调用D
+handle或E define/store。合法有限整数、浮点、布尔和null保持不变。
+
+新增2个原生HTTP unittest，覆盖D任务NaN及服务定义Infinity。相关JSON/管理边界
+专项15项通过；当前完整57个非pytest模块连续3轮`189/189`通过，四项契约门禁与
+静态检查通过。证据见
+[test-report-r21-native-json-integrity-20261129.md](test-report-r21-native-json-integrity-20261129.md)。
+
+
+### 2026-11-29 增量：R21上游状态路径脱敏
+
+原生`/upstream/v1/status`此前在顶层db和mapping.db返回业务库绝对路径，root还
+返回材料目录名。现upstream状态只暴露固定`root=configured`和数据库文件名
+`upstream.db`/`scenario.db`；API层再次覆盖，防止上游状态实现回退泄露路径。
+
+新增2个unittest，分别验证status文档与HTTP响应不含私有临时目录或绝对路径。
+相关上游状态/表安全/原生JSON专项9项通过；当前完整59个非pytest模块连续3轮
+`195/195`通过，四项契约门禁与静态检查通过。证据见
+[test-report-r21-upstream-status-redaction-20261129.md](test-report-r21-upstream-status-redaction-20261129.md)。
+
+
+### 2026-11-29 增量：R11成功服务输出Schema
+
+E成功服务此前未校验output_schema。现对非空SUCCESS output使用Draft7校验；不合
+契约返回受控EXECUTION_ERROR 502，detail仅含字段路径，不回显输出值或Schema错误
+文本。
+
+服务定义阶段同时用Draft7 check_schema校验input/output Schema，非法定义400且
+不落库。校验发现bootstrap场景服务把真实标量输出字段声明成object；已将种子定义
+调整为声明字段但不虚构单一物理类型，SO1002/SO1003真实链保持成功。新增2个输出
+契约unittest和1个非法Schema定义测试；相关输出/订单专项4项通过；当前完整60个
+非pytest模块连续3轮`198/198`通过，四项契约门禁与静态检查通过。
+
+PARTIAL和EMPTY输出的Schema处理仍保持现状，需后续单独确定。证据见
+[test-report-r11-service-output-schema-20261129.md](test-report-r11-service-output-schema-20261129.md)。
+
+
+### 2026-11-29 增量：R11 JSON深度与内部服务门面
+
+有限JSON递归检查增加最大64层；超过时返回INVALID_REQUEST且错误路径截断到256
+字符，避免深层嵌套触发未受控RecursionError。同步服务门面直接调用也执行有限值
+检查，不再只依赖HTTP路由。
+
+新增1个深度unittest，并在直接门面非法矩阵加入NaN arguments。相关JSON/原生入口/
+缺值专项27项通过；当前完整57个非pytest模块连续3轮`190/190`通过，四项契约门禁
+与静态检查通过。证据见
+[test-report-r11-json-depth-internal-20261129.md](test-report-r11-json-depth-internal-20261129.md)。
+
+
+### 2026-11-29 增量：R11 F/G请求体验证错误协议
+
+FastAPI默认对缺失、畸形或顶层类型错误的请求体返回422及详细validation输入。
+F/G冻结协议要求契约错误返回INVALID_REQUEST；现`fg_api`专用handler将
+RequestValidationError固定映射为400，仅返回安全错误信封。
+
+handler不包含异常文本、输入值或Pydantic detail；原生E/其他FastAPI应用未修改，
+其既有422语义保持。新增2个unittest覆盖缺失body、畸形JSON及数组顶层。
+
+相关协议/边界/有限JSON专项12项通过；当前完整58个非pytest模块连续3轮
+`192/192`通过，四项契约门禁与静态检查通过。证据见
+[test-report-r11-request-validation-errors-20261129.md](test-report-r11-request-validation-errors-20261129.md)。
+
+
+### 2026-11-29 增量：R11 F/G错误信封Request ID
+
+F/G错误响应此前只有error，缺少冻结ErrorEnvelope要求的顶层request_id。现合法
+`X-Request-ID`（1—128位字母数字下划线连字符）透传，缺失或非法值生成
+`request_`+32位hex；响应头与body request_id一致。
+
+DeError handler和RequestValidationError handler均已更新；非法调用方ID不回显，
+也不被当作可信关联。新增1个边界unittest覆盖合法透传与非法替换。相关错误协议/
+发现/服务/直接执行专项39项通过；当前完整58个非pytest模块连续3轮`193/193`
+通过，四项契约门禁与静态检查通过。证据见
+[test-report-r11-error-request-id-20261129.md](test-report-r11-error-request-id-20261129.md)。
+
+
+### 2026-11-29 增量：R14异步worker启动失败收口
+
+异步任务先持久化PENDING，再获取worker/服务租约并启动线程。原实现任一步骤失败时
+只关闭租约并抛出未包装异常，任务永久保持PENDING；同键重放继续得到无worker认领的
+假运行记录。现统一关闭已取得租约，并将该任务原子写为FAILED/INTERNAL_ERROR，
+retryable=false，detail含admission_failed=true、recovery_required=true及
+safe_to_resubmit_same_key=false，不返回原始异常文本。
+
+新增2个unittest，先复现原RuntimeError逃逸，修复后租约失败与线程启动失败均持久化
+FAILED，同键重放返回失败记录。相关异步专项7项通过；当前完整61个非pytest模块连续
+3轮`200/200`通过，四项契约门禁与静态检查通过。本批不证明生产多实例、MySQL队列、
+进程硬退出补偿或pytest重启矩阵，R14保持开发中。证据见
+[test-report-r14-async-admission-failure-20261129.md](test-report-r14-async-admission-failure-20261129.md)。
+
+
+### 2026-11-29 增量：R14异步取消意图可验证
+
+异步RUNNING任务在协作式中止关闭时原返回CANCEL_RECEIVED并声称已记录意图，实际
+未写入取消意图；按async_task_id恢复也没有绑定任务已有service_execution_id，
+无法展示该意图。现取消始终先持久化意图，协作信号改为后续可选能力；意图保存成功
+后才返回CANCEL_RECEIVED，信号保存成功才返回CANCEL_ACCEPTED。
+
+async_task_id恢复带入任务已有的不透明服务执行ID；IN_PROGRESS等非终态可标注
+cancel_intent_recorded=true，但不改变状态/结果或重放权限。意图/信号存储故障分别
+返回INTERNAL_ERROR及recorded/aborted明确字段，不泄露原始异常。新增3个unittest，
+相关异步/取消专项13项通过；完整62个非pytest模块连续3轮`203/203`通过，四项契约
+门禁与静态检查通过。生产多实例、MySQL取消状态、硬退出后的远端核对及pytest完整
+矩阵仍未验收，R14保持开发中。证据见
+[test-report-r14-async-cancel-intent-20261129.md](test-report-r14-async-cancel-intent-20261129.md)。
+
+
+### 2026-11-29 增量：R11/R21 FGX-11运维状态门面
+
+冻结契约中的`GET /internal/v1/operations/status`此前未实现。现新增仅ServiceAuth
+的只读门面，强制`X-Request-ID`，不要求用户委托也不触发identity/authorization
+回调；响应通过OperationsResponse Schema。
+
+A/B/C在D/E内无独立探针时明确UNKNOWN；D/E按平台存储及集成业务库探针返回
+UP/DOWN/DEGRADED。能力声明只报告可实现事实：参考校验与取消状态依赖存储可用，
+取消只保证意图/协作语义；生产多实例原子幂等和资源投影继续false。响应不包含路径、
+原始异常或凭据。
+
+新增4个unittest，相关运维状态与健康专项27项通过；完整63个非pytest模块连续
+3轮`207/207`通过，四项契约门禁与静态检查通过。真实A/B/C、C2/G1、Go capture、
+真实MySQL/多实例和部署监控仍未验收；R11继续开发中，R21继续部分交付。证据见
+[test-report-r11-r21-operations-status-20261129.md](test-report-r11-r21-operations-status-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX实现状态元数据门禁
+
+v0.3配套OpenAPI此前把已有Python提供方路由仍标为未实现。现仅依据固定
+`fg_api.py`路由与对应非pytest契约测试，将FGX-03/04/05/06/07/08/09/11/14/15/16/17
+标为`LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED`，并以`x-local-evidence`绑定证据；
+协议Schema未改。Go提供方FGX-01/02/10/12/13与FGX-18提案保持未实现，不能因客户端
+适配器或本机TCP夹具升级状态。
+
+新增状态图例和校验器，静态解析路由装饰器并检查18个操作ID、方法/路径、测试目录
+边界和证据存在性；`Makefile`新增`validate-fg-ae-status`并纳入`check-de`。3项
+元数据正负向测试及12个操作对应契约回归73项通过。完整86个非pytest模块连续3轮
+`335/335`通过，四项契约门禁、`compileall`、`pip check`、`git diff --check`和
+秘密模式扫描通过。真实Go、MySQL、部署、多实例和联合UAT未执行，R11仍开发中。证据见
+[test-report-r11-fgx-implementation-status-20261129.md](test-report-r11-fgx-implementation-status-20261129.md)。
+
+
+### 2026-11-29 增量：R13直接执行SUCCESS完成事件两阶段保护
+
+正式AuditEvent样例与现有Go mockae已定义直接执行的`execution.completed`审计及
+`CALL`用量，但本地D/E直接执行原先不生成完成事件。现直接执行SUCCESS生成稳定
+`audit-{execution_id}`/`usage-{execution_id}`事件，与正式ExecutionResponse及
+`pending_completion_events`写入同一完成缓存；保存失败零事件，写入成功后才原子
+入队outbox并清除待入队标记。同键重放不重执行D、不重造事件。EMPTY/PARTIAL/FAILED
+不生成成功事件，留待单独冻结审计语义。
+
+新增6个unittest，事件契约/直接执行/R13恢复/健康关联59项通过。事件字段通过冻结
+AuditEvent与UsageEvent Schema，完成保存失败不发回调，SUCCESS重放不重复投递，
+EMPTY边界不生成成功事件；本机真实TCP回调实际收到两事件、凭当前ServiceAuth/
+稳定幂等键/独立请求ID投递，收到ACCEPTED回执后outbox清零。可选Turn缺失时不写空
+ID，直接执行与服务审计事件均省略`turn_id`。完整87个非pytest模块
+连续3轮`341/341`通过，五项契约/元数据门禁、`compileall`、`pip check`、
+`git diff --check`和秘密模式扫描通过。真实G2/G4、MySQL同事务、多实例与联合UAT
+仍未验收，R13保持开发中。证据见
+[test-report-r13-direct-completion-events-20261129.md](test-report-r13-direct-completion-events-20261129.md)。
+
+
+### 2026-11-29 增量：R11取消兼容追踪字段成对约束
+
+FGX-15/16当前Go取消载荷可在正式reason之外携带session_id/message_id。此前两个
+兼容字段可只传一个，随后被静默忽略，容易把无意义的半组追踪信息当作合法请求。
+现Draft7兼容Profile要求二者必须同时出现且各1—128字符；单独字段、未知字段和
+错误类型仍在执行记录查找、取消副作用与判权前返回INVALID_REQUEST。正式
+CancelRequest是否吸收这组字段仍需联合版本化冻结，本批只收紧现有兼容边界。
+
+新增1个unittest，取消契约及直接执行路径11项通过。完整87个非pytest模块连续3轮
+`342/342`通过，五项契约/元数据门禁、`compileall`、`pip check`与
+`git diff --check`通过。真实Go stop、远端强制中止、MySQL多实例及联合UAT仍未
+验收，R11/R14保持开发中。证据见
+[test-report-r11-cancel-trace-pair-20261129.md](test-report-r11-cancel-trace-pair-20261129.md)。
+
+
+### 2026-11-29 增量：R11/R21主CI脚本UTF-8读取收口
+
+契约HTTP捕获、D/E契约覆盖和Runbook默认烟测三个CI主入口仍使用无encoding参数的
+`Path.read_text()`，Runbook摘要写出也未声明编码，可能受Windows或容器进程默认
+locale影响。现契约JSON、capture JSONL、烟测日志与JSON摘要均固定UTF-8；契约、
+匹配及摘要规则不变。同日继续覆盖R21告警规则、Prometheus渲染/校验和Staging工单
+四个入口，统一输入/输出编码；6条告警及工单状态语义不变。
+
+新增9个unittest，在`PYTHONUTF8=0`下用包含中文和Emoji的capture/日志/规则/工单
+验证端到端脚本仍成功，并贯通mixed-read日志收集、tier→runbook→mixed-read→
+六指标OpenMetrics全快照及exporter草稿指标集合。
+另增加测试源码静态门禁，要求所有`read_text/write_text`显式声明编码。
+告警门禁同时对规则数量、名称唯一性、单行标识及真实正有限
+数值fail-closed，拒绝bool、NaN、Infinity、负数和换行注入。合同格式检查的可选
+date-time依赖只在测试子进程中补一个本地检查器，
+不改变主脚本“缺少RFC3339检查器必须失败”的约束。完整90个非pytest模块连续3轮
+`370/370`通过，五项契约/元数据门禁、R21告警及六指标联动门禁、`compileall`、
+`pip check`与`git diff --check`通过。真实CI artifact、导入SRE系统、
+Go/MySQL/多实例和联合UAT未执行。
+证据见[test-report-r11-r21-ci-script-utf8-20261129.md](test-report-r11-r21-ci-script-utf8-20261129.md)。
+
+
+### 2026-11-29 增量：R13 outbox事件JSON完整性fail-closed
+
+outbox此前只对`next_at`检查有限性，事件体中的NaN/Infinity、重复对象键、非字符串键、
+未知值类型、超过64层嵌套及超长event_id/outbox_id可能在加载或重投时被静默接受。
+现入队与加载共同执行事件/header有限JSON和深度校验，解析拒绝重复键，写入禁止
+NaN输出，event_id/outbox_id限制1—128字符；损坏记录使健康与投递明确失败关闭，
+保留原文件供诊断，不自动清空或改写。
+
+新增3个unittest，直接NaN入队不创建队列，持久化NaN、重复event_id及过深事件在
+加载时拒绝；R13 outbox/恢复/健康/直接完成事件关联31项通过。完整89个非pytest
+模块连续3轮`351/351`通过，五项契约/元数据门禁、R21告警端到端门禁、`compileall`、
+`pip check`与`git diff --check`通过。真实G2/G4、MySQL同事务、多实例和联合UAT
+仍未验收，R13保持开发中。证据见
+[test-report-r13-outbox-event-json-integrity-20261129.md](test-report-r13-outbox-event-json-integrity-20261129.md)。
+
+
+### 2026-11-29 增量：R21关键本地JSON严格读写
+
+`fg_json_store`此前只负责原子写入，读取仍散落为宽松`json.loads`。现新增共享严格
+读写器，拒绝重复对象键、NaN/Infinity、非字符串键、未知值类型和超过64层嵌套；
+写入同样禁用NaN且失败时不替换原文件。完成缓存、context receipt、中止信号、
+取消请求、取消意图、异步任务和in-flight journal已迁移，损坏状态保持文件并让
+对应健康探测UNAVAILABLE。
+
+新增12个严格JSON测试及2个平台库JSON健康测试，覆盖本地状态文档、SQLite任务/
+证据/服务/发布列、角色/资产/契约文件、上游状态缓存及防回退静态门禁。完整90个
+非pytest模块连续3轮`369/369`通过，五项契约/元数据门禁、R21告警端到端
+门禁、`compileall`、`pip check`与`git diff --check`通过。真实MySQL/PITR、
+多实例与联合UAT仍未完成，R21保持部分交付。
+证据见[test-report-r21-critical-json-store-integrity-20261129.md](test-report-r21-critical-json-store-integrity-20261129.md)。
+
+
+### 2026-11-29 增量：R21上游库原子重建
+
+上游SQLite库强制重建此前先删除旧库；后续DDL或数据导入失败会丢失上一份可用库。
+现改为同目录临时库完整构建，全部成功后通过`os.replace`原子切换。失败路径关闭
+连接、清理临时库并保留旧库。新增2个unittest，覆盖重复表DDL失败保留旧库，以及
+成功重建后完整替换。上游安全关联31项通过；完整91个非pytest模块连续3轮
+`372/372`通过，五项契约/元数据门禁、R21告警及六指标联动门禁、`compileall`、
+`pip check`与`git diff --check`通过。断电目录项持久性、磁盘满、真实上游包和
+生产恢复仍未验收，R21保持部分交付。证据见
+[test-report-r21-upstream-build-atomic-20261129.md](test-report-r21-upstream-build-atomic-20261129.md)。
+
+
+### 2026-11-29 增量：R21本地CSV场景库原子重建
+
+本地回退场景库`scenario.build(force=True)`此前先删除旧库，再按表读取CSV并写入。
+现改为同目录临时SQLite库完整构建，所有表建立和CSV读取成功后原子替换；读取故障
+保留旧库并清理临时文件。场景库健康同时继续核对必需表和映射列。
+
+新增2个unittest，CSV读取故障保留旧标记数据，成功重建后新数据可见且临时文件
+清零；场景/健康/订单关联26项通过。完整92个非pytest模块连续3轮`374/374`通过，
+五项契约/元数据门禁、R21告警及六指标联动门禁、`compileall`、`pip check`与
+`git diff --check`通过。断电目录项持久性、磁盘满和真实联合环境仍未验收，
+R21保持部分交付。证据见
+[test-report-r21-local-scenario-build-atomic-20261129.md](test-report-r21-local-scenario-build-atomic-20261129.md)。
+
+
+### 2026-11-29 增量：R21健康错误黑盒脱敏
+
+平台JSON损坏已使数据库健康失败关闭，但新增HTTP黑盒验证确保`/healthz`返回503和
+`platform_database_status=UNAVAILABLE`时，不泄露任务ID、NaN原文、表名或临时路径。
+新增1个unittest，场景/健康黑盒13项通过；完整92个非pytest模块连续3轮
+`375/375`通过，五项契约/元数据门禁、R21告警及六指标联动门禁、`compileall`、
+`pip check`与`git diff --check`通过。真实MySQL、生产日志聚合和联合UAT仍待，
+R21保持部分交付。证据见
+[test-report-r21-critical-json-store-integrity-20261129.md](test-report-r21-critical-json-store-integrity-20261129.md)。
+
+
+### 2026-11-29 增量：R21 C2/G1 resolver配置fail-fast
+
+未知DE_C2_MODE/DE_G1_MODE此前静默回退Mock；http模式未配置URL时还会隐式发送到
+本机8041/8042。现mode仅允许mock/http，http URL必须显式提供，且必须为HTTP(S)
+base地址、含host并禁止userinfo/query/fragment。resolver统一validate_config在
+fg_api和原生API启动期执行，发生在运行锁/worker/业务请求前。mock模式不校验未使用
+URL。C2/G1适配器工厂直接调用时同样fail-fast，不再保留隐式本机默认地址。
+
+新增1个unittest，覆盖启动校验及直接工厂调用的缺失URL拒绝；resolver配置unittest
+共5项，启动/resolver/适配器关联18项通过；完整75个非pytest模块连续
+3轮`280/280`通过，四项契约门禁与静态检查通过。DNS/TLS/真实C2-G1、多实例/SLO
+仍未验收，R12/R21保持开发中或部分交付。证据见
+[test-report-r21-resolver-config-20261129.md](test-report-r21-resolver-config-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-14 X-Request-ID fail-fast
+
+FGX-14恢复lookup此前为兼容异步与恢复调用未强制通用协议要求的X-Request-ID，OpenAPI
+已将该头声明为required，但实现仍可缺失。现认证后、请求体校验与恢复/异步任务查询前
+校验1—128位`[A-Za-z0-9_-]`请求ID；缺失、超长或含非法字符返回INVALID_REQUEST固定
+错误信封，合法ID原样回显，非法值不回显。请求ID仍仅用于关联追踪，不是授权或恢复
+凭据。
+
+FGX-14契约测试新增请求头门禁，并同步Python恢复、异步、取消关联、直接执行和订单
+测试调用方；Go公共认知客户端原本已统一生成该头，无请求契约改动。
+lookup契约4项、相关专项37项通过；完整75个非pytest模块连续3轮`281/281`通过，
+四项契约门禁、`compileall`、`pip check`与`git diff --check`通过。pytest、Go编译/
+capture、真实MySQL多实例及联合UAT未执行，R11整体仍开发中。证据见
+[test-report-r11-execution-lookup-request-id-20261129.md](test-report-r11-execution-lookup-request-id-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-06/07请求ID fail-fast
+
+直接执行与服务执行OpenAPI均要求`X-Request-ID`，但两路由此前只校验身份、请求体与
+Idempotency-Key，缺失或畸形请求ID仍可能进入授权、执行日志或业务派发。现两路由在
+服务身份/委托认证后、请求体和业务处理前强制1—128位`[A-Za-z0-9_-]`请求ID；
+非法值返回INVALID_REQUEST固定错误信封，不进入资源授权、执行日志、幂等记录或派发。
+合法ID原样回显，只用于追踪，不作为身份或授权依据。
+
+新增2个unittest，直接执行与服务执行契约21项通过；完整75个非pytest模块连续
+3轮`286/286`通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`
+通过。正式ExecutionRequest兼容差异、Go capture、真实MySQL多实例和联合UAT未执行，
+R11仍开发中。证据见
+[test-report-r11-execution-request-id-20261129.md](test-report-r11-execution-request-id-20261129.md)。
+
+
+### 2026-11-29 增量：R11/R14 FGX-15/16正式取消响应
+
+FGX-15/16此前成功响应使用CANCEL_RECEIVED/CANCEL_ACCEPTED/
+NO_OP_ALREADY_COMPLETED兼容值，并携带不属于冻结CancelResponse的
+`downstream_abort_signaled`。现直接执行与服务执行取消统一返回
+`ACCEPTED/CANCELED/ALREADY_TERMINAL/NOT_SUPPORTED`正式枚举，只保留
+cancel_request_id、target_id、status和可选message；已完成执行返回ALREADY_TERMINAL，
+进行中执行无论是否发出协作信号均返回ACCEPTED，由message说明是否已发信号。
+
+取消入口认证后先强制合法X-Request-ID，再执行原因、记录、判权、幂等和副作用。
+旧缓存CANCEL_RECEIVED/CANCEL_ACCEPTED投影为ACCEPTED，
+NO_OP_ALREADY_COMPLETED投影为ALREADY_TERMINAL；旧额外字段不返回，缺失/非法
+关联ID或未知状态安全失败。异步任务管理端点原有兼容状态不在本切片改变；
+CancelRequest的session_id/message_id兼容扩展仍OPEN。
+
+新增3个unittest，取消契约6项、受影响专项30项通过；完整75个非pytest模块连续
+3轮`284/284`通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`
+通过。真实远端强制中止、Go编译/capture、MySQL多实例和联合UAT未执行，
+R11/R14仍开发中。证据见
+[test-report-r11-cancel-response-formal-20261129.md](test-report-r11-cancel-response-formal-20261129.md)。
+
+
+### 2026-11-29 增量：R14异步任务扩展请求ID与正式错误信封
+
+异步任务扩展的提交、轮询和取消三个HTTP入口此前只校验身份与业务归属，未落实通用
+协议要求。现三入口均在服务身份/委托认证后、当前service.invoke、任务读取、创建或
+取消状态写入前强制1—128位`[A-Za-z0-9_-]`的X-Request-ID；缺失、超长或含非法字符
+返回INVALID_REQUEST固定错误信封。非法请求不读取任务、不授权、不创建任务且不产生
+取消副作用；请求ID只用于追踪，不能替代归属、权限或幂等键。三入口未预期异常
+同时改为固定安全INTERNAL_ERROR，不回显异常类型、文本、堆栈或存储细节。
+受控DeError保留原错误码和HTTP分类，但HTTP响应统一只含
+request_id/code/message/retryable，stage/detail不进入错误信封。
+
+新增3个unittest，覆盖三个入口各自的缺失、含非法字符和超长请求ID共9个HTTP场景、
+三个入口的意外异常安全500及三个受控错误正式信封；异步任务请求ID及关联异步/
+恢复专项通过。完整76个非pytest模块连续3轮`294/294`
+通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`通过。pytest、
+真实Go/MySQL多实例和联合UAT未执行，R11/R14仍开发中。证据见
+[test-report-r14-async-request-id-20261129.md](test-report-r14-async-request-id-20261129.md)、
+[test-report-r14-async-controlled-errors-20261129.md](test-report-r14-async-controlled-errors-20261129.md)。
+
+
+### 2026-11-29 增量：R19 C2/G1出站请求ID
+
+D/E HTTP C2/G1适配器此前只发送业务JSON，没有通用请求关联头。现优先复用当前执行
+correlation_context.request_id；缺失或非法时生成安全`request_`加32位hex。请求头
+不改变C2/G1业务载荷、授权判定、超时和故障关闭语义。
+
+新增2个unittest，适配器/真实TCP/R19/订单核心关联26项通过；完整85个非pytest模块
+连续3轮`331/331`通过，四项契约门禁、`compileall`、`pip check`与
+`git diff --check`通过。真实C2/G1提供方、TLS/代理、多实例和SLO未执行。
+证据见[test-report-r19-http-request-id-20261129.md](test-report-r19-http-request-id-20261129.md)。
+
+
+### 2026-11-29 增量：R13事件投递请求ID
+
+AuditEvent/UsageEvent投递此前只带ServiceAuth和原Idempotency-Key，缺少通用协议
+要求的X-Request-ID。现每次HTTP尝试生成新的安全`event_`加32位hex请求ID；event_id
+与Idempotency-Key保持稳定，因此request_id变化不会绕过去重。请求ID只用于本次投递
+关联，不是事件或接收方身份。
+
+新增1个unittest，事件投递/回执关联通过；完整85个非pytest模块连续3轮`328/328`
+通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`通过。真实G2/G4、
+代理/网关、多实例和SLO未执行，R13仍开发中。证据见
+[test-report-r13-event-request-id-20261129.md](test-report-r13-event-request-id-20261129.md)。
+
+
+### 2026-11-29 增量：R19证据摘要完整性
+
+D3证据`result_digest`与上游TTL/B2/B3文件摘要此前以`sha256:`为前缀但截断输出。
+现对`ensure_ascii=False`、键排序且禁止NaN/Infinity的规范化JSON和上游文件原始字节分别计算并保存
+完整64位hex SHA-256；空/中文/顺序不同但规范化相同的数据可稳定复算。新增证据
+完整性专项验证摘要与标准库计算结果完全一致。
+
+证据完整性/上游安全/证据契约/订单核心关联8项通过；完整85个非pytest模块连续3轮`332/332`
+通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`通过。历史证据
+摘要不批量改写；真实D3证据存储、MySQL和多实例未执行。证据见
+[test-report-r19-evidence-digest-20261129.md](test-report-r19-evidence-digest-20261129.md)。
+
+
+### 2026-11-29 增量：R11/R14安全标识熵统一
+
+上下文回执、取消请求以及D3执行/证据ID此前分别只保留64/48/48位随机hex。
+现所有随机不透明ID使用完整128位UUID十六进制；确定性幂等和service execution ID
+继续使用绑定tenant/application/user及业务键的SHA-256命名空间，不改为随机值。
+
+新增/强化回执、取消、D3和事件默认ID格式测试；完整83个非pytest模块连续3轮`325/325`
+通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`通过。真实碰撞
+压力、跨实例唯一性数据库约束和联合UAT未执行。证据见
+[test-report-r11-id-entropy-20261129.md](test-report-r11-id-entropy-20261129.md)。
+
+
+### 2026-11-29 增量：R19/R13 UTC时间协议一致性
+
+D/E/D3运行时间、证据留存截止时间和FG验证服务初始化此前通过`astimezone()`转换为
+服务器本地时区，与正式UTC RFC3339要求不一致。现统一输出`+00:00`；服务完成事件
+AuditEvent/UsageEvent继续共享同一UTC时间。新增运行时间专项，验证解析后UTC偏移为0。
+
+新增1个unittest，时间/订单核心关联通过；完整82个非pytest模块连续3轮`322/322`
+通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`通过。旧存储中的
+带偏移历史时间仍可解析，但未执行批量改写；真实MySQL/多实例/UAT未执行。
+证据见[test-report-r19-utc-timestamps-20261129.md](test-report-r19-utc-timestamps-20261129.md)。
+
+
+### 2026-11-29 增量：R02测试源码UTF-8读取收口
+
+16个非pytest测试文件仍使用无encoding参数的Path.read_text，在Windows非UTF-8
+进程默认编码下可能无法读取含中文的契约JSON或日志。现机械补为
+`encoding="utf-8"`，不改变断言、输入或测试逻辑。应用运行时代码读取已保持显式
+UTF-8/UTF-8-SIG。
+
+完整85个非pytest模块在`PYTHONUTF8=0`下连续3轮`331/331`通过，证明该测试门禁不依赖
+进程UTF-8默认模式；四项契约门禁、`compileall`、`pip check`与`git diff --check`
+通过。Go/pytest/前端依赖、真实MySQL/多实例和联合UAT未执行。
+证据见[test-report-r02-test-utf8-20261129.md](test-report-r02-test-utf8-20261129.md)。
+
+后续同日全量复核新增AST门禁，要求所有测试`read_text/write_text`显式UTF-8；
+当前90个非pytest文件在`PYTHONUTF8=0`下单轮`370/370`通过，墙钟45.128秒。
+该结果与`PYTHONUTF8=1`连续三轮基线共同使用，不能据此推断历史脚本、真实pytest、
+Go/前端或生产环境均已通过。
+
+
+### 2026-11-29 增量：R03 TDesign生命周期离线门禁
+
+前端生命周期测试原先硬依赖缺失的`node_modules/tdesign-vue-next`，干净工作树无法
+执行。现测试在安装依赖时优先读取真实1.19.2 RadioGroup源码，未安装时使用与补丁
+锚点一致的本地最小夹具，继续覆盖卸载/断连、几何动画、隐藏fallback清理和版本
+边界。Node内置测试4项连续3轮通过，`node --check`通过；未运行Vue构建、真实TDesign
+包或浏览器回归，R03/R18仍开放。证据见
+[test-report-r03-tdesign-lifecycle-offline-20261129.md](test-report-r03-tdesign-lifecycle-offline-20261129.md)。
+
+
+### 2026-11-29 增量：R12回调出站请求ID关联
+
+D/E调用F/G identity/introspect和authorization/check时此前只发送ServiceAuth与委托，
+未携带X-Request-ID。现复用当前入站请求的安全请求ID；缺失/非法值使用安全生成值。
+同一业务请求的identity与所有authorization回调保持相同request_id，便于串联，但该值
+仍不是身份或授权依据。
+
+新增1个unittest，认证/真实TCP回调/请求头/资产上下文关联12项通过；完整85个非pytest
+模块连续3轮`330/330`通过，四项契约门禁、`compileall`、`pip check`与
+`git diff --check`通过。生产SSO/G1、TLS/代理、多实例和联合UAT未执行。
+证据见[test-report-r12-callback-request-id-20261129.md](test-report-r12-callback-request-id-20261129.md)。
+
+
+### 2026-11-29 增量：R11全响应请求ID关联头
+
+F/G此前只在错误信封路径回写X-Request-ID；成功和框架层405等响应可能缺少关联头。
+现增加HTTP响应中间件，所有F/G响应都携带X-Request-ID。合法调用方值原样回显，
+缺失/非法值生成安全`request_`加32位hex，且不回显非法输入。成功业务JSON Schema
+不变，请求ID仍不是身份或授权依据。
+
+新增2个unittest，覆盖health成功、路由405、验证/认证错误及缺失/非法请求ID；
+完整81个非pytest模块连续3轮`321/321`通过，四项契约门禁、`compileall`、
+`pip check`与`git diff --check`通过。真实Go ingress、代理和多实例未执行，
+R11仍开发中。证据见
+[test-report-r11-response-request-id-20261129.md](test-report-r11-response-request-id-20261129.md)。
+
+
+### 2026-11-29 增量：R11正式错误码目录完整性
+
+OpenAPI ErrorDetail枚举包含`AUTHENTICATION_REQUIRED`与
+`CANCELLATION_NOT_SUPPORTED`，此前Python DeError目录未完整覆盖，后者还可能落入
+默认502。现所有正式错误码均可构造、显式映射HTTP状态；认证失败为401，取消不支持
+为409且不可重试。新增目录完整性unittest，防止未来新增正式错误码时遗漏注册或映射。
+
+错误目录/请求验证/认证/取消关联13项通过；完整80个非pytest模块连续3轮`319/319`
+通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`通过。真实Go
+capture、生产代理、MySQL多实例和联合UAT未执行，R11仍开发中。证据见
+[test-report-r11-error-code-catalog-20261129.md](test-report-r11-error-code-catalog-20261129.md)。
+
+
+### 2026-11-29 增量：R11/R21完成缓存运维状态一致性
+
+FGX-11此前只根据平台库、业务库和context receipt决定D状态；可信完成缓存损坏时
+`/healthz`已降级，但运维状态仍可能显示D为UP。现完成缓存不可用会使D报告
+DEGRADED，E保持独立依赖状态；平台存储不可用仍为DOWN。摘要分别区分context receipt、
+完成缓存和业务库故障，不把局部缓存故障误报为整个执行服务停机。
+
+新增8个unittest，运维状态/健康关联通过；完整79个非pytest模块连续3轮`317/317`
+通过，四项契约门禁、`compileall`、`pip check`与`git diff --check`通过。生产多实例、
+真实MySQL、SLO和联合UAT未执行，R11/R21仍开发中或部分交付。证据见
+[test-report-r11-r21-operations-completion-cache-20261129.md](test-report-r11-r21-operations-completion-cache-20261129.md)。
+
+
+### 2026-11-29 增量：R09/R13身份与完成缓存并发加固
+
+可信principal中的畸形tenant/actor或可选ID此前返回403，与“身份未通过”语义不符；
+现统一返回401 AUTHENTICATION_REQUIRED，执行缺少application_id仍保持403绑定不足。
+HTTP测试覆盖tenant=0、空actor和非法application_id，均在业务处理前拒绝。
+
+完整回归还复现Windows下完成缓存读取与原子替换的偶发PermissionError。根因是私有
+保存入口允许被直接调用但自身未持锁；现完成缓存、同步日志、异步任务、取消请求/
+意图、中止信号和上下文回执的私有读写入口均自带RLock，外层调用可安全重入。
+完成缓存并发专项连续10轮、小型JSON/异步/完成缓存组合专项连续5轮通过。
+
+新增/强化相应身份、健康和回执并发测试；完整79个非pytest模块连续3轮`310/310`通过，四项契约
+门禁、`compileall`、`pip check`与`git diff --check`通过。证据见
+[test-report-r09-r13-concurrency-identity-hardening-20261129.md](test-report-r09-r13-concurrency-identity-hardening-20261129.md)。
+
+
+### 2026-11-29 增量：R13服务完成事件两阶段恢复
+
+服务执行成功路径此前先入队/投递完成事件，再写可信完成缓存；完成缓存写失败时
+事件已经对外发送。直接交换顺序又会留下完成成功但事件永久丢失的窗口。现先将
+同组AuditEvent/UsageEvent与完成结果写入同一完成缓存原子文档的
+`pending_completion_events`，完成写入成功后再原子入队outbox，入队成功立即清除
+待入队标记。完成写入失败时零事件。
+
+启动恢复和事件worker扫描待入队标记；入队前崩溃可继续入队，入队后、清标记前
+崩溃按`(kind,event_id)`去重并清除标记，不重复append。恢复不重执行业务。该方案
+只覆盖服务完成事件与本地JSON完成缓存，不等同完成缓存、outbox及MySQL业务库单事务；
+直接执行/其他业务事件、真实MySQL同事务、多实例和断电完整性仍OPEN。
+后续同日切片已补直接执行SUCCESS两阶段事件；非成功直接执行与其他业务事件仍OPEN。
+健康快照暴露待恢复计数，烟测要求明确为零；事件ID冲突或完成缓存损坏均失败关闭。
+服务完成事件的occurred_at固定UTC RFC3339（+00:00），不随服务器本地时区变化。
+
+新增7个unittest，完成事件恢复/身份/服务执行/健康关联23项通过；完整79个
+非pytest模块连续3轮`309/309`通过，四项契约门禁、`compileall`、
+`pip check`与`git diff --check`通过。证据见
+[test-report-r13-completion-event-recovery-20261129.md](test-report-r13-completion-event-recovery-20261129.md)。
+
+
+### 2026-11-29 增量：R11 PARTIAL原因fail-closed
+
+直接执行与服务执行的PARTIAL投影此前在缺少受控error时生成通用英文原因，掩盖了
+上游未提供真实部分失败原因的问题。现服务执行PARTIAL必须有合法受控错误，直接
+执行优先保留受控错误，只有可信`data.truncated=true`时允许映射为明确截断原因；
+其他PARTIAL返回REFERENCE_NOT_READY，不伪造完整成功文案。PARTIAL/EMPTY业务输出
+是否套用服务output_schema仍未冻结，不在本批改变。
+
+新增4个unittest，PARTIAL/服务查询/直接执行/验证夹具关联47项通过；完整78个
+非pytest模块连续3轮`300/300`通过，四项契约门禁、`compileall`、`pip check`与
+`git diff --check`通过。真实Go capture、MySQL多实例和联合UAT未执行，R11仍开发中。
+证据见[test-report-r11-partial-reason-20261129.md](test-report-r11-partial-reason-20261129.md)。
+
+
+### 2026-11-29 增量：R09身份失败401正式分类
+
+Go身份入口已明确服务凭据、委托用途或inactive身份失败返回401
+`AUTHENTICATION_REQUIRED`；Python F/G此前错误复用403 `AUTHORIZATION_DENIED`，
+导致调用方混淆“身份未通过”和“已认证但无权”。现Python错误目录注册该正式错误码，
+服务身份校验、用途校验和inactive内省统一返回401固定三字段信封，且在资源授权、
+业务体处理或D/E派发前结束。身份已通过但缺少执行application绑定、G1明确拒绝及
+授权回调故障仍维持各自既有拒绝分类。
+
+新增2个unittest，身份/边界/真实TCP回调/运维关联19项通过；完整77个非pytest模块
+连续3轮`296/296`通过，四项契约门禁、`compileall`、`pip check`与
+`git diff --check`通过。真实共享SSO/JWT、撤销/轮换、Go双进程和联合UAT未执行，
+R09/R12仍部分实现或开发中。证据见
+[test-report-r09-authentication-required-20261129.md](test-report-r09-authentication-required-20261129.md)。
+
+
+### 2026-11-29 增量：R11/R21上下文回执持久化与健康
+
+BASIC_METRIC的context_receipt此前仅存进程内存，签发后一旦进程重启即失效，
+也无法通过健康检查发现存储损坏。现新增D/E数据目录内原子JSON验证库，仅保存
+tenant/user/application绑定、资产版本、级别和过期时间；默认5分钟过期，签发与
+校验均清理过期记录。每次读取以文件为权威，父进程签发后可由新进程恢复校验。
+
+存储不存在或有效为AVAILABLE；不可读、损坏、根节点/记录不合法或到期时间非法为
+UNAVAILABLE，并使`/healthz`返回503 DEGRADED及`context_receipt_store_status`。
+FGX-11运维状态在回执库不可用时将D标记为DEGRADED，不误报DOWN；烟测要求该字段
+必须AVAILABLE。损坏库不会被健康探针修复或改写，也不返回路径、主体、回执ID或
+原始异常。结构探针进一步校验principal三字段、非空资产版本和合法级别，避免
+有效JSON但字段畸形的库误报AVAILABLE。
+
+新增2个receipt unittest、2个health测试和1个FGX-11降级测试，
+receipt/资产上下文/健康/运维状态/直接执行关联37项通过；完整76个非pytest模块
+连续3轮`293/293`通过，四项契约门禁、
+`compileall`、`pip check`与`git diff --check`通过。该JSON库只用于本地验证，
+不替代生产MySQL共享回执、分布式过期索引、备份/PITR或多实例服务；R11/R21仍开发中
+或部分交付。证据见
+[test-report-r11-context-receipt-persistence-20261129.md](test-report-r11-context-receipt-persistence-20261129.md)。
+
+
+### 2026-11-29 增量：R11请求验证错误正式信封
+
+FastAPI层的缺失body、畸形JSON和顶层形状错误此前已固定为HTTP 400，但`error`仍
+包含`stage/detail`，不符合冻结ErrorEnvelope只允许`code/message/retryable`的约束。
+现RequestValidationError统一经`_fixed_error_response`生成400 INVALID_REQUEST；
+合法请求ID原样回显，非法值生成安全`request_`编号，异常文本、Pydantic detail和
+输入内容均不返回。原生D/E接口的既有422业务分类不受影响。
+
+请求体协议/有限JSON/恢复/取消15项关联测试通过，并以正式ErrorEnvelope Schema
+验证成功；完整76个非pytest模块连续3轮`293/293`通过，四项契约门禁、
+`compileall`、`pip check`与`git diff --check`通过。真实Go/代理、MySQL多实例和
+联合UAT未执行，R11仍开发中。证据见
+[test-report-r11-request-validation-envelope-20261129.md](test-report-r11-request-validation-envelope-20261129.md)。
+
+
+### 2026-11-29 增量：R21启动关键配置fail-fast
+
+F/G启动此前只检查service token与回调URL非空。现要求token无首尾空白，DE_FG_URL为
+http/https且含host、不含userinfo/query/fragment，downstream仅rules/integrated，
+异步开关仅显式布尔值。校验发生在目录创建、schema检查、运行锁和worker前，错误
+不包含token或完整URL。
+
+新增3个unittest，启动配置/schema初始化关联8项通过；完整74个非pytest模块连续
+3轮`275/275`通过，四项契约门禁与静态检查通过。DNS/TLS/代理、Secret Manager、
+SSO/JWT和多实例配置一致性仍未验收，R09/R21保持部分实现。证据见
+[test-report-r21-startup-config-20261129.md](test-report-r21-startup-config-20261129.md)。
+
+
+### 2026-11-29 增量：R21异步布尔开关统一fail-fast
+
+`DE_FG_ASYNC_ABORT`此前未知值被静默解释为false，`DE_FG_ASYNC_TASKS`启动校验和
+运行期解析也各自实现，`DE_STARTUP_BOOTSTRAP`同样静默降级。现抽取共享布尔解析器，
+仅允许空值或0/1/false/true/no/yes；启动期同时校验三个开关，运行期读取非法值同样
+抛出错误，不再静默降级。原生API的`DE_ADMIN`/`DE_DEV`也接入同一规则：启动期
+非法值失败，未执行lifespan的请求路径对非法值仍默认拒绝。
+
+新增断言，非法`DE_STARTUP_BOOTSTRAP`、`DE_FG_ASYNC_ABORT`、
+`DE_ADMIN`和`DE_DEV`启动失败；启动/管理/健康/异步配置16项通过。
+完整93个非pytest模块连续3轮`378/378`通过，五项契约/元数据门禁、R21告警及
+六指标联动门禁、`compileall`、`pip check`与`git diff --check`通过。真实配置
+热更新、多实例一致性和Secret Manager仍未验收，R21保持部分交付。证据见
+[test-report-r21-startup-config-20261129.md](test-report-r21-startup-config-20261129.md)。
+
+
+### 2026-11-29 增量：R21证据留存配置fail-fast
+
+`DE_EVIDENCE_RETAIN_DAYS`此前在模块导入时直接转int，负值可扩大证据删除范围；
+`d3.purge()`直接调用也未校验范围。现环境变量和直接清理入口只接受0—3650的显式
+整数，布尔、小数、负数、非数字和超上限值在访问存储前拒绝。F/G与原生API启动期
+校验环境配置，管理端点继续返回既有400 INVALID_REQUEST。
+
+新增2个unittest，留存配置与直接清理/管理端点关联15项通过。完整93个非pytest
+模块连续3轮`377/377`通过，五项契约/元数据门禁、R21告警及六指标联动门禁、
+`compileall`、`pip check`与`git diff --check`通过。真实清理调度、备份联动和
+生产数据保留策略仍未验收，R21保持部分交付。证据见
+[test-report-r21-evidence-retention-config-20261129.md](test-report-r21-evidence-retention-config-20261129.md)。
+
+
+### 2026-11-29 增量：R13事件outbox真实TCP回执
+
+原outbox回执测试多为Mock。现新增本机真实HTTP接收方，验证429失败保留原event_id与
+Idempotency-Key并按next_at重试；DUPLICATE视为已接收；200无效JSON或错误event_id
+保持pending并增加attempts。请求只使用当前ServiceAuth。
+
+新增6个真实TCP unittest，outbox/回执边界非pytest专项7项通过；连续429达到8次后
+标记EXHAUSTED并停止重试，同批失败只保留失败事件，批次上限外的未选中事件不增加
+尝试次数。完整73个非pytest模块连续3轮`272/272`通过，四项契约门禁与静态检查
+通过。生产G2/G4回执、MySQL同事务/多实例竞争、生产耗尽告警和SLO仍未验收，
+R13/R21保持开发中。证据见
+[test-report-r13-outbox-tcp-20261129.md](test-report-r13-outbox-tcp-20261129.md)。
+
+
+### 2026-11-29 增量：R21显式数据库初始化
+
+普通fg_api/原生API启动此前自动store.init并可能bootstrap seed，违反“初始化/迁移
+必须显式执行”。现新增`python -m app.init_db`，Makefile `init-de`及文档命令；
+默认启动只读检查schema，缺失立即失败且不创建文件。`DE_STARTUP_BOOTSTRAP=1`仅供
+隔离测试/显式本地bootstrap；check-de和烟测显式设置，R19核心脚本显式初始化。
+
+新增5个unittest，显式启动/store生命周期/DB健康专项13项通过；完整72个非pytest模块
+连续3轮`266/266`通过，四项契约门禁与静态检查通过。该入口只是本地SQLite验证工具，
+真实MySQL迁移/DBA签核/备份回滚仍待，R21保持部分交付。证据见
+[test-report-r21-explicit-schema-init-20261129.md](test-report-r21-explicit-schema-init-20261129.md)。
+
+
+### 2026-11-29 增量：R21异步轮询配置fail-fast
+
+`DE_FG_ASYNC_POLL_MS`此前非法时静默回退200ms。现未设置为200ms，合法值必须为
+大于等于50的整数；非整数、小数、0、负数、小于50均在启动运行锁/worker前拒绝。
+任务提交继续使用同一校验，避免返回不一致轮询建议。
+
+新增3个unittest，异步配置/任务/smoke健康关联8项通过；完整71个非pytest模块
+连续3轮`261/261`通过，四项契约门禁与静态检查通过。客户端仍可选择不按建议轮询，
+生产调度/SLO和启动隐式store.init OPEN问题未变，R21保持部分交付。证据见
+[test-report-r21-async-poll-config-20261129.md](test-report-r21-async-poll-config-20261129.md)。
+
+
+### 2026-11-29 增量：R12 F/G身份授权真实TCP回调
+
+原F/G回调故障测试使用httpx.post Mock。现新增本机真实TCP身份/授权服务，验证逐资产
+ALLOW发现、DENY过滤为空、inactive、无效JSON和503均fail-closed；回调错误正文不
+回显。该证据替代本候选回调的Mock，不代表生产SSO/G1。
+
+新增3个unittest，回调/发现专项10项通过；完整70个非pytest模块连续3轮`258/258`
+通过，四项契约门禁与静态检查通过。生产SSO/JWT、真实G1、TLS/多实例/UAT仍待，
+R09/R10/R12保持部分实现或开发中。证据见
+[test-report-r12-fg-callback-tcp-20261129.md](test-report-r12-fg-callback-tcp-20261129.md)。
+
+
+### 2026-11-29 增量：R14 FGX-15/16取消错误信封
+
+直接/服务取消路由此前错误仍带兼容stage/detail。现DeError与普通Exception统一返回
+固定ErrorEnvelope，只含request_id/code/message/retryable；原因、Go trace pair、
+幂等、归属与权限校验不变。成功CANCEL_RECEIVED/CANCEL_ACCEPTED/
+NO_OP_ALREADY_COMPLETED保持兼容，正式成功枚举与请求ID收紧仍OPEN。
+
+后续同日切片已将两个路由成功响应投影为正式CancelResponse，并强制X-Request-ID；
+上句仅表示本错误信封切片当时状态。
+
+新增1个意外异常unittest并强化错误字段断言；取消请求/幂等/意图/执行链关联专项
+8项通过。完整69个非pytest模块连续3轮`254/254`通过，四项契约门禁与静态检查
+通过。真实远端强制中止、MySQL多实例原子取消和UAT仍未验收，R14保持开发中。
+证据见[test-report-r14-cancel-error-envelope-20261129.md](test-report-r14-cancel-error-envelope-20261129.md)。
+
+
+### 2026-11-29 增量：R19 C2/G1真实TCP适配器故障
+
+原C2/G1适配器故障测试全部使用Mock。现新增本机127.0.0.1随机端口真实HTTP服务，
+验证C2成功规范化、C2真实超时映射及G1 503/无效JSON fail-closed；错误不回显URL或
+上游正文，服务与线程在测试结束关闭。
+
+新增8个真实TCP unittest，覆盖成功、超时、504/500、无效JSON和响应上限；真实TCP/
+Mock适配器专项18项通过。完整67个非pytest模块连续3轮`242/242`通过，四项契约
+门禁与静态检查通过。本机夹具不等于真实C2/G1 API、版本、TLS/代理或生产SLO，
+R19/R12仍开发中。证据见
+[test-report-r19-http-adapter-tcp-20261129.md](test-report-r19-http-adapter-tcp-20261129.md)。
+
+
+### 2026-11-29 增量：R19 G1 obligations fail-closed
+
+原实现会忽略未知obligation类型、记录skipped后继续查询，或对不支持的已有过滤器
+operator保持原条件，存在放宽行级范围风险。现G1决策通过本地schema校验；D层只允许
+可下推ROW_FILTER，未知类型、畸形scope、不可下推属性及不支持operator统一
+AUTHORIZATION_DENIED，在业务查询前结束。
+
+新增4个obligations unittest并扩展真实TCP G1形状验证，相关专项27项通过；完整
+68个非pytest模块连续3轮`251/251`通过，四项契约门禁与静态检查通过。COLUMN_MASK/
+ROW_LIMIT/TIME_WINDOW尚未实现，真实G1/MySQL/多实例仍待，R19/R12保持开发中。证据见
+[test-report-r19-obligations-fail-closed-20261129.md](test-report-r19-obligations-fail-closed-20261129.md)。
+
+
+### 2026-11-29 增量：R21本机SQLite与关键JSON恢复演练
+
+在临时目录使用SQLite在线backup API对D/E平台库生成独立备份并记录SHA-256；备份
+integrity_check为ok。修改源库/删除证据后，从备份恢复到新库并验证任务与证据复原；
+损坏备份在恢复前被拒绝，源库保留。
+
+新增5个unittest，平台/业务SQLite分别备份并联合恢复；完成缓存、context receipt
+和event outbox生成带SHA-256 manifest的本地快照，恢复前先校验全部哈希，删除后可
+联合恢复。SQLite/JSON恢复与健康专项9项通过。本演练不证明MySQL物理/逻辑备份、binlog/PITR、主从、
+RPO/RTO、跨存储原子恢复、升级回退或生产恢复；R21继续部分交付。
+完整82个非pytest模块连续3轮`323/323`通过，四项契约门禁与静态检查通过。
+证据见[test-report-r21-sqlite-backup-restore-20261129.md](test-report-r21-sqlite-backup-restore-20261129.md)。
+
+
+### 2026-11-29 增量：R19 C2/G1响应结构fail-closed
+
+C2成功此前只要求JSON对象，未校验rows/row_count/columns/meta类型；G1也未校验
+decision枚举和obligations结构。现C2要求对象数组rows、非负整数row_count且长度一致，
+columns/meta结构正确；畸形error对象转为固定安全错误。G1只接受ALLOW/DENY，
+obligations如存在必须为数组，否则DENY。
+
+新增3个真实TCP unittest，真实TCP/Mock适配器专项23项通过；完整67个非pytest模块
+连续3轮`247/247`通过，四项契约门禁与静态检查通过。真实C2/G1 API、TLS/代理/
+多实例/SLO仍未验收，R19/R12保持开发中。证据见
+[test-report-r19-http-adapter-tcp-20261129.md](test-report-r19-http-adapter-tcp-20261129.md)。
+
+
+### 2026-11-29 增量：R19 C2/G1 3xx fail-closed
+
+真实TCP矩阵发现C2/G1原先只拒绝4xx/5xx，3xx若带合法JSON可能被误当作成功。现C2仅
+接受2xx，3xx返回EXECUTION_ERROR；G1非2xx直接DENY，不解析重定向响应。新增2个真实
+TCP 302测试，验证合法ALLOW/rows JSON也不能绕过。
+
+真实TCP/Mock适配器专项20项通过；完整67个非pytest模块连续3轮`244/244`通过，
+四项契约门禁与静态检查通过。真实C2/G1提供方、TLS/代理/多实例/SLO仍未验收，
+R19/R12保持开发中。证据见
+[test-report-r19-http-adapter-tcp-20261129.md](test-report-r19-http-adapter-tcp-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-09服务执行查询
+
+冻结契约中的`GET /internal/v1/service-executions/{id}`此前缺失。现服务执行完成时
+在缓存行内保存service_ref与dep_snapshot摘要引用，POST兼容响应不变；GET按ID查询后
+重新检查owner与当前service.invoke，返回正式ServiceExecutionResponse。
+
+新响应将步骤id投影为step_id，只返回step_id/execution_id/status；FAILED错误只保留
+code/message/retryable。旧记录缺历史版本/快照元数据返回409 REFERENCE_NOT_READY，
+不按当前定义猜测。E的失败及空数据终止步骤同时记录实际execution_id。
+
+新增7个unittest，相关服务/恢复/订单专项21项通过；完整64个非pytest模块连续
+3轮`214/214`通过，四项契约门禁与静态检查通过。真实Go capture、真实MySQL/
+多实例和生产持久化仍未验收，R11保持开发中。证据见
+[test-report-r11-service-execution-get-20261129.md](test-report-r11-service-execution-get-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-06直接执行正式响应
+
+FGX-06成功路径此前直接返回D内部task_id/meta/data结构。现投影为冻结
+ExecutionResponse：data→result，资产meta生成实际ASSET依赖，evidence ID投影为
+execution_id对象；SUCCESS/EMPTY error=null，FAILED/PARTIAL按正式错误与原因字段
+裁剪。新完成结果以正式形状进入幂等缓存，旧缓存命中时响应前投影且不重新派发。
+
+新增3个unittest，直接执行/R19/运维/订单/缺值关联非pytest专项48项通过；完整
+64个非pytest模块连续3轮`217/217`通过，四项契约门禁与静态检查通过。缓存依赖与
+证据引用同时严格校验，损坏或跨执行关联的缓存不会被当作成功结果返回。正式
+ExecutionRequest的preconditions/rule_ref兼容差异仍OPEN；非成功HTTP错误信封和
+真实Go/MySQL验证仍未关闭，R11保持开发中。证据见
+[test-report-r11-direct-execution-response-20261129.md](test-report-r11-direct-execution-response-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-07服务执行正式响应
+
+同步/异步服务执行共享门面此前返回status/result/step_executions/evidence_refs旧形状。
+现复用FGX-09正式投影，POST返回service_execution_id、service_ref、依赖快照引用、
+正式步骤与受控错误；同键重放返回同一正式结果且不重新执行。旧缓存缺服务版本/
+依赖快照元数据时返回409 REFERENCE_NOT_READY，不从当前定义猜测。
+
+FGX-09专项、异步、真实SQL订单、缺值及R19 HTTP故障关联43项通过；R19核心链改
+以service_execution_id、service_ref、dependency_snapshot_ref和step_id验证。
+完整64个非pytest模块连续3轮`216/216`通过，四项契约门禁与静态检查通过。真实Go、
+MySQL/多实例和生产UAT仍未验收，R11保持开发中。证据见
+[test-report-r11-service-execution-post-20261129.md](test-report-r11-service-execution-post-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-07/09正式错误信封
+
+FGX-07/09此前虽已返回正式成功响应，DeError仍经全局兼容handler暴露stage/detail/
+trace等内部字段。现仅这两个路由捕获DeError并返回冻结ErrorEnvelope：顶层request_id
+与响应头一致，error只含code/message/retryable；其他兼容路由保持不变。
+
+新增1个错误信封unittest并强化FGX-09缺请求ID测试；服务合同/查询/R19 HTTP关联
+22项通过。完整64个非pytest模块连续3轮`218/218`通过，四项契约门禁与静态检查
+通过。直接执行及其他兼容路由错误信封、真实Go/MySQL/多实例和UAT仍未收口，R11
+保持开发中。证据见
+[test-report-r11-service-error-envelope-20261129.md](test-report-r11-service-error-envelope-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-06正式错误信封
+
+FGX-06直接执行此前成功已正式化，但DeError和D非成功结果仍暴露stage/detail或
+内部失败结构。现两类错误统一为ErrorEnvelope：request_id与响应头一致，error仅含
+code/message/retryable；D路由状态码保留，未知/畸形错误回退INTERNAL_ERROR。
+
+UNCERTAIN记录与同键409保持不变，“原键不安全”改由execution-requests/lookup的
+safe_to_resubmit_same_key=false表达，不再依赖error.detail。直接执行/R19/服务合同/
+查询关联35项通过；完整64个非pytest模块连续3轮`219/219`通过，四项契约门禁与
+静态检查通过。其他兼容路由错误信封仍待逐项收口，R11保持开发中。证据见
+[test-report-r11-direct-error-envelope-20261129.md](test-report-r11-direct-error-envelope-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-08证据响应契约
+
+FGX-08证据读取此前缺少冻结Schema的测试门禁，错误仍走兼容详情。现成功响应通过
+EvidenceResponse验证，字段限定执行ID、状态、实际依赖、来源引用、计算依据与
+脱敏说明；强制合法X-Request-ID，DeError返回只含code/message/retryable的正式
+错误信封。既有evidence.read授权、owner匹配和内容裁剪保持不变。
+
+新增2个unittest，证据契约/内部投影专项7项通过；完整65个非pytest模块连续
+3轮`221/221`通过，四项契约门禁与静态检查通过。真实MySQL/G2回传、敏感字段覆盖、
+Go客户端和多实例仍未验收；R11保持开发中。证据见
+[test-report-r11-evidence-response-20261129.md](test-report-r11-evidence-response-20261129.md)。
+
+
+### 2026-11-29 增量：R11正式路由意外异常信封
+
+FGX-06/07/08/09已对DeError返回正式信封，但普通Exception仍可能落入框架默认500。
+现四个路由包装层捕获未预期Exception并返回固定500 INTERNAL_ERROR，仅含安全
+request_id/code/message/retryable，不暴露异常类型、消息、堆栈或路径。
+
+捕获不改变底层业务语义：直接执行已写入的UNCERTAIN保留，仍需原键lookup核实。
+新增4个unittest，正式路由合同/查询/证据专项30项通过；完整65个非pytest模块
+连续3轮`225/225`通过，四项契约门禁与静态检查通过。其他兼容路由错误迁移和
+真实Go/MySQL/多实例仍未完成，R11保持开发中。证据见
+[test-report-r11-contract-unexpected-errors-20261129.md](test-report-r11-contract-unexpected-errors-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-04资产上下文正式响应
+
+FGX-04此前成功由pytest Schema覆盖，但非pytest门禁、请求ID与正式错误信封未收口。
+现强制合法X-Request-ID，成功通过AssetContextResponse，DeError及普通Exception均
+返回固定安全信封。撤权、未知资产、回执失败均不签发context_receipt；
+chip-gap-metric继续NOT_READY，不因契约通过放开执行。
+
+新增3个unittest，资产上下文/内部投影专项8项通过；完整66个非pytest模块连续
+3轮`228/228`通过，四项契约门禁与静态检查通过。真实A目录、版本解析、数据范围、
+Go/MySQL/多实例仍未验收，R11保持开发中。证据见
+[test-report-r11-asset-context-formal-20261129.md](test-report-r11-asset-context-formal-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-03/05发现接口正式响应
+
+资产发现与服务发现此前已校验冻结请求并分页，但请求ID、成功Schema和正式错误信封
+未形成非pytest门禁。现两路由强制合法X-Request-ID，成功分别通过
+DiscoverAssetsResponse/DiscoverServicesResponse，DeError及普通Exception返回固定
+安全信封；权限过滤和目录权威不变。
+
+新增2个unittest并强化既有分页Schema断言，发现契约专项7项通过；完整66个非pytest
+模块连续3轮`230/230`通过，四项契约门禁与静态检查通过。真实A目录、外部服务目录、
+Go/MySQL/多实例仍未验收，R11保持开发中。证据见
+[test-report-r11-discovery-response-20261129.md](test-report-r11-discovery-response-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-17引用验证正式响应
+
+FGX-17此前已校验引用请求并返回PASS/BLOCKED，但请求ID、成功Schema与正式错误信封
+未形成门禁。现强制X-Request-ID，成功通过ReferenceValidationResponse及PASS全VALID
+约束，DeError/普通Exception返回固定安全信封。PASS仍不构成发布授权、预约或长期有效
+证明。
+
+引用契约专项5项通过；完整66个非pytest模块连续3轮`232/232`通过，四项契约门禁
+与静态检查通过。真实A目录、版本图、发布锁、Go/MySQL/多实例仍未验收，
+R11保持开发中。证据见
+[test-report-r11-reference-response-20261129.md](test-report-r11-reference-response-20261129.md)。
+
+
+### 2026-11-29 增量：R11 FGX-14恢复lookup正式响应
+
+FGX-14此前请求核心字段已严格校验，但错误仍走兼容详情，UNKNOWN成功缺少非pytest
+Schema门禁。现UNKNOWN通过ExecutionLookupResponse，DeError/普通Exception返回固定
+安全信封；owner、digest、异步归属、当前权限和cancel-intent enrichment不变。
+
+为兼容现有调用，本批暂不强制X-Request-ID并保留OPEN。lookup契约专项3项通过；
+完整66个非pytest模块连续3轮`233/233`通过，四项契约门禁与静态检查通过。真实
+JSON原子lookup、Go/MySQL/多实例仍未验收，R11保持开发中。证据见
+[test-report-r11-lookup-response-20261129.md](test-report-r11-lookup-response-20261129.md)。
+
+
+### 2026-11-29 增量：R11/R21 FGX-11正式错误信封
+
+FGX-11成功已通过OperationsResponse且使用ServiceAuth，但DeError/意外异常仍走兼容
+详情。现路由统一返回固定ErrorEnvelope，仅含request_id/code/message/retryable；
+ServiceAuth失败、缺失请求ID和探针异常均不泄露内部错误、路径或存储细节。
+
+新增1个unittest，运维状态与健康关联28项通过；完整66个非pytest模块连续
+3轮`234/234`通过，四项契约门禁与静态检查通过。真实A/B/C、C2/G1、Go capture、
+MySQL多实例和部署监控仍未验收，R11/R21保持开发中/部分交付。证据见
+[test-report-r11-r21-operations-status-20261129.md](test-report-r11-r21-operations-status-20261129.md)。
+
+
+### 2026-11-29 增量：R18抽页身份隔离与Figma V1.1来源登记
+
+R18原有截图采集只在本抽页声明身份时覆盖浏览器状态，未声明项会继承前一张截图身份，
+manifest却回填`demo-admin`。抽查确认治理、设置和用量等管理员PNG实际显示禁止页，
+不能作为视觉验收证据。现41个抽页全部隔离身份：39个非公开页显式声明角色，2个公开
+登录页清空身份；manifest记录实际值，同步门禁逐项核对声明与元数据。
+
+`node --check`、Python编译与R18 manifest同步门禁通过；身份分布为18 admin、14
+engineer、7 user、2 public。当前缺`node_modules`、Go工具链和可运行二进制，未重新
+采集PNG，已提交管理员基线仍需重建。R18保持开发中。证据见
+[test-report-r18-identity-isolation-20261129.md](test-report-r18-identity-isolation-20261129.md)。
+
+用户已提供UI V1.1 Figma原型。首轮对照登记侧栏分组、应用列表分类/最近使用、
+账户与企业切换以及应用配置展示差异；A–E专业页面不得由F/G重造。任务归属与
+WeKnora组件复用矩阵见[figma-v1.1-ui-task-map.md](figma-v1.1-ui-task-map.md)。
+
+
+### 2026-11-29 增量：R18离线图标与前端入口闭包
+
+活动入口此前引用未入库的TDesign离线图标保护，应用页还缺少上游
+`ResourceCardAvatar`、`ResourceIcon`及7个导航SVG；忽略规则也会吞掉恢复文件。
+现按Tencent/WeKnora `main@c3786353`同源恢复离线保护、本地0.4.1 sprite和资源图标
+依赖，index.html预加载本地sprite，CDN只保留不可执行的去重占位节点。
+
+新增从`src/main.ts`递归跟随静态、副作用和动态import的无依赖门禁，当前50个可达
+文件、0缺失。离线保护专项覆盖5个版本、重复安装、DOM延迟和非浏览器环境，3/3通过；
+sprite Git blob与官方`e1589361…`一致。当前无`node_modules`、Go工具链和运行二进制，
+真实Vite/Chromium回归仍未执行，R18保持开发中。证据见
+[test-report-r18-offline-icons-import-closure-20261129.md](test-report-r18-offline-icons-import-closure-20261129.md)。
+
+
+### 2026-11-29 增量：R03聊天页请求生命周期隔离
+
+聊天页此前只中止发送流，会话元数据、历史分页和证据读取可在路由离开或抽屉关闭后
+继续提交迟到结果，甚至触发卸载后的历史刷新。现新增`RequestGeneration`，并给
+`MessageHistory`增加主动失效入口；Chat页统一在路由离开/组件卸载时中止页面读取、
+证据读取和发送流，离页后不再刷新历史。独立证据请求替换/关闭时也会取消上一请求。
+
+请求代次3场景、迟到消息页抑制、Chat脚本语法和入口闭包51文件门禁通过。当前无
+`node_modules`、Go工具链及运行二进制，完整前端测试与真实浏览器离页回归未执行；
+R03保持部分完成，其他页面异步读取继续审计。证据见
+[test-report-r03-chat-request-lifecycle-20261129.md](test-report-r03-chat-request-lifecycle-20261129.md)。
+
+
+### 2026-11-29 增量：R03应用详情页请求生命周期
+
+应用详情页的应用、发布历史、模型、资产和运行状态请求此前未绑定组件生命周期；
+快速重载时旧历史reset也可能先完成。现给`PagedCollection`增加主动失效入口，详情页
+使用页面AbortController与独立请求代次；新详情读取先失效旧历史，组件卸载时中止
+全部读取并失效恢复草稿状态。
+
+详情页脚本语法、迟到分页抑制和51文件入口闭包门禁通过。完整前端测试和真实浏览器
+快速重载/离页回归仍受本机缺少`node_modules`、Go工具链及运行二进制限制；R03继续
+保持部分完成，下一步审计Editor与治理页。证据见
+[test-report-r03-application-detail-lifecycle-20261129.md](test-report-r03-application-detail-lifecycle-20261129.md)。
+
+
+### 2026-11-29 增量：R03编辑器外层请求生命周期
+
+`ApplicationDraft`原有加载/保存/检查/发布代次保持不变。Editor页新增页面级
+AbortController与模型、选择器请求代次；应用HTTP、模型目录、资产分页和服务版本
+分页在组件卸载时中止或失效，迟到结果不能更新目录、错误、loading或打开选择器。
+一秒时钟继续在卸载时清理。
+
+Editor脚本语法、RequestGeneration最新请求/释放语义、51文件入口闭包门禁通过。
+完整前端测试和真实浏览器编辑页离页/抽屉/快速切换回归仍受本机依赖限制；R03继续
+保持部分完成，下一步审计治理页。证据见
+[test-report-r03-editor-lifecycle-20261129.md](test-report-r03-editor-lifecycle-20261129.md)。
+
+
+### 2026-11-29 增量：R03治理页请求生命周期
+
+治理页已有授权、异常状态与审计跳转代次，但分页和静态运营/配置请求未绑定页面取消，
+卸载时也未失效分页，应用目录请求仅靠代次隔离。现增加页面AbortController、
+静态请求代次和卸载时collection失效；应用目录分页绑定取消，首次load未完成即离页
+不再继续加载目录。GrantMutation、ExceptionTransition与审计导航原语保持。
+
+四页脚本语法、分页迟到抑制、51文件入口闭包及41抽页R18身份门禁通过。完整前端测试
+和真实浏览器Tab/Drawer快速切换仍受本机依赖限制；R03保持部分完成。后续前端优先
+转入Figma共享壳层和应用页视觉/交互优化。证据见
+[test-report-r03-governance-lifecycle-20261129.md](test-report-r03-governance-lifecycle-20261129.md)。
+
+
+### 2026-11-29 增量：R18用户应用页Figma视觉
+
+依据UI V1.1节点`4-2 应用`，用户应用目录将搜索占位、标准应用标识、卡片辅助信息、
+底部体验说明和卡片悬浮反馈收敛到Figma结构；管理页表格、发布状态和操作密度保持。
+未伪造分类元数据，也未把`updated_at`冒充“最近使用”。
+
+Applications脚本语法、51文件入口闭包和41抽页R18身份门禁通过。当前无依赖和运行
+二进制，不能生成新PNG或执行像素/键盘/窄屏浏览器回归，因此不构成视觉签收；R18仍
+开发中。证据见
+[test-report-r18-applications-visual-20261129.md](test-report-r18-applications-visual-20261129.md)。
+
+
+### 2026-11-29 增量：R18账户与当前企业弹层
+
+依据UI V1.1节点`35-3354`，账户菜单重构为用户/角色头部、当前企业卡片、带说明的
+设置入口和独立退出操作；打开后聚焦关闭按钮，支持Esc返回账户按钮和点击外部关闭。
+增加阴影、焦点轮廓、进入动画、窄屏宽度及reduced-motion处理。当前无真实企业成员
+关系，未显示不可执行的租户切换，R10接入后再开放。
+
+App脚本语法、12项ARIA/键盘/视觉锚点和51文件入口闭包门禁通过。当前无依赖与运行
+二进制，真实焦点顺序、窄屏遮挡和像素签收未执行；R18保持开发中。证据见
+[test-report-r18-account-panel-20261129.md](test-report-r18-account-panel-20261129.md)。
+
+
+### 2026-11-29 增量：R18侧栏导航视觉与交互
+
+共享壳层主导航改为语义nav，现有F/G入口增加分类标识、活动强调线、键盘焦点、禁用态、
+搜索去空格/大小写不敏感和无匹配提示；侧栏、分组、折叠导航与聊天历史补齐层级和反馈。
+未新增A–E专业页面路由，避免越过页面归属。
+
+App脚本语法、9项导航结构/视觉/可访问性锚点和51文件入口闭包门禁通过。当前无依赖
+与运行二进制，真实键盘顺序、折叠/窄屏和截图签收未执行；R18保持开发中。证据见
+[test-report-r18-sidebar-navigation-20261129.md](test-report-r18-sidebar-navigation-20261129.md)。
+
+
+### 2026-11-29 增量：R18聊天页与历史侧栏视觉
+
+历史侧栏增加当前会话上下文卡、统一返回/新建标识、搜索按钮组合、空态和会话焦点反馈。
+聊天主区升级顶部状态、品牌欢迎卡、建议问题、消息头像与分层气泡、处理中状态、结果/
+证据层级和输入区快捷键/焦点反馈，并补齐窄屏与reduced-motion。消息协议、SSE、停止
+接收、分页和证据读取逻辑未改。
+
+App/Chat脚本语法、16项聊天视觉与交互锚点、51文件入口闭包和41抽页R18身份门禁通过。
+当前无依赖与运行二进制，真实滚动、键盘、停止接收、Drawer和宽窄屏截图未执行；
+R18保持开发中。证据见
+[test-report-r18-chat-visual-20261129.md](test-report-r18-chat-visual-20261129.md)。
+
+
+### 2026-11-29 增量：R18应用详情与发布历史视觉
+
+CAND-06/07增加发布状态标题、当前状态/模型/能力引用/目录来源摘要卡、权限边界说明，
+发布历史增加不可变快照说明、只读标识、版本/时间/说明/状态层级、空态和分页操作样式。
+草稿与当前发布差异、恢复草稿、发布分页和请求生命周期逻辑未改。
+
+ApplicationDetail脚本语法、10项详情/发布视觉锚点、51文件入口闭包和41抽页身份门禁
+通过。当前无依赖和运行二进制，差异Drawer、恢复Dialog、表格宽窄屏和截图签收未执行；
+R18保持开发中。证据见
+[test-report-r18-application-detail-visual-20261129.md](test-report-r18-application-detail-visual-20261129.md)。
+
+
+### 2026-11-29 增量：R18四组应用配置编辑器视觉
+
+PAGE-F2-02增加四组配置状态标签、组编号/名称/用途说明、统一表单工作区、引用空态、
+受控能力面板、选择器搜索/已选数量/空态和发布检查摘要。窄屏间距与选择器工具栏同步
+适配；草稿CAS、请求生命周期、检查预算、发布确认和恢复草稿语义未改。
+
+Editor脚本语法、11项配置组/引用/选择器/发布摘要锚点、51文件入口闭包和41抽页身份
+门禁通过。当前无依赖和运行二进制，Tab键盘、选择器、发布Drawer和截图签收未执行；
+R18保持开发中。证据见
+[test-report-r18-editor-visual-20261129.md](test-report-r18-editor-visual-20261129.md)。
+
+
+### 2026-11-29 增量：R18治理页视觉与交互
+
+CAND-08—17增加企业治理标题层级、统一Tab、搜索/采样状态条、独立筛选面板、表格行
+hover、状态/审计结果徽标、运行状态指示点、居中分页及授权/异常Drawer说明。窄屏下
+选择器和日期范围自适应；筛选、详情、授权审阅、撤销隔离和异常CAS逻辑未改。
+
+Governance脚本语法、11项治理视觉锚点、51文件入口闭包和41抽页身份门禁通过。当前无
+依赖和运行二进制，Tab键盘、筛选、Drawer、横向滚动和截图签收未执行；R18保持开发中。
+证据见
+[test-report-r18-governance-visual-20261129.md](test-report-r18-governance-visual-20261129.md)。
+
+
+### 2026-11-29 增量：R18资产/服务目录视觉与生命周期
+
+`/assets`、`/services`增加能力目录层级、搜索/计数/刷新工具栏、类型标识卡片、版本
+层级、详情摘要头、契约Tab和上下文loading。目录分页绑定页面取消，运行状态与资产
+上下文使用请求代次，切换详情/卸载时取消旧请求；可发现不等于执行授权的边界保留。
+
+References脚本语法、10项目录/契约/生命周期锚点、51文件入口闭包和41抽页身份门禁
+通过。当前无依赖和运行二进制，真实A4/D/E目录、契约Drawer、分页和截图签收未执行；
+R18/R03保持开发中。证据见
+[test-report-r18-catalog-visual-20261129.md](test-report-r18-catalog-visual-20261129.md)。
+
+
+### 2026-11-29 增量：R18设置页视觉与生命周期
+
+设置页增加设置中心层级、个人/模型/企业运营/能力接入分组导航、面板编辑状态、模型
+标识与状态色，并保留未接入能力的明确占位。设置读写、初始读取和模型测试绑定页面
+取消与请求代次，SettingsDraft新增卸载失效；密钥仍只在服务端环境变量中。
+
+Settings脚本语法、10项分区/模型/生命周期锚点、SettingsDraft迟到加载抑制、51文件
+入口闭包和41抽页身份门禁通过。当前无依赖和运行二进制，模型连接、设置冲突、离开
+确认、窄屏和截图签收未执行；R18/R03保持开发中。证据见
+[test-report-r18-settings-visual-20261129.md](test-report-r18-settings-visual-20261129.md)。
+
+
+### 2026-11-29 增量：R18登录与状态页视觉
+
+登录页增加验证环境、身份用途预览、Enter登录、保障标签和离页后迟到认证结果隔离；
+403/404增加状态码、说明、服务端权限提示、返回应用和返回上一页。演示身份不等于
+真实SSO，前端状态不替代服务端权限校验。
+
+Login/State脚本语法、13项视觉/键盘/状态操作锚点、51文件入口闭包和41抽页身份门禁
+通过。当前无依赖和运行二进制，Enter登录、焦点顺序、历史返回和截图签收未执行；
+R18保持开发中。证据见
+[test-report-r18-login-state-visual-20261129.md](test-report-r18-login-state-visual-20261129.md)。
+
+
+### 2026-11-29 增量：R18跨页面视觉基础
+
+全局统一表面/边框/文字/品牌/圆角/阴影/焦点令牌，并收敛标题、focus-visible、卡片、
+状态徽标、表格、行hover和reduced-motion。新增16锚点设计令牌静态门禁并接入
+`test:cognara`，防止后续页面移除统一基础。
+
+设计令牌门禁、51文件入口闭包和41抽页R18身份门禁通过。当前无依赖和运行二进制，
+Vite、浏览器截图、颜色对比和焦点顺序签收未执行；R18保持开发中。证据见
+[test-report-r18-visual-foundation-20261129.md](test-report-r18-visual-foundation-20261129.md)。
+
+
+### 2026-11-29 增量：R18移动导航与跳到正文
+
+发现窄屏会隐藏完整侧栏但紧凑导航仅依赖`collapsed=true`渲染，默认移动端可能无主导航。
+现紧凑导航始终参与渲染：桌面非折叠CSS隐藏，桌面折叠和640px以下显示；补齐资产、
+服务等入口，并增加skip link与可聚焦main目标。设计基础门禁扩展到23项并禁止旧
+`v-else class="compact-nav"`结构回归。
+
+App脚本、23项视觉/响应式门禁、51文件入口闭包和41抽页身份门禁通过。当前无依赖和
+运行二进制，390px截图、触摸目标与焦点跳转未执行；R18保持开发中。证据见
+[test-report-r18-responsive-navigation-20261129.md](test-report-r18-responsive-navigation-20261129.md)。
+
+
+### 2026-11-29 增量：R18可访问性静态契约
+
+新增18文件可访问性门禁并接入`test:cognara`：检查图片alt、Drawer/Dialog标题、
+图标按钮名称、target=_blank rel、页面h1、skip link/main、全局焦点移除和正tabindex。
+当前所有高置信静态检查通过；该门禁不替代axe、DOM可访问名称、焦点陷阱、颜色对比
+或人工键盘/读屏验收。
+
+可访问性、23项视觉基础和51文件入口闭包门禁通过，R18 41抽页身份门禁不变。R18完整
+A11Y继续开放。证据见
+[test-report-r18-accessibility-contract-20261129.md](test-report-r18-accessibility-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R18跨页面UI状态契约
+
+聊天页补初始加载态，会话归属/应用发布/历史读取完成前不再提前显示欢迎与输入区，
+并支持aria-live和reduced-motion。新增9页面38锚点UI状态门禁并接入`test:cognara`，
+覆盖加载、错误、空态、冲突、处理中、未连接、403/404等关键状态。
+
+状态、可访问性、23项视觉基础、51文件入口闭包和41抽页身份门禁通过。静态契约不
+证明布局、转场和动态播报，真实浏览器加载/错误/空态仍需签收；R18保持开发中。证据见
+[test-report-r18-ui-state-contract-20261129.md](test-report-r18-ui-state-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R18键盘操作契约
+
+新增全局`/`快捷键聚焦侧栏导航/会话搜索，折叠状态自动展开；两个搜索输入声明
+aria-keyshortcuts。所有Drawer/Dialog显式声明Esc策略，忙碌时禁止关闭。登录Enter、
+聊天Enter、账户Esc保持。新增17 Vue文件键盘门禁并接入`test:cognara`。
+
+键盘、状态、A11Y、23项视觉基础、51文件入口闭包和41抽页身份门禁通过。真实Tab顺序、
+焦点陷阱、焦点恢复、快捷键冲突和读屏播报仍需Chromium/axe/人工签收；R18保持开发中。
+证据见
+[test-report-r18-keyboard-contract-20261129.md](test-report-r18-keyboard-contract-20261129.md)。
+
+
+### 2026-11-29 增量：R18动态状态ARIA播报
+
+新增全局polite/assertive live regions和播报代次队列，路由变化清理旧状态；登录接入
+身份验证与失败播报，聊天接入初始加载、处理、完成、停止接收、历史和证据读取状态。
+可访问性门禁同时要求App live regions、sr-only样式、播报模块及关键页面调用存在。
+
+播报代次/覆盖/清理、App/Chat/Login脚本、A11Y、38状态、17键盘、23视觉、52文件入口
+闭包和41抽页身份门禁通过。真实读屏播报时机、重复抑制、SSE/证据流和TDesign Alert
+去重仍需浏览器验收；R18保持开发中。证据见
+[test-report-r18-live-regions-20261129.md](test-report-r18-live-regions-20261129.md)。
+
+
+### 2026-11-29 增量：R18应用进入防重复与会话请求隔离
+
+用户应用列表快速重复点击“进入应用”可并发创建多个会话。现增加enteringId单请求门禁，
+当前按钮loading、其他按钮禁用；会话创建绑定页面AbortController，卸载时中止并失效
+目录与创建状态机，进入/失败接入live region。前端不生成session ID，仍使用服务端结果。
+
+Applications/Chat脚本、40状态、18文件A11Y、17文件键盘、52文件入口闭包和41抽页身份
+门禁通过。真实双击/慢网/离页与读屏焦点仍需浏览器签收；R18/R03保持开发中。证据见
+[test-report-r18-application-entry-ui-20261129.md](test-report-r18-application-entry-ui-20261129.md)。
+
+
+### 2026-11-29 增量：R18应用搜索防抖
+
+应用目录连续输入此前每键触发服务端重置。现新增DebouncedRunner，应用搜索220ms防抖，
+排队时显示loading；重试、模板核对和离页取消待执行搜索，核对期间不重复触发。
+分页代次与页面取消继续隔离旧响应。
+
+防抖合并/取消、Applications脚本、40状态、18 A11Y、17键盘、53文件入口闭包和41抽页
+身份门禁通过。真实慢网请求次数、视觉闪烁和220ms体验仍需浏览器评审；R18保持开发中。
+证据见
+[test-report-r18-search-debounce-20261129.md](test-report-r18-search-debounce-20261129.md)。
+
+
+### 2026-11-29 增量：R18全站检索行为审计
+
+应用、治理筛选、资产/服务目录均使用服务端检索/分页，统一复用220ms DebouncedRunner、
+排队loading和离页取消；显式刷新/状态变更会取消待执行筛选。设置、登录、导航搜索为
+本地或即时操作，不引入无意义延迟。
+
+References/Governance脚本、防抖契约、43状态、18 A11Y、17键盘、23视觉、53文件入口
+闭包和41抽页身份门禁通过。真实请求次数、慢网闪烁、治理日期事件和220ms主观体验仍
+需浏览器验收；R18保持开发中。证据见
+[test-report-r18-search-audit-20261129.md](test-report-r18-search-audit-20261129.md)。
+
+
+### 2026-11-29 增量：R18动作反馈一致性
+
+治理、目录、应用、发布历史刷新/重试补齐loading+disabled；模型测试期间禁用其他模型
+按钮。新增Action Feedback门禁21锚点并接入`test:cognara`，覆盖进入、发送、停止、
+保存、检查、发布、刷新、重载、登录、加载更多、模型测试和恢复草稿。
+
+动作、43状态、18 A11Y、17键盘、53文件入口闭包和41抽页身份门禁通过。静态契约不能
+证明慢网/失败/并发最终状态，成功提示和live region去重仍需浏览器验收；R18保持开发
+中。证据见
+[test-report-r18-action-feedback-20261129.md](test-report-r18-action-feedback-20261129.md)。
+
+
+### 2026-11-29 增量：R18错误与成功播报去重
+
+登录、聊天和应用列表的手动assertive播报与错误TAlert存在双播报风险。现视觉Alert
+保留但设置aria-live=off，由全局assertive region唯一动态播报；应用列表错误改由watch
+统一播报，进入流程不再重复调用。无手动播报页面继续由TAlert承担错误语义。
+
+新增播报去重门禁并接入`test:cognara`，同时通过21动作、43状态、18 A11Y、17键盘、
+53文件入口闭包和41抽页身份门禁。真实读屏DOM角色、失败重试和SSE播报节奏仍需
+浏览器验收；R18保持开发中。证据见
+[test-report-r18-announcement-dedup-20261129.md](test-report-r18-announcement-dedup-20261129.md)。
+
+
+### 2026-11-29 增量：R18 TDesign Alert/Message ARIA审计
+
+核对固定`tdesign-vue-next@1.19.2`提交`ce4c6e99`官方源码：Alert与Message根节点均无
+role/aria-live/aria-atomic，视觉Alert和toast不能替代读屏播报。现所有动态错误页面
+接入assertive region，保存/发布/恢复/授权/模型测试等成功toast接入polite region；
+手动播报Alert保留aria-live=off作为未来升级去重策略。
+
+播报覆盖门禁、6页脚本、21动作、43状态、18 A11Y、17键盘、53文件入口闭包和41抽页
+身份门禁通过。真实DOM/播报时机和升级后ARIA仍需浏览器验收；R18保持开发中。证据见
+[test-report-r18-tdesign-aria-audit-20261129.md](test-report-r18-tdesign-aria-audit-20261129.md)。
+
+
+### 2026-11-29 增量：R18 Chromium基础无障碍Smoke
+
+现有Chromium smoke新增assertBasicA11y，对登录、应用入口和13主要路由检查按钮/表单
+可访问名称、图片alt、链接名称、唯一h1和重复id；登录身份下拉补aria-label，服务契约
+Drawer补Escape隐藏断言。A11Y/键盘静态门禁同时检查这些smoke调用存在。
+
+smoke语法、A11Y、键盘、53文件入口闭包和41抽页身份门禁通过。当前无依赖/Go/运行
+二进制，Chromium smoke尚未实际执行，不能登记为通过；R18保持开发中。证据见
+[test-report-r18-browser-a11y-smoke-20261129.md](test-report-r18-browser-a11y-smoke-20261129.md)。
+
+
+### 2026-11-29 增量：R18异步页面aria-busy
+
+登录、应用、聊天、编辑器、治理、目录、设置和应用详情根节点增加动态aria-busy，
+覆盖读取、搜索排队、保存、检查、发布、回复、模型测试和历史读取。A11Y门禁增加8个
+页面busy条件检查，结构或条件移除会失败。
+
+8页脚本、18文件A11Y、43状态、21动作、播报去重、53文件入口闭包和41抽页身份门禁
+通过。真实屏幕阅读器busy时机和动态恢复仍需浏览器验收；R18保持开发中。证据见
+[test-report-r18-aria-busy-20261129.md](test-report-r18-aria-busy-20261129.md)。
+
+
+### 2026-11-29 增量：R18 Drawer/Tabs ARIA结构
+
+核对TDesign 1.19.2源码：Drawer无内建dialog角色但透传attrs，Tabs导航/面板均为普通
+div且缺tablist/tab/tabpanel和方向键。现8个应用Drawer显式补role=dialog、aria-modal、
+aria-label和Esc策略，A11Y门禁逐Drawer检查；Tabs完整语义保留为后续优先项，不冒充
+已支持键盘Tab模式。
+
+6页脚本、A11Y、17键盘、43状态、21动作、53文件入口闭包和41抽页身份门禁通过。真实
+焦点陷阱/恢复、Drawer关闭控件和Tabs键盘仍未浏览器验收；R18保持开发中。证据见
+[test-report-r18-drawer-tabs-aria-20261129.md](test-report-r18-drawer-tabs-aria-20261129.md)。
+
+
+### 2026-11-29 增量：R18 AccessibleTabs应用层包装
+
+TDesign 1.19.2 Tabs导航/面板均为div且缺tablist/tab/tabpanel和方向键。新增
+AccessibleTabs包装，保留原渲染事件，运行时补角色、ID关联、roving tabindex，并支持
+方向键/Home/End/Enter/Space、跳过禁用项。应用详情、编辑器、治理两处和服务契约均已
+替换，browser smoke加入ARIA关系及ArrowRight/Enter断言。
+
+焦点算法、包装/4页脚本、19文件A11Y、18文件键盘、43状态、21动作、55文件入口闭包和
+41抽页身份门禁通过。当前无依赖/Go/运行二进制，真实DOM顺序与Chromium键盘未执行；
+R18保持开发中。证据见
+[test-report-r18-accessible-tabs-20261129.md](test-report-r18-accessible-tabs-20261129.md)。
+
+
+### 2026-11-29 增量：R18 AccessibleDialog应用层包装
+
+TDesign Dialog仅blur焦点，DialogCard无dialog角色，也无初始焦点、Tab循环和关闭焦点
+恢复。新增AccessibleDialog，固定attach容器，补role/aria-modal/标题关联、首控件聚焦、
+Tab循环和关闭恢复。App重命名、恢复草稿、撤销授权、异常状态四处Dialog已替换，浏览器
+smoke要求撤销授权对话框具role且可访问名称正确。
+
+焦点循环、包装/3页脚本、20文件A11Y、19文件键盘、43状态、21动作、57文件入口闭包和
+41抽页身份门禁通过。当前无依赖/Go/运行二进制，Teleport/transition/Chromium焦点
+仍需验收；R18保持开发中。证据见
+[test-report-r18-accessible-dialog-20261129.md](test-report-r18-accessible-dialog-20261129.md)。
+
+### 2026-11-29 增量：R18应用页全部应用/最近使用
+
+对照Figma `4-2`补齐应用页“全部应用/最近使用”双视图。成功建立应用会话后保存最多
+六项最小本机快捷信息，损坏记录降级为空；本地记录只用于展示，每次进入仍由后端重新
+判权，403/404移除失效入口。最近视图支持本机搜索、空态和键盘Tab切换。真实构建同时
+修复Governance表格错误的`v-else`Template链，该缺陷此前阻断Vite生产构建。
+
+124项前端测试、58文件入口闭包、20文件A11Y、9页/46状态、19文件键盘、21动作及播报
+去重通过；Cognara类型检查、3457模块Vite构建和真实Chromium登录/进入/返回/最近使用/
+ArrowLeft+Enter/搜索空态/返回全部应用通过。外部xlsx tarball导致`npm ci`未从空目录
+完整收口，官方41抽页smoke仍需本地二进制和依赖环境；R18保持开发中。证据见
+[test-report-r18-recent-applications-20261129.md](test-report-r18-recent-applications-20261129.md)。
+
+### 2026-11-29 增量：R18账户弹层焦点与语言偏好
+
+账户弹层补齐关闭按钮、语言调整、资料、偏好与退出操作的Tab焦点循环，Esc关闭后恢复
+账户菜单焦点；详情增加当前角色、企业和从`settings/general`读取的语言偏好，注销恢复
+默认值。未伪造企业切换，继续等待R10企业列表、目标租户和上下文隔离契约。
+
+124项前端测试、58文件入口闭包、20文件A11Y、9页+App shell/49状态、19文件键盘、21动作
+及播报去重通过；Cognara类型检查、3457模块生产构建和真实Chromium正反向Tab循环/
+Escape焦点恢复通过。R18完整像素签收及R10企业切换仍未完成，R18保持开发中。证据见
+[test-report-r18-account-focus-language-20261129.md](test-report-r18-account-focus-language-20261129.md)。
+
+### 2026-11-29 增量：R18懒加载Tabs真实面板与关闭Drawer
+
+真实DOM发现TDesign默认只挂载活动TTabPanel，而旧包装将唯一面板固定关联第一个Tab；
+应用页选中“最近使用”时虽视觉正确，辅助技术仍读取“全部应用”。新增面板活动索引映射，
+确保`aria-controls`/`aria-labelledby`指向真实活动面板。应用创建Drawer改为条件挂载，
+关闭后不再以`role=dialog`残留在可访问树。
+
+125项前端测试、58文件入口闭包、20文件A11Y、9页+App shell/49状态、19文件键盘、21动作
+及播报去重通过；Cognara类型检查、3457模块构建以及真实Chromium活动面板名称/关闭
+Drawer数量验证通过。其他直接TDrawer页面的可访问树残留仍待逐项审计，R18保持开发中。
+证据见
+[test-report-r18-lazy-tabs-closed-drawer-20261129.md](test-report-r18-lazy-tabs-closed-drawer-20261129.md)。
+
+### 2026-11-29 增量：R18关闭态Drawer与Dialog跨页审计
+
+聊天证据、应用发布差异、资产/服务详情、编辑器选择与发布、治理详情与新增授权Drawer
+全部改为关闭即卸载；AccessibleDialog内部Dialog也仅在visible时挂载。关闭浮层不再以
+`role=dialog`残留在可访问树。A11Y门禁要求每个TDrawer声明`v-if`。
+
+125项前端测试、58文件入口闭包、20文件A11Y、9页+App shell/49状态、19文件键盘、21动作
+及播报去重通过；Cognara类型检查、3457模块构建以及9个业务路由关闭态dialog=0、资产
+详情和创建应用Drawer的Esc打开/关闭回归通过。Drawer打开态焦点循环仍待专项，R18保持
+开发中。证据见
+[test-report-r18-closed-drawer-audit-20261129.md](test-report-r18-closed-drawer-audit-20261129.md)。
+
+### 2026-11-29 增量：R18 Drawer打开态焦点生命周期
+
+TDesign Drawer本身只聚焦根节点，关闭控件为不可键盘操作的div且无Tab循环。新增统一
+AccessibleDrawer，保留原Body Teleport/遮罩/尺寸动画，增加首控件或关闭按钮初始焦点、
+关闭按钮role/aria-label/Enter/Space、Tab/Shift+Tab首尾循环及关闭后下一帧恢复触发器。
+当前应用创建、聊天证据、发布差异、资产/服务详情、编辑器选择、发布检查、治理详情与
+新增授权共8个Drawer已接入，继续保证关闭即卸载。
+
+125项前端测试、59文件入口闭包、21文件A11Y、9页+App shell/49状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3459模块构建和真实Chromium引用详情/创建应用Drawer
+初始焦点、正反向循环、Esc关闭与焦点恢复通过。R18整体逐页像素与人工签收仍待，保持
+开发中。证据见
+[test-report-r18-accessible-drawer-20261129.md](test-report-r18-accessible-drawer-20261129.md)。
+
+### 2026-11-29 增量：R18 Dialog关闭控件与真实生命周期
+
+TDesign Dialog默认关闭控件为仅点击span，并在打开时blur原焦点；包装器立即卸载又打断
+300ms关闭过渡。现由关闭态focusin记录外部触发、关闭span补role/aria-label/Enter/Space，
+TDialog改用lazy+destroy-on-close，并在真实closed事件后恢复触发焦点。重命名Dialog
+正反向Tab循环、Enter关闭和关闭后dialog=0均通过真实Chromium验证。
+
+125项前端测试、59文件入口闭包、21文件A11Y、9页+App shell/49状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3459模块生产构建通过。R18整体像素与人工签收仍待，
+保持开发中。证据见
+[test-report-r18-accessible-dialog-lifecycle-20261129.md](test-report-r18-accessible-dialog-lifecycle-20261129.md)。
+
+### 2026-11-29 增量：R03/R18治理Tab同页稳定性
+
+`router-view`原以fullPath为key，治理页每次切`?tab=`都会整页销毁重建并丢失焦点。新增
+routeViewKey忽略tab但保留request_id/未知身份query；Governance增加section watcher，在
+同页切换时清理旧弹层与筛选、加载新分区并按需加载应用目录。
+
+128项前端测试、60文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3460模块构建和真实Chromium运营用量/身份用户组分区
+切换、Tab焦点保持与数据加载通过。R03/R18本轮专项闭环，整体像素与人工签收仍待。
+证据见
+[test-report-r03-governance-tab-stability-20261129.md](test-report-r03-governance-tab-stability-20261129.md)。
+
+### 2026-11-29 增量：R03/R18应用详情Deep Link
+
+应用详情概览/发布历史Tab改为URL驱动，新增只接受overview/releases的解析helper。
+切换Tab写入`?tab=`并保留其他query，刷新和分享可直接恢复发布历史；复用routeViewKey
+避免Tab切换重建页面，浏览器返回和query watcher同步本地选中状态。
+
+129项前端测试、61文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3461模块构建和真实Chromium发布历史URL/焦点/无
+remount/Deep Link直达通过。R03/R18本轮专项闭环，整体像素与人工签收仍待。
+证据见
+[test-report-r03-application-detail-deep-link-20261129.md](test-report-r03-application-detail-deep-link-20261129.md)。
+
+### 2026-11-29 增量：R03/R18 SPA路由主内容焦点
+
+共享壳层已有skip-link和main-content tabindex，但SPA跨页导航未主动转移焦点。现页面身份
+key变化后在DOM更新完成时聚焦main-content并preventScroll；同页tab query不改变pageKey，
+保留当前Tab焦点。登录进入工作台和侧栏跨页导航均落到主内容。
+
+129项前端测试、61文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3461模块构建和真实Chromium跨页/同页焦点验证通过。
+R03/R18本轮专项闭环，整体像素与人工签收仍待。证据见
+[test-report-r03-spa-route-focus-20261129.md](test-report-r03-spa-route-focus-20261129.md)。
+
+### 2026-11-29 增量：R18数据表可访问语义
+
+当前9个原生数据表统一补齐表级aria-label和全部列头scope=col，覆盖应用列表、模板预览、
+发布变更、治理动态列表、发布历史、配置差异、恢复差异、聊天结果与服务契约。A11Y静态
+门禁禁止无名表和无scope表头，browser smoke同时对真实DOM执行相同检查。
+
+129项前端测试、61文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3461模块构建和真实Chromium五类动态/详情表格语义
+验证通过。R18整体像素与人工签收仍待。证据见
+[test-report-r18-table-semantics-20261129.md](test-report-r18-table-semantics-20261129.md)。
+
+### 2026-11-29 增量：R03/R18应用列表视图Deep Link
+
+应用页全部应用/最近使用加入`?view=recent`URL状态，新增严格view解析；routeViewKey对
+/apps忽略view避免同页切换重建。最近使用支持刷新保持和分享直达，管理页仍固定全部应用。
+
+131项前端测试、62文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3462模块构建和真实Chromium URL/焦点/无remount/
+Deep Link直达通过。R03/R18本轮专项闭环，整体像素与人工签收仍待。证据见
+[test-report-r03-application-list-view-deep-link-20261129.md](test-report-r03-application-list-view-deep-link-20261129.md)。
+
+### 2026-11-29 增量：R18设置页未保存确认Dialog
+
+设置页移除`window.confirm`，新增UnsavedChangesPrompt串行管理异步路由/重载决策，使用
+AccessibleDialog显示离开或重新加载确认；取消保留URL和输入，确认后才解决原Promise。
+浏览器硬刷新/关闭继续保留beforeunload兜底，静态门禁禁止Settings重新引入原生confirm。
+
+133项前端测试、63文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3463模块构建和真实Chromium继续编辑/离开主路径通过。
+R18整体像素与人工签收仍待。证据见
+[test-report-r18-unsaved-settings-dialog-20261129.md](test-report-r18-unsaved-settings-dialog-20261129.md)。
+
+### 2026-11-29 增量：R18设置表单可访问名称
+
+TDesign Form视觉标签未自动关联内部原生控件，真实浏览器无法按“时区”等名称定位。设置页
+读取`.t-form__item`标签并写入实际input/textarea；语言/时区/密度/显示名称均可按语义
+角色定位，browser smoke不再依赖CSS字段查找，重新加载未保存Dialog也已完成主路径验证。
+
+133项前端测试、63文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3463模块构建和真实Chromium四个设置字段名称验证通过。
+R18整体像素与人工签收仍待。证据见
+[test-report-r18-settings-form-labels-20261129.md](test-report-r18-settings-form-labels-20261129.md)。
+
+### 2026-11-29 增量：R18通用表单标签能力
+
+设置页标签修复抽成formLabels工具，从`.t-form__item`读取可见label并写入唯一原生control；
+AccessibleDialog/Drawer在Teleport语义增强阶段自动应用，Settings/Editor页面根节点同样
+接入。已存在aria名称或组级多控件时保持谨慎，不覆盖每项自有标签。
+
+134项前端测试、64文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3464模块构建和真实Chromium设置/编辑器基础与模型/
+创建应用Drawer字段语义定位通过。R18整体像素与人工签收仍待。证据见
+[test-report-r18-reusable-form-labels-20261129.md](test-report-r18-reusable-form-labels-20261129.md)。
+
+### 2026-11-29 增量：R18应用列表真实Tab面板
+
+AccessibleTabs新增可选panelId，将Tab的aria-controls指向外部真实内容容器，活动外部
+容器获得tabpanel/aria-labelledby/tabindex，内部TDesign空面板转为presentation并隐藏。
+应用列表加载、卡片、空态、说明和分页统一进入application-view-panel，选中的最近使用
+面板直接包含应用卡片。
+
+134项前端测试、64文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3464模块构建和真实Chromium panel内卡片计数通过。
+其他Tabs页仍待逐页接入panelId，R18保持开发中。证据见
+[test-report-r18-real-tab-panel-20261129.md](test-report-r18-real-tab-panel-20261129.md)。
+
+### 2026-11-29 增量：R18应用详情真实Tab面板
+
+应用详情传入application-detail-panel，概览区与发布历史表统一包裹在真实共享容器中；
+AccessibleTabs将活动Tab的aria-controls/labelledby指向该容器。浏览器验证概览overview
+区和发布历史table均直接位于对应tabpanel，URL/焦点/无remount行为保持。
+
+134项前端测试、64文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3464模块构建通过。编辑器/治理/契约Tabs仍待接入
+panelId，R18保持开发中。证据见
+[test-report-r18-application-detail-tab-panel-20261129.md](test-report-r18-application-detail-tab-panel-20261129.md)。
+
+### 2026-11-29 增量：R18编辑器真实Tab面板
+
+应用编辑器form-panel接入editor-config-panel，四组配置共用受控真实区域；活动Tab的
+aria-controls/labelledby指向该容器。浏览器验证基本信息内应用名称字段和模型组内提示词
+字段均位于对应tabpanel，AX树不再出现空面板。
+
+134项前端测试、64文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3464模块构建通过。治理/契约Tabs仍待接入panelId，
+R18保持开发中。证据见
+[test-report-r18-editor-tab-panel-20261129.md](test-report-r18-editor-tab-panel-20261129.md)。
+
+### 2026-11-29 增量：R18治理页真实Tab面板
+
+身份权限与平台运营两组Tabs共享governance-content-panel，搜索筛选、状态卡片、治理表格、
+空态和分页统一进入真实容器；活动Tab的aria-controls/labelledby随之更新。
+
+134项前端测试、64文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3464模块构建和真实Chromium基础用量/企业用户面板表格
+验证通过。契约Drawer Tabs仍待接入panelId，R18保持开发中。证据见
+[test-report-r18-governance-tab-panel-20261129.md](test-report-r18-governance-tab-panel-20261129.md)。
+
+### 2026-11-29 增量：R18服务契约真实Tab面板
+
+References服务契约Tabs接入service-contract-panel，输入/输出契约表与调用说明统一进入
+真实容器。A11Y门禁新增所有accessible-tabs必须声明panel-id，防止空语义壳回归。
+
+134项前端测试、64文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3464模块构建和真实Chromium输入/输出契约面板验证
+通过。当前F/G已知AccessibleTabs均已接入真实内容面板，R18整体像素与人工签收仍待。
+证据见
+[test-report-r18-service-contract-tab-panel-20261129.md](test-report-r18-service-contract-tab-panel-20261129.md)。
+
+### 2026-11-29 增量：R18路由页面标题
+
+新增pageDocumentTitle覆盖登录、应用详情/配置、聊天、资产服务、治理与设置分区。App在
+页面身份key变化后更新document.title，同页tab query不重复触发；未知路径保留平台标题。
+
+136项前端测试、65文件入口闭包、21文件A11Y、9页+App shell/50状态、20文件键盘、21动作
+及播报去重通过；Cognara类型检查、3465模块构建和真实Chromium登录/应用/设置/资产标题
+验证通过。R18整体像素与人工签收仍待。证据见
+[test-report-r18-page-document-titles-20261129.md](test-report-r18-page-document-titles-20261129.md)。
+
+### 2026-11-29 增量：R03前端标准命令可移植性
+
+六个前端门禁/产物脚本改为基于`import.meta.url`定位，不再依赖仓库根cwd；package的
+type-check同步为正式tsconfig.cognara，另保留upstream入口。现在标准`cd frontend`后
+`npm run test:cognara`和`npm run check:cognara-bundle`均可直接运行。
+
+标准test:cognara通过65文件入口、21文件A11Y、50状态、20键盘、21动作和136项测试；
+bundle为260088/799912 bytes；Cognara类型检查和3465模块生产构建通过。当前部分node_modules
+缺.bin，直接包入口验证，干净npm ci仍需外部tarball恢复。证据见
+[test-report-r03-frontend-command-portability-20261129.md](test-report-r03-frontend-command-portability-20261129.md)。
+
+### 2026-11-29 增量：R18折叠与窄屏导航
+
+紧凑导航改由权限驱动的数据生成，每项具备完整可访问名称；应用、构建和全部治理子路由
+保持精确当前项，并写入`aria-current=page`。640px以下隐藏不会改变布局的折叠按钮，
+导航增加独立滚动区和静蓝当前项反馈，避免左下账户入口拥挤。
+
+140项前端测试、66文件入口闭包、28视觉锚点、20个入口闭包A11Y文件、
+9页+App shell/52状态、19个入口闭包Vue键盘文件、21动作及播报去重通过；
+Cognara类型检查、3466模块生产构建和
+260328/800152 bytes bundle通过。真实Chromium在1280折叠态及390×844窄屏验证完整名称、
+治理跨分区当前项、64px侧栏和折叠按钮隐藏。固定夹具只用于导航验证，不代表真实身份或
+全链数据通过；R18整体像素与人工签收仍待。证据见
+[test-report-r18-compact-navigation-20261129.md](test-report-r18-compact-navigation-20261129.md)。
+
+### 2026-11-29 增量：R03 Cognara 前端门禁作用域
+
+正式水合 WeKnora 源码后，A11Y/键盘门禁不再遍历并误判上游全部页面，而是从Cognara
+正式入口递归计算本地导入闭包；共享组件仍进入检查，缺失本地导入继续失败。上游源码
+保持固定提交`cbdcebabf48c5ee2d6868b370326aa8341703f62`，未修改其页面以满足Cognara合同。
+
+66文件闭包、20个A11Y文件、19个Vue键盘文件、140项测试、Cognara类型检查、3466模块
+生产构建和260328/800152 bytes bundle通过。证据见
+[test-report-r03-cognara-import-scope-20261129.md](test-report-r03-cognara-import-scope-20261129.md)。
+
+### 2026-11-29 增量：R13 Worker累计投递观测
+
+使用官方Go 1.27.4并用SHA-256校验，经WSL GCC执行真实`nomsgpack`测试。首次API测试定位
+到30ms worker的瞬时tick与持久reconcile快照竞态；新增`delivered_total`累计投递值，
+保留`last_tick_delivered`最近tick语义，专项重复5轮通过。
+
+Runtime和API非竞态通过；`-race`分别通过6.979s和76.280s；API全包非竞态33.735s。
+该累计值仅限单进程生命周期，未连接真实MySQL/PostgreSQL或外部接收方，R13/R21整项
+仍保持开发中。证据见
+[test-report-r13-outbox-worker-delivered-total-20261129.md](test-report-r13-outbox-worker-delivered-total-20261129.md)。
+
+随后以构建后的Linux`cognara-dev`、Windows Vite代理和真实Chromium完成本地主路径：
+业务用户创建真实会话并得到SO1002芯片缺口276.6及四行证据，管理员进入身份/用户组和
+运行状态页面，390×844治理当前项与64px侧栏保持正确。该证据仍属本地合成验证环境。
+
+### 2026-11-29 增量：R18 Tab作用域与应用页视觉
+
+修复`AccessibleTabs`把调用方class/style传入TDesign内层、导致Vue scoped CSS失效的问题；
+class/style现绑定真实外层host，其他属性继续透传。应用页搜索框改为Figma主宽度，
+卡片图标与“标准应用”标识同排，视图Tab恢复360px宽度，编辑/治理页间距恢复一致。
+
+140项测试、66文件闭包、34视觉锚点、20个A11Y文件、9页+App shell/54状态、19个Vue
+键盘文件、Cognara类型检查、3466模块构建和260328/800423 bytes bundle通过。真实Chromium
+验证应用Tab、最近使用真实面板、编辑器Tab间距与治理Tab面板，浏览器error为空；R18整体
+逐页像素和人工签收仍待。证据见
+[test-report-r18-tabs-class-scope-app-page-20261129.md](test-report-r18-tabs-class-scope-app-page-20261129.md)。
+
+### 2026-11-29 增量：R18编辑器操作层级
+
+应用编辑器操作组增加语义名称，把“重新加载/保存草稿”降为描边次要操作，
+“检查并发布”保留唯一主强调；720px以下操作组占满宽度并等宽换行。
+
+140项测试、55状态锚点、Cognara类型检查、3466模块构建和260328/800524 bytes bundle
+通过。真实Chromium在1280px及600×900验证操作层级和换行，浏览器error为空；R18整体
+人工签收仍待。证据见
+[test-report-r18-editor-action-hierarchy-20261129.md](test-report-r18-editor-action-hierarchy-20261129.md)。
+
+### 2026-11-29 增量：R18聊天建议问题焦点
+
+聊天欢迎区点击建议问题后自动把焦点移入“继续提问”textarea，可直接按Enter发送；
+输入框补充独立可访问名称，原Enter/Shift+Enter、SSE、停止接收和证据逻辑不变。
+
+140项测试、57状态锚点、Cognara类型检查、3466模块构建和260328/800669 bytes bundle
+通过。真实Chromium验证点击建议后焦点进入输入框、直接Enter发送并得到SO1002结果，
+浏览器error为空。证据见
+[test-report-r18-chat-suggestion-focus-20261129.md](test-report-r18-chat-suggestion-focus-20261129.md)。
+
+### 2026-11-29 增量：R18聊天结果复制
+
+聊天“复制回答”不再只复制说明文字，而是在其后追加当前消息已有的TSV结果表；单元格内
+换行/Tab会归一化，不完整表格退化为原文。按钮文案同步改为“复制回答”。
+
+144项测试、67文件入口闭包、59状态锚点、Cognara类型检查、3467模块构建和
+260328/800969 bytes bundle通过。新增4项专项测试覆盖无表格、TSV列序、单元格规范化和
+不完整投影。证据见
+[test-report-r18-chat-result-copy-20261129.md](test-report-r18-chat-result-copy-20261129.md)。
+
+### 2026-11-29 增量：R18目录空态恢复
+
+资产/服务目录搜索无结果时显示“未找到匹配内容”，提供“清除搜索条件”按钮；
+清除操作取消待执行防抖、立即恢复完整目录并通过live region播报。搜索框补充动态
+可访问名称。
+
+144项测试、62状态锚点、Cognara类型检查、3467模块构建和260328/801599 bytes bundle
+通过。真实Chromium验证2项资产→无结果→清除后恢复2项，浏览器error为空。证据见
+[test-report-r18-catalog-empty-state-20261129.md](test-report-r18-catalog-empty-state-20261129.md)。
+
+### 2026-11-29 增量：R18应用列表空态恢复
+
+应用列表搜索无结果时增加“清除搜索条件”，兼容全部应用、最近使用和管理页；服务端视图
+取消待执行防抖后立即重载，最近使用保持本地过滤，并播报清除状态。
+
+144项测试、64状态锚点、Cognara类型检查、3467模块构建和260328/801883 bytes bundle
+通过。真实Chromium验证1个应用→无结果→清除后恢复，浏览器error为空。证据见
+[test-report-r18-application-empty-state-20261129.md](test-report-r18-application-empty-state-20261129.md)。
+
+### 2026-11-29 增量：R18对话搜索空态恢复
+
+聊天历史侧栏搜索无结果时增加“清除对话搜索”，恢复当前应用完整会话目录并通过
+live region播报；搜索框补充独立可访问名称，`/`和Enter搜索保持不变。
+
+144项测试、66状态锚点、Cognara类型检查、3467模块构建和260619/802174 bytes bundle
+通过。真实Chromium验证3个会话→无结果→清除后恢复3个，浏览器error为空。证据见
+[test-report-r18-session-search-empty-20261129.md](test-report-r18-session-search-empty-20261129.md)。
+
+### 2026-11-29 增量：R18设置页操作层级
+
+设置页操作组增加语义名称，把“重新加载”降为描边次要操作，“保存”保留唯一主强调；
+640px以下操作组占满宽度并等宽换行。
+
+144项测试、67状态锚点、Cognara类型检查、3467模块构建和260619/802250 bytes bundle
+通过。真实Chromium在1280px及600×900验证操作层级和换行，浏览器error为空。证据见
+[test-report-r18-settings-action-hierarchy-20261129.md](test-report-r18-settings-action-hierarchy-20261129.md)。
+
+### 2026-11-29 增量：R18设置状态真实性
+
+设置页新增纯状态投影，区分只读、读取中、需重新核对、无法编辑、待保存和已同步；
+绿色只表示已同步，待保存使用静蓝，冲突和失败使用警告色。
+
+145项测试、68状态锚点、Cognara类型检查、3467模块构建和260619/802614 bytes bundle
+通过。真实Chromium验证初始“已同步”及修改后“待保存”，浏览器error为空。证据见
+[test-report-r18-settings-mode-truthfulness-20261129.md](test-report-r18-settings-mode-truthfulness-20261129.md)。
+
+### 2026-11-29 增量：R18设置加载失败恢复
+
+设置页抽取统一`loadPage`，可编辑配置、模型目录和其他只读分区首次加载失败时提供
+“重试加载”；成功后清理旧assertive错误并播报“设置已加载”。存在未保存输入时仍走
+未保存确认，不自动重载或重放失败保存。
+
+145项测试、70状态锚点、Cognara类型检查、3467模块构建和260628/802991 bytes bundle
+通过。真实Chromium验证停止后端→SPA进入设置失败→重启后端→重试恢复，浏览器error为空。
+证据见
+[test-report-r18-settings-load-retry-20261129.md](test-report-r18-settings-load-retry-20261129.md)。
+
+### 2026-11-29 增量：R15上游宿主编译门禁
+
+新增`make check-host-compile`，先校验固定WeKnora源码，再以`nomsgpack`编译
+`internal/container`、`internal/handler/session`和`cmd/server`。编译在Linux Go
+1.27.4+CGO/GCC环境通过。
+
+新增`make check-host-session`：Session handler完整498项测试通过；
+SessionService中以`Session`匹配的174项测试通过（22–24s）。目标使用测试桩/临时存储，
+不启动正式Container或生产数据库。
+
+R15推进为开发中；正式Container替换`cognara-dev`、Session/消息/路由装配、生产配置、
+真实身份与MySQL联调仍未完成。证据见
+[test-report-r15-host-compile-gate-20261129.md](test-report-r15-host-compile-gate-20261129.md)。
+
+### 2026-11-29 增量：R18用户应用卡片信息层级
+
+用户应用卡片按Figma `4-2`收敛为“标准应用 → 应用名称 → 用途 → 进入操作/授权说明”，
+移除分散注意力的卡片图标，加入轻量品牌光晕、焦点和进入中状态。进入按钮的可访问名称
+包含应用名称，卡片通过`aria-labelledby`关联标题；640px以下固定单列，主操作位于辅助
+说明之前。
+
+145项测试、58文件入口闭包、74状态锚点、Cognara类型检查、3454模块构建和
+260556/793112 bytes bundle通过。真实Chromium在1280×720及390×844验证：无横向溢出、
+按钮名称唯一、`aria-busy=false`、窄屏单列298px、主操作在辅助说明前，浏览器error为空。
+证据与截图见
+[test-report-r18-application-card-hierarchy-20261129.md](test-report-r18-application-card-hierarchy-20261129.md)。
+
+### 2026-11-29 增量：R18导航搜索空态恢复
+
+共享侧栏“搜索导航”无匹配项时新增“清除导航搜索”，恢复当前角色可见的导航分组；
+按钮与Escape都清空输入、播报“导航搜索已清除”并把焦点送回搜索框。Escape监听放在
+原生搜索容器上，避免依赖TDesign组件对`.esc`修饰事件的转发。
+
+145项测试、58文件入口闭包、77状态锚点、Cognara类型检查、3454模块构建和
+261038/793594 bytes bundle通过。干净Chromium会话验证按钮与Escape两条路径、`/`
+快捷键、焦点恢复和live region，控制台error为空。证据与截图见
+[test-report-r18-navigation-empty-recovery-20261129.md](test-report-r18-navigation-empty-recovery-20261129.md)。
+
+### 2026-11-29 增量：R18账户与企业上下文面板
+
+账户弹层按Figma `35-3354`补齐当前企业、企业上下文隔离规则、管理员“管理企业”
+入口和低高度滚动，宽度调整为332px。管理员入口进入企业设置；非管理员不显示该入口。
+由于身份源未返回可切换组织，本轮没有伪造组织选项或租户切换。
+
+145项测试、58文件入口闭包、81状态锚点、Cognara类型检查、3454模块构建和
+261622/794178 bytes bundle通过。真实Chromium在1280×720及390×844验证面板尺寸、
+窄屏无横向越界、管理企业路由、Tab正反焦点循环、Escape关闭与焦点恢复，控制台error为空。
+证据与截图见
+[test-report-r18-account-context-panel-20261129.md](test-report-r18-account-context-panel-20261129.md)。
+
+### 2026-11-29 增量：R18编辑器能力筛选空态恢复
+
+资产和服务选择器在筛选无结果时新增“清除能力筛选”，恢复当前有权发现的完整目录，
+保留已选项、播报状态并把焦点送回筛选框；空目录与无搜索结果分别使用“暂无可选内容”和
+“没有匹配的可选项”，避免误导。
+
+145项测试、58文件入口闭包、85状态锚点、Cognara类型检查、3454模块构建和
+261622/794828 bytes bundle通过。真实Chromium验证资产2项与服务1项的无结果→清除恢复，
+已选数量不变、焦点和live region正确，控制台error为空。证据与截图见
+[test-report-r18-editor-picker-empty-recovery-20261129.md](test-report-r18-editor-picker-empty-recovery-20261129.md)。
+
+### 2026-11-29 增量：R18治理筛选空态恢复
+
+治理查询、状态、结果、单位和时间范围共用`hasActiveFilters`状态；有筛选且列表为空时，
+空态提供“清除筛选条件”，顶部“清空筛选”仅在存在筛选时启用。清除后重置分页查询并播报
+“治理筛选条件已清除”，治理API和数据范围不变。
+
+145项测试、58文件入口闭包、88状态锚点、Cognara类型检查、3454模块构建和
+261622/795142 bytes bundle通过。真实Chromium验证审计筛选空态、授权真实记录
+`5→0→5`恢复、按钮启停和live region，控制台error为空。证据与截图见
+[test-report-r18-governance-filter-empty-recovery-20261129.md](test-report-r18-governance-filter-empty-recovery-20261129.md)。
+
+### 2026-11-29 增量：R18编辑器未保存确认对话框
+
+应用编辑器离开和重新加载不再使用原生`window.confirm`，改为复用
+`UnsavedChangesPrompt`与`AccessibleDialog`。离开、重新加载、继续编辑、Esc关闭和确认
+操作共享统一焦点生命周期；硬刷新仍保留浏览器级`beforeunload`提示。草稿保存、冲突和
+发布规则未变。
+
+145项测试、58文件入口闭包、92状态锚点、Cognara类型检查、3454模块构建和
+261670/796241 bytes bundle通过。真实Chromium验证修改后出现脏状态、两条确认路径、
+继续编辑保留输入、Esc返回触发链接及确认后才离开，控制台error为空。证据与截图见
+[test-report-r18-editor-unsaved-dialog-20261129.md](test-report-r18-editor-unsaved-dialog-20261129.md)。
+
+### 2026-11-29 增量：R18发布历史首次发布引导
+
+应用详情的发布历史空态由静态提示增加“完善草稿并开始发布”，直接进入当前应用编辑器；
+操作名称与页头“编辑草稿”区分，避免同页同名按钮歧义。发布版本和检查行为不变。
+
+145项测试、58文件入口闭包、94状态锚点、Cognara类型检查、3454模块构建和
+261670/796497 bytes bundle通过。真实Chromium创建空白应用后进入详情发布历史，
+验证空态、唯一操作和编辑器跳转，控制台error为空。证据与截图见
+[test-report-r18-release-history-empty-guidance-20261129.md](test-report-r18-release-history-empty-guidance-20261129.md)。
+
+### 2026-11-29 增量：R02/R18 Figma路由映射门禁
+
+将用户提供的三个已核对Figma节点固化为机器可校验JSON：应用页`4-2`、应用配置
+`34-3404`、账户与租户切换`35-3354`。每条记录包含路由/界面、角色、宽窄视口、交互状态
+和源码入口；9类未取得node-id的路由显式标为UNBOUND，不伪造设计关联。
+
+新增`npm run check:r18-figma-map`并接入`test:cognara`。门禁通过：3个绑定节点、
+9个显式未绑定路由和41个烟测页面；145项测试与既有A11Y/UI/键盘/反馈/播报门禁通过。
+映射仍是人工只读Figma基线，`api_sync=false`，不代表像素签收。证据见
+[test-report-r02-r18-figma-route-map-gate-20261129.md](test-report-r02-r18-figma-route-map-gate-20261129.md)。
+
+### 2026-11-29 增量：R18聊天会话加载失败重试
+
+聊天页把会话进入失败与发送失败拆成独立状态，提供“重试进入会话”；失败时隐藏历史、
+消息区和输入框，避免在未就绪会话上继续操作。重试继续校验会话、应用绑定和权限，
+不自动发送问题或创建替代会话。
+
+145项测试、58文件入口闭包、96状态锚点、Cognara类型检查、3454模块构建和
+261670/796986 bytes bundle通过。真实Chromium用错误应用ID验证会话不匹配错误、
+重试入口和交互区隐藏，返回正确会话后输入框恢复，控制台error为空。证据与截图见
+[test-report-r18-chat-session-load-retry-20261129.md](test-report-r18-chat-session-load-retry-20261129.md)。
+
+### 2026-11-29 增量：R14/R18聊天停止接收语义
+
+聊天停止接收从通用红色错误拆成独立警告卡，明确浏览器已停止接收但远端执行状态未知，
+提示刷新记录核对后再决定是否重试。操作期间增加“正在停止”防重复状态，并用polite
+live region播报“停止接收不代表远端已经取消”。
+
+146项测试、59文件入口闭包、101状态锚点、Cognara类型检查、3455模块构建和
+261670/797596 bytes bundle通过。新增停止文案单测覆盖“远端未知”和禁止误称请求失败。
+本地验证回答完成过快，本轮没有伪造进行中流截图；真实流式断连和远端取消仍在R14待验收。
+证据见
+[test-report-r14-r18-chat-stop-semantics-20261129.md](test-report-r14-r18-chat-stop-semantics-20261129.md)。

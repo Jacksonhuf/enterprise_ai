@@ -1,30 +1,68 @@
 <template>
-  <section class="chat-page">
-    <header class="chat-header">
-      <div>
+  <section class="chat-page" :aria-busy="initialLoading || running">
+    <header class="chat-header" v-show="!initialLoading && !loadError">
+      <div class="chat-title-group">
+        <span class="chat-eyebrow">应用对话</span>
         <h1>{{ application.name || "应用对话" }}</h1>
         <span class="meta">当前应用会话 · 结果附来源与限制</span>
       </div>
-      <span class="badge success">已发布</span>
+      <div class="chat-status-group">
+        <span class="badge success">已发布</span>
+        <span class="badge traceable">结果可追溯</span>
+      </div>
     </header>
-    <t-alert v-if="error" theme="error" :message="error" />
-    <t-alert v-if="history.error" theme="error" :message="history.error" />
-    <div class="history-actions">
+    <t-alert v-if="loadError" theme="error" aria-live="off" :message="loadError" />
+    <t-button
+      v-if="loadError"
+      class="chat-load-retry"
+      variant="outline"
+      :loading="initialLoading"
+      :disabled="initialLoading"
+      @click="loadSession"
+      >重试进入会话</t-button
+    >
+    <t-alert v-if="error" theme="error" aria-live="off" :message="error" />
+    <t-alert v-if="history.error" theme="error" aria-live="off" :message="history.error" />
+    <div
+      v-if="stopNotice"
+      class="chat-stop-notice"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="stop-notice-mark" aria-hidden="true">■</span>
+      <div>
+        <strong>已停止接收回答</strong>
+        <p>{{ stopNotice }}</p>
+      </div>
+      <button type="button" @click="stopNotice = ''">关闭提示</button>
+    </div>
+    <section v-if="initialLoading" class="chat-initial-loading" aria-live="polite">
+      <span class="initial-loading-mark" aria-hidden="true">◎</span>
+      <div>
+        <strong>正在进入应用会话</strong>
+        <span>核对会话归属、应用发布与可读取的历史记录…</span>
+      </div>
+    </section>
+    <div class="history-actions" v-show="!initialLoading && !loadError">
       <t-button :disabled="running" :loading="history.loading" variant="text" @click="refreshHistory">刷新记录</t-button>
       <t-button v-if="history.cursor" :disabled="running" :loading="history.loading" variant="outline" @click="loadOlder">加载较早消息</t-button>
     </div>
-    <div ref="scrollArea" class="chat-scroll">
+    <div ref="scrollArea" class="chat-scroll" v-show="!initialLoading && !loadError">
       <div v-if="!messages.length" class="chat-welcome">
-        <img src="/brand/cognara-mark.svg" alt="" />
+        <div class="welcome-mark"><img src="/brand/cognara-mark.svg" alt="" /></div>
+        <span class="chat-eyebrow">业务问答</span>
         <h2>从一个业务问题开始</h2>
-        <p class="muted">{{ application.welcome }}</p>
+        <p class="muted welcome-copy">{{ application.welcome }}</p>
+        <p v-if="application.suggested_questions?.length" class="suggestions-caption">
+          可以这样开始
+        </p>
         <div class="suggestions">
           <button
             v-for="q in application.suggested_questions"
             :key="q"
-            @click="draft = q"
+            @click="chooseSuggestion(q)"
           >
-            {{ q }}
+            <span>{{ q }}</span><span class="suggestion-arrow" aria-hidden="true">→</span>
           </button>
         </div>
       </div>
@@ -34,8 +72,13 @@
         class="message"
         :class="m.role"
       >
-        <div class="message-label">
-          {{ m.role === "user" ? "你" : application.name }}
+        <div class="message-heading">
+          <span class="message-avatar" aria-hidden="true">{{
+            m.role === "user" ? "你" : "AI"
+          }}</span>
+          <span class="message-label">
+            {{ m.role === "user" ? "你" : application.name }}
+          </span>
         </div>
         <t-tag v-if="m.content_redacted" theme="warning" variant="light"
           >访问受限</t-tag
@@ -45,12 +88,13 @@
           <div class="result-title">
             物料原始缺口 <span class="badge">单位：件</span>
           </div>
-          <table class="data-table compact">
+          <table class="data-table compact" aria-label="物料原始缺口结果">
             <thead>
               <tr>
                 <th
                   v-for="c in m.result.result.columns"
                   :key="c.name"
+                  scope="col"
                   :class="{ numeric: c.data_type === 'DECIMAL' }"
                 >
                   {{ c.name }}
@@ -77,29 +121,47 @@
             size="small"
             @click="showEvidence(m)"
             >查看依据与来源</t-button
-          ><t-button variant="text" size="small" @click="copy(m.content)"
-            >复制</t-button
+          ><t-button
+            variant="text"
+            size="small"
+            @click="copy(messageClipboardText(m))"
+            >复制回答</t-button
           ><span class="meta">{{
             formatDateTime(m.created_at, preferences.timezone, true)
           }}</span>
         </div>
       </article>
       <div v-if="running" class="processing">
-        <t-loading size="small" /> 正在核对授权、业务时点与物料缺口…
+        <span class="processing-pulse" aria-hidden="true"></span>
+        <div>
+          <strong>正在处理</strong>
+          <span>核对授权、业务时点与物料缺口…</span>
+        </div>
       </div>
     </div>
-    <div class="composer">
+    <div ref="composerArea" class="composer" v-show="!initialLoading && !loadError">
+      <div class="composer-header">
+        <div>
+          <strong>继续提问</strong>
+          <span>业务数值由受控服务计算，回答会附执行依据</span>
+        </div>
+      </div>
       <t-textarea
         v-model="draft"
+        aria-label="继续提问"
         placeholder="例如：SO1002需求增加到350后，有多少物料缺口？"
         :autosize="{ minRows: 2, maxRows: 5 }"
         :maxlength="4000"
         @keydown="(_value, context) => keydown(context.e)"
       />
       <div class="composer-bottom">
-        <span class="meta">Enter发送 · Shift+Enter换行</span
-        ><t-button v-if="running" variant="outline" @click="stopReceiving"
-          >停止接收</t-button
+        <span class="meta composer-shortcut"><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行</span
+        ><t-button
+          v-if="running"
+          variant="outline"
+          :disabled="stopping"
+          @click="stopReceiving"
+          >{{ stopping ? "正在停止" : "停止接收" }}</t-button
         ><t-button
           theme="primary"
           :loading="running"
@@ -112,35 +174,65 @@
         结果用于验证与业务复核。未纳入替代料及后续到货，不构成交期承诺。
       </p>
     </div>
-    <t-drawer
+    <accessible-drawer
       v-model:visible="evidenceVisible"
+      label="依据与来源"
       header="依据与来源"
       size="640px"
       :footer="false"
+      role="dialog"
+      aria-modal="true"
+      aria-label="依据与来源"
+      :close-on-esc-keydown="true"
       ><t-loading :loading="evidenceLoading"
         ><template v-if="evidence"
           ><t-tag theme="success" variant="light">受权只读投影</t-tag>
           <div class="detail-list">
             <div>
-              <span>业务时点</span><strong>2026-04-02 · 历史验证快照</strong>
+              <span>执行编号</span><code>{{ evidenceView.executionId }}</code>
             </div>
             <div>
-              <span>计算依据</span>
-              <p>{{ evidence.calculation_basis.formula }}</p>
+              <span>执行状态</span>
+              <strong class="badge" :class="evidenceView.statusTone">{{ evidenceView.status }}</strong>
             </div>
-            <div>
-              <span>来源</span>
-              <p v-for="(s, i) in evidence.source_references" :key="i">
-                供应链合成种子 · 订单 {{ s.order }} · {{ s.as_of }}
-              </p>
+            <div v-if="evidenceView.formula !== '未提供'">
+              <span>计算口径</span>
+              <p>{{ evidenceView.formula }}</p>
             </div>
-            <div v-if="evidenceUpstream">
-              <span>上游引用</span>
-              <p>{{ evidenceUpstream }}</p>
+            <div v-for="row in evidenceView.calculationFields" :key="row.label">
+              <span>{{ row.label }}</span>
+              <p>{{ row.value }}</p>
             </div>
           </div>
+          <section v-if="evidenceView.dependencies.length" class="evidence-section">
+            <h2>实际依赖</h2>
+            <div class="evidence-dependency-list">
+              <div v-for="dependency in evidenceView.dependencies" :key="`${dependency.type}:${dependency.id}:${dependency.version}`">
+                <strong>{{ dependency.type }}</strong>
+                <code>{{ dependency.id }} · {{ dependency.version }}</code>
+              </div>
+            </div>
+          </section>
+          <section v-if="evidenceView.sources.length" class="evidence-section">
+            <h2>来源引用</h2>
+            <div class="detail-list">
+              <div v-for="row in evidenceView.sources" :key="row.label">
+                <span>{{ row.label }}</span>
+                <p>{{ row.value }}</p>
+              </div>
+            </div>
+          </section>
+          <section v-if="evidenceView.redactions.length" class="evidence-section">
+            <h2>脱敏说明</h2>
+            <div class="detail-list">
+              <div v-for="redaction in evidenceView.redactions" :key="redaction">
+                <span>已脱敏</span>
+                <p>{{ redaction }}</p>
+              </div>
+            </div>
+          </section>
           <t-alert
-            v-for="limit in evidence.calculation_basis.limitations"
+            v-for="limit in evidenceView.limitations"
             :key="limit"
             class="spaced"
             theme="warning"
@@ -148,8 +240,9 @@
         ><t-alert
           v-if="evidenceError"
           theme="error"
+          aria-live="off"
           :message="evidenceError" /></t-loading
-    ></t-drawer>
+    ></accessible-drawer>
   </section>
 </template>
 <script setup lang="ts">
@@ -158,42 +251,58 @@ import { useCognaraAuth } from "../stores/auth";
 const preferences = useCognaraAuth();
 import { Alert as TAlert } from "tdesign-vue-next/es/alert";
 import { Button as TButton } from "tdesign-vue-next/es/button";
-import { Drawer as TDrawer } from "tdesign-vue-next/es/drawer";
 import { Loading as TLoading } from "tdesign-vue-next/es/loading";
 import { Tag as TTag } from "tdesign-vue-next/es/tag";
 import { Textarea as TTextarea } from "tdesign-vue-next/es/textarea";
-import { ref, reactive, computed, onMounted, nextTick } from "vue";
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from "vue";
 import { invalidateSessionHistory } from "../sessionHistory";
 import { MessageHistory } from "../messageHistory";
+import { RequestGeneration } from "../requestGeneration";
+import { announceAssertive, announcePolite } from "../liveAnnouncements";
 import { useRoute, onBeforeRouteLeave } from "vue-router";
 import { MessagePlugin } from "tdesign-vue-next/es/message";
 import { api, prefix, sendTurn, formatAPIError } from "../api";
 import type { Message } from "../types";
+import AccessibleDrawer from "../components/AccessibleDrawer.vue";
+import { messageClipboardText } from "../messageClipboard";
+import {
+  STOP_RECEIVING_ANNOUNCEMENT,
+  STOP_RECEIVING_NOTICE,
+} from "../chatStop";
+import {
+  evidencePresentation,
+  type EvidenceResponseShape,
+} from "../evidencePresentation";
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
   draft = ref(""),
   running = ref(false),
+  stopping = ref(false),
   error = ref(""),
+  loadError = ref(""),
+  stopNotice = ref(""),
   scrollArea = ref<HTMLElement | null>(null),
+  composerArea = ref<HTMLElement | null>(null),
   evidenceVisible = ref(false),
-  evidence = ref<any>(null),
+  evidence = ref<EvidenceResponseShape | null>(null),
   evidenceError = ref(""),
   evidenceLoading = ref(false);
+const pageController = new AbortController();
 const history = reactive(new MessageHistory(cursor => {
   const params = new URLSearchParams({ limit: "50" });
   if (cursor !== null) params.set("before_message_id", cursor);
-  return api(`/api/v1/messages/${encodeURIComponent(String(route.params.sessionId))}/load?` + params);
+  return api(`/api/v1/messages/${encodeURIComponent(String(route.params.sessionId))}/load?` + params, {
+    signal: pageController.signal,
+  });
 }));
 const messages = computed(() => history.items);
-const evidenceUpstream = computed(() => {
-  const up = evidence.value?.upstream;
-  if (!up || typeof up !== "object") return "";
-  const src = up.source ? String(up.source) : "";
-  const tables = Array.isArray(up.c1_tables) ? up.c1_tables.join(", ") : "";
-  if (src && tables) return `${src} · 数据表 ${tables}`;
-  return src || tables || "";
-});
+const initialLoading = ref(true);
+const metadataRequests = new RequestGeneration();
+const evidenceRequests = new RequestGeneration();
+let evidenceController: AbortController | null = null;
+const evidenceView = computed(() => evidencePresentation(evidence.value));
 async function refreshHistory() {
+  if (pageController.signal.aborted) return;
   evidenceVisible.value = false; evidence.value = null;
   await history.refresh(); invalidateSessionHistory(); await bottom();
 }
@@ -205,7 +314,11 @@ async function loadOlder() {
 }
 let controller: AbortController | null = null;
 function stopReceiving() {
+  if (stopping.value || !controller) return;
+  stopping.value = true;
+  stopNotice.value = "";
   controller?.abort();
+  announcePolite("正在停止接收");
 }
 async function bottom() {
   await nextTick();
@@ -214,20 +327,57 @@ async function bottom() {
     behavior: "smooth",
   });
 }
-onMounted(async () => {
+async function loadSession() {
+  const request = metadataRequests.begin();
+  if (request === null) return;
+  loadError.value = "";
+  initialLoading.value = true;
+  announcePolite("正在读取应用会话");
   try {
-    const data = await api(`/api/v1/sessions/${route.params.sessionId}?include_messages=false`);
+    const data = await api(`/api/v1/sessions/${route.params.sessionId}?include_messages=false`, {
+      signal: pageController.signal,
+    });
+    if (!metadataRequests.isCurrent(request)) return;
     if (data.session.app_id !== route.params.appId)
       throw new Error("会话与应用不匹配");
     application.value = data.application;
     await refreshHistory();
+    if (pageController.signal.aborted || !metadataRequests.isCurrent(request)) return;
+    announcePolite("应用会话已加载");
   } catch (e) {
-    error.value = formatAPIError(e);
+    if (pageController.signal.aborted || !metadataRequests.isCurrent(request)) return;
+    loadError.value = formatAPIError(e);
+    announceAssertive(`应用会话加载失败：${loadError.value}`);
+  } finally {
+    if (!pageController.signal.aborted && metadataRequests.isCurrent(request)) {
+      initialLoading.value = false;
+    }
   }
-});
-onBeforeRouteLeave(() => {
+}
+onMounted(loadSession);
+function disposePage() {
+  metadataRequests.dispose();
+  evidenceRequests.dispose();
+  pageController.abort();
+  evidenceController?.abort();
+  evidenceController = null;
   controller?.abort();
+  history.invalidate();
+}
+onBeforeRouteLeave(() => {
+  disposePage();
   return true;
+});
+onBeforeUnmount(disposePage);
+watch(evidenceVisible, visible => {
+  if (visible) return;
+  evidenceRequests.invalidate();
+  evidenceController?.abort();
+  evidenceController = null;
+  evidenceLoading.value = false;
+});
+watch(() => history.error, value => {
+  if (value) announceAssertive(value);
 });
 function keydown(e: KeyboardEvent) {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
@@ -235,61 +385,173 @@ function keydown(e: KeyboardEvent) {
     send();
   }
 }
+async function chooseSuggestion(question: string) {
+  draft.value = question;
+  await nextTick();
+  composerArea.value
+    ?.querySelector<HTMLTextAreaElement>("textarea")
+    ?.focus();
+}
 async function send() {
   if (running.value || !draft.value.trim()) return;
   const query = draft.value;
   draft.value = "";
   error.value = "";
+  stopNotice.value = "";
+  stopping.value = false;
   running.value = true;
-  controller = new AbortController();
+  announcePolite("正在处理问题");
+  const runController = new AbortController();
+  controller = runController;
   try {
     await sendTurn(
       String(route.params.sessionId),
       query,
       (type, data) => {
-        if (type === "answer") history.items.push(data);
+        if (!pageController.signal.aborted && type === "answer") history.items.push(data);
       },
-      controller.signal,
+      runController.signal,
     );
+    if (pageController.signal.aborted) return;
     await refreshHistory();
+    announcePolite("回答已完成");
   } catch (e) {
     if ((e as Error).name === "AbortError") {
+      if (pageController.signal.aborted) return;
       await refreshHistory();
-      error.value = "已停止接收并尝试刷新历史。停止接收不代表远端取消，请核对结果后再决定是否重新提问。";
+      if (pageController.signal.aborted) return;
+      error.value = "";
+      stopNotice.value = STOP_RECEIVING_NOTICE;
+      announcePolite(STOP_RECEIVING_ANNOUNCEMENT);
     } else {
+      if (pageController.signal.aborted) return;
       error.value = formatAPIError(e);
+      announceAssertive(error.value);
       draft.value = query;
     }
   } finally {
-    running.value = false;
+    if (controller === runController) {
+      controller = null;
+      running.value = false;
+      stopping.value = false;
+    }
   }
 }
 async function showEvidence(m: Message) {
+  const request = evidenceRequests.begin();
+  if (request === null) return;
+  evidenceController?.abort();
+  const currentController = new AbortController();
+  evidenceController = currentController;
   evidenceVisible.value = true;
   evidence.value = null;
   evidenceError.value = "";
   evidenceLoading.value = true;
+  announcePolite("正在读取依据与来源");
   try {
-    evidence.value = await api(
+    const data = await api(
       prefix +
         `/evidence/${m.execution_id}?session_id=${route.params.sessionId}&message_id=${m.id}`,
+      { signal: currentController.signal },
     );
+    if (!evidenceRequests.isCurrent(request)) return;
+    evidence.value = data;
+    announcePolite("依据与来源已加载");
   } catch (e) {
+    if (currentController.signal.aborted || !evidenceRequests.isCurrent(request)) return;
     evidenceError.value = formatAPIError(e);
+    announceAssertive(evidenceError.value);
   } finally {
-    evidenceLoading.value = false;
+    if (evidenceController === currentController) {
+      evidenceController = null;
+      evidenceLoading.value = false;
+    }
   }
 }
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
     MessagePlugin.success("已复制");
+    announcePolite("回答已复制");
   } catch {
     MessagePlugin.warning("当前环境无法访问剪贴板");
+    announceAssertive("当前环境无法访问剪贴板");
   }
 }
 </script>
 
 <style scoped>
 .history-actions { display: flex; gap: 8px; padding: 8px 20px; }
+.chat-load-retry { margin: 10px 0; }
+.chat-stop-notice {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  margin:10px 0;
+  padding:12px 14px;
+  border:1px solid #f0dfbc;
+  border-radius:10px;
+  background:#fffaf0;
+  color:#6f4b12;
+}
+.stop-notice-mark {
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  flex:0 0 24px;
+  border-radius:7px;
+  background:#fff0cf;
+  font-size:9px;
+}
+.chat-stop-notice > div { flex:1; min-width:0; }
+.chat-stop-notice strong,
+.chat-stop-notice p { display:block; }
+.chat-stop-notice strong { font-size:12px; }
+.chat-stop-notice p { margin-top:3px; line-height:1.6; font-size:11px; }
+.chat-stop-notice button {
+  flex:0 0 auto;
+  padding:5px 9px;
+  border:1px solid #e3cfa7;
+  border-radius:7px;
+  background:#fff;
+  color:#815d20;
+  font-size:11px;
+}
+.evidence-section {
+  margin-top:18px;
+  padding-top:16px;
+  border-top:1px solid #e8edf5;
+}
+.evidence-section h2 {
+  margin:0 0 10px;
+  font-size:14px;
+}
+.evidence-dependency-list {
+  display:grid;
+  gap:8px;
+}
+.evidence-dependency-list > div {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:9px 11px;
+  border:1px solid #e6ebf3;
+  border-radius:9px;
+  background:#fafbfe;
+}
+.evidence-dependency-list strong {
+  color:#536079;
+  font-size:10px;
+  letter-spacing:.05em;
+}
+.evidence-dependency-list code {
+  overflow-wrap:anywhere;
+  color:#344054;
+  font-size:11px;
+}
+.detail-list code {
+  overflow-wrap:anywhere;
+}
 </style>

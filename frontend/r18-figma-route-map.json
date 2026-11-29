@@ -1,0 +1,92 @@
+{
+  "schema": "COGNARA_R18_FIGMA_ROUTE_MAP_V1",
+  "recorded_at": "2026-11-29",
+  "design": {
+    "file_key": "ozzfbjVDKYn7Tsdw9mtbqX",
+    "name": "企业认知平台 · UI V1.1 · 雾灰与静蓝",
+    "mode": "MANUAL_READ_ONLY_BASELINE",
+    "api_sync": false
+  },
+  "frames": [
+    {
+      "node_id": "4-2",
+      "name": "应用",
+      "route": "/apps",
+      "surface": "application-catalog",
+      "roles": ["user", "engineer", "admin"],
+      "viewports": [
+        { "width": 1280, "height": 720 },
+        { "width": 390, "height": 844 }
+      ],
+      "states": ["default", "filtered-empty", "recent", "narrow"],
+      "code": [
+        "src/cognara/views/Applications.vue",
+        "src/cognara/App.vue",
+        "src/cognara/theme.css"
+      ]
+    },
+    {
+      "node_id": "34-3404",
+      "name": "应用配置",
+      "route": "/build/apps/:appId/edit",
+      "surface": "application-editor",
+      "roles": ["engineer", "admin"],
+      "viewports": [
+        { "width": 1280, "height": 720 },
+        { "width": 390, "height": 844 }
+      ],
+      "states": [
+        "default",
+        "picker-empty",
+        "picker-recovered",
+        "unsaved-reload",
+        "unsaved-leave",
+        "publish-review"
+      ],
+      "code": [
+        "src/cognara/views/Editor.vue",
+        "src/cognara/components/AccessibleDrawer.vue",
+        "src/cognara/components/AccessibleDialog.vue"
+      ],
+      "open_decision": "设计稿同时展示四组配置，当前实现使用四个 Tab；最终交互需人工签收"
+    },
+    {
+      "node_id": "35-3354",
+      "name": "账户与租户切换",
+      "route": "*",
+      "surface": "global-account-panel",
+      "roles": ["user", "engineer", "admin"],
+      "viewports": [
+        { "width": 1280, "height": 720 },
+        { "width": 390, "height": 844 }
+      ],
+      "states": [
+        "account-open",
+        "account-focus-loop",
+        "admin-manage-enterprise",
+        "narrow"
+      ],
+      "code": [
+        "src/cognara/App.vue",
+        "src/cognara/theme.css"
+      ],
+      "open_decision": "真实租户列表和切换依赖 R10；当前仅展示已认证的当前企业"
+    }
+  ],
+  "unmapped_routes": [
+    { "route": "/login", "reason": "尚未获得对应 Figma node-id" },
+    { "route": "/apps/:appId/chat/:sessionId", "reason": "尚未获得 PAGE-001/002 对应 node-id" },
+    { "route": "/build/apps", "reason": "尚未获得 F2-01/CAND-05 对应 node-id" },
+    { "route": "/build/apps/:appId", "reason": "尚未获得 CAND-06/CAND-07 对应 node-id" },
+    { "route": "/assets", "reason": "A–E 页面归属和对应 node-id 待确认" },
+    { "route": "/services", "reason": "A–E 页面归属和对应 node-id 待确认" },
+    { "route": "/governance/*", "reason": "CAND-08–17 尚未逐项绑定 node-id" },
+    { "route": "/settings/*", "reason": "SETTINGS 尚未逐项绑定 node-id" },
+    { "route": "/forbidden", "reason": "尚未获得拒绝态对应 node-id" }
+  ],
+  "coverage": {
+    "automated_spot_slugs": 41,
+    "bound_figma_nodes": 3,
+    "design_signoff": "OPEN"
+  }
+}

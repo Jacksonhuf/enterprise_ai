@@ -19,7 +19,17 @@ from app.fg_sync_runtime import service_runtime, acquire_service_lease
 
 OWNER = {"tenant_id": "42", "actor_user_id": "u1", "application_id": "app1"}
 RESOURCE = {"type": "SERVICE", "id": "svc-1", "actions": ["service.invoke"]}
-BODY = {"service_ref": {"service_id": "svc-1", "version": "1"}, "arguments": {}}
+BODY = {
+    "service_ref": {"service_id": "svc-1", "version": "1"},
+    "channel": "INTERNAL_APPLICATION",
+    "arguments": {},
+    "correlation_context": {
+        "turn_id": "turn1",
+        "application_release_id": "release1",
+        "assistant_message_id": "assistant1",
+        "tool_call_id": "tool1",
+    },
+}
 TARGET = ids.service_execution_id_for(OWNER, "key-1")
 
 
@@ -53,6 +63,7 @@ def plane(tmp_path, monkeypatch):
 
 def headers(purpose="execution_recovery"):
     return {"Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",
+            "X-Request-ID": "sync-restart-1",
             "X-Invocation-Purpose": purpose, "Idempotency-Key": "key-1"}
 
 
@@ -62,7 +73,7 @@ def seed(state="RUNNING"):
 
 
 def cancel(client):
-    return client.post(f"/internal/v1/service-executions/{TARGET}/cancel", json={}, headers=headers("execution_cancel"))
+    return client.post(f"/internal/v1/service-executions/{TARGET}/cancel", json={"reason": "user_stop"}, headers=headers("execution_cancel"))
 
 
 def test_sigkill_leaves_receipt_and_restart_blocks_cancel_and_replay(plane):
@@ -101,7 +112,7 @@ with service_runtime():
         response = cancel(client)
         assert response.status_code == 409, response.text
         assert response.json()["error"]["retryable"] is False
-        assert response.json()["error"]["detail"]["safe_to_resubmit_same_key"] is False
+        assert set(response.json()["error"]) == {"code", "message", "retryable"}
         lookup = client.post("/internal/v1/execution-requests/lookup", json={
             "operation": "SERVICE_EXECUTION", "idempotency_key": "key-1",
             "request_digest": ids.request_digest(BODY)}, headers=headers())
@@ -133,13 +144,24 @@ def test_leftover_authorization_precedes_unknown_cancel_and_cached_replay(plane,
 
 def test_completed_cache_still_returns_original_result_after_restart(plane):
     seed()
-    result = {"status": "SUCCESS", "result": {"summary": "original"}}
+    result = {
+        "service_execution_id": TARGET,
+        "status": "SUCCESS",
+        "service_ref": dict(BODY["service_ref"]),
+        "dependency_snapshot_ref": "snapshot-restart-v1",
+        "result": {"summary": "original"},
+        "step_executions": [],
+        "error": None,
+    }
     ids.save_completed(ids.owner_key(OWNER), "SERVICE_EXECUTION", "key-1", ids.request_digest(BODY), result,
-                       service_execution_id=TARGET, principal=OWNER, resource=RESOURCE)
+                       service_execution_id=TARGET,
+                       service_ref=dict(BODY["service_ref"]),
+                       dependency_snapshot_ref="snapshot-restart-v1",
+                       principal=OWNER, resource=RESOURCE)
     with TestClient(fg_api.app) as client:
         response = client.post("/internal/v1/service-executions", json=BODY, headers=headers("application_turn"))
         assert response.status_code == 200 and response.json() == result
-        assert cancel(client).json()["status"] == "NO_OP_ALREADY_COMPLETED"
+        assert cancel(client).json()["status"] == "ALREADY_TERMINAL"
         plane[2].add("service.invoke")
         assert client.post("/internal/v1/service-executions", json=BODY, headers=headers("application_turn")).status_code == 403
         assert cancel(client).status_code == 403
@@ -148,7 +170,15 @@ def test_completed_cache_still_returns_original_result_after_restart(plane):
 
 def test_completion_between_initial_cache_read_and_claim_does_not_execute_again(plane):
     from app.fg_service_invoke import get_completed
-    result = {"status": "SUCCESS", "result": {"summary": "already completed"}}
+    result = {
+        "service_execution_id": TARGET,
+        "status": "SUCCESS",
+        "service_ref": dict(BODY["service_ref"]),
+        "dependency_snapshot_ref": "snapshot-restart-v1",
+        "result": {"summary": "already completed"},
+        "step_executions": [],
+        "error": None,
+    }
     calls = 0
 
     def racing_cache(*args):
@@ -156,7 +186,10 @@ def test_completion_between_initial_cache_read_and_claim_does_not_execute_again(
         calls += 1
         if calls == 1:
             ids.save_completed(ids.owner_key(OWNER), "SERVICE_EXECUTION", "key-1", ids.request_digest(BODY), result,
-                               service_execution_id=TARGET, principal=OWNER, resource=RESOURCE)
+                               service_execution_id=TARGET,
+                               service_ref=dict(BODY["service_ref"]),
+                               dependency_snapshot_ref="snapshot-restart-v1",
+                               principal=OWNER, resource=RESOURCE)
             return None
         return get_completed(*args)
 

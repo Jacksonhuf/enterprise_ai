@@ -10,20 +10,51 @@
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
-import json
+import logging
 import os
 import re
 import sqlite3
+import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from .config import DATA_DIR
+from .fg_json_store import write_json
 
 DEFAULT_DIR = Path(r"D:\XXY\AI大模型\TOB多智能体\方案材料\交付设计\联调测试")
 UPSTREAM_DB = DATA_DIR / "upstream.db"
 CACHE = DATA_DIR / "upstream_status.json"
+MAX_UPSTREAM_FILES = 128
+MAX_UPSTREAM_ENTRY_BYTES = 25 * 1024 * 1024
+MAX_UPSTREAM_TOTAL_BYTES = 100 * 1024 * 1024
+WINDOWS_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
+def _quote_identifier(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+SQL_IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+
+
+def _archive_basename(filename: str) -> str:
+    name = Path(filename.replace("\\", "/")).name
+    if (
+        not name
+        or name in (".", "..")
+        or any(char in '<>:"/\\|?*' or ord(char) < 32 for char in name)
+        or name.rstrip(" .") != name
+        or name.split(".", 1)[0].upper() in WINDOWS_RESERVED_NAMES
+    ):
+        raise ValueError("上游压缩包包含不安全文件名")
+    return name
 
 TYPE_MAP = [
     (r"VARCHAR\(\d+\)", "TEXT"),
@@ -55,14 +86,52 @@ def _unpacked() -> Path | None:
     if not src.exists():
         return None
     out = DATA_DIR / "upstream_src"
-    out.mkdir(parents=True, exist_ok=True)
     zip_path = src / "供应链本体模型设计详细说明.zip"
-    if zip_path.exists():
-        with zipfile.ZipFile(zip_path) as z:
-            for name in z.namelist():
-                target = out / Path(name).name
-                if not target.exists():
-                    target.write_bytes(z.read(name))
+    if not zip_path.exists():
+        out.mkdir(parents=True, exist_ok=True)
+        return out
+    with zipfile.ZipFile(zip_path) as z:
+        entries = [info for info in z.infolist() if not info.is_dir()]
+        if len(entries) > MAX_UPSTREAM_FILES:
+            raise ValueError("上游压缩包文件数超过限制")
+        total = sum(info.file_size for info in entries)
+        if total > MAX_UPSTREAM_TOTAL_BYTES:
+            raise ValueError("上游压缩包解压总量超过限制")
+        names = set()
+        for info in entries:
+            name = _archive_basename(info.filename)
+            key = name.casefold()
+            if not name or key in names:
+                raise ValueError("上游压缩包包含空文件名或重复文件名")
+            if info.file_size > MAX_UPSTREAM_ENTRY_BYTES:
+                raise ValueError("上游压缩包单文件超过限制")
+            if info.flag_bits & 0x1:
+                raise ValueError("上游压缩包不支持加密文件")
+            target = out / name
+            if target.exists() and target.read_bytes() != z.read(info):
+                raise ValueError("上游压缩包与现有解包文件冲突")
+            names.add(key)
+        out.mkdir(parents=True, exist_ok=True)
+        for info in entries:
+            target = out / _archive_basename(info.filename)
+            if not target.exists():
+                temporary = None
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        mode="wb",
+                        dir=out,
+                        prefix="upstream_src-",
+                        suffix=".tmp",
+                        delete=False,
+                    ) as handle:
+                        temporary = handle.name
+                        handle.write(z.read(info))
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                    os.replace(temporary, target)
+                finally:
+                    if temporary and os.path.exists(temporary):
+                        os.unlink(temporary)
     return out
 
 
@@ -78,7 +147,15 @@ def _columns(block: str) -> tuple[list[tuple[str, str]], str | None]:
         if upper.startswith("PRIMARY KEY"):
             m = re.search(r"\((.*?)\)", line)
             if m:
-                pk = m.group(1)
+                if line[m.end():].strip():
+                    raise ValueError("上游 SQL 主键定义不安全")
+                pk_columns = [part.strip() for part in m.group(1).split(",")]
+                if not pk_columns or any(
+                    not SQL_IDENTIFIER_PATTERN.fullmatch(part)
+                    for part in pk_columns
+                ):
+                    raise ValueError("上游 SQL 主键列名不安全")
+                pk = ", ".join(pk_columns)
             continue
         if upper.startswith(SKIP_PREFIX):
             continue
@@ -86,6 +163,8 @@ def _columns(block: str) -> tuple[list[tuple[str, str]], str | None]:
         if len(parts) < 2:
             continue
         name, rest = parts[0], parts[1].upper()
+        if not SQL_IDENTIFIER_PATTERN.fullmatch(name):
+            raise ValueError("上游 SQL 列名不安全")
         sql_type = "TEXT"
         for pattern, target in TYPE_MAP:
             if re.search(pattern, rest):
@@ -98,7 +177,7 @@ def _columns(block: str) -> tuple[list[tuple[str, str]], str | None]:
 def build_db(force: bool = False) -> dict[str, Any]:
     src = _unpacked()
     if not src:
-        return {"ok": False, "reason": f"上游材料不存在：{root()}"}
+        return {"ok": False, "reason": "上游材料目录不存在"}
     sql_path = src / "create-database.sql"
     if not sql_path.exists():
         return {"ok": False, "reason": "缺 create-database.sql"}
@@ -128,25 +207,36 @@ def build_db(force: bool = False) -> dict[str, Any]:
     if not blocks:
         return {"ok": False, "reason": "没有解析到 CREATE TABLE"}
 
-    if UPSTREAM_DB.exists():
-        UPSTREAM_DB.unlink()
-    conn = sqlite3.connect(UPSTREAM_DB)
+    UPSTREAM_DB.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    conn = None
     created: list[str] = []
+    failed: list[str] = []
     try:
+        with tempfile.NamedTemporaryFile(
+            dir=UPSTREAM_DB.parent,
+            prefix=f"{UPSTREAM_DB.stem}-",
+            suffix=".tmp.db",
+            delete=False,
+        ) as handle:
+            temporary = handle.name
+        conn = sqlite3.connect(temporary)
         for name, block in blocks:
             cols, pk = _columns(block)
             if not cols:
                 continue
-            ddl = ", ".join(f'"{c}" {t}' for c, t in cols)
+            ddl = ", ".join(f"{_quote_identifier(c)} {t}" for c, t in cols)
             if pk:
-                ddl += f", PRIMARY KEY ({pk})"
+                ddl += ", PRIMARY KEY (" + ", ".join(
+                    _quote_identifier(part.strip())
+                    for part in pk.split(",")
+                ) + ")"
             conn.execute(f'CREATE TABLE "{name}" ({ddl})')
             created.append(name)
         conn.commit()
 
         # 灌数据：逐条 INSERT，失败的单独记
         inserted: dict[str, int] = {}
-        failed: list[str] = []
         for stmt in re.findall(r"INSERT INTO [^;]+;", sql, re.S):
             table = re.search(r"INSERT INTO (\w+)", stmt).group(1)
             try:
@@ -166,13 +256,31 @@ def build_db(force: bool = False) -> dict[str, Any]:
                          r.get("title"), r.get("content")) for r in csv_reader(f)]
             conn.executemany('INSERT INTO "document" VALUES (?,?,?,?,?)', rows)
             conn.commit()
-    finally:
         conn.close()
+        conn = None
+        os.replace(temporary, UPSTREAM_DB)
+        temporary = None
+    finally:
+        if conn is not None:
+            conn.close()
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
 
     st = {"ok": True, "tables": len(created), "created": created,
-          "failed_inserts": failed[:5], **_counts()}
-    CACHE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+          "failed_inserts": failed[:5], "status_cache": "AVAILABLE",
+          **_counts()}
+    try:
+        _write_status(st)
+    except (OSError, ValueError):
+        st["status_cache"] = "UNAVAILABLE"
+        logging.getLogger(__name__).warning(
+            "Upstream database committed but status cache is unavailable"
+        )
     return st
+
+
+def _write_status(status: dict[str, Any]) -> None:
+    write_json(CACHE, status)
 
 
 def connect() -> sqlite3.Connection:
@@ -181,15 +289,27 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def transaction() -> Iterator[sqlite3.Connection]:
+    conn = connect()
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+
 def _counts() -> dict[str, Any]:
     if not UPSTREAM_DB.exists():
         return {}
     out: dict[str, int] = {}
-    with connect() as c:
+    with transaction() as c:
         names = [r[0] for r in c.execute(
             "SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
         for n in names:
-            out[n] = c.execute(f'SELECT COUNT(*) FROM "{n}"').fetchone()[0]
+            out[n] = c.execute(
+                f"SELECT COUNT(*) FROM {_quote_identifier(n)}"
+            ).fetchone()[0]
     return {"table_counts": out, "total_rows": sum(out.values())}
 
 
@@ -211,7 +331,7 @@ def _parse_assets(path: Path, prefix: str) -> dict[str, Any]:
 
 
 def _sha(p: Path) -> str:
-    return "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+    return "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def csv_reader(f):
@@ -367,13 +487,25 @@ def _ddl_blocks() -> dict[str, str]:
 def table_detail(name: str, limit: int = 20) -> dict[str, Any]:
     if not UPSTREAM_DB.exists():
         return {"available": False, "reason": "上游库未构建"}
-    with connect() as c:
-        cols = [r[1] for r in c.execute(f'PRAGMA table_info("{name}")').fetchall()]
+    if limit < 1:
+        return {"available": False, "reason": "limit 必须为正整数"}
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", name):
+        return {"available": False, "reason": "表名不符合安全标识符规则"}
+    with transaction() as c:
+        actual = c.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+            (name,),
+        ).fetchone()
+        if not actual:
+            return {"available": False, "reason": "表不存在"}
+        name = actual[0]
+        quoted = _quote_identifier(name)
+        cols = [r[1] for r in c.execute(f"PRAGMA table_info({quoted})").fetchall()]
         if not cols:
-            return {"available": False, "reason": f"表不存在：{name}"}
+            return {"available": False, "reason": "表不存在"}
         rows = [dict(r) for r in c.execute(
-            f'SELECT * FROM "{name}" LIMIT ?', (min(limit, 200),)).fetchall()]
-        total = c.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+            f"SELECT * FROM {quoted} LIMIT ?", (min(limit, 200),)).fetchall()]
+        total = c.execute(f"SELECT COUNT(*) FROM {quoted}").fetchone()[0]
     return {"available": True, "table": name, "columns": cols, "rows": rows,
             "row_count": total, "ddl": _ddl_blocks().get(name, ""),
             "note": "本地补充的 document 表不在上游包里" if name == "document" else ""}
@@ -383,7 +515,7 @@ def status() -> dict[str, Any]:
     """联调视图用：上游是谁、给了什么、我们用了什么。"""
     src = _unpacked()
     if not src:
-        return {"available": False, "reason": f"未找到材料目录 {root()}"}
+        return {"available": False, "reason": "未找到上游材料目录"}
 
     files = []
     for p in sorted(src.glob("*")):
@@ -400,7 +532,7 @@ def status() -> dict[str, Any]:
     counts = _counts()
     return {
         "available": True,
-        "root": str(root()),
+        "root": "configured",
         "files": files,
         "b1": {"classes": len(ttl.get("classes", [])),
                "object_properties": len(ttl.get("object_properties", [])),
@@ -414,5 +546,5 @@ def status() -> dict[str, Any]:
         "c1": {"tables": len(counts.get("table_counts", {})),
                "rows": counts.get("total_rows", 0),
                "table_counts": counts.get("table_counts", {})},
-        "db": str(UPSTREAM_DB),
+        "db": UPSTREAM_DB.name,
     }

@@ -24,9 +24,11 @@ def main() -> None:
         if not p.is_file():
             raise SystemExit(f"missing file: {p}")
 
-    draft = (ROOT / "docs/development/fixtures/openmetrics-exporter-draft.txt").read_text()
+    draft = (ROOT / "docs/development/fixtures/openmetrics-exporter-draft.txt").read_text(
+        encoding="utf-8"
+    )
     want = metric_names(draft)
-    text = om_path.read_text()
+    text = om_path.read_text(encoding="utf-8")
     if "OPENMETRICS_TIER_LINKED" not in text and "OPENMETRICS_EXPORTER_DRAFT_ONLY" not in text:
         raise SystemExit("snapshot missing OPENMETRICS_TIER_LINKED banner")
     got = metric_names(text)

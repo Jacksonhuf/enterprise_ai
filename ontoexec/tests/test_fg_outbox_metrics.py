@@ -32,12 +32,28 @@ def row(attempts=0, next_at=0):
             "attempts": attempts, "next_at": next_at}
 
 
+def ready_health(snapshot, async_status="DISABLED"):
+    return {
+        **snapshot,
+        "status": "UP",
+        "async_task_store_status": async_status,
+        "completion_cache_status": "AVAILABLE",
+        "sync_journal_store_status": "AVAILABLE",
+        "cancel_request_store_status": "AVAILABLE",
+        "cancel_intent_store_status": "AVAILABLE",
+        "abort_signal_store_status": "AVAILABLE",
+        "platform_database_status": "AVAILABLE",
+        "fg_downstream": "rules-only",
+        "scenario_database_status": "NOT_REQUIRED",
+    }
+
+
 def test_missing_queue_is_clear_without_creating_file(queue):
     snapshot = events.outbox_delivery_snapshot()
     assert snapshot == {"outbox_total": 0, "outbox_pending": 0, "outbox_retry_ready": 0,
                         "outbox_retry_waiting": 0, "outbox_exhausted": 0, "outbox_delivery_status": "CLEAR"}
     assert not queue.exists()
-    smoke._assert_outbox_drained(snapshot)
+    smoke._assert_outbox_drained(ready_health(snapshot))
 
 
 @pytest.mark.parametrize("saved,expected", [
@@ -89,6 +105,33 @@ def test_health_reports_exhausted_counts_without_payload_or_callbacks(queue, mon
     assert queue.read_bytes() == before
     post.assert_not_called()
     with pytest.raises(RuntimeError): smoke._assert_outbox_drained(health)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("status", "DEGRADED"),
+        ("async_task_store_status", "UNAVAILABLE"),
+        ("completion_cache_status", "UNAVAILABLE"),
+        ("sync_journal_store_status", "UNAVAILABLE"),
+        ("cancel_request_store_status", "UNAVAILABLE"),
+        ("cancel_intent_store_status", "UNAVAILABLE"),
+        ("abort_signal_store_status", "UNAVAILABLE"),
+    ],
+)
+def test_smoke_rejects_degraded_or_unavailable_critical_stores(field, value):
+    snapshot = {
+        "outbox_total": 0,
+        "outbox_pending": 0,
+        "outbox_retry_ready": 0,
+        "outbox_retry_waiting": 0,
+        "outbox_exhausted": 0,
+        "outbox_delivery_status": "CLEAR",
+    }
+    health = ready_health(snapshot)
+    health[field] = value
+    with pytest.raises(RuntimeError):
+        smoke._assert_outbox_drained(health)
 
 
 @pytest.mark.parametrize("raw", [b'{"headers":{"Authorization":"private-token"', b'[]\n'])

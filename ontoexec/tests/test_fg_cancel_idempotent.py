@@ -22,6 +22,7 @@ class CancelIdempotentTests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "cancel-idempotent-1",
             "X-Invocation-Purpose": "execution_cancel",
             "Idempotency-Key": "cancel-idem-key-1",
         }
@@ -64,8 +65,8 @@ class CancelIdempotentTests(unittest.TestCase):
                                resource={"type": "ASSET", "id": "rule-1", "actions": ["execution.invoke"]})
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
                     client = TestClient(app)
-                    first = client.post("/internal/v1/executions/exe_owned/cancel", json={}, headers=headers).json()
-                    second = client.post("/internal/v1/executions/exe_owned/cancel", json={}, headers=headers).json()
+                    first = client.post("/internal/v1/executions/exe_owned/cancel", json={"reason": "user_stop"}, headers=headers).json()
+                    second = client.post("/internal/v1/executions/exe_owned/cancel", json={"reason": "user_stop"}, headers=headers).json()
         self.assertEqual(first["status"], second["status"])
         self.assertEqual(first["cancel_request_id"], second["cancel_request_id"])
 

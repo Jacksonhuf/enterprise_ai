@@ -1,10 +1,9 @@
 """首次启动的初始化：场景数据、平台库、资产表、授权策略、示例服务。"""
 from __future__ import annotations
 
-import json
-
 from . import scenario, store
 from .config import CONTRACTS_DIR, DATA_DIR
+from .fg_json_store import read_json, write_json
 
 ASSETS = {
     "asset:supplychain.customer_order": {
@@ -119,7 +118,9 @@ def _svc(sid: str, purpose: str, inputs: dict, steps: list, mapping: dict,
         "service_id": sid, "version": "1.0.0", "kind": "SCENARIO",
         "purpose": purpose,
         "input_schema": {"type": "object", "required": required, "properties": props},
-        "output_schema": {"type": "object", "properties": {k: {"type": "object"}
+        # Scenario mappings intentionally return mixed scalar/object values;
+        # keep each declared output present without inventing one physical type.
+        "output_schema": {"type": "object", "properties": {k: {}
                                                            for k in mapping}},
         "dependencies": {"assets": ["asset:supplychain.customer_order",
                                     "asset:supplychain.inventory",
@@ -283,18 +284,18 @@ def ensure() -> dict[str, object]:
 
     assets_file = DATA_DIR / "assets.json"
     if not assets_file.exists():
-        assets_file.write_text(json.dumps(ASSETS, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_json(assets_file, ASSETS)
     out["assets"] = len(ASSETS)
 
     roles_file = DATA_DIR / "roles.json"
     if not roles_file.exists():
-        roles_file.write_text(json.dumps(ROLES, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_json(roles_file, ROLES)
     out["roles"] = len(ROLES["users"])
 
     # 示例服务：把契约样例补全成可执行的定义
     svc_file = CONTRACTS_DIR / "examples" / "service_definition.delivery_commit.json"
     if svc_file.exists() and not store.get_service("svc.delivery.commit-check", "1.0.0"):
-        defn = json.loads(svc_file.read_text(encoding="utf-8"))
+        defn = read_json(svc_file)
         defn["input_schema"] = {
             "type": "object", "required": ["order_id"],
             "properties": {"order_id": {"type": "string"}, "plant_id": {"type": "string", "default": "PLANT1"}},

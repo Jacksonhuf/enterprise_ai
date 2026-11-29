@@ -39,3 +39,10 @@ test("Paged collections clear previously displayed resources on authorization lo
   await state.reset();await state.next();
   assert.deepEqual(state.items,[]);assert.equal(state.nextCursor,null);assert.match(state.error,/trace_1/);
 });
+test("Paged collection invalidation suppresses a detached next page",async()=>{
+  const pending=deferred();let calls=0;
+  const state=new PagedCollection<Item>(async(_q,cursor)=>++calls===1?{items:[{id:"1"}],next_cursor:"20"}:pending.promise,x=>x.id);
+  await state.reset();const load=state.next();state.invalidate();
+  pending.resolve({items:[{id:"old"}],next_cursor:null});await load;
+  assert.deepEqual(state.items,[{id:"1"}]);assert.equal(state.nextCursor,"20");assert.equal(state.loading,false);assert.equal(state.error,"");
+});

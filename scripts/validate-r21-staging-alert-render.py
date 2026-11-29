@@ -7,7 +7,7 @@ from pathlib import Path
 
 def main() -> None:
     path = Path(sys.argv[1])
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     if "STAGING IMPORT ONLY" not in text:
         raise SystemExit("missing STAGING IMPORT ONLY banner")
     alerts = re.findall(r"^ALERT (\w+)", text, re.MULTILINE)

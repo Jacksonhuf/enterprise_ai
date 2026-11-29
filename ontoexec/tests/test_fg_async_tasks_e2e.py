@@ -48,6 +48,7 @@ class AsyncTaskE2ETests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-task-e2e-1",
             "X-Invocation-Purpose": "application_turn",
             "Idempotency-Key": f"async-e2e-{uuid.uuid4().hex}",
         }
@@ -78,7 +79,14 @@ class AsyncTaskE2ETests(unittest.TestCase):
                         json={
                             "operation": "SERVICE_EXECUTION",
                             "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
+                            "channel": "INTERNAL_APPLICATION",
                             "arguments": {"order_id": "SO1002", "target_quantity": 350},
+                            "correlation_context": {
+                                "turn_id": "async-e2e-turn",
+                                "application_release_id": "async-e2e-release",
+                                "assistant_message_id": "async-e2e-message",
+                                "tool_call_id": "async-e2e-tool",
+                            },
                         },
                         headers=headers,
                     )

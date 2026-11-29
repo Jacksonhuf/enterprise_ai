@@ -1,4 +1,4 @@
-# ISSUE-001 · 提供的 GitHub API Token 无法访问本仓库，导致无法自动提 Issue
+# ISSUE-001 · 提供的 GitHub API Token 曾无法访问本仓库（已解决）
 
 | 项 | 内容 |
 |---|---|
@@ -8,6 +8,7 @@
 | 类型 | 阻塞 / 权限配置 |
 | 影响 | 我们无法用 API 在 `Jacksonhuf/enterprise_ai` 上建 Issue、读 Issue、同步测试结果 |
 | 期望处理时间 | 下一次联调前（1 个工作日内） |
+| 当前状态 | **已解决（2026-11-28）** |
 
 ## 1. 现象
 
@@ -105,6 +106,20 @@ curl -s -H "Authorization: Bearer $GH_TOKEN" \
 ```
 
 三条命令的输出与本文第 1 节一致，即为同一问题。
+
+## 7. 解决记录
+
+2026-11-28 复核结果：
+
+| 请求 | 结果 |
+|---|---|
+| `GET /repos/Jacksonhuf/enterprise_ai` | **200** · private=true |
+| Git `ls-remote` | 成功读取 `main` 及开发分支 |
+| GitHub Actions 运行读取 | 成功 |
+
+当前 Token 已具备本仓库访问能力。自动创建 Issue 的权限仍需以实际写入请求验证，本文不再把仓库读取权限登记为阻塞。
+
+Actions 查询同时确认：当前 `main@7d018c7` 的 validation 作业未分配 runner（`runner_id=0`、无步骤）即失败；CI 执行环境是后续独立阻塞项，不属于本 Issue 的 Token 权限问题。
 
 ---
 

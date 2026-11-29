@@ -7,6 +7,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
   const user = ref<Principal | null>(null);
   const modelsConfigured = ref(false);
   const density = ref<"comfortable" | "compact">("comfortable");
+  const language = ref<"zh-CN" | "en-US">("zh-CN");
   const timezone = ref("");
   const preferencesError = ref("");
   let preferenceRequest = 0;
@@ -15,7 +16,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
   );
   const isAdmin = computed(() => user.value?.role === "admin");
   let generation = 0;
-  function clearState() { user.value = null; modelsConfigured.value = false; density.value = "comfortable"; timezone.value = ""; preferencesError.value = ""; preferenceRequest++; }
+  function clearState() { user.value = null; modelsConfigured.value = false; density.value = "comfortable"; language.value = "zh-CN"; timezone.value = ""; preferencesError.value = ""; preferenceRequest++; }
   function active(version: number, identity: string) {
     return generation === version && credential() === identity;
   }
@@ -42,6 +43,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
       if (!snapshot.revision || !snapshot.values || typeof snapshot.values !== "object" || Array.isArray(snapshot.values))
         throw new Error("偏好响应无效，请重试");
       density.value = snapshot.values.density === "compact" ? "compact" : "comfortable";
+      language.value = snapshot.values.language === "en-US" ? "en-US" : "zh-CN";
       timezone.value = supportedTimeZone(snapshot.values.timezone);
       preferencesError.value = "";
     } catch (e) {
@@ -70,5 +72,5 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     localStorage.removeItem("cognara_demo_identity");
     clearState();
   }
-  return { user, modelsConfigured, density, timezone, preferencesError, canBuild, isAdmin, load, refreshPreferences, refreshProfile, login, logout };
+  return { user, modelsConfigured, density, language, timezone, preferencesError, canBuild, isAdmin, load, refreshPreferences, refreshProfile, login, logout };
 });

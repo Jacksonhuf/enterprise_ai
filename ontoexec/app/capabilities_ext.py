@@ -14,7 +14,7 @@ from .errors import DeError
 
 
 def _rows(sql: str, params: tuple = ()) -> list[dict[str, Any]]:
-    with scenario.connect() as c:
+    with scenario.transaction() as c:
         return [dict(r) for r in c.execute(sql, params).fetchall()]
 
 

@@ -29,3 +29,9 @@ test("Message history suppresses parallel loads and rejects a nonadvancing curso
  await state.refresh();const load=state.older();await state.older();assert.equal(calls,2);
  pending.resolve(page(["1"],"2"));await load;assert.match(state.error,/未前进/);assert.deepEqual(state.items.map(m=>m.id),["2"]);
 });
+test("Message history invalidation suppresses a detached in-flight page",async()=>{
+ const pending=deferred();let calls=0;const state=new MessageHistory(async()=>++calls===1?page(["2"],"2"):pending.promise);
+ await state.refresh();const load=state.older();state.invalidate();
+ pending.resolve(page(["old"],null));await load;
+ assert.deepEqual(state.items.map(m=>m.id),["2"]);assert.equal(state.cursor,"2");assert.equal(state.loading,false);assert.equal(state.error,"");
+});

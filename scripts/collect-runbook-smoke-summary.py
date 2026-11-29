@@ -14,7 +14,11 @@ OUTBOX_MYSQL_TESTS = (
 )
 log_path = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("/tmp/runbook-smoke-summary.json")
-text = log_path.read_text() if log_path and log_path.is_file() else sys.stdin.read()
+text = (
+    log_path.read_text(encoding="utf-8")
+    if log_path and log_path.is_file()
+    else sys.stdin.read()
+)
 
 status = "unknown"
 if re.search(rf"--- PASS: {re.escape(TEST)}", text):
@@ -54,7 +58,10 @@ summary = {
     "outbox_mysql_worker_tests": outbox_mysql,
     "notes": "Attach this file or CI artifact to runbook checklist §4 when production apply smoke is recorded.",
 }
-out_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
+out_path.write_text(
+    json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
+    encoding="utf-8",
+)
 print(json.dumps(summary, ensure_ascii=False))
 if status == "fail":
     raise SystemExit(1)

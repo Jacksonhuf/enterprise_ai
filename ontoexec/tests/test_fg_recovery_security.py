@@ -58,6 +58,7 @@ def recover(plane, operation="SERVICE_EXECUTION", **overrides):
     body.update(overrides)
     return plane[0].post("/internal/v1/execution-requests/lookup", json=body, headers={
         "Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",
+        "X-Request-ID": "recovery-security-1",
         "X-Invocation-Purpose": "execution_recovery"})
 
 
@@ -144,11 +145,40 @@ def test_unknown_request_does_not_trust_cancel_hints(plane):
     ("BASIC_METRIC", {"execution.invoke", "asset.context.read"}),
 ])
 def test_direct_execution_persists_trusted_recovery_binding(plane, monkeypatch, capability, actions):
+    from app.fg_support import issue_context_receipt
+
     monkeypatch.setenv("DE_FG_DOWNSTREAM", "integrated")
     with patch("app.fg_api.store.get_task", return_value=None), \
             patch("app.fg_api.d.handle", return_value=({"status": "SUCCESS", "execution_id": "exec-1"}, 200)):
+        preconditions = (
+            {
+                "context_receipt": issue_context_receipt(
+                    OWNER,
+                    {"asset-1": "v1"},
+                    "EXECUTION_CONTEXT",
+                )
+            }
+            if capability == "BASIC_METRIC"
+            else None
+        )
+        body = {
+            "capability_type": capability,
+            "target": {"asset_id": "asset-1"},
+            "payload": (
+                {
+                    "parameters": {},
+                }
+                if capability == "BASIC_METRIC"
+                else {
+                    "rule_ref": "rule.fixture",
+                    "inputs": {},
+                }
+            ),
+        }
+        if preconditions is not None:
+            body["preconditions"] = preconditions
         response = plane[0].post("/internal/v1/executions", json={
-            "capability_type": capability, "target": {"asset_id": "asset-1"}, "payload": {},
+            **body,
         }, headers={"Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",
                     "X-Invocation-Purpose": "application_turn", "Idempotency-Key": "key-1"})
     assert response.status_code == 200, response.text

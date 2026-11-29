@@ -56,7 +56,7 @@ class FgEventOutboxTests(unittest.TestCase):
                 n = flush_event_outbox(hdrs)
         self.assertEqual(n, 2)
         self.assertEqual(len(calls), 2)
-        remaining = [ln for ln in path.read_text().splitlines() if ln.strip()]
+        remaining = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
         self.assertEqual(remaining, [])
 
     def test_flush_keeps_failed_entries(self):
@@ -74,7 +74,7 @@ class FgEventOutboxTests(unittest.TestCase):
         with patch.dict("os.environ", {"DE_FG_URL": "http://fg.test", "COGNARA_SERVICE_TOKEN": "tok"}):
             with patch("app.fg_events.httpx.post", side_effect=fail_post):
                 self.assertEqual(flush_event_outbox(), 0)
-        row = json.loads((config.DATA_DIR / OUTBOX_NAME).read_text().strip())
+        row = json.loads((config.DATA_DIR / OUTBOX_NAME).read_text(encoding="utf-8").strip())
         self.assertEqual(row["attempts"], 1)
 
 

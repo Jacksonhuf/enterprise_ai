@@ -14,7 +14,7 @@ class BoundaryTests(unittest.TestCase):
         request = Request({"type": "http", "method": "POST", "path": "/internal/v1/executions", "headers": []})
         with self.assertRaises(DeError) as result:
             FGAuthorization(request)
-        self.assertEqual(result.exception.code, "AUTHORIZATION_DENIED")
+        self.assertEqual(result.exception.code, "AUTHENTICATION_REQUIRED")
 
     def test_no_mock_or_demo_routes(self):
         paths = {r.path for r in app.routes}

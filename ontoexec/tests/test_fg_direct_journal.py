@@ -11,15 +11,25 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import config, fg_api, fg_idempotency as ids, fg_in_flight as journal
+from app.fg_support import issue_context_receipt
 
 OWNER = {"tenant_id": "42", "actor_user_id": "u1", "application_id": "app1",
          "application_release_id": "release1", "turn_id": "turn1"}
 BODY = {"capability_type": "BASIC_METRIC", "target": {"asset_id": "metric-1"}, "payload": {"parameters": {"private": 1}}}
 RESULT = {"status": "SUCCESS", "execution_id": "exe-1", "data": {"value": 7}}
+FORMAL_RESULT = {
+    "execution_id": "exe-1",
+    "status": "SUCCESS",
+    "result": {"value": 7},
+    "actual_dependencies": [],
+    "evidence_ref": {"execution_id": "exe-1"},
+    "error": None,
+}
 
 
 def headers(purpose="application_turn", key="key-1"):
     return {"Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",
+            "X-Request-ID": "direct-journal-1",
             "X-Invocation-Purpose": purpose, "Idempotency-Key": key}
 
 
@@ -48,6 +58,13 @@ def plane(tmp_path, monkeypatch):
             patch("app.fg_api.store.get_task", return_value=None), \
             patch("app.fg_api.httpx.post", side_effect=callback), \
             patch("app.fg_api.d.handle", return_value=(RESULT, 200)) as execute:
+        BODY["preconditions"] = {
+            "context_receipt": issue_context_receipt(
+                OWNER,
+                {"metric-1": "v1"},
+                "EXECUTION_CONTEXT",
+            )
+        }
         yield principal, denied, checks, execute
 
 
@@ -69,8 +86,8 @@ def test_receipt_precedes_direct_dispatch_and_completion_clears_it(plane):
     plane[3].side_effect = execute
     with TestClient(fg_api.app) as client:
         first = run(client)
-        assert first.status_code == 200 and first.json() == RESULT
-        assert run(client).json() == RESULT
+        assert first.status_code == 200 and first.json() == FORMAL_RESULT
+        assert run(client).json() == FORMAL_RESULT
         assert journal._load() == {}
     assert plane[3].call_count == 1
 
@@ -92,7 +109,19 @@ def test_unconfirmed_direct_result_keeps_receipt_and_blocks_replay(plane, failur
         assert row["state"] == "UNCERTAIN"
         retry = run(client)
         assert retry.status_code == 409, retry.text
-        assert retry.json()["error"]["detail"]["safe_to_resubmit_same_key"] is False
+        assert set(retry.json()["error"]) == {"code", "message", "retryable"}
+        lookup = client.post(
+            "/internal/v1/execution-requests/lookup",
+            json={
+                "operation": "DIRECT_EXECUTION",
+                "idempotency_key": "key-1",
+                "request_digest": ids.request_digest(BODY),
+            },
+            headers=headers("execution_recovery"),
+        )
+        assert lookup.status_code == 200
+        assert lookup.json()["state"] == "UNKNOWN"
+        assert lookup.json()["safe_to_resubmit_same_key"] is False
     assert plane[3].call_count == 1
 
 
@@ -131,7 +160,7 @@ def test_direct_restart_blocks_even_if_release_or_turn_changes(plane):
             headers=headers("execution_recovery"))
         assert lookup.json() == {"operation": "DIRECT_EXECUTION", "state": "UNKNOWN", "safe_to_resubmit_same_key": False}
         # Request IDs are never exposed or accepted as eventual execution IDs.
-        cancel = client.post(f"/internal/v1/executions/{target}/cancel", json={}, headers=headers("execution_cancel"))
+        cancel = client.post(f"/internal/v1/executions/{target}/cancel", json={"reason": "user_stop"}, headers=headers("execution_cancel"))
         assert cancel.status_code == 404
     plane[3].assert_not_called()
 
@@ -163,7 +192,7 @@ def test_claim_rechecks_completion_after_initial_cache_miss(plane):
 
     with TestClient(fg_api.app) as client, patch("app.fg_api.get_completed", side_effect=race):
         response = run(client)
-        assert response.status_code == 200 and response.json() == RESULT
+        assert response.status_code == 200 and response.json() == FORMAL_RESULT
         assert journal._load() == {}
     assert reads == 2
     plane[3].assert_not_called()

@@ -14,7 +14,7 @@ PAT = re.compile(
 def main() -> None:
     log_path = Path(sys.argv[1])
     out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("/tmp/mixed-read-probe-summary.json")
-    text = log_path.read_text()
+    text = log_path.read_text(encoding="utf-8")
     m = PAT.search(text)
     if not m:
         raise SystemExit("mixed read smoke line not found in log")
@@ -27,7 +27,10 @@ def main() -> None:
         "source_test": "TestR20Schema8MixedReadOnlySmokeOrchestration",
         "notes": "Feeds openmetrics-ci-snapshot mixed_read metric",
     }
-    out_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
+    out_path.write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
     print(json.dumps(summary, ensure_ascii=False))
     print(f"Wrote {out_path}")
 

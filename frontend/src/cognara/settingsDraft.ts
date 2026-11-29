@@ -1,5 +1,27 @@
 import { APIError, formatAPIError } from "./api";
 export interface SettingsSnapshot { values: Record<string,string>; revision: string }
+export type SettingsMode =
+  | { label: "只读"; tone: "readonly" }
+  | { label: "读取中"; tone: "loading" }
+  | { label: "需重新核对"; tone: "warning" }
+  | { label: "无法编辑"; tone: "warning" }
+  | { label: "待保存"; tone: "pending" }
+  | { label: "已同步"; tone: "synced" };
+
+export function settingsMode(input: {
+  editable: boolean;
+  loading: boolean;
+  loaded: boolean;
+  conflict: boolean;
+  dirty: boolean;
+}): SettingsMode {
+  if (!input.editable) return { label: "只读", tone: "readonly" };
+  if (input.loading) return { label: "读取中", tone: "loading" };
+  if (input.conflict) return { label: "需重新核对", tone: "warning" };
+  if (!input.loaded) return { label: "无法编辑", tone: "warning" };
+  if (input.dirty) return { label: "待保存", tone: "pending" };
+  return { label: "已同步", tone: "synced" };
+}
 const fields:Record<string,string[]>={profile:["display_name"],general:["language","timezone","density"],public:["notice"]};
 export function settingsValues(section:string,values:Record<string,unknown>):Record<string,string>{
   return Object.fromEntries((fields[section]||[]).map(key=>[key,typeof values[key]==="string"?values[key]:""]));
@@ -11,6 +33,7 @@ export class SettingsDraft {
   constructor(private section:string,private read:()=>Promise<SettingsSnapshot>,private write:(payload:{values:Record<string,string>;expected_revision:string})=>Promise<SettingsSnapshot>){}
   get dirty(){return JSON.stringify(this.values)!==this.baseline}
   get canSave(){return this.loaded&&!this.loading&&!this.saving&&!this.conflict&&this.dirty}
+  invalidate(){this.generation++;this.loading=false;this.saving=false}
   async load(){
     const generation=++this.generation;
     this.loading=true;this.saving=false;this.baseline="{}";this.loaded=false;this.conflict=false;this.error="";this.values={};this.revision="";

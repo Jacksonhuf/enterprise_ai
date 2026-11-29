@@ -22,3 +22,15 @@ WeKnora fork： https://github.com/Jacksonhuf/WeKnora
 ### TDesign RadioGroup 1.19.2生命周期兼容补丁
 
 2026-11-17：浏览器CI捕获TDesign `es/radio/group.mjs` calcBarStyle在卸载后nextTick/ResizeObserver回调读取空DOM引用。通过frontend/scripts-tdesign-lifecycle.mjs的Vite pre transform局部添加disposed/DOM连接检查及隐藏测量临时节点清理，保持原组件/视觉和MIT声明，不修改依赖目录。版本或源码锚点变化时构建失败并要求重新检查；测试直接验证已安装上游测量代码原始失败与补丁行为。升级TDesign时检查上游修复并移除此临时补丁。
+
+### TDesign图标离线保护与本地Sprite
+
+2026-11-29：从Tencent/WeKnora `main@c3786353b79b0541ebd5c37b40b6fbd905053ef6`
+恢复 `frontend/src/utils/tdesign-icon-offline.ts` 与
+`frontend/public/tdesign-icons/0.4.1/fonts/index.js`。保护文件来源提交
+`9f6148784a1f88c37b16ed14239041e3ba78da96`，sprite来源提交
+`3231ae30a4cf24dd284ae4cc6e3875c692ef23f1`，资产与原CDN内容逐字节一致，
+MIT许可随`tdesign-icons-vue-next@0.4.4`依赖保留。`index.html`预加载本地sprite，
+`main.ts`安装去重占位保护；离线测试禁止向TDesign CDN注入可执行脚本或样式表。
+同时恢复`ResourceCardAvatar.vue`、`ResourceIcon.vue`及7个导航SVG，补齐活动入口
+当前缺失的本地组件闭包；新增`frontend/scripts-check-local-imports.mjs`防止再次漏导入。

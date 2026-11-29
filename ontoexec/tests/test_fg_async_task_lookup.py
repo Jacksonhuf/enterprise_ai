@@ -24,12 +24,14 @@ class AsyncTaskLookupTests(unittest.TestCase):
         submit_headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-task-submit-1",
             "X-Invocation-Purpose": "application_turn",
             "Idempotency-Key": "lookup-async-1",
         }
         lookup_headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-task-lookup-1",
             "X-Invocation-Purpose": "execution_recovery",
         }
 
@@ -80,7 +82,14 @@ class AsyncTaskLookupTests(unittest.TestCase):
                             json={
                                 "operation": "SERVICE_EXECUTION",
                                 "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
+                                "channel": "INTERNAL_APPLICATION",
                                 "arguments": {"order_id": "SO1002", "target_quantity": 350},
+                                "correlation_context": {
+                                    "turn_id": "async-lookup-turn",
+                                    "application_release_id": "async-lookup-release",
+                                    "assistant_message_id": "async-lookup-message",
+                                    "tool_call_id": "async-lookup-tool",
+                                },
                             },
                             headers=submit_headers,
                         )
@@ -91,7 +100,7 @@ class AsyncTaskLookupTests(unittest.TestCase):
                             json={
                                 "operation": "SERVICE_EXECUTION",
                                 "idempotency_key": "missing",
-                                "request_digest": "sha256:aa",
+                                "request_digest": "sha256:" + "a" * 64,
                                 "async_task_id": task_id,
                             },
                             headers=lookup_headers,

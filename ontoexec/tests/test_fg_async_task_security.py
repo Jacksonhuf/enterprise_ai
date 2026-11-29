@@ -24,11 +24,19 @@ PRINCIPALS = {
 }
 BODY = {"operation": "SERVICE_EXECUTION",
         "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
-        "arguments": {"order_id": "SO1002", "target_quantity": 350}}
+        "channel": "INTERNAL_APPLICATION",
+        "arguments": {"order_id": "SO1002", "target_quantity": 350},
+        "correlation_context": {
+            "turn_id": "async-security-turn",
+            "application_release_id": "async-security-release",
+            "assistant_message_id": "async-security-message",
+            "tool_call_id": "async-security-tool",
+        }}
 
 
 def headers(who="owner", purpose="application_turn", key="shared-key"):
     return {"Authorization": "Bearer test-token", "X-Delegation-Token": who,
+            "X-Request-ID": "async-task-security-1",
             "X-Invocation-Purpose": purpose, "Idempotency-Key": key}
 
 

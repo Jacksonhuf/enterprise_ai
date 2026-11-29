@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = ROOT / "docs/development/fixtures/openmetrics-exporter-draft.txt"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 19090
 BODY_PATH = Path(os.environ.get("COGNARA_OPENMETRICS_PATH", DEFAULT))
-BODY = BODY_PATH.read_text()
+BODY = BODY_PATH.read_text(encoding="utf-8")
 
 
 class Handler(BaseHTTPRequestHandler):

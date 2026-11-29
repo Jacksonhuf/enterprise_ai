@@ -14,3 +14,16 @@ PLATFORM_DB = DATA_DIR / "platform.db"
 
 HOST = os.getenv("DE_HOST", "127.0.0.1")
 PORT = int(os.getenv("DE_PORT", "8033"))
+
+
+def boolean_env(name: str) -> bool:
+    value = os.getenv(name, "").strip().lower()
+    if value in ("", "0", "false", "no"):
+        return False
+    if value in ("1", "true", "yes"):
+        return True
+    raise ValueError(f"{name} must be a boolean flag")
+
+
+def startup_bootstrap_enabled() -> bool:
+    return boolean_env("DE_STARTUP_BOOTSTRAP")

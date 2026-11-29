@@ -27,14 +27,14 @@ def to_seconds(elapsed: str) -> float:
 def main() -> None:
     tier_path = Path(sys.argv[1])
     out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("/tmp/openmetrics-from-tier.txt")
-    tiers = json.loads(tier_path.read_text())["tiers"]
+    tiers = json.loads(tier_path.read_text(encoding="utf-8"))["tiers"]
     overrides = {}
     for row in tiers:
         key = (row["probe"], row["workers"])
         name = TIER_METRIC.get(key)
         if name:
             overrides[name] = to_seconds(row["elapsed"])
-    text = DRAFT.read_text()
+    text = DRAFT.read_text(encoding="utf-8")
     if "OPENMETRICS_EXPORTER_DRAFT_ONLY" not in text:
         raise SystemExit("draft missing banner")
     lines = []
@@ -45,7 +45,10 @@ def main() -> None:
         else:
             lines.append(line)
     header = "# OPENMETRICS_TIER_LINKED — values from tier probe summary\n"
-    out_path.write_text(header + "\n".join(lines) + "\n")
+    out_path.write_text(
+        header + "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
     print(f"Wrote {out_path} ({len(overrides)} tier overrides)")
 
 

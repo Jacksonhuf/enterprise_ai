@@ -29,6 +29,14 @@ pip install -r requirements.txt
 python run.py                     # http://127.0.0.1:8033
 ```
 
+首次运行前显式初始化本地验证库：
+
+```bash
+python -m app.init_db
+```
+
+普通启动不自动建表或写seed；schema缺失时会拒绝启动。
+
 首次启动自动完成：把下游 `create-database.sql` 转成 `data/upstream.db`（25 表 / 172 行）、
 建平台库、生成 `assets.json` / `roles.json`、注册 5 个服务并发布。
 
@@ -137,7 +145,7 @@ python run.py                     # http://127.0.0.1:8033
 | GET | `…/versions` `…/graph` `/e/v1/releases` `/e/v1/impact` | 版本 / 依赖图 / 发布矩阵 / 影响分析 |
 | GET | `/upstream/v1/status` `/ontology` `/relations` `/tables/{name}` | 下游材料与数据浏览 |
 | POST | `/demo/v1/ask` | 对话（返回全部证据） |
-| POST | `/admin/evidence/purge` | 按留存期清理证据 |
+| POST | `/admin/evidence/purge` | 按留存期清理证据；默认关闭，仅 `DE_ADMIN=1` 且 days 为 0–3650 时可用 |
 | GET | `/healthz` `/dev/raw` | 健康检查 / 原始行核对（需 `DE_DEV=1`） |
 
 完整请求/响应示例见 `/manual` 的「⑩ D 接口」「⑪ E 接口」。
@@ -199,8 +207,8 @@ python tests/test_scenario_services.py  # 37  四个 ATP 场景端到端
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `DE_HOST` / `DE_PORT` | 127.0.0.1 / 8033 | 监听地址 |
-| `DE_C2_MODE` / `DE_C2_URL` | mock / — | `http` 时走真实 C2 |
-| `DE_G1_MODE` / `DE_G1_URL` | mock / — | 同上，授权服务 |
+| `DE_C2_MODE` / `DE_C2_URL` | mock / — | `http` 时必须显式配置 URL，无本机默认地址 |
+| `DE_G1_MODE` / `DE_G1_URL` | mock / — | `http` 时必须显式配置 URL，无本机默认地址 |
 | `DE_DEV` | 0 | `1` 时开放 `/dev/raw` 原始行核对 |
 | `DE_DATA_DIR` | ./data | 平台库、下游库目录 |
 | `DE_CONTRACTS_DIR` | ./contracts | schema 与样例 |
@@ -217,6 +225,9 @@ DE_C2_MODE=http DE_C2_URL=http://shj-host:8080 \
 DE_G1_MODE=http DE_G1_URL=http://hfj-host:8080 \
 python run.py
 ```
+
+`http` 模式缺少 URL、模式未知或 URL 含 userinfo/query/fragment 时启动失败，
+不会静默退回 Mock 或发送到本机默认端口。
 
 ```bash
 # 不接外部服务、但想验证 HTTP 链路：指向自己挂的 Mock
@@ -263,12 +274,16 @@ python run.py
 | `DE_FG_ASYNC_TASKS=1` | 启用 `POST/GET /internal/v1/async-tasks` 异步服务执行队列 |
 | `DE_FG_ASYNC_POLL_MS` | 轮询建议间隔（默认 200） |
 | `DE_FG_URL` / `DE_FG_DOWNSTREAM` | F/G 回调与下游模式（`rules` / `integrated`） |
+| `DE_ADMIN=1` | 显式启用服务定义/发布/弃用/退役及证据清理写接口 |
 
 ---
 
-同步与异步共用的本地JSON执行日志现在要求独占 `DE_DATA_DIR`（Linux文件锁），即使
+同步与异步共用的本地JSON执行日志现在要求独占 `DE_DATA_DIR`（Linux使用flock，
+Windows使用非阻塞字节锁），即使
 `DE_FG_ASYNC_TASKS=0` 也只允许一个F/G联调运行实例。已接收但尚未退出的同步请求和
 异步worker继续持有租约，不能在旧工作仍执行时恢复日志；多worker/多实例需关系存储方案另验收。
+关闭异步运行时时最多等待已受理worker 6秒；未在期限内退出的worker继续持有数据目录锁，
+阻止新实例提前接管，而不是把仍在执行的任务误判为中断。
 
 启动后，原同步RUNNING及无状态旧记录转为INTERRUPTED；执行异常保留UNCERTAIN。
 两者均不证明远端未执行：同原键服务重提409，原目标取消409且不发送中止信号；

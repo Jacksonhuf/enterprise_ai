@@ -14,6 +14,13 @@ SO1003/SO1002、未知订单、幂等冲突及撤权重放七个用例（含两�
 也可运行 `FG_DE_CHECK_INTEGRATED_ORDERS=1 make check-de`，在既有门禁后追加
 该专项；CI 在 D/E 测试步骤中直接执行该专项并传播失败退出码。
 
+无 pytest 环境可运行 `python ontoexec/scripts/fg_integrated_orders_core.py`，
+或通过 `tests.test_fg_integrated_orders_core` 子进程回归执行核心九场景：
+SO1003/SO1002独立SQL结果与D子执行隔离、未知订单EMPTY、同键重放、换订单409、
+缓存重放实时撤权、完成lookup实时撤权、两个用户同键不串用D子执行，以及产能
+加班成本NULL/0/超限三态、未知/退役服务版本失败关闭。
+该入口同样使用临时目录和仓库SQL，不读取已有platform.db。
+
 测试经过 fg_api → E → D 的真实代码和仓库 SQL，但 C2 是本地 SQLite 适配，
 F/G 身份/授权/事件回调为测试夹具。不是 Go 双进程烟测、真实 C2/SSO 或生产验收。
 使用已有 `svc.scenario.rush-insert@1.0.0`，不扩大 SO1002 补货服务 v1.1 的订单输入范围。
@@ -28,8 +35,12 @@ cd ontoexec
 export DE_FG_URL=http://127.0.0.1:8080
 export DE_DATA_DIR=/path/to/dedicated-fg-de-data
 # 从部署秘密环境注入与 F/G 相同的 COGNARA_SERVICE_TOKEN
+python -m app.init_db
 python -m uvicorn app.fg_api:app --host 127.0.0.1 --port 8033 --workers 1
 ```
+
+`app.init_db`是显式本地建表/seed步骤。普通启动只读校验schema，缺失即失败；
+`DE_STARTUP_BOOTSTRAP=1`仅保留给隔离测试夹具。生产迁移仍须独立评审和执行。
 
 F/G 使用现有 `--cognitive-url http://127.0.0.1:8033` 参数；该参数会禁止启动 mockae。
 F/G 当前宿主仍须 `--demo`，代表本地验证身份，不代表 D/E 使用模拟业务执行。
@@ -37,6 +48,15 @@ F/G 当前宿主仍须 `--demo`，代表本地验证身份，不代表 D/E 使�
 已实现服务发现、直接规则执行、E 服务调用三条 internal 路由。
 每个请求通过 F/G identity/introspect 校验委托，以 authorization/check 实时授权。
 调用方提交的 principal 不作为身份依据。D 缓存读取前重新鉴权，直接执行的幂等键绑定企业、用户、应用、发布和轮次，输入变化返回冲突。
+FGX-06/07在认证后、请求体/幂等与业务派发前强制`X-Request-ID`；非法值返回
+固定`INVALID_REQUEST`，不写入执行日志或触发授权/执行。
+`BASIC_METRIC`的`context_receipt`已持久到D/E数据目录的原子JSON验证库，默认5分钟
+过期。`/healthz`以`context_receipt_store_status`失败关闭；该本地库不等同生产
+MySQL多实例共享回执或持久授权。FGX-11在该库不可用时将D报告为DEGRADED。
+G1 obligations必须能下推到数据层；当前支持ROW_FILTER，未知/畸形/不可下推约束
+直接AUTHORIZATION_DENIED，不以skipped降级放行。
+FGX-15/16取消成功响应使用正式`ACCEPTED/CANCELED/ALREADY_TERMINAL/NOT_SUPPORTED`
+枚举并强制`X-Request-ID`；`ACCEPTED`只表示受理，不代表远端任务已经终止。
 
 本轮仅允许显式输入的 `rule.moq.min_batch`、`rule.capacity.overload`、`rule.atp.can_commit`。
 调用实际 D1/D2/D3 和 E 编排，不启动 C2，不导入 A/B/C 数据或 mock roles。
@@ -52,8 +72,10 @@ F/G 当前宿主仍须 `--demo`，代表本地验证身份，不代表 D/E 使�
 | `POST /internal/v1/references/validate` | 草稿引用版本与 `reference.validate` 授权 |
 | `POST /internal/v1/services/discover` | E 服务目录（授权过滤） |
 | `POST /internal/v1/executions` | 直接 D 执行 |
-| `POST /internal/v1/service-executions` | E 服务调用 |
+| `POST /internal/v1/service-executions` | E 服务调用；返回正式ServiceExecutionResponse并支持同键正式结果重放 |
+| `GET /internal/v1/service-executions/{id}` | FGX-09 受权只读服务执行概要与子执行引用 |
 | `GET /internal/v1/executions/{id}/evidence` | 证据读取（`evidence_read` 用途） |
+| `GET /internal/v1/operations/status` | FGX-11 模块状态与能力开关；仅服务身份，A/B/C无独立探针时为UNKNOWN |
 
 ### 能力面开关
 
@@ -61,7 +83,8 @@ F/G 当前宿主仍须 `--demo`，代表本地验证身份，不代表 D/E 使�
 |------|------|------|
 | `DE_FG_DOWNSTREAM` | `rules` | 仅允许三条纯输入 `BASIC_RULE`；不引导 A/B/C |
 | `DE_FG_DOWNSTREAM` | `integrated` | 执行 `bootstrap.ensure()`，放开 D 五类能力；`DE_C2_MODE=http` / `DE_G1_MODE=http` 接真实下游 |
-| `DE_C2_MODE` / `DE_C2_URL` | mock | integrated 模式下 C2 HTTP 适配器 |
+| `DE_C2_MODE` / `DE_C2_URL` | `mock` / 未配置 | `http`时必须显式提供HTTP(S) base URL，无本机默认地址 |
+| `DE_G1_MODE` / `DE_G1_URL` | `mock` / 未配置 | `http`时必须显式提供HTTP(S) base URL，无本机默认地址 |
 | `DE_FG_URL` | 必填 | D/E → F/G 回调基址 |
 
 已具备审计/用量回传、执行lookup、受控取消和异步任务恢复的验证实现；跨重启原子受理、生产多实例恢复与content-projection仍未完成。

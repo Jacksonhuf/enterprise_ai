@@ -19,7 +19,7 @@ REQUIRED = frozenset(
 
 def main() -> None:
     path = Path(sys.argv[1])
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     if set(data.keys()) != REQUIRED:
         raise SystemExit(f"keys must be {sorted(REQUIRED)}")
     if data["artifact_name"] != "r21-staging-alert-render":
