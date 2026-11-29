@@ -314,6 +314,9 @@ python scripts/fg_local_snapshot.py create \
   --business-db /path/to/de-data/upstream.db \
   --output /path/to/new-snapshot
 
+python scripts/fg_local_snapshot.py verify \
+  --snapshot /path/to/new-snapshot
+
 python scripts/fg_local_snapshot.py restore \
   --snapshot /path/to/new-snapshot \
   --data-dir /path/to/de-data \

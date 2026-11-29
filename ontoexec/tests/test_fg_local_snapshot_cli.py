@@ -83,6 +83,10 @@ class LocalSnapshotCliTests(unittest.TestCase):
             create_snapshot(data, snapshot)
             (snapshot / target.name).write_bytes(b'{"state":"tampered"}\n')
 
+            verified = run_cli("verify", "--snapshot", str(snapshot))
+            self.assertEqual(verified.returncode, 1)
+            self.assertEqual(verified.stdout, "")
+
             with self.assertRaises(ValueError):
                 restore_snapshot(snapshot, data, confirm=True)
 
@@ -135,6 +139,12 @@ class LocalSnapshotCliTests(unittest.TestCase):
                 manifest["business_database"]["integrity"],
                 "ok",
             )
+            verified = run_cli("verify", "--snapshot", str(snapshot))
+            self.assertEqual(verified.returncode, 0, verified.stderr)
+            verified_body = json.loads(verified.stdout)
+            self.assertTrue(verified_body["snapshot_valid"])
+            self.assertEqual(verified_body["sqlite_database_count"], 2)
+            self.assertEqual(verified_body["missing_count"], 7)
             with closing(sqlite3.connect(platform)) as connection, connection:
                 connection.execute("UPDATE marker SET value='changed'")
             with closing(sqlite3.connect(business)) as connection, connection:

@@ -3819,6 +3819,27 @@ E输出Schema校验。上述门禁均已恢复，场景输出Schema按实际映�
 R21保持部分交付。证据见
 [test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
 
+### 2026-11-29 增量：R16自然对话安全门禁续修
+
+自然对话/证据侧栏提交曾再次移除严格JSON、意图结构和提供方错误脱敏，完整回归出现
+数组意图500、缺字段异常、未知kind执行、NaN失败和异常文本泄露。本轮保留自然
+`reply/brief`交互，恢复1MiB响应上限、严格共享JSON、SERVICE/TASK形状校验和固定错误回退。
+
+LLM安全与快照专项10项、完整discovery`401`项`OK (skipped=3)`通过，Python编译、依赖
+和差异检查通过。真实提供方鉴权/流式/限流/质量和联合UAT仍待，R16保持待外部联调。
+证据见
+[test-report-r16-llm-intent-safety-20261129.md](test-report-r16-llm-intent-safety-20261129.md)。
+
+### 2026-11-29 增量：R21本地快照只读校验入口
+
+本地快照CLI新增`verify --snapshot`，只读验证manifest、全部JSON、平台/业务SQLite的
+摘要与完整性，并返回文件数、缺失数和SQLite数据库数。校验不修改快照、不访问恢复目标；
+损坏快照以固定错误退出。
+
+快照专项`5/5`、Python编译、依赖与差异检查通过。生产MySQL/PITR、RPO/RTO、多文件原子
+恢复和联合UAT仍待，R21保持部分交付。证据见
+[test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
+
 ### 2026-11-29 增量：R21快照纳入模拟业务SQLite
 
 本地快照CLI在同一manifest新增可选`--business-db`，与平台库分别通过SQLite在线backup、

@@ -21,10 +21,12 @@ import httpx
 
 from . import e as e_mod
 from .errors import DeError
+from .fg_json_store import loads_json
 
 LLM_BASE = os.getenv("DE_LLM_BASE", "https://api.deepseek.com")
 LLM_MODEL = os.getenv("DE_LLM_MODEL", "deepseek-flash")
 ENV_FILE = Path(os.getenv("DE_LLM_ENV_FILE", str(Path(__file__).resolve().parent.parent / ".env")))
+MAX_LLM_RESPONSE_BYTES = 1024 * 1024
 
 # F 侧集成知识：指标/规则入参（D/E 目录里没有，见 ISSUE-007 / #244）
 METRIC_ARGS = {
@@ -105,18 +107,64 @@ def _chat(messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
     body: dict[str, Any] = {"model": LLM_MODEL, "messages": messages, "temperature": 0.1}
     if json_mode:
         body["response_format"] = {"type": "json_object"}
-    last: Exception | None = None
+    key = _key()
     for _ in range(3):
         try:
             r = httpx.post(f"{LLM_BASE}/chat/completions",
-                           headers={"Authorization": f"Bearer {_key()}",
+                           headers={"Authorization": f"Bearer {key}",
                                     "Content-Type": "application/json"},
                            json=body, timeout=90)
             r.raise_for_status()
-            return r.json()["choices"][0]["message"]["content"]
-        except Exception as exc:  # noqa: BLE001
-            last = exc
-    raise LLMConfigError(f"LLM 调用失败：{last}")
+            if len(r.content) > MAX_LLM_RESPONSE_BYTES:
+                raise ValueError("LLM response is too large")
+            content = r.json()["choices"][0]["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("LLM response content is invalid")
+            return content
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+            continue
+    raise LLMConfigError("LLM 调用失败，已回退确定性演示")
+
+
+def _intent(raw: str) -> dict[str, Any]:
+    try:
+        intent = loads_json(raw)
+    except ValueError as exc:
+        raise LLMConfigError("LLM 返回的意图不是有效JSON") from exc
+    if not isinstance(intent, dict):
+        raise LLMConfigError("LLM 返回的意图必须是对象")
+    kind = intent.get("kind")
+    if kind == "SERVICE":
+        if (
+            not isinstance(intent.get("service_id"), str)
+            or not intent["service_id"].strip()
+            or (
+                intent.get("version") is not None
+                and (
+                    not isinstance(intent["version"], str)
+                    or not intent["version"].strip()
+                )
+            )
+            or not isinstance(intent.get("input", intent.get("payload", {})), dict)
+        ):
+            raise LLMConfigError("LLM 返回的服务意图不完整")
+    elif kind == "TASK":
+        if (
+            intent.get("capability_type") not in {
+                "RELATIONAL_SEMANTIC_QUERY",
+                "GRAPH_QUERY",
+                "DOCUMENT_RETRIEVAL",
+                "BASIC_METRIC",
+                "BASIC_RULE",
+            }
+            or not isinstance(intent.get("asset_id"), str)
+            or not intent["asset_id"].strip()
+            or not isinstance(intent.get("payload"), dict)
+        ):
+            raise LLMConfigError("LLM 返回的执行意图不完整")
+    else:
+        raise LLMConfigError("LLM 返回了不支持的意图类型")
+    return intent
 
 
 def _catalog() -> dict[str, Any]:
@@ -192,7 +240,7 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
     raw = _chat([{"role": "system", "content": SYSTEM_INTENT},
                  {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
                 json_mode=True)
-    intent = json.loads(raw)
+    intent = _intent(raw)
 
     inp = intent.get("input") or intent.get("payload") or {}
     # 修 LLM 常见错形状：metrics:[{ref,args}] / metric:"..." / 嵌套 args
@@ -282,7 +330,7 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
     raw_talk = _chat([{"role": "system", "content": SYSTEM_TALK},
                       {"role": "user", "content": json.dumps(pack, ensure_ascii=False)}], json_mode=True)
     try:
-        talk = json.loads(raw_talk)
+        talk = loads_json(raw_talk)
         text = (talk.get("reply") or "").strip()
         brief = talk.get("brief") or {}
     except Exception:  # noqa: BLE001

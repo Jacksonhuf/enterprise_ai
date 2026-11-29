@@ -292,6 +292,8 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("--output", type=Path, required=True)
     create.add_argument("--platform-db", type=Path)
     create.add_argument("--business-db", type=Path)
+    verify = subparsers.add_parser("verify")
+    verify.add_argument("--snapshot", type=Path, required=True)
     restore = subparsers.add_parser("restore")
     restore.add_argument("--snapshot", type=Path, required=True)
     restore.add_argument("--data-dir", type=Path, required=True)
@@ -311,6 +313,17 @@ def main(argv: list[str] | None = None) -> int:
                 "snapshot_created": True,
                 "file_count": len(manifest["files"]),
                 "missing_count": len(manifest["missing_files"]),
+            }
+        elif args.command == "verify":
+            manifest = verify_snapshot(args.snapshot)
+            result = {
+                "snapshot_valid": True,
+                "file_count": len(manifest["files"]),
+                "missing_count": len(manifest["missing_files"]),
+                "sqlite_database_count": sum(
+                    manifest.get(key) is not None
+                    for key in DATABASE_SNAPSHOTS
+                ),
             }
         else:
             result = restore_snapshot(
