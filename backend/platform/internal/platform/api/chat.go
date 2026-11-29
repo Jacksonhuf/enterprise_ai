@@ -137,6 +137,10 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		answer.Content = run.Content
 		answer.Result = run.ServiceResult
 		answer.ExecutionID = run.ExecutionID
+		answer.ExecutionIDs = append([]string(nil), run.ExecutionIDs...)
+		if len(answer.ExecutionIDs) == 0 && answer.ExecutionID != "" {
+			answer.ExecutionIDs = []string{answer.ExecutionID}
+		}
 		result = run.ServiceResult
 		checks = run.CheckedResources
 	} else if order == "" || (quantity == 0 && len(match) == 0) {
@@ -195,6 +199,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		answer.Content = projection.Content
 		answer.Result = result
 		answer.ExecutionID = projection.ExecutionID
+		answer.ExecutionIDs = []string{projection.ExecutionID}
 	}
 	if release.Config.ModelPrompt.ModelID == "validation-only" && result != nil {
 		checks = append(checks, agentruntime.ResourceCheck{Type: "SERVICE", ID: "replenishment-gap", Action: "service.invoke"})

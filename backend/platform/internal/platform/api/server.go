@@ -67,11 +67,11 @@ type Server struct {
 	// ResolveBrowserIdentity is provided by the host and verifies the current user and tenant membership.
 	// If configured, it is authoritative even when it rejects a request.
 	ResolveBrowserIdentity func(*http.Request) (governance.Principal, error)
-	Models              *agentruntime.Registry
-	Store               *app.Store
-	Client              *cognitive.Client
-	ServiceToken        string
-	SigningKey          []byte
+	Models                 *agentruntime.Registry
+	Store                  *app.Store
+	Client                 *cognitive.Client
+	ServiceToken           string
+	SigningKey             []byte
 	// PlatformURL is the F/G base URL for outbox mirror HTTP delivery (e.g. same host in multi-instance setups).
 	PlatformURL string
 	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
@@ -987,8 +987,16 @@ func (s *Server) evidence(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	var found *app.Message
+	requestedExecutionID := r.PathValue("execution_id")
 	for _, m := range v.Messages {
-		if m.ID == r.URL.Query().Get("message_id") && m.ExecutionID == r.PathValue("execution_id") {
+		allowed := m.ExecutionID == requestedExecutionID
+		for _, executionID := range m.ExecutionIDs {
+			if executionID == requestedExecutionID {
+				allowed = true
+				break
+			}
+		}
+		if m.ID == r.URL.Query().Get("message_id") && allowed {
 			x := m
 			found = &x
 		}
@@ -1000,7 +1008,7 @@ func (s *Server) evidence(w http.ResponseWriter, r *http.Request) error {
 	p.ReleaseID = found.ReleaseID
 	p.TurnID = found.TurnID
 	p.Purpose = "evidence_read"
-	b, e := s.Client.Do(r.Context(), p, "GET", "/internal/v1/executions/"+found.ExecutionID+"/evidence", nil, "")
+	b, e := s.Client.Do(r.Context(), p, "GET", "/internal/v1/executions/"+requestedExecutionID+"/evidence", nil, "")
 	if e != nil {
 		return e
 	}

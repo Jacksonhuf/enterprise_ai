@@ -36,6 +36,7 @@ export interface Message {
   application_release_id?: string;
   turn_id?: string;
   execution_id?: string;
+  execution_ids?: string[];
   result?: ServiceResult;
   is_completed: boolean;
   content_redacted?: boolean;

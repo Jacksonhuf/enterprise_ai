@@ -13,8 +13,13 @@ import (
 
 func continuationSession(session app.Session, c app.ModelContinuation) app.Session {
 	pending := *session.PendingToolTurn
+	executionIDs := append([]string(nil), c.ExecutionIDs...)
+	if len(executionIDs) == 0 {
+		executionIDs = []string{c.ExecutionID}
+	}
 	pending.PreparedAnswer = &app.Message{ID: pending.AssistantMessageID, SessionID: session.ID, Role: "assistant", Content: "continuation-validation", Completed: true,
-		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1, Result: c.Result, ExecutionID: c.ExecutionID, Resources: c.Resources}
+		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1, Result: c.Result,
+		ExecutionID: c.ExecutionID, ExecutionIDs: executionIDs, Resources: c.Resources}
 	session.PendingToolTurn = &pending
 	return session
 }

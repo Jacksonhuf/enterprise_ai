@@ -3786,6 +3786,23 @@ outcome，便于区分success/partial/failed未投递记录；用量事件不复
 证据见
 [test-report-issue-284-plan-orchestration-20261129.md](test-report-issue-284-plan-orchestration-20261129.md)。
 
+### 2026-11-29 增量：R12真实F/G多工具证据投影
+
+生产F/G Runtime已允许一轮最多5次ReAct迭代和8次受控工具调用，但消息只保存最后一次
+`execution_id`，前序工具证据会从页面追溯链丢失。本轮新增向后兼容的`execution_ids`：
+Runtime累计每次受控服务调用产生的全部`step_executions`，消息、模型续跑检查点和
+只读历史投影均保留列表；旧消息/旧检查点没有列表时仍回退到单个`execution_id`。
+
+证据接口只允许读取当前消息关联的执行，撤权后仍拒绝；消息脱敏同时清理全部执行号。
+前端多凭据入口显示“查看全部依据（N）”，Drawer内可按“凭据1/2…”切换并保留请求代际，
+单个旧消息的交互不变。
+
+新增Runtime多工具、续跑边界、证据接口和前端选择器测试。`runtime/applications`竞态
+测试通过，指标证据可从第二个关联执行号读取；前端`155/155`、UI状态锚点121、入口闭包
+62文件通过。仍为本机协议夹具，不代表真实商业模型质量/用量、真实A/B/C、MySQL多实例或
+联合UAT；Issue #284继续开放。证据见
+[test-report-r12-multi-evidence-projection-20261129.md](test-report-r12-multi-evidence-projection-20261129.md)。
+
 ### 2026-11-29 增量：Issue #242 场景承诺输出契约
 
 四个ATP场景服务的`commitment`、`gaps`、`options`和`gaps_basis`原先只是执行后追加的

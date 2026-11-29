@@ -85,6 +85,7 @@ func (s *Server) visibleMessages(p governance.Principal, session app.Session) []
 			m.Content = "该消息包含当前无权访问的业务内容。"
 			m.Result = nil
 			m.ExecutionID = ""
+			m.ExecutionIDs = nil
 			m.Resources = nil
 			m.ContentRedacted = true
 		}

@@ -12,6 +12,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -143,8 +144,37 @@ func TestMetricOnlyAgentEvidenceAndRevocation(t *testing.T) {
 	}
 	msgs := f.store.Read().Sessions[id].Messages
 	answer := msgs[1]
+	if len(answer.ExecutionIDs) != 1 || answer.ExecutionIDs[0] != answer.ExecutionID {
+		t.Fatalf("single execution projection=%v primary=%s", answer.ExecutionIDs, answer.ExecutionID)
+	}
 	path := "/api/v1/cognitive/evidence/" + answer.ExecutionID + "?session_id=" + id + "&message_id=" + answer.ID
 	f.request("demo-user", "GET", path, nil, 200)
+	const secondExecutionID = "execution-multi-evidence-2"
+	f.store.Update(func(st *app.State) error {
+		session := st.Sessions[id]
+		for i := range session.Messages {
+			if session.Messages[i].ID == answer.ID {
+				session.Messages[i].ExecutionIDs = append(session.Messages[i].ExecutionIDs, secondExecutionID)
+			}
+		}
+		st.Sessions[id] = session
+		return nil
+	})
+	evidenceUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/executions/"+secondExecutionID+"/evidence") {
+			t.Errorf("evidence proxy used the wrong execution: %s", r.URL.Path)
+			http.Error(w, "wrong execution", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"execution_id":%q,"status":"SUCCESS"}`, secondExecutionID)
+	}))
+	defer evidenceUpstream.Close()
+	originalBaseURL := f.client.BaseURL
+	f.client.BaseURL = evidenceUpstream.URL
+	multiEvidencePath := "/api/v1/cognitive/evidence/" + secondExecutionID + "?session_id=" + id + "&message_id=" + answer.ID
+	f.request("demo-user", "GET", multiEvidencePath, nil, 200)
+	f.client.BaseURL = originalBaseURL
 	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/grant-metric-context", nil, 200)
 	f.request("demo-user", "GET", path, nil, 403)
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "再次执行正式指标"}, 503)
