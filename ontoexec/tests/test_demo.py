@@ -191,7 +191,36 @@ def main() -> int:
             chk(len(r12["evidence_refs"]) == 3, "成本检查应保留加班、规则和库存证据")
             chk(len(r12["execution_ids"]) == 3, "成本检查应保留三个执行号")
 
-            for result in (r, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12):
+            r13 = c.post(
+                "/demo/v1/ask",
+                json={"question": "齐套为什么是 7 号不是 6 号？"},
+            ).json()
+            chk(r13["path"] == "E", f"齐套日期归因应复用场景服务：{r13}")
+            chk("2026-04-07" in r13["text"], f"齐套日期未展示：{r13['text']}")
+            chk("COMP_CHIP_X1" in r13["text"], f"齐套缺口物料未展示：{r13['text']}")
+            kitting = (r13.get("result") or {}).get("data") or {}
+            chk(
+                (kitting.get("gaps_basis") or {}).get("earliest_arrival") == "2026-04-07",
+                "齐套依据应包含最晚到货日",
+            )
+            chk(len(r13["evidence_refs"]) >= 2, "齐套日期归因应保留多份场景证据")
+            chk(len(r13["execution_ids"]) >= 2, "齐套日期归因应保留多个执行号")
+
+            for result in (
+                r,
+                r2,
+                r3,
+                r4,
+                r5,
+                r6,
+                r7,
+                r8,
+                r9,
+                r10,
+                r11,
+                r12,
+                r13,
+            ):
                 chk(bool((result.get("text") or "").strip()), "演示回答不能为空")
                 error = (result.get("result") or {}).get("error") or {}
                 chk(

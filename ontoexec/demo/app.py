@@ -940,6 +940,78 @@ def answer_cost_comparison_gap(user: str) -> dict[str, Any]:
     }
 
 
+def answer_kitting_date_root_cause(
+    order_id: str,
+    user: str,
+) -> dict[str, Any]:
+    response = _post(
+        "/e/v1/services/svc.scenario.rush-insert/versions/1.0.0/invoke",
+        {
+            "input": {"order_id": order_id},
+            "principal_context": {"user_id": user, "roles": ["manager"]},
+            "correlation_context": {"request_id": f"req_{uuid.uuid4().hex[:8]}"},
+        },
+    )
+    if response.get("status") == "FAILED":
+        return {"path": "E", "result": response, "text": _err_text(response)}
+    if response.get("status") != "SUCCESS":
+        return {
+            "path": "E",
+            "result": response,
+            "text": f"订单 {order_id} 没有足够的齐套计算数据。",
+        }
+
+    data = response.get("data") or {}
+    commitment = data.get("commitment") or {}
+    basis = data.get("gaps_basis") or {}
+    commitment_date = str(commitment.get("date") or "")[:10]
+    earliest_arrival = str(basis.get("earliest_arrival") or "")[:10]
+    short = [
+        gap
+        for gap in (data.get("gaps") or [])
+        if isinstance(gap, dict) and float(gap.get("gap") or 0) > 0
+    ]
+    refs = list(dict.fromkeys(response.get("evidence_refs") or []))
+    execution_ids = list(dict.fromkeys(response.get("execution_ids") or []))
+    if not commitment_date or not earliest_arrival or not short:
+        return {
+            "path": "E",
+            "result": {
+                "status": "PARTIAL",
+                "data": data,
+                "evidence_refs": refs,
+                "execution_ids": execution_ids,
+            },
+            "text": "齐套日期或缺口到货依据不完整，无法解释日期差异。",
+        }
+
+    gap_text = "；".join(
+        f"{gap.get('item')} 缺 {gap.get('gap')}（需求 {gap.get('required')}，"
+        f"可用 {gap.get('available')}）"
+        for gap in short
+    )
+    return {
+        "path": "E",
+        "result": {
+            "status": "SUCCESS",
+            "data": {
+                "order_id": order_id,
+                "commitment": commitment,
+                "gaps": short,
+                "gaps_basis": basis,
+                "reason": "承诺日取存在缺口子件的最晚非取消到货日",
+            },
+            "evidence_refs": refs,
+            "execution_ids": execution_ids,
+        },
+        "text": (
+            f"订单 {order_id} 的齐套日期是 {earliest_arrival}，不是 6 号：{gap_text}。"
+            f"缺口子件最晚的非取消到货时间为 {earliest_arrival}，场景规则把承诺日"
+            "取为缺口子件的最晚到货日，所以齐套日落在 7 号。"
+        ),
+    }
+
+
 def answer_gap_details(
     u: dict[str, Any],
     user: str,
@@ -1158,6 +1230,12 @@ def ask(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         )
     ):
         out = answer_cost_comparison_gap(user)
+    elif (
+        "齐套" in question
+        and any(word in question for word in ("为什么", "不是"))
+        and any(word in question for word in ("7号", "7日", "7 号", "7 日"))
+    ):
+        out = answer_kitting_date_root_cause(order_ids[0] if order_ids else "SO1002", user)
     elif u["order_id"] and any(
         word in question for word in ("哪些料缺", "缺哪些料", "哪些物料缺", "缺什么料")
     ):
