@@ -15,7 +15,7 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 | [`ISSUE-002-abc-data-script-not-runnable.md`](ISSUE-002-abc-data-script-not-runnable.md) | [#239](https://github.com/Jacksonhuf/enterprise_ai/issues/239) | A/B/C | 待修 | 建库脚本 `--` 注释缺空格、`/NO INSERT/` 非法行，全新 MySQL 导不进去 |
 | [`ISSUE-003-abc-composition-missing.md`](ISSUE-003-abc-composition-missing.md) | [#240](https://github.com/Jacksonhuf/enterprise_ai/issues/240) | A/B/C | 阻塞 | 服务默认只有 `/health`；A4/ABC-VAL 默认 503，装配只在测试里 |
 | [`ISSUE-004-e-unknown-input-silently-accepted.md`](ISSUE-004-e-unknown-input-silently-accepted.md) | [#241](https://github.com/Jacksonhuf/enterprise_ai/issues/241) | D/E | 已修 | 不按 `input_schema` 校验：缺必填、传未知字段都返回 SUCCESS |
-| [`ISSUE-005-scenario-services-lack-commitment.md`](ISSUE-005-scenario-services-lack-commitment.md) | [#242](https://github.com/Jacksonhuf/enterprise_ai/issues/242) | D/E | v0+待对齐 | 四场景答不出承诺日/置信度/方案对比/BOM 级缺口 |
+| [`ISSUE-005-scenario-services-lack-commitment.md`](ISSUE-005-scenario-services-lack-commitment.md) | [#242](https://github.com/Jacksonhuf/enterprise_ai/issues/242) | D/E | 部分实现 | 四场景承诺/缺口/方案/依据已进入显式输出契约；产品口径与真实联调待确认 |
 | [`ISSUE-006-scenario-service-inputs-too-narrow.md`](ISSUE-006-scenario-service-inputs-too-narrow.md) | [#243](https://github.com/Jacksonhuf/enterprise_ai/issues/243) | D/E | 已修 | 场景入参太窄：插单量、延迟天数、负荷工时无处可放 |
 | [`ISSUE-007-capability-payload-contract-missing.md`](ISSUE-007-capability-payload-contract-missing.md) | [#244](https://github.com/Jacksonhuf/enterprise_ai/issues/244) | D/E | 已修 | 能力目录不返回 payload 契约，调用方只能猜 |
 | [`ISSUE-008-metric-returns-zero-when-no-row.md`](ISSUE-008-metric-returns-zero-when-no-row.md) | [#245](https://github.com/Jacksonhuf/enterprise_ai/issues/245) | D/E | 已修 | 指标无命中返回 SUCCESS+0（芯片应为 60 却答 0） |

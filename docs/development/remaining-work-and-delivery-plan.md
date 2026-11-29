@@ -3786,6 +3786,20 @@ outcome，便于区分success/partial/failed未投递记录；用量事件不复
 证据见
 [test-report-issue-284-plan-orchestration-20261129.md](test-report-issue-284-plan-orchestration-20261129.md)。
 
+### 2026-11-29 增量：Issue #242 场景承诺输出契约
+
+四个ATP场景服务的`commitment`、`gaps`、`options`和`gaps_basis`原先只是执行后追加的
+额外字段，`output_mapping`与`output_schema`并未正式声明。现将其纳入映射和强类型契约：
+承诺需含日期/类型/置信度/风险，缺口项需含物料/需求/可用/缺口，方案需含名称/日期，
+计算依据需含成品可用、生产量、总缺口和最晚到货日；缺任何必需依据会明确
+`EXECUTION_ERROR`，不会静默返回不完整承诺。
+
+已有场景定义继续通过幂等升级补字段并保留原`PUBLISHED`等状态。隔离场景验收由37项增至
+49项全绿；完整discovery`419`项`OK (skipped=3)`，指标/规则64、控制台34、对话25通过，
+ruff、compileall与差异检查通过。#242的业务口径/置信度产品确认和真实A/B/C/MySQL/UAT
+仍待，Issue保持开放，R12/R19不据此关闭。证据见
+[test-report-issue-242-commitment-output-contract-20261129.md](test-report-issue-242-commitment-output-contract-20261129.md)。
+
 ### 2026-11-29 增量：主分支承诺/拒答提交安全回归恢复
 
 `main@b279254`新增参考引擎缺口口径、LLM拒答和查询归一化时，误删或削弱了多项既有
