@@ -28,10 +28,12 @@ import time
 from pathlib import Path
 
 import httpx
+from jsonschema import Draft7Validator
 
 ROOT = Path(__file__).resolve().parents[2]
 ONTOEXEC = ROOT / "ontoexec"
 PLATFORM = ROOT / "backend" / "platform"
+CONTRACT = ROOT / "contracts" / "api" / "fg-ae-v0.3.json"
 DEVDATA = PLATFORM / ".devdata"
 BINARY = DEVDATA / "cognara-dev"
 
@@ -122,6 +124,46 @@ def _probe_integrated_so1002_usage(fg_port: int, de_port: int) -> None:
         chat = stream.read().decode()
     if "276.6" not in chat or "event: done" not in chat:
         raise RuntimeError("SO1002 integrated chat did not return expected business SSE")
+
+    messages = httpx.get(
+        f"{base}/api/v1/messages/{sid}/load",
+        params={"limit": "200"},
+        headers=user_h,
+        timeout=30,
+    )
+    messages.raise_for_status()
+    rows = messages.json().get("data") or []
+    answer = next(
+        (
+            row
+            for row in reversed(rows)
+            if row.get("role") == "assistant" and row.get("execution_id")
+        ),
+        None,
+    )
+    if not answer:
+        raise RuntimeError("SO1002 integrated chat has no assistant execution")
+    evidence_response = httpx.get(
+        f"{base}/api/v1/cognitive/evidence/{answer['execution_id']}",
+        params={"session_id": sid, "message_id": answer["id"]},
+        headers=user_h,
+        timeout=30,
+    )
+    evidence_response.raise_for_status()
+    evidence = evidence_response.json()
+    spec = json.loads(CONTRACT.read_text(encoding="utf-8"))
+    Draft7Validator(
+        {
+            "$ref": "#/components/schemas/EvidenceResponse",
+            "components": spec["components"],
+        }
+    ).validate(evidence)
+    if (
+        evidence.get("execution_id") != answer["execution_id"]
+        or evidence.get("status") != "SUCCESS"
+        or not evidence.get("actual_dependencies")
+    ):
+        raise RuntimeError(f"SO1002 evidence is incomplete: {evidence}")
 
     usage1 = httpx.get(f"{base}/api/v1/cognitive/governance/usage", headers=admin_h, timeout=30).json()
     after = len(usage1.get("items") or [])
@@ -284,7 +326,10 @@ def main() -> int:
         if run_chain:
             print("Running integrated SO1002 usage/outbox chain …")
             _probe_integrated_so1002_usage(fg_port, de_port)
-            print("Integrated chain OK — usage recorded; D/E outbox_total=0 (pending=0, exhausted=0)")
+            print(
+                "Integrated chain OK — assist result, EvidenceResponse, usage recorded; "
+                "D/E outbox_total=0 (pending=0, exhausted=0)"
+            )
 
         print(f"Smoke OK — F/G and fg_api are up (downstream={downstream}); unsigned probes denied.")
         if not run_chain:

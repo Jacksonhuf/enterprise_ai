@@ -195,15 +195,24 @@
               <span>执行状态</span>
               <strong class="badge" :class="evidenceView.statusTone">{{ evidenceView.status }}</strong>
             </div>
-            <div v-if="evidenceView.formula !== '未提供'">
-              <span>计算口径</span>
-              <p>{{ evidenceView.formula }}</p>
-            </div>
-            <div v-for="row in evidenceView.calculationFields" :key="row.label">
-              <span>{{ row.label }}</span>
-              <p>{{ row.value }}</p>
-            </div>
           </div>
+          <section class="evidence-section">
+            <h2>计算依据</h2>
+            <div class="detail-list">
+              <div v-if="evidenceView.formula !== '未提供'">
+                <span>计算口径</span>
+                <p>{{ evidenceView.formula }}</p>
+              </div>
+              <div v-for="row in evidenceView.calculationFields" :key="row.label">
+                <span>{{ row.label }}</span>
+                <p>{{ row.value }}</p>
+              </div>
+              <div v-if="evidenceView.formula === '未提供' && !evidenceView.calculationFields.length">
+                <span>计算依据</span>
+                <p>证据未提供可展示的计算口径。</p>
+              </div>
+            </div>
+          </section>
           <section v-if="evidenceView.dependencies.length" class="evidence-section">
             <h2>实际依赖</h2>
             <div class="evidence-dependency-list">

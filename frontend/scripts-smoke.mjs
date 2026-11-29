@@ -13,7 +13,9 @@ function resolveChromium(){
 }
 const chromiumPath=resolveChromium();
 const temp=await mkdtemp(join(tmpdir(),'cognara-browser-'));
-const backend=spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',['--demo','--port','18080','--mock-port','18081','--data',join(temp,'state.json')],{stdio:'ignore'});
+const backendArgs=['--demo','--port','18080','--mock-port','18081','--data',join(temp,'state.json')];
+if(process.env.COGNARA_SMOKE_COGNITIVE_URL)backendArgs.push('--cognitive-url='+process.env.COGNARA_SMOKE_COGNITIVE_URL);
+const backend=spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',backendArgs,{stdio:'ignore'});
 let server,browser;
 const r18CaptureDir=process.env.COGNARA_R18_CAPTURE;
 const r18Manifest=[];
@@ -175,7 +177,7 @@ try {
  await evidenceDrawer.waitFor();
  await evidenceDrawer.getByText('实际依赖',{exact:true}).waitFor();
  await evidenceDrawer.getByText('来源引用',{exact:true}).waitFor();
- await evidenceDrawer.getByText('计算口径',{exact:true}).waitFor();
+ await evidenceDrawer.getByText('计算依据',{exact:true}).first().waitFor();
  await page.keyboard.press('Escape');await evidenceDrawer.waitFor({state:'hidden'});
  await page.goto('http://127.0.0.1:14173/apps');await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
  const routes=['/apps','/build/apps','/build/apps/channel-replenishment','/build/apps/channel-replenishment/edit','/assets','/services','/governance/access','/governance/audit','/governance/operations','/governance/operations?tab=services','/settings/profile','/settings/general','/settings/models','/forbidden'];
