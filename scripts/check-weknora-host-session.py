@@ -159,6 +159,7 @@ def main() -> int:
     marker = uuid.uuid4().hex[:8]
     password = "R15Strong!234"
     title = f"R15 persistence {marker}"
+    updated_title = title + " updated"
     process: subprocess.Popen | None = None
     try:
         with tempfile.TemporaryDirectory(prefix="cognara-host-session-") as temporary:
@@ -188,14 +189,24 @@ def main() -> int:
             session_id = (body.get("data") or {}).get("id")
             if status != 201 or not isinstance(session_id, str) or not session_id:
                 raise RuntimeError(f"create session returned HTTP {status}")
-            status, _ = request(
+            status, body = request(
+                base,
+                "PUT",
+                f"/api/v1/sessions/{session_id}",
+                {"title": updated_title},
+                owner_token,
+            )
+            if status != 200:
+                raise RuntimeError(f"update session returned HTTP {status}")
+            status, body = request(
                 base,
                 "GET",
                 f"/api/v1/sessions/{session_id}",
                 token=owner_token,
             )
-            if status != 200:
-                raise RuntimeError(f"owner read returned HTTP {status}")
+            current_title = (body.get("data") or {}).get("title") or body.get("title")
+            if status != 200 or current_title != updated_title:
+                raise RuntimeError("updated Session title was not returned")
             status, body = request(
                 base,
                 "GET",
@@ -252,10 +263,26 @@ def main() -> int:
                 token=owner_token,
             )
             restored_title = (body.get("data") or {}).get("title") or body.get("title")
-            if status != 200 or restored_title != title:
+            if status != 200 or restored_title != updated_title:
                 raise RuntimeError(
                     f"restart read returned HTTP {status} with unexpected title"
                 )
+            status, _ = request(
+                base,
+                "DELETE",
+                f"/api/v1/sessions/{session_id}",
+                token=owner_token,
+            )
+            if status not in (200, 204):
+                raise RuntimeError(f"delete session returned HTTP {status}")
+            status, _ = request(
+                base,
+                "GET",
+                f"/api/v1/sessions/{session_id}",
+                token=owner_token,
+            )
+            if status != 404:
+                raise RuntimeError(f"deleted session read returned HTTP {status}, want 404")
     finally:
         stop(process)
 
