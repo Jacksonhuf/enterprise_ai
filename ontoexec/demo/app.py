@@ -185,6 +185,175 @@ def answer_delivery(u: dict[str, Any], user: str) -> dict[str, Any]:
     return {"path": "E", "result": r, "text": text}
 
 
+def answer_order_compare(order_ids: list[str], user: str) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    evidence_refs: list[str] = []
+    execution_ids: list[str] = []
+    for order_id in order_ids[:3]:
+        env = _envelope(
+            "RELATIONAL_SEMANTIC_QUERY",
+            "asset:supplychain.customer_order",
+            {
+                "entity_type": "CustomerOrder",
+                "filters": [
+                    {"property": "orderId", "operator": "eq", "value": order_id}
+                ],
+            },
+            user,
+        )
+        response = _post("/d/v1/tasks", env)
+        if response.get("status") == "FAILED":
+            return {"path": "PLAN", "result": response, "text": _err_text(response)}
+        if response.get("status") != "SUCCESS":
+            continue
+        data = response.get("data") or {}
+        found = (data.get("rows") or []) if isinstance(data, dict) else []
+        if not found:
+            continue
+        rows.append(found[0])
+        if response.get("evidence_ref"):
+            evidence_refs.append(response["evidence_ref"])
+        if response.get("execution_id"):
+            execution_ids.append(response["execution_id"])
+
+    if len(rows) < 2:
+        return {
+            "path": "PLAN",
+            "result": {
+                "status": "EMPTY",
+                "data": {"orders": rows},
+                "evidence_refs": evidence_refs,
+                "execution_ids": execution_ids,
+            },
+            "text": "没有找到足够的订单记录，无法完成比较。",
+        }
+
+    def urgency(row: dict[str, Any]) -> tuple[str, int]:
+        priority = row.get("orderPriority")
+        try:
+            priority_rank = int(priority)
+        except (TypeError, ValueError):
+            priority_rank = 99
+        return str(row.get("requestedDate") or "9999-12-31")[:10], priority_rank
+
+    rows.sort(key=urgency)
+    most_urgent = rows[0]
+    details = "；".join(
+        f"{row.get('orderId')} 要求 {str(row.get('requestedDate') or '')[:10]}"
+        f"（优先级 {row.get('orderPriority')}）"
+        for row in rows
+    )
+    return {
+        "path": "PLAN",
+        "result": {
+            "status": "SUCCESS",
+            "data": {"orders": rows, "most_urgent": most_urgent.get("orderId")},
+            "evidence_refs": evidence_refs,
+            "execution_ids": execution_ids,
+        },
+        "text": f"按要求交期和优先级，{most_urgent.get('orderId')} 更急。{details}。",
+    }
+
+
+def answer_gap_details(
+    u: dict[str, Any],
+    user: str,
+    question: str,
+) -> dict[str, Any]:
+    quantity_match = re.search(
+        r"(?:目标|需求增加到|增加到|备货至|备货到)\s*(\d+)",
+        question,
+    )
+    input_data: dict[str, Any] = {"order_id": u["order_id"]}
+    service_id = "svc.scenario.rush-insert"
+    evidence_refs: list[str] = []
+    execution_ids: list[str] = []
+    if quantity_match:
+        target_quantity = int(quantity_match.group(1))
+        order_response = _post(
+            "/d/v1/tasks",
+            _envelope(
+                "RELATIONAL_SEMANTIC_QUERY",
+                "asset:supplychain.customer_order",
+                {
+                    "entity_type": "CustomerOrder",
+                    "filters": [
+                        {
+                            "property": "orderId",
+                            "operator": "eq",
+                            "value": u["order_id"],
+                        }
+                    ],
+                },
+                user,
+            ),
+        )
+        rows = ((order_response.get("data") or {}).get("rows") or [])
+        if order_response.get("status") != "SUCCESS" or not rows:
+            return {
+                "path": "PLAN",
+                "result": order_response,
+                "text": f"没有查到订单 {u['order_id']}，请确认单号。",
+            }
+        order_quantity = float(rows[0].get("quantity") or 0)
+        if target_quantity > order_quantity:
+            input_data["insert_quantity"] = target_quantity - order_quantity
+        else:
+            input_data["new_qty"] = target_quantity
+            service_id = "svc.scenario.qty-increase"
+        if order_response.get("evidence_ref"):
+            evidence_refs.append(order_response["evidence_ref"])
+        if order_response.get("execution_id"):
+            execution_ids.append(order_response["execution_id"])
+    body = {
+        "input": input_data,
+        "principal_context": {"user_id": user, "roles": ["manager"]},
+        "correlation_context": {"request_id": f"req_{uuid.uuid4().hex[:8]}"},
+    }
+    response = _post(
+        f"/e/v1/services/{service_id}/versions/1.0.0/invoke",
+        body,
+    )
+    if response.get("status") == "FAILED":
+        return {"path": "PLAN", "result": response, "text": _err_text(response)}
+    result = dict(response)
+    result["evidence_refs"] = list(
+        dict.fromkeys(evidence_refs + (response.get("evidence_refs") or []))
+    )
+    result["execution_ids"] = list(
+        dict.fromkeys(execution_ids + (response.get("execution_ids") or []))
+    )
+    if response.get("status") == "EMPTY":
+        return {
+            "path": "PLAN" if quantity_match else "E",
+            "result": result,
+            "text": f"没有查到订单 {u['order_id']} 的物料缺口。",
+        }
+    data = response.get("data") or {}
+    gaps = data.get("gaps") if isinstance(data, dict) else []
+    short = [
+        gap for gap in (gaps or [])
+        if isinstance(gap, dict) and float(gap.get("gap") or 0) > 0
+    ]
+    if not short:
+        return {
+            "path": "PLAN" if quantity_match else "E",
+            "result": result,
+            "text": f"订单 {u['order_id']} 当前没有需要补的物料缺口。",
+        }
+    lines = "；".join(
+        f"{gap.get('item')} 缺 {gap.get('gap')}（需求 {gap.get('required')}，"
+        f"可用 {gap.get('available')}）"
+        for gap in short
+    )
+    result["data"] = data
+    return {
+        "path": "PLAN",
+        "result": result,
+        "text": f"订单 {u['order_id']} 缺少这些物料：{lines}。",
+    }
+
+
 def answer_stock(u: dict[str, Any], user: str) -> dict[str, Any]:
     if not u.get("item_id"):
         return {"path": "D", "result": None,
@@ -266,8 +435,17 @@ def ask(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
     u = understand(question)
     intent = u["intent"]
+    order_ids = list(dict.fromkeys(ORDER_RE.findall(question)))
 
-    if intent == "delivery" and u["order_id"]:
+    if len(order_ids) >= 2 and any(
+        word in question for word in ("哪个更急", "哪个先", "比较", "谁更急")
+    ):
+        out = answer_order_compare(order_ids, user)
+    elif u["order_id"] and any(
+        word in question for word in ("哪些料缺", "缺哪些料", "哪些物料缺", "缺什么料")
+    ):
+        out = answer_gap_details(u, user, question)
+    elif intent == "delivery" and u["order_id"]:
         out = answer_delivery(u, user)
     elif intent == "stock":
         out = answer_stock(u, user)

@@ -3829,6 +3829,20 @@ Runtime、API、Applications、ABC/Cognitive连接器、治理、Mock A–E及�
 保持开放。证据见
 [test-report-platform-go-race-20261130.md](test-report-platform-go-race-20261130.md)。
 
+### 2026-11-30 增量：Issue #284无LLM确定性多步降级
+
+对话演示在未配置商业模型时补充两项受控多步能力：
+
+- 两个订单紧迫度比较：分别查询两次D，按要求和优先级排序，保留2个执行号与2份证据；
+- 目标数量物料缺口：先查当前订单数量，再调用受控场景服务计算目标数量下的BOM缺口，
+  汇总订单查询与场景步骤全部证据；无缺口或未知订单明确返回受控EMPTY。
+
+每步仍走D1/D3和已发布E服务，不绕过权限或证据。演示烟测`36/36`，隔离场景为
+指标/规则64、四场景49、控制台34、对话36全绿；完整Python discovery`419`项
+`OK (skipped=3)`。仍未完成真实商业模型64题、对比与根因其余题型、真实A/B/C/UAT，
+Issue #284保持开放。证据见
+[test-report-issue-284-deterministic-aggregates-20261130.md](test-report-issue-284-deterministic-aggregates-20261130.md)。
+
 ### 2026-11-29 增量：Issue #242 场景承诺输出契约
 
 四个ATP场景服务的`commitment`、`gaps`、`options`和`gaps_basis`原先只是执行后追加的

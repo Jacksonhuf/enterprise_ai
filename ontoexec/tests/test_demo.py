@@ -64,9 +64,15 @@ def main() -> int:
     ) as temporary:
         data_dir = Path(temporary)
         shutil.copytree(ROOT / "data" / "raw", data_dir / "raw")
+        upstream_dir = data_dir / "upstream_src"
+        upstream_dir.mkdir()
+        shutil.copy2(
+            ROOT / "data" / "upstream_src" / "create-database.sql",
+            upstream_dir / "create-database.sql",
+        )
         os.environ.update({
             "DE_DATA_DIR": str(data_dir),
-            "DE_UPSTREAM_DIR": str(data_dir / "missing-upstream"),
+            "DE_UPSTREAM_DIR": str(upstream_dir),
             "DE_FG_DOWNSTREAM": "rules",
             "DE_LLM_ENV_FILE": str(data_dir / "missing.env"),
         })
@@ -107,7 +113,25 @@ def main() -> int:
             r6 = c.post("/demo/v1/ask", json={"question": "订单 SO9999 能不能按期交付？"}).json()
             chk(r6["result"]["status"] in ("FAILED", "EMPTY") or "失败" in r6["text"] or "没有" in r6["text"],
                 f"不存在的订单应给出正确反馈：{r6['text'][:60]}")
-            for result in (r, r2, r3, r4, r5, r6):
+
+            r7 = c.post(
+                "/demo/v1/ask",
+                json={"question": "SO1001 和 SO1002 哪个更急？"},
+            ).json()
+            chk(r7["path"] == "PLAN", f"订单比较应走多步计划：{r7}")
+            chk("SO1001 更急" in r7["text"], f"订单紧急度比较错误：{r7['text']}")
+            chk(len(r7["evidence_refs"]) == 2, "订单比较应保留两份证据")
+            chk(len(r7["execution_ids"]) == 2, "订单比较应保留两个执行号")
+
+            r8 = c.post(
+                "/demo/v1/ask",
+                json={"question": "SO1002 需求增加到350，缺哪些料？"},
+            ).json()
+            chk(r8["path"] == "PLAN", f"物料缺口应走订单查询+场景服务：{r8}")
+            chk("COMP_CHIP_X1" in r8["text"], f"缺口物料未展示：{r8['text']}")
+            chk(len(r8["evidence_refs"]) >= 2, "物料缺口应保留多份执行证据")
+
+            for result in (r, r2, r3, r4, r5, r6, r7, r8):
                 chk(bool((result.get("text") or "").strip()), "演示回答不能为空")
                 error = (result.get("result") or {}).get("error") or {}
                 chk(
