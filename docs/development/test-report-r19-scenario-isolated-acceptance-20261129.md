@@ -15,7 +15,7 @@
 ## 实现
 
 - 新增`check_scenario_acceptance.py`，在临时数据目录复制受控CSV与上游SQL，执行
-  `bootstrap.ensure()`后串行运行指标/规则与四场景服务验收；
+  `bootstrap.ensure()`后串行运行指标/规则、四场景服务、控制台和对话演示验收；
 - 临时目录结束即清理，不接触现有业务库；
 - 恢复场景只读健康、事务、sample上限和临时库原子重建；
 - 场景升级使用`get_service_record`读取原状态，保存后恢复
@@ -33,6 +33,8 @@
 ```text
 指标/规则：PASS 64 / ALL GREEN
 四场景服务：PASS 37 / ALL GREEN
+控制台：PASS 30 / ALL GREEN
+对话演示：PASS 13 / ALL GREEN
 Scenario acceptance passed with isolated temporary data.
 ```
 
@@ -50,5 +52,6 @@ OK (skipped=3)
 ## 边界
 
 - 场景数据来自仓库内受控SQL/CSV，不是生产A/B/C或真实MySQL。
+- 控制台/对话检查验证页面结构和脚本入口，不替代Figma逐页像素、真实屏幕阅读器或外部模型验收。
 - 临时SQLite与单进程环境不证明多实例并发、生产C2/G1或联合UAT。
 - R19/R12保持开发中。

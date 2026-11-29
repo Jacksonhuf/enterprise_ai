@@ -3803,7 +3803,8 @@ Prometheus抓取和联合UAT仍待，R21保持部分交付。证据见
 E输出Schema校验。上述门禁均已恢复，场景输出Schema按实际映射类型修正，CI加入隔离场景
 验收步骤。
 
-隔离场景指标/规则`64`项、四场景服务`37`项全绿；受影响专项44项、真实订单SQL核心链和
+隔离场景指标/规则`64`项、四场景服务`37`项、控制台`30`项、对话演示`13`项全绿；
+受影响专项44项、真实订单SQL核心链和
 完整discovery`400`项`OK (skipped=3)`通过。仓库合成场景不替代生产A/B/C、MySQL、
 多实例或联合UAT，R19/R12保持开发中。证据见
 [test-report-r19-scenario-isolated-acceptance-20261129.md](test-report-r19-scenario-isolated-acceptance-20261129.md)。

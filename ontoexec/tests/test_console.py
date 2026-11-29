@@ -49,7 +49,7 @@ def env(**kw) -> dict:
 def t_console_page() -> None:
     r = client.get("/console")
     chk(r.status_code == 200, "控制台页面打不开")
-    chk("校验清单" in r.text and "数据核对" in r.text, "控制台缺关键区块")
+    chk("先检查一遍" in r.text and "数据核对" in r.text, "控制台缺关键区块")
 
 
 def t_validate_ok() -> None:
@@ -58,8 +58,8 @@ def t_validate_ok() -> None:
     names = [c["name"] for c in d["checks"]]
     chk(len(names) == 6, f"应有 6 项检查，实际 {len(names)}：{names}")
     chk(all(c["ok"] for c in d["checks"]), "全部检查应通过")
-    chk(any("资产" in n for n in names), "缺资产检查项")
-    chk(any("授权" in n for n in names), "缺授权检查项")
+    chk(any("查的对象是否存在" in n for n in names), "缺资产检查项")
+    chk(any("有没有权限查" in n for n in names), "缺授权检查项")
 
 
 def t_validate_fail() -> None:
