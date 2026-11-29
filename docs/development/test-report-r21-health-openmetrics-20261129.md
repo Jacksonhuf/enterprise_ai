@@ -61,3 +61,17 @@ OK (skipped=3)
 - 未实际启动Prometheus、配置抓取目标、导入告警规则或验证生产网络/TLS。
 - 本地JSON单实例指标不能代替MySQL多实例聚合、SLO和联合运维验收。
 - R21保持部分交付。
+
+## 真实uvicorn HTTP补充
+
+新增本机uvicorn子进程烟测：使用临时`DE_DATA_DIR`、显式bootstrap、当前服务令牌和合法
+F/G基础URL启动真实HTTP服务，再请求`/healthz?format=prometheus`。验证：
+
+- 进程实际进入lifespan并通过启动配置门禁；
+- HTTP 200及OpenMetrics Content-Type；
+- health、outbox、failed outcome和platform database固定指标存在；
+- 响应不含临时数据目录路径；
+- 子进程退出后连接与资源关闭。
+
+专项通过，完整discovery更新为`404`项`OK (skipped=3)`。该证据仍是本机loopback，
+不替代生产Prometheus抓取、TLS、多实例或SLO。
