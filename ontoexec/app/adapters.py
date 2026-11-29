@@ -155,7 +155,10 @@ class MetricAdapter:
                 {"property": "plantId", "operator": "eq", "value": args.get("plant")},
             ]}, ctx)["rows"]
             if not rows:
-                return {"value": 0, "detail": "无库存记录", "rows": []}
+                # 无命中：返回 EMPTY 语义（value/detail 都为空），绝不用 0 冒充"没有数据"
+                return {"row_count": 0, "rows": [], "value": None, "detail": None,
+                        "reason": "NO_ROW", "missing": {"item": args.get("item"),
+                                                        "plant": args.get("plant")}}
             r = rows[0]
             avail = int(float(r.get("onHand") or 0)) + int(float(r.get("inTransit") or 0)) \
                 - int(float(r.get("reserved") or 0))
@@ -167,7 +170,8 @@ class MetricAdapter:
                 {"property": "workCenterId", "operator": "eq", "value": args.get("workCenter")},
             ]}, ctx)["rows"]
             if not rows:
-                return {"value": 0, "detail": "无工作中心", "rows": []}
+                return {"row_count": 0, "rows": [], "value": None, "detail": None,
+                        "reason": "NO_ROW", "missing": {"workCenter": args.get("workCenter")}}
             r = rows[0]
             cap = float(r.get("standardCapacityPerDay") or 0) * float(r.get("efficiencyFactor") or 1)
             return {"value": round(cap, 2), "detail": {"formula": "std×eff"}, "rows": rows}
@@ -176,7 +180,8 @@ class MetricAdapter:
             {"property": "orderId", "operator": "eq", "value": args.get("order")},
         ]}, ctx)["rows"]
         if not rows:
-            return {"value": None, "detail": "无工单", "rows": []}
+            return {"row_count": 0, "rows": [], "value": None, "detail": None,
+                    "reason": "NO_ROW", "missing": {"order": args.get("order")}}
         ends = sorted(str(r.get("forecastEnd") or r.get("plannedEnd") or "") for r in rows)
         # 只保留日期部分：承诺日是日期粒度，datetime 直接比字符串会把"当天完成"判成延误
         latest = ends[-1][:10] if ends and ends[-1] else None

@@ -8,11 +8,27 @@
   "payload": {
     "entity": "CustomerOrder",
     "filters": [
-      { "property": "orderId", "operator": "eq", "value": "SO1001" }
+      {
+        "property": "orderId",
+        "operator": "eq",
+        "value": "SO1001"
+      }
     ],
-    "select": ["orderId", "customerId", "quantity", "requestedDate", "committedDate", "status"]
+    "select": [
+      "orderId",
+      "customerId",
+      "quantity",
+      "requestedDate",
+      "committedDate",
+      "status"
+    ]
   },
-  "execution_options": { "limit": 10, "timeout_ms": 5000, "dry_run": false, "consistent_read": true },
+  "execution_options": {
+    "limit": 10,
+    "timeout_ms": 5000,
+    "dry_run": false,
+    "consistent_read": true
+  },
   "correlation_context": {
     "request_id": "req_9f2c",
     "session_id": "ses_a1",
@@ -20,9 +36,15 @@
     "application_id": "app_delivery_copilot"
   },
   "principal_context": {
-    "user_id": "u_1001",
-    "roles": ["planner"],
-    "scope": { "plants": ["PLANT1"] },
+    "user_id": "u_manager",
+    "roles": [
+      "manager"
+    ],
+    "scope": {
+      "plants": [
+        "PLANT1"
+      ]
+    },
     "application_id": "app_delivery_copilot",
     "client_type": "AGENT"
   }

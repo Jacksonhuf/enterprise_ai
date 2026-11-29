@@ -137,12 +137,35 @@ def _resolve(value: Any, scope: dict[str, Any]) -> Any:
 
 
 def _as_scope(data: dict[str, Any]) -> dict[str, Any]:
+    # 值型结果（指标/规则）保持原样，不要把单行明细解包成 scope，否则 $step.value 取不到
+    if "value" in (data or {}):
+        return data
     rows = data.get("rows") or []
     if len(rows) == 1 and not data.get("value"):
         return dict(rows[0])
     if data.get("row_count") == 1 and rows:
         return dict(rows[0])
     return data
+
+
+def _validate_input(defn: dict[str, Any], input_data: dict[str, Any]) -> None:
+    """按 input_schema 校验：必填缺失、未知字段都直接拒绝（不许静默跑）。"""
+    schema = defn.get("input_schema") or {}
+    props = schema.get("properties") or {}
+    required = schema.get("required") or []
+    missing = [k for k in required if k not in (input_data or {}) or input_data.get(k) in (None, "")]
+    if missing:
+        raise DeError("INVALID_REQUEST",
+                      f"缺少必填入参：{', '.join(missing)}", stage="E2",
+                      detail={"field": missing[0], "missing": missing,
+                              "required": required, "schema": props})
+    unknown = [k for k in (input_data or {}) if props and k not in props]
+    if unknown:
+        raise DeError("INVALID_REQUEST",
+                      f"未知入参：{', '.join(unknown)}（服务不认这些字段，参数名请照 input_schema）",
+                      stage="E2",
+                      detail={"field": unknown[0], "unknown_fields": unknown,
+                              "allowed": sorted(props)})
 
 
 def _with_defaults(defn: dict[str, Any], input_data: dict[str, Any]) -> dict[str, Any]:
@@ -166,6 +189,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
     if status == "RETIRED":
         raise DeError("CAPABILITY_UNAVAILABLE",
                       f"服务版本已退役：{service_id}@{version}", stage="E3")
+    _validate_input(defn, input_data)
     input_data = _with_defaults(defn, input_data)
     if channel and not store.released_on(service_id, version, channel):
         raise DeError("CAPABILITY_UNAVAILABLE",

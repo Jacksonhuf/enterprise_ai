@@ -5,24 +5,70 @@
   "description": "D 的统一返回。EMPTY 不是错误：没查到与查失败必须区分。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["task_id", "execution_id", "status", "data", "error", "meta", "evidence_ref"],
+  "required": [
+    "task_id",
+    "execution_id",
+    "status",
+    "data",
+    "error",
+    "meta",
+    "evidence_ref"
+  ],
   "properties": {
-    "task_id": { "type": "string" },
-    "execution_id": { "type": "string" },
-    "status": { "type": "string", "enum": ["SUCCESS", "EMPTY", "PARTIAL", "FAILED"] },
+    "task_id": {
+      "type": "string"
+    },
+    "execution_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "SUCCESS",
+        "EMPTY",
+        "PARTIAL",
+        "FAILED"
+      ]
+    },
     "data": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "properties": {
-        "rows": { "type": "array", "items": { "type": "object" } },
-        "row_count": { "type": "integer", "minimum": 0 },
-        "columns": { "type": "array", "items": { "type": "string" } },
-        "value": { "description": "指标/规则类结果，标量或对象" }
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "row_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "value": {
+          "description": "指标/规则类结果，标量或对象"
+        }
       }
     },
     "error": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": false,
-      "required": ["code", "message", "stage", "retryable"],
+      "required": [
+        "code",
+        "message",
+        "stage",
+        "retryable"
+      ],
       "properties": {
         "code": {
           "type": "string",
@@ -31,44 +77,119 @@
             "AUTHORIZATION_DENIED",
             "ASSET_UNAVAILABLE",
             "VERSION_INCOMPATIBLE",
+            "IDEMPOTENCY_CONFLICT",
             "CAPABILITY_UNAVAILABLE",
             "EXECUTION_ERROR",
             "RESOURCE_LIMIT_EXCEEDED",
             "INTERNAL_ERROR"
           ]
         },
-        "message": { "type": "string" },
-        "stage": { "type": "string", "enum": ["D1", "D2", "D3"] },
-        "retryable": { "type": "boolean" },
-        "detail": { "type": "object" },
-        "trace_id": { "type": "string" }
+        "message": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "D1",
+            "D2",
+            "D3"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "object"
+        },
+        "trace_id": {
+          "type": "string"
+        }
       }
     },
     "meta": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["capability_type", "capability_version", "asset_id", "duration_ms"],
+      "required": [
+        "capability_type",
+        "capability_version",
+        "asset_id",
+        "duration_ms"
+      ],
       "properties": {
-        "capability_type": { "type": "string" },
-        "capability_version": { "type": "string" },
-        "asset_id": { "type": "string" },
-        "asset_version": { "type": "string" },
-        "mapping_version": { "type": "string" },
-        "runtime_config_version": { "type": "string" },
-        "duration_ms": { "type": "integer", "minimum": 0 },
-        "degraded": { "type": "boolean" }
+        "capability_type": {
+          "type": "string"
+        },
+        "capability_version": {
+          "type": "string"
+        },
+        "asset_id": {
+          "type": "string"
+        },
+        "asset_version": {
+          "type": "string"
+        },
+        "mapping_version": {
+          "type": "string"
+        },
+        "runtime_config_version": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "degraded": {
+          "type": "boolean"
+        }
       }
     },
-    "evidence_ref": { "type": "string" }
+    "evidence_ref": {
+      "type": "string"
+    }
   },
   "allOf": [
     {
-      "if": { "properties": { "status": { "enum": ["FAILED"] } } },
-      "then": { "properties": { "error": { "type": "object" }, "data": { "type": "null" } } }
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "FAILED"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "type": "object"
+          },
+          "data": {
+            "type": "null"
+          }
+        }
+      }
     },
     {
-      "if": { "properties": { "status": { "enum": ["SUCCESS", "EMPTY"] } } },
-      "then": { "properties": { "error": { "type": "null" }, "data": { "type": "object" } } }
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "SUCCESS",
+              "EMPTY"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "type": "null"
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      }
     }
   ]
 }

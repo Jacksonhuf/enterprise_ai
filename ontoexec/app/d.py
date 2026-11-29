@@ -24,10 +24,22 @@ def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
     if authorization.get() is not None:
         d1.validate(env)
 
-    # 幂等：同 task_id 直接回放
+    # 幂等：同 task_id 直接回放；但内容不同必须报冲突，不能静默丢弃新请求
     if task_id:
         prev = store.get_task(task_id)
         if prev and prev.get("result"):
+            try:
+                prev_env = json.loads(prev.get("envelope") or "{}")
+            except Exception:  # noqa: BLE001
+                prev_env = {}
+            if _fingerprint(prev_env) != _fingerprint(env):
+                err = DeError("IDEMPOTENCY_CONFLICT",
+                              "同一 task_id 上次请求内容不同；换 task_id 重提或先查上次结果",
+                              stage="D1",
+                              detail={"task_id": task_id, "hint": "GET /d/v1/tasks/{task_id}"})
+                # 冲突不覆盖已存任务，否则会把原结果冲掉、重放也会失真
+                return _failed(env, err, int((time.perf_counter() - started) * 1000),
+                               persist=False), 409
             return json.loads(prev["result"]), 200
 
     try:
@@ -74,8 +86,17 @@ def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
     return result, 200
 
 
+def _fingerprint(env: dict[str, Any]) -> str:
+    """比较"是不是同一个请求"，忽略 task_id/时间戳这类每次都会变的字段。"""
+    import hashlib
+    body = {k: v for k, v in (env or {}).items()
+            if k not in ("task_id", "correlation_context")}
+    return hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
 def _failed(env: dict[str, Any], err: DeError, duration: int,
-            resolved: dict[str, Any] | None = None) -> dict[str, Any]:
+            resolved: dict[str, Any] | None = None,
+            persist: bool = True) -> dict[str, Any]:
     task_id = (env or {}).get("task_id") or ""
     ref = d3.record(
         resolved or {"envelope": env, "asset": {"id": "unknown", "version": "unknown"},
@@ -99,9 +120,10 @@ def _failed(env: dict[str, Any], err: DeError, duration: int,
         "evidence_ref": ref["evidence_id"],
     }
     contracts.result(result)
-    if task_id:
+    if persist and task_id:
         store.save_task(task_id, env, "FAILED", ref["execution_id"], _now(), err.code, result)
-    d3.audit({"event": "d.failed", "task_id": task_id, "code": err.code, "at": _now()})
+    if persist:
+        d3.audit({"event": "d.failed", "task_id": task_id, "code": err.code, "at": _now()})
     return result
 
 

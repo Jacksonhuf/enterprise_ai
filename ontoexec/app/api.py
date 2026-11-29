@@ -202,11 +202,52 @@ def healthz() -> dict[str, Any]:
             "adapters": resolver.mode()}
 
 
+PAYLOAD_SCHEMAS = {
+    "RELATIONAL_SEMANTIC_QUERY": {
+        "type": "object", "required": ["entity_type"],
+        "properties": {
+            "entity_type": {"type": "string"},
+            "filters": {"type": "array", "items": {"type": "object",
+                "required": ["property", "operator", "value"],
+                "properties": {"property": {"type": "string"},
+                               "operator": {"enum": ["eq", "ne", "gt", "gte", "lt", "lte", "in"]},
+                               "value": {}}}},
+            "select": {"type": "array", "items": {"type": "string"}},
+        },
+        "additionalProperties": True,
+    },
+    "BASIC_METRIC": {
+        "type": "object", "required": ["metric_ref"],
+        "properties": {"metric_ref": {"type": "string"}},
+        "additionalProperties": True,
+    },
+    "BASIC_RULE": {
+        "type": "object", "required": ["rule_ref", "inputs"],
+        "properties": {"rule_ref": {"type": "string"}, "inputs": {"type": "object"}},
+        "additionalProperties": True,
+    },
+    "GRAPH_QUERY": {
+        "type": "object", "required": ["start"],
+        "properties": {"start": {"type": "object",
+                          "required": ["entity", "id"],
+                          "properties": {"entity": {"type": "string"}, "id": {"type": "string"}}},
+                       "relations": {"type": "array", "items": {"type": "string"}},
+                       "depth": {"type": "integer", "minimum": 1, "maximum": 4}},
+        "additionalProperties": True,
+    },
+    "DOCUMENT_RETRIEVAL": {
+        "type": "object", "required": ["query"],
+        "properties": {"query": {"type": "string"}, "top_k": {"type": "integer", "minimum": 1}},
+        "additionalProperties": True,
+    },
+}
+
+
 @app.get("/d/v1/capabilities")
 def d_capabilities() -> dict[str, Any]:
     return {"capabilities": [
         {"type": t, "version": "1.0.0", "status": "ENABLED",
-         "handler": t.lower()}
+         "handler": t.lower(), "payload_schema": PAYLOAD_SCHEMAS[t]}
         for t in ("RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY",
                   "DOCUMENT_RETRIEVAL", "BASIC_METRIC", "BASIC_RULE")
     ]}

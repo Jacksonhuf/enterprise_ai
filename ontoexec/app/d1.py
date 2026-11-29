@@ -1,4 +1,4 @@
-﻿"""D1 校验与解析。
+"""D1 校验与解析。
 
 对外两个口子：
   validate(env)   → 通过返回 resolved，失败抛 DeError（执行路径用）
@@ -153,6 +153,13 @@ def _resolved(env: dict, ctx: dict) -> dict[str, Any]:
 
 
 def validate(env: dict[str, Any]) -> dict[str, Any]:
+    """先判能力是否受支持，再走契约校验；避免被 schema 先拦成 INVALID_REQUEST。"""
+    cap = (env or {}).get("capability_type")
+    if cap and cap not in CAPABILITY_TYPES:
+        raise DeError("CAPABILITY_UNAVAILABLE", f"能力不支持：{cap}", stage="D1",
+                      detail={"field": "capability_type", "value": cap,
+                              "allowed": sorted(CAPABILITY_TYPES)})
+
     d = diagnose(env)
     if d["ok"]:
         return d["resolved"]

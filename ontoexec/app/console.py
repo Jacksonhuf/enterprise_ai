@@ -1,4 +1,4 @@
-﻿"""D/E 控制台：把每一步摊开给人看。
+"""D/E 控制台：把每一步摊开给人看。
 
 不是产品前端（那是 HFJ 的域），是**验收工具**：
   校验逐项 → 执行步骤 → 证据全文 → 原始数据核对 → 重放比对
@@ -416,6 +416,15 @@ PAGE = r"""<!DOCTYPE html>
           <h3>这次走了哪条路径<span class="hint">E = 固定步骤服务，D = 单次执行</span></h3>
           <div id="chatPath"><div class="empty">发一句话试试</div></div>
         </div>
+        <div class="card">
+          <h3>依据 / 证据<span class="hint">点对话里的「查看依据」，或在这里按编号查</span></h3>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <input id="evSearch" placeholder="粘贴证据号 evd_… 或关键词" style="flex:1">
+            <button id="btnEvSearch" onclick="searchEvidence()">查</button>
+          </div>
+          <div id="evSearchOut" class="small" style="margin-bottom:8px"></div>
+          <div id="chatEvidence"><div class="empty">还没有选中证据</div></div>
+        </div>
       </div>
     </div>
   </section>
@@ -747,6 +756,24 @@ $('#btnRun').onclick = async () => {
     });
     const ev = await loadEvidenceObj(d.evidence_ref);
     state.evidence = ev;
+    const asOf = ((ev || {}).data_snapshot || {}).as_of || '';
+
+    // 状态给出业务话：EMPTY 不是 0，PARTIAL 不是"就这么多"
+    if (d.status === 'EMPTY') {
+      state.timeline.push({
+        title: '结论：没有找到符合条件的记录',
+        sub: '结果为空（不是 0）；可核对条件，或确认这条数据是否真的存在',
+        good: false, kind: 'error',
+        detail: { status: d.status, data: d.data, reason: (d.data || {}).reason, missing: (d.data || {}).missing },
+      });
+    } else if (d.status === 'PARTIAL') {
+      state.timeline.push({
+        title: '结论：结果不完整（被截断）',
+        sub: '只取到一部分数据；调大 limit 或缩小条件再跑一次',
+        good: false, kind: 'error',
+        detail: { status: d.status, truncated: (d.data || {}).truncated, row_count: (d.data || {}).row_count },
+      });
+    }
     (ev && ev.steps ? ev.steps : []).forEach((s) => {
       const table = (s.table || '').split(':').pop();
       const what = s.ref || (table ? zhTable(table) : '') || s.adapter;
@@ -759,7 +786,7 @@ $('#btnRun').onclick = async () => {
     });
     state.timeline.push({
       title: '记下这次的证据',
-      sub: '证据编号 ' + (ev ? ev.evidence_id : '—'),
+      sub: '证据编号 ' + (ev ? ev.evidence_id : '—') + (asOf ? ` · 数据时点 ${String(asOf).replace('T', ' ').slice(0, 16)}` : ''),
       good: true, kind: 'evidence', detail: ev,
     });
   }
@@ -1232,6 +1259,9 @@ async function humanEvidence(ref, box, opts) {
         <div><span class="evk">做的什么</span><span class="evv">${esc(zhCap(cap.type))}</span></div>
         <div><span class="evk">对象</span><span class="evv">${esc(zhAsset(asset.id))}</span></div>
         <div><span class="evk">资产版本</span><span class="evv">${esc(asset.version || '—')}</span></div>
+        <div><span class="evk">数据时点</span><span class="evv">${esc((ev.data_snapshot || {}).as_of || '未提供')}</span></div>
+        <div><span class="evk">命中规则</span><span class="evv">${(ev.rules_applied || []).length ? (ev.rules_applied || []).map(r => esc(r.id || r.ref || r.rule_ref || '')).filter(Boolean).join('、') || `${(ev.rules_applied || []).length} 条` : '无'}</span></div>
+        <div><span class="evk">执行步骤</span><span class="evv">${(ev.steps || []).length} 步</span></div>
         <div><span class="evk">能不能复现</span><span class="evv">指纹 ${esc((ev.result_digest || '').slice(7, 19) || '—')}…</span></div>
       </div>
 
@@ -1413,12 +1443,85 @@ function renderChatChips() {
     `<div class="c" onclick="askSample('${esc(q)}')">${esc(q)}</div>`).join('');
 }
 
-function chatAdd(role, text) {
+function chatAdd(role, text, metaHtml) {
   const log = $('#chatLog');
-  if (!log) return;
+  if (!log) return null;
   const avatar = role === 'user' ? '<span class="avatar user">我</span>' : '<span class="avatar bot">D</span>';
-  log.innerHTML += `<div class="msg ${role}">${avatar}<div class="bubble">${esc(text)}</div></div>`;
+  const meta = metaHtml || '';
+  log.innerHTML += `<div class="msg ${role}">${avatar}<div class="bubble">${esc(text)}${meta}</div></div>`;
   log.scrollTop = log.scrollHeight;
+  return log.lastElementChild;
+}
+
+/* 给一条助手消息补「状态 + 数据时点 + 依据入口」 */
+async function hydrateChatMeta(msgEl, d) {
+  if (!msgEl) return;
+  const bubble = msgEl.querySelector('.bubble');
+  if (!bubble) return;
+  const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
+  const res = d.result || {};
+  const status = res.status || (refs.length ? 'SUCCESS' : 'EMPTY');
+  let asOf = '', rules = 0, evId = refs[0] || '';
+  if (evId) {
+    try {
+      const er = await api('/d/v1/evidence/' + encodeURIComponent(evId));
+      if (er.status === 200) {
+        asOf = ((er.data || {}).data_snapshot || {}).as_of || '';
+        rules = ((er.data || {}).rules_applied || []).length;
+      }
+    } catch (e) { /* 忽略，证据区会显示失败原因 */ }
+  }
+  const badgeColor = { SUCCESS: '#0f9d76', EMPTY: '#6b7d90', PARTIAL: '#c98a12', FAILED: '#c0392b' }[status] || '#6b7d90';
+  const statusNote = status === 'EMPTY'
+    ? '<div class="small" style="color:#c98a12;margin-top:6px">没有找到符合条件的记录（结果为空，不是 0）</div>'
+    : status === 'PARTIAL'
+      ? '<div class="small" style="color:#c98a12;margin-top:6px">结果不完整：有数据被截断，点「查看依据」看原因</div>'
+      : status === 'FAILED'
+        ? '<div class="small" style="color:#c0392b;margin-top:6px">执行失败，没有产出数据</div>'
+        : '';
+  const foot = `
+    <div class="chatmeta" style="margin-top:8px;padding-top:8px;border-top:1px dashed #2a3a4d;font-size:11.5px;color:#8fa3b8">
+      <span style="display:inline-block;padding:1px 6px;border-radius:10px;background:${badgeColor};color:#fff;margin-right:6px">${esc(status)}</span>
+      ${asOf ? `数据时点 ${esc(String(asOf).replace('T',' ').slice(0,16))}` : '数据时点未提供'}
+      ${rules ? ` · 命中 ${rules} 条规则` : ''}
+      ${evId ? ` · <code style="font-size:10.5px">${esc(evId)}</code>` : ''}
+      <div style="margin-top:6px">
+        ${evId ? `<button class="copybtn" onclick="showChatEvidence('${esc(evId)}')">查看依据</button>` : ''}
+        ${evId ? `<button class="copybtn" onclick="copyText('${esc(evId)}')">复制证据号</button>` : ''}
+        ${refs.length > 1 ? refs.slice(1).map(r => `<button class="copybtn" onclick="showChatEvidence('${esc(r)}')">${esc(r.slice(-6))}</button>`).join('') : ''}
+      </div>
+      ${statusNote}
+    </div>`;
+  bubble.insertAdjacentHTML('beforeend', foot);
+}
+
+async function showChatEvidence(ref) {
+  const box = $('#chatEvidence');
+  if (!box) return;
+  box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  await humanEvidence(ref, box, { title: '这条回答的依据' });
+  const out = $('#evSearchOut');
+  if (out) out.innerHTML = `已载入 <code>${esc(ref)}</code>`;
+}
+
+/* 搜索：证据号直接打开；关键词在对话里过滤 */
+async function searchEvidence() {
+  const q = ($('#evSearch').value || '').trim();
+  const out = $('#evSearchOut');
+  if (!q) { if (out) out.textContent = '输入证据号或关键词'; return; }
+  if (/^evd_/.test(q)) { await showChatEvidence(q); return; }
+  const msgs = Array.from(document.querySelectorAll('#chatLog .msg'));
+  let hit = 0, first = null;
+  msgs.forEach(m => {
+    const text = m.textContent || '';
+    const ok = text.includes(q);
+    m.style.opacity = ok ? '1' : '0.25';
+    if (ok) { hit++; if (!first) first = m; }
+  });
+  if (out) out.innerHTML = `关键词「${esc(q)}」命中 ${hit} 条对话${hit ? '' : '（把对话里的淡色消息也看看）'}`;
+  if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const ev = (q.match(/evd_[0-9a-f]+/) || [])[0];
+  if (ev) await showChatEvidence(ev);
 }
 
 const btnChat = document.querySelector('#btnChat');
@@ -1438,12 +1541,13 @@ async function sendChat() {
   if (!q) return;
   chatAdd('user', q);
   $('#chatInput').value = '';
-  chatAdd('bot', '…');
+  const pending = chatAdd('bot', '…');
   const r = await api('/demo/v1/ask', { question: q, user: 'u_manager' });
   const d = r.data || {};
   const log = $('#chatLog');
-  const last = log.lastElementChild;
+  const last = pending || log.lastElementChild;
   if (last) last.querySelector('.bubble').textContent = d.text || '(无回答)';
+  await hydrateChatMeta(last, d);
   const res = d.result || {};
   const steps = res.steps || [];
   $('#chatPath').innerHTML = `
