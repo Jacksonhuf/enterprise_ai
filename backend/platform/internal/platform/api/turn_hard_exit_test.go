@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -24,6 +25,7 @@ import (
 	api "github.com/Tencent/WeKnora/internal/platform/api"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
+	"github.com/Tencent/WeKnora/internal/platform/testsupport"
 )
 
 const hardExitToken = "hard-exit-test-token"
@@ -59,10 +61,14 @@ func TestTurnHardExitProcessHelper(t *testing.T) {
 }
 
 func openHardExitStore(storage, path string) (*app.Store, error) {
-	if storage == "sqlite" {
+	switch storage {
+	case "sqlite":
 		return app.OpenSQLite(path)
+	case "mysql":
+		return app.OpenMySQL(path)
+	default:
+		return app.Open(path)
 	}
-	return app.Open(path)
 }
 
 type hardExitProcess struct {
@@ -164,7 +170,7 @@ func hardExitState(t *testing.T, storage, path string) app.State {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	return store.ReadOperational()
+	return store.Read()
 }
 
 // Advance only test data; production recovery has no early-expiry/reset endpoint.
@@ -191,7 +197,11 @@ func TestTurnSIGKILLRecoveryAgainstRealDE(t *testing.T) {
 	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
 		t.Skip("set COGNARA_REQUIRE_FG_DE_TESTS=1 for real D/E")
 	}
-	for _, storage := range []string{"json", "sqlite"} {
+	storages := []string{"json", "sqlite"}
+	if os.Getenv("COGNARA_REQUIRE_MYSQL_TESTS") == "1" {
+		storages = append(storages, "mysql")
+	}
+	for _, storage := range storages {
 		for _, completed := range []bool{true, false} {
 			phase := "before_provider"
 			if completed {
@@ -246,6 +256,12 @@ func TestTurnSIGKILLRecoveryAgainstRealDE(t *testing.T) {
 				defer proxy.Close()
 				defer releaseResponse()
 				data := filepath.Join(t.TempDir(), "state")
+				if storage == "mysql" {
+					data = testsupport.MySQLDSN(t)
+					if err := app.PrepareSchema9IntegrationDB(context.Background(), data); err != nil {
+						t.Fatal(err)
+					}
+				}
 				original := startHardExitProcess(t, storage, data, address, proxy.URL)
 				raw := hardExitRequest(t, base, "demo-user", "POST", "/api/v1/cognitive/apps/channel-replenishment/sessions", map[string]any{}, 200)
 				id := decode(t, raw)["session_id"].(string)

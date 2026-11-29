@@ -58,37 +58,58 @@ func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string
 	if downstream == "" {
 		downstream = "rules"
 	}
-	cmd := exec.Command("python3", "-m", "uvicorn", "app.fg_api:app", "--host", "127.0.0.1", fmt.Sprintf("--port=%d", port))
-	cmd.Dir = filepath.Join(root, "ontoexec")
-	cmd.Env = append(os.Environ(),
+	env := append(os.Environ(),
 		"COGNARA_SERVICE_TOKEN="+token,
 		"DE_FG_URL="+strings.TrimRight(fgCallbackURL, "/"),
 		"DE_DATA_DIR="+dataDir,
 		"DE_FG_DOWNSTREAM="+downstream,
 	)
+	initCommand := exec.Command("python3", "-m", "app.init_db")
+	initCommand.Dir = filepath.Join(root, "ontoexec")
+	initCommand.Env = env
+	if output, err := initCommand.CombinedOutput(); err != nil {
+		t.Fatalf("fg_api data initialization failed: %v: %s", err, output)
+	}
+	cmd := exec.Command("python3", "-m", "uvicorn", "app.fg_api:app", "--host", "127.0.0.1", fmt.Sprintf("--port=%d", port))
+	cmd.Dir = filepath.Join(root, "ontoexec")
+	cmd.Env = env
+	log, err := os.CreateTemp(t.TempDir(), "fg-api-*.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd.Stdout = log
+	cmd.Stderr = log
 	if err := cmd.Start(); err != nil {
+		log.Close()
 		t.Fatal(err)
 	}
 	deURL = fmt.Sprintf("http://127.0.0.1:%d", port)
 	deadline := time.Now().Add(30 * time.Second)
+	ready := false
 	for time.Now().Before(deadline) {
 		resp, err := http.Get(deURL + "/healthz")
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == 200 {
+				ready = true
 				break
 			}
 		}
-		if cmd.ProcessState != nil && cmd.ProcessState.Exited() {
-			t.Fatal("fg_api exited before health")
-		}
 		time.Sleep(200 * time.Millisecond)
+	}
+	if !ready {
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+		log.Close()
+		raw, _ := os.ReadFile(log.Name())
+		t.Fatalf("fg_api health timeout: %s", raw)
 	}
 	return deURL, func() {
 		if cmd.Process != nil {
 			_ = cmd.Process.Kill()
 			_, _ = cmd.Process.Wait()
 		}
+		log.Close()
 	}
 }
 
