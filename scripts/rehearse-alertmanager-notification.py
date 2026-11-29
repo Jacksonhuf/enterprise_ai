@@ -211,7 +211,7 @@ def main() -> int:
                         "  - name: rehearsal",
                         "    webhook_configs:",
                         f"      - url: 'http://127.0.0.1:{webhook_port}/alerts'",
-                        "        send_resolved: false",
+                        "        send_resolved: true",
                         "",
                     ]
                 ),
@@ -246,7 +246,11 @@ def main() -> int:
                     str(ROOT / "scripts" / "serve-openmetrics-exporter-mock.py"),
                     str(exporter_port),
                 ],
-                env={**os.environ, "COGNARA_OPENMETRICS_PATH": str(metrics)},
+                env={
+                    **os.environ,
+                    "COGNARA_OPENMETRICS_PATH": str(metrics),
+                    "COGNARA_OPENMETRICS_RELOAD": "1",
+                },
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
@@ -280,23 +284,47 @@ def main() -> int:
             )
             wait_json(prom_base + "/api/v1/query?" + query, timeout=20)
             deadline = time.monotonic() + 30
-            payload = None
+            firing_payload = None
             while time.monotonic() < deadline:
                 with received_condition:
-                    if received:
-                        payload = received[0]
+                    for item in received:
+                        if item.get("status") == "firing":
+                            firing_payload = item
+                            break
+                    if firing_payload:
                         break
                     received_condition.wait(timeout=0.5)
-            if payload is None:
+            if firing_payload is None:
                 alerts = wait_json(am_base + "/api/v2/alerts", timeout=5)
                 raise RuntimeError(f"Alertmanager webhook was not delivered: {alerts!r}")
-            status = payload.get("status")
-            alerts = payload.get("alerts") or []
-            if status != "firing" or not alerts:
-                raise RuntimeError(f"webhook payload is not firing: {payload!r}")
+            alerts = firing_payload.get("alerts") or []
+            if not alerts:
+                raise RuntimeError(f"webhook payload is not firing: {firing_payload!r}")
             labels = alerts[0].get("labels") or {}
             if labels.get("alertname") != "fg_runbook_smoke_read_phase_high" or labels.get("severity") != "warning":
                 raise RuntimeError(f"webhook alert labels mismatch: {labels!r}")
+            metrics.write_text(
+                "# TYPE cognara_fg_runbook_smoke_read_seconds gauge\n"
+                "cognara_fg_runbook_smoke_read_seconds 0\n",
+                encoding="utf-8",
+            )
+            deadline = time.monotonic() + 30
+            resolved_payload = None
+            while time.monotonic() < deadline:
+                with received_condition:
+                    for item in received:
+                        if item.get("status") == "resolved":
+                            resolved_payload = item
+                            break
+                    if resolved_payload:
+                        break
+                    received_condition.wait(timeout=0.5)
+            if resolved_payload is None:
+                alerts = wait_json(am_base + "/api/v2/alerts", timeout=5)
+                raise RuntimeError(f"Alertmanager resolved webhook was not delivered: {alerts!r}")
+            resolved_alerts = resolved_payload.get("alerts") or []
+            if not resolved_alerts or (resolved_alerts[0].get("labels") or {}).get("alertname") != labels["alertname"]:
+                raise RuntimeError(f"resolved webhook labels mismatch: {resolved_payload!r}")
         print(
             json.dumps(
                 {
@@ -304,7 +332,8 @@ def main() -> int:
                     "prometheus_version": PROM_VERSION,
                     "alertmanager_version": AM_VERSION,
                     "alert": labels["alertname"],
-                    "webhook_status": status,
+                    "webhook_status": "firing->resolved",
+                    "resolved_notifications": 1,
                     "duration_sec": round(time.monotonic() - started, 3),
                 },
                 sort_keys=True,

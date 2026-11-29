@@ -10,6 +10,7 @@ DEFAULT = ROOT / "docs/development/fixtures/openmetrics-exporter-draft.txt"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 19090
 BODY_PATH = Path(os.environ.get("COGNARA_OPENMETRICS_PATH", DEFAULT))
 BODY = BODY_PATH.read_text(encoding="utf-8")
+RELOAD = os.environ.get("COGNARA_OPENMETRICS_RELOAD", "") == "1"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -18,7 +19,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
             return
-        data = BODY.encode()
+        data = (BODY_PATH.read_text(encoding="utf-8") if RELOAD else BODY).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; version=0.0.4")
         self.send_header("Content-Length", str(len(data)))
