@@ -50,6 +50,7 @@ R12 双进程测试增强为：
 | 检查 | 结果 |
 |---|---|
 | Go `projectChatServiceResult` 纯函数测试 | 通过：SUCCESS/EMPTY/PARTIAL/FAILED/畸形状态 |
+| Go 聊天集成测试 `TestFGChatProjectsEmptyAndPartialServiceResults` | 已新增；验证 EMPTY/PARTIAL 持久化、SSE 文案和 usage，待 Linux CI 执行 |
 | 前端业务状态投影测试 | 通过：EMPTY/PARTIAL/FAILED/SUCCESS |
 | `npm run test:cognara` | 151 tests，0 failed |
 | Cognara TypeScript | 通过 |
