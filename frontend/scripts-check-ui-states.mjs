@@ -44,6 +44,11 @@ const contracts = {
     'aria-label="继续提问"',
     "messageClipboardText(m)",
     "复制回答",
+    "stopping",
+    "正在停止",
+    "chat-stop-notice",
+    "已停止接收回答",
+    "STOP_RECEIVING_NOTICE",
     "evidenceError",
   ],
   "Editor.vue": [

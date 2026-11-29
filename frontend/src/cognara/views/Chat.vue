@@ -23,6 +23,19 @@
     >
     <t-alert v-if="error" theme="error" aria-live="off" :message="error" />
     <t-alert v-if="history.error" theme="error" aria-live="off" :message="history.error" />
+    <div
+      v-if="stopNotice"
+      class="chat-stop-notice"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="stop-notice-mark" aria-hidden="true">■</span>
+      <div>
+        <strong>已停止接收回答</strong>
+        <p>{{ stopNotice }}</p>
+      </div>
+      <button type="button" @click="stopNotice = ''">关闭提示</button>
+    </div>
     <section v-if="initialLoading" class="chat-initial-loading" aria-live="polite">
       <span class="initial-loading-mark" aria-hidden="true">◎</span>
       <div>
@@ -143,8 +156,12 @@
       />
       <div class="composer-bottom">
         <span class="meta composer-shortcut"><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行</span
-        ><t-button v-if="running" variant="outline" @click="stopReceiving"
-          >停止接收</t-button
+        ><t-button
+          v-if="running"
+          variant="outline"
+          :disabled="stopping"
+          @click="stopReceiving"
+          >{{ stopping ? "正在停止" : "停止接收" }}</t-button
         ><t-button
           theme="primary"
           :loading="running"
@@ -223,12 +240,18 @@ import { api, prefix, sendTurn, formatAPIError } from "../api";
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
+import {
+  STOP_RECEIVING_ANNOUNCEMENT,
+  STOP_RECEIVING_NOTICE,
+} from "../chatStop";
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
   draft = ref(""),
   running = ref(false),
+  stopping = ref(false),
   error = ref(""),
   loadError = ref(""),
+  stopNotice = ref(""),
   scrollArea = ref<HTMLElement | null>(null),
   composerArea = ref<HTMLElement | null>(null),
   evidenceVisible = ref(false),
@@ -269,7 +292,11 @@ async function loadOlder() {
 }
 let controller: AbortController | null = null;
 function stopReceiving() {
+  if (stopping.value || !controller) return;
+  stopping.value = true;
+  stopNotice.value = "";
   controller?.abort();
+  announcePolite("正在停止接收");
 }
 async function bottom() {
   await nextTick();
@@ -348,6 +375,8 @@ async function send() {
   const query = draft.value;
   draft.value = "";
   error.value = "";
+  stopNotice.value = "";
+  stopping.value = false;
   running.value = true;
   announcePolite("正在处理问题");
   const runController = new AbortController();
@@ -369,8 +398,9 @@ async function send() {
       if (pageController.signal.aborted) return;
       await refreshHistory();
       if (pageController.signal.aborted) return;
-      error.value = "已停止接收并尝试刷新历史。停止接收不代表远端取消，请核对结果后再决定是否重新提问。";
-      announcePolite(error.value);
+      error.value = "";
+      stopNotice.value = STOP_RECEIVING_NOTICE;
+      announcePolite(STOP_RECEIVING_ANNOUNCEMENT);
     } else {
       if (pageController.signal.aborted) return;
       error.value = formatAPIError(e);
@@ -381,6 +411,7 @@ async function send() {
     if (controller === runController) {
       controller = null;
       running.value = false;
+      stopping.value = false;
     }
   }
 }
@@ -430,4 +461,39 @@ async function copy(text: string) {
 <style scoped>
 .history-actions { display: flex; gap: 8px; padding: 8px 20px; }
 .chat-load-retry { margin: 10px 0; }
+.chat-stop-notice {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  margin:10px 0;
+  padding:12px 14px;
+  border:1px solid #f0dfbc;
+  border-radius:10px;
+  background:#fffaf0;
+  color:#6f4b12;
+}
+.stop-notice-mark {
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  flex:0 0 24px;
+  border-radius:7px;
+  background:#fff0cf;
+  font-size:9px;
+}
+.chat-stop-notice > div { flex:1; min-width:0; }
+.chat-stop-notice strong,
+.chat-stop-notice p { display:block; }
+.chat-stop-notice strong { font-size:12px; }
+.chat-stop-notice p { margin-top:3px; line-height:1.6; font-size:11px; }
+.chat-stop-notice button {
+  flex:0 0 auto;
+  padding:5px 9px;
+  border:1px solid #e3cfa7;
+  border-radius:7px;
+  background:#fff;
+  color:#815d20;
+  font-size:11px;
+}
 </style>
