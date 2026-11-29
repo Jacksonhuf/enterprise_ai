@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import importlib
 import os
+import shutil
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
+import uuid
 from pathlib import Path
 
 from starlette.testclient import TestClient
@@ -101,6 +104,127 @@ class AsyncAbortTests(unittest.TestCase):
         body = cancel.json()
         self.assertEqual(body.get("status"), "ACCEPTED")
         self.assertNotIn("downstream_abort_signaled", body)
+
+    def test_async_service_execution_actually_reaches_canceled(self):
+        from app import config as de_config
+        from app.fg_support import ensure_data_plane
+
+        root = Path(__file__).resolve().parents[1]
+        marker = uuid.uuid4().hex
+        headers = {
+            "Authorization": "Bearer test-token",
+            "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-abort-execution-" + marker,
+            "X-Invocation-Purpose": "application_turn",
+            "Idempotency-Key": "async-abort-execution-" + marker,
+        }
+
+        class _Resp:
+            status_code = 200
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {
+                    "decision": "ALLOW",
+                    "active": True,
+                    "policy_revision": "p1",
+                    "principal_context": {
+                        "tenant_id": "42",
+                        "actor_user_id": "u1",
+                        "application_id": "app1",
+                    },
+                }
+
+        with tempfile.TemporaryDirectory() as temporary:
+            data = Path(temporary) / "data"
+            shutil.copytree(root / "data", data)
+            with unittest.mock.patch.dict(
+                os.environ,
+                {
+                    "COGNARA_SERVICE_TOKEN": "test-token",
+                    "DE_FG_URL": "http://127.0.0.1:9",
+                    "DE_FG_DOWNSTREAM": "rules",
+                    "DE_FG_ASYNC_TASKS": "1",
+                    "DE_FG_ASYNC_ABORT": "1",
+                    "DE_FG_VALIDATE_DELAY_MS": "1500",
+                    "DE_DATA_DIR": str(data),
+                },
+                clear=False,
+            ):
+                importlib.reload(de_config)
+                ensure_data_plane()
+                with patch("app.fg_api.httpx.post", side_effect=lambda *_a, **_k: _Resp()), \
+                        patch("app.fg_events.httpx.post", side_effect=lambda *_a, **_k: _Resp()):
+                    client = TestClient(app)
+                    submit = client.post(
+                        "/internal/v1/async-tasks",
+                        json={
+                            "operation": "SERVICE_EXECUTION",
+                            "service_ref": {
+                                "service_id": "replenishment-gap",
+                                "version": "v1.1",
+                            },
+                            "channel": "INTERNAL_APPLICATION",
+                            "arguments": {
+                                "order_id": "SO1002",
+                                "target_quantity": 350,
+                            },
+                            "correlation_context": {
+                                "turn_id": "async-abort-turn-" + marker,
+                                "application_release_id": "async-abort-release",
+                                "assistant_message_id": "async-abort-message",
+                                "tool_call_id": "async-abort-tool",
+                            },
+                        },
+                        headers=headers,
+                    )
+                    self.assertEqual(submit.status_code, 200, submit.text)
+                    task_id = submit.json()["task_id"]
+                    poll_headers = {
+                        **headers,
+                        "X-Request-ID": "async-abort-poll-" + marker,
+                        "X-Invocation-Purpose": "execution_recovery",
+                    }
+                    deadline = time.time() + 10
+                    state = ""
+                    while time.time() < deadline:
+                        poll = client.get(
+                            f"/internal/v1/async-tasks/{task_id}",
+                            headers=poll_headers,
+                        )
+                        state = poll.json().get("state", "")
+                        if state == "RUNNING":
+                            break
+                        time.sleep(0.05)
+                    self.assertEqual(state, "RUNNING")
+                    cancel_headers = {
+                        **headers,
+                        "X-Request-ID": "async-abort-cancel-" + marker,
+                        "X-Invocation-Purpose": "execution_cancel",
+                        "Idempotency-Key": "async-abort-cancel-" + marker,
+                    }
+                    cancel = client.post(
+                        f"/internal/v1/async-tasks/{task_id}/cancel",
+                        json={"reason": "user_stop"},
+                        headers=cancel_headers,
+                    )
+                    self.assertEqual(cancel.status_code, 200, cancel.text)
+                    self.assertEqual(cancel.json().get("status"), "CANCEL_ACCEPTED")
+                    self.assertTrue(cancel.json().get("downstream_abort_signaled"))
+                    deadline = time.time() + 5
+                    while time.time() < deadline:
+                        poll = client.get(
+                            f"/internal/v1/async-tasks/{task_id}",
+                            headers=poll_headers,
+                        )
+                        body = poll.json()
+                        state = body.get("state", "")
+                        if state in ("CANCELED", "FAILED", "SUCCEEDED"):
+                            break
+                        time.sleep(0.05)
+                    self.assertEqual(state, "CANCELED", body)
 
 
 if __name__ == "__main__":
