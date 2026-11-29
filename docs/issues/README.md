@@ -1,11 +1,17 @@
 # 联调测试 Issue 索引
 
 本目录是 **D/E 联调测试组** 提出的问题清单（扮演 F/G 做端到端验收时发现）。
-GitHub 上已建对应 Issue，编号与文件名一一对应。
+GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指派：
+
+| 模块 | 指派 | 标签 |
+|---|---|---|
+| A/B/C | `rasuhj` | `module/A-B-C` |
+| D/E | `qinhuangdaoStation` | `module/D-E` |
+| F/G | `Jacksonhuf` | `module/F-G` |
 
 | 本地文档 | GitHub | 归属 | 一句话 |
 |---|---|---|---|
-| `ISSUE-001-github-api-token-access.md` | —（已解决，未建） | F/G | Token 无仓库权限；后已开通，Issues 写也通了 |
+| [`ISSUE-001-github-api-token-access.md`](ISSUE-001-github-api-token-access.md) | [#249](https://github.com/Jacksonhuf/enterprise_ai/issues/249)（已关闭） | F/G | Token 无仓库权限；已修复，留痕关闭 |
 | [`ISSUE-002-abc-data-script-not-runnable.md`](ISSUE-002-abc-data-script-not-runnable.md) | [#239](https://github.com/Jacksonhuf/enterprise_ai/issues/239) | A/B/C | 建库脚本 `--` 注释缺空格、`/NO INSERT/` 非法行，全新 MySQL 导不进去 |
 | [`ISSUE-003-abc-composition-missing.md`](ISSUE-003-abc-composition-missing.md) | [#240](https://github.com/Jacksonhuf/enterprise_ai/issues/240) | A/B/C | 服务默认只有 `/health`；A4/ABC-VAL 默认 503，装配只在测试里 |
 | [`ISSUE-004-e-unknown-input-silently-accepted.md`](ISSUE-004-e-unknown-input-silently-accepted.md) | [#241](https://github.com/Jacksonhuf/enterprise_ai/issues/241) | D/E | 不按 `input_schema` 校验：缺必填、传未知字段都返回 SUCCESS |
