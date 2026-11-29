@@ -6,12 +6,12 @@ import sys
 import unittest
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.fg_api import app
+from app.fg_contract_validation import contract_validator
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads(
@@ -22,11 +22,7 @@ SPEC = json.loads(
 class RequestValidationErrorTests(unittest.TestCase):
     def assert_error_envelope(self, body):
         errors = list(
-            Draft202012Validator(
-                SPEC["components"]["schemas"]["ErrorEnvelope"],
-                resolver=RefResolver.from_schema(SPEC),
-                format_checker=FormatChecker(),
-            ).iter_errors(body)
+            contract_validator(SPEC, "ErrorEnvelope").iter_errors(body)
         )
         self.assertEqual(errors, [], [error.message for error in errors])
 

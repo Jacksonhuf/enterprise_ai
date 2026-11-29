@@ -10,12 +10,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api
+from app.fg_contract_validation import contract_validator
 from app.errors import DeError
 from app.fg_support import validate_references
 
@@ -187,11 +187,9 @@ class ReferenceValidationContractTests(unittest.TestCase):
             payload["items"][1]["status"], "VERSION_INCOMPATIBLE"
         )
         errors = list(
-            Draft202012Validator(
-                SPEC["components"]["schemas"]["ReferenceValidationResponse"],
-                resolver=RefResolver.from_schema(SPEC),
-                format_checker=FormatChecker(),
-            ).iter_errors(payload)
+            contract_validator(SPEC, "ReferenceValidationResponse").iter_errors(
+                payload
+            )
         )
         self.assertEqual(errors, [], [error.message for error in errors])
 

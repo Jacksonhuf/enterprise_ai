@@ -7,13 +7,10 @@ import json
 import sys
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
-from referencing import Registry, Resource
-from referencing.jsonschema import DRAFT202012
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ontoexec"))
 
+from app.fg_contract_validation import contract_validator  # noqa: E402
 from app.fg_support import EXECUTION_REQUEST_COMPAT  # noqa: E402
 
 SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
@@ -42,18 +39,8 @@ COMPAT = {
 }
 
 
-def _formal_validator() -> Draft202012Validator:
-    uri = "urn:cognara:fg-ae:v0.3"
-    resource_spec = copy.deepcopy(SPEC)
-    resource_spec["$id"] = uri
-    registry = Registry().with_resource(
-        uri,
-        Resource.from_contents(resource_spec, default_specification=DRAFT202012),
-    )
-    return Draft202012Validator(
-        {"$ref": uri + "#/components/schemas/ExecutionRequest"},
-        registry=registry,
-    )
+def _formal_validator():
+    return contract_validator(SPEC, "ExecutionRequest")
 
 
 def _errors(validator, value) -> set[str]:

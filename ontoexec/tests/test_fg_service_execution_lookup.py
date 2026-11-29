@@ -12,17 +12,16 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api, fg_idempotency, fg_service_invoke
+from app.fg_contract_validation import contract_validator
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
-SCHEMA = SPEC["components"]["schemas"]["ServiceExecutionResponse"]
 OWNER = {
     "tenant_id": "42",
     "actor_user_id": "u1",
@@ -141,11 +140,7 @@ class ServiceExecutionLookupTests(unittest.TestCase):
 
     def assert_contract(self, body):
         errors = list(
-            Draft202012Validator(
-                SCHEMA,
-                resolver=RefResolver.from_schema(SPEC),
-                format_checker=FormatChecker(),
-            ).iter_errors(body)
+            contract_validator(SPEC, "ServiceExecutionResponse").iter_errors(body)
         )
         self.assertEqual(errors, [], [error.message for error in errors])
 

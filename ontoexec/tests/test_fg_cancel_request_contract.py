@@ -10,12 +10,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api, fg_cancel, fg_idempotency, fg_in_flight
+from app.fg_contract_validation import contract_validator
 
 
 HEADERS = {
@@ -91,11 +91,7 @@ class CancelRequestContractTests(unittest.TestCase):
 
     def assert_cancel_schema(self, body):
         errors = list(
-            Draft202012Validator(
-                SPEC["components"]["schemas"]["CancelResponse"],
-                resolver=RefResolver.from_schema(SPEC),
-                format_checker=FormatChecker(),
-            ).iter_errors(body)
+            contract_validator(SPEC, "CancelResponse").iter_errors(body)
         )
         self.assertEqual(errors, [], [error.message for error in errors])
 

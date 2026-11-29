@@ -8,17 +8,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import fg_api
+from app.fg_contract_validation import contract_validator
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
-RESPONSE_SCHEMA = SPEC["components"]["schemas"]["OperationsResponse"]
 HEADERS = {
     "Authorization": "Bearer operations-status-token",
     "X-Request-ID": "operations-request-1",
@@ -97,11 +96,7 @@ class OperationsStatusTests(unittest.TestCase):
         self.env.stop()
 
     def assert_contract(self, body):
-        validator = Draft202012Validator(
-            RESPONSE_SCHEMA,
-            resolver=RefResolver.from_schema(SPEC),
-            format_checker=FormatChecker(),
-        )
+        validator = contract_validator(SPEC, "OperationsResponse")
         errors = list(validator.iter_errors(body))
         self.assertEqual(errors, [], [error.message for error in errors])
 

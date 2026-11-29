@@ -10,12 +10,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api, fg_idempotency
+from app.fg_contract_validation import contract_validator
 
 
 HEADERS = {
@@ -157,11 +157,9 @@ class ExecutionLookupContractTests(unittest.TestCase):
             self.assertEqual(response.json()["state"], "UNKNOWN")
             self.assertFalse(response.json()["safe_to_resubmit_same_key"])
             errors = list(
-                Draft202012Validator(
-                    SPEC["components"]["schemas"]["ExecutionLookupResponse"],
-                    resolver=RefResolver.from_schema(SPEC),
-                    format_checker=FormatChecker(),
-                ).iter_errors(response.json())
+                contract_validator(SPEC, "ExecutionLookupResponse").iter_errors(
+                    response.json()
+                )
             )
             self.assertEqual(errors, [], [error.message for error in errors])
 

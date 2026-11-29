@@ -10,17 +10,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api, fg_context_receipt
+from app.fg_contract_validation import contract_validator
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
-SCHEMA = SPEC["components"]["schemas"]["AssetContextResponse"]
 BODY = {
     "asset_refs": [{"asset_id": "chip-gap-metric"}],
     "level": "EXECUTION_CONTEXT",
@@ -94,11 +93,9 @@ class AssetContextFormalTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200, response.text)
         errors = list(
-            Draft202012Validator(
-                SCHEMA,
-                resolver=RefResolver.from_schema(SPEC),
-                format_checker=FormatChecker(),
-            ).iter_errors(response.json())
+            contract_validator(SPEC, "AssetContextResponse").iter_errors(
+                response.json()
+            )
         )
         self.assertEqual(errors, [], [error.message for error in errors])
         self.assertEqual(

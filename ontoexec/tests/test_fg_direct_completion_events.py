@@ -12,20 +12,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api, fg_events, fg_idempotency
+from app.fg_contract_validation import contract_validator
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
-AUDIT_SCHEMA = SPEC["components"]["schemas"]["AuditEvent"]
-USAGE_SCHEMA = SPEC["components"]["schemas"]["UsageEvent"]
-RESOLVER = RefResolver.from_schema(SPEC)
-FORMAT = FormatChecker()
 PRINCIPAL = {
     "tenant_id": "42",
     "actor_user_id": "u1",
@@ -163,16 +159,12 @@ class DirectCompletionEventTests(unittest.TestCase):
             "exe-direct-event",
         )
 
-        for schema, event in (
-            (AUDIT_SCHEMA, audit),
-            (USAGE_SCHEMA, usage),
+        for schema_name, event in (
+            ("AuditEvent", audit),
+            ("UsageEvent", usage),
         ):
             errors = list(
-                Draft202012Validator(
-                    schema,
-                    resolver=RESOLVER,
-                    format_checker=FORMAT,
-                ).iter_errors(event)
+                contract_validator(SPEC, schema_name).iter_errors(event)
             )
             self.assertEqual(errors, [], [error.message for error in errors])
         self.assertEqual(audit["event_id"], "audit-exe-direct-event")
@@ -205,18 +197,14 @@ class DirectCompletionEventTests(unittest.TestCase):
             "exe-service-no-turn",
         )
 
-        for schema, event in (
-            (AUDIT_SCHEMA, direct_audit),
-            (USAGE_SCHEMA, direct_usage),
-            (AUDIT_SCHEMA, service_audit),
-            (USAGE_SCHEMA, service_usage),
+        for schema_name, event in (
+            ("AuditEvent", direct_audit),
+            ("UsageEvent", direct_usage),
+            ("AuditEvent", service_audit),
+            ("UsageEvent", service_usage),
         ):
             errors = list(
-                Draft202012Validator(
-                    schema,
-                    resolver=RESOLVER,
-                    format_checker=FORMAT,
-                ).iter_errors(event)
+                contract_validator(SPEC, schema_name).iter_errors(event)
             )
             self.assertEqual(errors, [], [error.message for error in errors])
         self.assertNotIn("turn_id", direct_audit["correlation"])
@@ -247,18 +235,14 @@ class DirectCompletionEventTests(unittest.TestCase):
             self.assertEqual(service_audit["outcome"], outcome)
             self.assertEqual(usage["count"], 1)
             self.assertEqual(service_usage["count"], 1)
-            for schema, event in (
-                (AUDIT_SCHEMA, audit),
-                (USAGE_SCHEMA, usage),
-                (AUDIT_SCHEMA, service_audit),
-                (USAGE_SCHEMA, service_usage),
+            for schema_name, event in (
+                ("AuditEvent", audit),
+                ("UsageEvent", usage),
+                ("AuditEvent", service_audit),
+                ("UsageEvent", service_usage),
             ):
                 errors = list(
-                    Draft202012Validator(
-                        schema,
-                        resolver=RESOLVER,
-                        format_checker=FORMAT,
-                    ).iter_errors(event)
+                    contract_validator(SPEC, schema_name).iter_errors(event)
                 )
                 self.assertEqual(
                     errors,
