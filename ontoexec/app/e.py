@@ -9,17 +9,28 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from jsonschema import Draft7Validator, SchemaError
+
 from . import contracts, d, store
 from .errors import DeError
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 # ---------------------------------------------------------------- E1 定义
 def define(defn: dict[str, Any]) -> dict[str, Any]:
     contracts.service_definition(defn)
+    for field in ("input_schema", "output_schema"):
+        try:
+            Draft7Validator.check_schema(defn[field])
+        except SchemaError as exc:
+            raise DeError(
+                "INVALID_REQUEST",
+                f"{field} is not a valid JSON Schema",
+                stage="E1",
+            ) from exc
     if store.get_service(defn["service_id"], defn["version"]):
         raise DeError("INVALID_REQUEST",
                       f"版本已存在且不可变：{defn['service_id']}@{defn['version']}", stage="E1")
@@ -149,22 +160,24 @@ def _as_scope(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _inv_available(item_id: str) -> float:
+    """读取指定物料在 PLANT1 的可用量；无库存行按 0 参与生产展开。"""
     from .adapters import MockC2Adapter
+
     rows = MockC2Adapter().execute({"entity_type": "Inventory", "filters": [
         {"property": "itemId", "operator": "eq", "value": item_id},
         {"property": "plantId", "operator": "eq", "value": "PLANT1"}]}, {})["rows"]
     if not rows:
         return 0.0
-    r0 = rows[0]
-    return (float(r0.get("onHand") or 0) + float(r0.get("inTransit") or 0)
-            - float(r0.get("reserved") or 0))
+    row = rows[0]
+    return (
+        float(row.get("onHand") or 0)
+        + float(row.get("inTransit") or 0)
+        - float(row.get("reserved") or 0)
+    )
 
 
 def _bom_gaps(item_id: str, produce_qty: float) -> list[dict[str, Any]]:
-    """按 BOM 单层展开算子件缺口：缺口 = 需产 × 单位用量 × 损耗 − 子件可用。
-
-    口径与参考引擎一致（先扣成品可用，再展开 BOM）。
-    """
+    """按 BOM 单层展开子件缺口：需求先扣成品可用，再展开单位用量和损耗。"""
     from .adapters import MockC2Adapter
     c2 = MockC2Adapter()
     try:
@@ -191,75 +204,78 @@ def _bom_gaps(item_id: str, produce_qty: float) -> list[dict[str, Any]]:
 
 
 def _inbound_eta(item_ids: list[str]) -> str | None:
-    """看有缺口的子件最晚什么时候到货（在途/采购到货日）。"""
+    """返回存在缺口的子件中最晚的非取消到货日期。"""
     if not item_ids:
         return None
     from .adapters import MockC2Adapter
+
     try:
         rows = MockC2Adapter().execute({"entity_type": "Inbound", "filters": [
             {"property": "itemId", "operator": "in", "value": item_ids}]}, {})["rows"]
-    except Exception:  # noqa: BLE001
+    except DeError:
         return None
-    dates = sorted(str(r.get("expectedArrivalDate")) for r in rows
-                   if r.get("expectedArrivalDate") and str(r.get("status")) != "Cancelled")
+    dates = sorted(
+        str(row.get("expectedArrivalDate"))[:10]
+        for row in rows
+        if row.get("expectedArrivalDate") and str(row.get("status")) != "Cancelled"
+    )
     return dates[-1] if dates else None
 
 
 def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
                            data: dict[str, Any]) -> None:
-    """给场景服务补「承诺结论 + 缺口明细 + 候选方案」。
-
-    缺口口径已与参考引擎对齐（成品可用先扣、再按 BOM 展开）；
-    承诺日与置信度仍是启发式，标注在 commitment_note 里。
-    """
+    """给场景服务补充承诺结论、缺口明细和候选方案。"""
     order = scope.get("order") or {}
     item = order.get("itemId")
-    order_qty = float(order.get("quantity") or 0)
     requested = (inputs.get("requested_date") or order.get("requestedDate")
                  or order.get("requested_date") or "2026-04-12")
+    try:
+        order_qty = float(order.get("quantity") or 0)
+        if inputs.get("new_qty") not in (None, ""):
+            base_qty = float(inputs["new_qty"])
+        elif inputs.get("insert_quantity") not in (None, ""):
+            base_qty = order_qty + float(inputs["insert_quantity"])
+        else:
+            base_qty = order_qty
+    except Exception:  # noqa: BLE001
+        order_qty = 0.0
+        base_qty = 0.0
 
-    if inputs.get("new_qty") not in (None, ""):
-        base = float(inputs["new_qty"])
-    elif inputs.get("insert_quantity") not in (None, ""):
-        base = order_qty + float(inputs["insert_quantity"])
-    else:
-        base = order_qty
-
-    fg_avail = _inv_available(item) if item else 0.0
-    produce = max(0.0, base - fg_avail)
-
-    gaps = _bom_gaps(item, produce) if item else []
-    short = [g for g in gaps if g["gap"] > 0]
-    total_gap = round(sum(g["gap"] for g in short), 1)
-    eir = _inbound_eta([g["item"] for g in short]) if short else None
+    fg_available = _inv_available(item) if item else 0.0
+    produce_qty = max(0.0, base_qty - fg_available)
+    gaps = _bom_gaps(item, produce_qty) if item else []
+    short = [gap for gap in gaps if gap["gap"] > 0]
+    total_gap = round(sum(gap["gap"] for gap in short), 1)
+    earliest_arrival = _inbound_eta([gap["item"] for gap in short]) if short else None
 
     if not short:
         commitment = {"date": requested, "type": "标准", "confidence": 88, "risk": "低"}
     else:
-        ready = eir or requested
-        overtime = ready <= requested
-        date = ready if overtime else ready
-        ratio = min(1.0, total_gap / max(produce, 1))
+        date = earliest_arrival or requested
+        ratio = min(1.0, total_gap / max(produce_qty, 1))
         commitment = {
             "date": date,
-            "type": "加班" if overtime else "等料",
+            "type": "加班" if earliest_arrival and date <= requested else "等料",
             "confidence": int(round(72 - 20 * ratio)),
             "risk": "高" if ratio > 0.25 else ("中" if ratio > 0.08 else "低"),
         }
 
     options = [
         {"name": "标准（补料后生产）", "date": commitment["date"], "cost": None},
-        {"name": "加班赶工", "date": commitment["date"],
-         "cost": data.get("overtime_cost")},
+        {"name": "加班赶工", "date": commitment["date"], "cost": data.get("overtime_cost")},
     ]
     if data.get("alternative_allowed"):
         options.append({"name": "用替代料", "date": commitment["date"], "cost": None})
 
     data["commitment"] = commitment
     data["gaps"] = gaps
-    data["gaps_basis"] = {"base_qty": round(base, 1), "fg_available": round(fg_avail, 1),
-                          "produce_qty": round(produce, 1), "total_gap": total_gap,
-                          "earliest_arrival": eir}
+    data["gaps_basis"] = {
+        "base_qty": round(base_qty, 1),
+        "fg_available": round(fg_available, 1),
+        "produce_qty": round(produce_qty, 1),
+        "total_gap": total_gap,
+        "earliest_arrival": earliest_arrival,
+    }
     data["options"] = options
     data["commitment_note"] = ("缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，"
                                "置信度按缺口比例估算，仍待产品确认。")
@@ -296,6 +312,22 @@ def _with_defaults(defn: dict[str, Any], input_data: dict[str, Any]) -> dict[str
     return out
 
 
+def validate_service_output(defn: dict[str, Any], output: dict[str, Any]) -> None:
+    schema = defn.get("output_schema") or {"type": "object"}
+    validator = Draft7Validator(schema)
+    errs = sorted(validator.iter_errors(output), key=lambda e: list(e.path))
+    if not errs:
+        return
+    first = errs[0]
+    where = "/".join(str(p) for p in first.path)[:256] or "(root)"
+    raise DeError(
+        "EXECUTION_ERROR",
+        "服务输出不符合契约",
+        stage="E3",
+        detail={"path": where},
+    )
+
+
 def invoke(service_id: str, version: str, input_data: dict[str, Any],
            channel: str | None = None, principal: dict[str, Any] | None = None,
            correlation: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -326,7 +358,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
     failures: list[dict[str, Any]] = []
     step_log: list[dict[str, Any]] = []
     # 每次调用必须是独立 request_id，否则会命中 D 的幂等缓存返回旧结果
-    rid = (correlation or {}).get("request_id") or f"req_{uuid.uuid4().hex[:12]}"
+    rid = (correlation or {}).get("request_id") or f"req_{uuid.uuid4().hex}"
     from .fg_context import authorization
 
     task_namespace = rid
@@ -371,13 +403,18 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         }
         try:
             result, _ = d.handle(env)
-        except DeError as e:
+        except DeError:
             raise
         execution_ids.append(result["execution_id"])
         evidence_refs.append(result.get("evidence_ref"))
 
         if result["status"] == "FAILED":
-            step_log.append({"id": sid, "status": "FAILED", "error": result.get("error")})
+            step_log.append({
+                "id": sid,
+                "execution_id": result["execution_id"],
+                "status": "FAILED",
+                "error": result.get("error"),
+            })
             if policy == "CONTINUE_WITH_PARTIAL":
                 failures.append(result.get("error") or {"code": "EXECUTION_ERROR"})
                 continue
@@ -392,7 +429,11 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
                 "evidence_refs": evidence_refs,
             }
         if result["status"] == "EMPTY" and (step.get("on_empty") or "CONTINUE") == "FAIL":
-            step_log.append({"id": sid, "status": "EMPTY"})
+            step_log.append({
+                "id": sid,
+                "execution_id": result["execution_id"],
+                "status": "EMPTY",
+            })
             return {
                 "service": {"service_id": service_id, "version": version, "dep_snapshot": deps},
                 "status": "EMPTY",
@@ -434,6 +475,8 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             "evidence_refs": evidence_refs,
         }
 
+    if output:
+        validate_service_output(defn, output)
     return {
         "service": {"service_id": service_id, "version": version, "dep_snapshot": deps},
         "status": "SUCCESS" if output else "EMPTY",
