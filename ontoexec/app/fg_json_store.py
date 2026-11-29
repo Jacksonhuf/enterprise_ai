@@ -5,10 +5,12 @@ import json
 import math
 import os
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
 MAX_JSON_DEPTH = 64
+_REPLACE_ATTEMPTS = 5
 
 
 def _reject_duplicate_keys(pairs):
@@ -77,6 +79,17 @@ def read_json(path: Path) -> dict[str, Any]:
     return data
 
 
+def _replace_with_retry(source: str, target: Path) -> None:
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt + 1 == _REPLACE_ATTEMPTS:
+                raise
+            time.sleep(0.01 * (2 ** attempt))
+
+
 def write_json(path: Path, data: dict[str, Any]) -> None:
     validate_json_integrity(data)
     if not isinstance(data, dict):
@@ -101,7 +114,7 @@ def write_json(path: Path, data: dict[str, Any]) -> None:
             )
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        _replace_with_retry(temporary, path)
     finally:
         if temporary and os.path.exists(temporary):
             os.unlink(temporary)
