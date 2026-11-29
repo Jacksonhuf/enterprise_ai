@@ -272,7 +272,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	if cancel != nil {
 		cancel()
 	}
-	remoteCancel := "NOT_SUPPORTED"
+	remoteCancel := remoteCancelProjection{Status: "NOT_SUPPORTED"}
 	if assistant != nil && assistant.ExecutionID != "" {
 		cp := p
 		cp.ApplicationID = v.AppID
@@ -281,9 +281,9 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		cp.Purpose = "execution_cancel"
 		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop", "session_id": v.ID, "message_id": req.MessageID}, "stop_"+assistant.ID)
 		if err != nil {
-			remoteCancel = "UNREACHABLE"
+			remoteCancel.Status = "UNREACHABLE"
 		} else {
-			remoteCancel = projectRemoteCancelStatus(raw)
+			remoteCancel = projectRemoteCancelResponse(raw, assistant.ExecutionID)
 		}
 	}
 	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
@@ -297,11 +297,24 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	})
 	out := map[string]any{
 		"success":              true,
-		"remote_cancel_status": remoteCancel,
+		"remote_cancel_status": remoteCancel.Status,
 		"message":              "已停止本地接收；远端取消状态以 remote_cancel_status 为准",
 	}
-	if v.ActiveTurnID != "" {
-		out["turn_id"] = v.ActiveTurnID
+	if remoteCancel.CancelRequestID != "" {
+		out["remote_cancel_request_id"] = remoteCancel.CancelRequestID
+	}
+	if remoteCancel.TargetID != "" {
+		out["remote_cancel_target_id"] = remoteCancel.TargetID
+	}
+	turnID := v.ActiveTurnID
+	if turnID == "" && v.PendingServiceTurn != nil {
+		turnID = v.PendingServiceTurn.TurnID
+	}
+	if turnID == "" && v.PendingToolTurn != nil {
+		turnID = v.PendingToolTurn.TurnID
+	}
+	if turnID != "" {
+		out["turn_id"] = turnID
 	}
 	if v.PendingServiceTurn != nil || v.PendingToolTurn != nil || v.RunLeaseID != "" || v.RunLeaseUntil != 0 {
 		out["recovery_required"] = true

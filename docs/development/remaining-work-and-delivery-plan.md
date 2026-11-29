@@ -3736,3 +3736,16 @@ live region播报“停止接收不代表远端已经取消”。
 本地验证回答完成过快，本轮没有伪造进行中流截图；真实流式断连和远端取消仍在R14待验收。
 证据见
 [test-report-r14-r18-chat-stop-semantics-20261129.md](test-report-r14-r18-chat-stop-semantics-20261129.md)。
+
+### 2026-11-29 增量：R14停止身份与恢复状态
+
+停止接口补齐远端`cancel_request_id`、目标一致性和恢复Turn关联：活动Turn缺失时从
+待处理服务或工具Turn取得关联；远端目标串用时整个状态失败关闭为`UNKNOWN`。新增无活动
+执行409、PendingToolTurn恢复日志保留、重复停止稳定幂等键和不可达恢复提示测试，并将
+Chromium停止提示扩展到ACCEPTED/CANCELED/ALREADY_TERMINAL/UNREACHABLE/UNKNOWN矩阵。
+
+前端`152/152`测试、Cognara类型检查和3457模块生产构建通过。当前宿主缺少Go工具链，
+Go专项未执行；WSL无Chromium且Windows Chrome不能跨WSL远程调试，浏览器矩阵本机为
+NOT_RUN。Actions启动前故障与真实远端强制中止、MySQL多实例、联合UAT仍开放，R14保持
+开发中。证据见
+[test-report-r14-stop-identity-recovery-20261129.md](test-report-r14-stop-identity-recovery-20261129.md)。
