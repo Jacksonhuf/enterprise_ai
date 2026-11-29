@@ -791,6 +791,155 @@ def answer_alternative_root_cause(user: str) -> dict[str, Any]:
     }
 
 
+def answer_cost_comparison_gap(user: str) -> dict[str, Any]:
+    overtime_response = _post(
+        "/d/v1/tasks",
+        _envelope(
+            "BASIC_METRIC",
+            "asset:supplychain.work_center",
+            {
+                "metric_ref": "metric.wc.overtime_cost",
+                "workCenter": "WC_SMT_01",
+            },
+            user,
+        ),
+    )
+    rule_response = _post(
+        "/d/v1/tasks",
+        _envelope(
+            "BASIC_RULE",
+            "asset:supplychain.bom_level",
+            {
+                "rule_ref": "rule.bom.alternative_allowed",
+                "inputs": {"bomItemId": "BOMI_A100_1"},
+            },
+            user,
+        ),
+    )
+    inventory_response = _post(
+        "/d/v1/tasks",
+        _envelope(
+            "RELATIONAL_SEMANTIC_QUERY",
+            "asset:supplychain.inventory",
+            {
+                "entity_type": "Inventory",
+                "filters": [
+                    {"property": "itemId", "operator": "eq", "value": "COMP_CHIP_X1_ALT"},
+                    {"property": "plantId", "operator": "eq", "value": "PLANT1"},
+                ],
+            },
+            user,
+        ),
+    )
+    responses = [overtime_response, rule_response, inventory_response]
+    for response in responses:
+        if response.get("status") == "FAILED":
+            return {"path": "PLAN", "result": response, "text": _err_text(response)}
+    if any(response.get("status") != "SUCCESS" for response in responses):
+        return {
+            "path": "PLAN",
+            "result": {
+                "status": "EMPTY",
+                "evidence_refs": [
+                    response["evidence_ref"]
+                    for response in responses
+                    if response.get("evidence_ref")
+                ],
+                "execution_ids": [
+                    response["execution_id"]
+                    for response in responses
+                    if response.get("execution_id")
+                ],
+            },
+            "text": "加班、替代或库存数据不完整，无法执行成本方案检查。",
+        }
+
+    overtime_detail = (
+        (overtime_response.get("data") or {}).get("detail") or {}
+    )
+    rule_detail = (
+        (rule_response.get("data") or {}).get("detail") or {}
+    )
+    inventory_rows = ((inventory_response.get("data") or {}).get("rows") or [])
+    approved = [
+        row
+        for row in (rule_detail.get("candidates") or [])
+        if isinstance(row, dict)
+        and str(row.get("approval_status") or "").strip().casefold() == "approved"
+    ]
+    alternative_item = (
+        str(approved[0].get("alt_item_id") or "") if approved else ""
+    )
+    inventory = inventory_rows[0] if inventory_rows else {}
+    options = [
+        {
+            "option": "标准",
+            "additional_cost": None,
+            "comparable": False,
+            "missing": ["标准方案的额外成本口径"],
+        },
+        {
+            "option": "加班",
+            "additional_cost": overtime_response.get("data", {}).get("value"),
+            "comparable": False,
+            "hours": overtime_detail.get("hours"),
+            "rate": overtime_detail.get("rate"),
+            "missing": [overtime_detail.get("missing") or "work_centers.overtime_cost_rate"],
+        },
+        {
+            "option": "替代",
+            "alternative_item": alternative_item or None,
+            "available": inventory.get("available"),
+            "additional_cost": None,
+            "comparable": False,
+            "missing": ["替代料采购或使用成本字段"],
+        },
+    ]
+    missing = sorted(
+        {
+            reason
+            for option in options
+            for reason in option["missing"]
+            if reason
+        }
+    )
+    result = {
+        "status": "PARTIAL",
+        "partial_reason": "费用字段不完整，不能生成可靠的成本排序",
+        "data": {
+            "scope": "A100 / WC_SMT_01 本地验证场景",
+            "comparison_available": False,
+            "options": options,
+            "missing": missing,
+        },
+        "evidence_refs": list(
+            dict.fromkeys(
+                response["evidence_ref"]
+                for response in responses
+                if response.get("evidence_ref")
+            )
+        ),
+        "execution_ids": list(
+            dict.fromkeys(
+                response["execution_id"]
+                for response in responses
+                if response.get("execution_id")
+            )
+        ),
+    }
+    return {
+        "path": "PLAN",
+        "result": result,
+        "text": (
+            "当前 A100/SMT-01 验证场景不能给出“标准、加班、替代”的数字成本结论。"
+            "加班成本因 work_centers.overtime_cost_rate 为空而不可计算；"
+            f"替代料 {alternative_item or '未识别'} 虽有 {inventory.get('available')} 件可用，"
+            "但 BOM 和库存数据没有单价或采购成本；标准方案也没有额外成本口径。"
+            "因此三项不能可靠排序，缺失值和缺失成本均未按 0 处理。"
+        ),
+    }
+
+
 def answer_gap_details(
     u: dict[str, Any],
     user: str,
@@ -999,6 +1148,16 @@ def ask(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         and any(word in question for word in ("为什么", "还能", "能走", "可以走"))
     ):
         out = answer_alternative_root_cause(user)
+    elif any(
+        phrase in question
+        for phrase in (
+            "标准、加班、替代哪个划算",
+            "替代料便宜还是加班便宜",
+            "加班和替代哪个便宜",
+            "成本方案比较",
+        )
+    ):
+        out = answer_cost_comparison_gap(user)
     elif u["order_id"] and any(
         word in question for word in ("哪些料缺", "缺哪些料", "哪些物料缺", "缺什么料")
     ):
