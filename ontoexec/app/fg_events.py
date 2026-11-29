@@ -349,6 +349,24 @@ def _delivery_snapshot(rows: list[dict[str, Any]], now: float) -> dict[str, Any]
     }
 
 
+def _inspection_event_fields(
+    kind: str, event: dict[str, Any],
+) -> dict[str, Any]:
+    if kind != "audit-events":
+        return {}
+    fields = {}
+    event_type = event.get("event_type")
+    if isinstance(event_type, str) and 1 <= len(event_type) <= 64:
+        fields["event_type"] = event_type
+    producer = event.get("producer")
+    if producer in ("A", "B", "C", "D", "E", "F", "G"):
+        fields["producer"] = producer
+    outcome = event.get("outcome")
+    if outcome in ("success", "accepted", "denied", "failed", "partial", "canceled"):
+        fields["outcome"] = outcome
+    return fields
+
+
 def inspect_event_outbox(*, state: str = "EXHAUSTED", limit: int = 50, offset: int = 0) -> dict[str, Any]:
     """Local operator diagnostics only; no event bodies, headers, I/O mutation or delivery."""
     if (state not in ("ALL", "READY", "WAITING", "EXHAUSTED")
@@ -362,6 +380,7 @@ def inspect_event_outbox(*, state: str = "EXHAUSTED", limit: int = 50, offset: i
             "outbox_id": row.get("outbox_id"), "event_id": row["event"]["event_id"],
             "kind": row["kind"], "attempts": row.get("attempts", 0),
             "state": _delivery_state(row, now), "next_at_unix_seconds": row.get("next_at", 0),
+            **_inspection_event_fields(row["kind"], row["event"]),
         } for row in matched[offset:offset + limit]]
         return {
             "summary": _delivery_snapshot(rows, now), "sampled_at_unix_seconds": now,

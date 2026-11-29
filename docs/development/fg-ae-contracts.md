@@ -1256,7 +1256,9 @@ NOT_REQUIRED，集成模式缺失/损坏/缺表为UNAVAILABLE并使总状态503 
 --limit默认50且为1—200，--offset为非负整数。JSON包含summary、采样时间、筛选状态、
 matched_count、items、offset/limit/next_offset。summary与items来自同一文件读取和
 时钟采样。每条item只含outbox_id（旧记录可null）、event_id、kind、attempts、state、
-next_at_unix_seconds，不透出事件主体、认证头或其他任意字段。
+next_at_unix_seconds；审计事件在字段通过正式枚举/长度校验时额外投影event_type、
+producer和outcome，便于定位partial/failed未投递事件。用量事件不复制审计字段。
+仍不透出事件主体、认证头、关联上下文或其他任意字段。
 
 读取成功退出0，即使存在失败记录；不代表已投递，须查看summary和items。输入错误
 或队列不可用时非零退出，队列错误stdout为空且stderr为固定无敏感提示，不回传文件

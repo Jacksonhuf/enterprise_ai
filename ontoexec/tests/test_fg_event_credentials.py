@@ -66,7 +66,16 @@ def test_post_reads_current_configuration_for_every_attempt(queue, monkeypatch, 
     events._post_event("http://fg.test", OLD, kind, EVENT)
     sent = [call.kwargs for call in post.call_args_list]
     assert [call["headers"]["Authorization"] for call in sent] == ["Bearer current-token", "Bearer rotated-token"]
-    assert all(set(call["headers"]) == {"Authorization", "Content-Type", "Idempotency-Key"} for call in sent)
+    assert all(
+        set(call["headers"]) == {
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key",
+            "X-Request-ID",
+        }
+        and call["headers"]["X-Request-ID"].startswith("event_")
+        for call in sent
+    )
     assert all(call["json"] == EVENT and call["headers"]["Idempotency-Key"] == EVENT["event_id"] for call in sent)
 
 

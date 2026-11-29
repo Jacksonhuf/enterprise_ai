@@ -3761,3 +3761,13 @@ PARTIAL为partial、FAILED为failed，用量记录一次实际能力调用。直
 `compileall`、`pip check`和差异检查通过。真实G2/G4、MySQL同事务、多实例、生产回执和
 SLO仍未验收，R13保持开发中。证据见
 [test-report-r13-non-success-completion-events-20261129.md](test-report-r13-non-success-completion-events-20261129.md)。
+
+### 2026-11-29 增量：R13/R21 outbox完成结果安全排障
+
+本机只读outbox排障在审计事件通过正式枚举与长度校验时显示event_type、producer和
+outcome，便于区分success/partial/failed未投递记录；用量事件不复制审计字段，subject、
+关联上下文、认证头、正文和任意私密扩展仍不输出。检查继续零修改、零投递、零重试。
+
+排障与事件凭据专项`35/35`通过，Python编译、依赖和差异检查通过。生产日志平台、
+告警投递、MySQL事件存储及多实例仍待，R13/R21保持开发中或部分交付。证据见
+[test-report-r13-r21-outbox-outcome-inspection-20261129.md](test-report-r13-r21-outbox-outcome-inspection-20261129.md)。

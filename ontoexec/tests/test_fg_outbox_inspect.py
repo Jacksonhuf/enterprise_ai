@@ -134,6 +134,51 @@ def test_missing_queue_inspection_is_clear_and_does_not_create_it(queue):
     assert not queue.exists()
 
 
+def test_inspection_projects_only_safe_audit_event_metadata(queue):
+    events._save_outbox([
+        {
+            "outbox_id": "record-audit-partial",
+            "kind": "audit-events",
+            "headers": {"Authorization": "private-token"},
+            "event": {
+                "event_id": "audit-partial",
+                "event_type": "execution.completed",
+                "producer": "D",
+                "outcome": "partial",
+                "subject": {"actor_user_id": "private-user"},
+                "correlation": {"turn_id": "private-turn"},
+            },
+            "attempts": 2,
+            "next_at": 0,
+        },
+        {
+            "outbox_id": "record-usage",
+            "kind": "usage-events",
+            "headers": {},
+            "event": {
+                "event_id": "usage-partial",
+                "event_type": "private-usage-type",
+                "outcome": "private-outcome",
+            },
+            "attempts": 2,
+            "next_at": 0,
+        },
+    ])
+
+    report = events.inspect_event_outbox(state="ALL")
+
+    audit, usage = report["items"]
+    assert audit["event_type"] == "execution.completed"
+    assert audit["producer"] == "D"
+    assert audit["outcome"] == "partial"
+    assert "event_type" not in usage
+    assert "producer" not in usage
+    assert "outcome" not in usage
+    serialized = json.dumps(report)
+    assert "private-" not in serialized
+    assert "subject" not in serialized and "correlation" not in serialized
+
+
 def test_cli_missing_data_directory_is_not_created(queue):
     directory = queue.parent / "missing" / "nested"
     result = cli(directory)
