@@ -438,6 +438,7 @@ PAGE = r"""<!DOCTYPE html>
 
 <script>
 const $ = s => document.querySelector(s);
+window.__evBack = null;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const PRESETS = {
@@ -1014,8 +1015,10 @@ async function loadEvidence(ref, target) {
   const box = $(target || '#stepDetail');
   if (!box) return;
   if (!ref) { box.innerHTML = '<div class="empty">没有证据编号</div>'; return; }
+  const prev = box.innerHTML;                 // 记住打开前内容，返回时还原
   box.scrollIntoView({ block: 'center' });
-  await humanEvidence(ref, box, {});
+  window.__evBack = () => { box.innerHTML = prev; window.__evBack = null; };
+  await humanEvidence(ref, box, { onBack: true });
 }
 
 async function loadEvidenceObj(ref) {
@@ -1316,6 +1319,7 @@ async function humanEvidence(ref, box, opts) {
       <div class="evhead">
         <span class="evbadge">凭据</span>
         <b>${esc(opts.title || '这一步的完整记录')}</b>
+        ${opts.onBack ? '<button class="copybtn" onclick="__evBack()">← 返回</button>' : ''}
         <button class="copybtn" onclick="copyText('${esc(ev.evidence_id || '')}')">复制编号</button>
       </div>
       <div class="evsum">${esc(evWhat(ev))}${st.duration_ms !== undefined ? `，用了 ${st.duration_ms} 毫秒` : ''}。</div>
@@ -1565,8 +1569,15 @@ async function hydrateChatMeta(msgEl, d) {
 async function showChatEvidence(ref) {
   const box = $('#chatEvidence');
   if (!box) return;
+  const prev = box.innerHTML;                 // 记住打开前的内容，「返回」时还原
   box.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  await humanEvidence(ref, box, { title: '这条回答的依据' });
+  window.__evBack = () => {
+    box.innerHTML = prev;
+    const out = $('#evSearchOut');
+    if (out) out.innerHTML = '';
+    window.__evBack = null;
+  };
+  await humanEvidence(ref, box, { title: '这条回答的依据', onBack: true });
   const out = $('#evSearchOut');
   if (out) out.innerHTML = `已载入 <code>${esc(ref)}</code>`;
 }
