@@ -48,7 +48,7 @@ class SmallJSONStoreLockTests(unittest.TestCase):
     def test_cancel_record_concurrent_read_write(self):
         errors = []
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(fg_cancel, "DATA_DIR", Path(tmp)):
+            with patch.object(config, "DATA_DIR", Path(tmp)):
                 def writer():
                     try:
                         for _ in range(100):

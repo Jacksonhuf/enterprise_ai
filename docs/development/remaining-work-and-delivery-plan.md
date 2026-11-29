@@ -3783,3 +3783,15 @@ outcome，便于区分success/partial/failed未投递记录；用量事件不复
 Python编译、依赖和差异检查通过。真实MySQL、多实例、SLO与联合UAT仍待，R21保持
 部分交付。证据见
 [test-report-r21-discovery-fixture-gate-20261129.md](test-report-r21-discovery-fixture-gate-20261129.md)。
+
+### 2026-11-29 增量：R21取消与中断恢复状态快照
+
+本地关键JSON恢复演练新增取消幂等响应、取消意图、协作中止和执行in-flight日志，恢复后
+保留取消请求身份、INTERRUPTED/UNCERTAIN状态及“意图不等于远端已停止”的语义。同时修复
+`fg_cancel`静态复制`DATA_DIR`的问题，取消存储改为动态读取运行配置，避免切换数据目录后
+把幂等响应写入旧目录。
+
+相关专项`36/36`、完整discovery`388`项且`OK (skipped=3)`，Python编译、依赖和差异检查
+通过。JSON与SQLite仍非跨存储原子备份，生产MySQL/PITR、RPO/RTO、多实例和联合UAT仍待，
+R14/R21保持开发中或部分交付。证据见
+[test-report-r21-cancel-recovery-snapshot-20261129.md](test-report-r21-cancel-recovery-snapshot-20261129.md)。

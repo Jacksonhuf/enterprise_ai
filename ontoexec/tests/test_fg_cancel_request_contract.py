@@ -66,12 +66,6 @@ class CancelRequestContractTests(unittest.TestCase):
             Path(self.temporary.name),
         )
         self.completion_data.start()
-        self.cancel_data = patch.object(
-            fg_cancel,
-            "DATA_DIR",
-            Path(self.temporary.name),
-        )
-        self.cancel_data.start()
         self.env = patch.dict(
             os.environ,
             {
@@ -91,7 +85,6 @@ class CancelRequestContractTests(unittest.TestCase):
         self.client.close()
         self.flush.stop()
         self.env.stop()
-        self.cancel_data.stop()
         self.completion_data.stop()
         self.data.stop()
         self.temporary.cleanup()

@@ -16,9 +16,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import (
     config,
+    fg_abort_signal,
+    fg_cancel,
+    fg_cancel_intent,
     fg_context_receipt,
     fg_events,
     fg_idempotency,
+    fg_in_flight,
     scenario,
     store,
     upstream,
@@ -234,10 +238,42 @@ class PlatformDatabaseBackupRestoreTests(unittest.TestCase):
             {},
             {"event_id": "snapshot-event-1"},
         )
+        cancel_key = fg_cancel.cancel_replay_key(
+            principal,
+            "DIRECT_EXECUTION",
+            "snapshot-cancel-key",
+        )
+        fg_cancel.record(
+            cancel_key,
+            {
+                "cancel_request_id": "cancel_snapshot_1",
+                "target_id": "exe_snapshot_1",
+                "status": "ACCEPTED",
+            },
+        )
+        fg_cancel_intent.record_intent("exe_snapshot_1")
+        fg_abort_signal.request_abort("svc_snapshot_1")
+        fg_in_flight._save({
+            "svc_snapshot_1": {
+                "kind": "SERVICE_EXECUTION",
+                "operation": "SERVICE_EXECUTION",
+                "state": "INTERRUPTED",
+            },
+            "exe_snapshot_1": {
+                "kind": "EXECUTION",
+                "operation": "SERVICE_EXECUTION",
+                "service_execution_id": "svc_snapshot_1",
+                "state": "UNCERTAIN",
+            },
+        })
         files = (
             fg_idempotency._path(),
             fg_context_receipt._path(),
             fg_events._outbox_path(),
+            fg_cancel._path(),
+            fg_cancel_intent._path(),
+            fg_abort_signal._path(),
+            fg_in_flight._path(),
         )
         snapshot = self.root / "local-json-snapshot"
         snapshot.mkdir()
@@ -270,6 +306,20 @@ class PlatformDatabaseBackupRestoreTests(unittest.TestCase):
         self.assertEqual(
             fg_events._load_outbox()[0]["event"]["event_id"],
             "snapshot-event-1",
+        )
+        self.assertEqual(
+            fg_cancel.replay(cancel_key)["cancel_request_id"],
+            "cancel_snapshot_1",
+        )
+        self.assertTrue(fg_cancel_intent.has_intent("exe_snapshot_1"))
+        self.assertTrue(fg_abort_signal.abort_requested("svc_snapshot_1"))
+        self.assertEqual(
+            fg_in_flight.record_by_id("svc_snapshot_1")["state"],
+            "INTERRUPTED",
+        )
+        self.assertEqual(
+            fg_in_flight.record_by_id("exe_snapshot_1")["state"],
+            "UNCERTAIN",
         )
 
     def test_corrupt_json_snapshot_is_rejected_before_restore(self):
