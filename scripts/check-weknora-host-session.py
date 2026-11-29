@@ -196,6 +196,22 @@ def main() -> int:
             )
             if status != 200:
                 raise RuntimeError(f"owner read returned HTTP {status}")
+            status, body = request(
+                base,
+                "GET",
+                "/api/v1/sessions?limit=20",
+                token=owner_token,
+            )
+            if status != 200 or session_id not in json.dumps(body):
+                raise RuntimeError("owner session list did not contain the created session")
+            status, body = request(
+                base,
+                "GET",
+                f"/api/v1/messages/{session_id}/load",
+                token=owner_token,
+            )
+            if status != 200 or body.get("data") != []:
+                raise RuntimeError("owner message load did not return an empty list")
             status, _ = request(
                 base,
                 "GET",
@@ -204,6 +220,22 @@ def main() -> int:
             )
             if status != 404:
                 raise RuntimeError(f"cross-user read returned HTTP {status}, want 404")
+            status, body = request(
+                base,
+                "GET",
+                "/api/v1/sessions?limit=20",
+                token=other_token,
+            )
+            if status != 200 or session_id in json.dumps(body):
+                raise RuntimeError("other user can see the owner's session")
+            status, _ = request(
+                base,
+                "GET",
+                f"/api/v1/messages/{session_id}/load",
+                token=other_token,
+            )
+            if status != 404:
+                raise RuntimeError(f"cross-user message load returned HTTP {status}, want 404")
             stop(process)
             process = None
 
