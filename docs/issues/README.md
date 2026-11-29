@@ -1,0 +1,36 @@
+# 联调测试 Issue 索引
+
+本目录是 **D/E 联调测试组** 提出的问题清单（扮演 F/G 做端到端验收时发现）。
+GitHub 上已建对应 Issue，编号与文件名一一对应。
+
+| 本地文档 | GitHub | 归属 | 一句话 |
+|---|---|---|---|
+| `ISSUE-001-github-api-token-access.md` | —（已解决，未建） | F/G | Token 无仓库权限；后已开通，Issues 写也通了 |
+| [`ISSUE-002-abc-data-script-not-runnable.md`](ISSUE-002-abc-data-script-not-runnable.md) | [#239](https://github.com/Jacksonhuf/enterprise_ai/issues/239) | A/B/C | 建库脚本 `--` 注释缺空格、`/NO INSERT/` 非法行，全新 MySQL 导不进去 |
+| [`ISSUE-003-abc-composition-missing.md`](ISSUE-003-abc-composition-missing.md) | [#240](https://github.com/Jacksonhuf/enterprise_ai/issues/240) | A/B/C | 服务默认只有 `/health`；A4/ABC-VAL 默认 503，装配只在测试里 |
+| [`ISSUE-004-e-unknown-input-silently-accepted.md`](ISSUE-004-e-unknown-input-silently-accepted.md) | [#241](https://github.com/Jacksonhuf/enterprise_ai/issues/241) | D/E | 不按 `input_schema` 校验：缺必填、传未知字段都返回 SUCCESS |
+| [`ISSUE-005-scenario-services-lack-commitment.md`](ISSUE-005-scenario-services-lack-commitment.md) | [#242](https://github.com/Jacksonhuf/enterprise_ai/issues/242) | D/E | 四场景答不出承诺日/置信度/方案对比/BOM 级缺口 |
+| [`ISSUE-006-scenario-service-inputs-too-narrow.md`](ISSUE-006-scenario-service-inputs-too-narrow.md) | [#243](https://github.com/Jacksonhuf/enterprise_ai/issues/243) | D/E | 场景入参太窄：插单量、延迟天数、负荷工时无处可放 |
+| [`ISSUE-007-capability-payload-contract-missing.md`](ISSUE-007-capability-payload-contract-missing.md) | [#244](https://github.com/Jacksonhuf/enterprise_ai/issues/244) | D/E | 能力目录不返回 payload 契约，调用方只能猜 |
+| [`ISSUE-008-metric-returns-zero-when-no-row.md`](ISSUE-008-metric-returns-zero-when-no-row.md) | [#245](https://github.com/Jacksonhuf/enterprise_ai/issues/245) | D/E | 指标无命中返回 SUCCESS+0（芯片应为 60 却答 0） |
+| [`ISSUE-009-d1-entry-inconsistencies.md`](ISSUE-009-d1-entry-inconsistencies.md) | [#246](https://github.com/Jacksonhuf/enterprise_ai/issues/246) | D/E | 空信封 500、能力码值不符、契约样例不可运行、幂等不看内容 |
+| [`ISSUE-010-evidence-asof-and-digest.md`](ISSUE-010-evidence-asof-and-digest.md) | [#247](https://github.com/Jacksonhuf/enterprise_ai/issues/247) | D/E | 证据 `as_of` 为空、`result_digest` 截断成 16 字节 |
+| [`ISSUE-011-frontend-visibility-gaps.md`](ISSUE-011-frontend-visibility-gaps.md) | [#248](https://github.com/Jacksonhuf/enterprise_ai/issues/248) | D/E | 前端三处不可见：数据时点、EMPTY 文案、PARTIAL 文案 |
+
+## 测试与证据材料
+
+| 材料 | 位置 |
+|---|---|
+| 测试方案（三类 137 条） | `方案材料/架构方案20261109/DE模块设计_20261115/27_测试总纲_三大类_20261127.html` |
+| 联调实施说明 | `方案材料/交付设计/联调测试/联调实施说明_20261129.html` |
+| 四场景实测报告 | `方案材料/交付设计/联调测试/联调实测报告_20261129.html` |
+| 64 题发散问答报告 | `方案材料/交付设计/联调测试/联调实测报告_第二轮_20261129.html` |
+| 设计验收实测（31 条自动化） | `方案材料/交付设计/联调测试/设计验收实测_20261129.html` |
+| 测试脚本 | `代码相关/联调harness/`（`ask.py` / `run_56.py` / `run_design.py` / `ui_check.mjs`） |
+| 前端截图证据 | `代码相关/联调harness/ui_shots/` |
+
+## 约定
+
+- 每条 issue 都给：现象、复现命令、影响、期望，以及归属模块
+- 被测代码不修改；发现问题只记录、只提 issue
+- 新增条目时同步更新本索引与 GitHub Issue 链接
