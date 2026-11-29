@@ -3800,6 +3800,18 @@ ruff、compileall与差异检查通过。#242的业务口径/置信度产品确�
 仍待，Issue保持开放，R12/R19不据此关闭。证据见
 [test-report-issue-242-commitment-output-contract-20261129.md](test-report-issue-242-commitment-output-contract-20261129.md)。
 
+### 2026-11-29 增量：R02/R18人读台账与机器源同步
+
+机器矩阵已为17个设计条目、41个R18抽页，但人读R02仍停留在38项，并把CAND-09/11/14
+标为无专属抽页。新增当前v1.45人读矩阵和R18缺口清单：groups、roles、services宽/窄
+均已挂靠，字段核对17/17 matched仍不等于Figma最终签字。
+
+新增`validate-r02-r18-doc-sync.py`并接入`make check-de`，校验矩阵与manifest抽页数、
+17个设计ID、全部41个slug、groups/roles/services专属项及过期38项标记；现有R02矩阵与
+R18 manifest校验同时通过。R02/R18整项仍因Figma人工签收、真实身份/A–E/MySQL和UAT
+保持开放。证据见
+[test-report-r02-r18-doc-sync-20261129.md](test-report-r02-r18-doc-sync-20261129.md)。
+
 ### 2026-11-29 增量：主分支承诺/拒答提交安全回归恢复
 
 `main@b279254`新增参考引擎缺口口径、LLM拒答和查询归一化时，误删或削弱了多项既有
