@@ -72,7 +72,7 @@ PAGE = r"""<!DOCTYPE html>
     font-weight:700;font-size:13px;flex:none}
   .avatar.bot{background:#16324a;color:#8fe6cf}
   .avatar.user{background:#2b4a63;color:#bcd9ff}
-  .chatlog{height:380px;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .chatlog{min-height:420px;max-height:calc(100vh - 260px);overflow-y:auto;padding:4px 2px}
   .msg{display:flex;gap:9px;max-width:86%}
   .msg.user{align-self:flex-end;flex-direction:row-reverse}
   .bubble{background:#12243a;border:1px solid var(--line);border-radius:12px;padding:9px 13px;
@@ -1541,12 +1541,12 @@ async function sendChat() {
   if (!q) return;
   chatAdd('user', q);
   $('#chatInput').value = '';
-  const pending = chatAdd('bot', '…');
+  const pending = chatAdd('bot', '正在理解问题并调用后端…');
   const r = await api('/demo/v1/ask', { question: q, user: 'u_manager' });
   const d = r.data || {};
   const log = $('#chatLog');
   const last = pending || log.lastElementChild;
-  if (last) last.querySelector('.bubble').textContent = d.text || '(无回答)';
+  if (last) last.querySelector('.bubble').textContent = (d.text || '(无回答)').replace(/\*\*/g, '');
   await hydrateChatMeta(last, d);
   const res = d.result || {};
   const steps = res.steps || [];

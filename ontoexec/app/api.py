@@ -9,43 +9,18 @@ from pathlib import Path
 from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from . import bootstrap, d3, e, resolver, store
-from .config import boolean_env, startup_bootstrap_enabled
+from . import bootstrap, e, resolver, store
 from .adapters import MetricAdapter, RuleAdapter, MockAuthAdapter
 from .d import handle
 from .errors import DeError
 from . import scenario as scn
-from .fg_support import validate_finite_json_numbers
 
 app = FastAPI(title="OntoExec", version="0.1.0")
 
 
-def _validate_json_body(body: dict[str, Any]) -> None:
-    try:
-        validate_finite_json_numbers(body)
-    except DeError as err:
-        raise HTTPException(status_code=400, detail={"error": err.to_dict()})
-
-
-def _boolean_switch(name: str) -> bool:
-    try:
-        return boolean_env(name)
-    except ValueError:
-        return False
-
-
 @app.on_event("startup")
 def _startup() -> None:
-    d3.evidence_retain_days()
-    boolean_env("DE_ADMIN")
-    boolean_env("DE_DEV")
-    resolver.validate_config()
-    if startup_bootstrap_enabled():
-        bootstrap.ensure()
-    elif store.database_status() != "AVAILABLE":
-        raise RuntimeError(
-            "Platform schema is not initialized; run `python -m app.init_db` explicitly"
-        )
+    bootstrap.ensure()
 
 
 @app.get("/upstream/v1/status")
@@ -55,14 +30,11 @@ def upstream_status() -> dict[str, Any]:
     st = upstream.status()
     if not st.get("available"):
         return st
-    selected_db = upstream.UPSTREAM_DB if scn.use_upstream() else scn.CSV_DB
-    st["root"] = "configured"
-    st["db"] = selected_db.name
     st["mapping"] = {
         "source": scn.source(),
         "entities": sorted((scn.UP_ENTITY_TABLE if scn.use_upstream()
                             else scn.CSV_ENTITY_TABLE).keys()),
-        "db": selected_db.name,
+        "db": str(upstream.UPSTREAM_DB) if scn.use_upstream() else str(scn.CSV_DB),
     }
     return st
 
@@ -81,10 +53,7 @@ def upstream_relations() -> dict[str, Any]:
 
 
 @app.get("/upstream/v1/tables/{name}")
-def upstream_table(
-    name: str,
-    limit: int = Query(default=20, ge=1, le=200),
-) -> dict[str, Any]:
+def upstream_table(name: str, limit: int = Query(default=20)) -> dict[str, Any]:
     from . import upstream
     return upstream.table_detail(name, limit)
 
@@ -115,7 +84,6 @@ def manual(request: Request) -> str:
 @app.post("/mock/c2/v1/semantic-query")
 def mock_c2(payload: dict[str, Any] = Body(...)) -> Any:
     """Mock C2：把下游语义查询模拟成 HTTP 服务（同进程）。"""
-    _validate_json_body(payload)
     from join.mock_c2.app import semantic_query
     return semantic_query(payload)
 
@@ -123,7 +91,6 @@ def mock_c2(payload: dict[str, Any] = Body(...)) -> Any:
 @app.post("/mock/g/v1/decide")
 def mock_g1(payload: dict[str, Any] = Body(...)) -> Any:
     """Mock G1：把上游授权决策模拟成 HTTP 服务（同进程）。"""
-    _validate_json_body(payload)
     from join.mock_g1.app import decide
     return decide(payload)
 
@@ -137,7 +104,6 @@ def mock_g1_users() -> Any:
 @app.post("/mock/d/v1/tasks")
 def mock_d_task(payload: dict[str, Any] = Body(...)) -> Any:
     """Mock D：给 F/G 一个假执行服务，payload.mock_case 指定返回状态。"""
-    _validate_json_body(payload)
     from join.mock_d.app import task
     return task(payload)
 
@@ -156,10 +122,17 @@ def mock_d_services() -> Any:
 
 @app.post("/demo/v1/ask")
 def demo_ask(payload: dict[str, Any] = Body(...)) -> Any:
-    """对话演示：自然语言 → 判断走 E 还是 D → 调我们的服务。"""
-    _validate_json_body(payload)
-    from demo.app import ask
-    return ask(payload)
+    """对话演示：默认走真 LLM；没配密钥时回退到确定性映射。"""
+    from .llm_chat import LLMConfigError, ask_llm
+    question = (payload or {}).get("question") or ""
+    try:
+        return ask_llm(question, user=(payload or {}).get("user") or "u_manager",
+                       context_hint=(payload or {}).get("context_hint") or "")
+    except LLMConfigError as err:
+        from demo.app import ask
+        out = ask(payload)
+        out["fallback"] = f"LLM 未启用：{err}"
+        return out
 
 
 @app.get("/demo", response_class=HTMLResponse)
@@ -325,11 +298,11 @@ def d_rules() -> dict[str, Any]:
 
 @app.get("/d/v1/assets")
 def d_assets() -> dict[str, Any]:
-    from .config import DATA_DIR
-    from .fg_json_store import read_json
+    import json
 
+    from .config import DATA_DIR
     p = DATA_DIR / "assets.json"
-    data = read_json(p) if p.exists() else {}
+    data = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
     return {"assets": list(data.values())}
 
 
@@ -353,7 +326,6 @@ def d_task_status(task_id: str) -> dict[str, Any]:
 @app.post("/d/v1/validate")
 def d_validate(envelope: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """逐项校验，不执行。控制台用它显示"每一步过没过"。"""
-    _validate_json_body(envelope)
     from . import d1
     return d1.diagnose(envelope)
 
@@ -368,10 +340,8 @@ def d_replay(task_id: str) -> dict[str, Any]:
     if not t or not t.get("envelope"):
         raise HTTPException(status_code=404, detail={"error": {
             "code": "INVALID_REQUEST", "message": "任务不存在或无可重放的信封"}})
-    from .fg_json_store import loads_json
-
-    env = loads_json(t["envelope"])
-    env["task_id"] = f"tsk_replay_{_uuid.uuid4().hex}"
+    env = _json.loads(t["envelope"])
+    env["task_id"] = f"tsk_replay_{_uuid.uuid4().hex[:10]}"
     result, code = handle(env)
 
     def _digest(ref: str | None) -> str | None:
@@ -380,7 +350,7 @@ def d_replay(task_id: str) -> dict[str, Any]:
         ev = store.get_evidence(ref)
         return (ev or {}).get("result_digest")
 
-    original = loads_json(t["result"]) if t.get("result") else None
+    original = _json.loads(t["result"]) if t.get("result") else None
     old_d = _digest(original.get("evidence_ref") if original else None)
     new_d = _digest(result.get("evidence_ref"))
     return {
@@ -402,36 +372,26 @@ def dev_raw(entity: str = Query(...), limit: int = Query(default=20)) -> dict[st
 
     默认关闭，DE_DEV=1 时可用。**这不是产品接口**，联调结束后应移除。
     """
-    if not _boolean_switch("DE_DEV"):
+    import os as _os
+
+    if _os.getenv("DE_DEV", "0") != "1":
         raise HTTPException(status_code=403, detail={"error": {
             "code": "AUTHORIZATION_DENIED", "message": "开发核对接口未启用（设置 DE_DEV=1）"}})
-    if not 1 <= limit <= 200:
-        raise HTTPException(status_code=400, detail={"error": {
-            "code": "INVALID_REQUEST", "message": "limit 必须为 1 至 200"}})
     from . import scenario
     try:
         table = scenario.table_of(entity)
     except Exception:
         raise HTTPException(status_code=400, detail={"error": {
             "code": "INVALID_REQUEST", "message": f"未知实体 {entity}"}})
-    with scenario.transaction() as c:
+    with scenario.connect() as c:
         rows = [dict(r) for r in c.execute(
             f"SELECT * FROM {table} LIMIT ?", (min(limit, 200),)).fetchall()]
     return {"entity": entity, "table": table, "row_count": len(rows), "rows": rows,
             "note": "原始物理列名，未做本体映射"}
 
 
-def _require_admin_access() -> None:
-    if not _boolean_switch("DE_ADMIN"):
-        raise HTTPException(status_code=403, detail={"error": {
-            "code": "AUTHORIZATION_DENIED",
-            "message": "服务管理写操作默认关闭（设置 DE_ADMIN=1）",
-        }})
-
-
 @app.post("/d/v1/tasks")
 def d_task(envelope: dict[str, Any] = Body(...)) -> Any:
-    _validate_json_body(envelope)
     result, _ = handle(envelope)
     if result["status"] == "FAILED":
         return JSONResponse(status_code=_status(result["error"]["code"]), content=result)
@@ -449,8 +409,6 @@ def d_evidence(evidence_id: str) -> dict[str, Any]:
 
 @app.post("/e/v1/services")
 def e_define(defn: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    _require_admin_access()
-    _validate_json_body(defn)
     try:
         return e.define(defn)
     except DeError as err:
@@ -472,8 +430,6 @@ def e_detail(service_id: str, version: str | None = Query(default=None)) -> dict
 
 @app.post("/e/v1/services/{service_id}/versions/{version}/publish")
 def e_publish(service_id: str, version: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    _require_admin_access()
-    _validate_json_body(body)
     try:
         return e.publish(service_id, version, body.get("channel", "default"),
                          body.get("auth_policy"))
@@ -488,7 +444,6 @@ def e_releases() -> dict[str, Any]:
 
 @app.post("/e/v1/services/{service_id}/versions/{version}/deprecate")
 def e_deprecate(service_id: str, version: str) -> dict[str, Any]:
-    _require_admin_access()
     if not store.get_service(service_id, version):
         raise HTTPException(status_code=404, detail={"error": {
             "code": "CAPABILITY_UNAVAILABLE", "message": "服务版本不存在"}})
@@ -520,8 +475,6 @@ def e_impact(asset_id: str = Query(...)) -> dict[str, Any]:
 
 @app.post("/e/v1/services/{service_id}/versions/{version}/retire")
 def e_retire(service_id: str, version: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    _require_admin_access()
-    _validate_json_body(body)
     try:
         return e.retire(service_id, version, bool(body.get("force")))
     except DeError as err:
@@ -530,18 +483,12 @@ def e_retire(service_id: str, version: str, body: dict[str, Any] = Body(default=
 
 @app.post("/admin/evidence/purge")
 def admin_purge(days: int | None = Query(default=None)) -> dict[str, Any]:
-    _require_admin_access()
-    if days is not None and not 0 <= days <= 3650:
-        raise HTTPException(status_code=400, detail={"error": {
-            "code": "INVALID_REQUEST",
-            "message": "days 必须为 0 至 3650",
-        }})
+    from . import d3
     return d3.purge(days)
 
 
 @app.post("/e/v1/services/{service_id}/versions/{version}/invoke")
 def e_invoke(service_id: str, version: str, body: dict[str, Any] = Body(...)) -> Any:
-    _validate_json_body(body)
     try:
         out = e.invoke(service_id, version, body.get("input") or {},
                        channel=body.get("channel"),
@@ -558,7 +505,6 @@ def e_invoke(service_id: str, version: str, body: dict[str, Any] = Body(...)) ->
 
 @app.post("/g/v1/decide")
 def g_decide(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    _validate_json_body(body)
     return MockAuthAdapter().decide(body.get("principal") or {},
                                     body.get("resource") or {},
                                     body.get("action", "EXECUTE"),
@@ -569,7 +515,6 @@ def _status(code: str) -> int:
     return {"INVALID_REQUEST": 400, "AUTHORIZATION_DENIED": 403, "ASSET_UNAVAILABLE": 404,
             "VERSION_INCOMPATIBLE": 409, "CAPABILITY_UNAVAILABLE": 422,
             "RESOURCE_LIMIT_EXCEEDED": 429, "EXECUTION_ERROR": 502,
-            "EXECUTION_TIMEOUT": 504,
             "INTERNAL_ERROR": 500}.get(code, 500)
 
 
