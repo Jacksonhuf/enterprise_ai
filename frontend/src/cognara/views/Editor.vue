@@ -135,6 +135,18 @@
         ></t-form
       >
     </div>
+    <section
+      class="config-boundary"
+      aria-labelledby="editor-boundary-title"
+    >
+      <span class="config-boundary-mark" aria-hidden="true">i</span>
+      <div>
+        <h2 id="editor-boundary-title">边界与说明</h2>
+        <p>
+          保存草稿不会改变线上发布。发布后生成不可变配置快照；能力使用授权由企业管理员独立管理，现有会话的下一轮使用当前发布版。
+        </p>
+      </div>
+    </section>
     <accessible-drawer
       v-model:visible="pickerVisible"
       :label="pickerKind === 'assets' ? '选择认知资产' : '选择服务版本'"
@@ -596,6 +608,38 @@ function confirmPicker() {
 .form-panel :deep(.t-form) {
   max-width:none;
   padding:26px 28px 30px;
+}
+.config-boundary {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+.config-boundary-mark {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.config-boundary h2 {
+  margin: 0 0 5px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.config-boundary p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.75;
 }
 .reference-empty {
   width:100%;
