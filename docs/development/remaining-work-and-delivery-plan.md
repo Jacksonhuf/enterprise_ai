@@ -4169,3 +4169,12 @@ error、pageerror或未捕获运行时错误。Cognara静态/交互测试`155/15
 3458模块生产构建通过。Figma逐页像素与人工签收、真实身份/A-B-C/MySQL/联合UAT
 仍待，R18保持开发中。证据见
 [test-report-r18-windows-chromium-smoke-20261130.md](test-report-r18-windows-chromium-smoke-20261130.md)。
+
+### 2026-11-30 增量：R15 最新宿主 Session 回归
+
+在最新`main`的固定WeKnora源码上重跑正式Session宿主门禁，`internal/handler/session`
+与`internal/application/service -run Session`均通过（4.638s、20.287s）。依赖版本
+继续由`go.mod/go.sum`锁定；首次因WSL测试模块缓存不完整而失败，补齐锁定模块后
+重跑通过，不改依赖清单。本次仍未启动正式Container，也未完成正式SessionService、
+消息/路由装配、生产身份/A-B-C/MySQL联调，R15保持开发中。证据见
+[test-report-r15-host-session-latest-20261130.md](test-report-r15-host-session-latest-20261130.md)。
