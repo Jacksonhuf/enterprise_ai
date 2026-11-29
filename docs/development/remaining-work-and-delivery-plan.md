@@ -3772,6 +3772,24 @@ outcome，便于区分success/partial/failed未投递记录；用量事件不复
 告警投递、MySQL事件存储及多实例仍待，R13/R21保持开发中或部分交付。证据见
 [test-report-r13-r21-outbox-outcome-inspection-20261129.md](test-report-r13-r21-outbox-outcome-inspection-20261129.md)。
 
+### 2026-11-29 增量：主分支承诺/拒答提交安全回归恢复
+
+`main@b279254`新增参考引擎缺口口径、LLM拒答和查询归一化时，误删或削弱了多项既有
+P0门禁，完整discovery由绿转红（`17 failures + 18 errors`）：场景库健康/事务/原子构建、
+LLM密钥与畸形意图校验、服务输入输出Schema、UTC时间戳、审计并发和有界JSON均受影响。
+
+恢复采用“保留目标功能、恢复安全边界”：重新接回场景库只读健康、事务和临时库原子替换；
+保留新缺口口径与`Inbound`映射，但只通过受控适配器取数；文档无语料仅返回
+`EMPTY/NO_CORPUS`，其他数据库损坏继续上抛；LLM新增`REFUSE`和实体/字段归一化，
+仍严格解析JSON、只接受明确`DEEPSEEK_API_KEY=`、限制文件/响应大小并拒绝不完整意图；
+服务Schema、UTC时间、审计锁和严格JSON读写全部恢复。
+
+新增7个回归测试；完整discovery`414`项`OK (skipped=3)`。隔离场景验收为指标/规则64、
+四场景37、控制台33、对话13全绿；受影响pytest`17/17`，定向ruff、Python编译和依赖检查
+通过。真实商业模型、真实A/B/C/MySQL/多实例及联合UAT仍待，不据此关闭R12/R16/R18–
+R22。证据见
+[test-report-main-regression-recovery-20261129.md](test-report-main-regression-recovery-20261129.md)。
+
 ### 2026-11-29 增量：R16真实LLM演示失败关闭
 
 真实LLM演示新增响应大小、对象/意图类型、SERVICE与TASK必填字段校验；缺少密钥时不再

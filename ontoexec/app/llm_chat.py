@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -21,10 +22,14 @@ import httpx
 
 from . import e as e_mod
 from .errors import DeError
+from .fg_json_store import loads_json
 
 LLM_BASE = os.getenv("DE_LLM_BASE", "https://api.deepseek.com")
 LLM_MODEL = os.getenv("DE_LLM_MODEL", "deepseek-flash")
 ENV_FILE = Path(os.getenv("DE_LLM_ENV_FILE", str(Path(__file__).resolve().parent.parent / ".env")))
+MAX_LLM_RESPONSE_BYTES = 1024 * 1024
+MAX_LLM_ENV_BYTES = 1024 * 1024
+MAX_LLM_KEY_LENGTH = 512
 
 # F 侧集成知识：指标/规则入参（D/E 目录里没有，见 ISSUE-007 / #244）
 METRIC_ARGS = {
@@ -93,33 +98,127 @@ class LLMConfigError(RuntimeError):
     pass
 
 
+def _validated_key(value: str, source: str) -> str:
+    key = value.strip()
+    if (
+        len(key) < 16
+        or len(key) > MAX_LLM_KEY_LENGTH
+        or any(char.isspace() or ord(char) < 32 for char in key)
+    ):
+        raise LLMConfigError(f"LLM 密钥配置无效：{source}")
+    return key
+
+
+def _env_file_key() -> str:
+    if not ENV_FILE.exists():
+        raise LLMConfigError("未配置 LLM 密钥")
+    try:
+        if ENV_FILE.stat().st_size > MAX_LLM_ENV_BYTES:
+            raise LLMConfigError("LLM 环境文件过大")
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise LLMConfigError("LLM 环境文件不可读") from exc
+    values = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("export "):
+            stripped = stripped[7:].lstrip()
+        name, separator, value = stripped.partition("=")
+        if separator and name.strip() == "DEEPSEEK_API_KEY":
+            value = value.strip()
+            if (
+                len(value) >= 2
+                and value[0] == value[-1]
+                and value[0] in ("'", '"')
+            ):
+                value = value[1:-1]
+            values.append(_validated_key(value, "DEEPSEEK_API_KEY"))
+    if not values:
+        raise LLMConfigError("未配置 LLM 密钥")
+    if len(set(values)) != 1:
+        raise LLMConfigError("LLM 环境文件包含冲突密钥")
+    return values[0]
+
+
 def _key() -> str:
     k = os.getenv("DEEPSEEK_API_KEY")
     if k:
-        return k.strip()
-    if ENV_FILE.exists():
-        m = re.search(r"sk-[A-Za-z0-9_\-]{16,}", ENV_FILE.read_text(encoding="utf-8", errors="ignore"))
-        if m:
-            return m.group(0)
-    raise LLMConfigError("未配置 LLM 密钥：设置 DEEPSEEK_API_KEY，或写入 ontoexec/.env")
+        return _validated_key(k, "DEEPSEEK_API_KEY")
+    return _env_file_key()
 
 
 def _chat(messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
     body: dict[str, Any] = {"model": LLM_MODEL, "messages": messages, "temperature": 0.1}
     if json_mode:
         body["response_format"] = {"type": "json_object"}
-    last: Exception | None = None
+    key = _key()
     for _ in range(3):
         try:
             r = httpx.post(f"{LLM_BASE}/chat/completions",
-                           headers={"Authorization": f"Bearer {_key()}",
+                           headers={"Authorization": f"Bearer {key}",
                                     "Content-Type": "application/json"},
                            json=body, timeout=90)
             r.raise_for_status()
-            return r.json()["choices"][0]["message"]["content"]
-        except Exception as exc:  # noqa: BLE001
-            last = exc
-    raise LLMConfigError(f"LLM 调用失败：{last}")
+            if len(r.content) > MAX_LLM_RESPONSE_BYTES:
+                raise ValueError("LLM response is too large")
+            content = r.json()["choices"][0]["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise ValueError("LLM response content is invalid")
+            return content
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+            continue
+    raise LLMConfigError("LLM 调用失败，已回退确定性演示")
+
+
+def _intent(raw: str) -> dict[str, Any]:
+    try:
+        intent = loads_json(raw)
+    except ValueError as exc:
+        raise LLMConfigError("LLM 返回的意图不是有效JSON") from exc
+    if not isinstance(intent, dict):
+        raise LLMConfigError("LLM 返回的意图必须是对象")
+    kind = intent.get("kind")
+    if kind == "SERVICE":
+        if (
+            not isinstance(intent.get("service_id"), str)
+            or not intent["service_id"].strip()
+            or (
+                intent.get("version") is not None
+                and (
+                    not isinstance(intent["version"], str)
+                    or not intent["version"].strip()
+                )
+            )
+            or not isinstance(intent.get("input", intent.get("payload", {})), dict)
+        ):
+            raise LLMConfigError("LLM 返回的服务意图不完整")
+    elif kind == "REFUSE":
+        reason = intent.get("reason")
+        suggest = intent.get("suggest")
+        if (
+            not isinstance(reason, str)
+            or not reason.strip()
+            or len(reason) > 300
+            or not isinstance(suggest, str)
+            or not suggest.strip()
+            or len(suggest) > 300
+        ):
+            raise LLMConfigError("LLM 返回的拒答意图不完整")
+    elif kind == "TASK":
+        if (
+            intent.get("capability_type") not in {
+                "RELATIONAL_SEMANTIC_QUERY",
+                "GRAPH_QUERY",
+                "DOCUMENT_RETRIEVAL",
+                "BASIC_METRIC",
+                "BASIC_RULE",
+            }
+            or not isinstance(intent.get("payload"), dict)
+        ):
+            raise LLMConfigError("LLM 返回的执行意图不完整")
+    else:
+        raise LLMConfigError("LLM 返回了不支持的意图类型")
+    return intent
 
 
 def _catalog() -> dict[str, Any]:
@@ -182,62 +281,111 @@ PROP_SYNONYM = {
     "requested_date": "requestedDate", "交期": "requestedDate",
     "wo_id": "woId", "工单号": "woId", "work_center": "workCenterId",
 }
+ENTITY_ASSETS = {
+    "CustomerOrder": "asset:supplychain.customer_order",
+    "Inventory": "asset:supplychain.inventory",
+    "ProductionOrder": "asset:supplychain.production_order",
+    "WorkCenter": "asset:supplychain.work_center",
+    "Document": "asset:supplychain.document",
+}
+ENTITY_ALIASES = {
+    item.casefold(): name
+    for name in ENTITY_ASSETS
+    for item in (
+        name,
+        name.replace("CustomerOrder", "customer_order"),
+        name.replace("ProductionOrder", "production_order"),
+        name.replace("WorkCenter", "work_center"),
+        name.replace("Document", "document"),
+        name.replace("Inventory", "inventory"),
+    )
+}
 
 
 def _guess_entity(text: str) -> str:
-    for ent, words in ENTITY_HINTS.items():
-        if any(w in text for w in words):
-            return ent
+    for entity, words in ENTITY_HINTS.items():
+        if any(word in text for word in words):
+            return entity
     return "CustomerOrder"
 
 
-def _normalize_task(intent: dict[str, Any], question: str) -> dict[str, Any]:
-    """把 LLM 的查询意图掰成 D 能接受的形状。"""
-    cap = intent.get("capability_type") or "RELATIONAL_SEMANTIC_QUERY"
-    pl = dict(intent.get("payload") or {})
-    blob = question + " " + json.dumps(pl, ensure_ascii=False)
+def _bounded_int(value: Any, default: int, maximum: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(1, min(parsed, maximum))
 
-    if cap == "RELATIONAL_SEMANTIC_QUERY":
-        ent = pl.get("entity_type") or pl.get("entity") or _guess_entity(blob)
-        ent = str(ent).split(".")[-1].split(":")[-1]
-        filters = pl.get("filters") or []
+
+def _normalize_task(intent: dict[str, Any], question: str) -> dict[str, Any]:
+    """Normalize validated model shape into the controlled D task envelope."""
+    capability = intent.get("capability_type")
+    payload = dict(intent.get("payload") or {})
+    blob = f"{question} {json.dumps(payload, ensure_ascii=False)}"
+
+    if capability == "RELATIONAL_SEMANTIC_QUERY":
+        entity = payload.get("entity_type") or payload.get("entity") or _guess_entity(blob)
+        entity = str(entity).split(".")[-1].split(":")[-1]
+        entity = ENTITY_ALIASES.get(entity.casefold())
+        if entity is None:
+            raise LLMConfigError("LLM 返回了不支持的业务实体")
+        filters = payload.get("filters") or []
         if isinstance(filters, dict):
-            filters = [{"property": k, "operator": "eq", "value": v} for k, v in filters.items()]
-        clean = []
-        for f in filters if isinstance(filters, list) else []:
-            if not isinstance(f, dict):
+            filters = [
+                {"property": key, "operator": "eq", "value": value}
+                for key, value in filters.items()
+            ]
+        if not isinstance(filters, list):
+            raise LLMConfigError("LLM 返回的查询过滤条件不完整")
+        clean: list[dict[str, Any]] = []
+        for item in filters:
+            if not isinstance(item, dict):
                 continue
-            prop = str(f.get("property") or f.get("field") or "")
+            prop = str(item.get("property") or item.get("field") or "")
             prop = PROP_SYNONYM.get(prop, PROP_SYNONYM.get(prop.lower(), prop))
-            val = f.get("value", f.get("val"))
-            if not prop or val in (None, ""):
+            value = item.get("value", item.get("val"))
+            if not prop or value in (None, ""):
                 continue
-            clean.append({"property": prop, "operator": f.get("operator") or "eq", "value": val})
-        payload = {"entity_type": ent, "filters": clean}
-        if pl.get("select"):
-            payload["select"] = pl["select"]
-        intent["capability_type"], intent["payload"] = cap, payload
-        intent.setdefault("asset_id", {
-            "CustomerOrder": "asset:supplychain.customer_order",
-            "Inventory": "asset:supplychain.inventory",
-            "ProductionOrder": "asset:supplychain.production_order",
-            "WorkCenter": "asset:supplychain.work_center",
-            "Document": "asset:supplychain.document",
-        }.get(ent, "asset:supplychain.customer_order"))
-    elif cap == "GRAPH_QUERY":
-        start = pl.get("start") or {}
+            clean.append({
+                "property": prop,
+                "operator": item.get("operator") or "eq",
+                "value": value,
+            })
+        if filters and not clean:
+            raise LLMConfigError("LLM 返回的查询过滤条件不完整")
+        normalized = {"entity_type": entity, "filters": clean}
+        if isinstance(payload.get("select"), list):
+            normalized["select"] = payload["select"]
+        intent["payload"] = normalized
+        intent.setdefault("asset_id", ENTITY_ASSETS.get(entity))
+    elif capability == "GRAPH_QUERY":
+        start = payload.get("start") or {}
+        if not isinstance(start, dict):
+            raise LLMConfigError("LLM 返回的图查询起点不完整")
         if not start.get("entity"):
-            start = {"entity": _guess_entity(blob), "id": pl.get("id") or ""}
-        intent["payload"] = {"start": start, "relations": pl.get("relations") or ["triggers"],
-                             "depth": min(int(pl.get("depth") or 2), 4)}
+            start = {"entity": _guess_entity(blob), "id": payload.get("id") or ""}
+        relations = payload.get("relations") or ["triggers"]
+        if not isinstance(relations, list) or not all(isinstance(x, str) for x in relations):
+            raise LLMConfigError("LLM 返回的图查询关系不完整")
+        intent["payload"] = {
+            "start": start,
+            "relations": relations,
+            "depth": _bounded_int(payload.get("depth"), 2, 4),
+        }
         intent.setdefault("asset_id", "asset:supplychain.customer_order")
-    elif cap == "DOCUMENT_RETRIEVAL":
-        intent["payload"] = {"query": pl.get("query") or question, "top_k": min(int(pl.get("top_k") or 3), 10)}
+    elif capability == "DOCUMENT_RETRIEVAL":
+        intent["payload"] = {
+            "query": payload.get("query") or question,
+            "top_k": _bounded_int(payload.get("top_k"), 3, 10),
+        }
         intent.setdefault("asset_id", "asset:supplychain.document")
-    elif cap == "BASIC_RULE":
-        if not pl.get("rule_ref"):
-            intent["capability_type"] = "RELATIONAL_SEMANTIC_QUERY"
-            return _normalize_task(intent, question)
+    elif capability == "BASIC_RULE" and not payload.get("rule_ref"):
+        intent["capability_type"] = "RELATIONAL_SEMANTIC_QUERY"
+        intent["payload"] = {"entity_type": _guess_entity(blob), "filters": []}
+        return _normalize_task(intent, question)
+
+    if not isinstance(intent.get("asset_id"), str) or not intent["asset_id"].strip():
+        raise LLMConfigError("LLM 返回的执行意图缺少可控资产")
     return intent
 
 
@@ -269,17 +417,24 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
     raw = _chat([{"role": "system", "content": SYSTEM_INTENT},
                  {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
                 json_mode=True)
-    intent = json.loads(raw)
+    intent = _intent(raw)
 
     if intent.get("kind") == "REFUSE":
-        reason = intent.get("reason") or "这个超出我能查的范围"
-        suggest = intent.get("suggest") or "可以问我库存、交期、缺口、产能这类问题"
+        reason = intent["reason"].strip().rstrip("。")
+        suggest = intent["suggest"].strip().rstrip("。")
         return {
-            "text": f"{reason.rstrip('。')}。{suggest.rstrip('。')}。",
-            "brief": {"did": "没有执行查询", "data": "无", "basis": reason,
-                      "conclusion": "这次没有给结论", "check": "换一个在数据范围内的问题再问"},
-            "path": "REFUSE", "understood": {"intent": reason, "order_id": ""},
-            "evidence_refs": [], "execution_ids": [],
+            "text": f"{reason}。{suggest}。",
+            "brief": {
+                "did": "没有执行查询",
+                "data": "无",
+                "basis": reason,
+                "conclusion": "这次没有给结论",
+                "check": "换一个在数据范围内的问题再问",
+            },
+            "path": "REFUSE",
+            "understood": {"intent": reason, "order_id": ""},
+            "evidence_refs": [],
+            "execution_ids": [],
             "result": {"status": "REFUSED", "steps": [], "service": None, "data": None},
             "llm": {"model": LLM_MODEL, "intent": intent},
         }
@@ -333,7 +488,7 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
         service = {"service_id": sid, "version": ver}
     else:
         from . import d as d_mod
-        import uuid
+
         env = {
             "task_id": f"llm_{uuid.uuid4().hex[:10]}",
             "capability_type": intent["capability_type"],
@@ -375,7 +530,7 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
     raw_talk = _chat([{"role": "system", "content": SYSTEM_TALK},
                       {"role": "user", "content": json.dumps(pack, ensure_ascii=False)}], json_mode=True)
     try:
-        talk = json.loads(raw_talk)
+        talk = loads_json(raw_talk)
         text = (talk.get("reply") or "").strip()
         brief = talk.get("brief") or {}
     except Exception:  # noqa: BLE001
