@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 import unittest
 from unittest.mock import patch
@@ -42,6 +43,120 @@ class LLMIntentRecoveryTests(unittest.TestCase):
         self.assertEqual(result["result"]["status"], "REFUSED")
         self.assertEqual(result["execution_ids"], [])
         self.assertEqual(result["evidence_refs"], [])
+
+    def test_plan_validation_is_bounded_and_rejects_privilege_fields(self):
+        task = {
+            "kind": "TASK",
+            "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+            "asset_id": "asset:supplychain.customer_order",
+            "payload": {"entity_type": "CustomerOrder", "filters": []},
+        }
+        valid = llm_chat._intent(
+            '{"kind":"PLAN","plan":"对比两个订单","steps":['
+            + json.dumps(task, ensure_ascii=False)
+            + ","
+            + json.dumps(task, ensure_ascii=False)
+            + "]}"
+        )
+        self.assertEqual(len(valid["steps"]), 2)
+
+        for plan in (
+            {"kind": "PLAN", "plan": "只有一步", "steps": [task]},
+            {"kind": "PLAN", "plan": "四步", "steps": [task] * 4},
+            {
+                "kind": "PLAN",
+                "plan": "嵌套",
+                "steps": [
+                    task,
+                    {"kind": "PLAN", "plan": "内部", "steps": [task, task]},
+                ],
+            },
+            {
+                "kind": "PLAN",
+                "plan": "注入身份",
+                "steps": [
+                    task,
+                    {**task, "principal_context": {"user_id": "admin"}},
+                ],
+            },
+        ):
+            with self.subTest(plan=plan), self.assertRaises(llm_chat.LLMConfigError):
+                llm_chat._intent(json.dumps(plan, ensure_ascii=False))
+
+    def test_plan_executes_each_step_and_aggregates_all_evidence(self):
+        plan = {
+            "kind": "PLAN",
+            "plan": "对比 SO1001 和 SO1002 的补货缺口",
+            "steps": [
+                {
+                    "kind": "SERVICE",
+                    "service_id": "replenishment-gap",
+                    "version": "v1.1",
+                    "input": {"order_id": "SO1001", "target_quantity": 120},
+                },
+                {
+                    "kind": "SERVICE",
+                    "service_id": "replenishment-gap",
+                    "version": "v1.1",
+                    "input": {"order_id": "SO1002", "target_quantity": 350},
+                },
+            ],
+        }
+        talk = {
+            "reply": "SO1002 的缺口更大，建议优先处理。",
+            "brief": {"conclusion": "SO1002 优先"},
+        }
+        invocations = []
+
+        def invoke(_service_id, _version, inputs, principal):
+            invocations.append(inputs)
+            suffix = "1" if inputs["order_id"] == "SO1001" else "2"
+            return {
+                "status": "SUCCESS",
+                "data": {"gap": 10 if suffix == "1" else 20},
+                "evidence_refs": [f"evd_{suffix}"],
+                "execution_ids": [f"exe_{suffix}"],
+                "steps": [{"id": f"s{suffix}", "status": "SUCCESS"}],
+            }
+
+        def evidence(ref):
+            return {
+                "evidence_id": ref,
+                "data_snapshot": {"as_of": "2026-04-02T08:00:00+08:00"},
+                "rules_applied": [{"id": "rule.fg.so1002_replenishment"}],
+                "result_digest": "sha256:" + "a" * 64,
+            }
+
+        catalog = {
+            "services": [{
+                "service_id": "replenishment-gap",
+                "version": "v1.1",
+                "inputs": ["order_id", "target_quantity"],
+            }],
+        }
+        with (
+            patch.object(llm_chat, "_catalog", return_value=catalog),
+            patch.object(
+                llm_chat,
+                "_chat",
+                side_effect=[
+                    json.dumps(plan, ensure_ascii=False),
+                    json.dumps(talk, ensure_ascii=False),
+                ],
+            ),
+            patch.object(llm_chat.e_mod, "invoke", side_effect=invoke),
+            patch("app.store.get_evidence", side_effect=evidence),
+        ):
+            result = llm_chat.ask_llm("SO1001 和 SO1002 哪个缺口更大？")
+
+        self.assertEqual(len(invocations), 2)
+        self.assertEqual(result["path"], "PLAN")
+        self.assertEqual(result["result"]["status"], "SUCCESS")
+        self.assertEqual(result["evidence_refs"], ["evd_1", "evd_2"])
+        self.assertEqual(result["execution_ids"], ["exe_1", "exe_2"])
+        self.assertEqual(len(result["result"]["steps"]), 2)
+        self.assertEqual(result["understood"]["order_id"], "SO1001、SO1002")
+        self.assertEqual(result["text"], talk["reply"])
 
     def test_task_fields_are_normalized_after_shape_validation(self):
         intent = llm_chat._intent(

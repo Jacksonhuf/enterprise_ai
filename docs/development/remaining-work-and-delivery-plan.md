@@ -3772,6 +3772,20 @@ outcome，便于区分success/partial/failed未投递记录；用量事件不复
 告警投递、MySQL事件存储及多实例仍待，R13/R21保持开发中或部分交付。证据见
 [test-report-r13-r21-outbox-outcome-inspection-20261129.md](test-report-r13-r21-outbox-outcome-inspection-20261129.md)。
 
+### 2026-11-29 增量：Issue #284 有界多步计划与证据聚合
+
+面向聚合、排序、计数和归因问题，演示F层新增受控`PLAN`：最多3个已校验的SERVICE/TASK
+子步骤；每步仍走原E服务或D五类能力，继续执行D1六项校验并产生D3证据。计划禁止嵌套、
+未知能力、额外身份/授权/URL字段和超预算步骤；任一步硬失败即停止，最终只汇总已实际
+产生的execution/evidence，不伪造缺失凭据。
+
+新增协议、权限边界、聚合和隔离真实D/E子进程测试。隔离两订单承诺计划产生`8`个执行号
+和`8`份凭据，耗时低于15秒；完整discovery`417`项`OK (skipped=3)`，隔离场景为
+指标/规则64、四场景37、控制台34、对话25全绿。真实商业模型下的64题重跑与“10题至少8题”
+尚未执行，因此Issue #284不关闭；该实现仅覆盖D/E演示编排，不宣称生产F/G或R22已验收。
+证据见
+[test-report-issue-284-plan-orchestration-20261129.md](test-report-issue-284-plan-orchestration-20261129.md)。
+
 ### 2026-11-29 增量：主分支承诺/拒答提交安全回归恢复
 
 `main@b279254`新增参考引擎缺口口径、LLM拒答和查询归一化时，误删或削弱了多项既有

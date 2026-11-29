@@ -53,6 +53,7 @@ def t_console_page() -> None:
     chk("没有找到符合条件的记录" in r.text, "控制台缺EMPTY业务文案")
     chk("结果不完整" in r.text, "控制台缺PARTIAL业务文案")
     chk("数据时点" in r.text, "控制台缺数据时点")
+    chk("拆成多步查询后对比汇总" in r.text, "控制台缺PLAN业务文案")
 
 
 def t_validate_ok() -> None:

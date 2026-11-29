@@ -1602,7 +1602,7 @@ async function sendChat() {
     <div class="kv">
       <div class="k">我的理解</div><div class="v">${esc((d.understood || {}).intent || '—')}</div>
       <div class="k">涉及的订单</div><div class="v">${esc((d.understood || {}).order_id || '没有指定')}</div>
-      <div class="k">处理方式</div><div class="v">${d.path === 'E' ? '按固定流程一步一步算' : '直接查数/算数'}</div>
+      <div class="k">处理方式</div><div class="v">${d.path === 'E' ? '按固定流程一步一步算' : d.path === 'PLAN' ? '拆成多步查询后对比汇总' : '直接查数/算数'}</div>
       <div class="k">一共几步</div><div class="v">${steps.length || 1} 步</div>
     </div>
     <div class="note" style="margin-top:8px">本次凭据</div>
