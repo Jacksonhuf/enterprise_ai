@@ -44,14 +44,16 @@ export interface Message {
 }
 export interface ServiceResult {
   service_execution_id: string;
-  status: string;
+  status: "SUCCESS" | "EMPTY" | "PARTIAL" | "FAILED";
   result: {
-    summary: string;
-    type: string;
-    columns: { name: string; data_type: string }[];
-    rows: (string | number)[][];
-  };
+    summary?: string;
+    type?: string;
+    columns?: { name: string; data_type: string }[];
+    rows?: (string | number)[][];
+  } | null;
   step_executions: { execution_id: string }[];
+  partial_reason?: string;
+  error?: { code: string; message: string; retryable: boolean } | null;
 }
 export interface Principal {
   tenant_id: string;

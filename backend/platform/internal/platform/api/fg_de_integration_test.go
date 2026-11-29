@@ -175,6 +175,7 @@ func TestFGDERevocationAndIsolation(t *testing.T) {
 	answer := msgs[1].(map[string]any)
 	evidence := "/api/v1/cognitive/evidence/" + answer["execution_id"].(string) + "?session_id=" + id + "&message_id=" + answer["id"].(string)
 	f.request("demo-outsider", "GET", evidence, nil, 404)
+	beforeDenied := f.store.Read()
 	var gid string
 	for _, g := range f.store.Read().Grants {
 		if g.Action == "service.invoke" && g.ResourceID == "replenishment-gap" {
@@ -186,6 +187,13 @@ func TestFGDERevocationAndIsolation(t *testing.T) {
 	f.request("demo-user", "GET", evidence, nil, 403)
 	if len(f.store.Read().Sessions[id].Messages) != 2 {
 		t.Fatal("denied turn must not append assistant output")
+	}
+	afterDenied := f.store.Read()
+	if !reflect.DeepEqual(beforeDenied.Usage, afterDenied.Usage) {
+		t.Fatal("denied turn must not create usage")
+	}
+	if !reflect.DeepEqual(beforeDenied.Outbox, afterDenied.Outbox) {
+		t.Fatal("denied turn must not create outbox events")
 	}
 }
 
@@ -321,11 +329,19 @@ func TestFGDECognitiveUnreachableBlocksReleaseAndChat(t *testing.T) {
 	dead := fmt.Sprintf("http://127.0.0.1:%d", freeTCPPort(t))
 	f.client.BaseURL = dead
 	a := f.store.Read().Apps["channel-replenishment"]
+	before := f.store.Read()
 	f.request("demo-engineer", "POST", "/api/v1/cognitive/apps/"+a.ID+"/release-checks", map[string]any{"expected_draft_revision": a.Revision}, 503)
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 503)
-	if len(f.store.Read().Sessions[id].Messages) != 0 {
+	after := f.store.Read()
+	if len(after.Sessions[id].Messages) != 0 {
 		t.Fatal("failed turn must not persist messages")
+	}
+	if !reflect.DeepEqual(before.Usage, after.Usage) {
+		t.Fatal("unreachable D/E must not create usage")
+	}
+	if !reflect.DeepEqual(before.Outbox, after.Outbox) {
+		t.Fatal("unreachable D/E must not create outbox events")
 	}
 }
 
@@ -360,6 +376,7 @@ func TestFGDECognitiveClientTimeout(t *testing.T) {
 
 			f.client.BaseURL = slow.URL
 			f.client.HTTP = &http.Client{Timeout: time.Second}
+			before := f.store.Read()
 			id := f.session()
 			f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 503)
 			select {
@@ -367,8 +384,15 @@ func TestFGDECognitiveClientTimeout(t *testing.T) {
 			default:
 				t.Fatal("D/E handler did not enter the intended stall before the timeout")
 			}
-			if messages := f.store.Read().Sessions[id].Messages; len(messages) != 0 {
+			after := f.store.Read()
+			if messages := after.Sessions[id].Messages; len(messages) != 0 {
 				t.Fatalf("timeout must not commit chat messages: got %d", len(messages))
+			}
+			if !reflect.DeepEqual(before.Usage, after.Usage) {
+				t.Fatal("timeout must not create usage")
+			}
+			if !reflect.DeepEqual(before.Outbox, after.Outbox) {
+				t.Fatal("timeout must not create outbox events")
 			}
 		})
 	}

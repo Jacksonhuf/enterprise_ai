@@ -84,7 +84,13 @@
           >访问受限</t-tag
         >
         <div class="message-content">{{ m.content }}</div>
-        <div v-if="m.result?.result?.rows" class="result-card">
+        <t-alert
+          v-if="resultNotice(m)"
+          class="message-result-alert"
+          :theme="resultNotice(m)?.tone"
+          :message="resultNotice(m)?.message"
+        />
+        <div v-if="m.result?.result?.rows && m.result?.result?.columns" class="result-card">
           <div class="result-title">
             物料原始缺口 <span class="badge">单位：件</span>
           </div>
@@ -274,6 +280,7 @@ import { api, prefix, sendTurn, formatAPIError } from "../api";
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
+import { serviceResultNotice } from "../serviceResultNotice";
 import {
   STOP_RECEIVING_ANNOUNCEMENT,
   STOP_RECEIVING_NOTICE,
@@ -393,6 +400,9 @@ function keydown(e: KeyboardEvent) {
     e.preventDefault();
     send();
   }
+}
+function resultNotice(message: Message) {
+  return serviceResultNotice(message.result);
 }
 async function chooseSuggestion(question: string) {
   draft.value = question;
@@ -563,4 +573,5 @@ async function copy(text: string) {
 .detail-list code {
   overflow-wrap:anywhere;
 }
+.message-result-alert { margin-top:12px; }
 </style>
