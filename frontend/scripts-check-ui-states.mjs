@@ -35,6 +35,8 @@ const contracts = {
   ],
   "Chat.vue": [
     "chat-initial-loading",
+    "loadError",
+    "重试进入会话",
     "chat-welcome",
     "processing",
     "composer",

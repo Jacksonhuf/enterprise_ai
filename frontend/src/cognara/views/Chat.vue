@@ -1,6 +1,6 @@
 <template>
   <section class="chat-page" :aria-busy="initialLoading || running">
-    <header class="chat-header" v-show="!initialLoading">
+    <header class="chat-header" v-show="!initialLoading && !loadError">
       <div class="chat-title-group">
         <span class="chat-eyebrow">应用对话</span>
         <h1>{{ application.name || "应用对话" }}</h1>
@@ -11,6 +11,16 @@
         <span class="badge traceable">结果可追溯</span>
       </div>
     </header>
+    <t-alert v-if="loadError" theme="error" aria-live="off" :message="loadError" />
+    <t-button
+      v-if="loadError"
+      class="chat-load-retry"
+      variant="outline"
+      :loading="initialLoading"
+      :disabled="initialLoading"
+      @click="loadSession"
+      >重试进入会话</t-button
+    >
     <t-alert v-if="error" theme="error" aria-live="off" :message="error" />
     <t-alert v-if="history.error" theme="error" aria-live="off" :message="history.error" />
     <section v-if="initialLoading" class="chat-initial-loading" aria-live="polite">
@@ -20,11 +30,11 @@
         <span>核对会话归属、应用发布与可读取的历史记录…</span>
       </div>
     </section>
-    <div class="history-actions" v-show="!initialLoading">
+    <div class="history-actions" v-show="!initialLoading && !loadError">
       <t-button :disabled="running" :loading="history.loading" variant="text" @click="refreshHistory">刷新记录</t-button>
       <t-button v-if="history.cursor" :disabled="running" :loading="history.loading" variant="outline" @click="loadOlder">加载较早消息</t-button>
     </div>
-    <div ref="scrollArea" class="chat-scroll" v-show="!initialLoading">
+    <div ref="scrollArea" class="chat-scroll" v-show="!initialLoading && !loadError">
       <div v-if="!messages.length" class="chat-welcome">
         <div class="welcome-mark"><img src="/brand/cognara-mark.svg" alt="" /></div>
         <span class="chat-eyebrow">业务问答</span>
@@ -116,7 +126,7 @@
         </div>
       </div>
     </div>
-    <div ref="composerArea" class="composer" v-show="!initialLoading">
+    <div ref="composerArea" class="composer" v-show="!initialLoading && !loadError">
       <div class="composer-header">
         <div>
           <strong>继续提问</strong>
@@ -218,6 +228,7 @@ const route = useRoute(),
   draft = ref(""),
   running = ref(false),
   error = ref(""),
+  loadError = ref(""),
   scrollArea = ref<HTMLElement | null>(null),
   composerArea = ref<HTMLElement | null>(null),
   evidenceVisible = ref(false),
@@ -267,10 +278,12 @@ async function bottom() {
     behavior: "smooth",
   });
 }
-onMounted(async () => {
-  announcePolite("正在读取应用会话");
+async function loadSession() {
   const request = metadataRequests.begin();
   if (request === null) return;
+  loadError.value = "";
+  initialLoading.value = true;
+  announcePolite("正在读取应用会话");
   try {
     const data = await api(`/api/v1/sessions/${route.params.sessionId}?include_messages=false`, {
       signal: pageController.signal,
@@ -280,17 +293,19 @@ onMounted(async () => {
       throw new Error("会话与应用不匹配");
     application.value = data.application;
     await refreshHistory();
+    if (pageController.signal.aborted || !metadataRequests.isCurrent(request)) return;
     announcePolite("应用会话已加载");
   } catch (e) {
     if (pageController.signal.aborted || !metadataRequests.isCurrent(request)) return;
-    error.value = formatAPIError(e);
-    announceAssertive(error.value);
+    loadError.value = formatAPIError(e);
+    announceAssertive(`应用会话加载失败：${loadError.value}`);
   } finally {
     if (!pageController.signal.aborted && metadataRequests.isCurrent(request)) {
       initialLoading.value = false;
     }
   }
-});
+}
+onMounted(loadSession);
 function disposePage() {
   metadataRequests.dispose();
   evidenceRequests.dispose();
@@ -414,4 +429,5 @@ async function copy(text: string) {
 
 <style scoped>
 .history-actions { display: flex; gap: 8px; padding: 8px 20px; }
+.chat-load-retry { margin: 10px 0; }
 </style>

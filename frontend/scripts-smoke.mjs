@@ -160,6 +160,12 @@ try {
  assert.equal(await navSearch.inputValue(),'');
  assert.equal(await navSearch.evaluate(el=>el===document.activeElement),true);
  await page.getByRole('button',{name:/^进入应用：/}).first().click();await page.waitForURL('**/chat/**');
+ const validChatPath=new URL(page.url()).pathname;
+ await page.goto('http://127.0.0.1:14173/apps/wrong-app/chat/'+validChatPath.split('/chat/')[1]);
+ await page.getByRole('button',{name:'重试进入会话',exact:true}).waitFor();
+ assert.equal(await page.locator('.composer').isVisible(),false);
+ assert.equal(await page.locator('.history-actions').isVisible(),false);
+ await page.goto('http://127.0.0.1:14173'+validChatPath);await page.getByLabel('继续提问',{exact:true}).waitFor();
  const input=page.locator('textarea');await input.fill('SO1002需求增加到350');await input.press('Shift+Enter');assert.equal(await page.locator('.message').count(),0);
  await input.fill('SO1002需求增加到350');await input.press('Enter');await page.locator('.message.assistant').waitFor();assert.match(await page.locator('.message.assistant').innerText(),/276.6/);
  await page.goto('http://127.0.0.1:14173/apps');await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
