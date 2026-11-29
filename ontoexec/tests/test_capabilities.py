@@ -169,7 +169,7 @@ chk(rule("rule.priority.downgrade_cost",
 # ------------------------------------------------------------------ 注册与目录
 print("⑯ 注册表与目录一致性")
 chk(len(M.METRICS) == 10, f"应有 10 个指标，实际 {len(M.METRICS)}")
-chk(len(R.RULES) == 11, f"应有 11 条规则，实际 {len(R.RULES)}")
+chk(len(R.RULES) == 12, f"应有 12 条规则，实际 {len(R.RULES)}")
 for ref in ["metric.operation.duration", "metric.wc.overtime_cost",
             "metric.order.priority_downgrade_cost", "metric.supplier.lead_time",
             "metric.order.completion_deviation", "metric.supplier.delivery_score",
@@ -178,7 +178,8 @@ for ref in ["metric.operation.duration", "metric.wc.overtime_cost",
 for ref in ["rule.vip.protect", "rule.inventory.no_double_commit",
             "rule.inventory.inbound_window", "rule.bom.alternative_allowed",
             "rule.operation.no_skip", "rule.material.shelf_life",
-            "rule.overtime.cost_limit", "rule.priority.downgrade_cost"]:
+            "rule.overtime.cost_limit", "rule.priority.downgrade_cost",
+            "rule.fg.so1002_replenishment"]:
     chk(ref in R.RULES, f"{ref} 应已注册")
 
 print(f"\nPASS {PASS} 项" + (f" / FAIL {FAIL} 项：" if FAIL else " / ALL GREEN"))

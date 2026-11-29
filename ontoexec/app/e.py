@@ -9,17 +9,28 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from jsonschema import Draft7Validator, SchemaError
+
 from . import contracts, d, store
 from .errors import DeError
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 # ---------------------------------------------------------------- E1 定义
 def define(defn: dict[str, Any]) -> dict[str, Any]:
     contracts.service_definition(defn)
+    for field in ("input_schema", "output_schema"):
+        try:
+            Draft7Validator.check_schema(defn[field])
+        except SchemaError as exc:
+            raise DeError(
+                "INVALID_REQUEST",
+                f"{field} is not a valid JSON Schema",
+                stage="E1",
+            ) from exc
     if store.get_service(defn["service_id"], defn["version"]):
         raise DeError("INVALID_REQUEST",
                       f"版本已存在且不可变：{defn['service_id']}@{defn['version']}", stage="E1")
@@ -252,6 +263,22 @@ def _with_defaults(defn: dict[str, Any], input_data: dict[str, Any]) -> dict[str
     return out
 
 
+def validate_service_output(defn: dict[str, Any], output: dict[str, Any]) -> None:
+    schema = defn.get("output_schema") or {"type": "object"}
+    validator = Draft7Validator(schema)
+    errs = sorted(validator.iter_errors(output), key=lambda e: list(e.path))
+    if not errs:
+        return
+    first = errs[0]
+    where = "/".join(str(p) for p in first.path)[:256] or "(root)"
+    raise DeError(
+        "EXECUTION_ERROR",
+        "服务输出不符合契约",
+        stage="E3",
+        detail={"path": where},
+    )
+
+
 def invoke(service_id: str, version: str, input_data: dict[str, Any],
            channel: str | None = None, principal: dict[str, Any] | None = None,
            correlation: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -282,7 +309,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
     failures: list[dict[str, Any]] = []
     step_log: list[dict[str, Any]] = []
     # 每次调用必须是独立 request_id，否则会命中 D 的幂等缓存返回旧结果
-    rid = (correlation or {}).get("request_id") or f"req_{uuid.uuid4().hex[:12]}"
+    rid = (correlation or {}).get("request_id") or f"req_{uuid.uuid4().hex}"
     from .fg_context import authorization
 
     task_namespace = rid
@@ -333,7 +360,12 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         evidence_refs.append(result.get("evidence_ref"))
 
         if result["status"] == "FAILED":
-            step_log.append({"id": sid, "status": "FAILED", "error": result.get("error")})
+            step_log.append({
+                "id": sid,
+                "execution_id": result["execution_id"],
+                "status": "FAILED",
+                "error": result.get("error"),
+            })
             if policy == "CONTINUE_WITH_PARTIAL":
                 failures.append(result.get("error") or {"code": "EXECUTION_ERROR"})
                 continue
@@ -348,7 +380,11 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
                 "evidence_refs": evidence_refs,
             }
         if result["status"] == "EMPTY" and (step.get("on_empty") or "CONTINUE") == "FAIL":
-            step_log.append({"id": sid, "status": "EMPTY"})
+            step_log.append({
+                "id": sid,
+                "execution_id": result["execution_id"],
+                "status": "EMPTY",
+            })
             return {
                 "service": {"service_id": service_id, "version": version, "dep_snapshot": deps},
                 "status": "EMPTY",
@@ -390,6 +426,8 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             "evidence_refs": evidence_refs,
         }
 
+    if output:
+        validate_service_output(defn, output)
     return {
         "service": {"service_id": service_id, "version": version, "dep_snapshot": deps},
         "status": "SUCCESS" if output else "EMPTY",

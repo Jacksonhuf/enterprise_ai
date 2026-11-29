@@ -96,6 +96,8 @@ jobs:
           COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-token python3 ontoexec/scripts/fg_de_smoke.py
       - name: D/E complete unittest discovery
         run: python -W error::ResourceWarning -m unittest discover -s ontoexec/tests -p 'test_*.py'
+      - name: D/E isolated scenario acceptance
+        run: python -W error::ResourceWarning ontoexec/scripts/check_scenario_acceptance.py
       - name: F/G ↔ D/E integrated smoke (SO1002 usage + outbox)
         run: |
           COGNARA_SERVICE_TOKEN=ci-fg-de-smoke-integrated FG_DE_SMOKE_INTEGRATED=1 \
