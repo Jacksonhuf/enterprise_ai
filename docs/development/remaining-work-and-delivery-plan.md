@@ -3820,6 +3820,17 @@ E输出Schema校验。上述门禁均已恢复，场景输出Schema按实际映�
 R21保持部分交付。证据见
 [test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
 
+### 2026-11-29 增量：R21快照恢复异常回滚
+
+本地快照恢复改为全组件暂存、现有目标备份、逐个替换；任一替换失败时按逆序恢复已替换的
+JSON、平台SQLite和业务SQLite，避免常规I/O异常留下部分恢复。旧暂存/回滚文件存在时拒绝
+自动覆盖并要求人工核查。
+
+快照专项`11/11`、完整discovery`402`项`OK (skipped=3)`通过，Python编译、依赖和差异
+检查通过。进程崩溃/断电仍可能留下混合版本，生产MySQL/PITR、RPO/RTO和联合UAT仍待，
+R21保持部分交付。证据见
+[test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
+
 ### 2026-11-29 增量：R16自然对话安全门禁续修
 
 自然对话/证据侧栏提交曾再次移除严格JSON、意图结构和提供方错误脱敏，完整回归出现
