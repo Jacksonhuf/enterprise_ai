@@ -1198,10 +1198,13 @@
     "/internal/v1/resources/{id}/content-projection": {
       "get": {
         "operationId": "FGX_18",
-        "summary": "FGX_18 proposed Python C1 facade",
+        "summary": "FGX_18 bounded Python C1 resource projection facade",
         "x-provider": "Python C1 facade",
         "x-feature-gate": "RESOURCE_PROJECTION",
-        "x-implementation-status": "PROPOSED_NOT_IMPLEMENTED",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_resource_projection_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],

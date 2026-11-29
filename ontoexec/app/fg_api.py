@@ -59,6 +59,7 @@ from .fg_support import (
     invocation_purpose,
     issue_context_receipt,
     paginate,
+    resource_projection,
     rule_only,
     service_discovery_rows,
     service_steps_allowed,
@@ -673,6 +674,27 @@ def _references_validate_request(request: Request, body: dict):
 def references_validate(request: Request, body: dict = Body(...)):
     try:
         return _references_validate_request(request, body)
+    except DeError as exc:
+        return _contract_error_response(request, exc)
+    except Exception:
+        return _unexpected_error_response(request)
+
+
+def _resource_content_projection_request(request: Request, resource_id: str):
+    auth = FGAuthorization(request)
+    request_id = request.headers.get("x-request-id", "")
+    if not FG_REQUEST_ID_PATTERN.fullmatch(request_id):
+        raise DeError("INVALID_REQUEST", "X-Request-ID is required")
+    if not 1 <= len(resource_id) <= 128:
+        raise DeError("INVALID_REQUEST", "Resource ID must be 1-128 characters")
+    auth.check("ASSET", resource_id, "asset.context.read")
+    return resource_projection(resource_id)
+
+
+@app.get("/internal/v1/resources/{id}/content-projection")
+def resource_content_projection(request: Request, id: str):
+    try:
+        return _resource_content_projection_request(request, id)
     except DeError as exc:
         return _contract_error_response(request, exc)
     except Exception:

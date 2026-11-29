@@ -4145,3 +4145,16 @@ partial/canceled，仅匹配审计事件，用量事件不会因同名字段被�
 `OK (skipped=3)`，定向ruff与`compileall`通过。仍是本地Mock G1/C2验收台，不替代
 Figma逐页签收、真实身份/A-B-C/MySQL/多实例或联合UAT；R18/R19保持开发中。证据见
 [test-report-r18-r19-demo-evidence-return-20261129.md](test-report-r18-r19-demo-evidence-return-20261129.md)。
+
+### 2026-11-30 增量：FGX-18有界资源投影
+
+在F/G Python门面补齐`GET /internal/v1/resources/{id}/content-projection`，当前
+仅对获权的`inventory-policy`返回有界文本预览、来源定位和脱敏说明。路由要求服务
+身份、委托、调用用途与请求ID，并先执行G1 `asset.context.read`；拒绝、不可达、
+未知资源均失败关闭，不调用D Runtime。FGX-11 `RESOURCE_PROJECTION`能力改为可用，
+但明确不代表完整C1解析、原文件下载或生产集成。
+
+FGX-18和相邻F/G契约pytest `65/65`、FGX元数据门禁`13`个本地路由、完整unittest
+discovery `419`项`OK (skipped=3)`，隔离场景`64/49/34/96`全绿，Python编译通过。
+R11继续保持开发中：真实C1提供方、生产索引、原文件链路和联合UAT仍待。证据见
+[test-report-fgx18-resource-projection-20261130.md](test-report-fgx18-resource-projection-20261130.md)。

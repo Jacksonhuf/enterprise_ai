@@ -71,6 +71,23 @@ FG_BRIDGE_ASSETS: dict[str, dict[str, Any]] = {
     },
 }
 
+RESOURCE_PROJECTIONS: dict[str, dict[str, Any]] = {
+    "inventory-policy": {
+        "resource_id": "inventory-policy",
+        "resolved_version": "v1",
+        "display_name": "库存管理制度",
+        "projection": {
+            "media_type": "text/plain",
+            "text": "库存可用量口径需核对在途与占用；分析不等于交期承诺。",
+            "truncated": True,
+        },
+        "source_references": [
+            {"source_id": "inventory-policy", "locator": "section:3"}
+        ],
+        "redactions": [],
+    }
+}
+
 # Mirror the frozen AssetContextRequest, without introducing a runtime dependency
 # on the monorepo's contracts directory (the D/E image is built from ontoexec).
 ASSET_CONTEXT_REQUEST = Draft7Validator({
@@ -926,6 +943,20 @@ def asset_context_items(asset_id: str, level: str) -> dict[str, Any]:
             ["该指标尚未接通受支持的执行契约；上下文回执不代表允许执行"]
             if readiness == "NOT_READY" else []),
         "related_refs": [],
+    }
+
+
+def resource_projection(resource_id: str) -> dict[str, Any]:
+    projection = RESOURCE_PROJECTIONS.get(resource_id)
+    if projection is None:
+        raise DeError("ASSET_UNAVAILABLE", "Resource projection is unavailable")
+    return {
+        **projection,
+        "projection": dict(projection["projection"]),
+        "source_references": [
+            dict(reference) for reference in projection["source_references"]
+        ],
+        "redactions": list(projection["redactions"]),
     }
 
 
