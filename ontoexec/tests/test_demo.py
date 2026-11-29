@@ -163,7 +163,18 @@ def main() -> int:
             chk(len(r10["evidence_refs"]) == 3, "工作中心排序应保留三类查询证据")
             chk(len(r10["execution_ids"]) == 3, "工作中心排序应保留三个执行号")
 
-            for result in (r, r2, r3, r4, r5, r6, r7, r8, r9, r10):
+            r11 = c.post(
+                "/demo/v1/ask",
+                json={"question": "为什么 A100 还能走替代路线？"},
+            ).json()
+            chk(r11["path"] == "PLAN", f"替代路线归因应走多步计划：{r11}")
+            chk("COMP_CHIP_X1_ALT" in r11["text"], f"替代料未展示：{r11['text']}")
+            chk("180" in r11["text"], f"替代料可用量未展示：{r11['text']}")
+            chk("已批准" in r11["text"], f"替代批准依据未展示：{r11['text']}")
+            chk(len(r11["evidence_refs"]) == 3, "替代路线归因应保留 BOM、规则和库存证据")
+            chk(len(r11["execution_ids"]) == 3, "替代路线归因应保留三个执行号")
+
+            for result in (r, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11):
                 chk(bool((result.get("text") or "").strip()), "演示回答不能为空")
                 error = (result.get("result") or {}).get("error") or {}
                 chk(

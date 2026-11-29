@@ -613,6 +613,184 @@ def answer_work_center_load(user: str) -> dict[str, Any]:
     }
 
 
+def answer_alternative_root_cause(user: str) -> dict[str, Any]:
+    bom_response = _post(
+        "/d/v1/tasks",
+        _envelope(
+            "RELATIONAL_SEMANTIC_QUERY",
+            "asset:supplychain.bom_level",
+            {
+                "entity_type": "BOMLevel",
+                "filters": [
+                    {"property": "bomItemId", "operator": "eq", "value": "BOMI_A100_1"}
+                ],
+            },
+            user,
+        ),
+    )
+    if bom_response.get("status") == "FAILED":
+        return {"path": "PLAN", "result": bom_response, "text": _err_text(bom_response)}
+    bom_rows = ((bom_response.get("data") or {}).get("rows") or [])
+    if bom_response.get("status") != "SUCCESS" or not bom_rows:
+        return {
+            "path": "PLAN",
+            "result": bom_response,
+            "text": "没有查到 A100 芯片对应的 BOM 行，无法确认替代依据。",
+        }
+
+    rule_response = _post(
+        "/d/v1/tasks",
+        _envelope(
+            "BASIC_RULE",
+            "asset:supplychain.bom_level",
+            {
+                "rule_ref": "rule.bom.alternative_allowed",
+                "inputs": {"bomItemId": "BOMI_A100_1"},
+            },
+            user,
+        ),
+    )
+    evidence_refs = [
+        response["evidence_ref"]
+        for response in (bom_response, rule_response)
+        if response.get("evidence_ref")
+    ]
+    execution_ids = [
+        response["execution_id"]
+        for response in (bom_response, rule_response)
+        if response.get("execution_id")
+    ]
+    if rule_response.get("status") == "FAILED":
+        return {
+            "path": "PLAN",
+            "result": rule_response,
+            "text": _err_text(rule_response),
+        }
+    if rule_response.get("status") != "SUCCESS":
+        return {
+            "path": "PLAN",
+            "result": {
+                "status": "EMPTY",
+                "data": {"bom": bom_rows[0], "rule": rule_response.get("data")},
+                "evidence_refs": evidence_refs,
+                "execution_ids": execution_ids,
+            },
+            "text": "替代规则没有返回可解释结果，无法确认替代路线依据。",
+        }
+
+    rule_data = rule_response.get("data") or {}
+    rule_detail = rule_data.get("detail") or {}
+    approved = [
+        row
+        for row in (rule_detail.get("candidates") or [])
+        if isinstance(row, dict)
+        and str(row.get("approval_status") or "").strip().casefold() == "approved"
+    ]
+    if rule_data.get("value") is not True or not approved:
+        return {
+            "path": "PLAN",
+            "result": {
+                "status": "SUCCESS",
+                "data": {
+                    "bom": bom_rows[0],
+                    "alternative_allowed": False,
+                    "candidates": rule_detail.get("candidates") or [],
+                },
+                "evidence_refs": evidence_refs,
+                "execution_ids": execution_ids,
+            },
+            "text": (
+                "A100 当前不能走替代路线：替代规则未找到已批准替代料。"
+            ),
+        }
+
+    alternative = approved[0]
+    alternative_item = str(alternative.get("alt_item_id") or "")
+    inventory_response = _post(
+        "/d/v1/tasks",
+        _envelope(
+            "RELATIONAL_SEMANTIC_QUERY",
+            "asset:supplychain.inventory",
+            {
+                "entity_type": "Inventory",
+                "filters": [
+                    {"property": "itemId", "operator": "eq", "value": alternative_item},
+                    {"property": "plantId", "operator": "eq", "value": "PLANT1"},
+                ],
+            },
+            user,
+        ),
+    )
+    if inventory_response.get("evidence_ref"):
+        evidence_refs.append(inventory_response["evidence_ref"])
+    if inventory_response.get("execution_id"):
+        execution_ids.append(inventory_response["execution_id"])
+    if inventory_response.get("status") == "FAILED":
+        return {
+            "path": "PLAN",
+            "result": inventory_response,
+            "text": _err_text(inventory_response),
+        }
+    inventory_rows = ((inventory_response.get("data") or {}).get("rows") or [])
+    if inventory_response.get("status") != "SUCCESS" or not inventory_rows:
+        return {
+            "path": "PLAN",
+            "result": {
+                "status": "PARTIAL",
+                "data": {
+                    "bom": bom_rows[0],
+                    "alternative_allowed": True,
+                    "alternative": alternative,
+                    "inventory": None,
+                },
+                "evidence_refs": list(dict.fromkeys(evidence_refs)),
+                "execution_ids": list(dict.fromkeys(execution_ids)),
+            },
+            "text": (
+                f"A100 的 {alternative_item} 已通过替代规则，但没有查到 PLANT1 "
+                "可用库存，无法确认库存是否足以支撑具体订单。"
+            ),
+        }
+
+    inventory = inventory_rows[0]
+    substitutions = [
+        {
+            "alternative_item": alternative_item,
+            "approval_status": alternative.get("approval_status"),
+            "substitution_ratio": alternative.get("substitution_ratio"),
+            "available": inventory.get("available"),
+            "plant_id": inventory.get("plantId"),
+        }
+    ]
+    result = {
+        "status": "SUCCESS",
+        "data": {
+            "bom_item": bom_rows[0],
+            "alternative_allowed": True,
+            "substitutions": substitutions,
+            "limitations": [
+                "本回答证明替代规则已批准且替代料有可用库存",
+                "具体订单是否全部覆盖仍需订单需求数量与替代配比",
+            ],
+        },
+        "evidence_refs": list(dict.fromkeys(evidence_refs)),
+        "execution_ids": list(dict.fromkeys(execution_ids)),
+    }
+    available = inventory.get("available")
+    ratio = alternative.get("substitution_ratio")
+    return {
+        "path": "PLAN",
+        "result": result,
+        "text": (
+            f"A100 的 BOM 行 {bom_rows[0].get('bomItemId')} 关联原物料 "
+            f"{bom_rows[0].get('childItemId')}；替代规则找到已批准物料 "
+            f"{alternative_item}，替代比例 {ratio}。PLANT1 当前可用 {available} 件，"
+            "所以替代规则和库存条件均支持走替代路线；具体订单能否全部覆盖仍需"
+            "按订单需求数量核算。"
+        ),
+    }
+
+
 def answer_gap_details(
     u: dict[str, Any],
     user: str,
@@ -815,6 +993,12 @@ def ask(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         )
     ):
         out = answer_work_center_load(user)
+    elif (
+        "A100" in question
+        and any(word in question for word in ("替代路线", "替代料", "走替代"))
+        and any(word in question for word in ("为什么", "还能", "能走", "可以走"))
+    ):
+        out = answer_alternative_root_cause(user)
     elif u["order_id"] and any(
         word in question for word in ("哪些料缺", "缺哪些料", "哪些物料缺", "缺什么料")
     ):
