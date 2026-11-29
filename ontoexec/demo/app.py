@@ -106,13 +106,19 @@ def _llm_intent(question: str) -> str | None:
         return None
 
 
-def _envelope(cap: str, asset: str, payload: dict[str, Any], user: str) -> dict[str, Any]:
+def _envelope(
+    cap: str,
+    asset: str,
+    payload: dict[str, Any],
+    user: str,
+    limit: int = 20,
+) -> dict[str, Any]:
     return {
         "task_id": f"tsk_{uuid.uuid4().hex[:12]}",
         "capability_type": cap,
         "target": {"asset_id": asset},
         "payload": payload,
-        "execution_options": {"limit": 20, "timeout_ms": 5000},
+        "execution_options": {"limit": limit, "timeout_ms": 5000},
         "correlation_context": {"request_id": f"req_{uuid.uuid4().hex[:8]}",
                                 "application_id": "demo-agent"},
         "principal_context": {"user_id": user, "roles": ["manager"],
@@ -376,6 +382,237 @@ def answer_weekly_risk(user: str) -> dict[str, Any]:
     }
 
 
+def answer_work_center_load(user: str) -> dict[str, Any]:
+    queries = [
+        (
+            "RELATIONAL_SEMANTIC_QUERY",
+            "asset:supplychain.work_center",
+            {"entity_type": "WorkCenter", "filters": []},
+        ),
+        (
+            "RELATIONAL_SEMANTIC_QUERY",
+            "asset:supplychain.production_order",
+            {"entity_type": "ProductionOrder", "filters": []},
+        ),
+        (
+            "RELATIONAL_SEMANTIC_QUERY",
+            "asset:supplychain.operation",
+            {"entity_type": "Operation", "filters": []},
+        ),
+    ]
+    responses = [
+        _post("/d/v1/tasks", _envelope(cap, asset, payload, user, limit=1000))
+        for cap, asset, payload in queries
+    ]
+    evidence_refs = list(
+        dict.fromkeys(
+            response["evidence_ref"]
+            for response in responses
+            if response.get("evidence_ref")
+        )
+    )
+    execution_ids = list(
+        dict.fromkeys(
+            response["execution_id"]
+            for response in responses
+            if response.get("execution_id")
+        )
+    )
+    for response in responses:
+        if response.get("status") == "FAILED":
+            return {"path": "PLAN", "result": response, "text": _err_text(response)}
+        if response.get("status") != "SUCCESS":
+            return {
+                "path": "PLAN",
+                "result": {
+                    "status": "EMPTY",
+                    "data": {"work_centers": [], "ranking": []},
+                    "evidence_refs": evidence_refs,
+                    "execution_ids": execution_ids,
+                },
+                "text": "工作中心、工单或工序数据不完整，无法排出拥堵顺序。",
+            }
+
+    center_rows = (responses[0].get("data") or {}).get("rows") or []
+    production_rows = (responses[1].get("data") or {}).get("rows") or []
+    operation_rows = (responses[2].get("data") or {}).get("rows") or []
+    if not center_rows or not production_rows or not operation_rows:
+        return {
+            "path": "PLAN",
+            "result": {
+                "status": "EMPTY",
+                "data": {"work_centers": center_rows, "ranking": []},
+                "evidence_refs": evidence_refs,
+                "execution_ids": execution_ids,
+            },
+            "text": "当前没有足够的工作中心、工单或工序数据，无法排序。",
+        }
+
+    inactive_statuses = {"completed", "closed", "cancelled", "canceled"}
+    productions_by_work_order = {
+        str(row.get("woId")): row
+        for row in production_rows
+        if row.get("woId")
+        and not row.get("actualEnd")
+        and str(row.get("status") or "").strip().casefold() not in inactive_statuses
+    }
+
+    def finite_number(value: Any, field: str, incomplete: set[str]) -> float | None:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            incomplete.add(field)
+            return None
+
+    remaining_hours: dict[str, float] = {str(row.get("workCenterId")): 0.0 for row in center_rows}
+    incomplete: set[str] = set()
+    for operation in operation_rows:
+        work_order_id = str(operation.get("woId") or "")
+        work_center_id = str(operation.get("workCenterId") or "")
+        production = productions_by_work_order.get(work_order_id)
+        if production is None or work_center_id not in remaining_hours:
+            incomplete.add(f"工序 {operation.get('opId') or '?'} 缺少有效工单或工作中心")
+            continue
+        setup = finite_number(
+            operation.get("setupHours"),
+            f"工序 {operation.get('opId') or '?'} 缺少准备工时",
+            incomplete,
+        )
+        process = finite_number(
+            operation.get("processHoursPerUnit"),
+            f"工序 {operation.get('opId') or '?'} 缺少单位加工工时",
+            incomplete,
+        )
+        completion = finite_number(
+            operation.get("completionPercentage"),
+            f"工序 {operation.get('opId') or '?'} 缺少完成进度",
+            incomplete,
+        )
+        planned_quantity = finite_number(
+            production.get("plannedQuantity"),
+            f"工单 {work_order_id} 缺少计划数量",
+            incomplete,
+        )
+        if None in (setup, process, completion, planned_quantity):
+            continue
+        completion_ratio = min(max(float(completion) / 100.0, 0.0), 1.0)
+        remaining_quantity = max(float(planned_quantity) * (1.0 - completion_ratio), 0.0)
+        remaining_hours[work_center_id] += max(float(setup), 0.0) + max(
+            float(process), 0.0
+        ) * remaining_quantity
+
+    capacities: dict[str, float] = {}
+    for center in center_rows:
+        work_center_id = str(center.get("workCenterId") or "")
+        standard = finite_number(
+            center.get("standardCapacityPerDay"),
+            f"工作中心 {work_center_id or '?'} 缺少日标准产能",
+            incomplete,
+        )
+        efficiency = finite_number(
+            center.get("efficiencyFactor"),
+            f"工作中心 {work_center_id or '?'} 缺少效率系数",
+            incomplete,
+        )
+        if standard is None or efficiency is None:
+            continue
+        capacity = standard * efficiency
+        if capacity <= 0:
+            incomplete.add(f"工作中心 {work_center_id or '?'} 日可用产能必须大于 0")
+            continue
+        capacities[work_center_id] = capacity
+
+    if incomplete:
+        return {
+            "path": "PLAN",
+            "result": {
+                "status": "PARTIAL",
+                "data": {
+                    "ranking": [],
+                    "incomplete": sorted(incomplete),
+                    "formula": "剩余工时 = 准备工时 + 单位加工工时 × 未完成数量",
+                },
+                "evidence_refs": evidence_refs,
+                "execution_ids": execution_ids,
+                "error": {
+                    "code": "EXECUTION_ERROR",
+                    "message": "负荷计算所需字段不完整，未生成排序",
+                },
+            },
+            "text": "部分工序或工作中心缺少负荷计算字段，本次不生成可能误导的拥堵排序。",
+        }
+
+    center_names = {
+        str(row.get("workCenterId")): str(row.get("name") or row.get("workCenterId"))
+        for row in center_rows
+    }
+    ranking = [
+        {
+            "work_center_id": work_center_id,
+            "name": center_names.get(work_center_id, work_center_id),
+            "remaining_hours": round(hours, 2),
+            "daily_capacity_hours": round(capacities[work_center_id], 2),
+            "load_days": round(hours / capacities[work_center_id], 2),
+        }
+        for work_center_id, hours in remaining_hours.items()
+        if work_center_id in capacities
+    ]
+    ranking.sort(key=lambda row: (-row["load_days"], row["work_center_id"]))
+
+    as_of_text = ""
+    if evidence_refs:
+        try:
+            evidence = client.get(f"/d/v1/evidence/{evidence_refs[0]}").json()
+            as_of_text = str(
+                (evidence.get("data_snapshot") or {}).get("as_of") or ""
+            )[:10]
+        except Exception:  # noqa: BLE001
+            as_of_text = ""
+
+    result = {
+        "status": "SUCCESS",
+        "data": {
+            "as_of": as_of_text or None,
+            "ranking": ranking,
+            "formula": "剩余工时 / (日标准产能 × 效率系数)",
+            "limitations": [
+                "按当前工单与工序计划快照计算，不等同实时 APS 排程",
+                "未纳入日历维护、换线优化和订单插单后的重排",
+            ],
+        },
+        "evidence_refs": evidence_refs,
+        "execution_ids": execution_ids,
+    }
+    if not ranking:
+        return {
+            "path": "PLAN",
+            "result": {**result, "status": "EMPTY"},
+            "text": "没有可用于工作中心负荷排序的数据。",
+        }
+    if ranking[0]["load_days"] <= 0:
+        return {
+            "path": "PLAN",
+            "result": result,
+            "text": "当前计划快照中所有工作中心都没有剩余工作量。",
+        }
+
+    sorted_text = " > ".join(
+        f"{row['name']} {row['load_days']:.2f} 个工作日" for row in ranking
+    )
+    top = ranking[0]
+    as_of_text = as_of_text or "不可用"
+    return {
+        "path": "PLAN",
+        "result": result,
+        "text": (
+            f"按数据时点 {as_of_text} 的剩余工时与日可用产能，{top['name']} 最堵："
+            f"剩余 {top['remaining_hours']:.2f} 工时，日可用产能 "
+            f"{top['daily_capacity_hours']:.2f} 工时，折合 {top['load_days']:.2f} 个工作日。"
+            f"全量排序：{sorted_text}。"
+        ),
+    }
+
+
 def answer_gap_details(
     u: dict[str, Any],
     user: str,
@@ -567,6 +804,17 @@ def ask(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         for word in ("这周有几单有风险", "本周有几单有风险", "本周风险", "有风险的单")
     ):
         out = answer_weekly_risk(user)
+    elif any(
+        word in question
+        for word in (
+            "哪个工作中心最堵",
+            "哪个工作中心最忙",
+            "工作中心哪里最堵",
+            "哪条线最堵",
+            "哪个瓶颈",
+        )
+    ):
+        out = answer_work_center_load(user)
     elif u["order_id"] and any(
         word in question for word in ("哪些料缺", "缺哪些料", "哪些物料缺", "缺什么料")
     ):

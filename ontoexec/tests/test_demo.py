@@ -140,7 +140,30 @@ def main() -> int:
             chk("有 0 单" in r9["text"], f"本周风险计数错误：{r9['text']}")
             chk(len(r9["evidence_refs"]) == 2, "本周风险应保留订单与工单两份证据")
 
-            for result in (r, r2, r3, r4, r5, r6, r7, r8, r9):
+            r10 = c.post(
+                "/demo/v1/ask",
+                json={"question": "哪个工作中心最堵？"},
+            ).json()
+            chk(r10["path"] == "PLAN", f"工作中心负荷应走多步计划：{r10}")
+            chk("测试线-01 最堵" in r10["text"], f"工作中心排序错误：{r10['text']}")
+            chk(
+                all(
+                    name in r10["text"]
+                    for name in ("组装线-01", "测试线-01", "包装线-01", "手工替代线")
+                ),
+                f"工作中心排序没有覆盖全量：{r10['text']}",
+            )
+            ranking = (r10.get("result") or {}).get("data", {}).get("ranking") or []
+            chk(len(ranking) == 5, "工作中心排序应包含全部 5 个工作中心")
+            chk(ranking[0]["work_center_id"] == "WC_TEST_01", "测试线应为最高负荷")
+            chk(
+                abs(float(ranking[0]["load_days"]) - 0.97) < 0.01,
+                f"测试线负荷折合工作日错误：{ranking[0]}",
+            )
+            chk(len(r10["evidence_refs"]) == 3, "工作中心排序应保留三类查询证据")
+            chk(len(r10["execution_ids"]) == 3, "工作中心排序应保留三个执行号")
+
+            for result in (r, r2, r3, r4, r5, r6, r7, r8, r9, r10):
                 chk(bool((result.get("text") or "").strip()), "演示回答不能为空")
                 error = (result.get("result") or {}).get("error") or {}
                 chk(
