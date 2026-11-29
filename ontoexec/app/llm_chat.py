@@ -27,6 +27,8 @@ LLM_BASE = os.getenv("DE_LLM_BASE", "https://api.deepseek.com")
 LLM_MODEL = os.getenv("DE_LLM_MODEL", "deepseek-flash")
 ENV_FILE = Path(os.getenv("DE_LLM_ENV_FILE", str(Path(__file__).resolve().parent.parent / ".env")))
 MAX_LLM_RESPONSE_BYTES = 1024 * 1024
+MAX_LLM_ENV_BYTES = 1024 * 1024
+MAX_LLM_KEY_LENGTH = 512
 
 # F 侧集成知识：指标/规则入参（D/E 目录里没有，见 ISSUE-007 / #244）
 METRIC_ARGS = {
@@ -92,15 +94,53 @@ class LLMConfigError(RuntimeError):
     pass
 
 
+def _validated_key(value: str, source: str) -> str:
+    key = value.strip()
+    if (
+        len(key) < 16
+        or len(key) > MAX_LLM_KEY_LENGTH
+        or any(char.isspace() or ord(char) < 32 for char in key)
+    ):
+        raise LLMConfigError(f"LLM 密钥配置无效：{source}")
+    return key
+
+
+def _env_file_key() -> str:
+    if not ENV_FILE.exists():
+        raise LLMConfigError("未配置 LLM 密钥")
+    try:
+        if ENV_FILE.stat().st_size > MAX_LLM_ENV_BYTES:
+            raise LLMConfigError("LLM 环境文件过大")
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise LLMConfigError("LLM 环境文件不可读") from exc
+    values = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("export "):
+            stripped = stripped[7:].lstrip()
+        name, separator, value = stripped.partition("=")
+        if separator and name.strip() == "DEEPSEEK_API_KEY":
+            value = value.strip()
+            if (
+                len(value) >= 2
+                and value[0] == value[-1]
+                and value[0] in ("'", '"')
+            ):
+                value = value[1:-1]
+            values.append(_validated_key(value, "DEEPSEEK_API_KEY"))
+    if not values:
+        raise LLMConfigError("未配置 LLM 密钥")
+    if len(set(values)) != 1:
+        raise LLMConfigError("LLM 环境文件包含冲突密钥")
+    return values[0]
+
+
 def _key() -> str:
     k = os.getenv("DEEPSEEK_API_KEY")
     if k:
-        return k.strip()
-    if ENV_FILE.exists():
-        m = re.search(r"sk-[A-Za-z0-9_\-]{16,}", ENV_FILE.read_text(encoding="utf-8", errors="ignore"))
-        if m:
-            return m.group(0)
-    raise LLMConfigError("未配置 LLM 密钥：设置 DEEPSEEK_API_KEY，或写入 ontoexec/.env")
+        return _validated_key(k, "DEEPSEEK_API_KEY")
+    return _env_file_key()
 
 
 def _chat(messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
