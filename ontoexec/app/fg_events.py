@@ -367,15 +367,32 @@ def _inspection_event_fields(
     return fields
 
 
-def inspect_event_outbox(*, state: str = "EXHAUSTED", limit: int = 50, offset: int = 0) -> dict[str, Any]:
+def inspect_event_outbox(
+    *,
+    state: str = "EXHAUSTED",
+    outcome: str = "",
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
     """Local operator diagnostics only; no event bodies, headers, I/O mutation or delivery."""
     if (state not in ("ALL", "READY", "WAITING", "EXHAUSTED")
+            or outcome not in ("", "success", "accepted", "denied", "failed", "partial", "canceled")
             or type(limit) is not int or not 1 <= limit <= 200
             or type(offset) is not int or offset < 0):
         raise ValueError("Invalid outbox inspection filters")
     with _store_lock:
         rows, now = _load_outbox(), time.time()
-        matched = [row for row in rows if state == "ALL" or _delivery_state(row, now) == state]
+        matched = [
+            row for row in rows
+            if (state == "ALL" or _delivery_state(row, now) == state)
+            and (
+                not outcome
+                or (
+                    row["kind"] == "audit-events"
+                    and row["event"].get("outcome") == outcome
+                )
+            )
+        ]
         items = [{
             "outbox_id": row.get("outbox_id"), "event_id": row["event"]["event_id"],
             "kind": row["kind"], "attempts": row.get("attempts", 0),
@@ -384,7 +401,8 @@ def inspect_event_outbox(*, state: str = "EXHAUSTED", limit: int = 50, offset: i
         } for row in matched[offset:offset + limit]]
         return {
             "summary": _delivery_snapshot(rows, now), "sampled_at_unix_seconds": now,
-            "state_filter": state, "matched_count": len(matched), "items": items,
+            "state_filter": state, "outcome_filter": outcome or None,
+            "matched_count": len(matched), "items": items,
             "offset": offset, "limit": limit,
             "next_offset": offset + limit if offset + limit < len(matched) else None,
         }

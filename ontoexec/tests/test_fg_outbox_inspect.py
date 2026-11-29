@@ -82,7 +82,8 @@ def test_pagination_and_past_end_do_not_hide_global_counts(queue):
 
 
 @pytest.mark.parametrize("filters", [{"state": "BAD"}, {"limit": 0}, {"limit": 201},
-                                    {"limit": True}, {"offset": -1}, {"offset": True}])
+                                    {"limit": True}, {"offset": -1}, {"offset": True},
+                                    {"outcome": "unknown"}])
 def test_invalid_filters_are_rejected(queue, filters):
     with pytest.raises(ValueError): events.inspect_event_outbox(**filters)
     assert not queue.exists()
@@ -177,6 +178,89 @@ def test_inspection_projects_only_safe_audit_event_metadata(queue):
     serialized = json.dumps(report)
     assert "private-" not in serialized
     assert "subject" not in serialized and "correlation" not in serialized
+
+
+def test_outcome_filter_selects_only_matching_audit_events(queue):
+    events._save_outbox([
+        {
+            "outbox_id": "record-audit-success",
+            "kind": "audit-events",
+            "headers": {},
+            "event": {
+                "event_id": "audit-success",
+                "event_type": "execution.completed",
+                "producer": "D",
+                "outcome": "success",
+            },
+            "attempts": 0,
+            "next_at": 0,
+        },
+        {
+            "outbox_id": "record-audit-failed",
+            "kind": "audit-events",
+            "headers": {},
+            "event": {
+                "event_id": "audit-failed",
+                "event_type": "execution.completed",
+                "producer": "D",
+                "outcome": "failed",
+            },
+            "attempts": 0,
+            "next_at": 0,
+        },
+        {
+            "outbox_id": "record-usage-failed-shape",
+            "kind": "usage-events",
+            "headers": {},
+            "event": {
+                "event_id": "usage-failed-shape",
+                "outcome": "failed",
+            },
+            "attempts": 0,
+            "next_at": 0,
+        },
+    ])
+
+    report = events.inspect_event_outbox(state="ALL", outcome="failed")
+
+    assert report["outcome_filter"] == "failed"
+    assert report["matched_count"] == 1
+    assert [item["event_id"] for item in report["items"]] == ["audit-failed"]
+    assert report["items"][0]["outcome"] == "failed"
+    assert report["summary"]["outbox_total"] == 3
+
+
+def test_cli_outcome_filter_uses_same_read_only_view(queue):
+    events._save_outbox([
+        {
+            "outbox_id": "record-audit-partial",
+            "kind": "audit-events",
+            "headers": {},
+            "event": {
+                "event_id": "audit-partial",
+                "event_type": "execution.completed",
+                "producer": "D",
+                "outcome": "partial",
+            },
+            "attempts": 0,
+            "next_at": 0,
+        },
+    ])
+    before = queue.read_bytes()
+
+    result = cli(
+        queue.parent,
+        "--state",
+        "ALL",
+        "--outcome",
+        "partial",
+    )
+
+    assert result.returncode == 0 and result.stderr == ""
+    report = json.loads(result.stdout)
+    assert report["outcome_filter"] == "partial"
+    assert [item["event_id"] for item in report["items"]] == ["audit-partial"]
+    assert queue.read_bytes() == before
 
 
 def test_cli_missing_data_directory_is_not_created(queue):

@@ -15,6 +15,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=config.DATA_DIR)
     parser.add_argument("--state", choices=("EXHAUSTED", "READY", "WAITING", "ALL"), default="EXHAUSTED")
+    parser.add_argument("--outcome", choices=("success", "accepted", "denied", "failed", "partial", "canceled"))
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--offset", type=int, default=0)
     args = parser.parse_args()
@@ -22,7 +23,12 @@ def main() -> int:
         parser.error("limit must be 1..200 and offset must be non-negative")
     config.DATA_DIR = args.data_dir
     try:
-        report = inspect_event_outbox(state=args.state, limit=args.limit, offset=args.offset)
+        report = inspect_event_outbox(
+            state=args.state,
+            outcome=args.outcome or "",
+            limit=args.limit,
+            offset=args.offset,
+        )
     except (OSError, ValueError):
         print("Event outbox is unavailable; no records were changed.", file=sys.stderr)
         return 1

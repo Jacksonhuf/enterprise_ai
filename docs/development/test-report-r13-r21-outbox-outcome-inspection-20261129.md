@@ -11,6 +11,8 @@
 
 - 审计事件仅在`event_type`长度1—64、`producer`属于A—G、`outcome`属于冻结枚举时
   输出对应字段。
+- `inspect_event_outbox`新增可选`outcome`筛选，只匹配审计事件；CLI通过
+  `--outcome success|accepted|denied|failed|partial|canceled`使用同一逻辑。
 - 用量事件不复制审计字段；畸形或未知值保持省略，不做宽松透传。
 - 仍不输出subject、correlation、evidence、事件正文、认证头、任意扩展字段或路径。
 - 输出与现有summary来自同一次队列读取和时钟采样，检查不修改、不投递、不重试。
@@ -25,9 +27,12 @@ $env:PYTHONUTF8='1'
   -m pytest -q tests/test_fg_outbox_inspect.py tests/test_fg_event_credentials.py
 ```
 
-结果：35项通过。新增测试覆盖审计partial元数据、用量字段隔离、private subject/
+结果：38项通过。新增测试覆盖审计partial元数据、outcome过滤、用量字段隔离、private subject/
 correlation/header不泄露；事件凭据测试确认Authorization、Idempotency-Key和
 `event_`请求ID均存在。`compileall`、`pip check`和`git diff --check`通过。
+
+完整unittest discovery仍为392项通过、3项显式夹具跳过；pytest函数的outcome过滤
+专项已由上述命令执行。
 
 ## 边界
 
