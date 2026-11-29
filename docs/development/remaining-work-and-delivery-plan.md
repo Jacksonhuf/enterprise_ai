@@ -4199,3 +4199,12 @@ Router和持久化主链已接通；第二个用户读取该Session返回404，o
 未输出秘密。仍不是生产身份/MySQL/TLS/多实例、真实A-B-C/模型或联合UAT，
 R15保持开发中。证据见
 [test-report-r15-auth-session-restart-20261130.md](test-report-r15-auth-session-restart-20261130.md)。
+
+### 2026-11-30 增量：R15正式宿主Session可重复冒烟
+
+新增`check-host-session-live`与`scripts/check-weknora-host-session.py`，使用临时
+SQLite和动态回环端口自动验证双用户注册/登录、Session创建/读取、跨用户404隔离，
+停止并重启后重新登录读取原Session。脚本自动停止子进程并清理临时目录，不输出
+密码/JWT/AES/签名密钥；Make目标已实际运行通过。该门禁可选，默认CI仍使用Session
+单测；真实生产身份/A-B-C/MySQL/TLS/多实例和UAT仍待，R15保持开发中。证据见
+[test-report-r15-repeatable-host-smoke-script-20261130.md](test-report-r15-repeatable-host-smoke-script-20261130.md)。

@@ -1,0 +1,53 @@
+# R15 可重复正式宿主 Session 冒烟（2026-11-30）
+
+## 目的
+
+把此前手工执行的正式 `cmd/server` Auth/Session 主链固化为仓库内可重复测试，
+避免 R15 证据只存在于临时命令和人工记录中。
+
+## 实现
+
+新增：
+
+```text
+scripts/check-weknora-host-session.py
+make check-host-session-live COGNARA_HOST_BINARY=<built cmd/server>
+```
+
+脚本使用独立临时目录和动态回环端口，执行：
+
+1. 以临时 SQLite 启动固定版本正式 `cmd/server`；
+2. 注册并登录两个本地用户；
+3. 用户 1 创建 Session 并读取；
+4. 验证用户 2 读取同一 Session 返回 404；
+5. 停止服务后使用同一 SQLite 重启；
+6. 用户 1 重新登录并读取原 Session，验证标题不变；
+7. 无论成功或失败均停止子进程并清理临时目录。
+
+脚本不输出密码、JWT、AES 或签名密钥。
+
+## 验证
+
+```text
+python3 scripts/check-weknora-host-session.py /tmp/cognara-server-smoke
+→ OK: formal host Auth/Session restart persistence and ownership passed
+
+make check-host-session-live COGNARA_HOST_BINARY=/tmp/cognara-server-smoke
+→ import-source: pinned source available
+→ OK: formal host Auth/Session restart persistence and ownership passed
+```
+
+静态检查：
+
+```text
+Ruff: passed
+py_compile: passed
+```
+
+## 边界
+
+- 目标为可选的本地/预发布门禁，默认CI仍使用既有Session单元测试；
+- 需要自行构建带CGO的固定版本`cmd/server`；
+- 使用SQLite和本地账号，不是生产MySQL/PostgreSQL或共享SSO；
+- 不覆盖真实模型、A/B/C、TLS、多实例、SLO或联合UAT；
+- R15保持开发中。
