@@ -3803,6 +3803,16 @@ R12/R16保持开发中或待外部联调。证据见
 状态。R18保持开发中。证据见
 [test-report-r18-account-figma-audit-20261129.md](test-report-r18-account-figma-audit-20261129.md)。
 
+### 2026-11-29 增量：R18验收台EMPTY/PARTIAL/数据时点
+
+使用当前D/E代码启动真实uvicorn验收台，并以浏览器实际操作验证ISSUE-011三项：
+EMPTY显示“没有找到符合条件的记录”，PARTIAL显示“结果不完整（被截断）”，证据时间线
+显示数据时点。隔离控制台回归新增三项页面契约，专项由30项增至33项全绿。
+
+使用仓库受控/合成数据，不替代生产A/B/C、屏幕阅读器和全窄屏像素签收；R18保持开发中。
+证据见
+[test-report-r18-console-terminal-status-20261129.md](test-report-r18-console-terminal-status-20261129.md)。
+
 ### 2026-11-29 增量：R16 LLM两阶段本机TCP协议验收
 
 新增loopback TCP提供方夹具，验证LLM客户端经真实socket完成“意图解析→D/E执行→自然回答”

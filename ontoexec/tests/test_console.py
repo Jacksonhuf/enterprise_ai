@@ -50,6 +50,9 @@ def t_console_page() -> None:
     r = client.get("/console")
     chk(r.status_code == 200, "控制台页面打不开")
     chk("先检查一遍" in r.text and "数据核对" in r.text, "控制台缺关键区块")
+    chk("没有找到符合条件的记录" in r.text, "控制台缺EMPTY业务文案")
+    chk("结果不完整" in r.text, "控制台缺PARTIAL业务文案")
+    chk("数据时点" in r.text, "控制台缺数据时点")
 
 
 def t_validate_ok() -> None:
