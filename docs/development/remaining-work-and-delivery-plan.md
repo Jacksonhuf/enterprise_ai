@@ -3819,6 +3819,17 @@ E输出Schema校验。上述门禁均已恢复，场景输出Schema按实际映�
 R21保持部分交付。证据见
 [test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
 
+### 2026-11-29 增量：R21快照纳入模拟业务SQLite
+
+本地快照CLI在同一manifest新增可选`--business-db`，与平台库分别通过SQLite在线backup、
+`integrity_check`、SHA-256和大小校验。恢复时需分别提供平台/业务目标路径；任一组件
+验证失败前JSON和两个数据库均不写入。旧JSON-only及仅平台库快照继续兼容。
+
+快照/恢复专项`10/10`、完整discovery`401`项`OK (skipped=3)`通过，Python编译、依赖
+和差异检查通过。平台/业务库仍分别替换，不是跨存储原子事务；生产MySQL/PITR、RPO/RTO
+和联合UAT仍待，R21保持部分交付。证据见
+[test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
+
 ### 2026-11-29 增量：R21控制台LLM接入安全回归修复
 
 最新控制台业务语言/真LLM提交曾移除管理员与开发接口默认拒绝、启动显式初始化、有限

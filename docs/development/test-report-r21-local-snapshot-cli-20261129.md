@@ -29,6 +29,8 @@ restore --snapshot PATH --data-dir PATH --confirm
 - 拒绝源文件或manifest通过符号链接绕过固定清单。
 - 可选`--platform-db`通过SQLite在线backup生成`platform.db`，在快照内执行
   `PRAGMA integrity_check`并记录SHA-256/大小；旧JSON-only manifest保持兼容。
+- 可选`--business-db`使用同一一致性流程生成`business.db`，可在同一manifest中同时
+  验证平台库和模拟业务库。
 
 `restore`：
 
@@ -39,6 +41,8 @@ restore --snapshot PATH --data-dir PATH --confirm
 - 错误输出固定，不回显路径、manifest或文件内容。
 - 含平台库的快照必须通过`--target-platform-db`显式指定恢复目标；在全部JSON与平台库
   校验完成前不写任何目标。
+- 含业务库的快照必须通过`--target-business-db`指定恢复目标；任一数据库或JSON校验失败
+  时，两个数据库与JSON均不会开始恢复。
 
 ## 验证
 
@@ -62,7 +66,7 @@ OK (skipped=3)
 
 ## 边界
 
-- 平台SQLite为可选单库逻辑一致性备份；不备份业务库、MySQL、证据文件或密钥。
+- 平台库与模拟业务库分别为可选SQLite逻辑一致性备份；不备份MySQL、证据文件或密钥。
 - 多文件恢复按文件原子替换，但整体不是跨文件/跨数据库原子事务；恢复过程中崩溃仍可能
   留下混合版本。
 - 不提供加密、远端对象存储、保留期、RPO/RTO或生产权限控制。
