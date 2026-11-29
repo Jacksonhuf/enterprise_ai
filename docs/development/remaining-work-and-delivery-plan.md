@@ -3784,6 +3784,17 @@ LLM安全与管理员门禁专项`11/11`通过。完整discovery首次397项出�
 R12/R16保持开发中或待外部联调。证据见
 [test-report-r16-llm-intent-safety-20261129.md](test-report-r16-llm-intent-safety-20261129.md)。
 
+### 2026-11-29 增量：R16 LLM两阶段本机TCP协议验收
+
+新增loopback TCP提供方夹具，验证LLM客户端经真实socket完成“意图解析→D/E执行→自然回答”
+两阶段调用；每次请求携带当前Authorization和JSON模式，不携带用户委托头，自然reply、
+侧栏brief、业务结果和E路径均正确。该证据不等同于商业模型、限流或质量验收。
+
+LLM协议/安全专项6项、完整discovery`403`项`OK (skipped=3)`通过，Python编译、依赖和
+差异检查通过。真实提供方鉴权/流式/限流/质量、秘密轮换和联合UAT仍待，R16保持待外部
+联调。证据见
+[test-report-r16-llm-intent-safety-20261129.md](test-report-r16-llm-intent-safety-20261129.md)。
+
 ### 2026-11-29 增量：R21 JSON原子替换瞬时占用重试
 
 共享`write_json`对Windows原子替换的短暂`PermissionError`增加最多5次、10/20/40/80ms
