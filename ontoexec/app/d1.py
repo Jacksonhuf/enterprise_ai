@@ -234,8 +234,14 @@ def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
                     "G1 obligation cannot be applied at the data layer",
                     detail={"reason": "unsupported_property"},
                 )
-            existing = next((f for f in filters if f.get("property") == prop), None)
-            if existing:
+            existing_filters = [
+                current for current in filters
+                if current.get("property") == prop
+            ]
+            if not existing_filters:
+                filters.append({"property": prop, "operator": "in", "value": allowed})
+                continue
+            for existing in existing_filters:
                 if existing.get("operator") == "in":
                     narrowed = [
                         v for v in existing.get("value", [])
@@ -261,8 +267,6 @@ def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
                         "G1 obligation cannot be applied at the data layer",
                         detail={"reason": "unsupported_filter_operator"},
                     )
-            else:
-                filters.append({"property": prop, "operator": "in", "value": allowed})
 
     ir["filters"] = filters
     if "query_ir" in out:

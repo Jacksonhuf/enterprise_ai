@@ -184,6 +184,35 @@ class ObligationFailClosedTests(unittest.TestCase):
             }],
         )
 
+    def test_all_same_property_filters_are_intersected(self):
+        payload = {
+            "query_ir": {
+                "entity_type": "Inventory",
+                "filters": [
+                    {
+                        "property": "plantId",
+                        "operator": "eq",
+                        "value": "PLANT1",
+                    },
+                    {
+                        "property": "plantId",
+                        "operator": "eq",
+                        "value": "PLANT2",
+                    },
+                ],
+            }
+        }
+        with self.assertRaises(DeError) as result:
+            apply_obligations(
+                payload,
+                [{"type": "ROW_FILTER", "scope": {"plantId": ["PLANT1"]}}],
+            )
+        self.assertEqual(result.exception.code, "AUTHORIZATION_DENIED")
+        self.assertEqual(
+            result.exception.detail["reason"],
+            "empty_filter_intersection",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
