@@ -116,6 +116,17 @@ const de = createServer(async (req, res) => {
         request_id: "r12-gamma-504",
         error: { code: "EXECUTION_TIMEOUT", message: "执行超时", retryable: true },
       });
+    } else if (quantity === 10) {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 5000);
+        req.once("close", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+      if (!res.destroyed) {
+        sendJSON(res, 200, fixture("EMPTY", quantity, "exec-r12-stop"));
+      }
     } else {
       sendJSON(res, 400, {
         request_id: "r12-gamma-invalid",
@@ -284,7 +295,39 @@ try {
     );
   }
   await capture("r12-gamma-error-1280.png");
-  console.log("PASS R12-gamma: EMPTY/PARTIAL persisted; 403/503/504 left no assistant output");
+
+  await page.goto("http://127.0.0.1:14174/apps");
+  await page.waitForLoadState("networkidle");
+  await page
+    .locator(".application-card")
+    .first()
+    .getByRole("button", { name: /^进入应用：/ })
+    .click();
+  await page.waitForURL("**/chat/**");
+  textarea = page.locator(".composer textarea");
+  await textarea.waitFor();
+  sessionID = new URL(page.url()).pathname.split("/chat/")[1];
+  await send(10);
+  await page.getByRole("button", { name: "停止接收", exact: true }).waitFor();
+  const stopResponse = page.waitForResponse(
+    (candidate) =>
+      candidate.request().method() === "POST" &&
+      candidate.url().endsWith(`/api/v1/sessions/${sessionID}/stop`),
+  );
+  await page.getByRole("button", { name: "停止接收", exact: true }).click();
+  assert.equal((await stopResponse).status(), 200);
+  await page
+    .locator(".chat-stop-notice")
+    .getByText(
+      "当前同步执行没有可用的远端取消能力；已停止本地接收，但不能声称远端已经取消。",
+      { exact: false },
+    )
+    .waitFor();
+  assert.equal(await page.locator(".message.assistant").count(), 0);
+  await capture("r14-stop-not-supported-1280.png");
+  console.log(
+    "PASS R12-gamma: EMPTY/PARTIAL persisted; 403/503/504 left no assistant output; stop reports NOT_SUPPORTED",
+  );
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));
