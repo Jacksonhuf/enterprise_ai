@@ -72,7 +72,7 @@ check: bootstrap check-de
 	cd backend/platform && GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications
 	cd frontend && npm run test:cognara && npx vue-tsc --noEmit -p tsconfig.cognara.json && npm run build
 
-.PHONY: check-postgres check-mysql-outbox-e2e build-dev verify-runtime verify-postgres rehearse-mysql-pitr rehearse-prometheus-scrape
+.PHONY: check-postgres check-mysql-outbox-e2e build-dev verify-runtime verify-postgres rehearse-mysql-pitr rehearse-prometheus-scrape rehearse-alertmanager-notification
 check-mysql-outbox-e2e: bootstrap
 	@test -n "$${COGNARA_TEST_MYSQL_DSN}" || (echo 'Set COGNARA_TEST_MYSQL_DSN for schema9 outbox worker e2e' >&2; exit 1)
 	bash scripts/outbox-mysql-co-commit-worker-harness.sh
@@ -104,3 +104,7 @@ rehearse-mysql-pitr:
 # Real Prometheus 3.16 scrape of the local read-only OpenMetrics mock.
 rehearse-prometheus-scrape:
 	python3 scripts/rehearse-prometheus-scrape.py
+
+# Prometheus firing alert -> pinned local Alertmanager -> local webhook.
+rehearse-alertmanager-notification:
+	python3 scripts/rehearse-alertmanager-notification.py
