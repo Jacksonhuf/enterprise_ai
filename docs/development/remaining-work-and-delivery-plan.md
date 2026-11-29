@@ -4229,3 +4229,12 @@ MySQL连接池新增`COGNARA_MYSQL_MAX_OPEN_CONNS`与`COGNARA_MYSQL_MAX_IDLE_CON
 17.78秒超15秒，说明连接池不是唯一瓶颈。16/8下默认MySQL烟雾35.858秒通过。
 未改变生产默认或SLO，R20保持开发中。证据见
 [test-report-r20-mysql-pool-config-20261130.md](test-report-r20-mysql-pool-config-20261130.md)。
+
+### 2026-11-30 增量：R21真实MySQL schema2–8快照矩阵
+
+在隔离MySQL 8.4.13上构建编译态`cognara-state-import`，完成schema8 runbook
+导入演练及schema2–8版本化快照矩阵。V2旧格式编译恢复、写入一致性、V3原文布局、
+V4 grants、V5 sessions/messages、V6 settings、V7 exceptions、V8 usage及
+再导出保真均通过，矩阵66.024秒全绿。仍未验证MySQL物理备份、binlog/PITR、
+RPO/RTO、跨存储原子恢复和生产告警，R21保持部分交付。证据见
+[test-report-r21-mysql-snapshot-matrix-20261130.md](test-report-r21-mysql-snapshot-matrix-20261130.md)。
