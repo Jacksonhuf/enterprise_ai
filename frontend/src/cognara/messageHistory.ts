@@ -17,6 +17,10 @@ export class MessageHistory {
     if (this.loading || this.cursor === null) return;
     await this.load(this.generation, this.cursor);
   }
+  invalidate() {
+    this.generation++;
+    this.loading = false;
+  }
   private async load(generation: number, cursor: string | null) {
     this.loading = true; this.error = "";
     try {

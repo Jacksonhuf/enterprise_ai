@@ -8,7 +8,7 @@
         1280,
         720
       ],
-      "identity": "demo-admin",
+      "identity": null,
       "forbidden": false,
       "publicLogin": true,
       "chatEntry": false,
@@ -458,7 +458,7 @@
         390,
         844
       ],
-      "identity": "demo-admin",
+      "identity": null,
       "forbidden": false,
       "publicLogin": true,
       "chatEntry": false,

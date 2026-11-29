@@ -1,9 +1,27 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {patchRadioGroupLifecycle,tdesignLifecyclePatch} from './scripts-tdesign-lifecycle.mjs';
-const upstream=readFileSync(new URL('./node_modules/tdesign-vue-next/es/radio/group.mjs',import.meta.url),'utf8');
+const upstreamUrl=new URL('./node_modules/tdesign-vue-next/es/radio/group.mjs',import.meta.url);
+const pinnedSourceFixture=`/* Fixture for TDesign * tdesign v1.19.2 RadioGroup patch anchors. */
+    var calcDefaultBarStyle = function calcDefaultBarStyle() {
+      var div = document.createElement('div');
+      document.body.appendChild(div);
+      var defaultCheckedRadio = div.querySelector(checkedClassName.value);
+      var labelStyle = {width: defaultCheckedRadio.offsetWidth + 'px'};
+    };
+    var calcBarStyle = function calcBarStyle(immediate) {
+      var checkedRadio = radioGroupRef.value.querySelector(checkedClassName.value);
+      barStyle.value = _objectSpread({width: checkedRadio.offsetWidth + 'px', left: checkedRadio.offsetLeft + 'px'}, {});
+      barStyle.value['transition-property'] = immediate ? 'none' : 'all';
+      if (immediate || checkedRadio.offsetWidth === 0) calcDefaultBarStyle();
+    };
+    var observerReturn;
+`;
+// Prefer the installed dependency; the checked fixture keeps the patch gate
+// runnable in clean checkouts where npm dependencies have not been installed.
+const upstream=existsSync(upstreamUrl)?readFileSync(upstreamUrl,'utf8'):pinnedSourceFixture;
 function component(source) {
  const start=source.indexOf('    var radioGroupDisposed = false;')>=0?source.indexOf('    var radioGroupDisposed = false;'):source.indexOf('    var calcDefaultBarStyle =');
  const end=source.indexOf('    var observerReturn;',start);
@@ -14,7 +32,7 @@ function component(source) {
  });
  return {...api,state,style,document,unmount:()=>{callbacks.forEach(f=>f());state.value=null}};
 }
-test('Installed upstream reproduces the deferred RadioGroup null-ref failure; patch protects unmount and detached nodes',()=>{
+test('Pinned upstream source reproduces the deferred RadioGroup null-ref failure; patch protects unmount and detached nodes',()=>{
  assert.throws(()=>component(upstream).measure(),/querySelector/);
  const group=component(patchRadioGroupLifecycle(upstream));
  assert.doesNotThrow(()=>group.measure());

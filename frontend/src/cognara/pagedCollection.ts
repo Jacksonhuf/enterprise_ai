@@ -24,6 +24,10 @@ export class PagedCollection<T> {
     if (this.loading || this.nextCursor === null) return;
     await this.load(this.generation, this.nextCursor);
   }
+  invalidate() {
+    this.generation++;
+    this.loading = false;
+  }
   private async load(generation: number, cursor: string | null) {
     this.loading = true;
     this.error = "";

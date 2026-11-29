@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reactive } from "vue";
 import { APIError } from "./api";
-import { SettingsDraft,settingsValues,type SettingsSnapshot } from "./settingsDraft";
+import { SettingsDraft,settingsMode,settingsValues,type SettingsSnapshot } from "./settingsDraft";
 const deferred=()=>{let resolve!:(s:SettingsSnapshot)=>void;const promise=new Promise<SettingsSnapshot>(r=>{resolve=r});return{resolve,promise}};
 test("Settings drafts block saves before successful load and isolate editable fields",async()=>{
  let writes=0;const state=reactive(new SettingsDraft("profile",async()=>{throw new Error("offline")},async()=>{writes++;return{values:{},revision:"r2"}}));
@@ -28,4 +28,19 @@ test("Settings stale loads are discarded and unversioned responses cannot enable
  const state=new SettingsDraft("profile",async()=>++calls===1?old.promise:{values:{display_name:"Latest"},revision:"r2"},async()=>({values:{},revision:"r3"}));
  const first=state.load();await state.load();old.resolve({values:{display_name:"Old"},revision:"r1"});await first;assert.equal(state.values.display_name,"Latest");assert.equal(state.revision,"r2");
  const missing=new SettingsDraft("profile",async()=>({values:{},revision:""}),async()=>({values:{},revision:"r2"}));await missing.load();assert.equal(missing.loaded,false);assert.equal(missing.canSave,false);assert.match(missing.error,/版本/);
+});
+test("Settings invalidation suppresses a detached load response",async()=>{
+ const pending=deferred();const state=new SettingsDraft("profile",async()=>pending.promise,async()=>({values:{},revision:"r2"}));
+ const load=state.load();state.invalidate();pending.resolve({values:{display_name:"Detached"},revision:"r1"});await load;
+ assert.equal(state.loaded,false);assert.equal(state.loading,false);assert.equal(state.values.display_name,undefined);
+});
+
+test("Settings mode distinguishes sync, pending, conflict and unavailable states",()=>{
+ const base={editable:true,loading:false,loaded:true,conflict:false,dirty:false};
+ assert.deepEqual(settingsMode(base),{label:"已同步",tone:"synced"});
+ assert.deepEqual(settingsMode({...base,dirty:true}),{label:"待保存",tone:"pending"});
+ assert.deepEqual(settingsMode({...base,dirty:true,conflict:true}),{label:"需重新核对",tone:"warning"});
+ assert.deepEqual(settingsMode({...base,loaded:false}),{label:"无法编辑",tone:"warning"});
+ assert.deepEqual(settingsMode({...base,loading:true}),{label:"读取中",tone:"loading"});
+ assert.deepEqual(settingsMode({...base,editable:false}),{label:"只读",tone:"readonly"});
 });

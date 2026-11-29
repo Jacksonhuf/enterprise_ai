@@ -17,8 +17,68 @@ const backend=spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',['--dem
 let server,browser;
 const r18CaptureDir=process.env.COGNARA_R18_CAPTURE;
 const r18Manifest=[];
+const r18IdentityValues=new Set(['demo-user','demo-engineer','demo-admin']);
+function r18ExpectedIdentity(spot){
+ const identity=spot.publicLogin?null:spot.identity;
+ if(spot.publicLogin&&identity)throw new Error('R18 public spot must not declare an identity: '+spot.slug);
+ if(!spot.publicLogin&&!r18IdentityValues.has(identity))throw new Error('R18 non-public spot requires a supported explicit identity: '+spot.slug);
+ return identity;
+}
+async function assertBasicA11y(page,label){
+ const issues=await page.evaluate(()=>{
+  const visible=el=>{const style=getComputedStyle(el),rect=el.getBoundingClientRect();return style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0;};
+  const text=el=>String(el?.innerText||el?.textContent||'').replace(/\s+/g,' ').trim();
+  const name=el=>{
+   const direct=el.getAttribute('aria-label')?.trim();if(direct)return direct;
+   const labelled=el.getAttribute('aria-labelledby');if(labelled){const value=labelled.split(/\s+/).map(id=>text(document.getElementById(id))).filter(Boolean).join(' ');if(value)return value;}
+   const label=el.labels?.[0]?text(el.labels[0]):text(el.closest('label'));if(label)return label;
+   return el.getAttribute('title')?.trim()||text(el);
+  };
+  const failures=[];
+  for(const el of document.querySelectorAll('button, [role="button"]')){
+   if(visible(el)&&!name(el))failures.push('Button without accessible name: '+el.outerHTML.slice(0,180));
+  }
+  for(const el of document.querySelectorAll('input, textarea, select')){
+   if(!visible(el)||['hidden','submit','button'].includes(el.type))continue;
+   const accessible=name(el)||el.getAttribute('placeholder')?.trim()||'';
+   if(!accessible)failures.push('Form control without accessible name: '+el.outerHTML.slice(0,180));
+  }
+  for(const el of document.querySelectorAll('img')){
+   if(!el.hasAttribute('alt'))failures.push('Image without alt: '+el.outerHTML.slice(0,180));
+  }
+  for(const table of document.querySelectorAll('table')){
+   const accessible=table.getAttribute('aria-label')?.trim()||text(table.querySelector('caption'));
+   if(!accessible)failures.push('Table without accessible name: '+table.outerHTML.slice(0,180));
+   for(const header of table.querySelectorAll('th')){
+    if(!header.hasAttribute('scope'))failures.push('Table header without scope: '+header.outerHTML.slice(0,180));
+   }
+  }
+  for(const el of document.querySelectorAll('a[href]')){
+   if(visible(el)&&!name(el))failures.push('Link without accessible name: '+el.outerHTML.slice(0,180));
+  }
+  const h1s=[...document.querySelectorAll('h1')].filter(visible);if(h1s.length!==1)failures.push('Expected exactly one visible h1, found '+h1s.length);
+  for(const root of document.querySelectorAll('.t-tabs')){
+   const tablist=root.querySelector('[role="tablist"]');
+   const tabs=[...root.querySelectorAll('[role="tab"]')];
+   if(!tablist||!tablist.getAttribute('aria-label'))failures.push('Tabs requires a labelled tablist');
+   if(!tabs.length)failures.push('Tabs requires role=tab navigation');
+   if(tabs.filter(tab=>tab.getAttribute('aria-selected')==='true').length!==1)failures.push('Tabs requires exactly one selected tab');
+   for(const tab of tabs){
+    const panelId=tab.getAttribute('aria-controls');
+    const panel=panelId?document.getElementById(panelId):null;
+    if(!panel||panel.getAttribute('role')!=='tabpanel')failures.push('Tab and tabpanel ARIA relationship is incomplete');
+    else if(tab.getAttribute('aria-selected')==='true'&&panel.getAttribute('aria-labelledby')!==tab.id)failures.push('Selected tab must label its controlled tabpanel');
+   }
+  }
+  const ids=new Map();for(const el of document.querySelectorAll('[id]')){const id=el.id;if(!id)continue;ids.set(id,(ids.get(id)||0)+1);}
+  for(const [id,count] of ids)if(count>1)failures.push('Duplicate id '+id+' ('+count+')');
+  return failures;
+ });
+ assert.deepEqual(issues,[],'Basic accessibility failures at '+label+':\n'+issues.join('\n'));
+}
 async function assertR18Spot(page,spot){
  const [w,h]=spot.viewport||[1280,720];
+ const identity=r18ExpectedIdentity(spot);
  await page.setViewportSize({width:w,height:h});
  let captureTarget;
  if(spot.publicLogin){
@@ -28,7 +88,10 @@ async function assertR18Spot(page,spot){
   const loginText=await page.locator('.login-page').innerText();assert.doesNotMatch(loginText,/schema\s*[0-9]|R20\b|架构编号/i);
   captureTarget=page.locator('.login-page');
  }else{
-  if(spot.identity)await page.evaluate(id=>localStorage.setItem('cognara_demo_identity',id),spot.identity);
+  await page.evaluate(id=>{
+    localStorage.removeItem('cognara_demo_identity');
+    localStorage.setItem('cognara_demo_identity',id);
+  },identity);
   await page.goto('http://127.0.0.1:14173'+spot.path);await page.waitForLoadState('networkidle');
   if(spot.publishReview){
   await page.locator('h1, .wk-empty-state__title').first().waitFor();
@@ -37,14 +100,14 @@ async function assertR18Spot(page,spot){
   await page.locator('.publish-review').waitFor();
   captureTarget=page.locator('.publish-review');
   }else if(spot.sessionSidebar){
-  await page.locator('.application-card').first().getByRole('button',{name:'进入应用',exact:true}).click();
+  await page.locator('.application-card').first().getByRole('button',{name:/^进入应用：/}).click();
   await page.waitForURL('**/chat/**');await page.locator('textarea').waitFor();
   if(w>=500){
    await page.getByRole('button',{name:'搜索 / 刷新历史',exact:true}).click();await page.waitForLoadState('networkidle');
   }
   captureTarget=page.locator('.app-shell');
   }else if(spot.chatEntry){
-  await page.locator('.application-card').first().getByRole('button',{name:'进入应用',exact:true}).click();
+  await page.locator('.application-card').first().getByRole('button',{name:/^进入应用：/}).click();
   await page.waitForURL('**/chat/**');await page.locator('textarea').waitFor();
   captureTarget=page.locator('.app-shell');
   }else if(spot.forbidden){
@@ -61,7 +124,7 @@ async function assertR18Spot(page,spot){
   await mkdir(r18CaptureDir,{recursive:true});
   const file=join(r18CaptureDir,spot.slug+'.png');
   await captureTarget.screenshot({path:file});
-  r18Manifest.push({slug:spot.slug,path:spot.path,viewport:[w,h],identity:spot.identity||'demo-admin',forbidden:!!spot.forbidden,publicLogin:!!spot.publicLogin,chatEntry:!!spot.chatEntry,publishReview:!!spot.publishReview,sessionSidebar:!!spot.sessionSidebar,file:spot.slug+'.png'});
+  r18Manifest.push({slug:spot.slug,path:spot.path,viewport:[w,h],identity,forbidden:!!spot.forbidden,publicLogin:!!spot.publicLogin,chatEntry:!!spot.chatEntry,publishReview:!!spot.publishReview,sessionSidebar:!!spot.sessionSidebar,file:spot.slug+'.png'});
  }
 }
 try {
@@ -77,13 +140,113 @@ try {
    console.error('Browser source context: '+line.slice(Math.max(0,column-350),column+350));
   })().catch(error=>console.error('Browser source lookup failed: '+error.message)));
  });page.on('console',m=>{if(m.type()==='error'||/Failed to resolve component|injection.*not found/.test(m.text()))failures.push(m.text());});
- await page.goto('http://127.0.0.1:14173/login');await page.getByRole('button',{name:'进入验证工作台'}).click();await page.waitForURL('**/apps');
- await page.getByRole('button',{name:'进入应用'}).first().click();await page.waitForURL('**/chat/**');
+ await page.goto('http://127.0.0.1:14173/login');await page.waitForLoadState('networkidle');await assertBasicA11y(page,'login');await page.getByRole('button',{name:'进入验证工作台'}).click();await page.waitForURL('**/apps');await assertBasicA11y(page,'apps');
+  const accountTrigger=page.getByRole('button',{name:'账户菜单'});await accountTrigger.click();
+  const accountPanel=page.getByRole('dialog',{name:'账户与当前企业'});const accountClose=accountPanel.getByRole('button',{name:'关闭账户菜单'});
+  await accountClose.focus();await page.keyboard.press('Shift+Tab');
+  assert.equal(await accountPanel.getByRole('button',{name:'退出当前账户'}).evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('Tab');
+  assert.equal(await accountClose.evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('Escape');await accountPanel.waitFor({state:'hidden'});
+  assert.equal(await accountTrigger.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.locator('[role="dialog"]').count(),0);
+ const navSearch=page.getByPlaceholder('搜索导航',{exact:true});
+ await navSearch.fill('不存在的导航');
+ await page.getByRole('button',{name:'清除导航搜索',exact:true}).click();
+ assert.equal(await navSearch.inputValue(),'');
+ assert.equal(await navSearch.evaluate(el=>el===document.activeElement),true);
+ await navSearch.fill('再次输入无效导航');
+ await page.keyboard.press('Escape');
+ assert.equal(await navSearch.inputValue(),'');
+ assert.equal(await navSearch.evaluate(el=>el===document.activeElement),true);
+ await page.getByRole('button',{name:/^进入应用：/}).first().click();await page.waitForURL('**/chat/**');
  const input=page.locator('textarea');await input.fill('SO1002需求增加到350');await input.press('Shift+Enter');assert.equal(await page.locator('.message').count(),0);
  await input.fill('SO1002需求增加到350');await input.press('Enter');await page.locator('.message.assistant').waitFor();assert.match(await page.locator('.message.assistant').innerText(),/276.6/);
  await page.goto('http://127.0.0.1:14173/apps');await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
  const routes=['/apps','/build/apps','/build/apps/channel-replenishment','/build/apps/channel-replenishment/edit','/assets','/services','/governance/access','/governance/audit','/governance/operations','/settings/profile','/settings/general','/settings/models','/forbidden'];
- for(const route of routes){await page.goto('http://127.0.0.1:14173'+route);await page.locator('h1, .wk-empty-state__title').first().waitFor();await page.waitForLoadState('networkidle');assert.ok((await page.locator('h1, .wk-empty-state__title').first().innerText()).trim());}
+ for(const route of routes){await page.goto('http://127.0.0.1:14173'+route);await page.locator('h1, .wk-empty-state__title').first().waitFor();await page.waitForLoadState('networkidle');assert.ok((await page.locator('h1, .wk-empty-state__title').first().innerText()).trim());await assertBasicA11y(page,route);}
+  await page.goto('http://127.0.0.1:14173/apps');await page.waitForLoadState('networkidle');
+  await page.getByRole('button',{name:'账户菜单'}).click();
+  const adminAccountPanel=page.getByRole('dialog',{name:'账户与当前企业'});
+  const manageEnterprise=adminAccountPanel.getByRole('link',{name:'管理企业',exact:true});
+  assert.equal(await manageEnterprise.getAttribute('href'),'/settings/tenant');
+  assert.match(await adminAccountPanel.innerText(),/企业上下文隔离/);
+  await page.keyboard.press('Escape');await adminAccountPanel.waitFor({state:'hidden'});
+  await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment/edit');await page.waitForLoadState('networkidle');
+  await page.getByRole('tab',{name:'能力引用',exact:true}).click();
+  await page.getByRole('button',{name:'选择资产',exact:true}).click();
+  const assetPicker=page.getByRole('dialog',{name:'选择认知资产'});await assetPicker.waitFor();
+  await assetPicker.getByPlaceholder('搜索名称与用途',{exact:true}).fill('不存在的资产');
+  await assetPicker.getByText('没有匹配的可选项',{exact:true}).waitFor();
+  await assetPicker.getByRole('button',{name:'清除能力筛选',exact:true}).click();
+  assert.ok(await assetPicker.locator('.selector-item').count()>0);
+  await assetPicker.getByRole('button',{name:'取消',exact:true}).click();await assetPicker.waitFor({state:'hidden'});
+  const editorName=page.getByLabel('应用名称',{exact:true});
+  await editorName.fill('渠道补货助手 · browser dirty');
+  await page.getByRole('button',{name:'重新加载',exact:true}).click();
+  const reloadDraftDialog=page.getByRole('dialog',{name:'重新加载未保存草稿？'});await reloadDraftDialog.waitFor();
+  await reloadDraftDialog.getByRole('button',{name:'继续编辑',exact:true}).click();
+  await reloadDraftDialog.waitFor({state:'hidden'});
+  assert.equal(await editorName.inputValue(),'渠道补货助手 · browser dirty');
+  await page.locator('.breadcrumb a').click();
+  const leaveDraftDialog=page.getByRole('dialog',{name:'离开未保存草稿？'});await leaveDraftDialog.waitFor();
+  await page.keyboard.press('Escape');await leaveDraftDialog.waitFor({state:'hidden'});
+  assert.equal(new URL(page.url()).pathname,'/build/apps/channel-replenishment/edit');
+  await page.locator('.breadcrumb a').click();await leaveDraftDialog.waitFor();
+  await leaveDraftDialog.getByRole('button',{name:'放弃修改并离开',exact:true}).click();
+  await page.waitForURL('**/build/apps');
+  await page.goto('http://127.0.0.1:14173/governance/access?tab=grants');await page.waitForLoadState('networkidle');
+  const grantsBefore=await page.locator('table tbody tr').count();assert.ok(grantsBefore>0);
+  await page.locator('.governance-toolbar input').fill('不存在的授权记录');
+  await page.getByRole('button',{name:'清除筛选条件',exact:true}).click();
+  await page.waitForTimeout(350);assert.equal(await page.locator('table tbody tr').count(),grantsBefore);
+  await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment');await page.waitForLoadState('networkidle');
+  await page.locator('h1').evaluate(el=>el.setAttribute('data-instance-marker','application-detail-stable'));
+  await page.getByRole('tab',{name:'发布历史'}).click();
+  await page.waitForURL('**/build/apps/channel-replenishment?tab=releases');
+  assert.equal(await page.locator('h1').getAttribute('data-instance-marker'),'application-detail-stable');
+  assert.equal(await page.getByRole('tab',{name:'发布历史'}).evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.getByRole('tabpanel',{name:'发布历史',exact:true}).locator('table').count(),1);
+  await page.reload();await page.waitForLoadState('networkidle');
+  assert.equal(await page.getByRole('tab',{name:'发布历史'}).getAttribute('aria-selected'),'true');
+  assert.equal(await page.getByRole('tabpanel',{name:'发布历史',exact:true}).locator('table').count(),1);
+  await page.goto('http://127.0.0.1:14173/apps');await page.waitForLoadState('networkidle');
+  await page.locator('h1').evaluate(el=>el.setAttribute('data-instance-marker','application-list-stable'));
+  await page.getByRole('tab',{name:'最近使用'}).click();
+  await page.waitForURL('**/apps?view=recent');
+  assert.equal(await page.locator('h1').getAttribute('data-instance-marker'),'application-list-stable');
+  assert.equal(await page.getByRole('tab',{name:'最近使用'}).evaluate(el=>el===document.activeElement),true);
+  await page.reload();await page.waitForLoadState('networkidle');
+  assert.equal(await page.getByRole('tab',{name:'最近使用'}).getAttribute('aria-selected'),'true');
+  await page.goto('http://127.0.0.1:14173/governance/operations');await page.waitForLoadState('networkidle');
+  await page.locator('h1').evaluate(el=>el.setAttribute('data-instance-marker','governance-stable'));
+  await page.getByRole('tab',{name:'基础用量'}).click();
+  await page.waitForURL('**/governance/operations?tab=usage');
+  assert.equal(await page.locator('h1').getAttribute('data-instance-marker'),'governance-stable');
+  assert.equal(await page.getByRole('tab',{name:'基础用量'}).evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.getByRole('tabpanel',{name:'基础用量',exact:true}).locator('table').count(),1);
+  await page.locator('.sidebar a.nav-link[href="/assets"]').click();await page.waitForURL('**/assets');
+  assert.equal(await page.locator('#main-content').evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.title(),'认知资产目录 · Cognara');
+  await page.goto('http://127.0.0.1:14173/apps');await page.waitForLoadState('networkidle');
+  assert.equal(await page.getByRole('dialog',{name:'创建认知应用'}).count(),0);
+  const applicationViewTabs=page.getByRole('tablist',{name:'应用视图'}).getByRole('tab');
+  assert.equal(await applicationViewTabs.count(),2);
+  await applicationViewTabs.nth(1).click();
+  await page.getByRole('tabpanel',{name:'最近使用',exact:true}).waitFor();
+  assert.equal(await page.getByRole('tabpanel',{name:'最近使用',exact:true}).locator('.application-card').count(),1);
+  await page.getByText('本机最近使用 · 进入时重新鉴权',{exact:true}).waitFor();
+  await applicationViewTabs.nth(0).click();
+ await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment/edit');await page.waitForLoadState('networkidle');
+ const editorTabs=page.getByRole('tablist',{name:'应用配置分组'}).getByRole('tab');assert.equal(await editorTabs.count(),4);
+  assert.equal(await page.getByRole('tabpanel',{name:'基本信息',exact:true}).getByRole('textbox',{name:'应用名称'}).count(),1);
+ await editorTabs.nth(0).focus();await page.keyboard.press('ArrowRight');
+ assert.equal(await editorTabs.nth(1).evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Enter');
+ await page.waitForFunction(()=>document.querySelectorAll('.t-tabs__nav-item')[1]?.getAttribute('aria-selected')==='true');
+  assert.equal(await page.getByRole('tabpanel',{name:'模型与提示词',exact:true}).getByRole('textbox',{name:'提示词'}).count(),1);
+  assert.equal(await page.getByRole('textbox',{name:'主模型'}).count(),1);
+  assert.equal(await page.getByRole('textbox',{name:'提示词'}).count(),1);
  // Exercise RadioGroup observer callbacks while a resized open drawer is unmounted by SPA back.
  await page.goto('http://127.0.0.1:14173/apps');
  for(let cycle=0;cycle<8;cycle++){
@@ -96,18 +259,26 @@ try {
  await page.setViewportSize({width:1280,height:720});
  // Inspect the published service contract without executing it or inventing output fields.
  await page.goto('http://127.0.0.1:14173/services');
- await page.locator('.resource-card').filter({hasText:'补货缺口分析'}).getByRole('button',{name:'详情',exact:true}).click();
+  const serviceDetailTrigger=page.locator('.resource-card').filter({hasText:'补货缺口分析'}).getByRole('button',{name:'详情',exact:true});
+  await serviceDetailTrigger.click();
+  const serviceDrawerClose=page.getByRole('button',{name:'关闭引用详情'});
+  await serviceDrawerClose.waitFor();
+  assert.equal(await serviceDrawerClose.evaluate(el=>el===document.activeElement),true);
  await page.getByText('gap-contract-v1',{exact:true}).waitFor();
  const contract=page.locator('.service-contract');
  const quantityRow=contract.getByRole('row').filter({has:page.getByText('target_quantity',{exact:true})});
  assert.match(await quantityRow.innerText(),/integer/);assert.match(await quantityRow.innerText(),/最大值：100000/);
  assert.match(await quantityRow.innerText(),/最小值：1/);
  await page.getByText('输出契约',{exact:true}).click();
+  assert.equal(await page.getByRole('tabpanel',{name:'输出契约',exact:true}).locator('.service-contract').count(),1);
  await contract.getByText('目录未提供具名字段明细，请查看原始定义。',{exact:true}).waitFor();
  assert.equal(await contract.getByRole('row').count(),2);
  await contract.locator('summary').click();
  assert.deepEqual(JSON.parse(await contract.locator('pre').innerText()),{type:'object'});
  await page.getByText('输入契约',{exact:true}).click();await quantityRow.waitFor();
+  assert.equal(await page.getByRole('tabpanel',{name:'输入契约',exact:true}).locator('.service-contract').count(),1);
+  await page.keyboard.press('Escape');await page.locator('.t-drawer').waitFor({state:'hidden'});
+  assert.equal(await serviceDetailTrigger.evaluate(el=>el===document.activeElement),true);
  await page.goto('http://127.0.0.1:14173/assets');
  await page.waitForLoadState('networkidle');
  const assetsBanner=await page.locator('.t-alert').first().innerText();
@@ -163,8 +334,10 @@ try {
  await page.getByText('未找到匹配应用',{exact:true}).waitFor();
  await page.getByRole('button',{name:'新建应用',exact:true}).first().click();
  const creationForm=page.locator('.creation-form');
- await creationForm.locator('.t-form__item').filter({hasText:'应用名称'}).locator('input').fill('模板复制浏览器回归');
- await creationForm.locator('.t-form__item').filter({hasText:'业务描述'}).locator('textarea').fill('独立草稿验证');
+ assert.equal(await creationForm.getByRole('textbox',{name:'应用名称'}).count(),1);
+ assert.equal(await creationForm.getByRole('textbox',{name:'业务描述'}).count(),1);
+ await creationForm.getByRole('textbox',{name:'应用名称'}).fill('模板复制浏览器回归');
+ await creationForm.getByRole('textbox',{name:'业务描述'}).fill('独立草稿验证');
  const templateList=page.waitForResponse(r=>r.url().includes('/api/v1/cognitive/apps?')&&r.url().includes('purpose=MANAGE')&&r.url().includes('limit=100'));
  await page.getByText('从现有应用复制',{exact:true}).click();assert.equal((await templateList).status(),200);
  await creationForm.locator('.t-select').click();await page.getByText(publishedDraft.draft.basic.name,{exact:true}).click();
@@ -260,12 +433,21 @@ try {
  // Exercise the saved preference through the actual form and a fresh page load.
  await page.goto('http://127.0.0.1:14173/settings/general');
  await page.waitForLoadState('networkidle');
- const densityField=page.locator('.t-form__item').filter({hasText:'界面密度'});
- await densityField.locator('.t-select').click();await page.getByText('紧凑',{exact:true}).click();
- await page.locator('.t-form__item').filter({hasText:'时区'}).locator('input').fill('America/New_York');
+  const densityField=page.getByRole('textbox',{name:'界面密度'});
+  await densityField.click();await page.getByText('紧凑',{exact:true}).click();
+  await page.getByRole('textbox',{name:'时区'}).fill('America/New_York');
  await page.getByRole('button',{name:'保存',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.app-shell')?.getAttribute('data-density')==='compact');
  await page.reload();await page.waitForFunction(()=>document.querySelector('.app-shell')?.getAttribute('data-density')==='compact');
+  const timezoneField=page.getByRole('textbox',{name:'时区'});
+  await timezoneField.fill('Europe/London');
+  await page.getByRole('link',{name:'个人资料',exact:true}).click();
+  const unsavedDialog=page.getByRole('dialog',{name:'离开未保存设置？'});await unsavedDialog.waitFor();
+  await unsavedDialog.getByRole('button',{name:'继续编辑',exact:true}).click();await unsavedDialog.waitFor({state:'hidden'});
+  assert.equal(await page.url(),'http://127.0.0.1:14173/settings/general');
+  assert.equal(await timezoneField.inputValue(),'Europe/London');
+  await page.getByRole('link',{name:'个人资料',exact:true}).click();await unsavedDialog.waitFor();
+  await unsavedDialog.getByRole('button',{name:'离开',exact:true}).click();await page.waitForURL('**/settings/profile');
  await page.goto('http://127.0.0.1:14173/build/apps');
  const displayedTime=page.locator('time').first();await displayedTime.waitFor();
  const instant=await displayedTime.getAttribute('datetime');
@@ -278,13 +460,24 @@ try {
  await page.locator('.application-card').first().waitFor();assert.equal(await page.locator('.application-card').first().evaluate(el=>getComputedStyle(el).paddingTop),'24px');
  // User can enter after authorization; revocation removes only the copied application's access.
  const copiedCard=page.locator('.application-card').filter({hasText:copiedApp.draft.basic.name});
- await copiedCard.waitFor();await copiedCard.getByRole('button',{name:'进入应用',exact:true}).click();await page.waitForURL('**/chat/**');
+ await copiedCard.waitFor();await copiedCard.getByRole('button',{name:/^进入应用：/}).click();await page.waitForURL('**/chat/**');
  await page.goto('http://127.0.0.1:14173/apps');await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
  await page.goto('http://127.0.0.1:14173/governance/access?tab=grants');
  const grantedRow=page.getByRole('row').filter({hasText:copiedApp.draft.basic.name});await grantedRow.waitFor();
- await grantedRow.getByRole('button',{name:'撤销',exact:true}).click();
+ const revokeTrigger=grantedRow.getByRole('button',{name:'撤销',exact:true});await revokeTrigger.click();
+ const revokeDialog=page.getByRole('dialog',{name:'撤销授权'});await revokeDialog.waitFor();
+ const revokeClose=revokeDialog.getByRole('button',{name:'关闭撤销授权'});
+ await revokeClose.waitFor();assert.equal(await revokeClose.evaluate(el=>el===document.activeElement),true);
+ await revokeClose.press('Shift+Tab');
+ assert.equal(await revokeDialog.getByRole('button',{name:'确认撤销',exact:true}).evaluate(el=>el===document.activeElement),true);
+ await revokeDialog.getByRole('button',{name:'确认撤销',exact:true}).press('Tab');
+ assert.equal(await revokeClose.evaluate(el=>el===document.activeElement),true);
+ await revokeClose.press('Escape');await revokeDialog.waitFor({state:'hidden'});
+ await page.waitForFunction(()=>document.activeElement?.textContent?.trim()==='撤销');
+ assert.equal(await revokeTrigger.evaluate(el=>el===document.activeElement),true);
+ await revokeTrigger.click();await revokeDialog.waitFor();
  const revokeResponse=page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith('/governance/grants/'+createdAccessGrant.grant_id));
- await page.getByRole('button',{name:'确认撤销',exact:true}).click();const revoked=await revokeResponse;assert.equal(revoked.status(),200);assert.equal((await revoked.json()).success,true);
+ await revokeDialog.getByRole('button',{name:'确认撤销',exact:true}).click();const revoked=await revokeResponse;assert.equal(revoked.status(),200);assert.equal((await revoked.json()).success,true);
  await page.goto('http://127.0.0.1:14173/apps');await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-user'));
  await page.goto('http://127.0.0.1:14173/apps');await page.waitForLoadState('networkidle');
  assert.equal(await page.locator('.application-card').filter({hasText:copiedApp.draft.basic.name}).count(),0);
@@ -294,13 +487,13 @@ try {
   {slug:'login-public',path:'/login',publicLogin:true},
   {slug:'build-apps-engineer',path:'/build/apps',identity:'demo-engineer'},
   {slug:'assets-engineer',path:'/assets',identity:'demo-engineer'},
-  {slug:'settings-tenant',path:'/settings/tenant'},
-  {slug:'governance-ops-settings',path:'/governance/operations?tab=settings'},
-  {slug:'settings-models',path:'/settings/models'},
-  {slug:'governance-access',path:'/governance/access?tab=grants'},
-  {slug:'governance-access-groups',path:'/governance/access?tab=groups'},
-  {slug:'governance-access-roles',path:'/governance/access?tab=roles'},
-  {slug:'governance-audit',path:'/governance/audit'},
+  {slug:'settings-tenant',path:'/settings/tenant',identity:'demo-admin'},
+  {slug:'governance-ops-settings',path:'/governance/operations?tab=settings',identity:'demo-admin'},
+  {slug:'settings-models',path:'/settings/models',identity:'demo-admin'},
+  {slug:'governance-access',path:'/governance/access?tab=grants',identity:'demo-admin'},
+  {slug:'governance-access-groups',path:'/governance/access?tab=groups',identity:'demo-admin'},
+  {slug:'governance-access-roles',path:'/governance/access?tab=roles',identity:'demo-admin'},
+  {slug:'governance-audit',path:'/governance/audit',identity:'demo-admin'},
   {slug:'forbidden-user',path:'/governance/access',identity:'demo-user',forbidden:true},
   {slug:'apps-narrow',path:'/apps',viewport:[390,844],identity:'demo-user'},
   {slug:'chat-user',path:'/apps',identity:'demo-user',chatEntry:true},
@@ -309,18 +502,18 @@ try {
   {slug:'app-detail-build',path:'/build/apps/channel-replenishment',identity:'demo-engineer'},
   {slug:'session-sidebar',path:'/apps',identity:'demo-user',sessionSidebar:true},
   {slug:'build-releases',path:'/build/apps/channel-replenishment?tab=releases',identity:'demo-engineer'},
-  {slug:'governance-usage',path:'/governance/operations?tab=usage'},
-  {slug:'governance-ops-exceptions',path:'/governance/operations?tab=exceptions'},
-  {slug:'governance-ops-audit',path:'/governance/operations?tab=audit'},
-  {slug:'governance-grants-narrow',path:'/governance/access?tab=grants',viewport:[390,844]},
-  {slug:'governance-ops-exceptions-narrow',path:'/governance/operations?tab=exceptions',viewport:[390,844]},
+  {slug:'governance-usage',path:'/governance/operations?tab=usage',identity:'demo-admin'},
+  {slug:'governance-ops-exceptions',path:'/governance/operations?tab=exceptions',identity:'demo-admin'},
+  {slug:'governance-ops-audit',path:'/governance/operations?tab=audit',identity:'demo-admin'},
+  {slug:'governance-grants-narrow',path:'/governance/access?tab=grants',identity:'demo-admin',viewport:[390,844]},
+  {slug:'governance-ops-exceptions-narrow',path:'/governance/operations?tab=exceptions',identity:'demo-admin',viewport:[390,844]},
   {slug:'services-engineer',path:'/services',identity:'demo-engineer'},
   {slug:'services-narrow',path:'/services',viewport:[390,844],identity:'demo-engineer'},
   {slug:'assets-narrow',path:'/assets',viewport:[390,844],identity:'demo-engineer'},
   {slug:'build-apps-narrow',path:'/build/apps',viewport:[390,844],identity:'demo-engineer'},
   {slug:'chat-user-narrow',path:'/apps',viewport:[390,844],identity:'demo-user',chatEntry:true},
-  {slug:'settings-tenant-narrow',path:'/settings/tenant',viewport:[390,844]},
-  {slug:'settings-models-narrow',path:'/settings/models',viewport:[390,844]},
+  {slug:'settings-tenant-narrow',path:'/settings/tenant',identity:'demo-admin',viewport:[390,844]},
+  {slug:'settings-models-narrow',path:'/settings/models',identity:'demo-admin',viewport:[390,844]},
   {slug:'login-public-narrow',path:'/login',publicLogin:true,viewport:[390,844]},
   {slug:'forbidden-user-narrow',path:'/governance/access',identity:'demo-user',forbidden:true,viewport:[390,844]},
   {slug:'editor-channel-narrow',path:'/build/apps/channel-replenishment/edit',viewport:[390,844],identity:'demo-engineer'},
@@ -328,10 +521,10 @@ try {
   {slug:'app-detail-build-narrow',path:'/build/apps/channel-replenishment',viewport:[390,844],identity:'demo-engineer'},
   {slug:'session-sidebar-narrow',path:'/apps',viewport:[390,844],identity:'demo-user',sessionSidebar:true},
   {slug:'build-releases-narrow',path:'/build/apps/channel-replenishment?tab=releases',viewport:[390,844],identity:'demo-engineer'},
-  {slug:'governance-usage-narrow',path:'/governance/operations?tab=usage',viewport:[390,844]},
-  {slug:'governance-audit-narrow',path:'/governance/audit',viewport:[390,844]},
-  {slug:'governance-ops-settings-narrow',path:'/governance/operations?tab=settings',viewport:[390,844]},
-  {slug:'governance-ops-audit-narrow',path:'/governance/operations?tab=audit',viewport:[390,844]},
+  {slug:'governance-usage-narrow',path:'/governance/operations?tab=usage',identity:'demo-admin',viewport:[390,844]},
+  {slug:'governance-audit-narrow',path:'/governance/audit',identity:'demo-admin',viewport:[390,844]},
+  {slug:'governance-ops-settings-narrow',path:'/governance/operations?tab=settings',identity:'demo-admin',viewport:[390,844]},
+  {slug:'governance-ops-audit-narrow',path:'/governance/operations?tab=audit',identity:'demo-admin',viewport:[390,844]},
  ];
  for(const spot of r18Spots)await assertR18Spot(page,spot);
  if(r18CaptureDir)await writeFile(join(r18CaptureDir,'manifest.json'),JSON.stringify({generated_at:new Date().toISOString(),spots:r18Manifest},null,2)+'\n');
