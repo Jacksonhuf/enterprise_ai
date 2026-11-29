@@ -286,14 +286,15 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		cp.Purpose = "execution_cancel"
 		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop", "session_id": v.ID, "message_id": req.MessageID}, "stop_"+assistant.ID)
 		if err != nil {
-			remoteCancel.Status = "UNREACHABLE"
+			remoteCancel.Status = remoteCancelFailureStatus(err)
 		} else {
 			remoteCancel = projectRemoteCancelResponse(raw, assistant.ExecutionID)
 		}
 	}
+	recoveryRequired := remoteCancelNeedsRecovery(remoteCancel.Status)
 	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
 		cur := st.Sessions[v.ID]
-		if cur.ActiveTurnID != "" && cur.PendingServiceTurn == nil && cur.PendingToolTurn == nil && cur.RunLeaseID == "" && cur.RunLeaseUntil == 0 {
+		if !recoveryRequired && cur.ActiveTurnID != "" && cur.PendingServiceTurn == nil && cur.PendingToolTurn == nil && cur.RunLeaseID == "" && cur.RunLeaseUntil == 0 {
 			cur.ActiveTurnID = ""
 			cur.UpdatedAt = app.Now()
 			st.Sessions[cur.ID] = cur
@@ -321,7 +322,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	if turnID != "" {
 		out["turn_id"] = turnID
 	}
-	if v.PendingServiceTurn != nil || v.PendingToolTurn != nil || v.RunLeaseID != "" || v.RunLeaseUntil != 0 {
+	if recoveryRequired || v.PendingServiceTurn != nil || v.PendingToolTurn != nil || v.RunLeaseID != "" || v.RunLeaseUntil != 0 {
 		out["recovery_required"] = true
 	}
 	if assistant != nil && assistant.ExecutionID != "" {

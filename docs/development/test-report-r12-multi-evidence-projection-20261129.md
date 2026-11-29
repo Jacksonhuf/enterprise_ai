@@ -59,11 +59,9 @@ R18 manifest: 41 spots
 
 ## 本地基线说明
 
-本机完整API包仍有既有
-`TestFGChatProjectsEmptyAndPartialServiceResults`测试夹具问题：其伪D/E只返回EMPTY/
-PARTIAL响应，却断言产生usage callback。此失败与多执行号变更无关，未通过修改生产逻辑
-迁就测试。本轮以精确的多凭据、续跑和证据接口测试作为功能证据，完整API套件仍需在CI
-或修正该夹具后复跑。
+本报告初版记录了一个既有测试夹具问题：伪D/E只返回EMPTY/PARTIAL响应，却断言产生
+usage callback。后续已修正该夹具的错误断言；usage callback由真实mock-AE集成测试覆盖。
+完整API包现已通过。
 
 ## 边界
 

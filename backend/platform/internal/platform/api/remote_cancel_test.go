@@ -1,10 +1,14 @@
 package api
 
-import "testing"
+import (
+	"errors"
+	"net/url"
+	"testing"
+)
 
 func TestProjectRemoteCancelStatus(t *testing.T) {
 	for _, status := range []string{"ACCEPTED", "CANCELED", "ALREADY_TERMINAL", "NOT_SUPPORTED"} {
-		if got := projectRemoteCancelResponse([]byte(`{"status":"` + status + `"}`), "exec-1").Status; got != status {
+		if got := projectRemoteCancelResponse([]byte(`{"status":"`+status+`"}`), "exec-1").Status; got != status {
 			t.Fatalf("status=%q want %q", got, status)
 		}
 	}
@@ -38,5 +42,27 @@ func TestProjectRemoteCancelCorrelation(t *testing.T) {
 		mismatch.CancelRequestID != "" ||
 		mismatch.TargetID != "" {
 		t.Fatalf("target mismatch must fail closed: %+v", mismatch)
+	}
+}
+
+func TestRemoteCancelRecoveryClassification(t *testing.T) {
+	for _, status := range []string{"ACCEPTED", "NOT_SUPPORTED", "UNKNOWN", "UNREACHABLE", "future_status"} {
+		if !remoteCancelNeedsRecovery(status) {
+			t.Fatalf("%s must preserve recovery state", status)
+		}
+	}
+	for _, status := range []string{"CANCELED", "ALREADY_TERMINAL"} {
+		if remoteCancelNeedsRecovery(status) {
+			t.Fatalf("%s is terminal and must not require recovery", status)
+		}
+	}
+}
+
+func TestRemoteCancelFailureClassification(t *testing.T) {
+	if got := remoteCancelFailureStatus(errors.New("malformed response")); got != "UNKNOWN" {
+		t.Fatalf("response received with invalid body=%s", got)
+	}
+	if got := remoteCancelFailureStatus(&url.Error{Op: "Post", URL: "http://remote", Err: errors.New("connection refused")}); got != "UNREACHABLE" {
+		t.Fatalf("transport failure=%s", got)
 	}
 }

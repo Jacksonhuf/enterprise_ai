@@ -280,7 +280,8 @@ func TestR07Schema8RevokedHistoryRedaction(t *testing.T) {
 	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/grant-service", nil, 200)
 	result := decode(t, f.request("demo-user", "GET", "/api/v1/messages/"+id+"/load?limit=1", nil, 200))
 	message := result["data"].([]any)[0].(map[string]any)
-	if message["content_redacted"] != true || message["result"] != nil {
+	if message["content_redacted"] != true || message["result"] != nil ||
+		message["execution_id"] != nil || message["execution_ids"] != nil {
 		t.Fatal("revoked result leaked", message)
 	}
 }

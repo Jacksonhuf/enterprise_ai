@@ -111,6 +111,9 @@ func TestStopReportsUnreachableRemote(t *testing.T) {
 	if body["recovery_required"] != true {
 		t.Fatalf("unreachable cancellation must preserve recovery state: %v", body)
 	}
+	if session := f.store.Read().Sessions[id]; session.ActiveTurnID != "turn-unreachable" {
+		t.Fatalf("unreachable cancellation cleared the active turn: %+v", session)
+	}
 }
 
 func TestRepeatedStopKeepsStableCancellationIdentity(t *testing.T) {
