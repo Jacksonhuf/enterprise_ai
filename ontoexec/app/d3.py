@@ -10,6 +10,7 @@ from typing import Any
 
 from . import store
 from .config import DATA_DIR
+from .fg_json_store import loads_json
 
 # 证据里默认要脱敏的字段（按 key 名匹配，递归）
 SECRET_FIELDS = {
@@ -92,7 +93,7 @@ def _snapshot(asset: dict[str, Any]) -> dict[str, Any]:
     if not as_of:
         # 资产自己的时点缺失时，用同批数据里任意一个资产的时点（同一份快照）
         try:
-            meta = json.loads((DATA_DIR / "assets.json").read_text(encoding="utf-8"))
+            meta = loads_json((DATA_DIR / "assets.json").read_text(encoding="utf-8"))
             for v in meta.values():
                 if isinstance(v, dict) and v.get("data_as_of"):
                     as_of = v["data_as_of"]
