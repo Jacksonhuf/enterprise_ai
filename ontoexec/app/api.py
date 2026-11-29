@@ -323,11 +323,44 @@ def d_task_status(task_id: str) -> dict[str, Any]:
             "execution_id": t["execution_id"], "created_at": t["created_at"]}
 
 
+CHECK_PLAIN = {"信封结构": "请求是否完整", "能力类型": "这项查询是否支持",
+               "资产有效性": "查的对象是否存在", "版本兼容": "口径版本是否匹配",
+               "授权与数据范围": "有没有权限查", "执行约束": "数量与时限是否合理"}
+ASSET_LABEL = {"customer_order": "客户订单", "inventory": "库存", "production_order": "生产工单",
+               "work_center": "工作中心", "document": "文档资料", "finished_item": "成品"}
+
+
+def _plain_check(text: str) -> str:
+    """把诊断文字里的技术词换成人话（页面给业务看，不出现能力名/资产 ID/obligations）。"""
+    import re as _re
+    t = str(text or "")
+    for k, v in CHECK_PLAIN.items():
+        t = t.replace(k, v)
+    for cap, zh in (("RELATIONAL_SEMANTIC_QUERY", "查业务数据"), ("BASIC_METRIC", "算一个数"),
+                    ("BASIC_RULE", "按规则判断"), ("GRAPH_QUERY", "顺着关系查"),
+                    ("DOCUMENT_RETRIEVAL", "查资料")):
+        t = t.replace(cap + " 已启用", zh + "可用").replace(cap, zh)
+    t = _re.sub(r"asset:[\w\.]+@([\w\.]+) 生效中", r"查的对象有效（版本 \1）", t)
+    t = _re.sub(r"asset:[\w\.]*\.?([\w]+)",
+                lambda m: "查的对象", t)
+    t = _re.sub(r"ALLOW，携带 (\d+) 条 obligations", r"允许查询（\1 项附加约束）", t)
+    t = _re.sub(r"limit=(\d+), timeout=(\d+)ms", r"一次最多 \1 条、最长等 \2 毫秒", t)
+    t = t.replace("，均在约束内", "，都在允许范围内")
+    t = t.replace("六字段齐全、类型正确", "必填项齐全、格式正确")
+    t = t.replace("六字段齐全，类型正确", "必填项齐全、格式正确")
+    return t
+
+
+@app.post("/d/v1/validate")
 @app.post("/d/v1/validate")
 def d_validate(envelope: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """逐项校验，不执行。控制台用它显示"每一步过没过"。"""
     from . import d1
-    return d1.diagnose(envelope)
+    out = d1.diagnose(envelope)
+    for c in out.get("checks") or []:
+        c["name"] = _plain_check(c.get("name"))
+        c["detail"] = _plain_check(c.get("detail"))
+    return out
 
 
 @app.post("/d/v1/tasks/{task_id}/replay")

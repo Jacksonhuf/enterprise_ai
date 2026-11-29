@@ -184,22 +184,22 @@ PAGE = r"""<!DOCTYPE html>
         <div class="card">
           <h3>① 构造任务<span class="hint">三个必填项，互相约束</span></h3>
           <table class="mini" style="margin:0 0 12px">
-            <tr><td><b>能力类型</b></td><td>决定 payload 长什么样，一次只能一种</td></tr>
+            <tr><td><b>要做什么</b></td><td>一次只能选一种；选什么决定下面条件怎么写</td></tr>
             <tr><td><b>资产</b></td><td>决定查哪张表 / 哪类语义，必须与能力匹配</td></tr>
             <tr><td><b>payload</b></td><td>具体条件；结构随能力变化，切能力会重置模板</td></tr>
           </table>
-          <label>能力类型（必填）</label>
-          <select id="cap">
-            <option value="RELATIONAL_SEMANTIC_QUERY">RELATIONAL_SEMANTIC_QUERY · 关系查询</option>
-            <option value="BASIC_METRIC">BASIC_METRIC · 指标</option>
-            <option value="BASIC_RULE">BASIC_RULE · 规则</option>
-            <option value="GRAPH_QUERY">GRAPH_QUERY · 图跳转</option>
+          <label>要做什么（必填）</label>
+          <select id="cap" title="要做什么">
+            <option value="RELATIONAL_SEMANTIC_QUERY">查业务数据</option>
+            <option value="BASIC_METRIC">算一个数</option>
+            <option value="BASIC_RULE">按规则判断</option>
+            <option value="GRAPH_QUERY">顺着关系查</option>
             <option value="DOCUMENT_RETRIEVAL">DOCUMENT_RETRIEVAL · 文档检索</option>
           </select>
           <label>资产（必填）</label>
           <select id="asset"></select>
           <div class="note" id="assetHint" style="margin-top:4px"></div>
-          <label>payload（必填，JSON）</label>
+          <label>查询条件（JSON，一般不用改）</label>
           <textarea id="payload"></textarea>
           <label>limit（可选）</label>
           <input id="limit" value="20">
@@ -490,8 +490,8 @@ async function init() {
   state.assets = a.data.assets || [];
   const sel = $('#asset'), imp = $('#impactAsset');
   state.assets.filter(x => x.status === 'EFFECTIVE').forEach(x => {
-    sel.insertAdjacentHTML('beforeend', `<option value="${x.id}">${x.label} · ${x.id}</option>`);
-    imp.insertAdjacentHTML('beforeend', `<option value="${x.id}">${x.id}</option>`);
+    sel.insertAdjacentHTML('beforeend', `<option value="${x.id}">${x.label}</option>`);
+    imp.insertAdjacentHTML('beforeend', `<option value="${x.id}">${x.label}</option>`);
   });
   syncCap();
   await loadServices();
@@ -560,13 +560,13 @@ async function loadCapCatalog() {
   const [m, r] = await Promise.all([api('/d/v1/metrics'), api('/d/v1/rules')]);
   const row = (ref, label, meta, kind) => `
     <div class="step" onclick="useCap('${kind}','${esc(ref)}')" title="${esc(meta)}">
-      <span class="cap"><code style="font-size:11.5px">${esc(ref)}</code>
-        <div class="small">${esc(label)}</div></span>
+      <span class="cap"><b style="font-size:12.5px">${esc(label)}</b>
+        <div class="small">${esc(plainRule({ id: ref }))}</div></span>
       <span class="ms">用这个 →</span></div>`;
   $('#capMetrics').innerHTML = (m.data.metrics || []).map(x =>
-    row(x.ref, x.label || x.ref, x.formula || '', 'metric')).join('');
+    row(x.ref, x.label || plainRule(x), x.formula ? ('算法：' + x.formula) : '', 'metric')).join('');
   $('#capRules').innerHTML = (r.data.rules || []).map(x =>
-    row(x.ref, x.label || x.ref, x.semantics || '', 'rule')).join('');
+    row(x.ref, x.label || plainRule(x), x.semantics ? ('规则：' + x.semantics) : '', 'rule')).join('');
 }
 
 function useCap(kind, ref) {
@@ -586,12 +586,12 @@ function useCap(kind, ref) {
 
 /* ---------- 校验 ---------- */
 const CHECK_HELP = {
-  '① 信封结构': '六字段齐全、类型正确；缺字段或 task_id 少于 8 位会在这里失败',
-  '② 能力类型': '必须是五类之一，否则返回 CAPABILITY_UNAVAILABLE',
-  '③ 资产有效性': '资产必须存在且状态 EFFECTIVE；已撤销的资产会被拦下',
-  '④ 版本兼容': '请求版本必须等于当前有效版本',
-  '⑤ 授权与数据范围': '调 G1 判权；返回的 obligations 会合并进查询条件',
-  '⑥ 执行约束': 'limit ≤ 1000、timeout ≤ 30s',
+  '① 请求是否完整': '六字段齐全、类型正确；缺字段或 task_id 少于 8 位会在这里失败',
+  '② 这项查询是否支持': '必须是五类之一，否则返回 CAPABILITY_UNAVAILABLE',
+  '③ 查的对象是否存在': '资产必须存在且状态 EFFECTIVE；已撤销的资产会被拦下',
+  '④ 口径版本是否匹配': '请求版本必须等于当前有效版本',
+  '⑤ 有没有权限查': '调 G1 判权；返回的 obligations 会合并进查询条件',
+  '⑥ 数量与时限是否合理': 'limit ≤ 1000、timeout ≤ 30s',
 };
 
 $('#btnValidate').onclick = async () => {
@@ -614,9 +614,9 @@ $('#btnValidate').onclick = async () => {
   $('#checks').innerHTML = (d.checks || []).map(c => `
     <div class="check ${c.ok ? 'ok' : 'no'}">
       <span class="i">${c.ok ? '✓' : '✗'}</span>
-      <span class="n">${esc(c.name)}</span>
-      <span class="d">${esc(c.detail || '')}
-        ${CHECK_HELP[c.name] ? `<div class="small" style="color:#5b6d84;margin-top:2px">${esc(CHECK_HELP[c.name])}</div>` : ''}
+      <span class="n">${esc(plainify(c.name))}</span>
+      <span class="d">${esc(plainify(c.detail || ''))}
+        ${CHECK_HELP[c.name] ? `<div class="small" style="color:#5b6d84;margin-top:2px">${esc(plainify(CHECK_HELP[c.name]))}</div>` : ''}
       </span>
     </div>`).join('') +
     `<div class="note">${d.ok ? '全部通过，可以执行。' : '校验未通过：' + esc((d.checks.find(c=>!c.ok)||{}).detail || '')}</div>`;
@@ -711,6 +711,31 @@ const RULE_PLAIN = {
   'metric.supplier.lead_time': '供应商到货周期',
   'metric.supplier.delivery_score': '供应商准时率',
 };
+// 把后端诊断文字里的技术词换成人话
+const CHECK_PLAIN = {
+  '信封结构': '请求是否完整', '能力类型': '这项查询是否支持',
+  '资产有效性': '查的对象是否存在', '版本兼容': '口径版本是否匹配',
+  '授权与数据范围': '有没有权限查', '执行约束': '数量与时限是否合理',
+};
+function plainify(text) {
+  if (!text) return '';
+  let t = String(text);
+  Object.entries(CHECK_PLAIN).forEach(([k, v]) => { t = t.split(k).join(v); });
+  Object.keys(CAP_PLAIN).forEach(k => {
+    t = t.split(k + ' 已启用').join(plainCap(k) + '可用');
+    t = t.split(k).join(plainCap(k));
+  });
+  t = t.replace(/asset:[\w\.]+@([\w\.]+) 生效中/g, (m, ver) => `查的对象有效（版本 ${ver}）`);
+  t = t.replace(/asset:[\w\.]+/g, '查的对象');
+  t = t.replace(/ALLOW，携带 (\d+) 条 obligations/g, '允许查询（$1 项附加约束）');
+  t = t.replace(/limit=(\d+)、timeout=(\d+)ms，均在约束内/g, '数量上限 $1、时限 $2 毫秒，都在允许范围内');
+  t = t.replace(/六字段齐全、类型正确/g, '必填项齐全、格式正确');
+  t = t.replace(/① 信封结构/g, '① 请求是否完整').replace(/② 能力类型/g, '② 这项查询是否支持')
+       .replace(/③ 资产有效性/g, '③ 查的对象是否存在').replace(/④ 版本兼容/g, '④ 口径版本是否匹配')
+       .replace(/⑤ 授权与数据范围/g, '⑤ 有没有权限查').replace(/⑥ 执行约束/g, '⑥ 数量与时限是否合理');
+  return t;
+}
+
 function plainRule(r) {
   const id = (r && (r.id || r.ref || r.rule_ref || r.metric_ref)) || '';
   return RULE_PLAIN[id] || '业务规则';
@@ -839,7 +864,7 @@ function renderTimeline() {
   $('#timeline').innerHTML = tl.map((s, i) => `
     <div class="step ${i === 0 ? 'sel' : ''}" data-i="${i}" onclick="showStep(${i})">
       <span class="idx">${i + 1}</span>
-      <span class="cap">${esc(s.title)}<div class="small">${esc(s.sub || '')}</div></span>
+      <span class="cap">${esc(s.title)}<div class="small">${esc(plainify(s.sub || ''))}</div></span>
       <span class="ms">${s.good ? '✓' : '✗'}</span>
     </div>`).join('') +
     `<div class="btns" style="margin-top:10px">
@@ -1458,7 +1483,7 @@ async function toggleStep(i) {
   const def = SC_DEF[SCENARIOS[SC_IDX].svc] || {};
   const ds = (def.steps || [])[i] || {};
   await humanEvidence(evRef, box, {
-    title: `第 ${i + 1} 步 · ${ds.capability_type ? zhCap(ds.capability_type) : '执行'}`,
+    title: `第 ${i + 1} 步 · ${ds.capability_type ? plainCap(ds.capability_type) : '执行'}`,
   });
 }
 
@@ -1621,9 +1646,9 @@ async function loadCatalog() {
   const m = await api('/d/v1/metrics'), ru = await api('/d/v1/rules');
   $('#catMR').innerHTML = `
     <div class="note">指标</div>
-    ${(m.data.metrics||[]).map(x=>`<div class="kv"><div class="k">${esc(x.ref)}</div><div class="v">${esc(x.formula)} · ${esc(x.source)}</div></div>`).join('')}
+    ${(m.data.metrics||[]).map(x=>`<div class="kv"><div class="k">${esc(plainRule(x))}</div><div class="v">算法：${esc(x.formula)}</div></div>`).join('')}
     <div class="note" style="margin-top:10px">规则</div>
-    ${(ru.data.rules||[]).map(x=>`<div class="kv"><div class="k">${esc(x.ref)}</div><div class="v">${esc(x.source)} · 入参 ${esc((x.inputs||[]).join(', '))}</div></div>`).join('')}`;
+    ${(ru.data.rules||[]).map(x=>`<div class="kv"><div class="k">${esc(plainRule(x))}</div><div class="v">需要的信息：${esc((x.inputs||[]).join('、') || '无')}</div></div>`).join('')}`;
 }
 
 /* ---------- 联调（下游 A/B/C） ---------- */
