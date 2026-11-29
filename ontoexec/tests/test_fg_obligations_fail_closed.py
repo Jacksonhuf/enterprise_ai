@@ -130,6 +130,60 @@ class ObligationFailClosedTests(unittest.TestCase):
             "empty_filter_intersection",
         )
 
+    def test_existing_eq_filter_outside_scope_denies_without_rewriting(self):
+        payload = {
+            "query_ir": {
+                "entity_type": "Inventory",
+                "filters": [{
+                    "property": "plantId",
+                    "operator": "eq",
+                    "value": "PLANT2",
+                }],
+            }
+        }
+        before = {
+            "query_ir": {
+                **payload["query_ir"],
+                "filters": [dict(payload["query_ir"]["filters"][0])],
+            }
+        }
+        with self.assertRaises(DeError) as result:
+            apply_obligations(
+                payload,
+                [{"type": "ROW_FILTER", "scope": {"plantId": ["PLANT1"]}}],
+            )
+        self.assertEqual(result.exception.code, "AUTHORIZATION_DENIED")
+        self.assertEqual(
+            result.exception.detail["reason"],
+            "empty_filter_intersection",
+        )
+        self.assertEqual(payload, before)
+
+    def test_existing_eq_filter_inside_scope_is_preserved(self):
+        payload = {
+            "query_ir": {
+                "entity_type": "Inventory",
+                "filters": [{
+                    "property": "plantId",
+                    "operator": "eq",
+                    "value": "PLANT1",
+                }],
+            }
+        }
+        scoped, skipped = apply_obligations(
+            payload,
+            [{"type": "ROW_FILTER", "scope": {"plantId": ["PLANT1"]}}],
+        )
+        self.assertEqual(skipped, [])
+        self.assertEqual(
+            scoped["query_ir"]["filters"],
+            [{
+                "property": "plantId",
+                "operator": "eq",
+                "value": "PLANT1",
+            }],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

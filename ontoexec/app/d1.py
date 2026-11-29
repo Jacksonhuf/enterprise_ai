@@ -250,7 +250,11 @@ def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
                     existing["value"] = narrowed
                 elif existing.get("operator") == "eq":
                     if existing.get("value") not in allowed:
-                        existing["value"] = allowed[0]
+                        raise DeError(
+                            "AUTHORIZATION_DENIED",
+                            "G1 obligation cannot be applied at the data layer",
+                            detail={"reason": "empty_filter_intersection"},
+                        )
                 else:
                     raise DeError(
                         "AUTHORIZATION_DENIED",
