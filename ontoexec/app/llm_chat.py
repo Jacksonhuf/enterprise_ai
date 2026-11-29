@@ -57,10 +57,11 @@ GLOSSARY = {
 
 SYSTEM_INTENT = """你是制造企业供应链 ATP 助手的前端解析器。把用户的一句话转成调用后端所需的结构化任务。
 
-只输出 JSON，不要解释、不要 Markdown。三选一：
+只输出 JSON，不要解释、不要 Markdown。四选一：
 {"kind":"SERVICE","service_id":"...","version":"1.0.0","input":{...},"plan":"一句中文说明"}
 {"kind":"REFUSE","reason":"为什么答不了（业务语言）","suggest":"建议怎么问（含示例）"}
 {"kind":"TASK","capability_type":"...","asset_id":"...","payload":{...},"plan":"一句中文说明"}
+{"kind":"PLAN","plan":"对比或聚合目标","steps":[{"kind":"SERVICE","service_id":"...","version":"1.0.0","input":{...}},{"kind":"TASK","capability_type":"...","asset_id":"...","payload":{...}}]}
 
 规则：
 1) 服务输入参数名必须来自目录里该服务的 inputs，一个字符都不能改；没给的参数不要传（不要空串）。
@@ -70,7 +71,8 @@ SYSTEM_INTENT = """你是制造企业供应链 ATP 助手的前端解析器。�
 5) 用户说"这单/那单"时，看上下文里的订单号；没有就留空，让调用方去解析。
 6) 超出范围的提问（预测未来销量、竞争对手数据、内部审批/谁签字、极端假设）用 REFUSE，不要硬查。
    reason 与 suggest 用业务语言：不要出现参数名、字段名、能力名、编号规则；suggest 给一句可以直接照着问的示例。
-7) payload 形状必须照下面，不要自创（尤其 BASIC_METRIC 必须有 metric_ref）：
+7) 比较、排序、计数、归因或方案比选必须先拆成2~3个子步骤用PLAN；每步仍须使用目录中的服务或受控能力，不能让用户指定URL、身份、授权范围或版本。
+8) payload 形状必须照下面，不要自创（尤其 BASIC_METRIC 必须有 metric_ref）：
    BASIC_METRIC  → {"metric_ref":"metric.inventory.available","item":"FG_A100","plant":"PLANT1"}
    BASIC_RULE    → {"rule_ref":"rule.moq.min_batch","inputs":{"qty":120,"min_batch":100}}
    RELATIONAL_SEMANTIC_QUERY → {"entity_type":"CustomerOrder","filters":[{"property":"orderId","operator":"eq","value":"SO1001"}]}
@@ -170,16 +172,14 @@ def _chat(messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
     raise LLMConfigError("LLM 调用失败，已回退确定性演示")
 
 
-def _intent(raw: str) -> dict[str, Any]:
-    try:
-        intent = loads_json(raw)
-    except ValueError as exc:
-        raise LLMConfigError("LLM 返回的意图不是有效JSON") from exc
+def _valid_action(intent: Any) -> bool:
     if not isinstance(intent, dict):
-        raise LLMConfigError("LLM 返回的意图必须是对象")
+        return False
     kind = intent.get("kind")
     if kind == "SERVICE":
-        if (
+        return set(intent).issubset({
+            "kind", "service_id", "version", "input", "payload", "plan",
+        }) and not (
             not isinstance(intent.get("service_id"), str)
             or not intent["service_id"].strip()
             or (
@@ -190,7 +190,33 @@ def _intent(raw: str) -> dict[str, Any]:
                 )
             )
             or not isinstance(intent.get("input", intent.get("payload", {})), dict)
-        ):
+        )
+    if kind == "TASK":
+        return set(intent).issubset({
+            "kind", "capability_type", "asset_id", "payload", "plan",
+        }) and not (
+            intent.get("capability_type") not in {
+                "RELATIONAL_SEMANTIC_QUERY",
+                "GRAPH_QUERY",
+                "DOCUMENT_RETRIEVAL",
+                "BASIC_METRIC",
+                "BASIC_RULE",
+            }
+            or not isinstance(intent.get("payload"), dict)
+        )
+    return False
+
+
+def _intent(raw: str) -> dict[str, Any]:
+    try:
+        intent = loads_json(raw)
+    except ValueError as exc:
+        raise LLMConfigError("LLM 返回的意图不是有效JSON") from exc
+    if not isinstance(intent, dict):
+        raise LLMConfigError("LLM 返回的意图必须是对象")
+    kind = intent.get("kind")
+    if kind == "SERVICE":
+        if not _valid_action(intent):
             raise LLMConfigError("LLM 返回的服务意图不完整")
     elif kind == "REFUSE":
         reason = intent.get("reason")
@@ -204,17 +230,19 @@ def _intent(raw: str) -> dict[str, Any]:
             or len(suggest) > 300
         ):
             raise LLMConfigError("LLM 返回的拒答意图不完整")
-    elif kind == "TASK":
+    elif kind == "PLAN":
+        steps = intent.get("steps")
         if (
-            intent.get("capability_type") not in {
-                "RELATIONAL_SEMANTIC_QUERY",
-                "GRAPH_QUERY",
-                "DOCUMENT_RETRIEVAL",
-                "BASIC_METRIC",
-                "BASIC_RULE",
-            }
-            or not isinstance(intent.get("payload"), dict)
+            not isinstance(steps, list)
+            or not 2 <= len(steps) <= 3
+            or not all(_valid_action(step) for step in steps)
+            or not isinstance(intent.get("plan"), str)
+            or not intent["plan"].strip()
+            or len(intent["plan"]) > 300
         ):
+            raise LLMConfigError("LLM 返回的多步计划不完整")
+    elif kind == "TASK":
+        if not _valid_action(intent):
             raise LLMConfigError("LLM 返回的执行意图不完整")
     else:
         raise LLMConfigError("LLM 返回了不支持的意图类型")
@@ -409,6 +437,120 @@ def _pick_order(question: str, hint: str) -> str:
     return hint or ""
 
 
+def _prepare_intent(
+    intent: dict[str, Any],
+    question: str,
+    context_hint: str,
+    cat: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    if intent.get("kind") != "SERVICE":
+        intent = _normalize_task(intent, question)
+    inp = intent.get("input") or intent.get("payload") or {}
+    inp = dict(inp)
+    # 修 LLM 常见错形状：metrics:[{ref,args}] / metric:"..." / 嵌套 args
+    if isinstance(inp.get("metrics"), list) and inp["metrics"]:
+        first = inp.pop("metrics")[0] or {}
+        inp.setdefault("metric_ref", first.get("ref") or first.get("metric_ref"))
+        for k, v in (first.get("args") or {}).items():
+            inp.setdefault(k, v)
+    if isinstance(inp.get("metric"), str):
+        inp.setdefault("metric_ref", inp.pop("metric"))
+    if isinstance(inp.get("args"), dict):
+        for k, v in inp.pop("args").items():
+            inp.setdefault(k, v)
+    if intent.get("capability_type") == "BASIC_METRIC" and not inp.get("metric_ref"):
+        inp["metric_ref"] = "metric.inventory.available"
+    if isinstance(inp.get("args"), dict):
+        inp.update(inp.pop("args"))
+    inp = _resolve_terms(inp)
+    # 部署只有一个厂：指标查库存时补默认厂区（F 侧已知配置）
+    if str(inp.get("metric_ref", "")).startswith("metric.inventory.") and not inp.get("plant"):
+        inp["plant"] = "PLANT1"
+
+    # 实体解析：服务要 order_id 但用户没给
+    svc_inputs = next((s["inputs"] for s in cat["services"]
+                       if s["service_id"] == intent.get("service_id")), [])
+    if intent.get("kind") == "SERVICE" and "order_id" in svc_inputs and not str(inp.get("order_id") or "").strip():
+        oid = _pick_order(question, context_hint)
+        if oid:
+            inp["order_id"] = oid
+    if intent.get("kind") == "SERVICE":
+        intent["input"] = inp
+    else:
+        intent["payload"] = inp
+    return intent, inp
+
+
+def _execute_intent(intent: dict[str, Any], inp: dict[str, Any], user: str) -> dict[str, Any]:
+    principal = {"user_id": user, "roles": ["manager"]}
+    if intent.get("kind") == "SERVICE":
+        sid, ver = intent["service_id"], intent.get("version", "1.0.0")
+        try:
+            out = e_mod.invoke(sid, ver, inp, principal=principal)
+            status = out.get("status")
+            evidence_refs = out.get("evidence_refs") or []
+            execution_ids = out.get("execution_ids") or []
+            data = out.get("data")
+            steps = out.get("steps") or []
+        except DeError as err:
+            out = {"status": "FAILED", "error": err.to_dict(), "evidence_refs": []}
+            status, evidence_refs, execution_ids, data, steps = "FAILED", [], [], None, []
+        path = "E"
+        service = {"service_id": sid, "version": ver}
+    else:
+        from . import d as d_mod
+
+        env = {
+            "task_id": f"llm_{uuid.uuid4().hex[:10]}",
+            "capability_type": intent["capability_type"],
+            "target": {"asset_id": intent["asset_id"]},
+            "payload": inp,
+            "correlation_context": {"request_id": "llm-chat"},
+            "principal_context": principal,
+        }
+        result, _http = d_mod.handle(env)
+        out = result
+        status = result.get("status")
+        evidence_refs = [result.get("evidence_ref")] if result.get("evidence_ref") else []
+        execution_ids = [result.get("execution_id")] if result.get("execution_id") else []
+        data = result.get("data")
+        steps = [{
+            "id": "d1",
+            "status": status,
+            "execution_id": result.get("execution_id"),
+            "evidence_ref": result.get("evidence_ref"),
+        }]
+        path = "D"
+        service = None
+    return {
+        "intent": intent,
+        "input": inp,
+        "out": out,
+        "status": status,
+        "evidence_refs": [ref for ref in evidence_refs if isinstance(ref, str) and ref],
+        "execution_ids": [eid for eid in execution_ids if isinstance(eid, str) and eid],
+        "data": data,
+        "steps": steps,
+        "path": path,
+        "service": service,
+        "error": (out.get("error") or {}) if isinstance(out, dict) else {},
+    }
+
+
+def _dedupe(values: list[str]) -> list[str]:
+    return list(dict.fromkeys(value for value in values if value))
+
+
+def _plan_status(statuses: list[str]) -> str:
+    if statuses and all(status == "SUCCESS" for status in statuses):
+        return "SUCCESS"
+    if statuses and all(status == "EMPTY" for status in statuses):
+        return "EMPTY"
+    if statuses and all(status == "FAILED" for status in statuses):
+        return "FAILED"
+    return "PARTIAL"
+
+
 def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -> dict[str, Any]:
     cat = _catalog()
     payload: dict[str, Any] = {"问题": question, "可用目录": cat}
@@ -439,93 +581,89 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
             "llm": {"model": LLM_MODEL, "intent": intent},
         }
 
-    if intent.get("kind") != "SERVICE":
-        intent = _normalize_task(intent, question)
+    plan_mode = intent.get("kind") == "PLAN"
+    actions = intent.get("steps", []) if plan_mode else [intent]
+    executions: list[dict[str, Any]] = []
+    for action in actions:
+        prepared, inp = _prepare_intent(action, question, context_hint, cat)
+        execution = _execute_intent(prepared, inp, user)
+        executions.append(execution)
+        if execution["status"] == "FAILED":
+            break
 
-    inp = intent.get("input") or intent.get("payload") or {}
-    # 修 LLM 常见错形状：metrics:[{ref,args}] / metric:"..." / 嵌套 args
-    if isinstance(inp.get("metrics"), list) and inp["metrics"]:
-        first = inp.pop("metrics")[0] or {}
-        inp.setdefault("metric_ref", first.get("ref") or first.get("metric_ref"))
-        for k, v in (first.get("args") or {}).items():
-            inp.setdefault(k, v)
-    if isinstance(inp.get("metric"), str):
-        inp.setdefault("metric_ref", inp.pop("metric"))
-    if isinstance(inp.get("args"), dict):
-        for k, v in inp.pop("args").items():
-            inp.setdefault(k, v)
-    if intent.get("capability_type") == "BASIC_METRIC" and not inp.get("metric_ref"):
-        inp["metric_ref"] = "metric.inventory.available"
-    if isinstance(inp.get("args"), dict):
-        inp.update(inp.pop("args"))
-    inp = _resolve_terms(inp)
-    # 部署只有一个厂：指标查库存时补默认厂区（F 侧已知配置）
-    if str(inp.get("metric_ref", "")).startswith("metric.inventory.") and not inp.get("plant"):
-        inp["plant"] = "PLANT1"
+    evidence_refs = _dedupe([
+        ref for execution in executions for ref in execution["evidence_refs"]
+    ])
+    execution_ids = _dedupe([
+        eid for execution in executions for eid in execution["execution_ids"]
+    ])
 
-    # 实体解析：服务要 order_id 但用户没给
-    svc_inputs = next((s["inputs"] for s in cat["services"]
-                       if s["service_id"] == intent.get("service_id")), [])
-    if intent.get("kind") == "SERVICE" and "order_id" in svc_inputs and not str(inp.get("order_id") or "").strip():
-        oid = _pick_order(question, context_hint)
-        if oid:
-            inp["order_id"] = oid
-
-    principal = {"user_id": user, "roles": ["manager"]}
-    if intent.get("kind") == "SERVICE":
-        sid, ver = intent["service_id"], intent.get("version", "1.0.0")
-        try:
-            out = e_mod.invoke(sid, ver, inp, principal=principal)
-            status = out.get("status")
-            evidence_refs = out.get("evidence_refs") or []
-            execution_ids = out.get("execution_ids") or []
-            data = out.get("data")
-            steps = out.get("steps") or []
-        except DeError as err:
-            out = {"status": "FAILED", "error": err.to_dict(), "evidence_refs": []}
-            status, evidence_refs, execution_ids, data, steps = "FAILED", [], [], None, []
-        path = "E"
-        service = {"service_id": sid, "version": ver}
-    else:
-        from . import d as d_mod
-
-        env = {
-            "task_id": f"llm_{uuid.uuid4().hex[:10]}",
-            "capability_type": intent["capability_type"],
-            "target": {"asset_id": intent["asset_id"]},
-            "payload": inp,
-            "correlation_context": {"request_id": "llm-chat"},
-            "principal_context": principal,
-        }
-        result, http = d_mod.handle(env)
-        out = result
-        status = result.get("status")
-        evidence_refs = [result.get("evidence_ref")] if result.get("evidence_ref") else []
-        execution_ids = [result.get("execution_id")] if result.get("execution_id") else []
-        data = result.get("data")
-        steps = [{"id": "d1", "status": status}]
-        path = "D"
-        service = None
-
-    evidence: dict[str, Any] = {}
+    evidence_summaries: list[dict[str, Any]] = []
     if evidence_refs:
         from . import store
-        evidence = store.get_evidence(evidence_refs[0]) or {}
+        for ref in evidence_refs[:12]:
+            evidence = store.get_evidence(ref) or {}
+            evidence_summaries.append({
+                "evidence_id": evidence.get("evidence_id") or ref,
+                "数据时点": (evidence.get("data_snapshot") or {}).get("as_of"),
+                "命中规则": [rule.get("id") for rule in (evidence.get("rules_applied") or [])],
+                "摘要": (evidence.get("result_digest") or "")[:20],
+            })
 
-    # 内部口径说明不上桌（业务只需要结论）
-    if isinstance(data, dict):
-        data = {k: v for k, v in data.items() if k not in ("commitment_note", "commitment_error")}
+    normalized_executions = []
+    for index, execution in enumerate(executions, 1):
+        data = execution["data"]
+        if isinstance(data, dict):
+            data = {
+                key: value
+                for key, value in data.items()
+                if key not in ("commitment_note", "commitment_error")
+            }
+        normalized_executions.append({
+            "step": index,
+            "path": execution["path"],
+            "service": execution["service"],
+            "capability_type": execution["intent"].get("capability_type"),
+            "status": execution["status"],
+            "data": data,
+            "error": execution["error"],
+        })
+
+    status = _plan_status([execution["status"] for execution in executions])
+    if plan_mode:
+        data: Any = normalized_executions
+        steps = [
+            {
+                "id": f"plan-{index}",
+                "status": execution["status"],
+                "execution_ids": execution["execution_ids"],
+                "evidence_refs": execution["evidence_refs"],
+            }
+            for index, execution in enumerate(executions, 1)
+        ]
+        service: Any = {"mode": "MULTI_STEP", "step_count": len(executions)}
+        path = "PLAN"
+    else:
+        execution = executions[0]
+        data = normalized_executions[0]["data"]
+        steps = execution["steps"]
+        service = execution["service"]
+        path = execution["path"]
+
+    first_error = next(
+        (execution["error"] for execution in executions if execution["error"]),
+        {},
+    )
+    orders = _dedupe([
+        str(execution["input"].get("order_id"))
+        for execution in executions
+        if execution["input"].get("order_id")
+    ])
     pack = {
         "用户问题": question,
         "解析出的意图": intent,
-        "后端结果": {"status": status, "data": data,
-                     "error": (out.get("error") or {}) if isinstance(out, dict) else None},
-        "证据摘要": {
-            "evidence_id": evidence.get("evidence_id"),
-            "数据时点": (evidence.get("data_snapshot") or {}).get("as_of"),
-            "命中规则": [r.get("id") for r in (evidence.get("rules_applied") or [])],
-            "摘要": (evidence.get("result_digest") or "")[:20],
-        },
+        "后端结果": {"status": status, "data": data, "error": first_error or None},
+        "证据摘要": evidence_summaries,
     }
     raw_talk = _chat([{"role": "system", "content": SYSTEM_TALK},
                       {"role": "user", "content": json.dumps(pack, ensure_ascii=False)}], json_mode=True)
@@ -540,10 +678,18 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
         "text": text,
         "brief": brief,
         "path": path,
-        "understood": {"intent": intent.get("plan") or intent.get("capability_type"),
-                       "order_id": inp.get("order_id") or ""},
+        "understood": {
+            "intent": intent.get("plan") or intent.get("capability_type"),
+            "order_id": "、".join(orders),
+        },
         "evidence_refs": evidence_refs,
         "execution_ids": execution_ids,
-        "result": {"status": status, "steps": steps, "service": service, "data": data},
+        "result": {
+            "status": status,
+            "steps": steps,
+            "service": service,
+            "data": data,
+            "error": first_error or None,
+        },
         "llm": {"model": LLM_MODEL, "intent": intent},
     }

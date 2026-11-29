@@ -22,6 +22,7 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 | [`ISSUE-009-d1-entry-inconsistencies.md`](ISSUE-009-d1-entry-inconsistencies.md) | [#246](https://github.com/Jacksonhuf/enterprise_ai/issues/246) | D/E | 已修 | 空信封 500、能力码值不符、契约样例不可运行、幂等不看内容 |
 | [`ISSUE-010-evidence-asof-and-digest.md`](ISSUE-010-evidence-asof-and-digest.md) | [#247](https://github.com/Jacksonhuf/enterprise_ai/issues/247) | D/E | 已修 | 证据 `as_of` 为空、`result_digest` 截断成 16 字节 |
 | [`ISSUE-011-frontend-visibility-gaps.md`](ISSUE-011-frontend-visibility-gaps.md) | [#248](https://github.com/Jacksonhuf/enterprise_ai/issues/248) | D/E | 已修 | 本地浏览器验证三项可见，待外部环境确认 |
+| Issue #284（远端） | [#284](https://github.com/Jacksonhuf/enterprise_ai/issues/284) | D/E + 演示F | 部分实现 | 已有界PLAN与多凭据聚合；真实商业模型10题验收未完成 |
 
 ## 测试与证据材料
 
