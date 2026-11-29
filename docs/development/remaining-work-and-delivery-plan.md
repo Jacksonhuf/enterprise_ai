@@ -41,7 +41,7 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R10 | P0 | 真实登录/用户/组/角色接入 | 使用共享身份源；过期/错aud/跨租户/撤销拒绝；组变化影响授权；UI不把演示固定列表当真实身份；退出清理 | R09，身份团队+F/G | 3–5 | 待外部联调；可先适配Mock |
 | R11 | P0 | A–E契约与输出Schema冻结 | 逐操作核对当前契约、错误码、分页、版本、幂等、超时与输出字段；拒绝未知能力；变更需版本化；维护HTTP捕获验证 | F/G+D/E；以 fg_api 为联调基线 | 2–3 | **开发中**：主路径已由 D/E 实现；发现、FGX-03/05正式分页响应/错误信封、FGX-04资产上下文正式响应/错误信封、FGX-07服务执行正式POST响应与错误信封、FGX-06直接执行正式成功/错误响应、FGX-06/07请求ID强制、FGX-08证据正式响应与错误信封、FGX-09正式受权查询与错误信封、FGX-06/07/08/09意外异常安全信封、FGX-14恢复lookup正式UNKNOWN响应/错误信封及请求ID强制、FGX-17引用验证正式响应/错误信封、FGX-11运维状态正式响应/错误信封、成功服务输出Schema、PARTIAL真实原因fail-closed、直接执行兼容Profile/载荷分支/max_rows/timeout、F/G与原生写路由有限JSON/深度、400请求体验证/request_id错误信封、metric回执本地持久化/turn/release关联绑定、取消原因入口及Go兼容追踪字段成对约束已严格校验；2026-11-29 F/G聊天已支持EMPTY无数据与PARTIAL真实原因，禁止误报完整成功；正式`ExecutionRequest`差异仍OPEN；capture扩展与FGX差异冻结见roadmap R11-β |
 | R12 | P0 | 真实A–E调用与权限链验收 | 目录→配置引用→发布→会话→执行→证据追溯完整真实链；双身份和权限/范围；403/撤权/退役/超时/不可用；不用Mock替代真实通过 | demo 身份可启 R12-α；生产身份仍依赖 R09 | 3–5 | **开发中**：双进程烟测+CI；identity/authorization本机真实TCP回调成功/拒绝/fail-closed已补；2026-11-29本机真实F/G+fg_api integrated已覆盖 release-check→会话→SO1002→EvidenceResponse→usage→outbox，Chromium `--cognitive-url` 真实D/E通过；R12-γ已补撤权/不可达/超时零消息/usage/outbox副作用、EMPTY/PARTIAL业务终态及403/503/504浏览器故障矩阵；生产SSO/G1、真实A/B/C/商业模型与联合UAT仍待 |
-| R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：schema9 co-commit + worker 端到端专项；本地 outbox 读写锁、事件载荷有限值/64层深度校验、稳定事件身份、服务完成与直接执行SUCCESS两阶段恢复、event_id去重及同ID异内容冲突失败关闭、本机真实TCP 429/DUPLICATE/无效回执/8次耗尽矩阵已补；2026-11-29直接执行SUCCESS/EMPTY/PARTIAL/FAILED均先与完成缓存保存再入队，冻结outcome分别映射success/success/partial/failed；有稳定子执行ID的服务非成功结果使用同一映射；只读排障安全显示审计类型/producer/outcome。真实MySQL同事务/多实例、生产回执、其他无稳定子执行ID业务事件与SLO仍待 |
+| R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：schema9 co-commit + worker 端到端专项；本地 outbox 读写锁、事件载荷有限值/64层深度校验、稳定事件身份、服务完成与直接执行SUCCESS两阶段恢复、event_id去重及同ID异内容冲突失败关闭、本机真实TCP 429/DUPLICATE/无效回执/8次耗尽矩阵已补；直接执行SUCCESS/EMPTY/PARTIAL/FAILED均先与完成缓存保存再入队；真实MySQL同事务、跨进程单机租约及强制终止后锁释放已验；多机/生产回执、其他无稳定子执行ID业务事件与SLO仍待 |
 | R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中**：恢复/取消归属与撤权、异步中断识别、单进程同键取消串行、worker启动失败立即落FAILED、异步取消意图持久化与IN_PROGRESS恢复标注、异步提交/轮询/取消请求ID与受控错误信封、FGX-15/16正式错误信封、正式CancelResponse成功枚举/请求ID及旧缓存投影已补；2026-11-29前端停止操作已调用stop API，权威状态覆盖本地AbortError，慢执行浏览器验证NOT_SUPPORTED/recovery_required；F/G投影远端取消request/target并校验目标绑定，缺失ActiveTurn时保留待处理Turn，无活动执行409，重复停止保持稳定幂等键和恢复日志；Go Turn重启、真实远端强制中止、生产多实例原子恢复仍待 |
 | R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | **开发中**：固定版本`internal/container`、`internal/handler/session`与`cmd/server`已通过`make check-host-compile`；Session handler 498项及SessionService 174项行为测试通过`make check-host-session`；正式Container替换、Session/消息/路由装配、生产配置和真实联调仍待 |
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调：本机loopback TCP已验证两阶段意图/自然回答、当前Authorization、JSON模式、无用户委托头；严格JSON/1MiB上限/空密钥零调用/固定错误脱敏专项通过。真实商业模型鉴权、流式/取消/限流/质量、秘密轮换与用量仍待 |
@@ -4257,3 +4257,12 @@ outbox回归也通过。仍缺真实Go G2/生产总线、多进程/多机、TLS�
 连接池仍为4/2。schema9 outbox API 6项与applications 3项真实MySQL回归继续
 通过。该结果仍是隔离Docker单容器容量测量，不是生产SLO、多机网络或联合UAT。
 证据见[test-report-r20-parallel-read-isolation-20261130.md](test-report-r20-parallel-read-isolation-20261130.md)。
+
+### 2026-11-30 增量：R13 跨进程 outbox worker 租约
+
+新增测试二进制子进程 helper，使用独立 MySQL 连接池持有
+`cognara_outbox_worker` advisory lock；父进程必须观察到普通争用，子进程正常
+退出或被强制终止后父进程必须可接管。真实 MySQL 8.4 下三项租约测试共42.228秒
+通过，applications 无 MySQL 与race回归通过。该证据覆盖同一主机独立进程，
+不是真实G2 worker、多机网络、生产回执、TLS或SLO；R13保持开发中。证据见
+[test-report-r13-cross-process-lease-20261130.md](test-report-r13-cross-process-lease-20261130.md)。
