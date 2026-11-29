@@ -3795,6 +3795,14 @@ R12/R16保持开发中或待外部联调。证据见
 `@vue-office/pptx`解析依赖而未执行。R18保持开发中。证据见
 [test-report-r18-editor-boundary-card-20261129.md](test-report-r18-editor-boundary-card-20261129.md)。
 
+### 2026-11-29 增量：R18账户与企业Figma审计
+
+通过内嵌浏览器重新核对Figma `35-3354`。当前账户、角色、当前企业、上下文隔离说明、
+管理员入口、语言偏好和账户设置已由现有`App.vue`覆盖；真实组织切换仍等待R10/R09提供
+组织目录、目标租户和切换后上下文重建/撤销契约，因此不新增可切换组织或前端平行身份
+状态。R18保持开发中。证据见
+[test-report-r18-account-figma-audit-20261129.md](test-report-r18-account-figma-audit-20261129.md)。
+
 ### 2026-11-29 增量：R16 LLM两阶段本机TCP协议验收
 
 新增loopback TCP提供方夹具，验证LLM客户端经真实socket完成“意图解析→D/E执行→自然回答”
