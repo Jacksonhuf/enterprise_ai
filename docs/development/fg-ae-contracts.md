@@ -1128,8 +1128,12 @@ outbox提交中保存，再调用既有flusher尝试发送。两条事件内容/
 网络投递。
 
 直接执行生成`execution.completed`审计事件与`CALL`用量事件，producer为D，审计
-资源为`EXECUTION/{execution_id}`，结构以冻结AuditEvent/UsageEvent为准。EMPTY、PARTIAL和FAILED当前不生成
-成功完成事件；其审计语义仍需单独确认，不能用success事件代替失败或部分结果。
+资源为`EXECUTION/{execution_id}`，结构以冻结AuditEvent/UsageEvent为准。
+正式结果状态通过冻结`outcome`枚举投影：SUCCESS和EMPTY为`success`，PARTIAL为
+`partial`，FAILED为`failed`；用量记录一次实际能力调用`count=1`。EMPTY表示能力
+成功完成但无匹配数据，不表示数值0，也不把失败或部分结果伪报为success。
+服务执行使用相同状态映射；只有在已有稳定子执行ID时才生成关联审计/用量事件，
+缺少该ID时保留正式服务结果并等待该结果的可追溯语义，不伪造执行ID。
 直接执行与服务执行完成事件的`correlation.turn_id`为可选字段；可信principal缺少
 Turn时省略该键，不写入空字符串或伪造Turn，避免产生不符合ID约束的事件。
 

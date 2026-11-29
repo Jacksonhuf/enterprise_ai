@@ -222,6 +222,136 @@ class DirectCompletionEventTests(unittest.TestCase):
         self.assertNotIn("turn_id", direct_audit["correlation"])
         self.assertNotIn("turn_id", service_audit["correlation"])
 
+    def test_completion_outcomes_follow_formal_result_status(self) -> None:
+        expected = {
+            "SUCCESS": "success",
+            "EMPTY": "success",
+            "PARTIAL": "partial",
+            "FAILED": "failed",
+        }
+        for status, outcome in expected.items():
+            audit, usage = fg_events.direct_completion_events(
+                PRINCIPAL,
+                "chip-gap-metric",
+                "exe-outcome-" + status.lower(),
+                status=status,
+            )
+            service_audit, service_usage = fg_events.service_completion_events(
+                PRINCIPAL,
+                "replenishment-gap",
+                "svc-outcome-" + status.lower(),
+                "exe-service-outcome-" + status.lower(),
+                status=status,
+            )
+            self.assertEqual(audit["outcome"], outcome)
+            self.assertEqual(service_audit["outcome"], outcome)
+            self.assertEqual(usage["count"], 1)
+            self.assertEqual(service_usage["count"], 1)
+            for schema, event in (
+                (AUDIT_SCHEMA, audit),
+                (USAGE_SCHEMA, usage),
+                (AUDIT_SCHEMA, service_audit),
+                (USAGE_SCHEMA, service_usage),
+            ):
+                errors = list(
+                    Draft202012Validator(
+                        schema,
+                        resolver=RESOLVER,
+                        format_checker=FORMAT,
+                    ).iter_errors(event)
+                )
+                self.assertEqual(
+                    errors,
+                    [],
+                    [error.message for error in errors],
+                )
+        with self.assertRaises(ValueError):
+            fg_events.direct_completion_events(
+                PRINCIPAL,
+                "chip-gap-metric",
+                "exe-outcome-unknown",
+                status="UNKNOWN",
+            )
+
+    def test_non_success_results_stage_typed_outcomes_before_delivery(self) -> None:
+        cases = [
+            ("EMPTY", None, None, "success"),
+            (
+                "PARTIAL",
+                {"summary": "partial"},
+                {
+                    "code": "EXECUTION_TIMEOUT",
+                    "message": "step two timed out",
+                    "retryable": True,
+                },
+                "partial",
+            ),
+            (
+                "FAILED",
+                None,
+                {
+                    "code": "EXECUTION_ERROR",
+                    "message": "rule failed",
+                    "retryable": False,
+                },
+                "failed",
+            ),
+        ]
+        for status, value, error, outcome in cases:
+            with self.subTest(status=status):
+                result = {
+                    "task_id": "direct-event-" + status.lower(),
+                    "execution_id": "exe-direct-" + status.lower(),
+                    "status": status,
+                    "data": value,
+                    "error": error,
+                    "meta": {
+                        "capability_type": "BASIC_RULE",
+                        "capability_version": "1.0.0",
+                        "asset_id": "chip-gap-metric",
+                        "asset_version": "v1",
+                        "duration_ms": 1,
+                        "degraded": status != "SUCCESS",
+                    },
+                    "evidence_ref": "evd-direct-" + status.lower(),
+                }
+                with patch(
+                    "app.fg_api.httpx.post",
+                    side_effect=callback,
+                ), patch(
+                    "app.fg_api.d.handle",
+                    return_value=(result, 200),
+                ), patch(
+                    "app.fg_api.deliver_staged_completion_events",
+                ) as deliver:
+                    response = self.client.post(
+                        "/internal/v1/executions",
+                        headers={
+                            **HEADERS,
+                            "Idempotency-Key": "direct-outcome-" + status.lower(),
+                        },
+                        json=BODY,
+                    )
+
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["status"], status)
+                deliver.assert_called_once()
+                batch = deliver.call_args.args[0]
+                self.assertEqual(
+                    [(kind, event["event_id"]) for kind, event in batch],
+                    [
+                        (
+                            "audit-events",
+                            "audit-exe-direct-" + status.lower(),
+                        ),
+                        (
+                            "usage-events",
+                            "usage-exe-direct-" + status.lower(),
+                        ),
+                    ],
+                )
+                self.assertEqual(batch[0][1]["outcome"], outcome)
+
     def test_success_stages_pair_before_delivery_and_replay_does_not_repeat(self) -> None:
         result = {
             "task_id": "direct-event-task",

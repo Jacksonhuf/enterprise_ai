@@ -384,7 +384,7 @@ class DirectExecutionContractTests(unittest.TestCase):
         self.assertNotIn("data", body)
         self.assertNotIn("meta", body)
 
-    def test_empty_result_does_not_emit_success_completion_events(self):
+    def test_empty_result_emits_success_outcome_without_inventing_data(self):
         result = {
             "task_id": "fg-direct-empty",
             "execution_id": "exe-direct-empty",
@@ -419,7 +419,15 @@ class DirectExecutionContractTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["status"], "EMPTY")
-        self.staged_delivery_mock.assert_not_called()
+        self.assertEqual(response.json()["result"], None)
+        self.staged_delivery_mock.assert_called_once()
+        batch = self.staged_delivery_mock.call_args.args[0]
+        self.assertEqual(
+            [kind for kind, _event in batch],
+            ["audit-events", "usage-events"],
+        )
+        self.assertEqual(batch[0][1]["outcome"], "success")
+        self.assertEqual(batch[1][1]["count"], 1)
 
     def test_cached_legacy_result_is_projected_without_dispatch(self):
         principal = {

@@ -84,6 +84,78 @@ class CompletionEventIdentityTests(unittest.TestCase):
             expected,
         )
 
+    def test_service_partial_stages_partial_outcome_with_stable_identity(self):
+        auth = Mock()
+        auth.principal = {
+            "tenant_id": "42",
+            "actor_user_id": "u1",
+            "application_id": "app1",
+        }
+        auth.headers = {}
+        auth.native_principal.return_value = {
+            "user_id": "u1",
+            "application_id": "app1",
+            "client_type": "AGENT",
+        }
+        body = {
+            "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
+            "arguments": {"order_id": "SO1002", "target_quantity": 350},
+        }
+        expected = service_execution_id_for(auth.principal, "partial-key")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            config, "DATA_DIR", Path(tmp)
+        ), patch.object(
+            fg_idempotency, "DATA_DIR", Path(tmp)
+        ), patch(
+            "app.fg_service_invoke.e.detail",
+            return_value=FG_REPLENISHMENT_GAP_V11,
+        ), patch(
+            "app.fg_service_invoke.e.catalog",
+            return_value=[{
+                "service_id": "replenishment-gap",
+                "version": "v1.1",
+                "status": "PUBLISHED",
+            }],
+        ), patch(
+            "app.fg_service_invoke.e.invoke",
+            return_value={
+                "status": "PARTIAL",
+                "data": {"summary": "partial"},
+                "steps": [
+                    {
+                        "id": "partial-step",
+                        "execution_id": "exe-partial-1",
+                        "status": "PARTIAL",
+                    }
+                ],
+                "error": {
+                    "code": "EXECUTION_TIMEOUT",
+                    "message": "step two timed out",
+                    "retryable": True,
+                },
+                "execution_ids": ["exe-partial-1"],
+            },
+        ), patch(
+            "app.fg_events.deliver_staged_completion_events"
+        ) as deliver:
+            result = execute_service_execution(auth, "partial-key", body)
+
+        self.assertEqual(result["status"], "PARTIAL")
+        deliver.assert_called_once()
+        batch = deliver.call_args.args[0]
+        self.assertEqual(
+            [(kind, event["event_id"]) for kind, event in batch],
+            [
+                ("audit-events", "audit-" + expected),
+                ("usage-events", "usage-" + expected),
+            ],
+        )
+        self.assertEqual(batch[0][1]["outcome"], "partial")
+        self.assertEqual(
+            batch[0][1]["correlation"]["service_execution_id"],
+            expected,
+        )
+
     def test_completion_events_use_service_execution_id(self):
         captured = []
         principal = {

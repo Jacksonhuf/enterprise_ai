@@ -721,17 +721,16 @@ def _execute_request(request: Request, body: dict):
             result, status = d.handle(env)
             if status == 200 and isinstance(result, dict):
                 response_result = project_direct_execution(result)
-                staged_events = []
-                if response_result["status"] == "SUCCESS":
-                    audit, usage = direct_completion_events(
-                        auth.principal,
-                        target["asset_id"],
-                        response_result["execution_id"],
-                    )
-                    staged_events = [
-                        {"kind": "audit-events", "event": audit},
-                        {"kind": "usage-events", "event": usage},
-                    ]
+                audit, usage = direct_completion_events(
+                    auth.principal,
+                    target["asset_id"],
+                    response_result["execution_id"],
+                    status=response_result["status"],
+                )
+                staged_events = [
+                    {"kind": "audit-events", "event": audit},
+                    {"kind": "usage-events", "event": usage},
+                ]
                 save_completed(
                     owner, "DIRECT_EXECUTION", key, body_digest, response_result,
                     execution_id=response_result["execution_id"],

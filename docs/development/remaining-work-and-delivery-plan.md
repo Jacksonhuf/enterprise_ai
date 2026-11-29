@@ -3749,3 +3749,15 @@ Go专项未执行；WSL无Chromium且Windows Chrome不能跨WSL远程调试，�
 NOT_RUN。Actions启动前故障与真实远端强制中止、MySQL多实例、联合UAT仍开放，R14保持
 开发中。证据见
 [test-report-r14-stop-identity-recovery-20261129.md](test-report-r14-stop-identity-recovery-20261129.md)。
+
+### 2026-11-29 增量：R13非成功完成事件状态映射
+
+R13完成事件将正式结果状态映射到冻结`AuditEvent.outcome`：SUCCESS/EMPTY为success、
+PARTIAL为partial、FAILED为failed，用量记录一次实际能力调用。直接执行四种结果均先与
+完成缓存保存，再原子入队outbox；服务执行在已有稳定子执行ID时使用同一映射，不伪造ID。
+未知状态在生成事件前失败关闭。
+
+事件契约、直接执行、服务完成身份、恢复和错误信封专项`37/37`通过，Python
+`compileall`、`pip check`和差异检查通过。真实G2/G4、MySQL同事务、多实例、生产回执和
+SLO仍未验收，R13保持开发中。证据见
+[test-report-r13-non-success-completion-events-20261129.md](test-report-r13-non-success-completion-events-20261129.md)。
