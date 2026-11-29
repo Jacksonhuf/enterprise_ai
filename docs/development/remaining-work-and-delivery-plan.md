@@ -3771,3 +3771,15 @@ outcome，便于区分success/partial/failed未投递记录；用量事件不复
 排障与事件凭据专项`35/35`通过，Python编译、依赖和差异检查通过。生产日志平台、
 告警投递、MySQL事件存储及多实例仍待，R13/R21保持开发中或部分交付。证据见
 [test-report-r13-r21-outbox-outcome-inspection-20261129.md](test-report-r13-r21-outbox-outcome-inspection-20261129.md)。
+
+### 2026-11-29 增量：R21 Python完整回归场景夹具门禁
+
+修复场景验收脚本在`unittest discover`导入阶段直接访问默认业务库的问题。场景指标、
+场景服务与独立订单分别要求显式`FG_SCENARIO_TESTS=1`或
+`FG_INTEGRATED_ORDERS_TEST=1`，无夹具时使用unittest可识别的跳过；独立订单正常路径
+继续由隔离脚本创建存储。GitHub Actions新增完整Python unittest discovery门禁。
+
+完整回归`387`项、`OK (skipped=3)`；3项跳过均为显式夹具门禁，不计作业务通过。
+Python编译、依赖和差异检查通过。真实MySQL、多实例、SLO与联合UAT仍待，R21保持
+部分交付。证据见
+[test-report-r21-discovery-fixture-gate-20261129.md](test-report-r21-discovery-fixture-gate-20261129.md)。

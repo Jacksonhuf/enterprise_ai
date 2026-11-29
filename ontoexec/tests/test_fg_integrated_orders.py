@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import sys
+import unittest
 import uuid
 from unittest.mock import patch
 
@@ -16,7 +17,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 if os.getenv("FG_INTEGRATED_ORDERS_TEST") != "1":
-    pytest.skip("use check_fg_integrated_orders.py for isolated data", allow_module_level=True)
+    raise unittest.SkipTest(
+        "use check_fg_integrated_orders.py for isolated data; "
+        "set FG_INTEGRATED_ORDERS_TEST=1 only with that fixture"
+    )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import scenario, store
