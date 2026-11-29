@@ -791,7 +791,7 @@ def answer_alternative_root_cause(user: str) -> dict[str, Any]:
     }
 
 
-def answer_cost_comparison_gap(user: str) -> dict[str, Any]:
+def answer_cost_comparison_gap(question: str, user: str) -> dict[str, Any]:
     overtime_response = _post(
         "/d/v1/tasks",
         _envelope(
@@ -908,6 +908,7 @@ def answer_cost_comparison_gap(user: str) -> dict[str, Any]:
         "partial_reason": "费用字段不完整，不能生成可靠的成本排序",
         "data": {
             "scope": "A100 / WC_SMT_01 本地验证场景",
+            "question": question,
             "comparison_available": False,
             "options": options,
             "missing": missing,
@@ -927,16 +928,34 @@ def answer_cost_comparison_gap(user: str) -> dict[str, Any]:
             )
         ),
     }
-    return {
-        "path": "PLAN",
-        "result": result,
-        "text": (
+    if "推荐加班" in question or "不推荐替代" in question:
+        text = (
+            "当前不能确认“推荐加班、不推荐替代”："
+            "work_centers.overtime_cost_rate 为空，加班成本不可计算；"
+            f"替代料 {alternative_item or '未识别'} 虽有 {inventory.get('available')} 件可用，"
+            "但 BOM 和库存数据没有单价或采购成本。缺少可比较费用时，"
+            "不能把加班推荐或替代推荐写成数据结论。"
+        )
+    elif "差多少钱" in question:
+        text = (
+            "当前不能计算加班与替代方案的成本差额："
+            "work_centers.overtime_cost_rate 为空，加班成本不可计算；"
+            "BOM 和库存数据也没有替代料单价或采购成本。"
+            f"替代料 {alternative_item or '未识别'} 的可用量为 {inventory.get('available')} 件，"
+            "但库存数量不能代替成本差额。"
+        )
+    else:
+        text = (
             "当前 A100/SMT-01 验证场景不能给出“标准、加班、替代”的数字成本结论。"
             "加班成本因 work_centers.overtime_cost_rate 为空而不可计算；"
             f"替代料 {alternative_item or '未识别'} 虽有 {inventory.get('available')} 件可用，"
             "但 BOM 和库存数据没有单价或采购成本；标准方案也没有额外成本口径。"
             "因此三项不能可靠排序，缺失值和缺失成本均未按 0 处理。"
-        ),
+        )
+    return {
+        "path": "PLAN",
+        "result": result,
+        "text": text,
     }
 
 
@@ -1227,9 +1246,12 @@ def ask(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "替代料便宜还是加班便宜",
             "加班和替代哪个便宜",
             "成本方案比较",
+            "为什么推荐加班，不推荐替代",
+            "为什么不推荐替代",
+            "这两种差多少钱",
         )
     ):
-        out = answer_cost_comparison_gap(user)
+        out = answer_cost_comparison_gap(question, user)
     elif (
         "齐套" in question
         and any(word in question for word in ("为什么", "不是"))
