@@ -1523,49 +1523,6 @@ function chatAdd(role, text, metaHtml) {
   return log.lastElementChild;
 }
 
-/* 给一条助手消息补「状态 + 数据时点 + 依据入口」 */
-async function hydrateChatMeta(msgEl, d) {
-  if (!msgEl) return;
-  const bubble = msgEl.querySelector('.bubble');
-  if (!bubble) return;
-  const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
-  const res = d.result || {};
-  const status = res.status || (refs.length ? 'SUCCESS' : 'EMPTY');
-  let asOf = '', rules = 0, evId = refs[0] || '';
-  if (evId) {
-    try {
-      const er = await api('/d/v1/evidence/' + encodeURIComponent(evId));
-      if (er.status === 200) {
-        asOf = ((er.data || {}).data_snapshot || {}).as_of || '';
-        rules = ((er.data || {}).rules_applied || []).length;
-      }
-    } catch (e) { /* 忽略，证据区会显示失败原因 */ }
-  }
-  const badgeColor = { SUCCESS: '#0f9d76', EMPTY: '#6b7d90', PARTIAL: '#c98a12', FAILED: '#c0392b' }[status] || '#6b7d90';
-  const statusZh = plainStatus(status);
-  const statusNote = status === 'EMPTY'
-    ? '<div class="small" style="color:#c98a12;margin-top:6px">没有找到符合条件的记录（结果为空，不是 0）</div>'
-    : status === 'PARTIAL'
-      ? '<div class="small" style="color:#c98a12;margin-top:6px">结果不完整：有数据被截断，点「查看依据」看原因</div>'
-      : status === 'FAILED'
-        ? '<div class="small" style="color:#c0392b;margin-top:6px">执行失败，没有产出数据</div>'
-        : '';
-  const foot = `
-    <div class="chatmeta" style="margin-top:8px;padding-top:8px;border-top:1px dashed #2a3a4d;font-size:11.5px;color:#8fa3b8">
-      <span style="display:inline-block;padding:1px 6px;border-radius:10px;background:${badgeColor};color:#fff;margin-right:6px">${esc(statusZh)}</span>
-      ${asOf ? `数据时点 ${esc(String(asOf).replace('T',' ').slice(0,16))}` : '数据时点未提供'}
-      ${rules ? ` · 用到 ${rules} 条规则` : ''}
-      ${evId ? ` · 凭据号 <code style="font-size:10.5px">${esc(evId)}</code>` : ''}
-      <div style="margin-top:6px">
-        ${evId ? `<button class="copybtn" onclick="showChatEvidence('${esc(evId)}')">看看依据</button>` : ''}
-        ${evId ? `<button class="copybtn" onclick="copyText('${esc(evId)}')">复制凭据号</button>` : ''}
-        ${refs.length > 1 ? refs.slice(1).map(r => `<button class="copybtn" onclick="showChatEvidence('${esc(r)}')">${esc(r.slice(-6))}</button>`).join('') : ''}
-      </div>
-      ${statusNote}
-    </div>`;
-  bubble.insertAdjacentHTML('beforeend', foot);
-}
-
 async function showChatEvidence(ref) {
   const box = $('#chatEvidence');
   if (!box) return;
@@ -1625,7 +1582,11 @@ async function sendChat() {
   const log = $('#chatLog');
   const last = pending || log.lastElementChild;
   if (last) last.querySelector('.bubble').textContent = (d.text || '(无回答)').replace(/\*\*/g, '');
-  await hydrateChatMeta(last, d);
+  // 气泡只留回答本身：状态/时点/凭据号/按钮全部移到右侧面板
+  const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
+  if (refs.length) {
+    await showChatEvidence(refs[0]);
+  }
   const res = d.result || {};
   const steps = res.steps || [];
   const brief = d.brief || {};
