@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,6 +11,7 @@ MATRIX = ROOT / "docs/development/fixtures/r02-page-api-acceptance-matrix-v1.45.
 MANIFEST = ROOT / "frontend/r18-baselines/manifest.json"
 MATRIX_DOC = ROOT / "docs/development/r02-page-api-acceptance-matrix-v1.45.md"
 R18_DOC = ROOT / "docs/development/r18-gap-checklist-v1.45.md"
+PLAN = ROOT / "docs/development/remaining-work-and-delivery-plan.md"
 
 
 def main() -> None:
@@ -17,6 +19,17 @@ def main() -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     matrix_doc = MATRIX_DOC.read_text(encoding="utf-8")
     r18_doc = R18_DOC.read_text(encoding="utf-8")
+    plan = PLAN.read_text(encoding="utf-8")
+    matrix_version = MATRIX.stem.rsplit("-v", 1)[1]
+    r02_row = next(
+        (line for line in plan.splitlines() if line.startswith("| R02 |")),
+        "",
+    )
+    claimed = re.search(r"matrix v(\d+\.\d+)", r02_row)
+    if not claimed or claimed.group(1) != matrix_version:
+        raise SystemExit(
+            f"R02 task row must cite matrix v{matrix_version}"
+        )
 
     slugs = {spot["slug"] for spot in manifest.get("spots", [])}
     expected = int(matrix.get("r18_spot_count_expected", -1))
