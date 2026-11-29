@@ -3816,6 +3816,19 @@ Runtime累计每次受控服务调用产生的全部`step_executions`，消息�
 真实远端强制停止、真实MySQL/多实例和联合UAT仍待，R14/R22保持开放。证据见
 [test-report-r14-remote-cancel-recovery-20261130.md](test-report-r14-remote-cancel-recovery-20261130.md)。
 
+### 2026-11-30 增量：完整Go平台竞态门禁
+
+使用经验证SHA-256的portable Go 1.27.4、WSL GCC和复制到WSL本地文件系统的Go模块
+缓存，完整执行
+`go test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications`。
+Runtime、API、Applications、ABC/Cognitive连接器、治理、Mock A–E及两个命令包全部通过。
+
+此前DrvFs直接读取Windows module cache会长时间停留在模块加载阶段；本轮未缩小测试集合，
+而是迁移缓存后重新执行同一门禁并取得完成证据。该结果仍为本地SQLite/协议夹具，不替代
+真实MySQL/PITR、真实商业模型、真实A/B/C、多实例SLO、生产停机或联合UAT；R20–R22
+保持开放。证据见
+[test-report-platform-go-race-20261130.md](test-report-platform-go-race-20261130.md)。
+
 ### 2026-11-29 增量：Issue #242 场景承诺输出契约
 
 四个ATP场景服务的`commitment`、`gaps`、`options`和`gaps_basis`原先只是执行后追加的
