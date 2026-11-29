@@ -55,6 +55,7 @@ const contracts = {
     "evidenceView.sources",
     "evidenceView.calculationFields",
     "evidenceView.redactions",
+    "resultNotice(m)",
   ],
   "Editor.vue": [
     "正在读取应用配置",

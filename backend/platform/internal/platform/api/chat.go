@@ -188,23 +188,13 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		if remoteErr != nil {
 			return remoteErr
 		}
-		var response struct {
-			Status string `json:"status"`
-			Result struct {
-				Summary string `json:"summary"`
-			} `json:"result"`
-			Steps []struct {
-				ExecutionID string `json:"execution_id"`
-			} `json:"step_executions"`
-		}
-		if json.Unmarshal(result, &response) != nil || response.Status != "SUCCESS" {
+		projection, projectErr := projectChatServiceResult(result)
+		if projectErr != nil {
 			return fail(503, "CAPABILITY_UNAVAILABLE", "服务未完成有效计算，不能生成确定结论")
 		}
-		answer.Content = response.Result.Summary + "\n\n数据时点：2026-04-02。以上为合成验证数据；未纳入替代料和后续到货，不构成交期承诺。"
+		answer.Content = projection.Content
 		answer.Result = result
-		if len(response.Steps) > 0 {
-			answer.ExecutionID = response.Steps[0].ExecutionID
-		}
+		answer.ExecutionID = projection.ExecutionID
 	}
 	if release.Config.ModelPrompt.ModelID == "validation-only" && result != nil {
 		checks = append(checks, agentruntime.ResourceCheck{Type: "SERVICE", ID: "replenishment-gap", Action: "service.invoke"})
