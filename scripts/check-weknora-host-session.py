@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import tempfile
@@ -115,6 +116,13 @@ def start_server(
     except Exception:
         stop(process)
         raise
+    route_match = re.search(
+        r"\[gin\] registered (\d+) routes",
+        log_path.read_text(encoding="utf-8"),
+    )
+    if route_match is None or int(route_match.group(1)) <= 0:
+        stop(process)
+        raise RuntimeError("formal host did not report a positive mounted route count")
     return process, base
 
 
@@ -267,6 +275,22 @@ def main() -> int:
                 raise RuntimeError(
                     f"restart read returned HTTP {status} with unexpected title"
                 )
+            status, _ = request(
+                base,
+                "DELETE",
+                f"/api/v1/sessions/{session_id}",
+                token=other_token,
+            )
+            if status != 404:
+                raise RuntimeError(f"cross-user delete returned HTTP {status}, want 404")
+            status, _ = request(
+                base,
+                "GET",
+                f"/api/v1/sessions/{session_id}",
+                token=owner_token,
+            )
+            if status != 200:
+                raise RuntimeError("cross-user delete damaged the owner session")
             status, _ = request(
                 base,
                 "DELETE",
