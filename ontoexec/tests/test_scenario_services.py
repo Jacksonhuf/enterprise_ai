@@ -14,9 +14,9 @@ if os.getenv("FG_SCENARIO_TESTS") != "1":
         "data; set FG_SCENARIO_TESTS=1"
     )
 
-from fastapi.testclient import TestClient          # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
-from app.api import app                            # noqa: E402
+from app.api import app  # noqa: E402
 
 client = TestClient(app)
 PASS = 0
@@ -46,6 +46,19 @@ for sid in ["svc.scenario.rush-insert", "svc.scenario.qty-increase",
     chk(sid in svcs, f"{sid} 应已注册")
     chk(svcs.get(sid, {}).get("status") == "PUBLISHED", f"{sid} 应已发布",
         str(svcs.get(sid, {}).get("status")))
+    detail = client.get(f"/e/v1/services/{sid}", params={"version": "1.0.0"}).json()
+    output_schema = detail.get("output_schema") or {}
+    chk(
+        {"commitment", "gaps", "options", "gaps_basis"}.issubset(
+            set(output_schema.get("required") or [])
+        ),
+        f"{sid} 输出契约应显式要求承诺、缺口、方案与计算依据",
+    )
+    chk(
+        set((output_schema.get("properties") or {}).get("gaps_basis", {}).get("required") or [])
+        == {"base_qty", "fg_available", "produce_qty", "total_gap", "earliest_arrival"},
+        f"{sid} 缺口依据字段不完整",
+    )
 chk(len(svcs) >= 5, f"服务数应 ≥5，实际 {len(svcs)}")
 
 print("② 场景A 加急插单：库存不足 → 不可承诺，缺口 160")
@@ -57,6 +70,14 @@ chk(d.get("gap") == 160, f"缺口应为 160，实际 {d.get('gap')}")
 chk(d.get("earliest") == "2026-04-10", f"最早完工应为 2026-04-10，实际 {d.get('earliest')}")
 chk(d.get("confidence") == 85.0, f"置信度应为 85，实际 {d.get('confidence')}")
 chk(d.get("risk_level") == "Medium", f"风险应为 Medium，实际 {d.get('risk_level')}")
+chk((d.get("commitment") or {}).get("confidence") is not None, "应返回结构化承诺")
+chk(isinstance(d.get("gaps"), list), "应返回缺口明细数组")
+chk(isinstance(d.get("options"), list) and len(d["options"]) >= 2, "应返回候选方案")
+chk(
+    set((d.get("gaps_basis") or {}).keys())
+    == {"base_qty", "fg_available", "produce_qty", "total_gap", "earliest_arrival"},
+    "应返回完整缺口计算依据",
+)
 chk(len(r.get("steps") or []) == 5, f"应有 5 步，实际 {len(r.get('steps') or [])}")
 chk(len(r.get("evidence_refs") or []) == 5, "应有 5 份证据")
 

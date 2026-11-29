@@ -1,7 +1,7 @@
 """首次启动的初始化：场景数据、平台库、资产表、授权策略、示例服务。"""
 from __future__ import annotations
 
-from . import scenario, store
+from . import store
 from .config import CONTRACTS_DIR, DATA_DIR
 from .fg_json_store import read_json, write_json
 
@@ -380,10 +380,64 @@ def _upgrade_scenario_defs() -> None:
             if k not in props:
                 props[k] = v
                 changed = True
-        mapping = defn.get("output_mapping") or {}
+        mapping = dict(defn.get("output_mapping") or {})
+        for field in ("commitment", "gaps", "options", "gaps_basis"):
+            mapping.setdefault(field, f"${field}")
+        defn["output_mapping"] = mapping
         output_schema = {
             "type": "object",
-            "properties": {k: {} for k in mapping},
+            "properties": {
+                **{k: {} for k in mapping},
+                "commitment": {
+                    "type": "object",
+                    "required": ["date", "type", "confidence", "risk"],
+                    "properties": {
+                        "date": {"type": "string"},
+                        "type": {"type": "string"},
+                        "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "risk": {"type": "string"},
+                    },
+                },
+                "gaps": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["item", "required", "available", "gap"],
+                        "properties": {
+                            "item": {"type": "string"},
+                            "required": {"type": "number"},
+                            "available": {"type": "number"},
+                            "gap": {"type": "number"},
+                        },
+                    },
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["name", "date"],
+                        "properties": {
+                            "name": {"type": "string"},
+                            "date": {"type": "string"},
+                            "cost": {},
+                        },
+                    },
+                },
+                "gaps_basis": {
+                    "type": "object",
+                    "required": [
+                        "base_qty", "fg_available", "produce_qty",
+                        "total_gap", "earliest_arrival",
+                    ],
+                    "properties": {
+                        "base_qty": {"type": "number"},
+                        "fg_available": {"type": "number"},
+                        "produce_qty": {"type": "number"},
+                        "total_gap": {"type": "number"},
+                        "earliest_arrival": {"type": ["string", "null"]},
+                    },
+                },
+            },
             "required": list(mapping),
         }
         if defn.get("output_schema") != output_schema:
