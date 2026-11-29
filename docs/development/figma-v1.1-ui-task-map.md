@@ -39,7 +39,7 @@
 |---|---|---|---|
 | R02 | 页面/API 验收矩阵、路由、Tab、Drawer、截图和真实状态 | `router.ts`、全部 `views/*.vue`、`api.ts` | 部分实现；字段截图/Figma 逐项签收仍开放 |
 | R03 | TDesign/浏览器生命周期、抽屉、Tab、后退与快速导航稳定性 | `App.vue`、四个异步页面、请求代际与分页/历史状态类 | 部分完成；专项门禁已补，其他 UI 路径仍待回归 |
-| R18 | Figma 逐页视觉、键盘、窄屏、密度、角色导航及交互验收 | `theme.css`、`components/`、全部页面样式和状态 | 开发中；41 个 R18 抽页及静态门禁已有，最终人工签收未完成 |
+| R18 | Figma 逐页视觉、键盘、窄屏、密度、角色导航及交互验收 | `theme.css`、`components/`、全部页面样式和状态 | 开发中；41 个 R18 抽页、静态门禁及 Windows Chromium 真实冒烟已通过，最终像素与人工签收未完成 |
 | R01 | 公告/公共配置的保存、刷新、失败和只读状态 | `Governance.vue`、`Settings.vue`、`settingsDraft.ts` | 后端专项已验收；前端只承担可见状态与回归 |
 | R09 | 登录、退出、显式演示身份与认证失败展示 | `Login.vue`、`stores/auth.ts`、`App.vue` | 部分实现；共享生产 SSO 未接入 |
 | R10 | 用户、组、角色和真实身份页面；演示列表不得冒充生产数据 | `Governance.vue` 的 access Tab | 待外部身份源；前端需保持演示标识 |

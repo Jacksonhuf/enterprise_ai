@@ -4158,3 +4158,14 @@ FGX-18和相邻F/G契约pytest `65/65`、FGX元数据门禁`13`个本地路由�
 discovery `419`项`OK (skipped=3)`，隔离场景`64/49/34/96`全绿，Python编译通过。
 R11继续保持开发中：真实C1提供方、生产索引、原文件链路和联合UAT仍待。证据见
 [test-report-fgx18-resource-projection-20261130.md](test-report-fgx18-resource-projection-20261130.md)。
+
+### 2026-11-30 增量：R18 Windows Chromium 冒烟
+
+在最新`main`上用WSL正式宿主二进制、Cognara生产构建和Windows Chrome完成真实
+浏览器冒烟。登录、聊天键盘提交、业务结果、13条路由、41个R18抽页/窄屏状态、
+8轮RadioGroup resize/Drawer/SPA卸载、公告重载、服务契约、历史恢复、发布、
+模板复制、授权撤销、审计追踪、异常生命周期和设置隔离均通过；未出现component
+error、pageerror或未捕获运行时错误。Cognara静态/交互测试`155/155`，类型检查与
+3458模块生产构建通过。Figma逐页像素与人工签收、真实身份/A-B-C/MySQL/联合UAT
+仍待，R18保持开发中。证据见
+[test-report-r18-windows-chromium-smoke-20261130.md](test-report-r18-windows-chromium-smoke-20261130.md)。
