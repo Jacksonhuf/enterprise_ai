@@ -46,10 +46,10 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | **开发中**：固定版本`internal/container`、`internal/handler/session`与`cmd/server`已通过`make check-host-compile`；bootstrap已增加固定来源完整清单与重新水合门禁，修复哨兵存在但`third_party`缺失的假成功；Session handler 498项及SessionService 174项行为测试通过`make check-host-session`；正式Container替换、Session/消息/路由装配、生产配置和真实联调仍待 |
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调：本机loopback TCP已验证两阶段意图/自然回答、当前Authorization、JSON模式、无用户委托头；严格JSON/1MiB上限/空密钥零调用/固定错误脱敏专项通过。真实商业模型鉴权、流式/取消/限流/质量、秘密轮换与用量仍待 |
 | R17 | P1 | 启用能力的Go组件接入 | 逐项选择MCP/网页搜索/文档读取/存储/向量/队列/Skills中首期实际需要项；复用Go组件；有权才执行、参数校验、超时、脱敏、真实连接；未启用保持明确禁用 | R09、R16；每个提供方单独验收 | 每项2–4 | 待范围确认，不能承诺全部移植 |
-| R18 | P1 | 全页面视觉与交互验收 | 逐页对照当前Figma/UI规范；角色导航、蓝色主题、字体/间距/密度、左下账户、无架构编号；空/错/加载/拒绝/窄屏/键盘；截图差异闭环 | R02，F/G；当前设计文件 | 3–5 | 开发中：41抽页、静态/单元门禁和最新Windows Chromium真实门禁通过；三个已映射Figma节点已只读复核并识别四组Tab/单页展示、A域分类筛选和R10租户切换三个待确认差异；其余逐页node-id/人工像素签收、真实SSO/MySQL/A-B-C、读屏与最终签收仍开放 |
+| R18 | P1 | 全页面视觉与交互验收 | 逐页对照当前Figma/UI规范；角色导航、蓝色主题、字体/间距/密度、左下账户、无架构编号；空/错/加载/拒绝/窄屏/键盘；截图差异闭环 | R02，F/G；当前设计文件 | 3–5 | 开发中：41抽页、静态/单元门禁和最新Windows Chromium真实门禁通过；当前依赖升级后155项前端测试、Cognara类型检查、3458模块构建及bundle预算继续通过；三个已映射Figma节点已只读复核并识别四组Tab/单页展示、A域分类筛选和R10租户切换三个待确认差异；其余逐页node-id/人工像素签收、真实SSO/MySQL-A-B-C、读屏与最终签收仍开放 |
 | R19 | P1 | 供应链验证数据扩展 | 增加无缺口/多物料/无权限/退役版本/缺数据等可重复夹具；记录来源、脱敏与预期值；规则计算正确，模型不编数字；真实数据与合成数据分开 | R11；D/E `rules` 模式 | 2–3 | **开发中**：SO1002 四物料表、无缺口/非法订单、输入缺失/边界、无权限/退役、NULL值/缺行、超时/PARTIAL门面、无pytest真实SQL订单核心链、服务/直接执行HTTP 403/429/502/504、G1 obligations不可下推fail-closed及C2/G1本机真实TCP超时/3xx/结构畸形已补；ROW_FILTER已有`eq`值与授权集合无交集时拒绝、同属性多个过滤条件全部参与交集，且失败时原始payload无部分修改；2026-11-29隔离runner在临时上游SQL上通过指标/规则64、四场景37、控制台30、对话演示25，并验证临时构建原子替换和场景发布状态保留；演示错误信封、连接/空响应及EMPTY/FAILED非空解释已补；真实C2/G1提供方、ROW_LIMIT/TIME_WINDOW等未冻结obligation类型与双进程故障矩阵仍待 |
 | R20 | P0 | 多实例、容量与故障测试 | 两个Go实例共享MySQL；并发CAS/幂等/撤销一致；压力、连接池、SSE中断和依赖故障；记录测量值，与团队约定SLO对照；未约定不编造达标 | R05–R08、R13–R16 | 3–5 | 开发中：双 HTTP 矩阵、continue-stream 重放和完整 schema8 故障矩阵已通过；修复 SQL 读锁串行化与请求级全量重建后，消息历史 32/64/96-worker 为 0.17/0.51/0.64 秒，48并发`/ready`通过；最新main完整平台Go race（API 67.946秒）及两个Cognara命令通过；生产多机网络、正式压力/SLO、TLS与联合UAT另验 |
-| R21 | P0 | 生产部署/备份/恢复/可观测性 | 常规容器+入口/MySQL方案；健康/就绪、指标、日志关联、配置校验；数据库备份还原演练、升级失败演练、运维说明；RPO/RTO待团队定标后实测 | R08、R13、R20；运维协作 | 3–5 | 部分实现：容器/运维材料、健康门禁、关键本地快照、OpenMetrics及隔离MySQL快照矩阵已通过；真实MySQL全量备份/PITR与升级失败演练已验；Prometheus firing经Alertmanager送达本地webhook，并验证指标恢复后的resolved通知；D/E Native API已迁移到FastAPI lifespan并保留启动失败关闭；生产MySQL迁移、停机窗口、跨主机恢复、RPO/RTO、生产Alertmanager HA/抑制静默/值班确认、生产SLO与自动回退仍待，Cloudflare继续暂停 |
+| R21 | P0 | 生产部署/备份/恢复/可观测性 | 常规容器+入口/MySQL方案；健康/就绪、指标、日志关联、配置校验；数据库备份还原演练、升级失败演练、运维说明；RPO/RTO待团队定标后实测 | R08、R13、R20；运维协作 | 3–5 | 部分实现：容器/运维材料、健康门禁、关键本地快照、OpenMetrics及隔离MySQL快照矩阵已通过；真实MySQL全量备份/PITR与升级失败演练已验；Prometheus firing经Alertmanager送达本地webhook，并验证指标恢复后的resolved通知；D/E Native API已迁移到FastAPI lifespan并保留启动失败关闭；前端生产依赖审计由14 high/3 moderate/2 low降至0 high/0 critical/2 low，其余需KaTeX/Mermaid major升级；生产MySQL迁移、停机窗口、跨主机恢复、RPO/RTO、生产Alertmanager HA/抑制静默/值班确认、生产SLO与自动回退仍待，Cloudflare继续暂停 |
 | R22 | P0 | 联合UAT与发布关闭 | 业务用户/应用开发者/管理员真实端到端验收；安全隔离、性能和恢复证据；P0缺陷清零；已知限制与回退版本登记；完整范围才称生产可用 | R10、R12、R15–R21 | 2–3 | 待开发，依赖联合环境 |
 
 G3跨域依赖影响治理、完整收费账单、完整国际化、停用/撤回/直接线上回滚、Python技能沙箱不在当前默认首期范围。需要时先补需求和契约；“历史恢复为草稿”不代表已有线上回滚。企业公告本轮只供管理页查看，不代表全用户公告分发。
@@ -97,7 +97,7 @@ G3跨域依赖影响治理、完整收费账单、完整国际化、停用/撤�
 
 ## 7. 当前轮与下一轮
 
-当前代码入口已推进至PR #337/main@45fc4b9；R01专项已验收、R04设计完成，R05—R08代码完成待生产验收。PR #328合并后完成D/E全量回归三轮验证，并修复损坏完成缓存阻塞启动的问题；PR #329/#330补齐R11恢复/取消/状态捕获及正式请求差异门禁；PR #331修复固定上游bootstrap假完整；PR #333统一合同校验到referencing.Registry；PR #334迁移FastAPI生命周期；PR #335–#337收紧ROW_FILTER授权交集与失败原子性。该结果不改变各R任务的生产验收状态。剩余工作顺序、依赖和关项标准统一见[2026-11-24执行计划](remaining-delivery-execution-plan-20261124.md)。以下R05 A—D队列和旧快照保留为历史记录，不作为当前执行顺序。
+当前代码入口已推进至PR #338/main@598f86f；R01专项已验收、R04设计完成，R05—R08代码完成待生产验收。PR #328合并后完成D/E全量回归三轮验证，并修复损坏完成缓存阻塞启动的问题；PR #329/#330补齐R11恢复/取消/状态捕获及正式请求差异门禁；PR #331修复固定上游bootstrap假完整；PR #333统一合同校验到referencing.Registry；PR #334迁移FastAPI生命周期；PR #335–#337收紧ROW_FILTER授权交集与失败原子性；PR #338完成完整平台Go race审计。该结果不改变各R任务的生产验收状态。剩余工作顺序、依赖和关项标准统一见[2026-11-24执行计划](remaining-delivery-execution-plan-20261124.md)。以下R05 A—D队列和旧快照保留为历史记录，不作为当前执行顺序。
 
 R05后续必须按以下顺序闭环，而不是继续将演练等同正式切换：
 
@@ -4450,6 +4450,15 @@ governance/mockae/runtime及`cognara-dev`、`cognara-migrate-applications`全部
 未配置的外部数据库专项继续按门禁跳过，不计为真实数据库通过；生产多机、TLS、
 正式压力/SLO与联合UAT仍开放，R20不据此关闭。证据见
 [test-report-r20-platform-race-audit-20261130.md](test-report-r20-platform-race-audit-20261130.md)。
+
+### 2026-11-30 增量：R21前端生产依赖审计与R18 UI回归
+
+前端生产依赖由14 high/3 moderate/2 low降至0 high/0 critical/2 low；通过非破坏性
+lock更新升级axios、Vue、vue-i18n、DOMPurify、Mermaid等40个包，未使用force。
+剩余KaTeX/Mermaid链需major升级，暂不自动强制。依赖升级后155项前端测试、类型检查、
+3458模块生产构建和bundle预算通过；用户未跟踪前端资源参与只读门禁但未提交。
+真实浏览器像素签收、身份/A-B-C/MySQL和联合UAT仍待。证据见
+[test-report-r21-frontend-dependency-audit-20261130.md](test-report-r21-frontend-dependency-audit-20261130.md)。
 
 ### 2026-11-30 增量：R15固定上游bootstrap完整性门禁
 
