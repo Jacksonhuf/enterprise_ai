@@ -75,12 +75,16 @@ def pause(env):
 fg_api.d.handle = pause
 uvicorn.run(fg_api.app, host="127.0.0.1", port=int(os.environ["TEST_DIRECT_PORT"]), log_level="warning")
 '''
+    repo = str(Path(__file__).resolve().parents[1])
     env = {**os.environ, "DE_DATA_DIR": str(tmp_path), "DE_FG_DOWNSTREAM": "rules",
+           "DE_STARTUP_BOOTSTRAP": "1",
            "DE_FG_ASYNC_TASKS": "0", "COGNARA_SERVICE_TOKEN": "test-token",
            "DE_FG_URL": f"http://127.0.0.1:{callbacks.server_port}",
            "NO_PROXY": "127.0.0.1,localhost", "TEST_DIRECT_PHASE": phase,
            "TEST_DIRECT_MARKER": str(marker), "TEST_DIRECT_PORT": str(port),
-           "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+           "PYTHONPATH": os.pathsep.join(
+               filter(None, (repo, os.environ.get("PYTHONPATH")))
+           )}
     processes, logs = [], []
 
     def start():

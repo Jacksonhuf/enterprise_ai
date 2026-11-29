@@ -172,8 +172,11 @@ def abrupt(*args):
 tasks.execute_service_execution = abrupt
 tasks._run_service_task(os.environ["TEST_TASK_ID"], None, "key-1", {})
 '''
+    repo = str(Path(__file__).resolve().parents[1])
     env = {**os.environ, "DE_DATA_DIR": str(plane[0]), "TEST_TASK_ID": TASK,
-           "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+           "PYTHONPATH": os.pathsep.join(
+               filter(None, (repo, os.environ.get("PYTHONPATH")))
+           )}
     process = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, timeout=15)
     assert process.returncode == 23, process.stderr.decode()
     assert tasks.get_task(TASK)["state"] == "RUNNING"

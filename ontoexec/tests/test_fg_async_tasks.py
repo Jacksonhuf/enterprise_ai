@@ -171,6 +171,10 @@ class AsyncTaskQueueTests(unittest.TestCase):
                                 cancel.json().get("status"),
                                 ("CANCELED", "CANCEL_ACCEPTED", "CANCEL_RECEIVED"),
                             )
+                            from app import fg_async_tasks
+                            self.assertTrue(
+                                fg_async_tasks.wait_for_async_tasks(timeout=5)
+                            )
 
 
 if __name__ == "__main__":

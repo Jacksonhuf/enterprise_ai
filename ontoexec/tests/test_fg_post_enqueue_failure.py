@@ -17,7 +17,11 @@ from app import fg_service_invoke as service
 
 OWNER = {"tenant_id": "42", "actor_user_id": "u1", "application_id": "app1", "turn_id": "turn1"}
 BODY = {"service_ref": {"service_id": "svc-1", "version": "1"}, "arguments": {}}
-RESULT = {"status": "SUCCESS", "data": {"summary": "completed"}, "steps": [{"execution_id": "exe-1"}]}
+RESULT = {
+    "status": "SUCCESS",
+    "data": {"summary": "completed"},
+    "steps": [{"step_id": "step-1", "execution_id": "exe-1", "status": "SUCCESS"}],
+}
 
 
 @pytest.fixture
@@ -57,24 +61,28 @@ def test_ack_write_failure_preserves_completed_result_and_same_key_cache(plane, 
     assert len(saved) == 2
     assert service.execute_service_execution(plane[1], "key-1", BODY) == result
     assert plane[2].call_count == 1 and events._load_outbox() == saved
-    assert "remains pending" in caplog.text and "private failure detail" not in caplog.text
+    assert "queued after staging" in caplog.text and "private failure detail" not in caplog.text
     assert events.flush_event_outbox() == 2
     assert events._load_outbox() == []
 
 
 @pytest.mark.parametrize("fault", ["fsync", "replace"])
-def test_first_enqueue_failure_still_blocks_completion_cache(plane, monkeypatch, fault):
+def test_first_enqueue_failure_preserves_result_and_pending_marker(plane, monkeypatch, fault):
     original = events._save_outbox
     def fail(rows):
         with patch.object(events.os, fault, side_effect=OSError("disk fault")):
             original(rows)
     monkeypatch.setattr(events, "_save_outbox", fail)
-    with pytest.raises(OSError): service.execute_service_execution(plane[1], "key-1", BODY)
+    result = service.execute_service_execution(plane[1], "key-1", BODY)
+    assert result["status"] == "SUCCESS" and result["result"] == RESULT["data"]
     assert plane[2].call_count == 1
-    assert ids.lookup(ids.owner_key(OWNER), "SERVICE_EXECUTION", "key-1", ids.request_digest(BODY))["state"] == "UNKNOWN"
-    assert journal.record_by_id(ids.service_execution_id_for(OWNER, "key-1"))["state"] == "UNCERTAIN"
+    assert ids.lookup(
+        ids.owner_key(OWNER), "SERVICE_EXECUTION", "key-1", ids.request_digest(BODY)
+    )["state"] == "COMPLETED"
+    assert journal._load() == {}
     assert events._load_outbox() == []
     events._post_event.assert_not_called()
+    assert len(ids.pending_completion_events()) == 1
 
 
 @pytest.mark.parametrize("error", [OSError("delivery storage fault"), ValueError("bad queue read")])
@@ -116,7 +124,7 @@ counter=config.DATA_DIR/'business-count'
 def invoke(*args,**kwargs):
     assert not counter.exists(), 'business replayed after completed cache'
     counter.write_text("once", encoding="utf-8")
-    return {'status':'SUCCESS','data':{'summary':'completed'},'steps':[{'execution_id':'exe-1'}]}
+    return {'status':'SUCCESS','data':{'summary':'completed'},'steps':[{'step_id':'step-1','execution_id':'exe-1','status':'SUCCESS'}]}
 s.e.catalog=lambda:[{'service_id':'svc-1','version':'1','status':'PUBLISHED'}]
 s.e.detail=lambda *_:{}
 s.e.invoke=invoke

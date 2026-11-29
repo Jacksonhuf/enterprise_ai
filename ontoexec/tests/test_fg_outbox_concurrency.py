@@ -48,15 +48,21 @@ def test_enqueue_during_delivery_survives_snapshot_commit(queue, monkeypatch, fa
         try:
             # Enqueue must not wait for the callback network request.
             pool.submit(enqueue, 1 if duplicate_event else 2).result(timeout=2)
-            assert events.outbox_pending_count() == 2
+            assert events.outbox_pending_count() == (1 if duplicate_event else 2)
             assert events.flush_event_outbox() == 0  # No second concurrent delivery.
         finally:
             release.set()
         assert flushing.result(timeout=5) == (0 if failure else 1)
     saved = rows(queue)
     second = "usage-1" if duplicate_event else "usage-2"
-    assert [r["event"]["event_id"] for r in saved] == (["usage-1", second] if failure else [second])
-    assert saved[-1]["attempts"] == 0
+    assert [r["event"]["event_id"] for r in saved] == (
+        ["usage-1"] if failure and duplicate_event
+        else ["usage-1", second] if failure
+        else [] if duplicate_event
+        else [second]
+    )
+    if saved:
+        assert saved[-1]["attempts"] == (1 if duplicate_event else 0)
     if failure:
         assert next(r for r in saved if r["event"]["event_id"] == "usage-1")["attempts"] == 1
 

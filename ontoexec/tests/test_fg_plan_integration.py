@@ -76,6 +76,7 @@ else:
             ) as temporary:
                 data_dir = Path(temporary)
                 shutil.copytree(ROOT / "data" / "raw", data_dir / "raw")
+                repo = str(ROOT)
                 env = {
                     **os.environ,
                     MARKER: str(data_dir),
@@ -84,7 +85,9 @@ else:
                     "DE_STARTUP_BOOTSTRAP": "1",
                     "DE_FG_DOWNSTREAM": "rules",
                     "DE_LLM_ENV_FILE": str(data_dir / "missing.env"),
-                    "PYTHONPATH": str(ROOT),
+                    "PYTHONPATH": os.pathsep.join(
+                        filter(None, (repo, os.environ.get("PYTHONPATH")))
+                    ),
                     "PYTHONUTF8": "1",
                 }
                 completed = subprocess.run(
