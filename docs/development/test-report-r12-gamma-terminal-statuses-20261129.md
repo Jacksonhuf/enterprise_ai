@@ -36,6 +36,23 @@
 - FAILED：错误提示，不展示为成功结果；
 - SUCCESS：保持原结果卡片。
 
+### 浏览器故障矩阵
+
+新增 `frontend/scripts-r12-gamma-browser.mjs`，启动真实 Go F/G 和一个确定性的 D/E
+契约测试服务。测试服务按目标数量返回不同结果，生产代码中不增加故障开关：
+
+- 目标数量 5：EMPTY；
+- 目标数量 6：PARTIAL，带真实部分结果和原因；
+- 目标数量 7：403；
+- 目标数量 8：503；
+- 目标数量 9：504。
+
+截图证据：
+
+- [EMPTY 无数据](artifacts/r12-gamma-empty-1280.png)
+- [PARTIAL 部分结果](artifacts/r12-gamma-partial-1280.png)
+- [403/503/504 失败态](artifacts/r12-gamma-error-1280.png)
+
 ### 副作用失败关闭
 
 R12 双进程测试增强为：
@@ -51,6 +68,7 @@ R12 双进程测试增强为：
 |---|---|
 | Go `projectChatServiceResult` 纯函数测试 | 通过：SUCCESS/EMPTY/PARTIAL/FAILED/畸形状态 |
 | Go 聊天集成测试 `TestFGChatProjectsEmptyAndPartialServiceResults` | 已新增；验证 EMPTY/PARTIAL 持久化、SSE 文案和 usage，待 Linux CI 执行 |
+| `npm run test:r12-gamma-browser` | 通过：EMPTY/PARTIAL 持久化；403/503/504 无 assistant 消息 |
 | 前端业务状态投影测试 | 通过：EMPTY/PARTIAL/FAILED/SUCCESS |
 | `npm run test:cognara` | 151 tests，0 failed |
 | Cognara TypeScript | 通过 |
@@ -60,7 +78,7 @@ R12 双进程测试增强为：
 
 ## 状态
 
-- R12-γ 的 F/G 业务终态语义和主要失败零副作用已补齐。
+- R12-γ 的 F/G 业务终态语义、浏览器故障矩阵和主要失败零副作用已补齐。
 - R12 仍保持开发中：生产 SSO/G1、真实 A/B/C/商业模型、退役版本完整矩阵和联合 UAT
   仍是独立关项。
 - R11 仍保持开发中：PARTIAL/EMPTY 的展示语义已补齐，但正式 ExecutionRequest 差异
