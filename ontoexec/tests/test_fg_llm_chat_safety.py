@@ -16,6 +16,54 @@ from app import api, llm_chat
 
 
 class LLMChatSafetyTests(unittest.TestCase):
+    def test_env_file_uses_exact_key_assignment_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / ".env"
+            env_file.write_text(
+                "# decoy sk-9999999999999999 must be ignored\n"
+                "OTHER_SETTING=value\n"
+                'DEEPSEEK_API_KEY="sk-1234567890abcdef"\n',
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {}, clear=True), patch.object(
+                llm_chat,
+                "ENV_FILE",
+                env_file,
+            ):
+                key = llm_chat._key()
+
+        self.assertEqual(key, "sk-1234567890abcdef")
+
+    def test_env_file_rejects_decoys_duplicates_and_oversize(self):
+        cases = (
+            "# sk-1234567890abcdef\nOTHER=value\n",
+            "DEEPSEEK_API_KEY=sk-1234567890abcdef\n"
+            "DEEPSEEK_API_KEY=sk-fedcba0987654321\n",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / ".env"
+            for content in cases:
+                env_file.write_text(content, encoding="utf-8")
+                with self.subTest(content=content), patch.dict(
+                    os.environ,
+                    {},
+                    clear=True,
+                ), patch.object(llm_chat, "ENV_FILE", env_file):
+                    with self.assertRaises(llm_chat.LLMConfigError):
+                        llm_chat._key()
+
+            env_file.write_text(
+                "X" * (llm_chat.MAX_LLM_ENV_BYTES + 1),
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {}, clear=True), patch.object(
+                llm_chat,
+                "ENV_FILE",
+                env_file,
+            ):
+                with self.assertRaises(llm_chat.LLMConfigError):
+                    llm_chat._key()
+
     def test_missing_key_does_not_call_provider(self):
         with tempfile.TemporaryDirectory() as tmp:
             post = Mock()

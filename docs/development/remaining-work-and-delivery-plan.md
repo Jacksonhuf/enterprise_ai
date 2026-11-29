@@ -3784,6 +3784,17 @@ LLM安全与管理员门禁专项`11/11`通过。完整discovery首次397项出�
 R12/R16保持开发中或待外部联调。证据见
 [test-report-r16-llm-intent-safety-20261129.md](test-report-r16-llm-intent-safety-20261129.md)。
 
+### 2026-11-29 增量：R16 LLM环境密钥严格读取
+
+LLM `.env`读取改为只接受明确的`DEEPSEEK_API_KEY=`赋值，支持`export`和成对引号；
+拒绝超过1MiB的文件、过短/过长/含空白控制字符的密钥以及重复冲突值。注释或其他设置中的
+无关`sk-`字符串不会再被误识别，错误不返回密钥或文件内容。
+
+LLM协议/安全专项8项、完整discovery`406`项`OK (skipped=3)`通过，Python编译、依赖和
+差异检查通过。真实提供方鉴权、秘密管理/轮换、流式/限流/质量和联合UAT仍待，R16保持
+待外部联调。证据见
+[test-report-r16-llm-intent-safety-20261129.md](test-report-r16-llm-intent-safety-20261129.md)。
+
 ### 2026-11-29 增量：R18应用配置边界说明卡
 
 依据用户提供的Figma UI V1.1节点`34-3404`，在应用配置四个Tab共用区域底部增加
