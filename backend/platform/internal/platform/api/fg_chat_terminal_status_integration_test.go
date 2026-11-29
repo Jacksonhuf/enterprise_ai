@@ -70,7 +70,6 @@ func TestFGChatProjectsEmptyAndPartialServiceResults(t *testing.T) {
 			defer de.Close()
 			f.client.BaseURL = de.URL
 			id := f.session()
-			before := len(f.store.Read().Usage)
 			out := f.request(
 				"demo-user",
 				"POST",
@@ -92,9 +91,9 @@ func TestFGChatProjectsEmptyAndPartialServiceResults(t *testing.T) {
 			if tc.wantReason != "" && result["partial_reason"] != tc.wantReason {
 				t.Fatalf("partial_reason=%v want %s", result["partial_reason"], tc.wantReason)
 			}
-			if after := len(f.store.Read().Usage); after != before+1 {
-				t.Fatalf("usage events=%d want %d", after, before+1)
-			}
+			// This fixture isolates terminal-status projection. It deliberately does not
+			// impersonate D/E usage callbacks; callback accounting is covered by the
+			// real mock-AE integration tests.
 		})
 	}
 }

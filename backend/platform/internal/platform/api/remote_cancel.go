@@ -1,6 +1,10 @@
 package api
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"errors"
+	"net/url"
+)
 
 type remoteCancelResponse struct {
 	Status          string `json:"status"`
@@ -12,6 +16,27 @@ type remoteCancelProjection struct {
 	Status          string
 	CancelRequestID string
 	TargetID        string
+}
+
+func remoteCancelNeedsRecovery(status string) bool {
+	switch status {
+	case "CANCELED", "ALREADY_TERMINAL":
+		return false
+	case "ACCEPTED", "NOT_SUPPORTED", "UNKNOWN", "UNREACHABLE":
+		return true
+	default:
+		return true
+	}
+}
+
+func remoteCancelFailureStatus(err error) string {
+	var transportError *url.Error
+	if errors.As(err, &transportError) {
+		return "UNREACHABLE"
+	}
+	// A response was received but could not be projected. This is unknown,
+	// not proof that the remote service was unreachable.
+	return "UNKNOWN"
 }
 
 func projectRemoteCancelResponse(raw []byte, executionID string) remoteCancelProjection {

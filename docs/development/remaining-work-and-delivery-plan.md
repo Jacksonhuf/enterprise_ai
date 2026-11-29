@@ -3803,6 +3803,19 @@ Runtime累计每次受控服务调用产生的全部`step_executions`，消息�
 联合UAT；Issue #284继续开放。证据见
 [test-report-r12-multi-evidence-projection-20261129.md](test-report-r12-multi-evidence-projection-20261129.md)。
 
+### 2026-11-30 增量：R14远端取消不可达与恢复状态
+
+完整F/G API测试暴露R14语义缺口：远端取消连接不可达时虽然返回`UNREACHABLE`，却清空
+活动Turn且不返回`recovery_required`；远端已返回但取消响应JSON畸形时又被误分类为
+`UNREACHABLE`。现区分“收到响应但无法投影”和“传输层未达”：前者`UNKNOWN`，后者
+`UNREACHABLE`；`ACCEPTED`、`NOT_SUPPORTED`、`UNKNOWN`、`UNREACHABLE`都保留活动Turn
+和恢复标记，只有`CANCELED`、`ALREADY_TERMINAL`可在无其他待处理状态时收敛。
+
+同时修正EMPTY/PARTIAL测试夹具的虚假usage断言，并为多执行号撤权历史补脱敏检查。
+完整`internal/platform/api`包`go test`通过（约37秒），取消路径定向竞态测试继续执行。
+真实远端强制停止、真实MySQL/多实例和联合UAT仍待，R14/R22保持开放。证据见
+[test-report-r14-remote-cancel-recovery-20261130.md](test-report-r14-remote-cancel-recovery-20261130.md)。
+
 ### 2026-11-29 增量：Issue #242 场景承诺输出契约
 
 四个ATP场景服务的`commitment`、`gaps`、`options`和`gaps_basis`原先只是执行后追加的
