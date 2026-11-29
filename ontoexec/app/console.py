@@ -182,11 +182,11 @@ PAGE = r"""<!DOCTYPE html>
     <div class="grid">
       <div class="col">
         <div class="card">
-          <h3>① 构造任务<span class="hint">三个必填项，互相约束</span></h3>
+          <h3>① 想查什么<span class="hint">三项选好就能执行</span></h3>
           <table class="mini" style="margin:0 0 12px">
             <tr><td><b>要做什么</b></td><td>一次只能选一种；选什么决定下面条件怎么写</td></tr>
             <tr><td><b>资产</b></td><td>决定查哪张表 / 哪类语义，必须与能力匹配</td></tr>
-            <tr><td><b>payload</b></td><td>具体条件；结构随能力变化，切能力会重置模板</td></tr>
+            <tr><td><b>具体条件</b></td><td>按"要做什么"自动给模板，一般不用改</td></tr>
           </table>
           <label>要做什么（必填）</label>
           <select id="cap" title="要做什么">
@@ -194,14 +194,14 @@ PAGE = r"""<!DOCTYPE html>
             <option value="BASIC_METRIC">算一个数</option>
             <option value="BASIC_RULE">按规则判断</option>
             <option value="GRAPH_QUERY">顺着关系查</option>
-            <option value="DOCUMENT_RETRIEVAL">DOCUMENT_RETRIEVAL · 文档检索</option>
+            <option value="DOCUMENT_RETRIEVAL">查资料</option>
           </select>
           <label>资产（必填）</label>
           <select id="asset"></select>
           <div class="note" id="assetHint" style="margin-top:4px"></div>
-          <label>查询条件（JSON，一般不用改）</label>
+          <label>具体条件（一般不用改）</label>
           <textarea id="payload"></textarea>
-          <label>limit（可选）</label>
+          <label>一次最多看几条（可选）</label>
           <input id="limit" value="20">
           <div class="btns">
             <button id="btnValidate">先校验</button>
@@ -210,7 +210,7 @@ PAGE = r"""<!DOCTYPE html>
         </div>
 
         <div class="card">
-          <h3>② 校验清单<span class="hint">D1 逐项，过没过</span></h3>
+          <h3>② 先检查一遍<span class="hint">六项都过才往下走</span></h3>
           <div id="checks"><div class="empty">点「先校验」</div></div>
         </div>
         <div class="card">
@@ -880,7 +880,7 @@ function showStep(i) {
 
   // ① 检查
   if (s.kind === 'checks') {
-    box.innerHTML = `<div class="note">系统先确认「这次请求合不合规」，六项都过才会往下走。</div>` +
+    box.innerHTML = `<div class="note">先确认这次请求没问题，六项都过才会真正去查。</div>` +
       (s.detail || []).map(c => `
         <div class="check ${c.ok ? 'ok' : 'no'}">
           <span class="i">${c.ok ? '✓' : '✗'}</span>

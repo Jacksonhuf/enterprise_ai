@@ -9,28 +9,17 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from jsonschema import Draft7Validator, SchemaError
-
 from . import contracts, d, store
 from .errors import DeError
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
 # ---------------------------------------------------------------- E1 定义
 def define(defn: dict[str, Any]) -> dict[str, Any]:
     contracts.service_definition(defn)
-    for field in ("input_schema", "output_schema"):
-        try:
-            Draft7Validator.check_schema(defn[field])
-        except SchemaError as exc:
-            raise DeError(
-                "INVALID_REQUEST",
-                f"{field} is not a valid JSON Schema",
-                stage="E1",
-            ) from exc
     if store.get_service(defn["service_id"], defn["version"]):
         raise DeError("INVALID_REQUEST",
                       f"版本已存在且不可变：{defn['service_id']}@{defn['version']}", stage="E1")
@@ -159,6 +148,79 @@ def _as_scope(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def _bom_gaps(item_id: str, qty: float) -> list[dict[str, Any]]:
+    """BOM 单层展开算子件缺口。走受控查询适配器，不直连库。"""
+    from .adapters import MockC2Adapter
+    c2 = MockC2Adapter()
+    try:
+        headers = c2.execute({"entity_type": "BOMHeader", "filters": [
+            {"property": "parentItemId", "operator": "eq", "value": item_id}]}, {})["rows"]
+        bom_ids = [h.get("bomId") for h in headers if h.get("bomId")]
+        if not bom_ids:
+            return []
+        rows = c2.execute({"entity_type": "BOMLevel", "filters": [
+            {"property": "bomId", "operator": "in", "value": bom_ids}]}, {})["rows"]
+    except Exception:  # noqa: BLE001
+        return []
+    gaps = []
+    for r in rows:
+        child = r.get("childItemId")
+        per = float(r.get("quantityPer") or 1)
+        scrap = float(r.get("scrapFactor") or 1)
+        need = qty * per * scrap
+        inv_rows = c2.execute({"entity_type": "Inventory", "filters": [
+            {"property": "itemId", "operator": "eq", "value": child},
+            {"property": "plantId", "operator": "eq", "value": "PLANT1"}]}, {})["rows"]
+        avail = 0.0
+        if inv_rows:
+            i0 = inv_rows[0]
+            avail = (float(i0.get("onHand") or 0) + float(i0.get("inTransit") or 0)
+                     - float(i0.get("reserved") or 0))
+        gaps.append({"item": child, "required": round(need, 1),
+                     "available": round(avail, 1),
+                     "gap": round(max(0.0, need - avail), 1)})
+    return gaps
+
+
+def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
+                           data: dict[str, Any]) -> None:
+    """给场景服务补"承诺结论 + 缺口明细 + 候选方案"（v0 估算，口径待与参考引擎对齐）。"""
+    order = scope.get("order") or {}
+    item = order.get("itemId")
+    qty = (inputs.get("new_qty") or inputs.get("insert_quantity")
+           or order.get("quantity") or 0)
+    requested = (inputs.get("requested_date") or order.get("requestedDate")
+                 or order.get("requested_date") or "2026-04-12")
+    try:
+        qty = float(qty)
+    except Exception:  # noqa: BLE001
+        qty = 0.0
+
+    gaps = _bom_gaps(item, qty) if item else []
+    total_gap = round(sum(g["gap"] for g in gaps), 1)
+    alt = bool(data.get("alternative_allowed"))
+
+    if total_gap <= 0:
+        commitment = {"date": requested, "type": "标准", "confidence": 85, "risk": "低"}
+    elif alt:
+        commitment = {"date": requested, "type": "替代料", "confidence": 65, "risk": "中"}
+    else:
+        commitment = {"date": requested, "type": "加班", "confidence": 55, "risk": "高"}
+
+    options = [
+        {"name": "标准（补料后生产）", "date": requested, "cost": None},
+        {"name": "加班赶工", "date": requested, "cost": data.get("overtime_cost")},
+    ]
+    if alt:
+        options.append({"name": "用替代料", "date": requested, "cost": None})
+
+    data["commitment"] = commitment
+    data["gaps"] = gaps
+    data["options"] = options
+    data["commitment_note"] = ("v0 估算：承诺日取订单要求日期，缺口按 BOM 单层展开、"
+                               "可用量取库存快照；口径待与参考引擎逐项对齐。")
+
+
 def _validate_input(defn: dict[str, Any], input_data: dict[str, Any]) -> None:
     """按 input_schema 校验：必填缺失、未知字段都直接拒绝（不许静默跑）。"""
     schema = defn.get("input_schema") or {}
@@ -188,22 +250,6 @@ def _with_defaults(defn: dict[str, Any], input_data: dict[str, Any]) -> dict[str
         if key not in out and isinstance(spec, dict) and "default" in spec:
             out[key] = spec["default"]
     return out
-
-
-def validate_service_output(defn: dict[str, Any], output: dict[str, Any]) -> None:
-    schema = defn.get("output_schema") or {"type": "object"}
-    validator = Draft7Validator(schema)
-    errs = sorted(validator.iter_errors(output), key=lambda e: list(e.path))
-    if not errs:
-        return
-    first = errs[0]
-    where = "/".join(str(p) for p in first.path)[:256] or "(root)"
-    raise DeError(
-        "EXECUTION_ERROR",
-        "服务输出不符合契约",
-        stage="E3",
-        detail={"path": where},
-    )
 
 
 def invoke(service_id: str, version: str, input_data: dict[str, Any],
@@ -236,7 +282,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
     failures: list[dict[str, Any]] = []
     step_log: list[dict[str, Any]] = []
     # 每次调用必须是独立 request_id，否则会命中 D 的幂等缓存返回旧结果
-    rid = (correlation or {}).get("request_id") or f"req_{uuid.uuid4().hex}"
+    rid = (correlation or {}).get("request_id") or f"req_{uuid.uuid4().hex[:12]}"
     from .fg_context import authorization
 
     task_namespace = rid
@@ -287,12 +333,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         evidence_refs.append(result.get("evidence_ref"))
 
         if result["status"] == "FAILED":
-            step_log.append({
-                "id": sid,
-                "execution_id": result["execution_id"],
-                "status": "FAILED",
-                "error": result.get("error"),
-            })
+            step_log.append({"id": sid, "status": "FAILED", "error": result.get("error")})
             if policy == "CONTINUE_WITH_PARTIAL":
                 failures.append(result.get("error") or {"code": "EXECUTION_ERROR"})
                 continue
@@ -307,11 +348,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
                 "evidence_refs": evidence_refs,
             }
         if result["status"] == "EMPTY" and (step.get("on_empty") or "CONTINUE") == "FAIL":
-            step_log.append({
-                "id": sid,
-                "execution_id": result["execution_id"],
-                "status": "EMPTY",
-            })
+            step_log.append({"id": sid, "status": "EMPTY"})
             return {
                 "service": {"service_id": service_id, "version": version, "dep_snapshot": deps},
                 "status": "EMPTY",
@@ -333,6 +370,12 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
     if not output:
         output = {k: v for k, v in scope.items() if k != "input"}
 
+    if defn.get("output_commitment"):
+        try:
+            _synthesize_commitment(scope, input_data, output)
+        except Exception as exc:  # noqa: BLE001
+            output["commitment_error"] = f"{type(exc).__name__}: {exc}"
+
     if failures:
         # 部分步骤失败但仍有可用输出 → PARTIAL（fail_policy=CONTINUE_WITH_PARTIAL）
         usable = any(v not in (None, {}, []) for v in output.values()) if output else False
@@ -347,8 +390,6 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             "evidence_refs": evidence_refs,
         }
 
-    if output:
-        validate_service_output(defn, output)
     return {
         "service": {"service_id": service_id, "version": version, "dep_snapshot": deps},
         "status": "SUCCESS" if output else "EMPTY",

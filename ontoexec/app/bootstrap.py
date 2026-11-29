@@ -1,9 +1,10 @@
 """首次启动的初始化：场景数据、平台库、资产表、授权策略、示例服务。"""
 from __future__ import annotations
 
+import json
+
 from . import scenario, store
 from .config import CONTRACTS_DIR, DATA_DIR
-from .fg_json_store import read_json, write_json
 
 ASSETS = {
     "asset:supplychain.customer_order": {
@@ -118,9 +119,7 @@ def _svc(sid: str, purpose: str, inputs: dict, steps: list, mapping: dict,
         "service_id": sid, "version": "1.0.0", "kind": "SCENARIO",
         "purpose": purpose,
         "input_schema": {"type": "object", "required": required, "properties": props},
-        # Scenario mappings intentionally return mixed scalar/object values;
-        # keep each declared output present without inventing one physical type.
-        "output_schema": {"type": "object", "properties": {k: {}
+        "output_schema": {"type": "object", "properties": {k: {"type": "object"}
                                                            for k in mapping}},
         "dependencies": {"assets": ["asset:supplychain.customer_order",
                                     "asset:supplychain.inventory",
@@ -284,18 +283,18 @@ def ensure() -> dict[str, object]:
 
     assets_file = DATA_DIR / "assets.json"
     if not assets_file.exists():
-        write_json(assets_file, ASSETS)
+        assets_file.write_text(json.dumps(ASSETS, ensure_ascii=False, indent=2), encoding="utf-8")
     out["assets"] = len(ASSETS)
 
     roles_file = DATA_DIR / "roles.json"
     if not roles_file.exists():
-        write_json(roles_file, ROLES)
+        roles_file.write_text(json.dumps(ROLES, ensure_ascii=False, indent=2), encoding="utf-8")
     out["roles"] = len(ROLES["users"])
 
     # 示例服务：把契约样例补全成可执行的定义
     svc_file = CONTRACTS_DIR / "examples" / "service_definition.delivery_commit.json"
     if svc_file.exists() and not store.get_service("svc.delivery.commit-check", "1.0.0"):
-        defn = read_json(svc_file)
+        defn = json.loads(svc_file.read_text(encoding="utf-8"))
         defn["input_schema"] = {
             "type": "object", "required": ["order_id"],
             "properties": {"order_id": {"type": "string"}, "plant_id": {"type": "string", "default": "PLANT1"}},
@@ -348,4 +347,40 @@ def ensure() -> dict[str, object]:
             store.save_release(defn["service_id"], defn["version"], "default",
                                {"allow_roles": ["planner", "manager"]}, ts)
             store.set_service_status(defn["service_id"], defn["version"], "PUBLISHED")
+    try:
+        _upgrade_scenario_defs()
+        out["upgraded_scenarios"] = True
+    except Exception as exc:  # noqa: BLE001
+        out["upgrade_error"] = f"{type(exc).__name__}: {exc}"
     return out
+
+def _upgrade_scenario_defs() -> None:
+    """给场景服务补入参与承诺输出（#242/#243）。
+
+    已存在的库里定义是旧的，这里做一次幂等升级：只补字段，不重建服务。
+    """
+    add_inputs = {
+        "svc.scenario.rush-insert": {"insert_quantity": {"type": "number"},
+                                      "requested_date": {"type": "string"}},
+        "svc.scenario.material-delay": {"delay_days": {"type": "number", "default": 3}},
+        "svc.scenario.qty-increase": {"requested_date": {"type": "string"}},
+        "svc.scenario.capacity-bottleneck": {"period_start": {"type": "string"}},
+    }
+    for sid, extra in add_inputs.items():
+        rec = store.get_service(sid)
+        if not rec:
+            continue
+        defn = rec
+        schema = defn.setdefault("input_schema", {"type": "object", "properties": {}})
+        props = schema.setdefault("properties", {})
+        changed = False
+        for k, v in extra.items():
+            if k not in props:
+                props[k] = v
+                changed = True
+        if not defn.get("output_commitment"):
+            defn["output_commitment"] = True
+            changed = True
+        if changed:
+            store.save_service(defn, "2026-11-29T20:00:00+08:00")
+
