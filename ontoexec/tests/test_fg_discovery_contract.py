@@ -10,12 +10,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api
+from app.fg_contract_validation import contract_validator
 from app.errors import DeError
 from app.fg_support import paginate
 
@@ -167,11 +167,7 @@ class DiscoveryContractTests(unittest.TestCase):
             ("DiscoverServicesResponse", services),
         ):
             errors = list(
-                Draft202012Validator(
-                    SPEC["components"]["schemas"][schema_name],
-                    resolver=RefResolver.from_schema(SPEC),
-                    format_checker=FormatChecker(),
-                ).iter_errors(response.json())
+                contract_validator(SPEC, schema_name).iter_errors(response.json())
             )
             self.assertEqual(
                 errors,

@@ -10,19 +10,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api, fg_idempotency, fg_in_flight
+from app.fg_contract_validation import contract_validator
 from app.errors import DeError
 from app.fg_support import issue_context_receipt
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
-EXECUTION_SCHEMA = SPEC["components"]["schemas"]["ExecutionResponse"]
 HEADERS = {
     "Authorization": "Bearer direct-contract-token",
     "X-Delegation-Token": "fixture",
@@ -359,11 +358,7 @@ class DirectExecutionContractTests(unittest.TestCase):
         self.assertEqual(handle.call_count, 1)
         body = first.json()
         errors = list(
-            Draft202012Validator(
-                EXECUTION_SCHEMA,
-                resolver=RefResolver.from_schema(SPEC),
-                format_checker=FormatChecker(),
-            ).iter_errors(body)
+            contract_validator(SPEC, "ExecutionResponse").iter_errors(body)
         )
         self.assertEqual(errors, [], [error.message for error in errors])
         self.assertEqual(body["result"], {"value": 7})

@@ -10,17 +10,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-from jsonschema import Draft202012Validator, FormatChecker, RefResolver
 from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import config, fg_api, store
+from app.fg_contract_validation import contract_validator
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
-SCHEMA = SPEC["components"]["schemas"]["EvidenceResponse"]
 EXECUTION_ID = "exe_evidence_contract"
 PRINCIPAL = {
     "tenant_id": "42",
@@ -132,11 +131,7 @@ class EvidenceContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
         errors = list(
-            Draft202012Validator(
-                SCHEMA,
-                resolver=RefResolver.from_schema(SPEC),
-                format_checker=FormatChecker(),
-            ).iter_errors(body)
+            contract_validator(SPEC, "EvidenceResponse").iter_errors(body)
         )
         self.assertEqual(errors, [], [error.message for error in errors])
         self.assertEqual(body["execution_id"], EXECUTION_ID)
