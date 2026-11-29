@@ -52,7 +52,10 @@ func (s *Server) runOutboxFlush(ctx context.Context) (delivered int, err error) 
 	now := time.Now()
 	deliver := s.outboxDeliverer(ctx)
 	if deliver == nil {
-		e := s.Store.UpdateOperationalContext(ctx, func(st *app.State) error {
+		// Validation-mode completion still requires the referenced audit row.
+		// Operational reads omit audit history on relational backends, so use
+		// the full controlled update path for this no-network branch.
+		e := s.Store.UpdateContext(ctx, func(st *app.State) error {
 			delivered = app.FlushOutboxEntries(st, now, nil)
 			return nil
 		})
@@ -61,7 +64,10 @@ func (s *Server) runOutboxFlush(ctx context.Context) (delivered int, err error) 
 		}
 		return delivered, nil
 	}
-	st := s.Store.ReadOperational()
+	// The flush planner must resolve each outbox row's referenced audit event
+	// to build the HTTP payload. Operational reads intentionally omit audit
+	// history on relational backends, so use the full read snapshot here.
+	st := s.Store.Read()
 	jobs := s.planOutboxFlush(st, now)
 	outcomes := map[string]bool{}
 	errors := map[string]error{}
