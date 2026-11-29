@@ -174,7 +174,24 @@ def main() -> int:
             chk(len(r11["evidence_refs"]) == 3, "替代路线归因应保留 BOM、规则和库存证据")
             chk(len(r11["execution_ids"]) == 3, "替代路线归因应保留三个执行号")
 
-            for result in (r, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11):
+            r12 = c.post(
+                "/demo/v1/ask",
+                json={"question": "标准、加班、替代哪个划算？"},
+            ).json()
+            chk(r12["path"] == "PLAN", f"成本比较应走多步计划：{r12}")
+            chk("不能给出" in r12["text"], f"缺成本数据时不应编造结论：{r12['text']}")
+            chk(
+                "overtime_cost_rate" in r12["text"],
+                f"应明确指出加班费率缺失：{r12['text']}",
+            )
+            chk("没有单价" in r12["text"], f"应明确指出替代料成本缺失：{r12['text']}")
+            comparison = (r12.get("result") or {}).get("data") or {}
+            chk(comparison.get("comparison_available") is False, "成本不可比较时必须显式标记")
+            chk(len(comparison.get("options") or []) == 3, "应显式列出三种方案")
+            chk(len(r12["evidence_refs"]) == 3, "成本检查应保留加班、规则和库存证据")
+            chk(len(r12["execution_ids"]) == 3, "成本检查应保留三个执行号")
+
+            for result in (r, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12):
                 chk(bool((result.get("text") or "").strip()), "演示回答不能为空")
                 error = (result.get("result") or {}).get("error") or {}
                 chk(
