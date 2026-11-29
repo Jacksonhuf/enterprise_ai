@@ -4204,7 +4204,8 @@ R15保持开发中。证据见
 
 新增`check-host-session-live`与`scripts/check-weknora-host-session.py`，使用临时
 SQLite和动态回环端口自动验证双用户注册/登录、Session创建/读取、跨用户404隔离，
-Session列表归属、空消息加载路由，停止并重启后重新登录读取原Session。脚本自动
+Session列表归属、重命名、空消息加载路由，停止并重启后重新登录读取更新标题，
+再验证删除后404。脚本自动
 停止子进程并清理临时目录，不输出
 密码/JWT/AES/签名密钥；Make目标已实际运行通过。该门禁可选，默认CI仍使用Session
 单测；真实生产身份/A-B-C/MySQL/TLS/多实例和UAT仍待，R15保持开发中。证据见
