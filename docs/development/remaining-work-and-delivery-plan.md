@@ -3807,3 +3807,14 @@ R14/R21保持开发中或部分交付。证据见
 和差异检查通过。仍只覆盖本地JSON，不包含SQLite/业务库/证据/密钥，不是跨存储原子恢复，
 生产MySQL/PITR、RPO/RTO和联合UAT仍待，R21保持部分交付。证据见
 [test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
+
+### 2026-11-29 增量：R13/R21 outbox结果筛选
+
+本机只读outbox排障新增`outcome`筛选，可选冻结枚举success/accepted/denied/failed/
+partial/canceled，仅匹配审计事件，用量事件不会因同名字段被误选。CLI与函数使用同一
+白名单和读取逻辑，继续零修改、零投递、零重试。
+
+排障与凭据相关pytest `38/38`通过，完整unittest discovery`392`项且
+`OK (skipped=3)`，Python编译、依赖和差异检查通过。生产日志平台、告警和MySQL事件
+存储仍待，R13/R21保持开发中或部分交付。证据见
+[test-report-r13-r21-outbox-outcome-inspection-20261129.md](test-report-r13-r21-outbox-outcome-inspection-20261129.md)。

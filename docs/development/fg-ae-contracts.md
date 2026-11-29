@@ -1253,8 +1253,9 @@ NOT_REQUIRED，集成模式缺失/损坏/缺表为UNAVAILABLE并使总状态503 
 
 新增本机脚本ontoexec/scripts/fg_outbox_inspect.py，不增加FGX HTTP业务接口；要求
 操作者已有数据目录读取权限。--state可选EXHAUSTED（默认）、READY、WAITING、ALL，
+--outcome可选success/accepted/denied/failed/partial/canceled，只匹配审计事件；
 --limit默认50且为1—200，--offset为非负整数。JSON包含summary、采样时间、筛选状态、
-matched_count、items、offset/limit/next_offset。summary与items来自同一文件读取和
+outcome_filter、matched_count、items、offset/limit/next_offset。summary与items来自同一文件读取和
 时钟采样。每条item只含outbox_id（旧记录可null）、event_id、kind、attempts、state、
 next_at_unix_seconds；审计事件在字段通过正式枚举/长度校验时额外投影event_type、
 producer和outcome，便于定位partial/failed未投递事件。用量事件不复制审计字段。
