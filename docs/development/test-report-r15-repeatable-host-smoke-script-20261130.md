@@ -26,8 +26,9 @@ make check-host-session-live COGNARA_HOST_BINARY=<built cmd/server>
 8. 用户 1 重新登录并读取原 Session，验证更新后的标题保持不变；
 9. 用户 2 尝试删除该 Session 返回 404，用户 1 仍可读取；
 10. 用户 1 删除 Session，再次读取返回 404；
-11. 每次启动从 release 日志确认正式宿主报告正数路由数；
-12. 无论成功或失败均停止子进程并清理临时目录。
+11. 再次停止并使用同一 SQLite 重启，重新登录后原 Session 仍为 404；
+12. 每次启动从 release 日志确认正式宿主报告正数路由数；
+13. 无论成功或失败均停止子进程并清理临时目录。
 
 脚本不输出密码、JWT、AES 或签名密钥。
 
@@ -53,6 +54,7 @@ other user session list omits owner session
 restart persistence retains updated title
 other user delete returns 404 and cannot damage owner Session
 owner deletes session and subsequent read returns 404
+deleted session remains 404 after another restart
 release startup reports a positive mounted route count
 ```
 

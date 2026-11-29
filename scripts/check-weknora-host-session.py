@@ -307,6 +307,25 @@ def main() -> int:
             )
             if status != 404:
                 raise RuntimeError(f"deleted session read returned HTTP {status}, want 404")
+            stop(process)
+            process = None
+
+            process, base = start_server(binary, port, database, temp / "server-3.log")
+            owner_token = login(
+                base,
+                f"r15-owner-{marker}@example.com",
+                password,
+            )
+            status, _ = request(
+                base,
+                "GET",
+                f"/api/v1/sessions/{session_id}",
+                token=owner_token,
+            )
+            if status != 404:
+                raise RuntimeError(
+                    f"deleted session was restored after restart with HTTP {status}"
+                )
     finally:
         stop(process)
 
