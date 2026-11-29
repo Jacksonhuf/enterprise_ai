@@ -2,14 +2,19 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import shutil
+import socket
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import unittest.mock
 import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from starlette.testclient import TestClient
@@ -225,6 +230,182 @@ class AsyncAbortTests(unittest.TestCase):
                             break
                         time.sleep(0.05)
                     self.assertEqual(state, "CANCELED", body)
+
+    def test_network_process_async_cancel_reaches_canceled(self):
+        root = Path(__file__).resolve().parents[1]
+        marker = uuid.uuid4().hex
+
+        class AuthHandler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("content-length", "0"))
+                if length:
+                    self.rfile.read(length)
+                if self.path.endswith("/identity/introspect"):
+                    body = {
+                        "active": True,
+                        "principal_context": {
+                            "tenant_id": "42",
+                            "actor_user_id": "u1",
+                            "application_id": "app1",
+                        },
+                    }
+                elif self.path.endswith("/authorization/check"):
+                    body = {"decision": "ALLOW", "policy_revision": "p1"}
+                else:
+                    body = {"received": 0}
+                data = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *_args):
+                return
+
+        def free_port():
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.bind(("127.0.0.1", 0))
+                return int(sock.getsockname()[1])
+
+        auth = ThreadingHTTPServer(("127.0.0.1", 0), AuthHandler)
+        auth_thread = threading.Thread(target=auth.serve_forever, daemon=True)
+        auth_thread.start()
+        port = free_port()
+        process = None
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                data = Path(temporary) / "data"
+                shutil.copytree(root / "data", data)
+                env = {
+                    **os.environ,
+                    "COGNARA_SERVICE_TOKEN": "test-token",
+                    "DE_FG_URL": f"http://127.0.0.1:{auth.server_address[1]}",
+                    "DE_FG_DOWNSTREAM": "rules",
+                    "DE_FG_ASYNC_TASKS": "1",
+                    "DE_FG_ASYNC_ABORT": "1",
+                    "DE_FG_VALIDATE_DELAY_MS": "1500",
+                    "DE_DATA_DIR": str(data),
+                }
+                process = subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-m",
+                        "uvicorn",
+                        "app.fg_api:app",
+                        "--host",
+                        "127.0.0.1",
+                        "--port",
+                        str(port),
+                    ],
+                    cwd=root,
+                    env=env,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                base = f"http://127.0.0.1:{port}"
+                deadline = time.time() + 20
+                while time.time() < deadline:
+                    try:
+                        import urllib.request
+                        with urllib.request.urlopen(base + "/healthz", timeout=1) as response:
+                            if response.status == 200:
+                                break
+                    except OSError:
+                        pass
+                    if process.poll() is not None:
+                        self.fail("uvicorn exited before readiness")
+                    time.sleep(0.1)
+                else:
+                    self.fail("uvicorn did not become ready")
+
+                import httpx
+                headers = {
+                    "Authorization": "Bearer test-token",
+                    "X-Delegation-Token": "stub",
+                    "X-Request-ID": "network-abort-submit-" + marker,
+                    "X-Invocation-Purpose": "application_turn",
+                    "Idempotency-Key": "network-abort-submit-" + marker,
+                }
+                submit = httpx.post(
+                    base + "/internal/v1/async-tasks",
+                    headers=headers,
+                    json={
+                        "operation": "SERVICE_EXECUTION",
+                        "service_ref": {
+                            "service_id": "replenishment-gap",
+                            "version": "v1.1",
+                        },
+                        "channel": "INTERNAL_APPLICATION",
+                        "arguments": {
+                            "order_id": "SO1002",
+                            "target_quantity": 350,
+                        },
+                        "correlation_context": {
+                            "turn_id": "network-abort-turn-" + marker,
+                            "application_release_id": "network-abort-release",
+                            "assistant_message_id": "network-abort-message",
+                            "tool_call_id": "network-abort-tool",
+                        },
+                    },
+                    timeout=10,
+                )
+                self.assertEqual(submit.status_code, 200, submit.text)
+                task_id = submit.json()["task_id"]
+                poll_headers = {
+                    **headers,
+                    "X-Request-ID": "network-abort-poll-" + marker,
+                    "X-Invocation-Purpose": "execution_recovery",
+                }
+                deadline = time.time() + 10
+                while time.time() < deadline:
+                    state = httpx.get(
+                        base + f"/internal/v1/async-tasks/{task_id}",
+                        headers=poll_headers,
+                        timeout=5,
+                    ).json().get("state", "")
+                    if state == "RUNNING":
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(state, "RUNNING")
+                cancel_headers = {
+                    **headers,
+                    "X-Request-ID": "network-abort-cancel-" + marker,
+                    "X-Invocation-Purpose": "execution_cancel",
+                    "Idempotency-Key": "network-abort-cancel-" + marker,
+                }
+                cancel = httpx.post(
+                    base + f"/internal/v1/async-tasks/{task_id}/cancel",
+                    headers=cancel_headers,
+                    json={"reason": "user_stop"},
+                    timeout=5,
+                )
+                self.assertEqual(cancel.status_code, 200, cancel.text)
+                self.assertEqual(cancel.json().get("status"), "CANCEL_ACCEPTED")
+                self.assertTrue(cancel.json().get("downstream_abort_signaled"))
+                deadline = time.time() + 5
+                while time.time() < deadline:
+                    body = httpx.get(
+                        base + f"/internal/v1/async-tasks/{task_id}",
+                        headers=poll_headers,
+                        timeout=5,
+                    ).json()
+                    state = body.get("state", "")
+                    if state in ("CANCELED", "FAILED", "SUCCEEDED"):
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(state, "CANCELED", body)
+        finally:
+            auth.shutdown()
+            auth.server_close()
+            auth_thread.join(timeout=2)
+            if process is not None and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
 
 
 if __name__ == "__main__":
