@@ -4220,3 +4220,12 @@ release日志确认正数路由数。脚本自动
 单独复跑17.35秒仍失败。未修改阈值或跳过测试，正式容量门禁未通过，R20保持
 开发中。当前是Docker Desktop单容器隔离环境，不是生产双实例/网络/SLO验收。
 证据见[test-report-r20-mysql84-matrix-20261130.md](test-report-r20-mysql84-matrix-20261130.md)。
+
+### 2026-11-30 增量：R20 MySQL连接池可配置
+
+MySQL连接池新增`COGNARA_MYSQL_MAX_OPEN_CONNS`与`COGNARA_MYSQL_MAX_IDLE_CONNS`
+严格配置，默认仍为4/2，非法值和idle>open失败关闭。真实MySQL复测中16/8使
+32、64-worker门禁通过，但96-worker仍47.52秒超45秒；64/32时32-worker反而
+17.78秒超15秒，说明连接池不是唯一瓶颈。16/8下默认MySQL烟雾35.858秒通过。
+未改变生产默认或SLO，R20保持开发中。证据见
+[test-report-r20-mysql-pool-config-20261130.md](test-report-r20-mysql-pool-config-20261130.md)。
