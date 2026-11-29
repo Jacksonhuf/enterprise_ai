@@ -1,0 +1,137 @@
+"""R21 local critical-state snapshot CLI verification."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "ontoexec/scripts/fg_local_snapshot.py"
+sys.path.insert(0, str(ROOT / "ontoexec" / "scripts"))
+
+from fg_local_snapshot import (  # noqa: E402
+    CRITICAL_FILES,
+    create_snapshot,
+    restore_snapshot,
+    verify_snapshot,
+)
+
+
+def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+
+class LocalSnapshotCliTests(unittest.TestCase):
+    def test_create_and_restore_verified_critical_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            data.mkdir()
+            first = data / CRITICAL_FILES[0]
+            outbox = data / CRITICAL_FILES[2]
+            first.write_text('{"completed":true}\n', encoding="utf-8")
+            outbox.write_text('{"event_id":"event-1"}\n', encoding="utf-8")
+            snapshot = root / "snapshot"
+
+            manifest = create_snapshot(data, snapshot)
+
+            self.assertEqual(set(manifest["files"]), {first.name, outbox.name})
+            self.assertEqual(
+                set(manifest["missing_files"]),
+                set(CRITICAL_FILES) - {first.name, outbox.name},
+            )
+            self.assertEqual(
+                set(verify_snapshot(snapshot)["files"]),
+                {first.name, outbox.name},
+            )
+            first.write_text('{"completed":false}\n', encoding="utf-8")
+            outbox.unlink()
+
+            with self.assertRaises(ValueError):
+                restore_snapshot(snapshot, data, confirm=False)
+            self.assertFalse(json.loads(first.read_text(encoding="utf-8"))["completed"])
+            self.assertFalse(outbox.exists())
+
+            result = restore_snapshot(snapshot, data, confirm=True)
+            self.assertEqual(
+                set(result["restored_files"]),
+                {first.name, outbox.name},
+            )
+            self.assertTrue(json.loads(first.read_text(encoding="utf-8"))["completed"])
+            self.assertIn("event-1", outbox.read_text(encoding="utf-8"))
+
+    def test_corrupt_snapshot_is_rejected_before_target_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            data.mkdir()
+            target = data / CRITICAL_FILES[0]
+            original = b'{"state":"original"}\n'
+            target.write_bytes(original)
+            snapshot = root / "snapshot"
+            create_snapshot(data, snapshot)
+            (snapshot / target.name).write_bytes(b'{"state":"tampered"}\n')
+
+            with self.assertRaises(ValueError):
+                restore_snapshot(snapshot, data, confirm=True)
+
+            self.assertEqual(target.read_bytes(), original)
+
+    def test_existing_output_and_invalid_targets_are_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            data.mkdir()
+            output = root / "snapshot"
+            output.mkdir()
+            (output / "private.txt").write_text("keep", encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                create_snapshot(data, output)
+            self.assertEqual((output / "private.txt").read_text(encoding="utf-8"), "keep")
+
+            with self.assertRaises(ValueError):
+                restore_snapshot(output, root / "missing", confirm=True)
+
+    def test_cli_errors_do_not_echo_private_paths_or_content(self):
+        with tempfile.TemporaryDirectory(prefix="private-snapshot-") as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            data.mkdir()
+            snapshot = root / "snapshot"
+            snapshot.mkdir()
+            (snapshot / "manifest.json").write_text(
+                '{"private":"private-token"}',
+                encoding="utf-8",
+            )
+
+            result = run_cli(
+                "restore",
+                "--snapshot",
+                str(snapshot),
+                "--data-dir",
+                str(data),
+                "--confirm",
+            )
+
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, "")
+            self.assertNotIn(str(root), result.stderr)
+            self.assertNotIn("private-token", result.stderr)
+            self.assertEqual(
+                result.stderr,
+                "Local snapshot operation failed; no unverified file was restored.\n",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
