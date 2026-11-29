@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any, Callable
 
 from . import contracts
@@ -194,7 +195,7 @@ def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
         return payload, []
     from . import scenario
 
-    out = dict(payload)
+    out = deepcopy(payload)
     ir = dict(out.get("query_ir") or out)
     entity = ir.get("entity_type") or ir.get("entity")
     cols = scenario.columns_of(entity) if entity else {}
