@@ -252,6 +252,7 @@ for (const anchor of [
   "wrappedFocusIndex",
   "previousFocus",
   "restore.focus()",
+  'maxWidth: "100vw"',
 ]) {
   if (!accessibleDrawer.includes(anchor))
     issues.push(`AccessibleDrawer.vue: missing ${anchor}`);

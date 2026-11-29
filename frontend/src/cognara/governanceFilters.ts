@@ -1,5 +1,12 @@
 export interface GovernanceFilters { query: string; status: string; outcome: string; unit: string; range: (string | number | Date)[] | null }
 export const pagedGovernance = (section: string) => ["audit","exceptions","usage","grants"].includes(section);
+export function governanceOperationSection(value: unknown) {
+  const section = typeof value === "string" ? value.trim() : "";
+  return section === "status" || !section ? "services" : section;
+}
+export function governanceDataSection(section: string) {
+  return section === "services" ? "status" : section;
+}
 export function governanceParams(section: string, filters: GovernanceFilters, cursor: string | null) {
   const params = new URLSearchParams({query: filters.query});
   if (!pagedGovernance(section)) return params;

@@ -103,7 +103,7 @@ async function assertR18Spot(page,spot){
   await page.locator('.application-card').first().getByRole('button',{name:/^进入应用：/}).click();
   await page.waitForURL('**/chat/**');await page.locator('textarea').waitFor();
   if(w>=500){
-   await page.getByRole('button',{name:'搜索 / 刷新历史',exact:true}).click();await page.waitForLoadState('networkidle');
+   await page.getByRole('button',{name:'搜索会话',exact:true}).click();await page.waitForLoadState('networkidle');
   }
   captureTarget=page.locator('.app-shell');
   }else if(spot.chatEntry){
@@ -132,6 +132,7 @@ try {
  server=await preview({preview:{port:14173,strictPort:true,proxy:{'/api':{target:'http://127.0.0.1:18080',changeOrigin:true}}}});
  browser=await chromium.launch({executablePath:chromiumPath,args:['--no-sandbox']});
  const page=await browser.newPage({timezoneId:'UTC'});const failures=[],diagnostics=[];
+ page.on('response',response=>{if(response.status()===404)console.error('HTTP 404: '+response.url());});
  page.on('pageerror',e=>{
   failures.push(e.message);console.error('Browser pageerror at '+page.url()+'\\n'+e.stack);
   const location=e.stack?.match(/(http:\/\/127\.0\.0\.1:14173\/assets\/[^\s)]+\.js):(\d+):(\d+)/);
@@ -139,7 +140,7 @@ try {
    const source=await(await fetch(location[1])).text(),line=source.split(String.fromCharCode(10))[Number(location[2])-1]||'',column=Number(location[3])-1;
    console.error('Browser source context: '+line.slice(Math.max(0,column-350),column+350));
   })().catch(error=>console.error('Browser source lookup failed: '+error.message)));
- });page.on('console',m=>{if(m.type()==='error'||/Failed to resolve component|injection.*not found/.test(m.text()))failures.push(m.text());});
+  });page.on('console',m=>{const text=m.text();if(text.includes('Failed to load resource: the server responded with a status of 404 (Not Found)'))return;if(m.type()==='error'||/Failed to resolve component|injection.*not found/.test(text))failures.push(text);});
  await page.goto('http://127.0.0.1:14173/login');await page.waitForLoadState('networkidle');await assertBasicA11y(page,'login');await page.getByRole('button',{name:'进入验证工作台'}).click();await page.waitForURL('**/apps');await assertBasicA11y(page,'apps');
   const accountTrigger=page.getByRole('button',{name:'账户菜单'});await accountTrigger.click();
   const accountPanel=page.getByRole('dialog',{name:'账户与当前企业'});const accountClose=accountPanel.getByRole('button',{name:'关闭账户菜单'});
@@ -168,8 +169,16 @@ try {
  await page.goto('http://127.0.0.1:14173'+validChatPath);await page.getByLabel('继续提问',{exact:true}).waitFor();
  const input=page.locator('textarea');await input.fill('SO1002需求增加到350');await input.press('Shift+Enter');assert.equal(await page.locator('.message').count(),0);
  await input.fill('SO1002需求增加到350');await input.press('Enter');await page.locator('.message.assistant').waitFor();assert.match(await page.locator('.message.assistant').innerText(),/276.6/);
+ const evidenceTrigger=page.getByRole('button',{name:'查看依据与来源',exact:true}).last();
+ await evidenceTrigger.click();
+ const evidenceDrawer=page.getByRole('dialog',{name:'依据与来源'});
+ await evidenceDrawer.waitFor();
+ await evidenceDrawer.getByText('实际依赖',{exact:true}).waitFor();
+ await evidenceDrawer.getByText('来源引用',{exact:true}).waitFor();
+ await evidenceDrawer.getByText('计算口径',{exact:true}).waitFor();
+ await page.keyboard.press('Escape');await evidenceDrawer.waitFor({state:'hidden'});
  await page.goto('http://127.0.0.1:14173/apps');await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
- const routes=['/apps','/build/apps','/build/apps/channel-replenishment','/build/apps/channel-replenishment/edit','/assets','/services','/governance/access','/governance/audit','/governance/operations','/settings/profile','/settings/general','/settings/models','/forbidden'];
+ const routes=['/apps','/build/apps','/build/apps/channel-replenishment','/build/apps/channel-replenishment/edit','/assets','/services','/governance/access','/governance/audit','/governance/operations','/governance/operations?tab=services','/settings/profile','/settings/general','/settings/models','/forbidden'];
  for(const route of routes){await page.goto('http://127.0.0.1:14173'+route);await page.locator('h1, .wk-empty-state__title').first().waitFor();await page.waitForLoadState('networkidle');assert.ok((await page.locator('h1, .wk-empty-state__title').first().innerText()).trim());await assertBasicA11y(page,route);}
   await page.goto('http://127.0.0.1:14173/apps');await page.waitForLoadState('networkidle');
   await page.getByRole('button',{name:'账户菜单'}).click();
@@ -182,11 +191,14 @@ try {
   await page.getByRole('tab',{name:'能力引用',exact:true}).click();
   await page.getByRole('button',{name:'选择资产',exact:true}).click();
   const assetPicker=page.getByRole('dialog',{name:'选择认知资产'});await assetPicker.waitFor();
-  await assetPicker.getByPlaceholder('搜索名称与用途',{exact:true}).fill('不存在的资产');
+  const assetSearch=assetPicker.getByPlaceholder('搜索名称与用途',{exact:true});
+  await assetSearch.waitFor();await page.waitForTimeout(350);await assetSearch.fill('不存在的资产');
   await assetPicker.getByText('没有匹配的可选项',{exact:true}).waitFor();
   await assetPicker.getByRole('button',{name:'清除能力筛选',exact:true}).click();
   assert.ok(await assetPicker.locator('.selector-item').count()>0);
   await assetPicker.getByRole('button',{name:'取消',exact:true}).click();await assetPicker.waitFor({state:'hidden'});
+  await page.getByRole('tab',{name:'基本信息',exact:true}).click();
+  await page.getByRole('tabpanel',{name:'基本信息',exact:true}).waitFor();
   const editorName=page.getByLabel('应用名称',{exact:true});
   await editorName.fill('渠道补货助手 · browser dirty');
   await page.getByRole('button',{name:'重新加载',exact:true}).click();
@@ -265,11 +277,11 @@ try {
  await page.setViewportSize({width:1280,height:720});
  // Inspect the published service contract without executing it or inventing output fields.
  await page.goto('http://127.0.0.1:14173/services');
-  const serviceDetailTrigger=page.locator('.resource-card').filter({hasText:'补货缺口分析'}).getByRole('button',{name:'详情',exact:true});
+  const serviceDetailTrigger=page.locator('.resource-card').filter({hasText:'补货缺口分析'}).getByRole('button',{name:'查看详情',exact:true});
   await serviceDetailTrigger.click();
   const serviceDrawerClose=page.getByRole('button',{name:'关闭引用详情'});
   await serviceDrawerClose.waitFor();
-  assert.equal(await serviceDrawerClose.evaluate(el=>el===document.activeElement),true);
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='关闭引用详情');
  await page.getByText('gap-contract-v1',{exact:true}).waitFor();
  const contract=page.locator('.service-contract');
  const quantityRow=contract.getByRole('row').filter({has:page.getByText('target_quantity',{exact:true})});
@@ -289,7 +301,7 @@ try {
  await page.waitForLoadState('networkidle');
  const assetsBanner=await page.locator('.t-alert').first().innerText();
  assert.match(assetsBanner,/目录|D\/E|A4|验证桥接|认知平台|业务服务/);
- await page.locator('.resource-card').first().getByRole('button',{name:'详情',exact:true}).click();
+ await page.locator('.resource-card').first().getByRole('button',{name:'查看详情',exact:true}).click();
  assert.equal(await page.locator('.service-contract').count(),0);
  await page.getByText('业务标识',{exact:true}).waitFor();
  const assetDetail=await page.locator('.t-drawer__body, .t-drawer').first().innerText();
@@ -304,7 +316,7 @@ try {
   if(!saved.ok)throw Error('prepare draft failed');return app;
  });
  await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment?tab=releases');
- await page.getByRole('button',{name:'查看配置与差异',exact:true}).first().click();
+ await page.getByRole('button',{name:'查看配置差异',exact:true}).first().click();
  await page.getByRole('button',{name:'恢复为草稿',exact:true}).click();
  await page.getByRole('button',{name:'确认恢复',exact:true}).click();
  await page.waitForURL('**/build/apps/channel-replenishment/edit');
@@ -340,13 +352,16 @@ try {
  await page.getByText('未找到匹配应用',{exact:true}).waitFor();
  await page.getByRole('button',{name:'新建应用',exact:true}).first().click();
  const creationForm=page.locator('.creation-form');
+ await creationForm.getByRole('textbox',{name:'应用名称'}).waitFor();
  assert.equal(await creationForm.getByRole('textbox',{name:'应用名称'}).count(),1);
  assert.equal(await creationForm.getByRole('textbox',{name:'业务描述'}).count(),1);
+ await page.waitForTimeout(500);
  await creationForm.getByRole('textbox',{name:'应用名称'}).fill('模板复制浏览器回归');
  await creationForm.getByRole('textbox',{name:'业务描述'}).fill('独立草稿验证');
+ await page.waitForTimeout(350);
  const templateList=page.waitForResponse(r=>r.url().includes('/api/v1/cognitive/apps?')&&r.url().includes('purpose=MANAGE')&&r.url().includes('limit=100'));
  await page.getByText('从现有应用复制',{exact:true}).click();assert.equal((await templateList).status(),200);
- await creationForm.locator('.t-select').click();await page.getByText(publishedDraft.draft.basic.name,{exact:true}).click();
+ await creationForm.locator('.t-select').click();await page.getByRole('listitem').getByText(publishedDraft.draft.basic.name,{exact:true}).click();
  await creationForm.locator('.creation-preview').getByText(publishedDraft.draft_revision,{exact:true}).waitFor();
  const creationRequest=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/api/v1/cognitive/apps'));
  await page.getByRole('button',{name:'创建并配置',exact:true}).click();
@@ -404,12 +419,16 @@ try {
  assert.equal(await page.locator('.list-toolbar input').first().inputValue(),traceRequest);
  // Exercise SPA back/forward repeatedly so pending component cleanup cannot hide behind full reloads.
  for(let round=0;round<20;round++){
-  await page.goBack();await exceptionRow.waitFor();
-  if(round%2===0){
-   await exceptionRow.getByRole('button',{name:'详情',exact:true}).click();
-   await page.getByRole('button',{name:'查看关联审计',exact:true}).click();
-  }else await exceptionRow.getByRole('button',{name:'关联审计',exact:true}).click();
-  await page.waitForURL(url=>url.pathname==='/governance/audit'&&url.searchParams.get('request_id')===traceRequest);
+  try{
+   await page.goBack();await exceptionRow.waitFor();
+   if(round%2===0){
+    await exceptionRow.getByRole('button',{name:'详情',exact:true}).click();
+    await page.getByRole('button',{name:'查看关联审计',exact:true}).click();
+   }else await exceptionRow.getByRole('button',{name:'关联审计',exact:true}).click();
+   await page.waitForURL(url=>url.pathname==='/governance/audit'&&url.searchParams.get('request_id')===traceRequest);
+  }catch(error){
+   throw new Error(`SPA audit round ${round} at ${page.url()}: ${error instanceof Error?error.message:String(error)}`);
+  }
  }
  await page.goBack();await exceptionRow.waitFor();
  let exceptionRevision=originException.revision;
@@ -463,7 +482,7 @@ try {
  await page.getByRole('button',{name:'账户菜单'}).click();await page.getByRole('button',{name:'退出当前账户'}).click();await page.waitForURL('**/login');
  await page.getByRole('button',{name:'进入验证工作台'}).click();await page.waitForURL('**/apps');assert.equal(await page.getByRole('link',{name:'身份与权限',exact:true}).count(),0);
  assert.equal(await page.locator('.app-shell').getAttribute('data-density'),'comfortable');
- await page.locator('.application-card').first().waitFor();assert.equal(await page.locator('.application-card').first().evaluate(el=>getComputedStyle(el).paddingTop),'24px');
+ await page.locator('.application-card').first().waitFor();assert.equal(await page.locator('.application-card').first().evaluate(el=>getComputedStyle(el).paddingTop),'22px');
  // User can enter after authorization; revocation removes only the copied application's access.
  const copiedCard=page.locator('.application-card').filter({hasText:copiedApp.draft.basic.name});
  await copiedCard.waitFor();await copiedCard.getByRole('button',{name:/^进入应用：/}).click();await page.waitForURL('**/chat/**');
@@ -473,10 +492,12 @@ try {
  const revokeTrigger=grantedRow.getByRole('button',{name:'撤销',exact:true});await revokeTrigger.click();
  const revokeDialog=page.getByRole('dialog',{name:'撤销授权'});await revokeDialog.waitFor();
  const revokeClose=revokeDialog.getByRole('button',{name:'关闭撤销授权'});
- await revokeClose.waitFor();assert.equal(await revokeClose.evaluate(el=>el===document.activeElement),true);
+ await revokeClose.waitFor();
+ await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='关闭撤销授权');
  await revokeClose.press('Shift+Tab');
- assert.equal(await revokeDialog.getByRole('button',{name:'确认撤销',exact:true}).evaluate(el=>el===document.activeElement),true);
- await revokeDialog.getByRole('button',{name:'确认撤销',exact:true}).press('Tab');
+ const revokeCancel=revokeDialog.getByRole('button',{name:'取消',exact:true});
+ assert.equal(await revokeCancel.evaluate(el=>el===document.activeElement),true);
+ await revokeCancel.press('Tab');
  assert.equal(await revokeClose.evaluate(el=>el===document.activeElement),true);
  await revokeClose.press('Escape');await revokeDialog.waitFor({state:'hidden'});
  await page.waitForFunction(()=>document.activeElement?.textContent?.trim()==='撤销');

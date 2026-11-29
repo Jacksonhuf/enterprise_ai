@@ -40,6 +40,7 @@
     <div class="list-toolbar governance-toolbar">
       <t-input
         v-model="query"
+        :aria-label="`搜索${pageTitle}`"
         placeholder="搜索请求编号、用户标识、应用或资源"
         clearable
       /><span class="sync-pill">{{
@@ -47,18 +48,18 @@
       }}</span>
     </div>
     <div v-if="paged" class="list-toolbar governance-filters governance-filter-panel">
-      <t-select v-if="section === 'audit'" v-model="outcomeFilter" :options="outcomeOptions" placeholder="审计结果" />
-      <t-select v-if="section === 'exceptions' || section === 'grants'" v-model="statusFilter" :options="statusOptions" placeholder="处理状态" />
-      <t-select v-if="section === 'usage'" v-model="unitFilter" :options="unitOptions" placeholder="用量单位" />
+      <t-select v-if="section === 'audit'" v-model="outcomeFilter" :options="outcomeOptions" aria-label="按审计结果筛选" placeholder="审计结果" />
+      <t-select v-if="section === 'exceptions' || section === 'grants'" v-model="statusFilter" :options="statusOptions" aria-label="按处理状态筛选" placeholder="处理状态" />
+      <t-select v-if="section === 'usage'" v-model="unitFilter" :options="unitOptions" aria-label="按用量单位筛选" placeholder="用量单位" />
       <span v-if="section !== 'grants'" class="meta">筛选时区：{{ browserTimeZone() }}（浏览器）</span>
-      <t-date-range-picker v-if="section !== 'grants'" v-model="timeRange" enable-time-picker clearable value-type="time-stamp" />
+      <t-date-range-picker v-if="section !== 'grants'" v-model="timeRange" aria-label="按时间范围筛选" enable-time-picker clearable value-type="time-stamp" />
       <t-button variant="text" :disabled="!hasActiveFilters" @click="clearFilters">清空筛选</t-button>
       <span class="meta">已加载 {{ collection.items.length }} 条 · 按接收顺序排列</span>
     </div>
     <t-alert v-if="paged && collection.error" theme="error" :message="collection.error" />
     <t-button v-if="paged && collection.error" variant="text" :loading="loading" :disabled="loading" @click="load">重新加载列表</t-button>
     <t-loading :loading="loading"
-      ><div v-if="section === 'status'" class="status-grid">
+      ><div v-if="dataSection === 'status'" class="status-grid">
         <article
           v-for="(m, i) in data.modules || []"
           :key="m.module"
@@ -310,7 +311,12 @@ import {ExceptionTransition,exceptionTransitions} from "../exceptionTransition";
 import {auditRequestId,auditTraceLocation} from "../auditTrace";
 import {GrantMutation,type GrantInput,type GrantReviewRow} from "../grantMutation";
 import { PagedCollection } from "../pagedCollection";
-import { governanceParams, pagedGovernance } from "../governanceFilters";
+import {
+  governanceDataSection,
+  governanceOperationSection,
+  governanceParams,
+  pagedGovernance,
+} from "../governanceFilters";
 import { loadApplicationOptions } from "../applicationOptions";
 import { RequestGeneration } from "../requestGeneration";
 import { DebouncedRunner } from "../debouncedRunner";
@@ -359,7 +365,7 @@ const accessTabs = {
     grants: "资源授权",
   },
   operationTabs = {
-    status: "运行状态",
+    services: "服务状态",
     exceptions: "异常管理",
     usage: "基础用量",
     settings: "公共配置",
@@ -369,7 +375,12 @@ const isAccess = computed(() => route.path.endsWith("/access")),
   section = computed(() =>
     route.path.endsWith("/audit")
       ? "audit"
-      : String(route.query.tab || (isAccess.value ? "users" : "status")),
+      : isAccess.value
+        ? String(route.query.tab || "users")
+        : governanceOperationSection(route.query.tab),
+  ),
+  dataSection = computed(() =>
+    governanceDataSection(section.value),
   );
 const pageTitle = computed(() =>
     isAccess.value
@@ -442,7 +453,7 @@ const columnMap: Record<string, { key: string; label: string }[]> = {
 const paged = computed(() => pagedGovernance(section.value));
 const collection = reactive(new PagedCollection<any>(async (encoded, cursor) => {
   const filters = JSON.parse(encoded);
-  const response = await api(prefix + "/governance/" + section.value + "?" + governanceParams(section.value, filters, cursor), {
+  const response = await api(prefix + "/governance/" + dataSection.value + "?" + governanceParams(dataSection.value, filters, cursor), {
     signal: pageController.signal,
   });
   return response;
@@ -617,7 +628,7 @@ async function load() {
   if(request===null)return;
   staticLoading.value = true;
   try {
-    const loaded=await api(prefix + "/governance/" + section.value,{signal:pageController.signal});
+    const loaded=await api(prefix + "/governance/" + dataSection.value,{signal:pageController.signal});
     if(staticRequests.isCurrent(request))data.value=loaded;
   }
   catch (e) {

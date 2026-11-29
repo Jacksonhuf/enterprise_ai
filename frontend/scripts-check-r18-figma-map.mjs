@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const source = readFileSync(join(root, "r18-figma-route-map.json"), "utf8");
+const routerSource = readFileSync(join(root, "src/cognara/router.ts"), "utf8");
 const map = JSON.parse(source);
 const roles = new Set(["user", "engineer", "admin"]);
 
@@ -48,6 +49,13 @@ for (const required of ["4-2", "34-3404", "35-3354"]) {
 for (const pending of map.unmapped_routes) {
   assert.ok(pending.route.trim());
   assert.match(pending.reason, /node-id|待确认/);
+  if (!pending.route.includes("*")) {
+    assert.equal(
+      routerSource.includes(`path: "${pending.route}"`),
+      true,
+      `mapped route is not declared by router.ts: ${pending.route}`,
+    );
+  }
 }
 
 const visibleFrameText = JSON.stringify(

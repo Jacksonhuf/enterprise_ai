@@ -189,25 +189,50 @@
           ><t-tag theme="success" variant="light">受权只读投影</t-tag>
           <div class="detail-list">
             <div>
-              <span>业务时点</span><strong>2026-04-02 · 历史验证快照</strong>
+              <span>执行编号</span><code>{{ evidenceView.executionId }}</code>
             </div>
             <div>
-              <span>计算依据</span>
-              <p>{{ evidence.calculation_basis.formula }}</p>
+              <span>执行状态</span>
+              <strong class="badge" :class="evidenceView.statusTone">{{ evidenceView.status }}</strong>
             </div>
-            <div>
-              <span>来源</span>
-              <p v-for="(s, i) in evidence.source_references" :key="i">
-                供应链合成种子 · 订单 {{ s.order }} · {{ s.as_of }}
-              </p>
+            <div v-if="evidenceView.formula !== '未提供'">
+              <span>计算口径</span>
+              <p>{{ evidenceView.formula }}</p>
             </div>
-            <div v-if="evidenceUpstream">
-              <span>上游引用</span>
-              <p>{{ evidenceUpstream }}</p>
+            <div v-for="row in evidenceView.calculationFields" :key="row.label">
+              <span>{{ row.label }}</span>
+              <p>{{ row.value }}</p>
             </div>
           </div>
+          <section v-if="evidenceView.dependencies.length" class="evidence-section">
+            <h2>实际依赖</h2>
+            <div class="evidence-dependency-list">
+              <div v-for="dependency in evidenceView.dependencies" :key="`${dependency.type}:${dependency.id}:${dependency.version}`">
+                <strong>{{ dependency.type }}</strong>
+                <code>{{ dependency.id }} · {{ dependency.version }}</code>
+              </div>
+            </div>
+          </section>
+          <section v-if="evidenceView.sources.length" class="evidence-section">
+            <h2>来源引用</h2>
+            <div class="detail-list">
+              <div v-for="row in evidenceView.sources" :key="row.label">
+                <span>{{ row.label }}</span>
+                <p>{{ row.value }}</p>
+              </div>
+            </div>
+          </section>
+          <section v-if="evidenceView.redactions.length" class="evidence-section">
+            <h2>脱敏说明</h2>
+            <div class="detail-list">
+              <div v-for="redaction in evidenceView.redactions" :key="redaction">
+                <span>已脱敏</span>
+                <p>{{ redaction }}</p>
+              </div>
+            </div>
+          </section>
           <t-alert
-            v-for="limit in evidence.calculation_basis.limitations"
+            v-for="limit in evidenceView.limitations"
             :key="limit"
             class="spaced"
             theme="warning"
@@ -244,6 +269,10 @@ import {
   STOP_RECEIVING_ANNOUNCEMENT,
   STOP_RECEIVING_NOTICE,
 } from "../chatStop";
+import {
+  evidencePresentation,
+  type EvidenceResponseShape,
+} from "../evidencePresentation";
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
   draft = ref(""),
@@ -255,7 +284,7 @@ const route = useRoute(),
   scrollArea = ref<HTMLElement | null>(null),
   composerArea = ref<HTMLElement | null>(null),
   evidenceVisible = ref(false),
-  evidence = ref<any>(null),
+  evidence = ref<EvidenceResponseShape | null>(null),
   evidenceError = ref(""),
   evidenceLoading = ref(false);
 const pageController = new AbortController();
@@ -271,14 +300,7 @@ const initialLoading = ref(true);
 const metadataRequests = new RequestGeneration();
 const evidenceRequests = new RequestGeneration();
 let evidenceController: AbortController | null = null;
-const evidenceUpstream = computed(() => {
-  const up = evidence.value?.upstream;
-  if (!up || typeof up !== "object") return "";
-  const src = up.source ? String(up.source) : "";
-  const tables = Array.isArray(up.c1_tables) ? up.c1_tables.join(", ") : "";
-  if (src && tables) return `${src} · 数据表 ${tables}`;
-  return src || tables || "";
-});
+const evidenceView = computed(() => evidencePresentation(evidence.value));
 async function refreshHistory() {
   if (pageController.signal.aborted) return;
   evidenceVisible.value = false; evidence.value = null;
@@ -495,5 +517,41 @@ async function copy(text: string) {
   background:#fff;
   color:#815d20;
   font-size:11px;
+}
+.evidence-section {
+  margin-top:18px;
+  padding-top:16px;
+  border-top:1px solid #e8edf5;
+}
+.evidence-section h2 {
+  margin:0 0 10px;
+  font-size:14px;
+}
+.evidence-dependency-list {
+  display:grid;
+  gap:8px;
+}
+.evidence-dependency-list > div {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:9px 11px;
+  border:1px solid #e6ebf3;
+  border-radius:9px;
+  background:#fafbfe;
+}
+.evidence-dependency-list strong {
+  color:#536079;
+  font-size:10px;
+  letter-spacing:.05em;
+}
+.evidence-dependency-list code {
+  overflow-wrap:anywhere;
+  color:#344054;
+  font-size:11px;
+}
+.detail-list code {
+  overflow-wrap:anywhere;
 }
 </style>

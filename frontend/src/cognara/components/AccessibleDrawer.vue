@@ -5,6 +5,7 @@
     :close-btn="closeButton"
     :data-cognara-drawer-id="drawerId"
     v-bind="$attrs"
+    :style="drawerStyle"
     @update:visible="onVisibleChange"
   ><slot /></t-drawer>
 </template>
@@ -35,6 +36,7 @@ const closeButton = computed<string | boolean | ((...args: any[]) => any)>(() =>
   if (typeof value === "function") return value as (...args: any[]) => any;
   return true;
 });
+const drawerStyle = computed(() => [{ maxWidth: "100vw" }, attrs.style]);
 const drawerId = `accessible-drawer-${instance?.uid ?? 0}`;
 let previousFocus: HTMLElement | null = null;
 let observer: MutationObserver | null = null;

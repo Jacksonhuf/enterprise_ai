@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { governanceParams, pagedGovernance, type GovernanceFilters } from "./governanceFilters";
+import { governanceDataSection, governanceOperationSection, governanceParams, pagedGovernance, type GovernanceFilters } from "./governanceFilters";
 const filters=():GovernanceFilters=>({query:"request_1",status:"OPEN",outcome:"failed",unit:"TOKEN",range:[]});
 test("Governance filters serialize real instants and preserve opaque cursor",()=>{
  const f=filters();f.range=["2026-11-16T08:00:00+08:00","2026-11-16T08:30:00+08:00"];
@@ -16,4 +16,12 @@ test("Governance sections send only applicable filters and support cleared dates
 });
 test("Governance time filters reject partial, invalid or reversed ranges",()=>{
  for(const range of [["bad"],["bad","2026-11-16"],["2026-11-17","2026-11-16"]])assert.throws(()=>governanceParams("audit",{...filters(),range},null),/时间范围/);
+});
+test("Governance service status route uses the existing status interface",()=>{
+ assert.equal(governanceOperationSection(undefined),"services");
+ assert.equal(governanceOperationSection("status"),"services");
+ assert.equal(governanceOperationSection("services"),"services");
+ assert.equal(governanceOperationSection("usage"),"usage");
+ assert.equal(governanceDataSection("services"),"status");
+ assert.equal(governanceDataSection("usage"),"usage");
 });

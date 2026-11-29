@@ -158,7 +158,7 @@
       "routes": ["/governance/operations?tab=services"],
       "views": ["frontend/src/cognara/views/Governance.vue"],
       "r18_slugs": ["services-engineer", "services-narrow"],
-      "primary_apis": ["GET /api/v1/cognitive/governance/services"],
+      "primary_apis": ["GET /api/v1/cognitive/governance/status"],
       "link_mode": "mock_demo_identity",
       "api_evidence": ["Chromium service contract smoke", "R18 spot v1.45"],
       "gaps": ["REAL_SAMPLING", "FIGMA_SIGNOFF"]

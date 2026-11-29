@@ -75,7 +75,7 @@
   ],
   "unmapped_routes": [
     { "route": "/login", "reason": "尚未获得对应 Figma node-id" },
-    { "route": "/apps/:appId/chat/:sessionId?", "reason": "尚未获得 PAGE-001/002 对应 node-id" },
+    { "route": "/apps/:appId/chat/:sessionId", "reason": "尚未获得 PAGE-001/002 对应 node-id" },
     { "route": "/build/apps", "reason": "尚未获得 F2-01/CAND-05 对应 node-id" },
     { "route": "/build/apps/:appId", "reason": "尚未获得 CAND-06/CAND-07 对应 node-id" },
     { "route": "/assets", "reason": "A–E 页面归属和对应 node-id 待确认" },
