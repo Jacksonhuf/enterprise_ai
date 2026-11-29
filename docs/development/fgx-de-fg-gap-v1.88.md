@@ -6,7 +6,7 @@
 | **02** | **assets/context** | **✓** | n/a | R12-β；AssetContextResponse与正式错误信封 |
 | **03** | **references/validate** | **✓** | n/a | R12-β；正式响应/错误信封 |
 | **04** | **services/discover** | **✓** | n/a | R12-δ；正式分页Schema/错误信封 |
-| **05** | **executions** | **✓** | n/a | 正式成功响应投影；X-Request-ID已强制；请求兼容差异仍OPEN；R12-δ |
+| **05** | **executions** | **✓** | n/a | 正式成功响应投影；X-Request-ID已强制；lookup/cancel/status已纳入同一capture门禁；请求兼容差异仍OPEN；R12-δ |
 | **06** | **service-executions** | **✓** | n/a | R12-β + input_schema；POST正式响应；X-Request-ID已强制 |
 | 07 | executions/…/evidence | ✓ | n/a | R12-β |
 | **08** | **executions/…/evidence** | **✓** | n/a | R12-β；EvidenceResponse与正式错误信封 |

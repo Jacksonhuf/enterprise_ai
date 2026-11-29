@@ -39,7 +39,7 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R08 | P1 | 异常/用量/设置拆表及锁收敛 | 筛选分页、异常CAS、配置CAS、用量去重等价；移除对应聚合整段更新；真实MySQL多进程并发及慢查询证据 | R04–R07，F/G | 3–5 | 实现完成（代码）：settings/exceptions/usage schema6–8 迁移/读/写/快照；R20 并发与生产 apply 另验 |
 | R09 | P0 | 共享生产身份方案与接入点 | 与团队明确SSO/JWT发行方、audience、租户/角色映射、撤销及密钥轮换；验证身份只能显式demo启用；缺失配置默认拒绝 | F/G实现端口；共享身份团队提供约定 | 2–3 | 部分实现：服务认证缺配置默认拒绝、身份失败401 AUTHENTICATION_REQUIRED、演示身份显式启用、可信principal类型/租户格式及执行application绑定已补；共享SSO/JWT提供方、真实撤销/轮换仍待对齐 |
 | R10 | P0 | 真实登录/用户/组/角色接入 | 使用共享身份源；过期/错aud/跨租户/撤销拒绝；组变化影响授权；UI不把演示固定列表当真实身份；退出清理 | R09，身份团队+F/G | 3–5 | 待外部联调；可先适配Mock |
-| R11 | P0 | A–E契约与输出Schema冻结 | 逐操作核对当前契约、错误码、分页、版本、幂等、超时与输出字段；拒绝未知能力；变更需版本化；维护HTTP捕获验证 | F/G+D/E；以 fg_api 为联调基线 | 2–3 | **开发中**：主路径已由 D/E 实现；发现、FGX-03/05正式分页响应/错误信封、FGX-04资产上下文正式响应/错误信封、FGX-07服务执行正式POST响应与错误信封、FGX-06直接执行正式成功/错误响应、FGX-06/07请求ID强制、FGX-08证据正式响应与错误信封、FGX-09正式受权查询与错误信封、FGX-06/07/08/09意外异常安全信封、FGX-14恢复lookup正式UNKNOWN响应/错误信封及请求ID强制、FGX-17引用验证正式响应/错误信封、FGX-11运维状态正式响应/错误信封、成功服务输出Schema、PARTIAL真实原因fail-closed、直接执行兼容Profile/载荷分支/max_rows/timeout、F/G与原生写路由有限JSON/深度、400请求体验证/request_id错误信封、metric回执本地持久化/turn/release关联绑定、取消原因入口及Go兼容追踪字段成对约束已严格校验；2026-11-29 F/G聊天已支持EMPTY无数据与PARTIAL真实原因，禁止误报完整成功；正式`ExecutionRequest`差异仍OPEN；capture扩展与FGX差异冻结见roadmap R11-β |
+| R11 | P0 | A–E契约与输出Schema冻结 | 逐操作核对当前契约、错误码、分页、版本、幂等、超时与输出字段；拒绝未知能力；变更需版本化；维护HTTP捕获验证 | F/G+D/E；以 fg_api 为联调基线 | 2–3 | **开发中**：主路径已由 D/E 实现；发现、FGX-03/05正式分页响应/错误信封、FGX-04资产上下文正式响应/错误信封、FGX-07服务执行正式POST响应与错误信封、FGX-06直接执行正式成功/错误响应、FGX-06/07请求ID强制、FGX-08证据正式响应与错误信封、FGX-09正式受权查询与错误信封、FGX-06/07/08/09意外异常安全信封、FGX-14恢复lookup正式UNKNOWN响应/错误信封及请求ID强制、FGX-17引用验证正式响应/错误信封、FGX-11运维状态正式响应/错误信封、成功服务输出Schema、PARTIAL真实原因fail-closed、直接执行兼容Profile/载荷分支/max_rows/timeout、F/G与原生写路由有限JSON/深度、400请求体验证/request_id错误信封、metric回执本地持久化/turn/release关联绑定、取消原因入口及Go兼容追踪字段成对约束已严格校验；lookup、直接/服务cancel与operations status已纳入普通D/E和ABC catalog同一capture门禁；2026-11-29 F/G聊天已支持EMPTY无数据与PARTIAL真实原因，禁止误报完整成功；正式`ExecutionRequest`差异仍OPEN；capture扩展与FGX差异冻结见roadmap R11-β |
 | R12 | P0 | 真实A–E调用与权限链验收 | 目录→配置引用→发布→会话→执行→证据追溯完整真实链；双身份和权限/范围；403/撤权/退役/超时/不可用；不用Mock替代真实通过 | demo 身份可启 R12-α；生产身份仍依赖 R09 | 3–5 | **开发中**：双进程烟测+CI；identity/authorization本机真实TCP回调成功/拒绝/fail-closed已补；2026-11-29本机真实F/G+fg_api integrated已覆盖 release-check→会话→SO1002→EvidenceResponse→usage→outbox，Chromium `--cognitive-url` 真实D/E通过；R12-γ已补撤权/不可达/超时零消息/usage/outbox副作用、EMPTY/PARTIAL业务终态及403/503/504浏览器故障矩阵；生产SSO/G1、真实A/B/C/商业模型与联合UAT仍待 |
 | R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：schema9 co-commit + worker 端到端专项；本地 outbox 读写锁、事件载荷有限值/64层深度校验、稳定事件身份、服务完成与直接执行SUCCESS两阶段恢复、event_id去重及同ID异内容冲突失败关闭、本机真实TCP 429/DUPLICATE/无效回执/8次耗尽矩阵已补；直接执行SUCCESS/EMPTY/PARTIAL/FAILED均先与完成缓存保存再入队；真实MySQL同事务、跨进程单机租约及强制终止后锁释放已验；多机/生产回执、其他无稳定子执行ID业务事件与SLO仍待 |
 | R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中**：恢复/取消归属与撤权、异步中断识别、取消幂等、请求ID/错误信封和前端权威状态投影已补；Go Turn SIGKILL恢复已在真实D/E下通过JSON/SQLite/MySQL schema9；RUNNING异步服务任务HTTP取消后协作中止并进入CANCELED已通过同进程与独立uvicorn网络进程；生产G1、跨主机、多实例原子恢复、TLS与联合UAT仍待 |
@@ -97,7 +97,7 @@ G3跨域依赖影响治理、完整收费账单、完整国际化、停用/撤�
 
 ## 7. 当前轮与下一轮
 
-当前代码入口已推进至PR #328/main@973c8b5；R01专项已验收、R04设计完成，R05—R08代码完成待生产验收。PR #328合并后完成D/E 726项全量回归三轮验证，并修复损坏完成缓存阻塞启动的问题；该结果不改变各R任务的生产验收状态。剩余工作顺序、依赖和关项标准统一见[2026-11-24执行计划](remaining-delivery-execution-plan-20261124.md)。以下R05 A—D队列和旧快照保留为历史记录，不作为当前执行顺序。
+当前代码入口已推进至PR #329/main@fb45c46；R01专项已验收、R04设计完成，R05—R08代码完成待生产验收。PR #328合并后完成D/E 726项全量回归三轮验证，并修复损坏完成缓存阻塞启动的问题；该结果不改变各R任务的生产验收状态。剩余工作顺序、依赖和关项标准统一见[2026-11-24执行计划](remaining-delivery-execution-plan-20261124.md)。以下R05 A—D队列和旧快照保留为历史记录，不作为当前执行顺序。
 
 R05后续必须按以下顺序闭环，而不是继续将演练等同正式切换：
 
@@ -4388,3 +4388,13 @@ jsonschema RefResolver弃用告警。该证据是本地WSL JSON/SQLite/TestClien
 uvicorn子进程，不是真实MySQL、生产身份、多实例或生产UAT；GitHub Actions仍受账户
 账单限制阻塞，不能登记CI通过。证据见
 [test-report-r21-regression-baseline-20261130.md](test-report-r21-regression-baseline-20261130.md)。
+
+### 2026-11-30 增量：R11恢复、取消与运维状态契约捕获
+
+扩展Go→D/E contract capture门禁，把`execution-requests/lookup`、直接/服务两类
+cancel和`operations/status`纳入普通D/E与ABC catalog的共同验证。未知取消目标发送
+正式`reason=user_stop`并以404 fail-closed完成捕获；同一文件当前含13条
+`de-fg-api`行。两项真实本地D/E门禁7.448秒、API包34.775秒、指定race 9.740秒通过。
+仍使用demo身份、rules下游和JSON存储，且`ExecutionRequest`正式
+preconditions/profile差异继续OPEN；R11/R14生产及联合UAT状态不变。证据见
+[test-report-r11-recovery-status-capture-20261130.md](test-report-r11-recovery-status-capture-20261130.md)。

@@ -166,6 +166,60 @@ func runSO1002Chain(t *testing.T, f *fixture) {
 	f.request("demo-user", "GET", evidence, nil, 200)
 }
 
+func runExtendedContractCapture(t *testing.T, f *fixture) {
+	t.Helper()
+	f.request("demo-admin", "GET", "/api/v1/cognitive/governance/status", nil, 200)
+
+	p, _ := governance.DemoIdentity("demo-user")
+	p.ApplicationID = "channel-replenishment"
+	p.ReleaseID = "release-seed-1"
+	p.TurnID = "capture-lookup-turn"
+	p.Purpose = "application_turn"
+	body := map[string]any{
+		"capability_type": "BASIC_RULE",
+		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"payload": map[string]any{
+			"rule_ref": "rule.fg.so1002_replenishment",
+			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
+		},
+		"correlation_context": map[string]string{
+			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
+			"assistant_message_id": "capture-lookup-msg", "tool_call_id": "capture-lookup-tool",
+		},
+	}
+	const key = "capture-recovery-key"
+	if _, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", body, key); err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(canonical)
+	recovery := p
+	recovery.Purpose = "execution_recovery"
+	lookupBody := map[string]any{
+		"operation": "DIRECT_EXECUTION", "idempotency_key": key,
+		"request_digest": fmt.Sprintf("sha256:%x", sum),
+	}
+	if _, err = f.client.Do(context.Background(), recovery, "POST", "/internal/v1/execution-requests/lookup", lookupBody, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	cancel := p
+	cancel.Purpose = "execution_cancel"
+	for _, path := range []string{
+		"/internal/v1/executions/capture-missing/cancel",
+		"/internal/v1/service-executions/capture-missing/cancel",
+	} {
+		_, err = f.client.Do(context.Background(), cancel, "POST", path, map[string]string{"reason": "user_stop"}, "")
+		var remote *cognitive.RemoteError
+		if !errors.As(err, &remote) || remote.Status != http.StatusNotFound {
+			t.Fatalf("cancel capture path %s: %v", path, err)
+		}
+	}
+}
+
 func TestFGDESO1002ReleaseChatEvidenceChain(t *testing.T) {
 	runSO1002Chain(t, setupDE(t))
 }
@@ -619,6 +673,7 @@ func TestFGDEContractCaptureCoverage(t *testing.T) {
 	if _, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", execBody, "capture-exec-key"); err != nil {
 		t.Fatal(err)
 	}
+	runExtendedContractCapture(t, f)
 	runSO1002Chain(t, f)
 	f.server.PlatformURL = f.host.URL
 	f.request("demo-admin", "POST", "/api/v1/cognitive/governance/outbox/flush", map[string]any{}, 200)

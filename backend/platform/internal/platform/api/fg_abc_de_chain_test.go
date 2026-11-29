@@ -36,8 +36,8 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 			})
 		case "/api/a4/assets/abc-live-metric/context":
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"level": "EXECUTION_CONTEXT",
-				"asset": map[string]any{"asset_id": "abc-live-metric"},
+				"level":     "EXECUTION_CONTEXT",
+				"asset":     map[string]any{"asset_id": "abc-live-metric"},
 				"execution": map[string]any{"status": "COMPATIBLE", "references": []any{}},
 			})
 		default:
@@ -90,6 +90,7 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 	f.server.CatalogMode = "bridge"
 	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 200)
 	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=STANDARD", nil, 200)
+	runExtendedContractCapture(t, f)
 
 	root := repoRoot(t)
 	cmd := exec.Command("python3", filepath.Join(root, "scripts", "validate-fg-de-contract-coverage.py"), capture)
@@ -101,7 +102,6 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 	}
 	t.Log(string(out))
 }
-
 
 func TestFGABCAssetPagesStayWithTheirCatalog(t *testing.T) {
 	f := setupDE(t)
