@@ -3836,9 +3836,11 @@ Runtime、API、Applications、ABC/Cognitive连接器、治理、Mock A–E及�
 - 两个订单紧迫度比较：分别查询两次D，按要求和优先级排序，保留2个执行号与2份证据；
 - 目标数量物料缺口：先查当前订单数量，再调用受控场景服务计算目标数量下的BOM缺口，
   汇总订单查询与场景步骤全部证据；无缺口或未知订单明确返回受控EMPTY。
+- 本周风险订单计数：查询订单与生产工单，以证据`data_snapshot.as_of`确定自然周，
+  按预计完工晚于要求日期计算风险，不使用电脑当前日期替代业务时点。
 
-每步仍走D1/D3和已发布E服务，不绕过权限或证据。演示烟测`36/36`，隔离场景为
-指标/规则64、四场景49、控制台34、对话36全绿；完整Python discovery`419`项
+每步仍走D1/D3和已发布E服务，不绕过权限或证据。演示烟测`42/42`，隔离场景为
+指标/规则64、四场景49、控制台34、对话42全绿；完整Python discovery`419`项
 `OK (skipped=3)`。仍未完成真实商业模型64题、对比与根因其余题型、真实A/B/C/UAT，
 Issue #284保持开放。证据见
 [test-report-issue-284-deterministic-aggregates-20261130.md](test-report-issue-284-deterministic-aggregates-20261130.md)。
