@@ -155,7 +155,7 @@ PAGE = r"""<!DOCTYPE html>
 <body>
 <header>
   <h1>OntoExec</h1>
-  <span class="sub">D 通用受控执行 · E 固定认知服务</span>
+  <span class="sub">供应链智能助手 · 回答有依据、可复核</span>
   <span class="mode" id="mode">加载中…</span>
   <a class="mode" href="/manual" target="_blank" style="text-decoration:none">手册</a>
 
@@ -164,16 +164,16 @@ PAGE = r"""<!DOCTYPE html>
 <div class="shell">
 <nav class="tabs"><button class="navtoggle" id="navToggle">« 收起</button>
   <div class="g">执行</div>
-  <div class="tab on" data-view="task"><span class="t">单次任务（D）</span></div>
-  <div class="tab" data-view="service"><span class="t">服务调用（E）</span></div>
+  <div class="tab on" data-view="task"><span class="t">试一次查询</span></div>
+  <div class="tab" data-view="service"><span class="t">按流程计算</span></div>
   <div class="g">业务场景</div>
-  <div class="tab" data-view="scenario"><span class="t">供应链场景</span></div>
-  <div class="tab" data-view="chat"><span class="t">对话演示</span></div>
-  <div class="g">联调</div>
-  <div class="tab" data-view="upstream"><span class="t">联调总览</span></div>
-  <div class="tab" data-view="assets"><span class="t">下游资产</span></div>
+  <div class="tab" data-view="scenario"><span class="t">业务场景</span></div>
+  <div class="tab" data-view="chat"><span class="t">直接提问</span></div>
+  <div class="g">数据接入</div>
+  <div class="tab" data-view="upstream"><span class="t">数据概览</span></div>
+  <div class="tab" data-view="assets"><span class="t">资料目录</span></div>
   <div class="g">治理</div>
-  <div class="tab" data-view="catalog"><span class="t">目录与影响</span></div>
+  <div class="tab" data-view="catalog"><span class="t">指标与规则</span></div>
 </nav>
 
 <main>
@@ -401,7 +401,7 @@ PAGE = r"""<!DOCTYPE html>
         <div class="card chatcard">
           <div class="chathead">
             <span class="avatar bot">D</span>
-            <div><b>D/E 助手</b><div class="small">自然语言 → 判路径 → 调服务 → 给依据</div></div>
+            <div><b>供应链助手</b><div class="small">用大白话问，回答带依据，可以点开核对</div></div>
           </div>
           <div id="chatLog" class="chatlog"></div>
           <div class="chips" id="chatChips"></div>
@@ -413,13 +413,13 @@ PAGE = r"""<!DOCTYPE html>
       </div>
       <div class="col">
         <div class="card">
-          <h3>这次走了哪条路径<span class="hint">E = 固定步骤服务，D = 单次执行</span></h3>
+          <h3>这次是怎么处理的<span class="hint">说明我理解成了什么、查了几步</span></h3>
           <div id="chatPath"><div class="empty">发一句话试试</div></div>
         </div>
         <div class="card">
-          <h3>依据 / 证据<span class="hint">点对话里的「查看依据」，或在这里按编号查</span></h3>
+          <h3>依据 / 凭据<span class="hint">点回答下面的「看看依据」，或粘贴凭据号查</span></h3>
           <div style="display:flex;gap:6px;margin-bottom:8px">
-            <input id="evSearch" placeholder="粘贴证据号 evd_… 或关键词" style="flex:1">
+            <input id="evSearch" placeholder="粘贴凭据号，或输入关键词" style="flex:1">
             <button id="btnEvSearch" onclick="searchEvidence()">查</button>
           </div>
           <div id="evSearchOut" class="small" style="margin-bottom:8px"></div>
@@ -485,7 +485,7 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
 /* ---------- 初始化 ---------- */
 async function init() {
   const h = await api('/healthz');
-  $('#mode').textContent = '适配器 c2=' + (h.data.adapters?.c2 || '?') + ' · g1=' + (h.data.adapters?.g1 || '?');
+  $('#mode').textContent = (h.data.adapters?.c2 === 'mock') ? '演示数据 · 不接生产系统' : '已接生产数据源';
   const a = await api('/d/v1/assets');
   state.assets = a.data.assets || [];
   const sel = $('#asset'), imp = $('#impactAsset');
@@ -673,10 +673,48 @@ Object.assign(FIELD_ZH, {
   efficiencyFactor: '效率系数', customerName: '客户名称', priorityLevel: '客户等级',
 });
 
-function zhAsset(a) { return ASSET_ZH[(a || '').split('.').pop()] || (a || '').split('.').pop() || '—'; }
+function zhAsset(a) {
+  const raw = String(a || '').replace(/^sc:/, '');
+  const tail = raw.split('.').pop();
+  const OBJ = { Inventory: '库存', CustomerOrder: '客户订单', ProductionOrder: '生产工单',
+                WorkCenter: '工作中心', Document: '文档资料', FinishedItem: '成品',
+                Customer: '客户', ATPCommitment: '交期承诺' };
+  return ASSET_ZH[tail] || OBJ[tail] || tail || '—';
+}
 function zhTable(t) { return TABLE_ZH[t] || t || '—'; }
 function zhField(f) { return FIELD_ZH[f] || f; }
 function zhCap(c) { return CAP_ZH[c] || c; }
+
+// 给人看的说法：不出现能力名、服务名、资产 ID
+const CAP_PLAIN = {
+  RELATIONAL_SEMANTIC_QUERY: '查业务数据',
+  BASIC_METRIC: '算一个数',
+  BASIC_RULE: '按规则判断',
+  GRAPH_QUERY: '顺着关系查',
+  DOCUMENT_RETRIEVAL: '查资料',
+};
+const STATUS_PLAIN = { SUCCESS: '成功', EMPTY: '没查到', PARTIAL: '不完整', FAILED: '失败' };
+function plainCap(c) { return CAP_PLAIN[c] || '处理一下'; }
+function plainStatus(s) { return STATUS_PLAIN[s] || '已处理'; }
+const RULE_PLAIN = {
+  'rule.atp.can_commit': '能不能按期交付',
+  'rule.moq.min_batch': '最小起订量',
+  'rule.inventory.no_double_commit': '不能重复占用库存',
+  'rule.inventory.inbound_window': '到货时间窗口',
+  'rule.capacity.overload': '产能是否超负荷',
+  'rule.bom.alternative_allowed': '是否允许用替代料',
+  'rule.vip.protect': '重点客户优先',
+  'metric.inventory.available': '可用库存',
+  'metric.wc.daily_capacity': '工作中心日产能',
+  'metric.order.earliest_completion': '最早能完成的日子',
+  'metric.wc.overtime_cost': '加班成本',
+  'metric.supplier.lead_time': '供应商到货周期',
+  'metric.supplier.delivery_score': '供应商准时率',
+};
+function plainRule(r) {
+  const id = (r && (r.id || r.ref || r.rule_ref || r.metric_ref)) || '';
+  return RULE_PLAIN[id] || '业务规则';
+}
 
 /** 把步骤结果翻译成一句人话 */
 function plainResult(d) {
@@ -1247,40 +1285,39 @@ async function humanEvidence(ref, box, opts) {
   box.innerHTML = `
     <div class="evcard">
       <div class="evhead">
-        <span class="evbadge">证据</span>
+        <span class="evbadge">凭据</span>
         <b>${esc(opts.title || '这一步的完整记录')}</b>
         <button class="copybtn" onclick="copyText('${esc(ev.evidence_id || '')}')">复制编号</button>
       </div>
       <div class="evsum">${esc(evWhat(ev))}${st.duration_ms !== undefined ? `，用了 ${st.duration_ms} 毫秒` : ''}。</div>
 
       <div class="evgrid">
-        <div><span class="evk">谁做的</span><span class="evv">${esc(principal)}（已脱敏）</span></div>
+        <div><span class="evk">谁发起的</span><span class="evv">业务人员</span></div>
         <div><span class="evk">什么时候</span><span class="evv">${esc(when || '—')}</span></div>
-        <div><span class="evk">做的什么</span><span class="evv">${esc(zhCap(cap.type))}</span></div>
-        <div><span class="evk">对象</span><span class="evv">${esc(zhAsset(asset.id))}</span></div>
-        <div><span class="evk">资产版本</span><span class="evv">${esc(asset.version || '—')}</span></div>
-        <div><span class="evk">数据时点</span><span class="evv">${esc((ev.data_snapshot || {}).as_of || '未提供')}</span></div>
-        <div><span class="evk">命中规则</span><span class="evv">${(ev.rules_applied || []).length ? (ev.rules_applied || []).map(r => esc(r.id || r.ref || r.rule_ref || '')).filter(Boolean).join('、') || `${(ev.rules_applied || []).length} 条` : '无'}</span></div>
-        <div><span class="evk">执行步骤</span><span class="evv">${(ev.steps || []).length} 步</span></div>
-        <div><span class="evk">能不能复现</span><span class="evv">指纹 ${esc((ev.result_digest || '').slice(7, 19) || '—')}…</span></div>
+        <div><span class="evk">做了什么</span><span class="evv">${esc(plainCap(cap.type))}</span></div>
+        <div><span class="evk">查的对象</span><span class="evv">${esc(zhAsset(asset.id))}</span></div>
+        <div><span class="evk">数据时点</span><span class="evv">${esc(String((ev.data_snapshot || {}).as_of || '未提供').replace('T', ' ').slice(0, 16))}</span></div>
+        <div><span class="evk">用了哪些规则</span><span class="evv">${(ev.rules_applied || []).length ? (ev.rules_applied || []).map(r => esc(plainRule(r))).join('、') : '没有额外规则'}</span></div>
+        <div><span class="evk">一共几步</span><span class="evv">${(ev.steps || []).length} 步</span></div>
+        <div><span class="evk">能不能复核</span><span class="evv">能（凭下面的编号再查一次）</span></div>
       </div>
 
       ${up.b1_class || (up.c1_tables || []).length ? `
-        <div class="evsect">用的是下游的什么</div>
+        <div class="evsect">用到了哪些资料</div>
         <div class="evtags">
-          ${up.b1_class ? `<span class="evtag">本体类 ${esc(up.b1_class)}</span>` : ''}
+          ${up.b1_class ? `<span class="evtag">业务对象 ${esc(zhAsset(up.b1_class))}</span>` : ''}
           ${(up.c1_tables || []).map(t => `<span class="evtag">表 ${esc(zhTable(t))}</span>`).join('')}
-          ${(up.b2_assets || []).map(t => `<span class="evtag">口径 ${esc(t)}</span>`).join('')}
+          ${(up.b2_assets || []).length ? '<span class="evtag">用了标准的算法口径</span>' : ''}
         </div>` : ''}
 
-      <div class="evsect">这份证据怎么用</div>
+      <div class="evsect">以后怎么复核</div>
       <div class="evsum" style="margin:0">
-        以后只要说出编号 <code>${esc(ev.evidence_id || '')}</code>，就能调出这一页；
-        重跑同样的请求，如果指纹一致，说明结果可复现。
+        任何时候说出凭据号 <code>${esc(ev.evidence_id || '')}</code>，都能调出这一页；
+        把同样的问题再问一次，如果算出来的结果一样，说明这次结论是可复核的。
       </div>
 
       <details class="evdetail">
-        <summary>看技术细节（给开发 / 审计看）</summary>
+        <summary>给技术同事看的明细（业务同学可以跳过）</summary>
         <pre>${esc(JSON.stringify(ev, null, 2))}</pre>
       </details>
     </div>`;
@@ -1472,6 +1509,7 @@ async function hydrateChatMeta(msgEl, d) {
     } catch (e) { /* 忽略，证据区会显示失败原因 */ }
   }
   const badgeColor = { SUCCESS: '#0f9d76', EMPTY: '#6b7d90', PARTIAL: '#c98a12', FAILED: '#c0392b' }[status] || '#6b7d90';
+  const statusZh = plainStatus(status);
   const statusNote = status === 'EMPTY'
     ? '<div class="small" style="color:#c98a12;margin-top:6px">没有找到符合条件的记录（结果为空，不是 0）</div>'
     : status === 'PARTIAL'
@@ -1481,13 +1519,13 @@ async function hydrateChatMeta(msgEl, d) {
         : '';
   const foot = `
     <div class="chatmeta" style="margin-top:8px;padding-top:8px;border-top:1px dashed #2a3a4d;font-size:11.5px;color:#8fa3b8">
-      <span style="display:inline-block;padding:1px 6px;border-radius:10px;background:${badgeColor};color:#fff;margin-right:6px">${esc(status)}</span>
+      <span style="display:inline-block;padding:1px 6px;border-radius:10px;background:${badgeColor};color:#fff;margin-right:6px">${esc(statusZh)}</span>
       ${asOf ? `数据时点 ${esc(String(asOf).replace('T',' ').slice(0,16))}` : '数据时点未提供'}
-      ${rules ? ` · 命中 ${rules} 条规则` : ''}
-      ${evId ? ` · <code style="font-size:10.5px">${esc(evId)}</code>` : ''}
+      ${rules ? ` · 用到 ${rules} 条规则` : ''}
+      ${evId ? ` · 凭据号 <code style="font-size:10.5px">${esc(evId)}</code>` : ''}
       <div style="margin-top:6px">
-        ${evId ? `<button class="copybtn" onclick="showChatEvidence('${esc(evId)}')">查看依据</button>` : ''}
-        ${evId ? `<button class="copybtn" onclick="copyText('${esc(evId)}')">复制证据号</button>` : ''}
+        ${evId ? `<button class="copybtn" onclick="showChatEvidence('${esc(evId)}')">看看依据</button>` : ''}
+        ${evId ? `<button class="copybtn" onclick="copyText('${esc(evId)}')">复制凭据号</button>` : ''}
         ${refs.length > 1 ? refs.slice(1).map(r => `<button class="copybtn" onclick="showChatEvidence('${esc(r)}')">${esc(r.slice(-6))}</button>`).join('') : ''}
       </div>
       ${statusNote}
@@ -1552,21 +1590,20 @@ async function sendChat() {
   const steps = res.steps || [];
   $('#chatPath').innerHTML = `
     <div class="kv">
-      <div class="k">走的路径</div><div class="v">${esc(d.path || '—')}${d.path === 'E' ? '（固定步骤服务）' : '（单次 D 执行）'}</div>
-      <div class="k">业务意图</div><div class="v">${esc((d.understood || {}).intent || '—')}</div>
-      <div class="k">识别到的单号</div><div class="v">${esc((d.understood || {}).order_id || '—')}</div>
-      <div class="k">服务</div><div class="v">${esc((res.service || {}).service_id || '—')} @${esc((res.service || {}).version || '')}</div>
-      <div class="k">执行次数</div><div class="v">${steps.length || 1} 次 D</div>
+      <div class="k">我的理解</div><div class="v">${esc((d.understood || {}).intent || '—')}</div>
+      <div class="k">涉及的订单</div><div class="v">${esc((d.understood || {}).order_id || '没有指定')}</div>
+      <div class="k">处理方式</div><div class="v">${d.path === 'E' ? '按固定流程一步一步算' : '直接查数/算数'}</div>
+      <div class="k">一共几步</div><div class="v">${steps.length || 1} 步</div>
     </div>
-    <div class="note" style="margin-top:8px">执行号 / 证据</div>
+    <div class="note" style="margin-top:8px">本次凭据</div>
     ${(() => {
       const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
       const perStep = (res.steps || []).map(x => x.id);
       return refs.map((ref, i) => `
         <div class="step" onclick="loadEvidence('${esc(ref)}','#chatPath')">
           <span class="idx">${i + 1}</span>
-          <span class="cap">${perStep[i] ? esc(perStep[i]) + ' · ' : ''}<code style="font-size:11px">${esc(ref)}</code>
-            <div class="small">${esc((d.execution_ids || [])[i] || '')}</div></span>
+          <span class="cap"><code style="font-size:11px">${esc(ref)}</code>
+            <div class="small">点开可以核对这次是怎么算的</div></span>
           <span class="ms">看证据 →</span></div>`).join('')
         || '<div class="empty">这次没有产生证据</div>';
     })()}`;
