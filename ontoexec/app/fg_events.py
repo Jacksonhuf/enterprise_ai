@@ -23,10 +23,25 @@ MAX_EVENT_JSON_DEPTH = 64
 OUTBOX_NAME = "fg_event_outbox.jsonl"
 _store_lock = threading.RLock()
 _flush_lock = threading.Lock()
+_COMPLETION_OUTCOMES = {
+    "SUCCESS": "success",
+    "EMPTY": "success",
+    "PARTIAL": "partial",
+    "FAILED": "failed",
+}
 
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def completion_outcome(status: Any) -> str:
+    if not isinstance(status, str):
+        raise ValueError("Unsupported completion result status")
+    outcome = _COMPLETION_OUTCOMES.get(status)
+    if outcome is None:
+        raise ValueError("Unsupported completion result status")
+    return outcome
 
 
 def _outbox_path():
@@ -152,6 +167,7 @@ def service_completion_events(
     service_id: str,
     service_execution_id: str,
     execution_id: str,
+    status: str = "SUCCESS",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     subject = {
         "tenant_id": str(principal.get("tenant_id") or ""),
@@ -173,7 +189,7 @@ def service_completion_events(
         "subject": subject,
         "resource": {"type": "SERVICE", "id": service_id},
         "action": "service.invoke",
-        "outcome": "success",
+        "outcome": completion_outcome(status),
         "correlation": correlation,
         "evidence_ref": {"execution_id": execution_id},
     }
@@ -195,6 +211,7 @@ def direct_completion_events(
     principal: dict[str, Any],
     asset_id: str,
     execution_id: str,
+    status: str = "SUCCESS",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     subject = {
         "tenant_id": str(principal.get("tenant_id") or ""),
@@ -214,7 +231,7 @@ def direct_completion_events(
         "subject": subject,
         "resource": {"type": "EXECUTION", "id": execution_id},
         "action": "execution.invoke",
-        "outcome": "success",
+        "outcome": completion_outcome(status),
         "correlation": correlation,
         "evidence_ref": {"execution_id": execution_id},
     }
