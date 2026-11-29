@@ -3784,6 +3784,17 @@ JSON、上游路径脱敏和共享严格JSON读取等门禁，完整回归增至
 MySQL、多实例和联合UAT仍待，R12/R21保持开发中或部分交付。证据见
 [test-report-r21-console-security-regressions-20261129.md](test-report-r21-console-security-regressions-20261129.md)。
 
+### 2026-11-29 增量：R21 outbox审计结果积压指标
+
+健康快照新增`outbox_pending_audit_outcomes`和`outbox_exhausted_audit_outcomes`，按冻结
+审计outcome固定返回六类计数，使partial/failed积压可直接观测。仅统计审计事件，usage事件
+同名私有字段不参与；原总量、待投递、重试等待和耗尽口径不变。
+
+outbox健康/排障pytest`50/50`、完整discovery`392`项且`OK (skipped=3)`通过，Python
+编译、依赖与差异检查通过。指标仅为本地当前积压，不是历史计数器或消费证明；生产
+Prometheus告警、MySQL和多实例聚合仍待，R13/R21保持开发中或部分交付。证据见
+[test-report-r21-outbox-outcome-health-20261129.md](test-report-r21-outbox-outcome-health-20261129.md)。
+
 ### 2026-11-29 增量：R21 Python完整回归场景夹具门禁
 
 修复场景验收脚本在`unittest discover`导入阶段直接访问默认业务库的问题。场景指标、
