@@ -42,7 +42,7 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R11 | P0 | A–E契约与输出Schema冻结 | 逐操作核对当前契约、错误码、分页、版本、幂等、超时与输出字段；拒绝未知能力；变更需版本化；维护HTTP捕获验证 | F/G+D/E；以 fg_api 为联调基线 | 2–3 | **开发中**：主路径已由 D/E 实现；发现、FGX-03/05正式分页响应/错误信封、FGX-04资产上下文正式响应/错误信封、FGX-07服务执行正式POST响应与错误信封、FGX-06直接执行正式成功/错误响应、FGX-06/07请求ID强制、FGX-08证据正式响应与错误信封、FGX-09正式受权查询与错误信封、FGX-06/07/08/09意外异常安全信封、FGX-14恢复lookup正式UNKNOWN响应/错误信封及请求ID强制、FGX-17引用验证正式响应/错误信封、FGX-11运维状态正式响应/错误信封、成功服务输出Schema、PARTIAL真实原因fail-closed、直接执行兼容Profile/载荷分支/max_rows/timeout、F/G与原生写路由有限JSON/深度、400请求体验证/request_id错误信封、metric回执本地持久化/turn/release关联绑定、取消原因入口及Go兼容追踪字段成对约束已严格校验；2026-11-29 F/G聊天已支持EMPTY无数据与PARTIAL真实原因，禁止误报完整成功；正式`ExecutionRequest`差异仍OPEN；capture扩展与FGX差异冻结见roadmap R11-β |
 | R12 | P0 | 真实A–E调用与权限链验收 | 目录→配置引用→发布→会话→执行→证据追溯完整真实链；双身份和权限/范围；403/撤权/退役/超时/不可用；不用Mock替代真实通过 | demo 身份可启 R12-α；生产身份仍依赖 R09 | 3–5 | **开发中**：双进程烟测+CI；identity/authorization本机真实TCP回调成功/拒绝/fail-closed已补；2026-11-29本机真实F/G+fg_api integrated已覆盖 release-check→会话→SO1002→EvidenceResponse→usage→outbox，Chromium `--cognitive-url` 真实D/E通过；R12-γ已补撤权/不可达/超时零消息/usage/outbox副作用、EMPTY/PARTIAL业务终态及403/503/504浏览器故障矩阵；生产SSO/G1、真实A/B/C/商业模型与联合UAT仍待 |
 | R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：schema9 co-commit + worker 端到端专项；本地 outbox 读写锁、事件载荷有限值/64层深度校验、稳定事件身份、服务完成与直接执行SUCCESS两阶段恢复、event_id去重及同ID异内容冲突失败关闭、本机真实TCP 429/DUPLICATE/无效回执/8次耗尽矩阵已补；直接执行SUCCESS/EMPTY/PARTIAL/FAILED均先与完成缓存保存再入队；真实MySQL同事务、跨进程单机租约及强制终止后锁释放已验；多机/生产回执、其他无稳定子执行ID业务事件与SLO仍待 |
-| R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中**：恢复/取消归属与撤权、异步中断识别、单进程同键取消串行、worker启动失败立即落FAILED、异步取消意图持久化与IN_PROGRESS恢复标注、异步提交/轮询/取消请求ID与受控错误信封、FGX-15/16正式错误信封、正式CancelResponse成功枚举/请求ID及旧缓存投影已补；2026-11-29前端停止操作已调用stop API，权威状态覆盖本地AbortError，慢执行浏览器验证NOT_SUPPORTED/recovery_required；F/G投影远端取消request/target并校验目标绑定，缺失ActiveTurn时保留待处理Turn，无活动执行409，重复停止保持稳定幂等键和恢复日志；Go Turn重启、真实远端强制中止、生产多实例原子恢复仍待 |
+| R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中**：恢复/取消归属与撤权、异步中断识别、单进程同键取消串行、worker启动失败立即落FAILED、异步取消意图持久化与IN_PROGRESS恢复标注、异步提交/轮询/取消请求ID与受控错误信封、FGX-15/16正式错误信封、正式CancelResponse成功枚举/请求ID及旧缓存投影已补；前端停止调用stop API并显示权威恢复状态；F/G投影远端取消request/target且重复停止稳定幂等；Go Turn SIGKILL 恢复已在真实D/E下通过JSON/SQLite/MySQL schema9，覆盖完成前后中断、usage/audit不重复和拒绝盲重放；真实远端强制中止、生产多实例原子恢复、TLS与联合UAT仍待 |
 | R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | **开发中**：固定版本`internal/container`、`internal/handler/session`与`cmd/server`已通过`make check-host-compile`；Session handler 498项及SessionService 174项行为测试通过`make check-host-session`；正式Container替换、Session/消息/路由装配、生产配置和真实联调仍待 |
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调：本机loopback TCP已验证两阶段意图/自然回答、当前Authorization、JSON模式、无用户委托头；严格JSON/1MiB上限/空密钥零调用/固定错误脱敏专项通过。真实商业模型鉴权、流式/取消/限流/质量、秘密轮换与用量仍待 |
 | R17 | P1 | 启用能力的Go组件接入 | 逐项选择MCP/网页搜索/文档读取/存储/向量/队列/Skills中首期实际需要项；复用Go组件；有权才执行、参数校验、超时、脱敏、真实连接；未启用保持明确禁用 | R09、R16；每个提供方单独验收 | 每项2–4 | 待范围确认，不能承诺全部移植 |
@@ -4266,3 +4266,13 @@ outbox回归也通过。仍缺真实Go G2/生产总线、多进程/多机、TLS�
 通过，applications 无 MySQL 与race回归通过。该证据覆盖同一主机独立进程，
 不是真实G2 worker、多机网络、生产回执、TLS或SLO；R13保持开发中。证据见
 [test-report-r13-cross-process-lease-20261130.md](test-report-r13-cross-process-lease-20261130.md)。
+
+### 2026-11-30 增量：R14 MySQL Turn 硬退出恢复
+
+真实 D/E `rules` 下游与隔离 MySQL 8.4 schema9 下，完成前后 SIGKILL 两个阶段均
+通过：完成后重启恢复原 message/turn 且 usage/audit 不重复，完成前重启保持未知并
+拒绝盲重放。JSON/SQLite/MySQL 六阶段矩阵74.25秒通过，API race 71.325秒通过。
+同时修复 D/E 测试 helper 未显式初始化临时数据面及健康超时仍继续的问题。
+该证据是单主机单 MySQL 实例，不是真实远端强制中止、生产多实例、TLS或联合UAT；
+R14保持开发中。证据见
+[test-report-r14-mysql-turn-hard-exit-20261130.md](test-report-r14-mysql-turn-hard-exit-20261130.md)。
