@@ -42,6 +42,7 @@
 |---|---|
 | Go remote CancelResponse 投影纯函数测试 | 通过 |
 | F/G 无 message_id、执行中 stop 测试 | 已新增：NOT_SUPPORTED + recovery_required |
+| F/G 远端取消响应矩阵 | 已新增：ACCEPTED/CANCELED/ALREADY_TERMINAL/NOT_SUPPORTED/UNKNOWN/UNREACHABLE，待 Linux CI 执行 |
 | 前端远端取消状态文案测试 | 通过 |
 | `npm run test:cognara` | 152 tests，0 failed |
 | Cognara TypeScript | 通过 |
