@@ -108,6 +108,80 @@ func TestReusedEngineCallsControlledService(t *testing.T) {
 		t.Fatal("connection test not recorded")
 	}
 }
+
+func TestEnginePreservesExecutionIDsAcrossMultipleControlledCalls(t *testing.T) {
+	t.Setenv("COGNARA_TEST_MODEL_KEY", "local-protocol-fixture-key")
+	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
+	var modelCalls atomic.Int32
+	modelHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		modelCalls.Add(1)
+		toolResults := 0
+		for _, message := range req.Messages {
+			if message["role"] == "tool" {
+				toolResults++
+			}
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if toolResults < 2 {
+			chunk := map[string]any{"choices": []any{map[string]any{
+				"index": 0,
+				"delta": map[string]any{"tool_calls": []any{
+					map[string]any{"index": 0, "id": "multi-call-1", "type": "function", "function": map[string]any{"name": "cognitive_call_service", "arguments": `{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":350}}`}},
+					map[string]any{"index": 1, "id": "multi-call-2", "type": "function", "function": map[string]any{"name": "cognitive_call_service", "arguments": `{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":360}}`}},
+				}},
+				"finish_reason": "tool_calls",
+			}}}
+			data, _ := json.Marshal(chunk)
+			fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", data)
+			return
+		}
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"两次缺口计算均已完成。\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer modelHost.Close()
+	models, err := New([]ModelConfig{{ID: "fixture-model", Name: "fixture", Model: "fixture", BaseURL: modelHost.URL + "/v1", APIKeyEnv: "COGNARA_TEST_MODEL_KEY", HTTP: modelHost.Client()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var serviceCalls atomic.Int32
+	serviceHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		call := serviceCalls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"status":"SUCCESS","result":{"summary":"缺口"},"step_executions":[{"execution_id":"exec-%d-a"},{"execution_id":"exec-%d-b"}]}`, call, call)
+	}))
+	defer serviceHost.Close()
+	engine := &Engine{
+		Models:    models,
+		Client:    &cognitive.Client{BaseURL: serviceHost.URL, ServiceToken: "fixture", SigningKey: []byte("fixture-key")},
+		Authorize: func(governance.Principal, string, string, string) bool { return true },
+	}
+	result, err := engine.Run(context.Background(), runtimeRequest(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if modelCalls.Load() != 2 || serviceCalls.Load() != 2 {
+		t.Fatalf("calls=%d service_calls=%d", modelCalls.Load(), serviceCalls.Load())
+	}
+	primaryFound := false
+	if len(result.ExecutionIDs) != 4 {
+		t.Fatalf("execution projection lost controlled calls: %+v", result)
+	}
+	want := map[string]bool{"exec-1-a": true, "exec-1-b": true, "exec-2-a": true, "exec-2-b": true}
+	for _, executionID := range result.ExecutionIDs {
+		if executionID == result.ExecutionID {
+			primaryFound = true
+		}
+		delete(want, executionID)
+	}
+	if len(want) != 0 || !primaryFound {
+		t.Fatalf("missing execution IDs: %v in %v", want, result.ExecutionIDs)
+	}
+}
+
 func TestUnselectedServiceAndIdentityInjectionNeverDispatch(t *testing.T) {
 	for _, args := range []string{`{"service_id":"unselected","arguments":{"order_id":"SO1002","target_quantity":350}}`, `{"service_id":"replenishment-gap","tenant_id":"other","arguments":{"order_id":"SO1002","target_quantity":350}}`} {
 		models, _ := fixtureModel(t, args)

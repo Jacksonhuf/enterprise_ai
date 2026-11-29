@@ -68,6 +68,14 @@ func validatePreparedModelAnswer(session app.Session) error {
 		answer.ExecutionID == "" || len(answer.Resources) == 0 {
 		return bad()
 	}
+	if len(answer.ExecutionIDs) == 0 {
+		answer.ExecutionIDs = []string{answer.ExecutionID}
+	}
+	for _, executionID := range answer.ExecutionIDs {
+		if executionID == "" {
+			return bad()
+		}
+	}
 	var result struct {
 		Status string `json:"status"`
 		Steps  []struct {

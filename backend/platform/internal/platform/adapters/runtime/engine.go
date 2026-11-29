@@ -12,6 +12,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"github.com/Tencent/WeKnora/internal/types"
+	"slices"
 	"sync"
 )
 
@@ -25,6 +26,7 @@ type Result struct {
 	Content          string
 	ServiceResult    json.RawMessage
 	ExecutionID      string
+	ExecutionIDs     []string
 	CheckedResources []ResourceCheck
 }
 type Engine struct {
@@ -106,22 +108,27 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		}
 		checks = append(checks, c)
 	}
-	return Result{Content: state.FinalAnswer, ServiceResult: tool.last, ExecutionID: tool.executionID, CheckedResources: checks}, nil
+	return Result{
+		Content: state.FinalAnswer, ServiceResult: tool.last,
+		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
+		CheckedResources: checks,
+	}, nil
 }
 
 type ResourceCheck = app.ResourceUse
 type serviceTool struct {
-	recordCall  func(context.Context, app.ToolCallReceipt) error
-	resources   map[string]ResourceCheck
-	mu          sync.Mutex
-	client      *cognitive.Client
-	request     Request
-	authorize   func(governance.Principal, string, string, string) bool
-	cache       map[string]json.RawMessage
-	last        json.RawMessage
-	executionID string
-	failure     error
-	calls       int
+	recordCall   func(context.Context, app.ToolCallReceipt) error
+	resources    map[string]ResourceCheck
+	mu           sync.Mutex
+	client       *cognitive.Client
+	request      Request
+	authorize    func(governance.Principal, string, string, string) bool
+	cache        map[string]json.RawMessage
+	last         json.RawMessage
+	executionID  string
+	executionIDs []string
+	failure      error
+	calls        int
 }
 
 func (*serviceTool) Name() string { return "cognitive_call_service" }
@@ -191,6 +198,19 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 	}
 	t.resources["SERVICE:"+ref.ServiceID+":service.invoke"] = ResourceCheck{"SERVICE", ref.ServiceID, "service.invoke"}
 	t.last = append(json.RawMessage(nil), raw...)
-	t.executionID = out.Steps[0].ID
+	stepIDs := make([]string, 0, len(out.Steps))
+	for _, step := range out.Steps {
+		if step.ID != "" && !slices.Contains(stepIDs, step.ID) {
+			stepIDs = append(stepIDs, step.ID)
+		}
+	}
+	if len(stepIDs) > 0 {
+		t.executionID = stepIDs[0]
+	}
+	for _, executionID := range stepIDs {
+		if !slices.Contains(t.executionIDs, executionID) {
+			t.executionIDs = append(t.executionIDs, executionID)
+		}
+	}
 	return &types.ToolResult{Success: true, Output: string(raw)}, nil
 }

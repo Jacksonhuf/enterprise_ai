@@ -88,6 +88,7 @@ type Message struct {
 	ReleaseID            string          `json:"application_release_id,omitempty"`
 	TurnID               string          `json:"turn_id,omitempty"`
 	ExecutionID          string          `json:"execution_id,omitempty"`
+	ExecutionIDs         []string        `json:"execution_ids,omitempty"`
 	Result               json.RawMessage `json:"result,omitempty"`
 	Completed            bool            `json:"is_completed"`
 }
@@ -116,12 +117,13 @@ type ToolCallReceipt struct {
 	State          string `json:"state"`
 }
 type ModelContinuation struct {
-	Version     int             `json:"version"`
-	Messages    json.RawMessage `json:"messages"`
-	Result      json.RawMessage `json:"result"`
-	ExecutionID string          `json:"execution_id"`
-	Resources   []ResourceUse   `json:"resources"`
-	CallCount   int             `json:"call_count"`
+	Version      int             `json:"version"`
+	Messages     json.RawMessage `json:"messages"`
+	Result       json.RawMessage `json:"result"`
+	ExecutionID  string          `json:"execution_id"`
+	ExecutionIDs []string        `json:"execution_ids,omitempty"`
+	Resources    []ResourceUse   `json:"resources"`
+	CallCount    int             `json:"call_count"`
 }
 type PendingToolTurn struct {
 	ResumeLeaseID      string             `json:"resume_lease_id,omitempty"`

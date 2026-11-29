@@ -101,3 +101,37 @@ func TestOpaqueContinuationClearsPreviouslySavedBoundary(t *testing.T) {
 		t.Fatal("opaque protocol was persisted or normal model execution changed")
 	}
 }
+
+func TestContinuationPersistsEveryExecutionIDFromMultiToolTurn(t *testing.T) {
+	c := plainContinuation()
+	var messages []chat.Message
+	if err := json.Unmarshal(c.Messages, &messages); err != nil {
+		t.Fatal(err)
+	}
+	tool := &serviceTool{
+		last:         c.Result,
+		executionID:  "exec-2",
+		executionIDs: []string{"exec-1", "exec-2"},
+		calls:        2,
+		resources:    map[string]ResourceCheck{"svc": c.Resources[0]},
+	}
+	var saved *app.ModelContinuation
+	model := &continuationModel{
+		inner: &checkpointModel{},
+		tool:  tool,
+		save: func(_ context.Context, value *app.ModelContinuation) error {
+			saved = value
+			return nil
+		},
+	}
+	if _, err := model.ChatStream(context.Background(), messages, nil); err != nil {
+		t.Fatal(err)
+	}
+	if saved == nil || saved.ExecutionID != "exec-2" || len(saved.ExecutionIDs) != 2 ||
+		saved.ExecutionIDs[0] != "exec-1" || saved.ExecutionIDs[1] != "exec-2" {
+		t.Fatalf("multi-tool execution boundary was lost: %+v", saved)
+	}
+	if _, err := ContinuationMessages(*saved); err != nil {
+		t.Fatal(err)
+	}
+}

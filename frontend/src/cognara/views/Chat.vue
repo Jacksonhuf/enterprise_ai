@@ -122,11 +122,13 @@
         </div>
         <div v-if="m.role === 'assistant'" class="message-actions">
           <t-button
-            v-if="m.execution_id"
+            v-if="evidenceExecutionIDs(m).length"
             variant="outline"
             size="small"
             @click="showEvidence(m)"
-            >查看依据与来源</t-button
+            >{{ evidenceExecutionIDs(m).length > 1
+              ? `查看全部依据（${evidenceExecutionIDs(m).length}）`
+              : "查看依据与来源" }}</t-button
           ><t-button
             variant="text"
             size="small"
@@ -190,7 +192,21 @@
       aria-modal="true"
       aria-label="依据与来源"
       :close-on-esc-keydown="true"
-      ><t-loading :loading="evidenceLoading"
+      ><nav
+        v-if="evidenceChoices.length > 1"
+        class="evidence-execution-tabs"
+        aria-label="选择执行凭据"
+      >
+        <button
+          v-for="(executionId, index) in evidenceChoices"
+          :key="executionId"
+          type="button"
+          :aria-pressed="selectedEvidenceExecution === executionId"
+          @click="loadEvidenceExecution(executionId)"
+        >
+          凭据 {{ index + 1 }}
+        </button>
+      </nav><t-loading :loading="evidenceLoading"
         ><template v-if="evidence"
           ><t-tag theme="success" variant="light">受权只读投影</t-tag>
           <div class="detail-list">
@@ -290,6 +306,7 @@ import {
   evidencePresentation,
   type EvidenceResponseShape,
 } from "../evidencePresentation";
+import { evidenceExecutionIDs } from "../evidenceExecutions";
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
   draft = ref(""),
@@ -303,7 +320,10 @@ const route = useRoute(),
   evidenceVisible = ref(false),
   evidence = ref<EvidenceResponseShape | null>(null),
   evidenceError = ref(""),
-  evidenceLoading = ref(false);
+  evidenceLoading = ref(false),
+  evidenceMessage = ref<Message | null>(null),
+  evidenceChoices = ref<string[]>([]),
+  selectedEvidenceExecution = ref("");
 const pageController = new AbortController();
 const history = reactive(new MessageHistory(cursor => {
   const params = new URLSearchParams({ limit: "50" });
@@ -417,6 +437,9 @@ watch(evidenceVisible, visible => {
   evidenceController?.abort();
   evidenceController = null;
   evidenceLoading.value = false;
+  evidenceMessage.value = null;
+  evidenceChoices.value = [];
+  selectedEvidenceExecution.value = "";
 });
 watch(() => history.error, value => {
   if (value) announceAssertive(value);
@@ -486,12 +509,22 @@ async function send() {
   }
 }
 async function showEvidence(m: Message) {
+  const executionIDs = evidenceExecutionIDs(m);
+  if (!executionIDs.length) return;
+  evidenceMessage.value = m;
+  evidenceChoices.value = executionIDs;
+  evidenceVisible.value = true;
+  await loadEvidenceExecution(executionIDs[0]);
+}
+async function loadEvidenceExecution(executionId: string) {
+  const m = evidenceMessage.value;
+  if (!m || !executionId) return;
   const request = evidenceRequests.begin();
   if (request === null) return;
   evidenceController?.abort();
   const currentController = new AbortController();
   evidenceController = currentController;
-  evidenceVisible.value = true;
+  selectedEvidenceExecution.value = executionId;
   evidence.value = null;
   evidenceError.value = "";
   evidenceLoading.value = true;
@@ -499,7 +532,7 @@ async function showEvidence(m: Message) {
   try {
     const data = await api(
       prefix +
-        `/evidence/${m.execution_id}?session_id=${route.params.sessionId}&message_id=${m.id}`,
+        `/evidence/${encodeURIComponent(executionId)}?session_id=${route.params.sessionId}&message_id=${m.id}`,
       { signal: currentController.signal },
     );
     if (!evidenceRequests.isCurrent(request)) return;
@@ -565,6 +598,35 @@ async function copy(text: string) {
   background:#fff;
   color:#815d20;
   font-size:11px;
+}
+.evidence-execution-tabs {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin-bottom:14px;
+  padding:8px;
+  border:1px solid #e4eaf3;
+  border-radius:10px;
+  background:#f7f9fc;
+}
+.evidence-execution-tabs button {
+  padding:5px 10px;
+  border:1px solid #d8e1ee;
+  border-radius:999px;
+  background:#fff;
+  color:#536079;
+  font-size:11px;
+  cursor:pointer;
+}
+.evidence-execution-tabs button[aria-pressed="true"] {
+  border-color:#3d6cc4;
+  background:#edf3ff;
+  color:#244f9d;
+  font-weight:600;
+}
+.evidence-execution-tabs button:focus-visible {
+  outline:2px solid #3d6cc4;
+  outline-offset:2px;
 }
 .evidence-section {
   margin-top:18px;

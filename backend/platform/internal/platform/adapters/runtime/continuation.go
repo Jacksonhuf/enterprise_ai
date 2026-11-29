@@ -41,7 +41,11 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 	if err != nil {
 		return err
 	}
-	c := &app.ModelContinuation{Version: 1, Messages: raw, Result: append(json.RawMessage(nil), m.tool.last...), ExecutionID: m.tool.executionID, CallCount: m.tool.calls}
+	c := &app.ModelContinuation{
+		Version: 1, Messages: raw, Result: append(json.RawMessage(nil), m.tool.last...),
+		ExecutionID: m.tool.executionID, ExecutionIDs: append([]string(nil), m.tool.executionIDs...),
+		CallCount: m.tool.calls,
+	}
 	for _, r := range m.tool.resources {
 		c.Resources = append(c.Resources, r)
 	}
@@ -77,6 +81,11 @@ func ContinuationMessages(c app.ModelContinuation) ([]chat.Message, error) {
 	bad := func() ([]chat.Message, error) { return nil, fmt.Errorf("unsupported or incomplete continuation") }
 	if c.Version != 1 || c.CallCount < 1 || c.CallCount > 8 || len(c.Messages) == 0 || len(c.Messages) > 2<<20 || c.ExecutionID == "" || len(c.Resources) == 0 {
 		return bad()
+	}
+	for _, executionID := range c.ExecutionIDs {
+		if executionID == "" {
+			return bad()
+		}
 	}
 	var messages []chat.Message
 	if json.Unmarshal(c.Messages, &messages) != nil || len(messages) < 4 || len(messages) > 128 || messages[0].Role != "system" || messages[len(messages)-1].Role != "tool" {
