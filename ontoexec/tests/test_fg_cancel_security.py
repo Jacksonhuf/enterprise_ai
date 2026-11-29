@@ -18,7 +18,7 @@ RESOURCE = {"type": "SERVICE", "id": "service-1", "actions": ["service.invoke"]}
 
 @pytest.fixture
 def plane(tmp_path, monkeypatch):
-    for module in (config, fg_cancel, ids):
+    for module in (config, ids):
         monkeypatch.setattr(module, "DATA_DIR", tmp_path)
     monkeypatch.setenv("COGNARA_SERVICE_TOKEN", "test-token")
     monkeypatch.setenv("DE_FG_URL", "http://fg-fixture.invalid")
@@ -78,7 +78,7 @@ def test_other_principal_cannot_cancel_or_replay(plane, kind, field):
     target = completed(kind)
     assert cancel(plane, kind, target).status_code == 200
     before = {p.name: p.read_bytes() for p in plane[4].iterdir()}
-    plane[1][field] = "other"
+    plane[1][field] = {"tenant_id": "43", "actor_user_id": "u2", "application_id": "app2"}[field]
     denied = cancel(plane, kind, target)
     assert denied.status_code == 404, denied.text
     assert {p.name: p.read_bytes() for p in plane[4].iterdir()} == before
@@ -135,7 +135,7 @@ def test_legacy_inflight_record_is_not_claimed(plane):
 def test_trusted_inflight_cancel_checks_owner_and_permission(plane, monkeypatch, abort, field):
     monkeypatch.setenv("DE_FG_ASYNC_ABORT", "1" if abort else "0")
     with service_execution_in_flight("live-svc", "live-exec", principal=OWNER, resource=RESOURCE):
-        plane[1][field] = "other"
+        plane[1][field] = {"tenant_id": "43", "actor_user_id": "u2", "application_id": "app2"}[field]
         assert cancel(plane, "service-executions", "live-svc").status_code == 404
         plane[1].update(OWNER)
         plane[2].add("service.invoke")

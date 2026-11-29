@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import uuid
@@ -137,7 +138,14 @@ async def lifespan(app):
         if bootstrap:
             store.init()
             ensure_data_plane()
-        recover_pending_completion_events()
+        try:
+            recover_pending_completion_events()
+        except (OSError, ValueError):
+            # Preserve a damaged completion cache for operator inspection. Async
+            # task reconciliation below fails closed instead of proving success.
+            logging.getLogger(__name__).warning(
+                "Completion event recovery is unavailable; cache remains preserved"
+            )
         with event_delivery_runtime(interval):
             yield
 

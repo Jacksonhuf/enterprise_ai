@@ -97,7 +97,7 @@ G3跨域依赖影响治理、完整收费账单、完整国际化、停用/撤�
 
 ## 7. 当前轮与下一轮
 
-当前基线为PR190/main@d1f09d5；R01专项已验收、R04设计完成，R05—R08代码完成待生产验收。R14已补异步中断识别，本轮推进模型工具调用的持久恢复检查点。剩余工作顺序、依赖和关项标准统一见[2026-11-24执行计划](remaining-delivery-execution-plan-20261124.md)。以下R05 A—D队列和旧快照保留为历史记录，不作为当前执行顺序。
+当前代码入口已推进至PR #328/main@973c8b5；R01专项已验收、R04设计完成，R05—R08代码完成待生产验收。PR #328合并后完成D/E 726项全量回归三轮验证，并修复损坏完成缓存阻塞启动的问题；该结果不改变各R任务的生产验收状态。剩余工作顺序、依赖和关项标准统一见[2026-11-24执行计划](remaining-delivery-execution-plan-20261124.md)。以下R05 A—D队列和旧快照保留为历史记录，不作为当前执行顺序。
 
 R05后续必须按以下顺序闭环，而不是继续将演练等同正式切换：
 
@@ -4376,3 +4376,15 @@ OpenMetrics mock新增可选逐请求重载（默认静态），Alertmanager开�
 校验R02行必须引用同一版本。门禁17条设计条目、41个R18 slug继续通过。仅修复文档
 漂移，不提高R02完成状态。证据见
 [test-report-r02-doc-version-sync-20261130.md](test-report-r02-doc-version-sync-20261130.md)。
+
+### 2026-11-30 增量：D/E回归基线与完成缓存启动恢复
+
+在`main@973c8b5`（PR #328）上修复损坏完成缓存阻止`fg_api`启动的问题：启动保留
+原文件并告警，健康仍显式UNAVAILABLE，异步任务无法从损坏缓存证明成功时转为FAILED
+且禁止自动重放。同步主体隔离、context receipt、事件回执、outbox去重、正式服务
+step、两阶段完成事件、显式schema bootstrap及模拟worker清理等过期测试基线。
+D/E全量726项连续三轮通过；仅保留TestClient/httpx、FastAPI on_event及
+jsonschema RefResolver弃用告警。该证据是本地WSL JSON/SQLite/TestClient及真实
+uvicorn子进程，不是真实MySQL、生产身份、多实例或生产UAT；GitHub Actions仍受账户
+账单限制阻塞，不能登记CI通过。证据见
+[test-report-r21-regression-baseline-20261130.md](test-report-r21-regression-baseline-20261130.md)。

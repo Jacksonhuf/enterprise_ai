@@ -64,7 +64,15 @@ def plane(tmp_path, monkeypatch):
     with patch("app.fg_api.httpx.post", side_effect=callback), patch(
         "app.fg_async_tasks.threading.Thread"
     ) as worker:
-        yield TestClient(app), denied, worker
+        try:
+            yield TestClient(app), denied, worker
+        finally:
+            # The patched constructor records a placeholder worker that cannot
+            # execute its own cleanup. Remove it before another test inspects the
+            # process-wide worker drain state.
+            with tasks._workers_condition:
+                tasks._workers.clear()
+                tasks._workers_condition.notify_all()
 
 
 def submit(plane, who="owner", body=None):

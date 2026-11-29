@@ -34,6 +34,11 @@ def plane(tmp_path, monkeypatch):
         elif url.endswith("authorization/check"):
             checks.append(body)
             payload = {"decision": "DENY" if body["action"] in denied else "ALLOW"}
+        elif url.endswith(("audit-events", "usage-events")):
+            payload = {
+                "event_id": body["event_id"],
+                "receipt_status": "ACCEPTED",
+            }
         else:
             raise AssertionError(url)
         return httpx.Response(200, json=payload, request=httpx.Request("POST", url))
@@ -86,7 +91,7 @@ def test_revocation_blocks_cached_recovery(plane, operation, action):
 @pytest.mark.parametrize("field", ["tenant_id", "actor_user_id", "application_id"])
 def test_another_principal_does_not_read_record(plane, field):
     seed()
-    plane[1][field] = "other"
+    plane[1][field] = {"tenant_id": "43", "actor_user_id": "u2", "application_id": "app2"}[field]
     response = recover(plane)
     assert response.status_code == 200, response.text
     assert response.json()["state"] == "UNKNOWN"
@@ -180,6 +185,7 @@ def test_direct_execution_persists_trusted_recovery_binding(plane, monkeypatch, 
         response = plane[0].post("/internal/v1/executions", json={
             **body,
         }, headers={"Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",
+                    "X-Request-ID": "recovery-direct-binding",
                     "X-Invocation-Purpose": "application_turn", "Idempotency-Key": "key-1"})
     assert response.status_code == 200, response.text
     row = ids.record_for(ids.owner_key(OWNER), "DIRECT_EXECUTION", "key-1")

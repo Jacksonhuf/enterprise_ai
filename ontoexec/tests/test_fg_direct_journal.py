@@ -50,6 +50,11 @@ def plane(tmp_path, monkeypatch):
             action = kwargs["json"]["action"]
             checks.append(action)
             data = {"decision": "DENY" if action in denied else "ALLOW"}
+        elif url.endswith(("audit-events", "usage-events")):
+            data = {
+                "event_id": kwargs["json"]["event_id"],
+                "receipt_status": "ACCEPTED",
+            }
         else:
             raise AssertionError(url)
         return httpx.Response(200, json=data, request=httpx.Request("POST", url))
@@ -170,9 +175,19 @@ def test_claim_and_completion_are_scoped_to_owner(plane, field):
     with TestClient(fg_api.app) as client:
         assert run(client).status_code == 200
         original_id = ids.direct_request_id_for(OWNER, "key-1")
-        plane[0][field] = "other"
+        plane[0][field] = {"tenant_id": "43", "actor_user_id": "u2", "application_id": "app2"}[field]
         assert ids.direct_request_id_for(plane[0], "key-1") != original_id
-        assert run(client).status_code == 200
+        second_body = {
+            **BODY,
+            "preconditions": {
+                "context_receipt": issue_context_receipt(
+                    plane[0],
+                    {"metric-1": "v1"},
+                    "EXECUTION_CONTEXT",
+                )
+            },
+        }
+        assert run(client, body=second_body).status_code == 200
     assert plane[3].call_count == 2
 
 

@@ -35,7 +35,7 @@ TARGET = ids.service_execution_id_for(OWNER, "key-1")
 
 @pytest.fixture
 def plane(tmp_path, monkeypatch):
-    for module in (config, ids, fg_api, fg_cancel):
+    for module in (config, ids, fg_api):
         monkeypatch.setattr(module, "DATA_DIR", tmp_path)
     monkeypatch.setenv("DE_FG_ASYNC_TASKS", "0")
     monkeypatch.setenv("DE_FG_ASYNC_ABORT", "1")
@@ -219,7 +219,8 @@ def test_accepted_async_worker_keeps_service_runtime_lease_after_shutdown(plane,
 
     try:
         with patch("app.fg_async_tasks._run_service_task", side_effect=paused), \
-                patch("app.fg_async_tasks._run_service_task_leased", side_effect=waiting_worker):
+                patch("app.fg_async_tasks._run_service_task_leased", side_effect=waiting_worker), \
+                patch("app.fg_async_tasks.wait_for_async_tasks", return_value=False):
             with TestClient(fg_api.app) as client:
                 response = client.post("/internal/v1/async-tasks", json=dict(BODY, operation="SERVICE_EXECUTION"), headers=headers("application_turn"))
                 assert response.status_code in (200, 202), response.text
