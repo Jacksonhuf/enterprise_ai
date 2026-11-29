@@ -65,3 +65,16 @@ OK (skipped=3)
 - API确定性回退。
 
 LLM安全与快照专项10项通过，完整discovery恢复为`401`项`OK (skipped=3)`。
+
+## 本机真实TCP协议补充
+
+新增loopback TCP提供方夹具，完整执行两阶段协议：
+
+1. 意图解析请求；
+2. 基于D/E结果的自然回答请求。
+
+验证每个请求都使用当前`Authorization`、`response_format={"type":"json_object"}`、
+`/chat/completions`路径，且不发送用户委托头。返回自然`reply`、侧栏`brief`、业务结果
+和E路径均正确。该验证使用本机真实socket，不是商业模型或外部提供方验收。
+
+LLM协议与安全专项现在为6项，完整discovery为`403`项`OK (skipped=3)`。
