@@ -72,7 +72,7 @@ check: bootstrap check-de
 	cd backend/platform && GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications
 	cd frontend && npm run test:cognara && npx vue-tsc --noEmit -p tsconfig.cognara.json && npm run build
 
-.PHONY: check-postgres check-mysql-outbox-e2e build-dev verify-runtime verify-postgres
+.PHONY: check-postgres check-mysql-outbox-e2e build-dev verify-runtime verify-postgres rehearse-mysql-pitr
 check-mysql-outbox-e2e: bootstrap
 	@test -n "$${COGNARA_TEST_MYSQL_DSN}" || (echo 'Set COGNARA_TEST_MYSQL_DSN for schema9 outbox worker e2e' >&2; exit 1)
 	bash scripts/outbox-mysql-co-commit-worker-harness.sh
@@ -96,3 +96,7 @@ verify-runtime: build-dev
 verify-postgres: build-dev
 	@test -n "$${COGNARA_TEST_POSTGRES_DSN}" || (echo 'Set a dedicated COGNARA_TEST_POSTGRES_DSN' >&2; exit 1)
 	COGNARA_POSTGRES_DSN="$${COGNARA_TEST_POSTGRES_DSN}" python3 scripts/verify-runtime.py --binary backend/platform/.devdata/cognara-dev --storage postgres
+
+# Isolated full-backup plus binlog PITR rehearsal. Does not define production RPO/RTO.
+rehearse-mysql-pitr:
+	python3 scripts/rehearse-mysql-pitr.py
