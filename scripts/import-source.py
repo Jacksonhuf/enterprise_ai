@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Hydrate pinned upstream source into functional paths without overwriting product files.
+"""Hydrate pinned upstream source without overwriting product files.
+
+Tracked patches under patches/weknora/ are applied idempotently after hydration.
 
 No Python runtime is needed by the application. This is a developer source-import utility.
 """
@@ -12,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = 'https://github.com/Jacksonhuf/WeKnora.git'
 REVISION = 'cbdcebabf48c5ee2d6868b370326aa8341703f62'
 STAMP = ROOT / '.source-revision'
+PATCHES = ROOT / 'patches' / 'weknora'
 
 def copy_missing(source: Path, target: Path):
     if source.is_dir():
@@ -23,11 +26,41 @@ def copy_missing(source: Path, target: Path):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
 
+def apply_patches():
+    if not PATCHES.is_dir():
+        return
+    for patch in sorted(PATCHES.glob('*.patch')):
+        check = subprocess.run(
+            ['git', 'apply', '--recount', '--check', str(patch)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        if check.returncode == 0:
+            subprocess.run(
+                ['git', 'apply', '--recount', str(patch)],
+                cwd=ROOT,
+                check=True,
+            )
+            print(f'Applied upstream patch: {patch.name}')
+            continue
+        reverse = subprocess.run(
+            ['git', 'apply', '--recount', '--reverse', '--check', str(patch)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        if reverse.returncode != 0:
+            raise SystemExit(
+                f'Upstream patch does not apply cleanly: {patch.name}\n{check.stderr}'
+            )
+
 def main():
     if STAMP.exists():
         if STAMP.read_text().strip() != REVISION:
             raise SystemExit('Source revision mismatch. Review migration before importing another revision.')
         if (ROOT/'backend/platform/internal/agent/act.go').exists() and (ROOT/'frontend/src/components/EmptyState.vue').exists() and (ROOT/'backend/platform/website-docs').is_dir():
+            apply_patches()
             print('Pinned upstream source is already available.')
             return
     with tempfile.TemporaryDirectory(prefix='cognara-source-') as temp:
@@ -46,6 +79,7 @@ def main():
             copy_missing(checkout/name, backend/name)
         for name in ['client','proto']:
             copy_missing(checkout/'docreader'/name, backend/'docreader'/name)
+    apply_patches()
     STAMP.write_text(REVISION+'\n')
     print('Source imported into frontend/ and backend/platform/. Product files were preserved.')
 
