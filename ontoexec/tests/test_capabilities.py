@@ -5,10 +5,18 @@
 """
 from __future__ import annotations
 
+import os
 import sys
+import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+if os.getenv("FG_SCENARIO_TESTS") != "1":
+    raise unittest.SkipTest(
+        "scenario acceptance script requires initialized FG scenario data; "
+        "set FG_SCENARIO_TESTS=1"
+    )
 
 from app.adapters import MetricAdapter, RuleAdapter          # noqa: E402
 

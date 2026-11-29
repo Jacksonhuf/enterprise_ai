@@ -1,10 +1,18 @@
 ﻿"""四个 ATP 场景服务验收（对齐 Onto-SupplyChain 的 demo_scenarios）。"""
 from __future__ import annotations
 
+import os
 import sys
+import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+if os.getenv("FG_SCENARIO_TESTS") != "1":
+    raise unittest.SkipTest(
+        "scenario service acceptance script requires initialized FG scenario "
+        "data; set FG_SCENARIO_TESTS=1"
+    )
 
 from fastapi.testclient import TestClient          # noqa: E402
 
