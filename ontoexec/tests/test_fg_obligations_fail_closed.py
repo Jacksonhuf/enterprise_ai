@@ -213,6 +213,45 @@ class ObligationFailClosedTests(unittest.TestCase):
             "empty_filter_intersection",
         )
 
+    def test_failed_intersection_does_not_partially_mutate_input(self):
+        payload = {
+            "query_ir": {
+                "entity_type": "Inventory",
+                "filters": [
+                    {
+                        "property": "plantId",
+                        "operator": "in",
+                        "value": ["PLANT1", "PLANT2"],
+                    },
+                    {
+                        "property": "plantId",
+                        "operator": "in",
+                        "value": ["PLANT2"],
+                    },
+                ],
+            }
+        }
+        before = {
+            "query_ir": {
+                **payload["query_ir"],
+                "filters": [
+                    dict(item) for item in payload["query_ir"]["filters"]
+                ],
+            }
+        }
+        before["query_ir"]["filters"][0]["value"] = ["PLANT1", "PLANT2"]
+        before["query_ir"]["filters"][1]["value"] = ["PLANT2"]
+        with self.assertRaises(DeError) as result:
+            apply_obligations(
+                payload,
+                [{"type": "ROW_FILTER", "scope": {"plantId": ["PLANT1"]}}],
+            )
+        self.assertEqual(
+            result.exception.detail["reason"],
+            "empty_filter_intersection",
+        )
+        self.assertEqual(payload, before)
+
 
 if __name__ == "__main__":
     unittest.main()
