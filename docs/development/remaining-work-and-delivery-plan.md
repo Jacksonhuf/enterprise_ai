@@ -4211,3 +4211,12 @@ release日志确认正数路由数。脚本自动
 密码/JWT/AES/签名密钥；Make目标已实际运行通过。该门禁可选，默认CI仍使用Session
 单测；真实生产身份/A-B-C/MySQL/TLS/多实例和UAT仍待，R15保持开发中。证据见
 [test-report-r15-repeatable-host-smoke-script-20261130.md](test-report-r15-repeatable-host-smoke-script-20261130.md)。
+
+### 2026-11-30 增量：R20真实MySQL 8.4矩阵
+
+使用Docker Desktop隔离`mysql:8.4.13`与WSL Go/CGO运行schema8矩阵。默认烟雾
+28.018秒通过；40个顶层R20测试中39个通过。唯一失败为
+`TestR20Schema8TieredMessageLoadLoad`，32-worker消息加载16.98秒超过15秒门禁，
+单独复跑17.35秒仍失败。未修改阈值或跳过测试，正式容量门禁未通过，R20保持
+开发中。当前是Docker Desktop单容器隔离环境，不是生产双实例/网络/SLO验收。
+证据见[test-report-r20-mysql84-matrix-20261130.md](test-report-r20-mysql84-matrix-20261130.md)。
