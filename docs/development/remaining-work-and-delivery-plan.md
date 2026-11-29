@@ -3920,6 +3920,16 @@ Prometheus告警、MySQL和多实例聚合仍待，R13/R21保持开发中或部�
 R21保持部分交付。证据见
 [test-report-r21-health-openmetrics-20261129.md](test-report-r21-health-openmetrics-20261129.md)。
 
+### 2026-11-29 增量：R21 OpenMetrics真实HTTP烟测
+
+新增本机uvicorn子进程烟测，使用临时数据目录和合法启动配置请求
+`/healthz?format=prometheus`，验证真实lifespan、HTTP 200、OpenMetrics Content-Type、
+health/outbox/failed outcome/platform database指标存在且不泄露临时路径。
+
+完整discovery`404`项`OK (skipped=3)`通过，Python编译、依赖和差异检查通过。仍是本机
+loopback，不替代生产Prometheus抓取、TLS、多实例或SLO；R21保持部分交付。证据见
+[test-report-r21-health-openmetrics-20261129.md](test-report-r21-health-openmetrics-20261129.md)。
+
 ### 2026-11-29 增量：R21 Python完整回归场景夹具门禁
 
 修复场景验收脚本在`unittest discover`导入阶段直接访问默认业务库的问题。场景指标、
