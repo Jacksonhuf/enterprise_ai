@@ -21,6 +21,7 @@ import httpx
 
 from . import e as e_mod
 from .errors import DeError
+from .fg_json_store import loads_json
 
 LLM_BASE = os.getenv("DE_LLM_BASE", "https://api.deepseek.com")
 LLM_MODEL = os.getenv("DE_LLM_MODEL", "deepseek-flash")
@@ -188,7 +189,7 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
     raw = _chat([{"role": "system", "content": SYSTEM_INTENT},
                  {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
                 json_mode=True)
-    intent = json.loads(raw)
+    intent = loads_json(raw)
 
     inp = intent.get("input") or intent.get("payload") or {}
     # 修 LLM 常见错形状：metrics:[{ref,args}] / metric:"..." / 嵌套 args

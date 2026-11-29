@@ -3772,6 +3772,18 @@ outcome，便于区分success/partial/failed未投递记录；用量事件不复
 告警投递、MySQL事件存储及多实例仍待，R13/R21保持开发中或部分交付。证据见
 [test-report-r13-r21-outbox-outcome-inspection-20261129.md](test-report-r13-r21-outbox-outcome-inspection-20261129.md)。
 
+### 2026-11-29 增量：R21控制台LLM接入安全回归修复
+
+最新控制台业务语言/真LLM提交曾移除管理员与开发接口默认拒绝、启动显式初始化、有限
+JSON、上游路径脱敏和共享严格JSON读取等门禁，完整回归增至`16 failures + 4 errors`。
+本轮保留真实LLM演示与业务语言转换，同时恢复默认拒绝、输入上限、显式建库、严格JSON、
+逻辑库名和`EXECUTION_TIMEOUT=504`；LLM响应也改用严格解析。
+
+受影响安全/契约专项`35/35`、完整discovery`392`项且`OK (skipped=3)`通过；前端
+`152/152`、类型检查、3457模块构建通过。真实LLM凭据/提供方故障、外部管理员身份、
+MySQL、多实例和联合UAT仍待，R12/R21保持开发中或部分交付。证据见
+[test-report-r21-console-security-regressions-20261129.md](test-report-r21-console-security-regressions-20261129.md)。
+
 ### 2026-11-29 增量：R21 Python完整回归场景夹具门禁
 
 修复场景验收脚本在`unittest discover`导入阶段直接访问默认业务库的问题。场景指标、
