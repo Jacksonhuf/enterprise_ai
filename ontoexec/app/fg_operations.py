@@ -172,8 +172,12 @@ def build_operations_status(
         },
         {
             "name": "RESOURCE_PROJECTION",
-            "enabled": False,
-            "reason": "Resource content projection is not implemented.",
+            "enabled": True,
+            "reason": (
+                "Bounded local F/G resource projection is available for "
+                "inventory-policy; this does not imply full C1 parsing, "
+                "download, or production integration."
+            ),
         },
     ]
     return {

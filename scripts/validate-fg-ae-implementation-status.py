@@ -29,6 +29,7 @@ LOCAL_IMPLEMENTATIONS = {
     "FGX_15": ("POST", "/internal/v1/executions/{id}/cancel"),
     "FGX_16": ("POST", "/internal/v1/service-executions/{id}/cancel"),
     "FGX_17": ("POST", "/internal/v1/references/validate"),
+    "FGX_18": ("GET", "/internal/v1/resources/{id}/content-projection"),
 }
 
 NON_LOCAL_STATUSES = {
@@ -37,7 +38,6 @@ NON_LOCAL_STATUSES = {
     "FGX_10": STATUS_ABSENT,
     "FGX_12": STATUS_ABSENT,
     "FGX_13": STATUS_ABSENT,
-    "FGX_18": STATUS_PROPOSED,
 }
 
 

@@ -31,7 +31,8 @@ def plane(monkeypatch, tmp_path):
     monkeypatch.setattr(fg_api, "flush_event_outbox", lambda *_: None)
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     def callback(url, **kwargs):
-        body = ({"active": True, "principal_context": {"tenant_id": "42", "actor_user_id": "u1"}}
+        body = ({"active": True, "principal_context": {
+                    "tenant_id": "42", "actor_user_id": "u1", "application_id": "app1"}}
                 if url.endswith("identity/introspect") else {"decision": "ALLOW"})
         return httpx.Response(200, json=body, request=httpx.Request("POST", url))
     monkeypatch.setattr(fg_api.httpx, "post", callback)

@@ -111,10 +111,11 @@ D/E结果状态仍为SUCCESS、EMPTY、PARTIAL、FAILED。PARTIAL必须带原因
 FGX-14/17采用同一Python业务服务中的薄门面，协调已有模块；不是新增部署服务。FGX-18是可选资源预览，不是重新引入DocReader、文档上传或完整知识库接口。嵌入、解析与原文件下载另行约定；不能拿预览响应代替完整解析链路。
 
 配套OpenAPI的`x-implementation-status`只描述当前固定源码与本地契约测试证据，
-不是部署或生产验收状态。FGX-03/04/05/06/07/08/09/11/14/15/16/17标为
+不是部署或生产验收状态。FGX-03/04/05/06/07/08/09/11/14/15/16/17/18标为
 `LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED`，并通过`x-local-evidence`绑定对应
 非pytest契约测试。Go提供方的FGX-01/02/10/12/13仍为
-`NOT_IMPLEMENTED_IN_AUDITED_FORKS`；FGX-18仍为`PROPOSED_NOT_IMPLEMENTED`。
+`NOT_IMPLEMENTED_IN_AUDITED_FORKS`；FGX-18已补齐本地C1薄门面，仍不代表完整
+C1解析、下载或生产集成验收。
 状态门禁会用静态AST检查对应Python路由确实存在于`fg_api.py`，并检查证据文件
 存在；它不证明真实Go连接、MySQL多实例、TLS/代理、部署或联合UAT。
 

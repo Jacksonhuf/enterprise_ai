@@ -21,5 +21,5 @@
 门禁：`COGNARA_REQUIRE_FG_DE_EXTENDED=1` 时 `validate-fg-de-contract-coverage.py` 要求 ingress capture。
 
 契约元数据门禁：`scripts/validate-fg-ae-implementation-status.py` 仅把固定Python
-路由及所列本地测试证明的12个操作标为本地实现；Go上游未实现项和FGX-18提案保持
-独立状态。该状态不升级真实Go、MySQL、部署或UAT验收。
+路由及所列本地测试证明的13个操作标为本地实现；Go上游未实现项保持独立状态，
+FGX-18有界资源投影已本地实现。该状态不升级真实Go、MySQL、部署或UAT验收。

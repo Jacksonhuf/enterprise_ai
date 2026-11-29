@@ -135,6 +135,12 @@ class OperationsStatusTests(unittest.TestCase):
                 "E": "UP",
             },
         )
+        capabilities = {
+            capability["name"]: capability
+            for capability in body["integration_capabilities"]
+        }
+        self.assertTrue(capabilities["RESOURCE_PROJECTION"]["enabled"])
+        self.assertIn("inventory-policy", capabilities["RESOURCE_PROJECTION"]["reason"])
 
     def test_missing_request_id_and_invalid_service_identity_are_rejected(self):
         with patch("app.fg_api.httpx.post") as callback:
