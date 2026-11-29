@@ -15,6 +15,35 @@ SOURCE = 'https://github.com/Jacksonhuf/WeKnora.git'
 REVISION = 'cbdcebabf48c5ee2d6868b370326aa8341703f62'
 STAMP = ROOT / '.source-revision'
 PATCHES = ROOT / 'patches' / 'weknora'
+REQUIRED_SOURCE_FILES = (
+    'frontend/src/components/EmptyState.vue',
+    'frontend/src/upstream-main.ts',
+    'backend/platform/internal/agent/act.go',
+    'backend/platform/third_party/anydoc-go/go.mod',
+)
+REQUIRED_SOURCE_DIRS = (
+    'backend/platform/website-docs',
+    'backend/platform/cmd/server',
+    'backend/platform/docreader/client',
+    'backend/platform/docreader/proto',
+)
+
+
+def missing_sources(root: Path) -> list[str]:
+    """Return every required hydrated path absent from one checkout."""
+    missing = [
+        relative for relative in REQUIRED_SOURCE_FILES
+        if not (root / relative).is_file()
+    ]
+    missing.extend(
+        relative for relative in REQUIRED_SOURCE_DIRS
+        if not (root / relative).is_dir()
+    )
+    return missing
+
+
+def source_complete(root: Path) -> bool:
+    return not missing_sources(root)
 
 def copy_missing(source: Path, target: Path):
     if source.is_dir():
@@ -59,7 +88,7 @@ def main():
     if STAMP.exists():
         if STAMP.read_text().strip() != REVISION:
             raise SystemExit('Source revision mismatch. Review migration before importing another revision.')
-        if (ROOT/'backend/platform/internal/agent/act.go').exists() and (ROOT/'frontend/src/components/EmptyState.vue').exists() and (ROOT/'backend/platform/website-docs').is_dir():
+        if source_complete(ROOT):
             apply_patches()
             print('Pinned upstream source is already available.')
             return
@@ -79,6 +108,12 @@ def main():
             copy_missing(checkout/name, backend/name)
         for name in ['client','proto']:
             copy_missing(checkout/'docreader'/name, backend/'docreader'/name)
+    missing = missing_sources(ROOT)
+    if missing:
+        raise SystemExit(
+            'Pinned source hydration is incomplete after import: '
+            + ', '.join(missing)
+        )
     apply_patches()
     STAMP.write_text(REVISION+'\n')
     print('Source imported into frontend/ and backend/platform/. Product files were preserved.')
