@@ -4188,3 +4188,13 @@ release模式单测与`cmd/server`编译通过；以临时SQLite启动正式Cont
 准确显示546条路由，SIGTERM正常清理。仍未连接生产身份/A-B-C/MySQL、TLS、多实例
 和联合UAT，R15保持开发中。证据见
 [test-report-r15-route-count-release-startup-20261130.md](test-report-r15-route-count-release-startup-20261130.md)。
+
+### 2026-11-30 增量：R15正式Auth/Session重启持久化
+
+在正式`cmd/server`、release模式和临时SQLite上完成本地注册201、登录200、
+创建Session 201、读取200；停止服务并使用同一数据库重启后重新登录200，原
+Session读取200且标题保持不变。该结果证明正式Auth、Tenant、SessionService、
+Router和持久化主链已接通。临时JWT/AES/Signing Key与账号仅在系统临时目录，
+未输出秘密。仍不是生产身份/MySQL/TLS/多实例、真实A-B-C/模型或联合UAT，
+R15保持开发中。证据见
+[test-report-r15-auth-session-restart-20261130.md](test-report-r15-auth-session-restart-20261130.md)。
