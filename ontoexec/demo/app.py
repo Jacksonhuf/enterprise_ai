@@ -16,6 +16,7 @@ import json
 import os
 import re
 import uuid
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -255,6 +256,126 @@ def answer_order_compare(order_ids: list[str], user: str) -> dict[str, Any]:
     }
 
 
+def answer_weekly_risk(user: str) -> dict[str, Any]:
+    calls = [
+        _post(
+            "/d/v1/tasks",
+            _envelope(
+                "RELATIONAL_SEMANTIC_QUERY",
+                "asset:supplychain.customer_order",
+                {"entity_type": "CustomerOrder", "filters": []},
+                user,
+            ),
+        ),
+        _post(
+            "/d/v1/tasks",
+            _envelope(
+                "RELATIONAL_SEMANTIC_QUERY",
+                "asset:supplychain.production_order",
+                {"entity_type": "ProductionOrder", "filters": []},
+                user,
+            ),
+        ),
+    ]
+    for response in calls:
+        if response.get("status") == "FAILED":
+            return {"path": "PLAN", "result": response, "text": _err_text(response)}
+        if response.get("status") != "SUCCESS":
+            return {
+                "path": "PLAN",
+                "result": response,
+                "text": "订单或工单数据不完整，无法统计本周风险。",
+            }
+
+    order_rows = (calls[0].get("data") or {}).get("rows") or []
+    production_rows = (calls[1].get("data") or {}).get("rows") or []
+    evidence_refs = [
+        response["evidence_ref"]
+        for response in calls
+        if response.get("evidence_ref")
+    ]
+    execution_ids = [
+        response["execution_id"]
+        for response in calls
+        if response.get("execution_id")
+    ]
+    if not evidence_refs:
+        return {
+            "path": "PLAN",
+            "result": {"status": "EMPTY", "error": {"code": "INTERNAL_ERROR", "message": "缺少数据时点证据"}},
+            "text": "无法确认业务数据时点，本次没有统计本周风险。",
+        }
+    evidence = client.get(f"/d/v1/evidence/{evidence_refs[0]}").json()
+    as_of_text = ((evidence.get("data_snapshot") or {}).get("as_of") or "")[:10]
+    try:
+        as_of = date.fromisoformat(as_of_text)
+    except ValueError:
+        return {
+            "path": "PLAN",
+            "result": {
+                "status": "EMPTY",
+                "evidence_refs": evidence_refs,
+                "execution_ids": execution_ids,
+                "error": {"code": "INTERNAL_ERROR", "message": "数据时点不可用"},
+            },
+            "text": "无法确认业务数据时点，本次没有统计本周风险。",
+        }
+
+    week_start = as_of - timedelta(days=as_of.weekday())
+    week_end = week_start + timedelta(days=6)
+    production_by_order: dict[str, list[dict[str, Any]]] = {}
+    for row in production_rows:
+        production_by_order.setdefault(str(row.get("orderId")), []).append(row)
+
+    risks: list[dict[str, Any]] = []
+    for order in order_rows:
+        requested_text = str(order.get("requestedDate") or "")[:10]
+        try:
+            requested = date.fromisoformat(requested_text)
+        except ValueError:
+            continue
+        if not week_start <= requested <= week_end:
+            continue
+        productions = production_by_order.get(str(order.get("orderId")), [])
+        forecast = max(
+            (
+                str(row.get("forecastEnd") or row.get("plannedEnd") or "")[:10]
+                for row in productions
+            ),
+            default="",
+        )
+        if forecast and forecast > requested_text:
+            risks.append(
+                {
+                    "order_id": order.get("orderId"),
+                    "requested_date": requested_text,
+                    "forecast_end": forecast,
+                    "reason": "预计完工晚于要求日期",
+                }
+            )
+
+    result = {
+        "status": "SUCCESS",
+        "data": {
+            "as_of": as_of_text,
+            "week_start": week_start.isoformat(),
+            "week_end": week_end.isoformat(),
+            "risk_count": len(risks),
+            "risk_orders": risks,
+        },
+        "evidence_refs": evidence_refs,
+        "execution_ids": execution_ids,
+    }
+    return {
+        "path": "PLAN",
+        "result": result,
+        "text": (
+            f"按数据时点 {as_of_text}，本周（{week_start.isoformat()} 至 "
+            f"{week_end.isoformat()}）有 {len(risks)} 单存在交期风险。"
+        ),
+    }
+
+
 def answer_gap_details(
     u: dict[str, Any],
     user: str,
@@ -441,6 +562,11 @@ def ask(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         word in question for word in ("哪个更急", "哪个先", "比较", "谁更急")
     ):
         out = answer_order_compare(order_ids, user)
+    elif any(
+        word in question
+        for word in ("这周有几单有风险", "本周有几单有风险", "本周风险", "有风险的单")
+    ):
+        out = answer_weekly_risk(user)
     elif u["order_id"] and any(
         word in question for word in ("哪些料缺", "缺哪些料", "哪些物料缺", "缺什么料")
     ):

@@ -35,16 +35,28 @@ SO1001 和 SO1002 哪个更急？
 
 无缺口或订单不存在时不生成虚构物料，明确返回EMPTY。
 
+### 本周风险订单计数
+
+“这周有几单有风险？”执行订单列表和生产工单列表两次D查询：
+
+- 从第一份证据的`data_snapshot.as_of`确定自然周；
+- 只统计要求日期在该自然周内的订单；
+- 预计完工日期晚于要求日期时计为交期风险；
+- 返回订单、工单两组执行号和证据；
+- 数据时点不可用时明确失败，不使用电脑当前日期冒充业务时点。
+
+当前合成快照`2026-04-02`所在周没有要求交期订单，因此返回“有0单”，结论可复核。
+
 ## 验证
 
 ```text
-test_demo.py: PASS 36 / ALL GREEN
+test_demo.py: PASS 42 / ALL GREEN
 unittest discovery: 419 tests / OK (skipped=3)
 scenario acceptance:
   metrics/rules 64/64
   four scenarios 49/49
   console 34/34
-  demo 36/36
+  demo 42/42
 ruff and compileall: passed
 ```
 
@@ -53,6 +65,6 @@ ruff and compileall: passed
 ## 边界
 
 - 这是无LLM时的确定性演示降级，不是模型质量验收；
-- 尚不覆盖本周风险计数、成本方案比选和根因解释等其余题型；
+- 尚不覆盖成本方案比选和通用根因解释等其余题型；
 - 未验证真实商业模型64题“至少8/10”、真实A/B/C、MySQL、多实例或联合UAT；
 - Issue #284、R12、R19、R22继续保持开放。

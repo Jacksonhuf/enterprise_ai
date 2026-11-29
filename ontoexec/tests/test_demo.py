@@ -131,7 +131,16 @@ def main() -> int:
             chk("COMP_CHIP_X1" in r8["text"], f"缺口物料未展示：{r8['text']}")
             chk(len(r8["evidence_refs"]) >= 2, "物料缺口应保留多份执行证据")
 
-            for result in (r, r2, r3, r4, r5, r6, r7, r8):
+            r9 = c.post(
+                "/demo/v1/ask",
+                json={"question": "这周有几单有风险？"},
+            ).json()
+            chk(r9["path"] == "PLAN", f"本周风险应走多步计划：{r9}")
+            chk("2026-04-02" in r9["text"], f"风险统计应使用数据时点：{r9['text']}")
+            chk("有 0 单" in r9["text"], f"本周风险计数错误：{r9['text']}")
+            chk(len(r9["evidence_refs"]) == 2, "本周风险应保留订单与工单两份证据")
+
+            for result in (r, r2, r3, r4, r5, r6, r7, r8, r9):
                 chk(bool((result.get("text") or "").strip()), "演示回答不能为空")
                 error = (result.get("result") or {}).get("error") or {}
                 chk(
