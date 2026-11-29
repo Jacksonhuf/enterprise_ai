@@ -178,6 +178,10 @@ func patchMySQLOutboxDelivery(ctx context.Context, tx *sql.Tx, entry OutboxEntry
 	if err := tx.QueryRowContext(ctx, `SELECT ordinal FROM cognara_fg_outbox WHERE outbox_id=?`, entry.ID).Scan(&ordinal); err != nil {
 		return err
 	}
+	raw, err := json.Marshal(entry)
+	if err != nil {
+		return err
+	}
 	meta, err := json.Marshal(map[string]any{
 		"kind": entry.Kind, "target_path": entry.TargetPath, "ref_event_id": entry.RefEventID,
 		"status": entry.Status, "attempts": entry.Attempts, "ordinal": ordinal,
@@ -185,8 +189,8 @@ func patchMySQLOutboxDelivery(ctx context.Context, tx *sql.Tx, entry OutboxEntry
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE cognara_fg_outbox SET status=?, attempts=?, next_attempt_at=?, metadata=? WHERE outbox_id=?`,
-		entry.Status, entry.Attempts, entry.NextAttemptAt, string(meta), entry.ID)
+	_, err = tx.ExecContext(ctx, `UPDATE cognara_fg_outbox SET status=?, attempts=?, next_attempt_at=?, metadata=?, raw_payload=? WHERE outbox_id=?`,
+		entry.Status, entry.Attempts, entry.NextAttemptAt, string(meta), []byte(raw), entry.ID)
 	return err
 }
 

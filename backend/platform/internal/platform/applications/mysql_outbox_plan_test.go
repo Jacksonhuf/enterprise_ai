@@ -22,4 +22,7 @@ func TestOutboxMigrationPlanOnSchema8(t *testing.T) {
 		!report.RoundTripVerified || !report.ApplySupported {
 		t.Fatal(report, err)
 	}
+	if _, err = PlanMySQLOutbox(ctx, dsn); err != nil {
+		t.Fatal("outbox plan is not repeatable after rehearsal cleanup:", err)
+	}
 }

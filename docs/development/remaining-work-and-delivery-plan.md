@@ -4238,3 +4238,12 @@ V4 grants、V5 sessions/messages、V6 settings、V7 exceptions、V8 usage及
 再导出保真均通过，矩阵66.024秒全绿。仍未验证MySQL物理备份、binlog/PITR、
 RPO/RTO、跨存储原子恢复和生产告警，R21保持部分交付。证据见
 [test-report-r21-mysql-snapshot-matrix-20261130.md](test-report-r21-mysql-snapshot-matrix-20261130.md)。
+
+### 2026-11-30 增量：R13真实MySQL outbox恢复
+
+真实MySQL schema9测试修复三类产品缺陷：outbox plan演练DDL泄漏目标表、worker
+从无审计的operational快照规划导致0任务、delivery patch未同步raw payload导致
+peer已收但发送端仍PENDING；同时修正Double-host夹具缺少resource.id/client_id。
+修复后API包6项outbox测试158.078秒、applications包3项49.286秒全绿，无MySQL
+outbox回归也通过。仍缺真实Go G2/生产总线、多进程/多机、TLS和生产回执，R13保持
+开发中。证据见[test-report-r13-mysql-outbox-recovery-20261130.md](test-report-r13-mysql-outbox-recovery-20261130.md)。

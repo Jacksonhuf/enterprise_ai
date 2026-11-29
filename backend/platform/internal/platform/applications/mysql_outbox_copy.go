@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"time"
 )
 
 func applyMySQLOutboxLayout(ctx context.Context, tx *sql.Tx, root []byte) error {
@@ -41,6 +42,13 @@ func applyMySQLOutboxLayout(ctx context.Context, tx *sql.Tx, root []byte) error 
 }
 
 func rehearseMySQLOutboxMigration(ctx context.Context, db *sql.DB, root []byte) (err error) {
+	defer func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if _, cleanupErr := db.ExecContext(cleanupCtx, `DROP TABLE IF EXISTS cognara_fg_outbox`); err == nil && cleanupErr != nil {
+			err = errors.New("MySQL outbox rehearsal cleanup failed")
+		}
+	}()
 	if err = createMySQLOutboxSchema(ctx, db); err != nil {
 		return err
 	}

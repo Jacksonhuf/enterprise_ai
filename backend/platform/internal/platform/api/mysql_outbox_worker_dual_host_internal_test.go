@@ -62,7 +62,11 @@ func TestMySQLDualHostOutboxWorkerLeaseSoak(t *testing.T) {
 	ok, err := storeA.TryMutateSessionsV5(context.Background(), func(st *app.State) error {
 		sid := app.ID("session")
 		st.Sessions[sid] = app.Session{ID: sid, TenantID: "42", OwnerID: "demo-user", Title: "soak", UpdatedAt: app.Now()}
-		ev := app.Event{TenantID: "42", ID: app.ID("event"), OccurredAt: app.Now(), ActorID: "demo-user", Action: "application.turn", Outcome: "success"}
+		ev := app.Event{
+			TenantID: "42", ID: app.ID("event"), OccurredAt: app.Now(),
+			ActorID: "demo-user", ClientID: "web", ResourceID: "channel-replenishment",
+			Action: "application.turn", Outcome: "success",
+		}
 		st.Audit = append(st.Audit, ev)
 		app.EnqueueAuditMirror(st, ev, "/internal/v1/audit-events")
 		return nil
@@ -91,7 +95,22 @@ func TestMySQLDualHostOutboxWorkerLeaseSoak(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if delivered < 1 {
-		t.Fatal("expected delivery")
+		stateA := storeA.Read()
+		auditIDs := make([]string, 0, len(stateA.Audit))
+		for _, event := range stateA.Audit {
+			auditIDs = append(auditIDs, event.ID)
+		}
+		t.Logf("hostA audit=%v outbox=%+v", auditIDs, stateA.Outbox)
+		t.Fatalf(
+			"expected delivery: delivered=%v skippedA=%v skippedB=%v pending=%d peerAudit=%d hostA=%+v hostB=%+v",
+			delivered,
+			skippedA,
+			skippedB,
+			app.CountPendingOutbox(storeA.ReadOperational()),
+			len(peerStore.Read().Audit),
+			hostA.workerState,
+			hostB.workerState,
+		)
 	}
 	if skippedA+skippedB < 1 {
 		t.Fatalf("expected lease skips a=%v b=%v", skippedA, skippedB)
