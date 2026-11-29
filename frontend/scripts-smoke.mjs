@@ -13,9 +13,11 @@ function resolveChromium(){
 }
 const chromiumPath=resolveChromium();
 const temp=await mkdtemp(join(tmpdir(),'cognara-browser-'));
-const backendArgs=['--demo','--port','18080','--mock-port','18081','--data',join(temp,'state.json')];
+const wslBackend=process.env.COGNARA_SMOKE_WSL_BACKEND?.trim()||'';
+const backendData=wslBackend?`/tmp/cognara-browser-${process.pid}-${Date.now()}.json`:join(temp,'state.json');
+const backendArgs=['--demo','--port','18080','--mock-port','18081','--data',backendData];
 if(process.env.COGNARA_SMOKE_COGNITIVE_URL)backendArgs.push('--cognitive-url='+process.env.COGNARA_SMOKE_COGNITIVE_URL);
-const backend=spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',backendArgs,{stdio:'ignore'});
+const backend=wslBackend?spawn('wsl.exe',['-e',wslBackend,...backendArgs],{stdio:'ignore'}):spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',backendArgs,{stdio:'ignore'});
 let server,browser;
 const r18CaptureDir=process.env.COGNARA_R18_CAPTURE;
 const r18Manifest=[];
@@ -332,7 +334,12 @@ try {
  const publicationReview=page.locator('.publish-review');
  await publicationReview.getByText('配置与当前发布一致，确认仍会产生新发布版本。',{exact:true}).waitFor();
  await page.getByRole('button',{name:'取消',exact:true}).click();
- await page.locator('.t-form__item').filter({hasText:'业务描述'}).locator('textarea').fill('发布审阅浏览器回归');
+ const descriptionInput=page.locator('.t-form__item').filter({hasText:'业务描述'}).locator('textarea');
+ await descriptionInput.click();
+ await page.keyboard.press('Control+A');
+ await descriptionInput.pressSequentially('发布审阅浏览器回归');
+ await descriptionInput.press('Tab');
+ await page.waitForFunction(()=>[...document.querySelectorAll('.editor-actions button')].some(button=>button.textContent?.includes('保存草稿')&&!button.disabled));
  await page.getByRole('button',{name:'检查并发布',exact:true}).click();
  const descriptionReview=publicationReview.getByRole('row').filter({has:page.getByText('业务描述',{exact:true})});
  await descriptionReview.waitFor();
@@ -558,4 +565,4 @@ try {
  for(const spot of r18Spots)await assertR18Spot(page,spot);
  if(r18CaptureDir)await writeFile(join(r18CaptureDir,'manifest.json'),JSON.stringify({generated_at:new Date().toISOString(),spots:r18Manifest},null,2)+'\n');
  await Promise.all(diagnostics);assert.deepEqual(failures,[]);console.log('PASS Chromium: login, chat Enter/Shift+Enter, business result, 13 routes, R18 spot pages ('+r18Spots.map(s=>s.slug).join(', ')+'), 8 RadioGroup resize/drawer/SPA unmount cycles, literal public notice/reload, service input/output contract and raw definition, historical release restore/reload/live snapshot protection, checked publication diff/unchanged baseline/real publish, independent template selector/preview/versioned copy, reviewed user grant/entry/revocation isolation, real failure/audit trace/20 repeated SPA/detail transitions/exception lifecycle, saved density/timezone/reload/account isolation, no component/runtime errors');
-} finally {await browser?.close();if(server)await new Promise(r=>server.httpServer.close(r));backend.kill('SIGTERM');await new Promise(r=>backend.exitCode!==null?r():backend.once('exit',r));await rm(temp,{recursive:true,force:true});}
+} finally {await browser?.close();if(server)await new Promise(r=>server.httpServer.close(r));if(wslBackend){const stop=spawn('wsl.exe',['-e','pkill','-f',backendData],{stdio:'ignore'});await new Promise(r=>stop.once('exit',r));}backend.kill('SIGTERM');await new Promise(r=>backend.exitCode!==null?r():backend.once('exit',r));if(wslBackend){const cleanup=spawn('wsl.exe',['-e','rm','-f',backendData],{stdio:'ignore'});await new Promise(r=>cleanup.once('exit',r));}await rm(temp,{recursive:true,force:true});}
