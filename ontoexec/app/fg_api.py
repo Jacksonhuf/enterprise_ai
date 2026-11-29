@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import Body, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from . import d, e, resolver, scenario, store
 from .config import DATA_DIR, boolean_env, startup_bootstrap_enabled
@@ -372,8 +372,73 @@ class FGAuthorization:
         }
 
 
+_HEALTH_STORES = {
+    "completion_cache": "completion_cache_status",
+    "completion_event_recovery": None,
+    "sync_journal": "sync_journal_store_status",
+    "cancel_request": "cancel_request_store_status",
+    "cancel_intent": "cancel_intent_store_status",
+    "abort_signal": "abort_signal_store_status",
+    "context_receipt": "context_receipt_store_status",
+    "platform_database": "platform_database_status",
+    "scenario_database": "scenario_database_status",
+}
+
+
+def _health_prometheus(body: dict) -> str:
+    lines = [
+        "# HELP cognara_de_health_up D/E aggregate health is UP",
+        "# TYPE cognara_de_health_up gauge",
+        f"cognara_de_health_up {1 if body.get('status') == 'UP' else 0}",
+    ]
+    for name in (
+        "outbox_total",
+        "outbox_pending",
+        "outbox_retry_ready",
+        "outbox_retry_waiting",
+        "outbox_exhausted",
+    ):
+        value = body.get(name)
+        if type(value) is int and value >= 0:
+            lines.extend([
+                f"# HELP cognara_de_{name} D/E {name.replace('_', ' ')}",
+                f"# TYPE cognara_de_{name} gauge",
+                f"cognara_de_{name} {value}",
+            ])
+    pending = body.get("outbox_pending_audit_outcomes")
+    exhausted = body.get("outbox_exhausted_audit_outcomes")
+    for outcome in ("success", "accepted", "denied", "failed", "partial", "canceled"):
+        for prefix, counts in (
+            ("pending", pending),
+            ("exhausted", exhausted),
+        ):
+            value = counts.get(outcome) if isinstance(counts, dict) else None
+            if type(value) is int and value >= 0:
+                lines.append(
+                    f'cognara_de_outbox_audit_{prefix}{{outcome="{outcome}"}} {value}'
+                )
+    recovery = body.get("completion_event_recovery_pending")
+    if type(recovery) is int and recovery >= 0:
+        lines.extend([
+            "# HELP cognara_de_completion_event_recovery_pending Completion event batches waiting to enqueue",
+            "# TYPE cognara_de_completion_event_recovery_pending gauge",
+            f"cognara_de_completion_event_recovery_pending {recovery}",
+        ])
+    lines.extend([
+        "# HELP cognara_de_store_up Fixed D/E critical-store availability",
+        "# TYPE cognara_de_store_up gauge",
+    ])
+    for label, field in _HEALTH_STORES.items():
+        if field is None:
+            value = recovery == 0 if type(recovery) is int else 0
+        else:
+            value = 1 if body.get(field) in ("AVAILABLE", "NOT_REQUIRED", "DISABLED") else 0
+        lines.append(f'cognara_de_store_up{{store="{label}"}} {value}')
+    return "\n".join(lines) + "\n"
+
+
 @app.get("/healthz")
-def health():
+def health(request: Request):
     from .fg_abort_signal import abort_store_status, async_abort_enabled
     from .fg_async_tasks import async_task_store_status, async_tasks_enabled
     from .fg_cancel import cancel_store_status
@@ -389,9 +454,16 @@ def health():
         outbox = outbox_delivery_snapshot()
     except (OSError, ValueError):
         # Unknown counts must not masquerade as an empty/delivered queue.
-        return JSONResponse(status_code=503, content={
+        unavailable = {
             "status": "DEGRADED", "outbox_delivery_status": "UNAVAILABLE",
-        })
+        }
+        if request.query_params.get("format") == "prometheus":
+            return PlainTextResponse(
+                _health_prometheus(unavailable),
+                status_code=503,
+                media_type="text/plain; version=0.0.4; charset=utf-8",
+            )
+        return JSONResponse(status_code=503, content=unavailable)
     task_store_status = async_task_store_status()
     completion_status = completion_store_status()
     completion_recovery_pending = completion_recovery_pending_count()
@@ -446,6 +518,12 @@ def health():
         "platform_database_status": database_status,
         "scenario_database_status": scenario_database_status,
     }
+    if request.query_params.get("format") == "prometheus":
+        return PlainTextResponse(
+            _health_prometheus(body),
+            status_code=503 if degraded else 200,
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
     if degraded:
         return JSONResponse(status_code=503, content=body)
     return body

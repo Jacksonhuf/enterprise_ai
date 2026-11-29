@@ -238,6 +238,16 @@ python run.py
 
 `GET /healthz` 的 `adapters` 字段会回显当前模式。
 
+本地Prometheus/OpenMetrics抓取可使用：
+
+```bash
+curl 'http://127.0.0.1:8000/healthz?format=prometheus'
+```
+
+不带`format`时仍返回原JSON。Prometheus文本只包含固定健康、outbox重试、
+审计outcome积压和关键存储gauge，不包含事件正文、路径、凭据或异常文本。
+健康降级或outbox不可读时HTTP返回503。
+
 ---
 
 ## 8. 已经落地的关键点
