@@ -4178,3 +4178,13 @@ error、pageerror或未捕获运行时错误。Cognara静态/交互测试`155/15
 重跑通过，不改依赖清单。本次仍未启动正式Container，也未完成正式SessionService、
 消息/路由装配、生产身份/A-B-C/MySQL联调，R15保持开发中。证据见
 [test-report-r15-host-session-latest-20261130.md](test-report-r15-host-session-latest-20261130.md)。
+
+### 2026-11-30 增量：R15 release路由计数与正式宿主启动
+
+修复正式`cmd/server`在`GIN_MODE=release`下误报“registered 0 routes”的问题：
+路由数改为读取完成后的`gin.Engine.Routes()`，不再依赖仅debug模式调用的Gin钩子。
+release模式单测与`cmd/server`编译通过；以临时SQLite启动正式Container后，
+`/health`为200、`GET /api/v1/sessions`为401（证明路由存在且认证前置），启动日志
+准确显示546条路由，SIGTERM正常清理。仍未连接生产身份/A-B-C/MySQL、TLS、多实例
+和联合UAT，R15保持开发中。证据见
+[test-report-r15-route-count-release-startup-20261130.md](test-report-r15-route-count-release-startup-20261130.md)。

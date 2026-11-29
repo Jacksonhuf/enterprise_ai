@@ -1,0 +1,125 @@
+diff --git a/backend/platform/cmd/server/main.go b/backend/platform/cmd/server/main.go
+index fd27d16..c890283 100644
+--- a/backend/platform/cmd/server/main.go
++++ b/backend/platform/cmd/server/main.go
+@@ -147,7 +147,7 @@ func main() {
+ 			done()
+ 		}()
+ 
+-		runtime.LogGinRouteCount(context.Background())
++		runtime.LogGinRouteCount(context.Background(), router)
+ 		logger.Infof(context.Background(), "Server is running at %s", addr)
+ 		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
+ 			return fmt.Errorf("server error: %v", err)
+diff --git a/backend/platform/internal/runtime/startup.go b/backend/platform/internal/runtime/startup.go
+index 2c5646f..ca905fc 100644
+--- a/backend/platform/internal/runtime/startup.go
++++ b/backend/platform/internal/runtime/startup.go
+@@ -6,7 +6,6 @@ import (
+ 	"os"
+ 	"sort"
+ 	"strings"
+-	"sync/atomic"
+ 
+ 	"github.com/gin-gonic/gin"
+ 
+@@ -19,14 +18,13 @@ import (
+ // route (we have ~150 of them). DebugMode features (panic recovery
+ // stacktraces, runtime warnings) are preserved.
+ //
+-// In place of the per-route spam, prints a single summary line at the
+-// end of router build with the route count.
++// In place of the per-route spam, the caller prints a single summary line
++// from the completed router's route table.
+ //
+ // Call once at the start of main(), before container.BuildContainer.
+ func SilenceGinRouteSpam() {
+-	var count int64
+ 	gin.DebugPrintRouteFunc = func(httpMethod, absolutePath, handlerName string, nuHandlers int) {
+-		atomic.AddInt64(&count, 1)
++		// Intentionally suppress Gin's per-route startup lines.
+ 	}
+ 	// gin.DebugPrintFunc handles non-route debug lines (e.g. "Listening
+ 	// and serving HTTP"). Route them through the structured logger so
+@@ -40,22 +38,23 @@ func SilenceGinRouteSpam() {
+ 		}
+ 		logger.Info(context.Background(), "[gin] "+msg)
+ 	}
+-	// Expose a way to print the suppressed count once routes are wired up.
+-	ginRouteCount = &count
+ }
+ 
+-// ginRouteCount is set by SilenceGinRouteSpam and read by LogGinRouteCount
+-// so callers can print a one-line summary after router build.
+-var ginRouteCount *int64
+-
+-// LogGinRouteCount writes a single summary line for the number of routes
+-// Gin registered. Safe to call even if SilenceGinRouteSpam wasn't called
+-// (it just becomes a no-op).
+-func LogGinRouteCount(ctx context.Context) {
+-	if ginRouteCount == nil {
++// LogGinRouteCount writes a single summary line from the completed router.
++// Gin only invokes DebugPrintRouteFunc in debug mode, so counting through
++// that hook reports zero in release mode even when routes are mounted.
++func LogGinRouteCount(ctx context.Context, engine *gin.Engine) {
++	if engine == nil {
+ 		return
+ 	}
+-	logger.Infof(ctx, "[gin] registered %d routes", atomic.LoadInt64(ginRouteCount))
++	logger.Infof(ctx, "[gin] registered %d routes", ginRouteCount(engine))
++}
++
++func ginRouteCount(engine *gin.Engine) int {
++	if engine == nil {
++		return 0
++	}
++	return len(engine.Routes())
+ }
+ 
+ // envVarSpec describes one env var to surface in the startup banner.
+diff --git a/backend/platform/internal/runtime/startup_test.go b/backend/platform/internal/runtime/startup_test.go
+new file mode 100644
+index 0000000..f920359
+--- /dev/null
++++ b/backend/platform/internal/runtime/startup_test.go
+@@ -0,0 +1,40 @@
++package runtime
++
++import (
++	"net/http"
++	"testing"
++
++	"github.com/gin-gonic/gin"
++)
++
++func TestGinRouteCountUsesCompletedRouterInReleaseMode(t *testing.T) {
++	previousMode := gin.Mode()
++	gin.SetMode(gin.ReleaseMode)
++	t.Cleanup(func() {
++		gin.SetMode(previousMode)
++	})
++
++	engine := gin.New()
++	engine.GET("/health", func(*gin.Context) {})
++	engine.GET("/api/v1/sessions", func(*gin.Context) {})
++	engine.POST("/api/v1/sessions", func(*gin.Context) {})
++
++	if got := ginRouteCount(engine); got != 3 {
++		t.Fatalf("ginRouteCount() = %d, want 3", got)
++	}
++	if got := ginRouteCount(nil); got != 0 {
++		t.Fatalf("ginRouteCount(nil) = %d, want 0", got)
++	}
++	if !engineHasRoute(engine, http.MethodPost, "/api/v1/sessions") {
++		t.Fatal("expected POST /api/v1/sessions in completed route table")
++	}
++}
++
++func engineHasRoute(engine *gin.Engine, method string, path string) bool {
++	for _, route := range engine.Routes() {
++		if route.Method == method && route.Path == path {
++			return true
++		}
++	}
++	return false
++}
