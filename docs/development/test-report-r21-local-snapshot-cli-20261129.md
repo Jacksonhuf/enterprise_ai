@@ -1,0 +1,65 @@
+# R21 本地关键状态快照CLI专项（2026-11-29）
+
+## 目标
+
+将恢复演练中的临时复制逻辑落成可复用、只处理固定关键文件的本地运维脚本，避免操作者
+手工遗漏取消、中止或执行恢复状态。
+
+## 实现
+
+`ontoexec/scripts/fg_local_snapshot.py`提供：
+
+```text
+create  --data-dir PATH --output PATH
+restore --snapshot PATH --data-dir PATH --confirm
+```
+
+固定清单：
+
+- 完成缓存、context receipt、event outbox；
+- 取消请求、取消意图、协作中止；
+- 同步in-flight日志、异步任务。
+
+`create`：
+
+- 输出目录必须不存在；
+- 在同目录临时目录复制和计算SHA-256，完成后原子改名发布；
+- manifest记录每个存在文件的大小/摘要及缺失文件；
+- 缺少文件是明确空状态，不创建伪造空文件；
+- 拒绝源文件或manifest通过符号链接绕过固定清单。
+
+`restore`：
+
+- 必须先校验manifest结构、完整文件清单、大小和全部SHA-256；
+- 未显式提供`--confirm`时零写入；
+- 全部快照验证通过后才写目标临时文件、fsync并替换；
+- 快照中缺失的文件不自动删除目标现有文件，避免把“快照时为空”误作删除授权；
+- 错误输出固定，不回显路径、manifest或文件内容。
+
+## 验证
+
+```powershell
+$env:PYTHONUTF8='1'
+..\.venv-integration\Scripts\python.exe -W error::ResourceWarning -m unittest `
+  tests.test_fg_local_snapshot_cli tests.test_r21_platform_db_backup_restore
+```
+
+结果：9项通过。覆盖创建/校验/显式恢复、无确认零写入、损坏快照预验证、
+已有输出保护、无效目标不创建、CLI错误不泄露路径或内容。
+
+完整discovery：
+
+```text
+Ran 392 tests in 48.102s
+OK (skipped=3)
+```
+
+`compileall`、`pip check`和`git diff --check`通过。
+
+## 边界
+
+- 本工具只处理本地JSON/JSONL关键状态，不备份平台SQLite、业务库、MySQL、证据文件或密钥。
+- 多文件恢复按文件原子替换，但整体不是跨文件/跨数据库原子事务；恢复过程中崩溃仍可能
+  留下混合版本。
+- 不提供加密、远端对象存储、保留期、RPO/RTO或生产权限控制。
+- R21保持部分交付。

@@ -3795,3 +3795,15 @@ Python编译、依赖和差异检查通过。真实MySQL、多实例、SLO与联
 通过。JSON与SQLite仍非跨存储原子备份，生产MySQL/PITR、RPO/RTO、多实例和联合UAT仍待，
 R14/R21保持开发中或部分交付。证据见
 [test-report-r21-cancel-recovery-snapshot-20261129.md](test-report-r21-cancel-recovery-snapshot-20261129.md)。
+
+### 2026-11-29 增量：R21本地关键状态快照CLI
+
+新增`ontoexec/scripts/fg_local_snapshot.py`，为完成缓存、context receipt、outbox、
+取消请求/意图、协作中止、同步in-flight和异步任务提供固定清单的本地快照。创建使用
+临时目录+SHA-256 manifest后原子发布；恢复先校验全部文件，未提供`--confirm`零写入，
+快照缺失文件不自动删除目标现状，错误不回显路径或内容。
+
+快照CLI与恢复演练`9/9`、完整discovery`392`项且`OK (skipped=3)`，Python编译、依赖
+和差异检查通过。仍只覆盖本地JSON，不包含SQLite/业务库/证据/密钥，不是跨存储原子恢复，
+生产MySQL/PITR、RPO/RTO和联合UAT仍待，R21保持部分交付。证据见
+[test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
