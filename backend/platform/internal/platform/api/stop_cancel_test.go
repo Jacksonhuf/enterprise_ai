@@ -68,3 +68,56 @@ func TestStopInFlightWithoutExecutionIDIsExplicitlyNotSupported(t *testing.T) {
 		t.Fatal(body)
 	}
 }
+
+func TestStopWithoutActiveExecutionDoesNotInventCancellation(t *testing.T) {
+	f := setup(t)
+	id := f.session()
+	raw := f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/stop", map[string]any{}, 409)
+	body := decode(t, raw)
+	envelope, _ := body["error"].(map[string]any)
+	if envelope["code"] != "REFERENCE_NOT_READY" {
+		t.Fatalf("unexpected error envelope: %v", body)
+	}
+	if len(f.store.Read().Sessions[id].Messages) != 0 {
+		t.Fatal("stop without an execution changed session messages")
+	}
+}
+
+func TestPendingToolTurnStopReportsPendingTurnWithoutActiveTurn(t *testing.T) {
+	f := setup(t)
+	id := f.session()
+	if err := f.store.Update(func(st *app.State) error {
+		session := st.Sessions[id]
+		session.ActiveTurnID = ""
+		session.PendingToolTurn = &app.PendingToolTurn{
+			TurnID:             "turn-tool-pending",
+			AssistantMessageID: "assistant-tool-pending",
+			Calls: []app.ToolCallReceipt{{
+				ID:    "tool-pending",
+				State: "UNCERTAIN",
+			}},
+		}
+		st.Sessions[id] = session
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	body := decode(t, f.request(
+		"demo-user",
+		"POST",
+		"/api/v1/sessions/"+id+"/stop",
+		map[string]any{},
+		200,
+	))
+	if body["turn_id"] != "turn-tool-pending" ||
+		body["remote_cancel_status"] != "NOT_SUPPORTED" ||
+		body["recovery_required"] != true {
+		t.Fatalf("pending tool turn was not reported safely: %v", body)
+	}
+	session := f.store.Read().Sessions[id]
+	if session.PendingToolTurn == nil ||
+		session.PendingToolTurn.Calls[0].State != "UNCERTAIN" {
+		t.Fatalf("stop discarded the recovery journal: %+v", session.PendingToolTurn)
+	}
+}

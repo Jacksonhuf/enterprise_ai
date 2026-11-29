@@ -16,6 +16,9 @@ function resolveChromium() {
     "/usr/bin/chromium-browser",
     "/usr/bin/google-chrome-stable",
     "/usr/bin/google-chrome",
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
   ].filter(Boolean);
   for (const path of candidates) {
     try {
@@ -232,6 +235,20 @@ try {
     }
   }
 
+  async function openChat() {
+    await page.goto("http://127.0.0.1:14174/apps");
+    await page.waitForLoadState("networkidle");
+    await page
+      .locator(".application-card")
+      .first()
+      .getByRole("button", { name: /^进入应用：/ })
+      .click();
+    await page.waitForURL("**/chat/**");
+    textarea = page.locator(".composer textarea");
+    await textarea.waitFor();
+    sessionID = new URL(page.url()).pathname.split("/chat/")[1];
+  }
+
   await send(5);
   await page
     .getByText("本次查询未返回满足条件的数据。EMPTY 表示无数据，不等同于数值 0。", {
@@ -296,17 +313,7 @@ try {
   }
   await capture("r12-gamma-error-1280.png");
 
-  await page.goto("http://127.0.0.1:14174/apps");
-  await page.waitForLoadState("networkidle");
-  await page
-    .locator(".application-card")
-    .first()
-    .getByRole("button", { name: /^进入应用：/ })
-    .click();
-  await page.waitForURL("**/chat/**");
-  textarea = page.locator(".composer textarea");
-  await textarea.waitFor();
-  sessionID = new URL(page.url()).pathname.split("/chat/")[1];
+  await openChat();
   await send(10);
   await page.getByRole("button", { name: "停止接收", exact: true }).waitFor();
   const stopResponse = page.waitForResponse(
@@ -325,8 +332,54 @@ try {
     .waitFor();
   assert.equal(await page.locator(".message.assistant").count(), 0);
   await capture("r14-stop-not-supported-1280.png");
+
+  const statusCases = [
+    ["ACCEPTED", "远端已受理取消请求，但受理不等于已经停止。"],
+    ["CANCELED", "远端报告执行已取消。"],
+    ["ALREADY_TERMINAL", "远端执行已经结束，本次取消没有重新执行业务。"],
+    ["UNREACHABLE", "无法连接远端确认取消状态。"],
+    ["UNKNOWN", "远端执行状态未知，可能仍在运行。"],
+  ];
+  for (const [status, expected] of statusCases) {
+    await openChat();
+    await send(10);
+    await page.getByRole("button", { name: "停止接收", exact: true }).waitFor();
+    await page.route(
+      `**/api/v1/sessions/${sessionID}/stop`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            remote_cancel_status: status,
+            recovery_required: true,
+            turn_id: `turn-${status.toLowerCase()}`,
+          }),
+        });
+      },
+    );
+    const stopResponse = page.waitForResponse(
+      (candidate) =>
+        candidate.request().method() === "POST" &&
+        candidate.url().endsWith(`/api/v1/sessions/${sessionID}/stop`),
+    );
+    await page.getByRole("button", { name: "停止接收", exact: true }).click();
+    assert.equal((await stopResponse).status(), 200);
+    const notice = page.locator(".chat-stop-notice");
+    await notice.getByText(expected, { exact: false }).waitFor();
+    await notice
+      .getByText("后端保留了恢复凭据", { exact: false })
+      .waitFor();
+    assert.equal(
+      await page.locator(".message.assistant").count(),
+      0,
+      `${status} must stop local receipt without creating an assistant message`,
+    );
+    await page.unroute(`**/api/v1/sessions/${sessionID}/stop`);
+  }
   console.log(
-    "PASS R12-gamma: EMPTY/PARTIAL persisted; 403/503/504 left no assistant output; stop reports NOT_SUPPORTED",
+    "PASS R12-gamma: EMPTY/PARTIAL persisted; 403/503/504 left no assistant output; stop status/recovery matrix rendered without assistant output",
   );
 } finally {
   await browser?.close();
