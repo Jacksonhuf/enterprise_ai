@@ -27,6 +27,8 @@ restore --snapshot PATH --data-dir PATH --confirm
 - manifest记录每个存在文件的大小/摘要及缺失文件；
 - 缺少文件是明确空状态，不创建伪造空文件；
 - 拒绝源文件或manifest通过符号链接绕过固定清单。
+- 可选`--platform-db`通过SQLite在线backup生成`platform.db`，在快照内执行
+  `PRAGMA integrity_check`并记录SHA-256/大小；旧JSON-only manifest保持兼容。
 
 `restore`：
 
@@ -35,6 +37,8 @@ restore --snapshot PATH --data-dir PATH --confirm
 - 全部快照验证通过后才写目标临时文件、fsync并替换；
 - 快照中缺失的文件不自动删除目标现有文件，避免把“快照时为空”误作删除授权；
 - 错误输出固定，不回显路径、manifest或文件内容。
+- 含平台库的快照必须通过`--target-platform-db`显式指定恢复目标；在全部JSON与平台库
+  校验完成前不写任何目标。
 
 ## 验证
 
@@ -44,13 +48,13 @@ $env:PYTHONUTF8='1'
   tests.test_fg_local_snapshot_cli tests.test_r21_platform_db_backup_restore
 ```
 
-结果：9项通过。覆盖创建/校验/显式恢复、无确认零写入、损坏快照预验证、
-已有输出保护、无效目标不创建、CLI错误不泄露路径或内容。
+结果：10项通过。覆盖创建/校验/显式恢复、无确认零写入、损坏快照预验证、
+已有输出保护、无效目标不创建、平台SQLite一致性备份/恢复和CLI错误不泄露路径或内容。
 
 完整discovery：
 
 ```text
-Ran 392 tests in 48.102s
+Ran 401 tests in 88.194s
 OK (skipped=3)
 ```
 
@@ -58,7 +62,7 @@ OK (skipped=3)
 
 ## 边界
 
-- 本工具只处理本地JSON/JSONL关键状态，不备份平台SQLite、业务库、MySQL、证据文件或密钥。
+- 平台SQLite为可选单库逻辑一致性备份；不备份业务库、MySQL、证据文件或密钥。
 - 多文件恢复按文件原子替换，但整体不是跨文件/跨数据库原子事务；恢复过程中崩溃仍可能
   留下混合版本。
 - 不提供加密、远端对象存储、保留期、RPO/RTO或生产权限控制。

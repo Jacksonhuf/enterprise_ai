@@ -310,17 +310,20 @@ asset.context.read；服务与直接执行的完成缓存写入在同进程内�
 ```bash
 python scripts/fg_local_snapshot.py create \
   --data-dir /path/to/de-data \
+  --platform-db /path/to/de-data/platform.db \
   --output /path/to/new-snapshot
 
 python scripts/fg_local_snapshot.py restore \
   --snapshot /path/to/new-snapshot \
   --data-dir /path/to/de-data \
+  --target-platform-db /path/to/restored/platform.db \
   --confirm
 ```
 
-快照只包含完成缓存、context receipt、outbox、取消/中止及执行恢复JSON，不包含
-SQLite、业务库、证据文件或密钥。恢复前验证全部文件摘要；快照缺失文件不会删除目标
-现有文件。多文件恢复不是跨存储原子事务，生产备份/PITR仍需按R21专项执行。
+快照包含完成缓存、context receipt、outbox、取消/中止及执行恢复JSON；可选通过
+`--platform-db`加入平台SQLite一致性备份。不包含业务库、证据文件或密钥。恢复前验证
+全部文件摘要和SQLite完整性；快照缺失文件不会删除目标现有文件。多文件恢复不是跨存储
+原子事务，生产备份/PITR仍需按R21专项执行。
 
 ## 11. 相关文档
 

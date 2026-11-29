@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,6 +103,56 @@ class LocalSnapshotCliTests(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 restore_snapshot(output, root / "missing", confirm=True)
+
+    def test_platform_database_uses_consistent_backup_and_explicit_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            data.mkdir()
+            critical = data / CRITICAL_FILES[0]
+            critical.write_text('{"completed":true}\n', encoding="utf-8")
+            platform = root / "platform.db"
+            with closing(sqlite3.connect(platform)) as connection, connection:
+                connection.execute("CREATE TABLE marker(value TEXT)")
+                connection.execute("INSERT INTO marker VALUES ('preserved')")
+            snapshot = root / "snapshot"
+
+            manifest = create_snapshot(
+                data,
+                snapshot,
+                platform_db=platform,
+            )
+            self.assertEqual(
+                manifest["platform_database"]["integrity"],
+                "ok",
+            )
+            with closing(sqlite3.connect(platform)) as connection, connection:
+                connection.execute("UPDATE marker SET value='changed'")
+            critical.write_text('{"completed":false}\n', encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                restore_snapshot(snapshot, data, confirm=True)
+            self.assertFalse(
+                json.loads(critical.read_text(encoding="utf-8"))["completed"]
+            )
+
+            restored_database = root / "restored-platform.db"
+            result = restore_snapshot(
+                snapshot,
+                data,
+                confirm=True,
+                target_platform_db=restored_database,
+            )
+
+            self.assertTrue(
+                json.loads(critical.read_text(encoding="utf-8"))["completed"]
+            )
+            self.assertEqual(result["restored_platform_database"], restored_database.name)
+            with closing(sqlite3.connect(restored_database)) as connection:
+                self.assertEqual(
+                    connection.execute("SELECT value FROM marker").fetchone()[0],
+                    "preserved",
+                )
 
     def test_cli_errors_do_not_echo_private_paths_or_content(self):
         with tempfile.TemporaryDirectory(prefix="private-snapshot-") as tmp:
