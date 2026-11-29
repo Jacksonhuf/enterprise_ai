@@ -40,6 +40,17 @@ title=R15 persistence gate
 服务重启后原 Session ID、标题与租户归属保持可读，证明正式 Auth、Tenant、
 SessionService、Router 与持久化层主链已接通。
 
+## Session 归属隔离
+
+使用同一数据库注册第二个用户并分别登录：
+
+```text
+用户1读取自己的Session       → 200
+用户2读取用户1的同一Session  → 404 session not found
+```
+
+响应体不泄露 Session 内容；ownership 检查在业务读取前失败关闭。
+
 ## 安全性
 
 - 临时 JWT/AES/Signing Key 仅用于隔离测试；
@@ -52,5 +63,6 @@ SessionService、Router 与持久化层主链已接通。
 
 - 仍是 SQLite 单实例，不是生产 MySQL/PostgreSQL 或 R20 多实例；
 - 使用本地账号，不是共享生产 SSO/JWT；
+- 用户归属隔离只验证本地JWT与Session ownership，不替代生产身份撤销/轮换；
 - 未验证真实消息/模型执行、A/B/C、MCP、TLS、SLO 或联合 UAT；
 - R15 保持开发中。

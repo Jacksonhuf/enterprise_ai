@@ -4194,7 +4194,8 @@ release模式单测与`cmd/server`编译通过；以临时SQLite启动正式Cont
 在正式`cmd/server`、release模式和临时SQLite上完成本地注册201、登录200、
 创建Session 201、读取200；停止服务并使用同一数据库重启后重新登录200，原
 Session读取200且标题保持不变。该结果证明正式Auth、Tenant、SessionService、
-Router和持久化主链已接通。临时JWT/AES/Signing Key与账号仅在系统临时目录，
+Router和持久化主链已接通；第二个用户读取该Session返回404，ownership隔离
+失败关闭。临时JWT/AES/Signing Key与账号仅在系统临时目录，
 未输出秘密。仍不是生产身份/MySQL/TLS/多实例、真实A-B-C/模型或联合UAT，
 R15保持开发中。证据见
 [test-report-r15-auth-session-restart-20261130.md](test-report-r15-auth-session-restart-20261130.md)。
