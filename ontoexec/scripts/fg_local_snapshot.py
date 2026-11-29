@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -46,7 +47,14 @@ def _load_manifest(snapshot: Path) -> dict[str, Any]:
     manifest = read_json(path)
     if (
         not isinstance(manifest, dict)
-        or set(manifest) != {"schema_version", "created_at", "files", "missing_files"}
+        or not {"schema_version", "created_at", "files", "missing_files"}.issubset(manifest)
+        or set(manifest) - {
+            "schema_version",
+            "created_at",
+            "files",
+            "missing_files",
+            "platform_database",
+        }
         or manifest.get("schema_version") != SCHEMA_VERSION
         or not isinstance(manifest.get("created_at"), str)
         or not isinstance(manifest.get("files"), dict)
@@ -74,6 +82,19 @@ def _load_manifest(snapshot: Path) -> dict[str, Any]:
             or metadata["size"] < 0
         ):
             raise ValueError("Snapshot manifest file metadata is invalid")
+    platform = manifest.get("platform_database")
+    if platform is not None and (
+        not isinstance(platform, dict)
+        or set(platform) != {"filename", "sha256", "size", "integrity"}
+        or platform.get("filename") != "platform.db"
+        or not isinstance(platform.get("sha256"), str)
+        or len(platform["sha256"]) != 64
+        or any(char not in "0123456789abcdef" for char in platform["sha256"])
+        or type(platform.get("size")) is not int
+        or platform["size"] < 0
+        or platform.get("integrity") != "ok"
+    ):
+        raise ValueError("Snapshot platform database metadata is invalid")
     return manifest
 
 
@@ -90,10 +111,46 @@ def verify_snapshot(snapshot: Path) -> dict[str, Any]:
             or _digest(source) != metadata["sha256"]
         ):
             raise ValueError("Snapshot file verification failed")
+    platform = manifest.get("platform_database")
+    if platform is not None:
+        database = snapshot / platform["filename"]
+        if (
+            database.is_symlink()
+            or not database.is_file()
+            or database.stat().st_size != platform["size"]
+            or _digest(database) != platform["sha256"]
+            or _sqlite_integrity(database) != "ok"
+        ):
+            raise ValueError("Snapshot platform database verification failed")
     return manifest
 
 
-def create_snapshot(data_dir: Path, output: Path) -> dict[str, Any]:
+def _sqlite_integrity(path: Path) -> str:
+    connection = sqlite3.connect(path)
+    try:
+        return connection.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        connection.close()
+
+
+def _backup_sqlite(source: Path, target: Path) -> None:
+    uri = source.resolve().as_uri() + "?mode=ro"
+    source_connection = sqlite3.connect(uri, uri=True)
+    target_connection = sqlite3.connect(target)
+    try:
+        source_connection.backup(target_connection)
+        target_connection.commit()
+    finally:
+        target_connection.close()
+        source_connection.close()
+
+
+def create_snapshot(
+    data_dir: Path,
+    output: Path,
+    *,
+    platform_db: Path | None = None,
+) -> dict[str, Any]:
     if not data_dir.is_dir():
         raise ValueError("Data directory is unavailable")
     if output.exists():
@@ -123,6 +180,21 @@ def create_snapshot(data_dir: Path, output: Path) -> dict[str, Any]:
             "files": files,
             "missing_files": missing,
         }
+        if platform_db is not None:
+            if platform_db.is_symlink() or not platform_db.is_file():
+                raise ValueError("Platform database is unavailable")
+            database = temporary / "platform.db"
+            _backup_sqlite(platform_db, database)
+            os.chmod(database, 0o600)
+            integrity = _sqlite_integrity(database)
+            if integrity != "ok":
+                raise ValueError("Platform database integrity check failed")
+            manifest["platform_database"] = {
+                "filename": "platform.db",
+                "sha256": _digest(database),
+                "size": database.stat().st_size,
+                "integrity": "ok",
+            }
         manifest_path = temporary / MANIFEST_NAME
         with manifest_path.open("w", encoding="utf-8") as handle:
             handle.write(json.dumps(manifest, ensure_ascii=False, sort_keys=True) + "\n")
@@ -136,12 +208,21 @@ def create_snapshot(data_dir: Path, output: Path) -> dict[str, Any]:
     return manifest
 
 
-def restore_snapshot(snapshot: Path, data_dir: Path, *, confirm: bool) -> dict[str, Any]:
+def restore_snapshot(
+    snapshot: Path,
+    data_dir: Path,
+    *,
+    confirm: bool,
+    target_platform_db: Path | None = None,
+) -> dict[str, Any]:
     if not confirm:
         raise ValueError("Restore requires explicit confirmation")
     if not data_dir.is_dir():
         raise ValueError("Restore target directory is unavailable")
     manifest = verify_snapshot(snapshot)
+    platform = manifest.get("platform_database")
+    if platform is not None and target_platform_db is None:
+        raise ValueError("Platform database restore target is required")
     restored = []
     for name in manifest["files"]:
         source = snapshot / name
@@ -158,9 +239,26 @@ def restore_snapshot(snapshot: Path, data_dir: Path, *, confirm: bool) -> dict[s
         finally:
             if temporary.exists():
                 temporary.unlink()
+    restored_platform = None
+    if platform is not None:
+        assert target_platform_db is not None
+        target_platform_db.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target_platform_db.with_name(
+            target_platform_db.name + ".restore.tmp"
+        )
+        try:
+            shutil.copy2(snapshot / platform["filename"], temporary)
+            if _sqlite_integrity(temporary) != "ok":
+                raise ValueError("Platform database restore integrity check failed")
+            os.replace(temporary, target_platform_db)
+            restored_platform = str(target_platform_db.name)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
     return {
         "restored_files": restored,
         "missing_in_snapshot": manifest["missing_files"],
+        "restored_platform_database": restored_platform,
     }
 
 
@@ -170,14 +268,20 @@ def main(argv: list[str] | None = None) -> int:
     create = subparsers.add_parser("create")
     create.add_argument("--data-dir", type=Path, required=True)
     create.add_argument("--output", type=Path, required=True)
+    create.add_argument("--platform-db", type=Path)
     restore = subparsers.add_parser("restore")
     restore.add_argument("--snapshot", type=Path, required=True)
     restore.add_argument("--data-dir", type=Path, required=True)
+    restore.add_argument("--target-platform-db", type=Path)
     restore.add_argument("--confirm", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.command == "create":
-            manifest = create_snapshot(args.data_dir, args.output)
+            manifest = create_snapshot(
+                args.data_dir,
+                args.output,
+                platform_db=args.platform_db,
+            )
             result = {
                 "snapshot_created": True,
                 "file_count": len(manifest["files"]),
@@ -188,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.snapshot,
                 args.data_dir,
                 confirm=args.confirm,
+                target_platform_db=args.target_platform_db,
             )
     except (OSError, ValueError):
         print("Local snapshot operation failed; no unverified file was restored.", file=sys.stderr)

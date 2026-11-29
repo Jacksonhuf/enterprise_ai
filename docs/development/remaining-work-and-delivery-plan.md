@@ -3808,6 +3808,17 @@ E输出Schema校验。上述门禁均已恢复，场景输出Schema按实际映�
 多实例或联合UAT，R19/R12保持开发中。证据见
 [test-report-r19-scenario-isolated-acceptance-20261129.md](test-report-r19-scenario-isolated-acceptance-20261129.md)。
 
+### 2026-11-29 增量：R21本地快照纳入平台SQLite
+
+本地关键状态快照CLI新增可选`--platform-db`：使用SQLite在线backup生成快照内
+`platform.db`，执行`PRAGMA integrity_check`并记录SHA-256/大小。恢复必须显式提供
+`--target-platform-db`，全部JSON与平台库验证通过后才写入目标；旧JSON-only快照继续兼容。
+
+快照/恢复专项`10/10`、完整discovery`401`项`OK (skipped=3)`通过，Python编译、依赖
+和差异检查通过。多文件恢复仍非跨存储原子事务，生产MySQL/PITR、RPO/RTO和联合UAT仍待，
+R21保持部分交付。证据见
+[test-report-r21-local-snapshot-cli-20261129.md](test-report-r21-local-snapshot-cli-20261129.md)。
+
 ### 2026-11-29 增量：R21控制台LLM接入安全回归修复
 
 最新控制台业务语言/真LLM提交曾移除管理员与开发接口默认拒绝、启动显式初始化、有限
