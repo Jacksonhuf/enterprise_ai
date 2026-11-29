@@ -148,6 +148,45 @@ def test_health_partitions_audit_outcomes_without_counting_usage(queue):
     assert "private-" not in TestClient(fg_api.app).get("/healthz").text
 
 
+def test_health_prometheus_exposes_fixed_backlog_gauges(queue):
+    events._save_outbox([
+        audit_row("partial", event_id="audit-partial-ready"),
+        audit_row("failed", attempts=8, event_id="audit-failed-exhausted"),
+        row(0, 100),
+    ])
+
+    response = TestClient(fg_api.app).get("/healthz?format=prometheus")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith(
+        "text/plain; version=0.0.4"
+    )
+    text = response.text
+    assert 'cognara_de_outbox_audit_pending{outcome="partial"} 1' in text
+    assert 'cognara_de_outbox_audit_exhausted{outcome="failed"} 1' in text
+    assert 'cognara_de_outbox_audit_pending{outcome="canceled"} 0' in text
+    assert "cognara_de_outbox_pending 2" in text
+    assert "cognara_de_outbox_exhausted 1" in text
+    assert 'cognara_de_store_up{store="completion_event_recovery"}' in text
+    assert "private-" not in text
+
+
+def test_unreadable_health_prometheus_is_503_without_private_details(
+    queue, monkeypatch,
+):
+    monkeypatch.setattr(
+        events,
+        "_load_outbox",
+        Mock(side_effect=PermissionError("private-directory")),
+    )
+
+    response = TestClient(fg_api.app).get("/healthz?format=prometheus")
+
+    assert response.status_code == 503
+    assert "cognara_de_health_up 0" in response.text
+    assert "private-directory" not in response.text
+
+
 def test_health_reports_exhausted_counts_without_payload_or_callbacks(queue, monkeypatch):
     events._save_outbox([row(8)])
     post = Mock(side_effect=AssertionError("health must not send callbacks"))

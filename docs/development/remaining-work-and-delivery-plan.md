@@ -3795,6 +3795,18 @@ outbox健康/排障pytest`50/50`、完整discovery`392`项且`OK (skipped=3)`通
 Prometheus告警、MySQL和多实例聚合仍待，R13/R21保持开发中或部分交付。证据见
 [test-report-r21-outbox-outcome-health-20261129.md](test-report-r21-outbox-outcome-health-20261129.md)。
 
+### 2026-11-29 增量：R21 D/E健康OpenMetrics端点
+
+`GET /healthz?format=prometheus`新增固定OpenMetrics文本，输出健康状态、outbox总量/
+待投递/重试/耗尽、六类审计outcome积压、完成事件恢复待处理数和九个关键存储gauge。
+不带format时JSON响应不变；降级或outbox不可读返回503，不输出事件正文、路径、凭据或
+异常文本，usage事件不计入审计outcome。
+
+健康/outbox pytest`45/45`、完整discovery`392`项且`OK (skipped=3)`通过，Python编译、
+依赖和差异检查通过。尚未实际接入Prometheus抓取/告警、TLS、多实例聚合或生产SLO，
+R21保持部分交付。证据见
+[test-report-r21-health-openmetrics-20261129.md](test-report-r21-health-openmetrics-20261129.md)。
+
 ### 2026-11-29 增量：R21 Python完整回归场景夹具门禁
 
 修复场景验收脚本在`unittest discover`导入阶段直接访问默认业务库的问题。场景指标、
