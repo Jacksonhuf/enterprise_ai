@@ -1,6 +1,7 @@
 """HTTP 接口：D 与 E。"""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import Any
 
 import os
@@ -17,9 +18,6 @@ from .errors import DeError
 from .fg_support import validate_finite_json_numbers
 from . import scenario as scn
 
-app = FastAPI(title="OntoExec", version="0.1.0")
-
-
 def _validate_json_body(body: dict[str, Any]) -> None:
     try:
         validate_finite_json_numbers(body)
@@ -34,7 +32,6 @@ def _boolean_switch(name: str) -> bool:
         return False
 
 
-@app.on_event("startup")
 def _startup() -> None:
     d3.evidence_retain_days()
     boolean_env("DE_ADMIN")
@@ -46,6 +43,15 @@ def _startup() -> None:
         raise RuntimeError(
             "Platform schema is not initialized; run `python -m app.init_db` explicitly"
         )
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    _startup()
+    yield
+
+
+app = FastAPI(title="OntoExec", version="0.1.0", lifespan=lifespan)
 
 
 @app.get("/upstream/v1/status")
