@@ -53,3 +53,65 @@ func TestApplyMySQLOutboxCommitsSchema9(t *testing.T) {
 		t.Fatal("runtime state incomplete", err, len(st.Outbox), plan.OutboxInBody)
 	}
 }
+
+func TestApplyMySQLOutboxVersionSwitchFailurePreservesSchema8(t *testing.T) {
+	if os.Getenv("COGNARA_REQUIRE_MYSQL_TESTS") != "1" {
+		t.Skip("MySQL gated")
+	}
+	ctx := context.Background()
+	dsn := testsupport.MySQLDSN(t)
+	if err := PrepareSchema8IntegrationDB(ctx, dsn); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanMySQLOutbox(ctx, dsn)
+	if err != nil || !plan.ApplySupported {
+		t.Fatal(plan, err)
+	}
+	db := preflightDB(t, dsn)
+	var beforeVersion int
+	var beforeBody []byte
+	if err = db.QueryRow(`SELECT schema_version,body FROM cognara_fg_state WHERE id=1`).Scan(&beforeVersion, &beforeBody); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`
+CREATE TRIGGER fail_outbox_version_switch
+BEFORE UPDATE ON cognara_fg_state
+FOR EACH ROW
+BEGIN
+  IF NEW.schema_version = 9 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'injected version switch failure';
+  END IF;
+END`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = ApplyMySQLOutbox(ctx, dsn, plan.SourceSHA256); err == nil {
+		t.Fatal("injected schema version switch failure was accepted")
+	}
+	var afterVersion int
+	var afterBody []byte
+	if err = db.QueryRow(`SELECT schema_version,body FROM cognara_fg_state WHERE id=1`).Scan(&afterVersion, &afterBody); err != nil {
+		t.Fatal(err)
+	}
+	if afterVersion != beforeVersion || afterVersion != 8 || string(afterBody) != string(beforeBody) {
+		t.Fatal("failed apply did not preserve schema8 source body/version")
+	}
+	var targetTables int
+	if err = db.QueryRow(`
+SELECT COUNT(*) FROM information_schema.TABLES
+WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='cognara_fg_outbox'`).Scan(&targetTables); err != nil {
+		t.Fatal(err)
+	}
+	if targetTables != 1 {
+		t.Fatal("failed apply did not leave the expected independently committed target DDL")
+	}
+	runtime, err := OpenMySQL(dsn)
+	if err != nil {
+		t.Fatal("schema8 runtime unavailable after failed apply", err)
+	}
+	defer runtime.Close()
+	state, err := runtime.readSQLContext(ctx)
+	if err != nil || len(state.Outbox) != plan.OutboxInBody {
+		t.Fatal("schema8 outbox state unavailable after failed apply", err)
+	}
+}
