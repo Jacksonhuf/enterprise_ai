@@ -1,7 +1,7 @@
 GO ?= go
 DE_PORT ?= 8033
 FG_PORT ?= 8080
-.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-host-compile check-host-session validate-fg-ae-status
+.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-host-compile check-host-session check-host-session-live validate-fg-ae-status
 
 bootstrap:
 	python3 scripts/import-source.py
@@ -58,6 +58,12 @@ check-host-compile: bootstrap
 check-host-session: bootstrap
 	cd backend/platform && $(GO) test -tags=nomsgpack -count=1 ./internal/handler/session
 	cd backend/platform && $(GO) test -tags=nomsgpack -count=1 -run 'Session' ./internal/application/service
+
+# Exercise the actual pinned cmd/server over HTTP with temporary SQLite. This
+# remains an optional local gate until CI has the full CGO host dependency set.
+check-host-session-live: bootstrap
+	@test -n "$$COGNARA_HOST_BINARY" || (echo 'Set COGNARA_HOST_BINARY to a built cmd/server binary' >&2; exit 1)
+	python3 scripts/check-weknora-host-session.py "$$COGNARA_HOST_BINARY"
 
 dev-ui: bootstrap
 	cd frontend && npm ci && npm run dev

@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Exercise the pinned WeKnora host Auth/Session chain against temporary SQLite."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+PLATFORM = ROOT / "backend" / "platform"
+JWT_SECRET = "r15-host-smoke-jwt-secret-32-bytes-minimum"
+AES_KEY = "0123456789abcdef0123456789abcdef"
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def request(
+    base: str,
+    method: str,
+    path: str,
+    body: dict[str, Any] | None = None,
+    token: str = "",
+) -> tuple[int, dict[str, Any]]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {"Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as response:
+            raw = response.read()
+            return response.status, json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as err:
+        raw = err.read()
+        return err.code, json.loads(raw) if raw else {}
+
+
+def wait_ready(base: str, process: subprocess.Popen, timeout: float) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("formal host exited before becoming ready")
+        try:
+            status, body = request(base, "GET", "/health")
+            if status == 200 and body.get("status") == "ok":
+                return
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.25)
+    raise RuntimeError("formal host readiness timed out")
+
+
+def stop(process: subprocess.Popen | None) -> None:
+    if process is None:
+        return
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+    log = getattr(process, "_cognara_log", None)
+    if log is not None:
+        log.close()
+
+
+def start_server(
+    binary: Path,
+    port: int,
+    database: Path,
+    log_path: Path,
+) -> tuple[subprocess.Popen, str]:
+    env = {
+        **os.environ,
+        "DB_DRIVER": "sqlite",
+        "DB_PATH": str(database),
+        "RETRIEVE_DRIVER": "sqlite",
+        "STORAGE_TYPE": "local",
+        "SERVER_HOST": "127.0.0.1",
+        "SERVER_PORT": str(port),
+        "GIN_MODE": "release",
+        "JWT_SECRET": JWT_SECRET,
+        "SYSTEM_AES_KEY": AES_KEY,
+        "SYSTEM_SIGNING_KEY": AES_KEY,
+    }
+    log = log_path.open("w", encoding="utf-8")
+    process = subprocess.Popen(
+        [str(binary)],
+        cwd=PLATFORM,
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    process._cognara_log = log  # type: ignore[attr-defined]
+    base = f"http://127.0.0.1:{port}"
+    try:
+        wait_ready(base, process, 30)
+    except Exception:
+        stop(process)
+        raise
+    return process, base
+
+
+def login(base: str, email: str, password: str) -> str:
+    status, body = request(
+        base,
+        "POST",
+        "/api/v1/auth/login",
+        {"email": email, "password": password},
+    )
+    token = body.get("token")
+    if status != 200 or not isinstance(token, str) or not token:
+        raise RuntimeError(f"login returned HTTP {status}")
+    return token
+
+
+def register_and_login(
+    base: str,
+    username: str,
+    email: str,
+    password: str,
+) -> str:
+    status, _ = request(
+        base,
+        "POST",
+        "/api/v1/auth/register",
+        {"username": username, "email": email, "password": password},
+    )
+    if status != 201:
+        raise RuntimeError(f"register returned HTTP {status}")
+    return login(base, email, password)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("server", help="built pinned WeKnora cmd/server binary")
+    args = parser.parse_args()
+    binary = Path(args.server).resolve()
+    if not binary.is_file():
+        raise SystemExit(f"server binary does not exist: {binary}")
+
+    marker = uuid.uuid4().hex[:8]
+    password = "R15Strong!234"
+    title = f"R15 persistence {marker}"
+    process: subprocess.Popen | None = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="cognara-host-session-") as temporary:
+            temp = Path(temporary)
+            database = temp / "weknora.db"
+            port = free_port()
+            process, base = start_server(binary, port, database, temp / "server-1.log")
+            owner_token = register_and_login(
+                base,
+                "r15-owner-" + marker,
+                f"r15-owner-{marker}@example.com",
+                password,
+            )
+            other_token = register_and_login(
+                base,
+                "r15-other-" + marker,
+                f"r15-other-{marker}@example.com",
+                password,
+            )
+            status, body = request(
+                base,
+                "POST",
+                "/api/v1/sessions",
+                {"title": title},
+                owner_token,
+            )
+            session_id = (body.get("data") or {}).get("id")
+            if status != 201 or not isinstance(session_id, str) or not session_id:
+                raise RuntimeError(f"create session returned HTTP {status}")
+            status, _ = request(
+                base,
+                "GET",
+                f"/api/v1/sessions/{session_id}",
+                token=owner_token,
+            )
+            if status != 200:
+                raise RuntimeError(f"owner read returned HTTP {status}")
+            status, _ = request(
+                base,
+                "GET",
+                f"/api/v1/sessions/{session_id}",
+                token=other_token,
+            )
+            if status != 404:
+                raise RuntimeError(f"cross-user read returned HTTP {status}, want 404")
+            stop(process)
+            process = None
+
+            process, base = start_server(binary, port, database, temp / "server-2.log")
+            owner_token = login(
+                base,
+                f"r15-owner-{marker}@example.com",
+                password,
+            )
+            status, body = request(
+                base,
+                "GET",
+                f"/api/v1/sessions/{session_id}",
+                token=owner_token,
+            )
+            restored_title = (body.get("data") or {}).get("title") or body.get("title")
+            if status != 200 or restored_title != title:
+                raise RuntimeError(
+                    f"restart read returned HTTP {status} with unexpected title"
+                )
+    finally:
+        stop(process)
+
+    print("OK: formal host Auth/Session restart persistence and ownership passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
