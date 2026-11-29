@@ -3772,6 +3772,18 @@ outcome，便于区分success/partial/failed未投递记录；用量事件不复
 告警投递、MySQL事件存储及多实例仍待，R13/R21保持开发中或部分交付。证据见
 [test-report-r13-r21-outbox-outcome-inspection-20261129.md](test-report-r13-r21-outbox-outcome-inspection-20261129.md)。
 
+### 2026-11-29 增量：R16真实LLM演示失败关闭
+
+真实LLM演示新增响应大小、对象/意图类型、SERVICE与TASK必填字段校验；缺少密钥时不再
+访问提供方，连接/JSON/字段异常最多3次后只返回固定受控错误。模型JSON继续使用严格共享
+解析，API回退确定性演示时不输出提供方原始响应、主机或密钥。
+
+LLM安全与管理员门禁专项`11/11`通过。完整discovery首次397项出现1次context receipt
+并发健康瞬时失败；该测试连续单跑5轮通过，第二次完整discovery `397`项
+`OK (skipped=3)`。真实提供方鉴权/限流/质量、跨进程密钥轮换和联合UAT仍待，
+R12/R16保持开发中或待外部联调。证据见
+[test-report-r16-llm-intent-safety-20261129.md](test-report-r16-llm-intent-safety-20261129.md)。
+
 ### 2026-11-29 增量：R21控制台LLM接入安全回归修复
 
 最新控制台业务语言/真LLM提交曾移除管理员与开发接口默认拒绝、启动显式初始化、有限
