@@ -6,8 +6,43 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/go-sql-driver/mysql"
+	"os"
+	"strconv"
+	"strings"
 	"time"
 )
+
+const (
+	defaultMySQLMaxOpenConns = 4
+	defaultMySQLMaxIdleConns = 2
+)
+
+func mysqlPoolSettings() (int, int, error) {
+	maxOpen, err := mysqlPoolEnvInt("COGNARA_MYSQL_MAX_OPEN_CONNS", defaultMySQLMaxOpenConns, 1)
+	if err != nil {
+		return 0, 0, err
+	}
+	maxIdle, err := mysqlPoolEnvInt("COGNARA_MYSQL_MAX_IDLE_CONNS", defaultMySQLMaxIdleConns, 0)
+	if err != nil {
+		return 0, 0, err
+	}
+	if maxIdle > maxOpen {
+		return 0, 0, errors.New("invalid MySQL pool configuration")
+	}
+	return maxOpen, maxIdle, nil
+}
+
+func mysqlPoolEnvInt(name string, fallback int, minimum int) (int, error) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < minimum || value > 256 {
+		return 0, errors.New("invalid MySQL pool configuration")
+	}
+	return value, nil
+}
 
 // OpenMySQL is an explicit validation adapter; production normalized tables remain separate work.
 func OpenMySQL(dsn string) (*Store, error) { return OpenMySQLContext(context.Background(), dsn) }
@@ -19,12 +54,16 @@ func OpenMySQLContext(parent context.Context, dsn string) (*Store, error) {
 	cfg.Timeout = 5 * time.Second
 	cfg.ReadTimeout = 5 * time.Second
 	cfg.WriteTimeout = 5 * time.Second
+	maxOpen, maxIdle, err := mysqlPoolSettings()
+	if err != nil {
+		return nil, err
+	}
 	db, e := sql.Open("mysql", cfg.FormatDSN())
 	if e != nil {
 		return nil, errors.New("MySQL driver initialization failed")
 	}
-	db.SetMaxOpenConns(4)
-	db.SetMaxIdleConns(2)
+	db.SetMaxOpenConns(maxOpen)
+	db.SetMaxIdleConns(maxIdle)
 	db.SetConnMaxLifetime(30 * time.Minute)
 	bad := func(message string) (*Store, error) { db.Close(); return nil, errors.New(message) }
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
