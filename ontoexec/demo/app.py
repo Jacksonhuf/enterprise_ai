@@ -120,11 +120,43 @@ def _envelope(cap: str, asset: str, payload: dict[str, Any], user: str) -> dict[
 
 
 def _post(path: str, body: dict[str, Any]) -> dict[str, Any]:
-    r = client.post(path, json=body)
     try:
-        return r.json()
+        r = client.post(path, json=body)
+    except httpx.HTTPError:
+        return _failure("无法连接执行服务，请确认 D/E 服务地址和运行状态。")
+    try:
+        data = r.json()
     except Exception:  # noqa: BLE001
-        return {"status": "FAILED", "error": {"code": "INTERNAL_ERROR", "message": r.text[:200]}}
+        return _failure(
+            f"执行服务返回了无法解析的响应（HTTP {r.status_code}）。"
+        )
+    if not isinstance(data, dict):
+        return _failure(
+            f"执行服务返回了非对象响应（HTTP {r.status_code}）。"
+        )
+
+    # FastAPI 的 DeError 使用 {"detail":{"error":...}}；演示客户端统一成
+    # D/E 任务信的 {"status":"FAILED","error":...}，避免把失败误当成功。
+    detail = data.get("detail")
+    if isinstance(detail, dict) and isinstance(detail.get("error"), dict):
+        return {"status": "FAILED", "error": detail["error"]}
+    if r.status_code >= 400:
+        error = data.get("error")
+        if isinstance(error, dict):
+            return {"status": "FAILED", "error": error}
+        message = data.get("message")
+        return _failure(
+            str(message).strip()
+            or f"执行服务请求失败（HTTP {r.status_code}）。"
+        )
+    return data
+
+
+def _failure(message: str) -> dict[str, Any]:
+    return {
+        "status": "FAILED",
+        "error": {"code": "INTERNAL_ERROR", "message": message},
+    }
 
 
 def answer_delivery(u: dict[str, Any], user: str) -> dict[str, Any]:
@@ -137,6 +169,12 @@ def answer_delivery(u: dict[str, Any], user: str) -> dict[str, Any]:
         return {"path": "E", "result": r, "text": _err_text(r)}
     if r.get("status") == "EMPTY":
         return {"path": "E", "result": r, "text": f"没有查到订单 {u['order_id']}，请确认单号。"}
+    if r.get("status") != "SUCCESS" or not isinstance(d, dict):
+        return {
+            "path": "E",
+            "result": r,
+            "text": f"执行未完成：{_err_text(r)}",
+        }
     ok = d.get("can_commit")
     text = (
         f"订单 {u['order_id']}：{'可以按期交付' if ok else '无法按期交付'}"
@@ -156,9 +194,21 @@ def answer_stock(u: dict[str, Any], user: str) -> dict[str, Any]:
                      "item": u["item_id"], "plant": u["plant_id"]}, user)
     r = _post("/d/v1/tasks", env)
     d = r.get("data") or {}
+    if r.get("status") == "FAILED":
+        return {"path": "D", "result": r, "text": _err_text(r)}
+    if r.get("status") == "EMPTY":
+        return {
+            "path": "D",
+            "result": r,
+            "text": f"没有查到 {u['item_id']} 在 {u['plant_id']} 的库存记录。",
+        }
+    if not isinstance(d, dict):
+        return {"path": "D", "result": r, "text": "执行完成，但未返回库存数据。"}
+    detail = d.get("detail") if isinstance(d, dict) else {}
+    detail = detail if isinstance(detail, dict) else {}
     text = (f"{u['item_id']} 在 {u['plant_id']} 的可用量 {d.get('value')} 件"
-            f"（现货 {d.get('detail', {}).get('onHand')}，在途 {d.get('detail', {}).get('inTransit')}，"
-            f"占用 {d.get('detail', {}).get('reserved')}）")
+            f"（现货 {detail.get('onHand')}，在途 {detail.get('inTransit')}，"
+            f"占用 {detail.get('reserved')}）")
     return {"path": "D", "result": r, "text": text}
 
 
@@ -170,7 +220,11 @@ def answer_status(u: dict[str, Any], user: str) -> dict[str, Any]:
                      "filters": [{"property": "orderId", "operator": "eq", "value": u["order_id"]}]},
                     user)
     r = _post("/d/v1/tasks", env)
-    rows = (r.get("data") or {}).get("rows") or []
+    if r.get("status") == "FAILED":
+        return {"path": "D", "result": r, "text": _err_text(r)}
+    data = r.get("data")
+    rows = data.get("rows") if isinstance(data, dict) else None
+    rows = rows if isinstance(rows, list) else []
     if not rows:
         return {"path": "D", "result": r, "text": f"没有查到订单 {u['order_id']}。"}
     o = rows[0]
@@ -183,7 +237,11 @@ def answer_doc(question: str, user: str) -> dict[str, Any]:
     env = _envelope("DOCUMENT_RETRIEVAL", "asset:supplychain.document",
                     {"query": question, "top_k": 3}, user)
     r = _post("/d/v1/tasks", env)
-    rows = (r.get("data") or {}).get("rows") or []
+    if r.get("status") == "FAILED":
+        return {"path": "D", "result": r, "text": _err_text(r)}
+    data = r.get("data")
+    rows = data.get("rows") if isinstance(data, dict) else None
+    rows = rows if isinstance(rows, list) else []
     if not rows:
         return {"path": "D", "result": r, "text": "没有检索到相关文档。"}
     lines = [f"· {x.get('title')}（{x.get('docType')}，相关度 {x.get('score')}）" for x in rows]
@@ -192,7 +250,11 @@ def answer_doc(question: str, user: str) -> dict[str, Any]:
 
 def _err_text(r: dict[str, Any]) -> str:
     e = r.get("error") or {}
-    return f"执行失败：{e.get('code')} — {e.get('message')}"
+    code = str(e.get("code") or "INTERNAL_ERROR")
+    message = str(e.get("message") or "").strip()
+    if not message:
+        message = "执行服务未返回具体原因，请查看服务日志或稍后重试。"
+    return f"执行失败：{code} — {message}"
 
 
 @app.post("/demo/v1/ask")
