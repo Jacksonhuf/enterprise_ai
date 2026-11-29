@@ -77,7 +77,9 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
             step["metric_ref"] = ref
             step["ref"] = ref
             rules.append({"id": ref, "version": "1.0.0", "inputs": payload, "result": out["value"]})
-            data = {"value": out["value"], "detail": out.get("detail"), "row_count": 1, "rows": []}
+            data = {"value": out["value"], "detail": out.get("detail"),
+                "row_count": out.get("row_count", 1), "rows": out.get("rows") or [],
+                "reason": out.get("reason"), "missing": out.get("missing")}
 
         elif cap == "BASIC_RULE":
             ref = payload.get("rule_ref")
@@ -87,7 +89,9 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
             step["ref"] = ref
             rules.append({"id": ref, "version": "1.0.0",
                           "inputs": payload.get("inputs") or {}, "result": out["value"]})
-            data = {"value": out["value"], "detail": out.get("detail"), "row_count": 1, "rows": []}
+            data = {"value": out["value"], "detail": out.get("detail"),
+                "row_count": out.get("row_count", 1), "rows": out.get("rows") or [],
+                "reason": out.get("reason"), "missing": out.get("missing")}
         else:
             raise DeError("CAPABILITY_UNAVAILABLE", f"未实现的 Handler：{cap}")
 

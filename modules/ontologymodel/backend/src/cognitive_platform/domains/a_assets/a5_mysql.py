@@ -5,6 +5,7 @@ from contextlib import contextmanager, suppress
 from mysql.connector import Error
 from pydantic import ValidationError
 
+from .a5_associations import OrdinaryAssociation
 from .a5_model import A5Error, FormalRevision, PublicationRecord, Snapshot
 
 
@@ -65,6 +66,52 @@ class MySQLPublicationJournal:
 class _Store:
     def __init__(self, cursor):
         self._cursor = cursor
+
+    @staticmethod
+    def _edge(row):
+        try:
+            edge = OrdinaryAssociation.model_validate_json(row[1])
+        except ValidationError:
+            raise A5Error("STORAGE_ERROR") from None
+        if edge.association_id != row[0]:
+            raise A5Error("STORAGE_ERROR")
+        return edge
+
+    def insert_association(self, edge):
+        self._cursor.execute(
+            "INSERT INTO a5_ordinary_association (association_id, source_asset_id, association_json) "
+            "VALUES (%s, %s, %s)", (edge.association_id, edge.source.asset_id, edge.model_dump_json()),
+        )
+
+    def get_association(self, association_id):
+        self._cursor.execute(
+            "SELECT association_id, association_json FROM a5_ordinary_association "
+            "WHERE association_id = %s AND withdrawn_at IS NULL", (association_id,),
+        )
+        row = self._cursor.fetchone()
+        return self._edge(row) if row is not None else None
+
+    def outgoing_associations(self, asset_id):
+        return self.active_associations((asset_id,))
+
+    def active_associations(self, asset_ids, *, target_ids=None):
+        slots = ", ".join(["%s"] * len(asset_ids))
+        targets = ""
+        if target_ids is not None:
+            target_slots = ", ".join(["%s"] * len(target_ids))
+            targets = f" AND JSON_UNQUOTE(JSON_EXTRACT(association_json, '$.target.asset_id')) IN ({target_slots})"
+        self._cursor.execute(
+            "SELECT association_id, association_json FROM a5_ordinary_association "
+            f"WHERE source_asset_id IN ({slots}) AND withdrawn_at IS NULL{targets} ORDER BY association_id",
+            (*asset_ids, *(target_ids or ())),
+        )
+        return tuple(self._edge(row) for row in self._cursor.fetchall())
+
+    def withdraw_association(self, association_id):
+        self._cursor.execute(
+            "UPDATE a5_ordinary_association SET withdrawn_at = CURRENT_TIMESTAMP(6) "
+            "WHERE association_id = %s AND withdrawn_at IS NULL", (association_id,),
+        )
 
     def get(self, mapping_id, revision=None):
         key = mapping_id.encode("ascii")

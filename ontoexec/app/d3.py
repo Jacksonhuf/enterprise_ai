@@ -85,6 +85,24 @@ def _digest(obj: Any) -> str:
     return "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
+def _snapshot(asset: dict[str, Any]) -> dict[str, Any]:
+    """数据时点：资产自己的 data_as_of 优先，缺失时回落到全局快照时间。"""
+    as_of = asset.get("data_as_of")
+    source = asset.get("data_source")
+    if not as_of:
+        # 资产自己的时点缺失时，用同批数据里任意一个资产的时点（同一份快照）
+        try:
+            meta = json.loads((DATA_DIR / "assets.json").read_text(encoding="utf-8"))
+            for v in meta.values():
+                if isinstance(v, dict) and v.get("data_as_of"):
+                    as_of = v["data_as_of"]
+                    source = source or v.get("data_source")
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+    return {"as_of": as_of, "source": source}
+
+
 def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex}"
 
@@ -100,7 +118,7 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "execution_id": execution_id,
         "task_id": task_id,
         "executed_at": _now(),
-        "capability": {"type": env["capability_type"],
+        "capability": {"type": env.get("capability_type") or "UNKNOWN",
                        "version": outcome.get("capability_version", "1.0.0")},
         "asset": {"id": asset["id"], "version": asset["version"], "kind": resolved["asset_kind"]},
         "mapping_version": asset.get("mapping_version"),
@@ -109,7 +127,7 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "plan": _mask(outcome.get("plan") or outcome.get("steps") or []),
         "steps": _mask(outcome.get("steps") or []),
         "rules_applied": _mask(outcome.get("rules_applied") or []),
-        "data_snapshot": {"as_of": asset.get("data_as_of"), "source": asset.get("data_source")},
+        "data_snapshot": _snapshot(asset),
         "result_digest": _digest(outcome.get("data")),
         "obligations_applied": resolved.get("obligations") or [],
         "upstream": _upstream_block(env, outcome),
