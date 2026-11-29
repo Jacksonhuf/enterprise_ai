@@ -23,6 +23,7 @@ ARCHIVE = f"prometheus-{VERSION}.linux-amd64.tar.gz"
 DIST_DIR = f"prometheus-{VERSION}.linux-amd64"
 RELEASE = f"https://github.com/prometheus/prometheus/releases/download/v{VERSION}"
 CACHE = Path.home() / ".cache" / "cognara-prometheus" / f"v{VERSION}"
+ALERT_SOURCE = ROOT / "docs" / "development" / "fixtures" / "r21-alerting-dry-run.rules.json"
 
 
 def free_port() -> int:
@@ -104,6 +105,24 @@ def wait_target_up(base: str, timeout: float = 30) -> dict:
     raise RuntimeError(f"Prometheus target did not become up: {summary!r}")
 
 
+def wait_alert_firing(base: str, alert_name: str, timeout: float = 30) -> dict:
+    deadline = time.monotonic() + timeout
+    observed: list[dict] = []
+    while time.monotonic() < deadline:
+        response = wait_json(base + "/api/v1/alerts", timeout=5)
+        observed = response["data"]["alerts"]
+        for alert in observed:
+            if alert.get("labels", {}).get("alertname") == alert_name:
+                if alert.get("state") == "firing":
+                    return alert
+        time.sleep(0.5)
+    summary = [
+        {"labels": alert.get("labels"), "state": alert.get("state")}
+        for alert in observed
+    ]
+    raise RuntimeError(f"Prometheus alert did not fire: {summary!r}")
+
+
 def stop(process: subprocess.Popen | None) -> None:
     if process is None or process.poll() is not None:
         return
@@ -128,11 +147,49 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix="cognara-prometheus-") as temporary:
             temp = Path(temporary)
             config = temp / "prometheus.yml"
+            metrics_path = temp / "metrics"
+            alert_data = json.loads(ALERT_SOURCE.read_text(encoding="utf-8"))
+            alert_rule = alert_data["rules"][0]
+            threshold = float(alert_rule["threshold_seconds"])
+            alert_value = threshold + 1.0
+            metrics_path.write_text(
+                "\n".join(
+                    [
+                        "# TYPE cognara_fg_runbook_smoke_read_seconds gauge",
+                        f"cognara_fg_runbook_smoke_read_seconds {alert_value}",
+                        "",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            rules = temp / "alerts.yml"
+            rules.write_text(
+                "\n".join(
+                    [
+                        "groups:",
+                        "  - name: cognara-r21-rehearsal",
+                        "    rules:",
+                        f"      - alert: {alert_rule['name']}",
+                        f"        expr: cognara_fg_runbook_smoke_read_seconds > {threshold}",
+                        "        for: 1s",
+                        "        labels:",
+                        "          severity: warning",
+                        "          rehearsal: \"true\"",
+                        "        annotations:",
+                        "          summary: isolated R21 Prometheus alert rehearsal",
+                        "",
+                    ]
+                ),
+                encoding="utf-8",
+            )
             config.write_text(
                 "\n".join(
                     [
                         "global:",
                         "  scrape_interval: 1s",
+                        "  evaluation_interval: 1s",
+                        "rule_files:",
+                        f"  - '{rules}'",
                         "scrape_configs:",
                         "  - job_name: cognara-fg-ci-exporter",
                         "    metrics_path: /metrics",
@@ -149,6 +206,7 @@ def main() -> int:
                     str(ROOT / "scripts" / "serve-openmetrics-exporter-mock.py"),
                     str(exporter_port),
                 ],
+                env={**os.environ, "COGNARA_OPENMETRICS_PATH": str(metrics_path)},
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
@@ -164,6 +222,7 @@ def main() -> int:
             )
             base = f"http://127.0.0.1:{prometheus_port}"
             wait_target_up(base)
+            alert = wait_alert_firing(base, alert_rule["name"])
             query = urllib.parse.urlencode(
                 {"query": "cognara_fg_runbook_smoke_read_seconds"}
             )
@@ -172,8 +231,10 @@ def main() -> int:
             if not samples:
                 raise RuntimeError("Prometheus scrape returned no runbook metric")
             value = float(samples[0]["value"][1])
-            if value != 2.2:
+            if value != alert_value:
                 raise RuntimeError(f"Prometheus metric mismatch: {value!r}")
+            if alert["labels"].get("severity") != "warning" or alert["labels"].get("rehearsal") != "true":
+                raise RuntimeError(f"Prometheus alert labels mismatch: {alert['labels']!r}")
         print(
             json.dumps(
                 {
@@ -183,6 +244,8 @@ def main() -> int:
                     "job": "cognara-fg-ci-exporter",
                     "metric": "cognara_fg_runbook_smoke_read_seconds",
                     "value": value,
+                    "alert": alert_rule["name"],
+                    "alert_state": "firing",
                     "duration_sec": round(time.monotonic() - started, 3),
                 },
                 sort_keys=True,
