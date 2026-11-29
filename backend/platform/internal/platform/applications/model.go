@@ -258,15 +258,18 @@ func (s *Store) Read() State { return s.read(true) }
 // ReadOperational excludes historical audit rows on MySQL v2. Use audit queries for history.
 func (s *Store) ReadOperational() State { return s.read(false) }
 func (s *Store) read(includeAudit bool) State {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.db != nil {
+		// SQL stores already get a consistent snapshot from their read-only
+		// transaction. Keeping the process-wide mutation mutex here serialized
+		// independent readers and made message-history concurrency a queue.
 		st, err := s.readSQLContextAudit(context.Background(), includeAudit)
 		if err != nil {
 			return State{}
 		}
 		return st
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return clone(s.state)
 }
 

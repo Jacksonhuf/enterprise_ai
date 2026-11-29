@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -178,6 +179,29 @@ func (s *Store) Check() error {
 	_, err := s.readSQL()
 	return err
 }
+
+// CheckLight verifies that the request-time database connection and state
+// version are reachable without reconstructing every relational domain.
+// Full structural checks remain available through Check for explicit audits.
+func (s *Store) CheckLight(parent context.Context) error {
+	if s.db == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	if s.dialect == "mysql" {
+		var version int
+		if err := s.db.QueryRowContext(ctx, `SELECT schema_version FROM cognara_fg_state WHERE id=1`).Scan(&version); err != nil {
+			return err
+		}
+		if version != 1 && version != 2 && !mySQLRelationalRuntimeVersion(version) {
+			return errors.New("unsupported state schema")
+		}
+		return nil
+	}
+	return s.db.PingContext(ctx)
+}
+
 func (s *Store) Close() error {
 	if s.db != nil {
 		return s.db.Close()

@@ -129,7 +129,7 @@ func (s *Server) authenticated(h Handler) http.HandlerFunc {
 			ErrorResponse(w, err)
 			return
 		}
-		if err = s.Store.Check(); err != nil {
+		if err = s.Store.CheckLight(r.Context()); err != nil {
 			ErrorResponse(w, fail(503, "CAPABILITY_UNAVAILABLE", "持久化服务不可用"))
 			return
 		}
@@ -224,7 +224,11 @@ func (s *Server) canResource(st app.State, p governance.Principal, kind, id, act
 	return false
 }
 func (s *Server) getApp(p governance.Principal, id string, build bool) (app.App, error) {
-	a, ok := s.Store.ReadOperational().Apps[id]
+	return s.getAppFromState(s.Store.ReadOperational(), p, id, build)
+}
+
+func (s *Server) getAppFromState(st app.State, p governance.Principal, id string, build bool) (app.App, error) {
+	a, ok := st.Apps[id]
 	if !ok || a.TenantID != p.TenantID {
 		return a, fail(404, "ASSET_UNAVAILABLE", "应用不存在或不可访问")
 	}
@@ -232,7 +236,7 @@ func (s *Server) getApp(p governance.Principal, id string, build bool) (app.App,
 		if err := s.requireBuild(p); err != nil {
 			return a, err
 		}
-	} else if !s.canUse(s.Store.ReadOperational(), p, a) {
+	} else if !s.canUse(st, p, a) {
 		return a, fail(403, "AUTHORIZATION_DENIED", "当前账户没有应用使用权")
 	}
 	return a, nil
@@ -243,12 +247,17 @@ func (s *Server) Handler() http.Handler {
 	add := func(p string, h Handler) { m.HandleFunc(p, s.authenticated(h)) }
 	m.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		if s.Store.Check() != nil {
+		if s.Store.CheckLight(r.Context()) != nil {
 			w.WriteHeader(503)
 			Write(w, map[string]any{"status": "DOWN", "persistence": "DOWN", "mode": "validation"})
 			return
 		}
-		pending := app.CountPendingOutbox(s.Store.ReadOperational())
+		pending, err := s.Store.CountPendingOutboxContext(r.Context())
+		if err != nil {
+			w.WriteHeader(503)
+			Write(w, map[string]any{"status": "DOWN", "persistence": "DOWN", "mode": "validation"})
+			return
+		}
 		status := "UP"
 		max, alert := s.outboxPendingLimit()
 		if alert && pending > max {
@@ -715,17 +724,29 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 func (s *Server) owned(p governance.Principal, id string) (app.Session, error) {
-	v, ok := s.Store.ReadOperational().Sessions[id]
-	if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID {
-		return v, fail(404, "ASSET_UNAVAILABLE", "会话不存在或不可访问")
+	v, _, err := s.ownedWithState(context.Background(), p, id)
+	return v, err
+}
+
+func (s *Server) ownedWithState(ctx context.Context, p governance.Principal, id string) (app.Session, app.State, error) {
+	v, st, err := s.Store.ReadSessionAccessContext(ctx, p.TenantID, id)
+	if errors.Is(err, app.ErrSessionUnavailable) {
+		return v, st, fail(404, "ASSET_UNAVAILABLE", "会话不存在或不可访问")
 	}
-	if _, e := s.getApp(p, v.AppID, false); e != nil {
-		return v, e
+	if err != nil {
+		return v, st, fail(503, "CAPABILITY_UNAVAILABLE", "持久化服务不可用")
 	}
-	return v, nil
+	if v.OwnerID != p.UserID {
+		return v, st, fail(404, "ASSET_UNAVAILABLE", "会话不存在或不可访问")
+	}
+	if _, e := s.getAppFromState(st, p, v.AppID, false); e != nil {
+		return v, st, e
+	}
+	return v, st, nil
 }
 func (s *Server) session(w http.ResponseWriter, r *http.Request) error {
-	v, e := s.owned(Principal(r), r.PathValue("id"))
+	p := Principal(r)
+	v, st, e := s.ownedWithState(r.Context(), p, r.PathValue("id"))
 	if e != nil {
 		return e
 	}
@@ -734,18 +755,19 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) error {
 	v.PendingToolTurn = nil // recovery receipts remain server-side
 	v.RunLeaseID = ""
 	v.RunLeaseUntil = 0
-	a := s.Store.ReadOperational().Apps[v.AppID]
+	a := st.Apps[v.AppID]
 	rel, _ := app.Current(a)
 	if r.URL.Query().Get("include_messages") == "false" {
 		v.Messages = nil
 	} else {
-		v.Messages = s.visibleMessages(Principal(r), v)
+		v.Messages = s.visibleMessagesFromState(st, p, v)
 	}
 	Write(w, map[string]any{"session": v, "application": map[string]any{"app_id": a.ID, "name": rel.Config.Basic.Name, "welcome": rel.Config.ConversationDefaults.Welcome, "suggested_questions": rel.Config.ConversationDefaults.SuggestedQuestions}})
 	return nil
 }
 func (s *Server) messages(w http.ResponseWriter, r *http.Request) error {
-	v, e := s.owned(Principal(r), r.PathValue("session_id"))
+	p := Principal(r)
+	v, st, e := s.ownedWithState(r.Context(), p, r.PathValue("session_id"))
 	if e != nil {
 		return e
 	}
@@ -775,7 +797,7 @@ func (s *Server) messages(w http.ResponseWriter, r *http.Request) error {
 			return fail(400, "INVALID_REQUEST", "消息游标不属于当前会话")
 		}
 	}
-	visible := s.visibleMessages(Principal(r), v)
+	visible := s.visibleMessagesFromState(st, p, v)
 	items := append([]app.Message{}, visible[:end]...)
 	if before != "" {
 		boundary, err := time.Parse(time.RFC3339Nano, before)
@@ -1025,7 +1047,7 @@ func (s *Server) InternalHandler() http.Handler {
 				ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "服务凭据无效"))
 				return
 			}
-			if s.Store.Check() != nil {
+			if s.Store.CheckLight(r.Context()) != nil {
 				ErrorResponse(w, fail(503, "CAPABILITY_UNAVAILABLE", "持久化服务不可用"))
 				return
 			}
