@@ -241,29 +241,39 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	if e = Decode(r, &req); e != nil {
 		return e
 	}
-	if req.MessageID == "" {
-		return fail(400, "INVALID_REQUEST", "message_id为必填项")
-	}
 	var assistant *app.Message
-	for i := range v.Messages {
-		m := v.Messages[i]
-		if m.ID == req.MessageID && m.Role == "assistant" {
-			copy := m
-			assistant = &copy
-			break
+	if req.MessageID != "" {
+		for i := range v.Messages {
+			m := v.Messages[i]
+			if m.ID == req.MessageID && m.Role == "assistant" {
+				copy := m
+				assistant = &copy
+				break
+			}
 		}
-	}
-	if assistant == nil {
-		return fail(404, "ASSET_UNAVAILABLE", "消息不存在或不属于当前会话")
+		if assistant == nil && (v.PendingServiceTurn == nil || v.PendingServiceTurn.AssistantMessageID != req.MessageID) {
+			return fail(404, "ASSET_UNAVAILABLE", "消息不存在或不属于当前会话")
+		}
+	} else if v.PendingServiceTurn != nil {
+		assistant = &app.Message{
+			ID:        v.PendingServiceTurn.AssistantMessageID,
+			Role:      "assistant",
+			ReleaseID: v.PendingServiceTurn.ReleaseID,
+			TurnID:    v.PendingServiceTurn.TurnID,
+		}
 	}
 	s.mu.Lock()
 	cancel := s.running[v.ID]
 	s.mu.Unlock()
+	if cancel == nil && v.ActiveTurnID == "" && v.PendingServiceTurn == nil && v.PendingToolTurn == nil &&
+		v.RunLeaseID == "" && v.RunLeaseUntil == 0 {
+		return fail(409, "REFERENCE_NOT_READY", "当前没有可停止的执行")
+	}
 	if cancel != nil {
 		cancel()
 	}
-	remoteCancel := ""
-	if assistant.ExecutionID != "" {
+	remoteCancel := "NOT_SUPPORTED"
+	if assistant != nil && assistant.ExecutionID != "" {
 		cp := p
 		cp.ApplicationID = v.AppID
 		cp.ReleaseID = assistant.ReleaseID
@@ -272,16 +282,8 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop", "session_id": v.ID, "message_id": req.MessageID}, "stop_"+assistant.ID)
 		if err != nil {
 			remoteCancel = "UNREACHABLE"
-		} else if strings.Contains(string(raw), "CANCEL_ACCEPTED") {
-			remoteCancel = "ACCEPTED"
-		} else if strings.Contains(string(raw), "CANCEL_RECEIVED") {
-			remoteCancel = "CANCEL_RECEIVED"
-		} else if strings.Contains(string(raw), "NO_OP_ALREADY_COMPLETED") {
-			remoteCancel = "NO_OP_ALREADY_COMPLETED"
-		} else if strings.Contains(string(raw), "NOT_SUPPORTED") {
-			remoteCancel = "NOT_SUPPORTED"
-		} else if strings.Contains(string(raw), `"status":"ACCEPTED"`) || strings.Contains(string(raw), `"status":"CANCELED"`) {
-			remoteCancel = "ACCEPTED"
+		} else {
+			remoteCancel = projectRemoteCancelStatus(raw)
 		}
 	}
 	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
@@ -293,12 +295,18 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		}
 		return nil
 	})
-	out := map[string]any{"success": true, "message": "停止接收已处理；本地验证执行通常已结束，不能据此声称远端已取消"}
+	out := map[string]any{
+		"success":              true,
+		"remote_cancel_status": remoteCancel,
+		"message":              "已停止本地接收；远端取消状态以 remote_cancel_status 为准",
+	}
+	if v.ActiveTurnID != "" {
+		out["turn_id"] = v.ActiveTurnID
+	}
 	if v.PendingServiceTurn != nil || v.PendingToolTurn != nil || v.RunLeaseID != "" || v.RunLeaseUntil != 0 {
 		out["recovery_required"] = true
 	}
-	if remoteCancel != "" {
-		out["remote_cancel_status"] = remoteCancel
+	if assistant != nil && assistant.ExecutionID != "" {
 		out["execution_id"] = assistant.ExecutionID
 	}
 	Write(w, out)

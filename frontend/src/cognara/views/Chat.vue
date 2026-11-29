@@ -282,6 +282,7 @@ import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
 import { serviceResultNotice } from "../serviceResultNotice";
 import {
+  remoteCancelNotice,
   STOP_RECEIVING_ANNOUNCEMENT,
   STOP_RECEIVING_NOTICE,
 } from "../chatStop";
@@ -329,12 +330,37 @@ async function loadOlder() {
   if (area) area.scrollTop = previousTop + area.scrollHeight - previousHeight;
 }
 let controller: AbortController | null = null;
-function stopReceiving() {
+let remoteStopResultReceived = false;
+async function stopReceiving() {
   if (stopping.value || !controller) return;
   stopping.value = true;
   stopNotice.value = "";
+  remoteStopResultReceived = false;
+  const stopRequest = api(
+    `/api/v1/sessions/${encodeURIComponent(String(route.params.sessionId))}/stop`,
+    {
+      method: "POST",
+      body: "{}",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
   controller?.abort();
-  announcePolite("正在停止接收");
+  announcePolite("正在停止接收并核对远端取消状态");
+  try {
+    const result = await stopRequest;
+    remoteStopResultReceived = true;
+    stopNotice.value = remoteCancelNotice(
+      result.remote_cancel_status,
+      result.recovery_required === true,
+    );
+    announcePolite(stopNotice.value);
+  } catch {
+    remoteStopResultReceived = true;
+    stopNotice.value = STOP_RECEIVING_NOTICE;
+    announcePolite(STOP_RECEIVING_ANNOUNCEMENT);
+  } finally {
+    stopping.value = false;
+  }
 }
 async function bottom() {
   await nextTick();
@@ -418,6 +444,7 @@ async function send() {
   error.value = "";
   stopNotice.value = "";
   stopping.value = false;
+  remoteStopResultReceived = false;
   running.value = true;
   announcePolite("正在处理问题");
   const runController = new AbortController();
@@ -440,8 +467,10 @@ async function send() {
       await refreshHistory();
       if (pageController.signal.aborted) return;
       error.value = "";
-      stopNotice.value = STOP_RECEIVING_NOTICE;
-      announcePolite(STOP_RECEIVING_ANNOUNCEMENT);
+      if (!remoteStopResultReceived) {
+        stopNotice.value = STOP_RECEIVING_NOTICE;
+        announcePolite(STOP_RECEIVING_ANNOUNCEMENT);
+      }
     } else {
       if (pageController.signal.aborted) return;
       error.value = formatAPIError(e);

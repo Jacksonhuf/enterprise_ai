@@ -14,6 +14,8 @@ const contracts = {
     ':loading="running"',
     ':disabled="!draft.trim() || running"',
     'v-if="running"',
+    '/stop',
+    'remoteCancelNotice',
   ],
   "Editor.vue": [
     ':loading="saving" :disabled="!state.canSave"',

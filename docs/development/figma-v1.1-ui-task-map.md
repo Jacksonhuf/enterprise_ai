@@ -142,6 +142,9 @@ R04–R08、R13、R15、R19–R21 并非“与前端无关”，而是前端不�
     脱敏说明，不再写死业务时点或来源格式。
 40. 统一 Drawer 在 720px 以下限制为视口宽度，发布审阅、能力选择和对象详情不再
     出现横向溢出。
+41. “停止接收”会调用后端 stop API，并按
+    ACCEPTED/CANCELED/ALREADY_TERMINAL/NOT_SUPPORTED/UNREACHABLE 展示远端权威状态；
+    本地 AbortError 不再覆盖已到达的服务端结果。
 
 以上差异不能在未确认页面归属时直接扩张 A–E 功能。应先完成 F/G 页面及导航骨架，再与对应团队联调。
 
