@@ -11,6 +11,7 @@
 
 ```text
 create  --data-dir PATH --output PATH
+verify  --snapshot PATH
 restore --snapshot PATH --data-dir PATH --confirm
 ```
 
@@ -43,6 +44,8 @@ restore --snapshot PATH --data-dir PATH --confirm
   校验完成前不写任何目标。
 - 含业务库的快照必须通过`--target-business-db`指定恢复目标；任一数据库或JSON校验失败
   时，两个数据库与JSON均不会开始恢复。
+- `verify`只读校验manifest、全部JSON、平台/业务SQLite的摘要与完整性，返回文件数、
+  缺失数和SQLite数据库数，不改写快照或恢复目标。
 
 ## 验证
 
@@ -52,7 +55,7 @@ $env:PYTHONUTF8='1'
   tests.test_fg_local_snapshot_cli tests.test_r21_platform_db_backup_restore
 ```
 
-结果：10项通过。覆盖创建/校验/显式恢复、无确认零写入、损坏快照预验证、
+结果：10项通过。覆盖创建/校验/显式恢复、独立verify、无确认零写入、损坏快照预验证、
 已有输出保护、无效目标不创建、平台SQLite一致性备份/恢复和CLI错误不泄露路径或内容。
 
 完整discovery：
