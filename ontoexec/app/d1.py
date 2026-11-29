@@ -222,6 +222,12 @@ def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
                     "G1 obligation cannot be applied at the data layer",
                     detail={"reason": "invalid_scope_values"},
                 )
+            if not allowed:
+                raise DeError(
+                    "AUTHORIZATION_DENIED",
+                    "G1 obligation cannot be applied at the data layer",
+                    detail={"reason": "empty_scope_values"},
+                )
             if prop not in cols:
                 raise DeError(
                     "AUTHORIZATION_DENIED",
@@ -231,20 +237,26 @@ def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
             existing = next((f for f in filters if f.get("property") == prop), None)
             if existing:
                 if existing.get("operator") == "in":
-                    existing["value"] = [v for v in existing.get("value", []) if v in allowed]
+                    narrowed = [
+                        v for v in existing.get("value", [])
+                        if v in allowed
+                    ]
+                    if not narrowed:
+                        raise DeError(
+                            "AUTHORIZATION_DENIED",
+                            "G1 obligation cannot be applied at the data layer",
+                            detail={"reason": "empty_filter_intersection"},
+                        )
+                    existing["value"] = narrowed
                 elif existing.get("operator") == "eq":
                     if existing.get("value") not in allowed:
-                        existing["value"] = allowed[0] if allowed else None
+                        existing["value"] = allowed[0]
                 else:
                     raise DeError(
                         "AUTHORIZATION_DENIED",
                         "G1 obligation cannot be applied at the data layer",
                         detail={"reason": "unsupported_filter_operator"},
                     )
-                if existing.get("operator") == "eq" and not allowed:
-                    existing["value"] = None
-                elif existing.get("operator") == "eq" and existing.get("value") not in allowed:
-                    existing["value"] = allowed[0] if allowed else None
             else:
                 filters.append({"property": prop, "operator": "in", "value": allowed})
 

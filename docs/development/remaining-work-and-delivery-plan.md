@@ -3860,6 +3860,16 @@ E输出Schema校验。上述门禁均已恢复，场景输出Schema按实际映�
 多实例或联合UAT，R19/R12保持开发中。证据见
 [test-report-r19-scenario-isolated-acceptance-20261129.md](test-report-r19-scenario-isolated-acceptance-20261129.md)。
 
+### 2026-11-29 增量：R19空行级约束失败关闭
+
+`ROW_FILTER`的空允许列表和显式`in`过滤与授权集合无交集现在统一返回
+`AUTHORIZATION_DENIED`，不再落入空`IN`导致的通用参数错误或继续查询。非空交集仍只保留
+授权值，`eq`越权条件继续收回到授权集合。
+
+Obligation fail-closed专项5项、完整discovery`407`项`OK (skipped=3)`通过，Python编译、
+依赖和差异检查通过。真实G1、MySQL和多实例仍待，R19/R12保持开发中。证据见
+[test-report-r19-empty-row-obligations-20261129.md](test-report-r19-empty-row-obligations-20261129.md)。
+
 ### 2026-11-29 增量：R21本地快照纳入平台SQLite
 
 本地关键状态快照CLI新增可选`--platform-db`：使用SQLite在线backup生成快照内
