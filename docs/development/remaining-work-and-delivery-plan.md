@@ -3784,6 +3784,17 @@ LLM安全与管理员门禁专项`11/11`通过。完整discovery首次397项出�
 R12/R16保持开发中或待外部联调。证据见
 [test-report-r16-llm-intent-safety-20261129.md](test-report-r16-llm-intent-safety-20261129.md)。
 
+### 2026-11-29 增量：R18应用配置边界说明卡
+
+依据用户提供的Figma UI V1.1节点`34-3404`，在应用配置四个Tab共用区域底部增加
+“边界与说明”：草稿不发布、发布生成不可变快照、企业管理员独立控制授权、现有会话
+下一轮使用当前发布版。仅补充可见性，不改变保存/发布/授权流程。
+
+前端152项测试、Cognara类型检查和3457模块生产构建通过，UI状态锚点118。Figma节点已
+成功读取；本地当前源码真实截图因部署端仍是旧构建、本机Vite缺少可选
+`@vue-office/pptx`解析依赖而未执行。R18保持开发中。证据见
+[test-report-r18-editor-boundary-card-20261129.md](test-report-r18-editor-boundary-card-20261129.md)。
+
 ### 2026-11-29 增量：R16 LLM两阶段本机TCP协议验收
 
 新增loopback TCP提供方夹具，验证LLM客户端经真实socket完成“意图解析→D/E执行→自然回答”

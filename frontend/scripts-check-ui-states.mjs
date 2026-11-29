@@ -72,6 +72,10 @@ const contracts = {
     "放弃修改并离开",
     "发布检查存在阻塞项",
     "editor-actions",
+    "config-boundary",
+    "editor-boundary-title",
+    "保存草稿不会改变线上发布",
+    "下一轮使用当前发布版",
   ],
   "Governance.vue": [
     "<t-loading",
