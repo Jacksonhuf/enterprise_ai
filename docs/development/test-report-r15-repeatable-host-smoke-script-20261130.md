@@ -18,11 +18,12 @@ make check-host-session-live COGNARA_HOST_BINARY=<built cmd/server>
 
 1. 以临时 SQLite 启动固定版本正式 `cmd/server`；
 2. 注册并登录两个本地用户；
-3. 用户 1 创建 Session 并读取；
-4. 验证用户 2 读取同一 Session 返回 404；
-5. 停止服务后使用同一 SQLite 重启；
-6. 用户 1 重新登录并读取原 Session，验证标题不变；
-7. 无论成功或失败均停止子进程并清理临时目录。
+3. 用户 1 创建 Session 并读取，确认 Session 列表包含该记录；
+4. 用户 1 调用消息加载接口，确认空会话返回空列表；
+5. 验证用户 2 读取同一 Session、消息加载返回 404，且 Session 列表不可见；
+6. 停止服务后使用同一 SQLite 重启；
+7. 用户 1 重新登录并读取原 Session，验证标题不变；
+8. 无论成功或失败均停止子进程并清理临时目录。
 
 脚本不输出密码、JWT、AES 或签名密钥。
 
@@ -35,6 +36,16 @@ python3 scripts/check-weknora-host-session.py /tmp/cognara-server-smoke
 make check-host-session-live COGNARA_HOST_BINARY=/tmp/cognara-server-smoke
 → import-source: pinned source available
 → OK: formal host Auth/Session restart persistence and ownership passed
+```
+
+本次新增验证覆盖：
+
+```text
+owner session list contains created session
+owner message load returns empty list
+other user session read/message load returns 404
+other user session list omits owner session
+restart persistence still passes
 ```
 
 静态检查：
