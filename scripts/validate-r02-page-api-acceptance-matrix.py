@@ -21,7 +21,7 @@ def route_patterns(router_text: str) -> list[str]:
 
 def main() -> None:
     path = Path(sys.argv[1])
-    matrix = json.loads(path.read_text())
+    matrix = json.loads(path.read_text(encoding="utf-8"))
     status = matrix.get("matrix_status")
     if status not in (
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V143",
@@ -41,11 +41,14 @@ def main() -> None:
     ids = [e["design_id"] for e in entries]
     if len(ids) != len(set(ids)):
         raise SystemExit("duplicate design_id in entries")
-    manifest_slugs = {s["slug"] for s in json.loads(MANIFEST.read_text())["spots"]}
+    manifest_slugs = {
+        s["slug"]
+        for s in json.loads(MANIFEST.read_text(encoding="utf-8"))["spots"]
+    }
     expected_spots = int(matrix.get("r18_spot_count_expected", 38))
     if len(manifest_slugs) != expected_spots:
         raise SystemExit(f"manifest spot count {len(manifest_slugs)} != {expected_spots}")
-    router_text = ROUTER.read_text()
+    router_text = ROUTER.read_text(encoding="utf-8")
     patterns = route_patterns(router_text)
     for entry in entries:
         for route in entry.get("routes", []):

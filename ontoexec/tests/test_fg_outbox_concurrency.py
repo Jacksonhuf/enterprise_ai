@@ -29,7 +29,7 @@ def enqueue(number):
 
 
 def rows(path):
-    return [json.loads(line) for line in path.read_text().splitlines() if line]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
 @pytest.mark.parametrize("failure", [False, True])
@@ -103,7 +103,10 @@ def test_corrupt_queue_is_preserved_and_never_overwritten(queue, monkeypatch, co
 def test_legacy_identity_persisted_before_callback_and_retry_bound_preserved(queue, monkeypatch):
     original = {"kind": "usage-events", "event": {"event_id": "legacy"}, "headers": {}, "attempts": 7, "next_at": 0}
     deferred = {**original, "event": {"event_id": "future"}, "attempts": 0, "next_at": time.time() + 3600}
-    queue.write_text(json.dumps(original) + "\n" + json.dumps(deferred) + "\n")
+    queue.write_text(
+        json.dumps(original) + "\n" + json.dumps(deferred) + "\n",
+        encoding="utf-8",
+    )
     observed = []
     def fail(*_):
         saved = rows(queue)
@@ -119,7 +122,17 @@ def test_legacy_identity_persisted_before_callback_and_retry_bound_preserved(que
 
 
 def test_legacy_migration_write_failure_prevents_callback(queue, monkeypatch):
-    queue.write_text(json.dumps({"kind": "usage-events", "event": {"event_id": "legacy"}, "headers": {}}) + "\n")
+    queue.write_text(
+        json.dumps(
+            {
+                "kind": "usage-events",
+                "event": {"event_id": "legacy"},
+                "headers": {},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     before = queue.read_bytes()
     post = Mock()
     monkeypatch.setattr(events, "_post_event", post)
@@ -152,7 +165,10 @@ config.DATA_DIR=pathlib.Path(os.environ['TEST_OUTBOX_DIR'])
 original=fg_events._save_outbox
 def save(rows):
     if not rows and os.environ.get('TEST_PAUSE_ACK') == '1':
-        (config.DATA_DIR/'before-ack').write_text('ready')
+        (config.DATA_DIR / "before-ack").write_text(
+            "ready",
+            encoding="utf-8",
+        )
         threading.Event().wait(30)
     original(rows)
 fg_events._save_outbox=save

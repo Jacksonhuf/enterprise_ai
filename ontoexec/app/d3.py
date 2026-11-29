@@ -12,10 +12,33 @@ from . import store
 from .config import DATA_DIR
 
 # 证据里默认要脱敏的字段（按 key 名匹配，递归）
+SECRET_FIELDS = {
+    "password", "passwd", "token", "access_token", "refresh_token",
+    "authorization", "secret", "client_secret", "credential", "credentials",
+    "api_key", "apikey", "private_key", "privatekey", "secret_key",
+    "dsn", "database_url", "connection_string", "cookie", "set_cookie",
+    "session_token",
+}
+SECRET_CANONICAL_FIELDS = {field.replace("_", "") for field in SECRET_FIELDS}
 MASK_FIELDS = {f.strip().lower() for f in os.getenv(
-    "DE_MASK_FIELDS", "customer,customerName,phone,email,idCard,address"
+    "DE_MASK_FIELDS",
+    "customer,customerName,phone,email,idCard,address",
 ).split(",") if f.strip()}
-RETAIN_DAYS = int(os.getenv("DE_EVIDENCE_RETAIN_DAYS", "30"))
+
+
+def evidence_retain_days() -> int:
+    raw = os.getenv("DE_EVIDENCE_RETAIN_DAYS", "30").strip()
+    try:
+        days = int(raw)
+    except ValueError as exc:
+        raise ValueError(
+            "DE_EVIDENCE_RETAIN_DAYS must be an integer from 0 to 3650"
+        ) from exc
+    if not 0 <= days <= 3650:
+        raise ValueError(
+            "DE_EVIDENCE_RETAIN_DAYS must be an integer from 0 to 3650"
+        )
+    return days
 
 
 def _mask(value: Any, key: str = "") -> Any:
@@ -24,7 +47,13 @@ def _mask(value: Any, key: str = "") -> Any:
         return {k: _mask(v, k) for k, v in value.items()}
     if isinstance(value, list):
         return [_mask(v, key) for v in value]
-    if isinstance(value, str) and key and key.lower() in MASK_FIELDS:
+    normalized = key.lower() if key else ""
+    canonical = normalized.replace("_", "").replace("-", "")
+    if isinstance(value, str) and (
+        normalized in SECRET_FIELDS or canonical in SECRET_CANONICAL_FIELDS
+    ):
+        return "*" * len(value)
+    if isinstance(value, str) and normalized in MASK_FIELDS:
         if len(value) <= 2:
             return "*" * len(value)
         return value[0] + "*" * (len(value) - 2) + value[-1]
@@ -43,16 +72,21 @@ def _mask_principal(p: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _digest(obj: Any) -> str:
-    raw = json.dumps(obj, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    return "sha256:" + hashlib.sha256(raw).hexdigest()[:32]
+    raw = json.dumps(
+        obj,
+        ensure_ascii=False,
+        sort_keys=True,
+        allow_nan=False,
+    ).encode("utf-8")
+    return "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
 def new_id(prefix: str) -> str:
-    return f"{prefix}_{uuid.uuid4().hex[:12]}"
+    return f"{prefix}_{uuid.uuid4().hex}"
 
 
 def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> dict[str, Any]:
@@ -72,7 +106,7 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "mapping_version": asset.get("mapping_version"),
         "runtime_config_version": asset.get("runtime_config_version"),
         "principal": _mask_principal(env.get("principal_context")),
-        "plan": outcome.get("plan") or outcome.get("steps") or [],
+        "plan": _mask(outcome.get("plan") or outcome.get("steps") or []),
         "steps": _mask(outcome.get("steps") or []),
         "rules_applied": _mask(outcome.get("rules_applied") or []),
         "data_snapshot": {"as_of": asset.get("data_as_of"), "source": asset.get("data_source")},
@@ -129,9 +163,12 @@ def audit(event: dict[str, Any]) -> None:
 
 def purge(days: int | None = None) -> dict[str, Any]:
     """按留存期清理证据。返回删除条数与阈值时间。"""
-    days = days if days is not None else RETAIN_DAYS
-    cutoff = (datetime.now(timezone.utc).astimezone()
-              - timedelta(days=days)).isoformat(timespec="seconds")
+    days = evidence_retain_days() if days is None else days
+    if type(days) is not int or not 0 <= days <= 3650:
+        raise ValueError("retention days must be an integer from 0 to 3650")
+    cutoff = (
+        datetime.now(timezone.utc) - timedelta(days=days)
+    ).isoformat(timespec="seconds")
     removed = store.purge_evidence_before(cutoff)
     audit({"event": "evidence.purged", "days": days, "cutoff": cutoff, "removed": removed,
            "at": _now()})

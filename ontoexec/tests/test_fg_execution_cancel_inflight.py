@@ -1,4 +1,4 @@
-"""Cancel while service-executions is in_flight returns CANCEL_RECEIVED."""
+"""Cancel while service-executions is in_flight returns formal ACCEPTED."""
 from __future__ import annotations
 
 import os
@@ -23,6 +23,7 @@ class ExecutionCancelInFlightTests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "execution-cancel-inflight-1",
             "X-Invocation-Purpose": "execution_cancel",
             "Idempotency-Key": "cancel-inflight-1",
         }
@@ -62,11 +63,11 @@ class ExecutionCancelInFlightTests(unittest.TestCase):
                         client = TestClient(app)
                         r = client.post(
                             "/internal/v1/service-executions/svc_inflight_test/cancel",
-                            json={},
+                            json={"reason": "user_stop"},
                             headers=headers,
                         )
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["status"], "CANCEL_RECEIVED")
+        self.assertEqual(r.json()["status"], "ACCEPTED")
         self.assertEqual(r.json()["target_id"], "svc_inflight_test")
 
 

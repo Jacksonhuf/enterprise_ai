@@ -36,7 +36,7 @@ def main() -> int:
         return 1
     rows: list[dict] = []
     de_rows: list[dict] = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         row = json.loads(line)

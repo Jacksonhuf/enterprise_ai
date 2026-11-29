@@ -40,7 +40,7 @@ def test_both_completion_events_are_persisted_before_first_callback(queue, monke
     monkeypatch.setattr(events, "_post_event", post)
     complete()
     assert len(posted) == 2 and posted[0].removeprefix("audit-") == posted[1].removeprefix("usage-")
-    assert queue.read_text() == ""
+    assert queue.read_text(encoding="utf-8") == ""
 
 
 @pytest.mark.parametrize("fault", ["fsync", "replace"])
@@ -72,7 +72,7 @@ def test_one_failed_callback_retains_only_its_original_event(queue, monkeypatch,
     events._save_outbox(saved)
     monkeypatch.setattr(events, "_post_event", lambda _b, _h, _k, event: posted.append(event["event_id"]))
     assert events.flush_event_outbox() == 1
-    assert posted[-1] == original and queue.read_text() == ""
+    assert posted[-1] == original and queue.read_text(encoding="utf-8") == ""
 
 
 def test_busy_flusher_cannot_prevent_completion_pair_persistence(queue, monkeypatch):
@@ -95,7 +95,7 @@ def test_busy_flusher_cannot_prevent_completion_pair_persistence(queue, monkeypa
         assert flushing.result(timeout=5) == 1
     assert len(events._load_outbox()) == 2
     assert events.flush_event_outbox() == 2
-    assert len(posted) == 3 and queue.read_text() == ""
+    assert len(posted) == 3 and queue.read_text(encoding="utf-8") == ""
 
 
 def test_sigkill_between_completion_callbacks_retains_both_original_events(queue):
@@ -148,7 +148,7 @@ else:
         subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[1], env=env, check=True, timeout=10)
         assert accepted == original
         assert [status for _, status in attempts] == ["ACCEPTED", "DUPLICATE", "ACCEPTED"]
-        assert queue.read_text() == ""
+        assert queue.read_text(encoding="utf-8") == ""
     finally:
         if child.poll() is None: child.kill(); child.wait(timeout=5)
         release.set()

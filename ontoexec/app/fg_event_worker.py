@@ -4,7 +4,10 @@ import logging
 import os
 import threading
 
-from .fg_events import flush_event_outbox
+from .fg_events import (
+    flush_event_outbox,
+    recover_pending_completion_events,
+)
 from .fg_sync_runtime import acquire_service_lease
 
 _DRAIN_TIMEOUT_SECONDS = 6
@@ -37,6 +40,7 @@ def event_delivery_runtime(interval: int | None = None):
         try:
             while not stop.wait(interval):
                 try:
+                    recover_pending_completion_events()
                     flush_event_outbox(stop_event=stop)
                 except Exception:
                     # Preserve the queue and keep the worker alive; never log payloads,

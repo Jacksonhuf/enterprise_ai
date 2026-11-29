@@ -47,6 +47,33 @@ def _assert_outbox_drained(health: dict) -> None:
     if (not isinstance(health, dict) or health.get("outbox_delivery_status") != "CLEAR"
             or any(type(health.get(key)) is not int or health[key] != 0 for key in counts)):
         raise RuntimeError("D/E event outbox is not confirmed clear")
+    if health.get("status") != "UP":
+        raise RuntimeError("D/E health is not UP")
+    if health.get("async_task_store_status") not in ("DISABLED", "AVAILABLE"):
+        raise RuntimeError("D/E async task store is unavailable")
+    if health.get("abort_signal_store_status") not in ("DISABLED", "AVAILABLE"):
+        raise RuntimeError("D/E cooperative abort store is unavailable")
+    if (
+        type(health.get("completion_event_recovery_pending")) is not int
+        or health["completion_event_recovery_pending"] != 0
+    ):
+        raise RuntimeError("D/E completion event recovery remains pending")
+    for field in (
+        "completion_cache_status",
+        "sync_journal_store_status",
+        "cancel_request_store_status",
+        "cancel_intent_store_status",
+        "context_receipt_store_status",
+        "platform_database_status",
+    ):
+        if health.get(field) != "AVAILABLE":
+            raise RuntimeError(f"D/E critical store is unavailable: {field}")
+    scenario_status = health.get("scenario_database_status")
+    if health.get("fg_downstream") == "integrated":
+        if scenario_status != "AVAILABLE":
+            raise RuntimeError("D/E business database is unavailable")
+    elif scenario_status not in ("NOT_REQUIRED", "AVAILABLE"):
+        raise RuntimeError("D/E business database status is invalid")
 
 
 def _probe_integrated_so1002_usage(fg_port: int, de_port: int) -> None:
@@ -117,6 +144,13 @@ def main() -> int:
     else:
         env.setdefault("DE_FG_DOWNSTREAM", "rules")
     env["DE_DATA_DIR"] = str(ONTOEXEC / ".fg_smoke_data")
+
+    subprocess.run(
+        [sys.executable, "-m", "app.init_db"],
+        cwd=ONTOEXEC,
+        env=env,
+        check=True,
+    )
 
     DEVDATA.mkdir(parents=True, exist_ok=True)
     if not BINARY.exists():
@@ -191,7 +225,13 @@ def main() -> int:
             return 1
 
         print("F/G health:", httpx.get(f"http://127.0.0.1:{fg_port}/health").json())
-        print("D/E health:", httpx.get(f"http://127.0.0.1:{de_port}/healthz").json())
+        de_health = httpx.get(f"http://127.0.0.1:{de_port}/healthz", timeout=10)
+        print("D/E health:", de_health.json())
+        try:
+            _assert_outbox_drained(de_health.json())
+        except RuntimeError as exc:
+            print(str(exc))
+            return 1
 
         # Unsigned call must fail closed on D/E
         r = httpx.post(f"http://127.0.0.1:{de_port}/internal/v1/assets/discover", json={})

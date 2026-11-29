@@ -1,11 +1,14 @@
 """Shared service-execution path for sync invoke and async tasks."""
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
 from . import e
 from .errors import DeError
 from .fg_context import authorization
+from .fg_service_lookup import project_service_execution, project_service_payload
 from .fg_idempotency import (
     digest_conflict,
     get_completed,
@@ -16,25 +19,54 @@ from .fg_idempotency import (
 )
 from .fg_support import (
     optional_validate_delay,
+    validate_correlation_binding,
+    validate_finite_json_numbers,
+    require_application_principal,
     service_correlation_request_id,
     service_steps_allowed,
     validate_service_arguments,
 )
 
 
+def dependency_snapshot_ref(result: dict[str, Any]) -> str:
+    snapshot = (result.get("service") or {}).get("dep_snapshot") or {}
+    canonical = json.dumps(
+        snapshot,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return "snapshot_" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+
+
 def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(body, dict):
+        raise DeError("INVALID_REQUEST", "service execution body must be an object")
+    validate_finite_json_numbers(body)
+    require_application_principal(auth.principal)
+    service_correlation_request_id(idem)
     ref = body.get("service_ref") or {}
+    if not isinstance(ref, dict):
+        raise DeError("INVALID_REQUEST", "service_ref must be an object")
     service_id, version = ref.get("service_id"), ref.get("version")
-    if not service_id or not version:
+    if (
+        not isinstance(service_id, str)
+        or not service_id.strip()
+        or not isinstance(version, str)
+        or not version.strip()
+    ):
         raise DeError("INVALID_REQUEST", "An explicit service ID and version are required")
     # A completed result is not an authorization grant. Recheck before returning
     # either a cached payload or an idempotency conflict after revocation.
     auth.check("SERVICE", service_id, "service.invoke")
+    validate_correlation_binding(
+        auth.principal,
+        body.get("correlation_context"),
+    )
     body_digest = request_digest(body)
     owner = owner_key(auth.principal)
     cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
     if cached:
-        return cached["result"]
+        return project_service_execution(cached)
     if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
         raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
     service_execution_id = service_execution_id_for(auth.principal, idem)
@@ -48,7 +80,11 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
         raise DeError("CAPABILITY_UNAVAILABLE", "Service is not published")
     service_steps_allowed(definition)
     validate_service_arguments(definition, body.get("arguments") or {})
-    from .fg_events import deliver_service_completion_events
+    from .fg_events import (
+        deliver_staged_completion_events,
+        service_completion_events,
+    )
+    from .fg_idempotency import clear_completed_pending_events
     from .fg_in_flight import service_execution_in_flight
 
     current = authorization.set(auth)
@@ -61,7 +97,7 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
             # Another request may have finished between the initial cache read and this claim.
             cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
             if cached:
-                return cached["result"]
+                return project_service_execution(cached)
             if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
                 raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
             try:
@@ -82,13 +118,18 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                     "application_id": auth.principal.get("application_id", ""),
                 },
             )
-            payload = {
-                "status": result["status"],
-                "result": result.get("data"),
-                "step_executions": result.get("steps", []),
-                "evidence_refs": result.get("evidence_refs", []),
-                "error": result.get("error"),
+            service_ref = {
+                "service_id": service_id,
+                "version": version,
             }
+            snapshot_ref = dependency_snapshot_ref(result)
+            payload = project_service_payload(
+                result,
+                service_execution_id=service_execution_id,
+                service_ref=service_ref,
+                dependency_snapshot_ref=snapshot_ref,
+            )
+            staged_events = []
             if result.get("status") == "SUCCESS":
                 steps = result.get("steps") or []
                 if steps:
@@ -96,12 +137,16 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                 if not execution_id and result.get("execution_ids"):
                     execution_id = result["execution_ids"][-1]
                 if execution_id:
-                    deliver_service_completion_events(
-                        auth.headers,
+                    audit, usage = service_completion_events(
                         auth.principal,
                         service_id,
+                        service_execution_id,
                         execution_id,
                     )
+                    staged_events = [
+                        {"kind": "audit-events", "event": audit},
+                        {"kind": "usage-events", "event": usage},
+                    ]
             save_completed(
                 owner,
                 "SERVICE_EXECUTION",
@@ -110,9 +155,28 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                 payload,
                 execution_id=execution_id,
                 service_execution_id=service_execution_id,
+                service_ref=service_ref,
+                dependency_snapshot_ref=snapshot_ref,
                 principal=auth.principal,
                 resource={"type": "SERVICE", "id": service_id, "actions": ["service.invoke"]},
+                pending_completion_events=staged_events,
             )
+            if staged_events:
+                try:
+                    deliver_staged_completion_events([
+                        (item["kind"], item["event"])
+                        for item in staged_events
+                    ])
+                    clear_completed_pending_events(
+                        owner,
+                        "SERVICE_EXECUTION",
+                        idem,
+                        body_digest,
+                    )
+                except (OSError, ValueError):
+                    # The staged pair remains attached to the completed row and will
+                    # be recovered by startup or the outbox worker.
+                    pass
             return payload
     finally:
         authorization.reset(current)

@@ -21,9 +21,9 @@ def to_seconds(elapsed: str) -> float:
 def main() -> None:
     summary_path = Path(sys.argv[1])
     om_path = Path(sys.argv[2])
-    data = json.loads(summary_path.read_text())
+    data = json.loads(summary_path.read_text(encoding="utf-8"))
     exp = to_seconds(data["read_phase_elapsed"])
-    text = om_path.read_text()
+    text = om_path.read_text(encoding="utf-8")
     m = re.search(rf"^{METRIC}\s+([\d.eE+-]+)\s*$", text, re.MULTILINE)
     if not m:
         raise SystemExit(f"missing {METRIC}")

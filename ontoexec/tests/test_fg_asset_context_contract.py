@@ -10,25 +10,26 @@ from fastapi.testclient import TestClient
 from jsonschema import Draft7Validator
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import fg_api, fg_support
+from app import config, fg_api, fg_context_receipt
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text())
+SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
 def validator(name):
     return Draft7Validator({"$ref": "#/components/schemas/" + name,
                            "components": SPEC["components"]})
 
 HEADERS = {"Authorization": "Bearer context-test-token", "X-Delegation-Token": "fixture",
-           "X-Invocation-Purpose": "application_turn"}
+           "X-Invocation-Purpose": "application_turn",
+           "X-Request-ID": "asset-context-fixture-1"}
 BODY = {"asset_refs": [{"asset_id": "chip-gap-metric"}], "level": "EXECUTION_CONTEXT"}
 
 
 @pytest.fixture
-def plane(monkeypatch):
+def plane(monkeypatch, tmp_path):
     monkeypatch.setenv("COGNARA_SERVICE_TOKEN", "context-test-token")
     monkeypatch.setenv("DE_FG_URL", "http://callback.invalid")
     monkeypatch.setattr(fg_api, "flush_event_outbox", lambda *_: None)
-    monkeypatch.setattr(fg_support, "_CONTEXT_RECEIPTS", {})
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     def callback(url, **kwargs):
         body = ({"active": True, "principal_context": {"tenant_id": "42", "actor_user_id": "u1"}}
                 if url.endswith("identity/introspect") else {"decision": "ALLOW"})
@@ -50,7 +51,8 @@ def test_metric_context_is_not_executable_and_matches_frozen_response(plane, mon
     item = result["items"][0]
     assert item["execution_readiness"] == "NOT_READY" and item["resolved_version"] == "v1"
     assert "尚未接通" in " ".join(item["usage_constraints"])
-    saved = fg_support._CONTEXT_RECEIPTS[result["context_receipt"]]
+    saved = fg_context_receipt.get_context_receipt(result["context_receipt"])
+    assert saved is not None
     assert saved["versions"] == {"chip-gap-metric": "v1"} and saved["level"] == level
     plane[1].assert_not_called()
 
@@ -73,7 +75,7 @@ def test_malformed_context_is_contract_error_without_receipt_or_execution(plane,
     response = plane[0].post("/internal/v1/assets/context", headers=HEADERS, json=body)
     assert response.status_code == 400, response.text
     assert response.json()["error"]["code"] == "INVALID_REQUEST"
-    assert fg_support._CONTEXT_RECEIPTS == {}
+    assert fg_context_receipt._load() == {}
     plane[1].assert_not_called()
 
 
@@ -82,11 +84,11 @@ def test_knowledge_context_is_non_executable_and_unknown_asset_has_no_receipt(pl
     response = plane[0].post("/internal/v1/assets/context", headers=HEADERS, json=body)
     validator("AssetContextResponse").validate(response.json())
     assert response.json()["items"][0]["execution_readiness"] == "NOT_APPLICABLE"
-    count = len(fg_support._CONTEXT_RECEIPTS)
+    count = len(fg_context_receipt._load())
     body["asset_refs"].append({"asset_id": "unknown-asset"})
     response = plane[0].post("/internal/v1/assets/context", headers=HEADERS, json=body)
     assert response.status_code == 404
-    assert len(fg_support._CONTEXT_RECEIPTS) == count
+    assert len(fg_context_receipt._load()) == count
     plane[1].assert_not_called()
 
 
@@ -118,5 +120,5 @@ def test_context_authorization_failure_issues_no_receipt(plane, monkeypatch, fai
     monkeypatch.setattr(fg_api.httpx, "post", callback)
     response = plane[0].post("/internal/v1/assets/context", headers=HEADERS, json=BODY)
     assert response.status_code == 403 and response.json()["error"]["code"] == "AUTHORIZATION_DENIED"
-    assert fg_support._CONTEXT_RECEIPTS == {}
+    assert fg_context_receipt._load() == {}
     plane[1].assert_not_called()

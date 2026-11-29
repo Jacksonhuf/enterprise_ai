@@ -18,11 +18,19 @@ F/G服务执行在E内部传递相同可信命名空间用于D子任务ID，原r
 
 ## 提交、轮询、取消与恢复
 
+三个异步任务HTTP入口均先完成服务认证与委托认证，再校验1—128位
+`[A-Za-z0-9_-]`的`X-Request-ID`；缺失或非法值返回INVALID_REQUEST，不读取任务、
+不进入当前service.invoke判定、不创建任务且不写取消状态。请求ID仅用于追踪，
+不能替代任务归属、授权或幂等键。
+三个入口的DeError保持既有错误码和HTTP分类，响应统一为固定三字段
+request_id/code/message/retryable；stage/detail不进入HTTP错误信封。未预期异常
+返回固定安全INTERNAL_ERROR，不返回异常类型、堆栈或存储细节。
+
 | 操作 | 当前校验 |
 |---|---|
-| POST /internal/v1/async-tasks | 服务认证、用户委托、当前service.invoke、归属和请求摘要；重放也判权 |
-| GET /internal/v1/async-tasks/{id} | 归属完全匹配、当前service.invoke；之后才返回状态和结果 |
-| POST /internal/v1/async-tasks/{id}/cancel | 归属完全匹配、当前service.invoke；之后才允许状态/取消信号操作 |
+| POST /internal/v1/async-tasks | 认证、X-Request-ID、当前service.invoke、归属和请求摘要；重放也判权 |
+| GET /internal/v1/async-tasks/{id} | 认证、X-Request-ID、归属完全匹配、当前service.invoke；之后才返回状态和结果 |
+| POST /internal/v1/async-tasks/{id}/cancel | 认证、X-Request-ID、归属完全匹配、当前service.invoke；之后才允许状态/取消信号操作 |
 | POST /internal/v1/execution-requests/lookup + async_task_id | 仅SERVICE_EXECUTION；先查归属及当前service.invoke，再读取该任务 |
 
 异步任务扩展当前沿用service.invoke作为服务访问门禁，没有新增任意用户可授予的取消权限。
@@ -31,6 +39,22 @@ F/G服务执行在E内部传递相同可信命名空间用于D子任务ID，原r
 
 按async_task_id恢复时，只从该获权任务解析状态/结果，不与请求体中的另一幂等键缓存或
 execution_id/service_execution_id提示合并；这些提示不能变成访问其他执行的凭据。
+
+任务记录持久化为PENDING后，若worker租约获取或线程启动失败，进程内原子替换将该记录
+转为FAILED，而不是留下永久PENDING。错误固定为INTERNAL_ERROR，
+error.retryable=false，detail包含recovery_required=true、admission_failed=true及
+safe_to_resubmit_same_key=false，不返回原始异常文本。此后同键同载荷返回该失败记录；
+调用方保留原键并按恢复/人工核对流程处理，不自动重提业务。
+
+RUNNING任务收到取消时，无论是否启用协作式中止，都先持久化取消意图：
+CANCEL_RECEIVED表示意图已记录，但未声称执行已停止；启用且信号保存成功时才返回
+CANCEL_ACCEPTED。按async_task_id恢复会带入任务已有的service_execution_id，
+使IN_PROGRESS等查询可返回cancel_intent_recorded=true。该标注不改变任务状态，
+也不构成重放授权。
+
+意图或中止信号存储失败返回INTERNAL_ERROR及固定安全信息。意图失败时
+detail.cancel_intent_recorded=false；中止信号失败时该字段为true且
+downstream_abort_signaled=false，不能把已记录意图伪报为已中止。
 
 ## 旧记录与部署
 

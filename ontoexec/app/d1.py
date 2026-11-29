@@ -6,13 +6,13 @@
 """
 from __future__ import annotations
 
-import json
 from typing import Any, Callable
 
 from . import contracts
 from . import resolver
 from .config import DATA_DIR
 from .errors import DeError
+from .fg_json_store import read_json
 
 CAPABILITY_TYPES = {
     "RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL",
@@ -26,7 +26,7 @@ def _assets() -> dict[str, Any]:
     p = DATA_DIR / "assets.json"
     if not p.exists():
         return {}
-    return json.loads(p.read_text(encoding="utf-8"))
+    return read_json(p)
 
 
 # ---------------------------------------------------------------- 单项检查
@@ -82,11 +82,20 @@ def _c_version(env: dict, ctx: dict) -> str:
 
 
 def _c_auth(env: dict, ctx: dict) -> str:
+    correlation = env.get("correlation_context") or {}
     decision = resolver.g1().decide(
         env.get("principal_context") or {},
         {"type": "asset", "id": env["target"]["asset_id"]},
         "EXECUTE",
-        {"task_id": env["task_id"], "capability_type": env["capability_type"]},
+        {
+            "task_id": env["task_id"],
+            "capability_type": env["capability_type"],
+            "request_id": (
+                correlation.get("request_id")
+                if isinstance(correlation, dict)
+                else None
+            ),
+        },
     )
     ctx["decision"] = decision
     if decision.get("decision") != "ALLOW":
@@ -98,12 +107,15 @@ def _c_auth(env: dict, ctx: dict) -> str:
 
 def _c_limit(env: dict, ctx: dict) -> str:
     opts = env.get("execution_options") or {}
-    limit = int(opts.get("limit", 100))
-    timeout = int(opts.get("timeout_ms", 5000))
-    if limit > MAX_LIMIT:
+    limit = opts.get("limit", 100)
+    timeout = opts.get("timeout_ms", 5000)
+    if type(limit) is not int or type(timeout) is not int:
+        raise DeError("INVALID_REQUEST", "limit 和 timeout_ms 必须为整数",
+                      detail={"limit": limit, "timeout_ms": timeout})
+    if limit < 1 or limit > MAX_LIMIT:
         raise DeError("RESOURCE_LIMIT_EXCEEDED", f"limit 超过上限 {MAX_LIMIT}",
                       detail={"limit": limit})
-    if timeout > MAX_TIMEOUT:
+    if timeout < 100 or timeout > MAX_TIMEOUT:
         raise DeError("RESOURCE_LIMIT_EXCEEDED", f"timeout_ms 超过上限 {MAX_TIMEOUT}",
                       detail={"timeout_ms": timeout})
     return f"limit={limit}, timeout={timeout}ms，均在约束内"
@@ -183,20 +195,48 @@ def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
     skipped: list[dict[str, Any]] = []
 
     for ob in obligations:
-        if ob.get("type") != "ROW_FILTER":
-            continue
-        for prop, allowed in (ob.get("scope") or {}).items():
+        if not isinstance(ob, dict) or ob.get("type") != "ROW_FILTER":
+            raise DeError(
+                "AUTHORIZATION_DENIED",
+                "G1 obligation cannot be applied at the data layer",
+                detail={"reason": "unsupported_obligation"},
+            )
+        scope = ob.get("scope")
+        if not isinstance(scope, dict) or not scope:
+            raise DeError(
+                "AUTHORIZATION_DENIED",
+                "G1 obligation cannot be applied at the data layer",
+                detail={"reason": "invalid_scope"},
+            )
+        for prop, allowed in scope.items():
             if not isinstance(allowed, list):
-                continue
+                raise DeError(
+                    "AUTHORIZATION_DENIED",
+                    "G1 obligation cannot be applied at the data layer",
+                    detail={"reason": "invalid_scope_values"},
+                )
             if prop not in cols:
-                skipped.append({"type": "ROW_FILTER", "property": prop,
-                                "reason": f"实体 {entity} 无此属性"})
-                continue
+                raise DeError(
+                    "AUTHORIZATION_DENIED",
+                    "G1 obligation cannot be applied at the data layer",
+                    detail={"reason": "unsupported_property"},
+                )
             existing = next((f for f in filters if f.get("property") == prop), None)
             if existing:
                 if existing.get("operator") == "in":
                     existing["value"] = [v for v in existing.get("value", []) if v in allowed]
-                elif existing.get("value") not in allowed:
+                elif existing.get("operator") == "eq":
+                    if existing.get("value") not in allowed:
+                        existing["value"] = allowed[0] if allowed else None
+                else:
+                    raise DeError(
+                        "AUTHORIZATION_DENIED",
+                        "G1 obligation cannot be applied at the data layer",
+                        detail={"reason": "unsupported_filter_operator"},
+                    )
+                if existing.get("operator") == "eq" and not allowed:
+                    existing["value"] = None
+                elif existing.get("operator") == "eq" and existing.get("value") not in allowed:
                     existing["value"] = allowed[0] if allowed else None
             else:
                 filters.append({"property": prop, "operator": "in", "value": allowed})

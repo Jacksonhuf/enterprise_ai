@@ -1,0 +1,269 @@
+"""Local real-TCP tests for C2/G1 HTTP adapters."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.adapters_http import HttpAuthAdapter, HttpC2Adapter
+from app.errors import DeError
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = json.loads(
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        )
+        if self.path == "/c2/v1/semantic-query":
+            mode = body.get("query_ir", {}).get("mode")
+            if mode == "timeout_504":
+                self._write(504, {"error": "private timeout"})
+                return
+            if mode == "failed_500":
+                self._write(500, {"error": "private failure"})
+                return
+            if mode == "redirect":
+                self._write(
+                    302,
+                    {
+                        "rows": [{"value": "redirected"}],
+                        "row_count": 1,
+                    },
+                )
+                return
+            if mode == "bad_rows":
+                self._write(200, {"rows": "not-a-list", "row_count": 1})
+                return
+            if mode == "bad_count":
+                self._write(200, {"rows": [{"value": 1}], "row_count": "1"})
+                return
+            if mode == "failed_bad_error":
+                self._write(200, {"status": "FAILED", "error": "private"})
+                return
+            if mode == "invalid_json":
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"not-json")
+                return
+            if body.get("query_ir", {}).get("delay"):
+                time.sleep(0.25)
+            payload = {
+                "rows": [{"value": 7}],
+                "row_count": 1,
+                "columns": [{"name": "value", "data_type": "INTEGER"}],
+                "meta": {
+                    "generated": {"sparql_digest": "sha256:tcp-fixture"},
+                    "duration_ms": 2,
+                },
+            }
+            self._write(200, payload)
+            return
+
+        if self.path == "/g/v1/decide":
+            action = body.get("action")
+            if action == "deny_503":
+                self._write(503, {"error": "private upstream"})
+                return
+            if action == "invalid_json":
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"not-json")
+                return
+            if action == "redirect":
+                self._write(
+                    302,
+                    {
+                        "decision": "ALLOW",
+                        "policy_id": "redirect-policy",
+                        "obligations": [],
+                    },
+                )
+                return
+            if action == "unknown_decision":
+                self._write(200, {"decision": "MAYBE"})
+                return
+            if action == "missing_reason":
+                self._write(200, {"decision": "ALLOW", "obligations": []})
+                return
+            if action == "bad_obligations":
+                self._write(
+                    200,
+                    {
+                        "decision": "ALLOW",
+                        "obligations": "private",
+                    },
+                )
+                return
+            self._write(
+                200,
+                {
+                    "decision": "ALLOW",
+                    "reason": "allow fixture",
+                    "policy_id": "g1-tcp-fixture",
+                    "obligations": [],
+                },
+            )
+            return
+
+        self._write(404, {"error": "not found"})
+
+    def _write(self, status, payload):
+        raw = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        try:
+            self.wfile.write(raw)
+        except (OSError, BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+
+    def log_message(self, *_):
+        pass
+
+
+class HTTPAdapterTCPTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        cls.thread = threading.Thread(
+            target=cls.server.serve_forever,
+            daemon=True,
+        )
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.env = patch.dict(
+            os.environ,
+            {"NO_PROXY": "127.0.0.1,localhost"},
+            clear=False,
+        )
+        cls.env.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.env.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=5)
+
+    def test_c2_success_over_real_tcp_is_normalized(self):
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        result = adapter.execute(
+            {"query_ir": {"kind": "fixture"}},
+            {"principal": {"user_id": "u1"}},
+        )
+
+        self.assertEqual(result["row_count"], 1)
+        self.assertEqual(result["rows"], [{"value": 7}])
+        self.assertEqual(result["raw_ref"], "sha256:tcp-fixture")
+
+    def test_c2_timeout_over_real_tcp_is_controlled(self):
+        adapter = HttpC2Adapter(self.base, timeout=0.05)
+        with self.assertRaises(DeError) as result:
+            adapter.execute({"query_ir": {"delay": True}}, {})
+
+        self.assertEqual(result.exception.code, "EXECUTION_TIMEOUT")
+        self.assertTrue(result.exception.retryable)
+        self.assertNotIn(self.base, json.dumps(result.exception.to_dict()))
+
+    def test_c2_http_timeout_and_server_errors_over_real_tcp(self):
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        with self.assertRaises(DeError) as timeout:
+            adapter.execute({"query_ir": {"mode": "timeout_504"}}, {})
+        with self.assertRaises(DeError) as failed:
+            adapter.execute({"query_ir": {"mode": "failed_500"}}, {})
+
+        self.assertEqual(timeout.exception.code, "EXECUTION_TIMEOUT")
+        self.assertEqual(failed.exception.code, "EXECUTION_ERROR")
+        self.assertNotIn("private", json.dumps(timeout.exception.to_dict()))
+        self.assertNotIn("private", json.dumps(failed.exception.to_dict()))
+
+    def test_c2_invalid_json_over_real_tcp_is_controlled(self):
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        with self.assertRaises(DeError) as result:
+            adapter.execute({"query_ir": {"mode": "invalid_json"}}, {})
+
+        self.assertEqual(result.exception.code, "EXECUTION_ERROR")
+        self.assertNotIn("not-json", json.dumps(result.exception.to_dict()))
+
+    def test_c2_oversized_response_over_real_tcp_is_rejected(self):
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        with patch("app.adapters_http.MAX_C2_RESPONSE_BYTES", 3):
+            with self.assertRaises(DeError) as result:
+                adapter.execute({"query_ir": {}}, {})
+
+        self.assertEqual(result.exception.code, "EXECUTION_ERROR")
+        self.assertEqual(result.exception.message, "C2 响应过大")
+
+    def test_c2_redirect_with_valid_json_is_not_accepted(self):
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        with self.assertRaises(DeError) as result:
+            adapter.execute({"query_ir": {"mode": "redirect"}}, {})
+
+        self.assertEqual(result.exception.code, "EXECUTION_ERROR")
+        self.assertEqual(result.exception.detail["status"], 302)
+        self.assertNotIn("redirected", json.dumps(result.exception.to_dict()))
+
+    def test_c2_malformed_rows_and_counts_are_rejected(self):
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        for mode in ("bad_rows", "bad_count"):
+            with self.subTest(mode=mode), self.assertRaises(DeError) as result:
+                adapter.execute({"query_ir": {"mode": mode}}, {})
+            self.assertEqual(result.exception.code, "EXECUTION_ERROR")
+            self.assertEqual(result.exception.message, "C2 响应格式无效")
+
+    def test_c2_failed_error_shape_is_sanitized(self):
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        with self.assertRaises(DeError) as result:
+            adapter.execute({"query_ir": {"mode": "failed_bad_error"}}, {})
+
+        self.assertEqual(result.exception.code, "EXECUTION_ERROR")
+        self.assertNotIn("private", json.dumps(result.exception.to_dict()))
+
+    def test_g1_non_success_over_real_tcp_fails_closed(self):
+        adapter = HttpAuthAdapter(self.base, timeout=1)
+        decision = adapter.decide({}, {}, "deny_503", {})
+
+        self.assertEqual(decision["decision"], "DENY")
+        self.assertNotIn("private upstream", json.dumps(decision))
+
+    def test_g1_invalid_json_over_real_tcp_fails_closed(self):
+        adapter = HttpAuthAdapter(self.base, timeout=1)
+        decision = adapter.decide({}, {}, "invalid_json", {})
+
+        self.assertEqual(decision["decision"], "DENY")
+        self.assertNotIn("not-json", json.dumps(decision))
+
+    def test_g1_oversized_response_over_real_tcp_fails_closed(self):
+        adapter = HttpAuthAdapter(self.base, timeout=1)
+        with patch("app.adapters_http.MAX_G1_RESPONSE_BYTES", 3):
+            decision = adapter.decide({}, {}, "allow", {})
+
+        self.assertEqual(decision["decision"], "DENY")
+
+    def test_g1_redirect_with_valid_json_fails_closed(self):
+        adapter = HttpAuthAdapter(self.base, timeout=1)
+        decision = adapter.decide({}, {}, "redirect", {})
+
+        self.assertEqual(decision["decision"], "DENY")
+        self.assertNotIn("ALLOW", json.dumps(decision))
+
+    def test_g1_invalid_decision_shape_fails_closed(self):
+        adapter = HttpAuthAdapter(self.base, timeout=1)
+        for action in ("unknown_decision", "bad_obligations", "missing_reason"):
+            with self.subTest(action=action):
+                decision = adapter.decide({}, {}, action, {})
+            self.assertEqual(decision["decision"], "DENY")
+            self.assertNotIn("private", json.dumps(decision))
+
+
+if __name__ == "__main__":
+    unittest.main()

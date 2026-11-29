@@ -8,7 +8,7 @@ from pathlib import Path
 def main() -> None:
     src = Path(sys.argv[1])
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("/tmp/r21-staging-alerts.prom.txt")
-    data = json.loads(src.read_text())
+    data = json.loads(src.read_text(encoding="utf-8"))
     if data.get("disclaimer") != "ALERTING_DRY_RUN_ONLY":
         raise SystemExit("source must be ALERTING_DRY_RUN_ONLY")
     lines = [
@@ -31,7 +31,7 @@ def main() -> None:
                 "",
             ]
         )
-    out.write_text("\n".join(lines))
+    out.write_text("\n".join(lines), encoding="utf-8")
     print(f"Wrote {out} ({len(data['rules'])} rules)")
 
 

@@ -57,7 +57,7 @@ func TestOutboxWorkerUpdatesReconcileSnapshot(t *testing.T) {
 			rt := decode(t, f.request("demo-user", "GET", "/api/v1/cognitive/runtime-status", nil, 200))
 			obs := rt["observability"].(map[string]any)
 			worker := obs["outbox_worker"].(map[string]any)
-			if worker["last_tick_delivered"].(float64) >= 1 {
+			if worker["delivered_total"].(float64) >= 1 {
 				return
 			}
 		}

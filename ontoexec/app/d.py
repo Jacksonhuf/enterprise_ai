@@ -1,17 +1,17 @@
 """D 门面：D1 → D2 → D3，产出契约化的结果。"""
 from __future__ import annotations
 
-import json
 import time
 from datetime import datetime, timezone
 from typing import Any
 
 from . import contracts, d1, d2, d3, store
 from .errors import DeError
+from .fg_json_store import loads_json
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
@@ -28,7 +28,7 @@ def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
     if task_id:
         prev = store.get_task(task_id)
         if prev and prev.get("result"):
-            return json.loads(prev["result"]), 200
+            return loads_json(prev["result"]), 200
 
     try:
         resolved = d1.validate(env)
@@ -39,8 +39,8 @@ def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
         outcome = d2.dispatch(resolved)
     except DeError as e:
         return _failed(env, e, int((time.perf_counter() - started) * 1000), resolved=resolved), _http_status(e)
-    except Exception as e:  # 兜底
-        err = DeError("INTERNAL_ERROR", f"未预期异常：{e}", stage="D2")
+    except Exception:  # 兜底
+        err = DeError("INTERNAL_ERROR", "未预期执行异常", stage="D2")
         return _failed(env, err, int((time.perf_counter() - started) * 1000)), 500
 
     duration = int((time.perf_counter() - started) * 1000)
@@ -113,6 +113,7 @@ def _http_status(err: DeError) -> int:
         "VERSION_INCOMPATIBLE": 409,
         "CAPABILITY_UNAVAILABLE": 422,
         "RESOURCE_LIMIT_EXCEEDED": 429,
+        "EXECUTION_TIMEOUT": 504,
         "EXECUTION_ERROR": 502,
         "INTERNAL_ERROR": 500,
     }.get(err.code, 500)

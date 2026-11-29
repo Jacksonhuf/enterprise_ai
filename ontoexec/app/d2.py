@@ -32,7 +32,16 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     if authorization.get() is not None:
         from .fg_support import guard_capability
         guard_capability(cap, payload)
-    ctx = {"limit": resolved["limit"], "obligations": resolved.get("obligations")}
+    correlation = env.get("correlation_context") or {}
+    ctx = {
+        "limit": resolved["limit"],
+        "obligations": resolved.get("obligations"),
+        "request_id": (
+            correlation.get("request_id")
+            if isinstance(correlation, dict)
+            else None
+        ),
+    }
     payload, skipped = apply_obligations(payload, resolved.get("obligations") or [])
 
     t0 = time.perf_counter()
@@ -84,8 +93,8 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
 
     except DeError:
         raise
-    except Exception as e:  # 后端异常统一归 EXECUTION_ERROR
-        raise DeError("EXECUTION_ERROR", f"执行失败：{e}", stage="D2",
+    except Exception:  # 后端异常统一归 EXECUTION_ERROR
+        raise DeError("EXECUTION_ERROR", "下游执行失败", stage="D2",
                       detail={"adapter": step.get("adapter")})
 
     step["duration_ms"] = int((time.perf_counter() - t0) * 1000)

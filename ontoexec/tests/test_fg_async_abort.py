@@ -51,6 +51,7 @@ class AsyncAbortTests(unittest.TestCase):
         headers_cancel = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-abort-cancel-1",
             "X-Invocation-Purpose": "execution_cancel",
             "Idempotency-Key": "cancel-async-1",
         }
@@ -95,13 +96,13 @@ class AsyncAbortTests(unittest.TestCase):
                         client = TestClient(app)
                         cancel = client.post(
                             "/internal/v1/service-executions/svc_async_abort/cancel",
-                            json={},
+                            json={"reason": "test_abort"},
                             headers=headers_cancel,
                         )
         self.assertEqual(cancel.status_code, 200)
         body = cancel.json()
-        self.assertEqual(body.get("status"), "CANCEL_ACCEPTED")
-        self.assertTrue(body.get("downstream_abort_signaled"))
+        self.assertEqual(body.get("status"), "ACCEPTED")
+        self.assertNotIn("downstream_abort_signaled", body)
 
 
 if __name__ == "__main__":

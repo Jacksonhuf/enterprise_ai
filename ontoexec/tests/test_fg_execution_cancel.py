@@ -22,6 +22,7 @@ class ExecutionCancelTests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "execution-cancel-unknown-1",
             "X-Invocation-Purpose": "execution_cancel",
         }
         class _Resp:
@@ -57,7 +58,7 @@ class ExecutionCancelTests(unittest.TestCase):
             ):
                 with patch("app.fg_api.httpx.post", return_value=_Resp()):
                     client = TestClient(app)
-                    r = client.post("/internal/v1/executions/exe_test/cancel", json={}, headers=headers)
+                    r = client.post("/internal/v1/executions/exe_test/cancel", json={"reason": "user_stop"}, headers=headers)
         self.assertEqual(r.status_code, 404)
         self.assertEqual(r.json()["error"]["code"], "ASSET_UNAVAILABLE")
 

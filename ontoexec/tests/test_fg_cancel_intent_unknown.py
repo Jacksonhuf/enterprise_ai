@@ -23,6 +23,7 @@ class CancelIntentUnknownLookupTests(unittest.TestCase):
         headers_lookup = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "cancel-intent-unknown-1",
             "X-Invocation-Purpose": "execution_recovery",
         }
         class _Resp:

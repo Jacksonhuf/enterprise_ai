@@ -1,9 +1,9 @@
 """F/G integration helpers: catalog, capabilities, paging, evidence projection."""
 from __future__ import annotations
 
-import json
 import math
 import os
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -12,6 +12,11 @@ from jsonschema import Draft7Validator
 
 from . import e, store
 from .errors import DeError
+from .fg_context_receipt import (
+    get_context_receipt as _get_context_receipt,
+    issue_context_receipt as _issue_context_receipt,
+)
+from .fg_json_store import loads_json, read_json, write_json
 
 RULE_INPUTS = {
     "rule.moq.min_batch": {"qty", "min_batch"},
@@ -66,8 +71,6 @@ FG_BRIDGE_ASSETS: dict[str, dict[str, Any]] = {
     },
 }
 
-_CONTEXT_RECEIPTS: dict[str, dict[str, Any]] = {}
-
 # Mirror the frozen AssetContextRequest, without introducing a runtime dependency
 # on the monorepo's contracts directory (the D/E image is built from ontoexec).
 ASSET_CONTEXT_REQUEST = Draft7Validator({
@@ -80,6 +83,421 @@ ASSET_CONTEXT_REQUEST = Draft7Validator({
         "level": {"type": "string", "enum": ["SUMMARY", "STANDARD", "EXECUTION_CONTEXT"]},
     },
     "required": ["asset_refs", "level"], "additionalProperties": False,
+})
+
+DISCOVER_ASSETS_REQUEST = Draft7Validator({
+    "type": "object",
+    "properties": {
+        "query": {"type": "string", "maxLength": 256},
+        "asset_types": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "enum": [
+                    "SEMANTIC_MODEL",
+                    "TERM",
+                    "METRIC",
+                    "RULE",
+                    "KNOWLEDGE",
+                    "METHOD",
+                    "DOCUMENT",
+                ],
+            },
+        },
+        "domain_ref": {"type": "string", "minLength": 1, "maxLength": 128},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+        "cursor": {
+            "anyOf": [
+                {"type": "string", "minLength": 1, "maxLength": 2048},
+                {"type": "null"},
+            ]
+        },
+    },
+    "required": [],
+    "additionalProperties": False,
+})
+
+DISCOVER_SERVICES_REQUEST = Draft7Validator({
+    "type": "object",
+    "properties": {
+        "query": {"type": "string", "maxLength": 256},
+        "channel": {"type": "string", "const": "INTERNAL_APPLICATION"},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+        "cursor": {
+            "anyOf": [
+                {"type": "string", "minLength": 1, "maxLength": 2048},
+                {"type": "null"},
+            ]
+        },
+    },
+    "required": ["channel"],
+    "additionalProperties": False,
+})
+
+SERVICE_EXECUTION_REQUEST = Draft7Validator({
+    "type": "object",
+    "properties": {
+        "service_ref": {
+            "type": "object",
+            "properties": {
+                "service_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "version": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            "required": ["service_id", "version"],
+            "additionalProperties": False,
+        },
+        "channel": {"type": "string", "const": "INTERNAL_APPLICATION"},
+        "arguments": {"type": "object"},
+        "correlation_context": {
+            "type": "object",
+            "properties": {
+                "turn_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "application_release_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                },
+                "assistant_message_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                },
+                "tool_call_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            "required": [
+                "turn_id",
+                "application_release_id",
+                "assistant_message_id",
+                "tool_call_id",
+            ],
+            "additionalProperties": False,
+        },
+    },
+    "required": ["service_ref", "channel", "arguments", "correlation_context"],
+    "additionalProperties": False,
+})
+
+REFERENCE_VALIDATION_REQUEST = Draft7Validator({
+    "type": "object",
+    "properties": {
+        "references": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": ["ASSET", "SERVICE"]},
+                    "id": {"type": "string", "minLength": 1, "maxLength": 128},
+                    "version": {"type": "string", "minLength": 1, "maxLength": 128},
+                    "contract_revision": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                    },
+                },
+                "required": ["kind", "id", "version"],
+                "additionalProperties": False,
+            },
+        },
+        "draft_revision": {"type": "string", "minLength": 1, "maxLength": 128},
+        "purpose": {"type": "string", "const": "APPLICATION_RELEASE"},
+    },
+    "required": ["references", "draft_revision", "purpose"],
+    "additionalProperties": False,
+})
+
+CANCEL_REQUEST = Draft7Validator({
+    "type": "object",
+    "properties": {
+        "reason": {"type": "string", "minLength": 1, "maxLength": 256},
+        # Current Go stop sends these two trace fields. The frozen v0.3 schema
+        # only declares reason; accepting the existing pair avoids breaking that
+        # caller while still rejecting arbitrary extension fields.
+        "session_id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "message_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    },
+    "required": ["reason"],
+    "additionalProperties": False,
+    "dependencies": {
+        "session_id": ["message_id"],
+        "message_id": ["session_id"],
+    },
+})
+
+EXECUTION_LOOKUP_REQUEST = Draft7Validator({
+    "type": "object",
+    "properties": {
+        "operation": {
+            "type": "string",
+            "enum": ["DIRECT_EXECUTION", "SERVICE_EXECUTION"],
+        },
+        "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+        },
+        "request_digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+        },
+        "async_task_id": {
+            "type": "string",
+            "pattern": "^atask_[0-9a-f]{24}$",
+        },
+        # Documented compatibility hints are accepted and validated but are not
+        # used for ordinary lookup authorization or result selection.
+        "execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+        },
+        "service_execution_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+        },
+    },
+    "required": ["operation", "idempotency_key", "request_digest"],
+    "additionalProperties": False,
+})
+
+EXECUTION_REQUEST_COMPAT = Draft7Validator({
+    "type": "object",
+    "properties": {
+        "capability_type": {
+            "type": "string",
+            "enum": ["BASIC_METRIC", "BASIC_RULE"],
+        },
+        "target": {
+            "type": "object",
+            "properties": {
+                "asset_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            "required": ["asset_id"],
+            "additionalProperties": False,
+        },
+        "asset_ref": {
+            "type": "object",
+            "properties": {
+                "asset_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            "required": ["asset_id"],
+            "additionalProperties": False,
+        },
+        "payload": {"type": "object"},
+        "preconditions": {
+            "type": "object",
+            "properties": {
+                "context_receipt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                },
+            },
+            "required": ["context_receipt"],
+            "additionalProperties": False,
+        },
+        "execution_options": {
+            "type": "object",
+            "properties": {
+                "max_rows": {"type": "integer", "minimum": 1, "maximum": 1000},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
+                "timeout_ms": {"type": "integer", "minimum": 100},
+            },
+            "additionalProperties": False,
+        },
+        "correlation_context": {
+            "type": "object",
+            "properties": {
+                "request_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "turn_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "application_release_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                },
+                "assistant_message_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                },
+                "tool_call_id": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            "additionalProperties": False,
+        },
+    },
+    "required": ["capability_type", "payload"],
+    "anyOf": [{"required": ["target"]}, {"required": ["asset_ref"]}],
+    "not": {"required": ["target", "asset_ref"]},
+    "additionalProperties": False,
+    "allOf": [
+        {
+            "if": {
+                "properties": {
+                    "capability_type": {"const": "BASIC_METRIC"}
+                }
+            },
+            "then": {
+                "properties": {
+                    "payload": {
+                        "type": "object",
+                        "properties": {
+                            "parameters": {
+                                "type": "object",
+                                "maxProperties": 64,
+                                "additionalProperties": {
+                                    "type": [
+                                        "string",
+                                        "number",
+                                        "integer",
+                                        "boolean",
+                                        "null",
+                                    ]
+                                },
+                            },
+                            "dimensions": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                },
+                            },
+                            "filters": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "property": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 128,
+                                        },
+                                        "operator": {
+                                            "type": "string",
+                                            "enum": ["eq", "in"],
+                                        },
+                                        "value": {
+                                            "anyOf": [
+                                                {
+                                                    "type": [
+                                                        "string",
+                                                        "number",
+                                                        "integer",
+                                                        "boolean",
+                                                        "null",
+                                                    ]
+                                                },
+                                                {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": [
+                                                            "string",
+                                                            "number",
+                                                            "integer",
+                                                            "boolean",
+                                                            "null",
+                                                        ]
+                                                    },
+                                                },
+                                            ]
+                                        },
+                                    },
+                                    "required": ["property", "operator", "value"],
+                                    "additionalProperties": False,
+                                    "allOf": [
+                                        {
+                                            "if": {
+                                                "properties": {
+                                                    "operator": {"const": "in"}
+                                                }
+                                            },
+                                            "then": {
+                                                "properties": {
+                                                    "value": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": [
+                                                                "string",
+                                                                "number",
+                                                                "integer",
+                                                                "boolean",
+                                                                "null",
+                                                            ]
+                                                        },
+                                                    }
+                                                }
+                                            },
+                                        },
+                                        {
+                                            "if": {
+                                                "properties": {
+                                                    "operator": {"const": "eq"}
+                                                }
+                                            },
+                                            "then": {
+                                                "properties": {
+                                                    "value": {
+                                                        "type": [
+                                                            "string",
+                                                            "number",
+                                                            "integer",
+                                                            "boolean",
+                                                            "null",
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                        },
+                                    ],
+                                },
+                            },
+                        },
+                        "required": ["parameters"],
+                        "additionalProperties": False,
+                    }
+                }
+            },
+        },
+        {
+            "if": {
+                "properties": {
+                    "capability_type": {"const": "BASIC_RULE"}
+                }
+            },
+            "then": {
+                "properties": {
+                    "payload": {
+                        "type": "object",
+                        "properties": {
+                            "rule_ref": {
+                                "type": "string",
+                                "minLength": 6,
+                                "maxLength": 128,
+                                "pattern": "^rule\\.",
+                            },
+                            "inputs": {
+                                "type": "object",
+                                "maxProperties": 64,
+                                "additionalProperties": {
+                                    "type": [
+                                        "string",
+                                        "number",
+                                        "integer",
+                                        "boolean",
+                                        "null",
+                                    ]
+                                },
+                            },
+                        },
+                        "required": ["rule_ref", "inputs"],
+                        "additionalProperties": False,
+                    }
+                }
+            },
+        },
+    ],
 })
 
 
@@ -101,6 +519,63 @@ def service_correlation_request_id(idempotency_key: str) -> str:
     return key
 
 
+def validate_correlation_binding(
+    principal: dict[str, Any],
+    correlation: dict[str, Any] | None,
+) -> None:
+    """Reject caller correlation values that contradict trusted delegation."""
+    if not isinstance(correlation, dict):
+        return
+    for field in ("turn_id", "application_release_id"):
+        trusted = principal.get(field)
+        supplied = correlation.get(field)
+        if trusted and supplied != trusted:
+            raise DeError(
+                "AUTHORIZATION_DENIED",
+                f"correlation_context.{field} does not match the delegate",
+            )
+
+
+_TENANT_ID_PATTERN = re.compile(r"^[1-9][0-9]{0,19}$")
+_MAX_TENANT_ID = 18446744073709551615
+
+
+def validate_principal_context(principal: dict[str, Any]) -> None:
+    """Validate the trusted identity fields used for owner isolation."""
+    if not isinstance(principal, dict):
+        raise DeError("AUTHENTICATION_REQUIRED", "Invalid principal context")
+    tenant = principal.get("tenant_id")
+    if (
+        not isinstance(tenant, str)
+        or not _TENANT_ID_PATTERN.fullmatch(tenant)
+        or int(tenant) > _MAX_TENANT_ID
+    ):
+        raise DeError("AUTHENTICATION_REQUIRED", "Invalid tenant identity")
+    actor = principal.get("actor_user_id")
+    if not isinstance(actor, str) or not 1 <= len(actor) <= 128:
+        raise DeError("AUTHENTICATION_REQUIRED", "Invalid actor identity")
+    for field in (
+        "application_id",
+        "application_release_id",
+        "turn_id",
+    ):
+        value = principal.get(field)
+        if value is not None and (
+            not isinstance(value, str) or not 1 <= len(value) <= 128
+        ):
+            raise DeError("AUTHENTICATION_REQUIRED", f"Invalid {field}")
+
+
+def require_application_principal(principal: dict[str, Any]) -> None:
+    validate_principal_context(principal)
+    application_id = principal.get("application_id")
+    if not isinstance(application_id, str) or not application_id:
+        raise DeError(
+            "AUTHORIZATION_DENIED",
+            "Application identity is required for execution",
+        )
+
+
 def _decimal_hundredths(v: int) -> str:
     if v % 100 == 0:
         return str(v // 100)
@@ -111,7 +586,7 @@ def _decimal_hundredths(v: int) -> str:
 
 def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
     """与 F/G mockae 验证集对齐的合成缺口表（非生产数据）。"""
-    if target_quantity < 1 or target_quantity > 100_000:
+    if type(target_quantity) is not int or target_quantity < 1 or target_quantity > 100_000:
         raise DeError("INVALID_REQUEST", "数量必须为1至100000的正整数")
     production = max(target_quantity - 20, 0)
     rows: list[list[Any]] = []
@@ -163,10 +638,12 @@ def validate_service_arguments(defn: dict[str, Any], arguments: dict[str, Any]) 
 
 
 def evaluate_so1002_rule(inputs: dict[str, Any]) -> dict[str, Any]:
-    order = str(inputs.get("order_id") or "")
-    qty = int(inputs.get("target_quantity") or 0)
+    order = inputs.get("order_id")
+    qty = inputs.get("target_quantity")
     if order != "SO1002":
         raise DeError("INVALID_REQUEST", "验证集未包含该订单")
+    if type(qty) is not int:
+        raise DeError("INVALID_REQUEST", "数量必须为整数")
     table = calculate_so1002_table(qty)
     return {"value": True, "detail": table}
 
@@ -248,7 +725,7 @@ def service_discovery_rows(auth, channel: str, query: str) -> list[dict[str, Any
 def ensure_fg_validation_services() -> None:
     """注册 F/G 契约里的 replenishment-gap；ID 与 OntoExec svc.* 命名空间不同，不经 e.define 冻结。"""
     sid, ver, channel = "replenishment-gap", "v1.1", "INTERNAL_APPLICATION"
-    now = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     if not store.get_service(sid, ver):
         store.save_service(FG_REPLENISHMENT_GAP_V11, now)
         store.set_service_status(sid, ver, "PUBLISHED")
@@ -266,9 +743,9 @@ def ensure_data_plane() -> None:
     assets_file = DATA_DIR / "assets.json"
     existing: dict[str, Any] = {}
     if assets_file.exists():
-        existing = json.loads(assets_file.read_text(encoding="utf-8"))
+        existing = read_json(assets_file)
     merged = {**FG_BRIDGE_ASSETS, **existing}
-    assets_file.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(assets_file, merged)
     ensure_fg_validation_services()
 
 
@@ -289,18 +766,30 @@ def invocation_purpose(path: str, header: str) -> str:
         return "execution_recovery"
     if path.endswith("/async-tasks"):
         return "application_turn"
+    if re.fullmatch(r"/internal/v1/service-executions/[^/]+", path):
+        return (
+            header
+            if header in ("application_turn", "execution_recovery")
+            else "execution_recovery"
+        )
     if "service-executions" in path or path.endswith("/executions"):
         return "application_turn"
     return header or "application_configuration"
 
 
 def paginate(rows: list[Any], body: dict[str, Any]) -> dict[str, Any]:
-    limit = int(body.get("limit") or 20)
+    if not isinstance(body, dict):
+        raise DeError("INVALID_REQUEST", "Pagination parameters must be an object")
+    limit = body.get("limit", 20)
+    if type(limit) is not int:
+        raise DeError("INVALID_REQUEST", "limit must be an integer between 1 and 100")
     if limit < 1 or limit > 100:
         raise DeError("INVALID_REQUEST", "limit must be between 1 and 100")
     start = 0
     cursor = body.get("cursor")
-    if cursor is not None and cursor != "":
+    if cursor is not None:
+        if not isinstance(cursor, str) or not 1 <= len(cursor) <= 2048:
+            raise DeError("INVALID_REQUEST", "Invalid pagination cursor")
         try:
             start = int(cursor)
         except (TypeError, ValueError) as exc:
@@ -312,6 +801,58 @@ def paginate(rows: list[Any], body: dict[str, Any]) -> dict[str, Any]:
     end = min(start + limit, len(rows))
     next_cursor = str(end) if end < len(rows) else None
     return {"items": rows[start:end], "next_cursor": next_cursor}
+
+
+def validate_request_body(
+    validator: Draft7Validator,
+    body: Any,
+    contract_name: str,
+) -> None:
+    """Reject a discovery request outside the frozen v0.3 request schema."""
+    validate_finite_json_numbers(body)
+    errs = sorted(validator.iter_errors(body), key=lambda e: list(e.path))
+    if not errs:
+        return
+    first = errs[0]
+    where = "/".join(str(p) for p in first.path) or "(root)"
+    raise DeError(
+        "INVALID_REQUEST",
+        f"Request does not match {contract_name} @ {where}: {first.message[:160]}",
+        detail={"path": where},
+    )
+
+
+def validate_finite_json_numbers(
+    value: Any,
+    path: str = "",
+    depth: int = 0,
+) -> None:
+    if depth > 64:
+        raise DeError(
+            "INVALID_REQUEST",
+            "JSON nesting exceeds 64 levels",
+            detail={"path": (path or "(root)")[:256]},
+        )
+    if isinstance(value, float) and not math.isfinite(value):
+        raise DeError(
+            "INVALID_REQUEST",
+            "JSON numbers must be finite",
+            detail={"path": path or "(root)"},
+        )
+    if isinstance(value, dict):
+        for key, item in value.items():
+            validate_finite_json_numbers(
+                item,
+                f"{path}/{key}".lstrip("/"),
+                depth + 1,
+            )
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            validate_finite_json_numbers(
+                item,
+                f"{path}/{index}".lstrip("/"),
+                depth + 1,
+            )
 
 
 def rule_only(capability: str, payload: dict[str, Any]) -> None:
@@ -389,19 +930,60 @@ def asset_context_items(asset_id: str, level: str) -> dict[str, Any]:
 
 
 def issue_context_receipt(auth_principal: dict[str, Any], versions: dict[str, str], level: str) -> str:
-    receipt = "ctx_" + uuid.uuid4().hex[:16]
-    _CONTEXT_RECEIPTS[receipt] = {
-        "principal": auth_principal,
-        "versions": versions,
-        "level": level,
-        "expires": datetime.now(timezone.utc) + timedelta(minutes=5),
+    return _issue_context_receipt(auth_principal, versions, level)
+
+
+def validate_execution_context_receipt(
+    auth_principal: dict[str, Any],
+    target: dict[str, Any],
+    preconditions: dict[str, Any] | None,
+) -> None:
+    """Bind an EXECUTION_CONTEXT receipt to principal, target and expiry."""
+    receipt = (preconditions or {}).get("context_receipt")
+    if not isinstance(receipt, str) or not receipt:
+        raise DeError("INVALID_REQUEST", "BASIC_METRIC requires context_receipt")
+    record = _get_context_receipt(receipt)
+    if not isinstance(record, dict):
+        raise DeError("INVALID_REQUEST", "Unknown or expired context_receipt")
+    expected = {
+        key: str(auth_principal.get(key) or "")
+        for key in ("tenant_id", "actor_user_id", "application_id")
     }
-    return receipt
+    bound = record.get("principal") or {}
+    actual = {
+        key: str(bound.get(key) or "")
+        for key in ("tenant_id", "actor_user_id", "application_id")
+    }
+    if actual != expected:
+        raise DeError(
+            "AUTHORIZATION_DENIED",
+            "context_receipt is not bound to the current delegate",
+        )
+    asset_id = str(target.get("asset_id") or "")
+    versions = record.get("versions") or {}
+    if not asset_id or asset_id not in versions:
+        raise DeError(
+            "INVALID_REQUEST",
+            "context_receipt does not cover the execution target",
+        )
+    if record.get("level") != "EXECUTION_CONTEXT":
+        raise DeError(
+            "INVALID_REQUEST",
+            "context_receipt level is not EXECUTION_CONTEXT",
+        )
 
 
 def validate_references(auth, refs: list[dict[str, Any]], revision: str, purpose: str) -> dict[str, Any]:
-    if not refs or purpose != "APPLICATION_RELEASE" or not revision:
-        raise DeError("INVALID_REQUEST", "Invalid reference validation request")
+    request = {
+        "references": refs,
+        "draft_revision": revision,
+        "purpose": purpose,
+    }
+    validate_request_body(
+        REFERENCE_VALIDATION_REQUEST,
+        request,
+        "ReferenceValidationRequest",
+    )
     status = "PASS"
     items: list[dict[str, Any]] = []
     fg_assets = {a["asset_id"]: a["effective_version"] for a in FG_ASSET_CATALOG}
@@ -432,7 +1014,7 @@ def validate_references(auth, refs: list[dict[str, Any]], revision: str, purpose
             row["contract_revision"] = ref["contract_revision"]
         items.append({"reference": row, "status": st})
     return {
-        "validation_id": uuid.uuid4().hex[:24],
+        "validation_id": uuid.uuid4().hex,
         "draft_revision": revision,
         "valid_until": (datetime.now(timezone.utc) + timedelta(minutes=5)).strftime(
             "%Y-%m-%dT%H:%M:%SZ"
@@ -461,7 +1043,7 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
         raise DeError("ASSET_UNAVAILABLE", "Evidence not available")
     task = store.get_task_by_execution(execution_id)
     if task:
-        env = json.loads(task["envelope"])
+        env = loads_json(task["envelope"])
         if not _principal_matches(env, auth_principal):
             raise DeError("AUTHORIZATION_DENIED", "Execution not owned by delegate")
     execution = store.get_execution(execution_id)

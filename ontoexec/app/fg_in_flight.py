@@ -1,14 +1,13 @@
 """R14: journal synchronous service and direct execution claims without replay."""
 from __future__ import annotations
 
-import json
 import os
-import tempfile
 import threading
 from contextlib import contextmanager
 from typing import Any, Iterator
 
 from . import config
+from .fg_json_store import read_json, write_json
 
 _STORE = "fg_in_flight.json"
 _lock = threading.RLock()
@@ -19,29 +18,28 @@ def _path():
 
 
 def _load() -> dict[str, Any]:
-    path = _path()
-    if not path.is_file():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or any(not isinstance(row, dict) for row in data.values()):
-        raise ValueError("Invalid in-flight journal shape")
-    return data
+    with _lock:
+        path = _path()
+        if not path.is_file():
+            return {}
+        data = read_json(path)
+        if not isinstance(data, dict) or any(not isinstance(row, dict) for row in data.values()):
+            raise ValueError("Invalid in-flight journal shape")
+        return data
 
 
 def _save(data: dict[str, Any]) -> None:
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    temporary = None
+    with _lock:
+        write_json(_path(), data)
+
+
+def journal_store_status() -> str:
+    """Read-only availability probe for the synchronous execution journal."""
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=config.DATA_DIR,
-                                         prefix="fg_in_flight-", suffix=".tmp", delete=False) as handle:
-            temporary = handle.name
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, _path())
-    finally:
-        if temporary and os.path.exists(temporary):
-            os.unlink(temporary)
+        _load()
+    except (OSError, ValueError):
+        return "UNAVAILABLE"
+    return "AVAILABLE"
 
 
 def record_by_id(target_id: str) -> dict[str, Any] | None:

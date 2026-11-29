@@ -8,11 +8,26 @@
 """
 from __future__ import annotations
 
+import math
+import re
+import uuid
 from typing import Any
 
 import httpx
 
+from . import contracts
 from .errors import DeError
+
+MAX_C2_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_G1_RESPONSE_BYTES = 64 * 1024
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+
+
+def _request_id(source: dict[str, Any]) -> str:
+    supplied = source.get("request_id")
+    if isinstance(supplied, str) and _REQUEST_ID_PATTERN.fullmatch(supplied):
+        return supplied
+    return "request_" + uuid.uuid4().hex
 
 
 class HttpC2Adapter:
@@ -33,26 +48,115 @@ class HttpC2Adapter:
             "principal_context": ctx.get("principal") or {},
         }
         try:
-            r = httpx.post(f"{self.base}/c2/v1/semantic-query", json=body, timeout=self.timeout)
+            r = httpx.post(
+                f"{self.base}/c2/v1/semantic-query",
+                json=body,
+                timeout=self.timeout,
+                headers={"X-Request-ID": _request_id(ctx)},
+            )
+        except httpx.TimeoutException as e:
+            raise DeError(
+                "EXECUTION_TIMEOUT",
+                "C2 请求超时",
+                stage="D2",
+                detail={"adapter": self.adapter_id},
+            ) from e
         except httpx.HTTPError as e:
-            raise DeError("EXECUTION_ERROR", f"C2 不可达：{e}", stage="D2",
-                          detail={"adapter": self.adapter_id, "url": self.base})
+            raise DeError(
+                "EXECUTION_ERROR",
+                "C2 不可达",
+                stage="D2",
+                detail={"adapter": self.adapter_id},
+            ) from e
+        if r.status_code == 504:
+            raise DeError(
+                "EXECUTION_TIMEOUT",
+                "C2 请求超时",
+                stage="D2",
+                detail={"adapter": self.adapter_id, "status": r.status_code},
+            )
         if r.status_code >= 500:
-            raise DeError("EXECUTION_ERROR", f"C2 返回 {r.status_code}", stage="D2",
-                          detail={"body": r.text[:200]})
-        data = r.json()
+            raise DeError(
+                "EXECUTION_ERROR",
+                f"C2 返回 {r.status_code}",
+                stage="D2",
+                detail={"adapter": self.adapter_id, "status": r.status_code},
+            )
+        if not 200 <= r.status_code < 300:
+            raise DeError(
+                "EXECUTION_ERROR",
+                f"C2 返回 {r.status_code}",
+                stage="D2",
+                detail={"adapter": self.adapter_id, "status": r.status_code},
+            )
+        if len(r.content) > MAX_C2_RESPONSE_BYTES:
+            raise DeError(
+                "EXECUTION_ERROR",
+                "C2 响应过大",
+                stage="D2",
+                detail={"adapter": self.adapter_id},
+            )
+        try:
+            data = r.json()
+        except ValueError as e:
+            raise DeError(
+                "EXECUTION_ERROR",
+                "C2 响应格式无效",
+                stage="D2",
+                detail={"adapter": self.adapter_id},
+            ) from e
+        if not isinstance(data, dict):
+            raise DeError(
+                "EXECUTION_ERROR",
+                "C2 响应格式无效",
+                stage="D2",
+                detail={"adapter": self.adapter_id},
+            )
         if r.status_code >= 400 or data.get("status") == "FAILED":
-            err = (data.get("error") or {}) if isinstance(data, dict) else {}
+            err_value = data.get("error")
+            err = err_value if isinstance(err_value, dict) else {}
             code = err.get("code") if err.get("code") in (
                 "INVALID_REQUEST", "CAPABILITY_UNAVAILABLE", "RESOURCE_LIMIT_EXCEEDED",
-                "EXECUTION_ERROR") else "EXECUTION_ERROR"
-            raise DeError(code, err.get("message") or f"C2 返回 {r.status_code}", stage="D2")
+                "EXECUTION_ERROR", "EXECUTION_TIMEOUT") else "EXECUTION_ERROR"
+            message = err.get("message")
+            if not isinstance(message, str) or not message:
+                message = f"C2 返回 {r.status_code}"
+            raise DeError(code, message[:512], stage="D2")
+        rows = data.get("rows", [])
+        row_count = data.get("row_count", len(rows) if isinstance(rows, list) else None)
+        columns = data.get("columns", [])
+        meta = data.get("meta", {})
+        if (
+            not isinstance(rows, list)
+            or any(not isinstance(row, dict) for row in rows)
+            or type(row_count) is not int
+            or row_count < 0
+            or row_count != len(rows)
+            or not isinstance(columns, list)
+            or not isinstance(meta, dict)
+        ):
+            raise DeError(
+                "EXECUTION_ERROR",
+                "C2 响应格式无效",
+                stage="D2",
+                detail={"adapter": self.adapter_id},
+            )
+        duration_ms = meta.get("duration_ms", 0)
+        if (
+            isinstance(duration_ms, bool)
+            or not isinstance(duration_ms, (int, float))
+            or not math.isfinite(duration_ms)
+            or duration_ms < 0
+        ):
+            duration_ms = 0
+        generated = meta.get("generated") or {}
+        digest = generated.get("sparql_digest") if isinstance(generated, dict) else None
         return {
-            "rows": data.get("rows") or [],
-            "row_count": data.get("row_count", len(data.get("rows") or [])),
-            "columns": data.get("columns") or [],
-            "raw_ref": (data.get("meta") or {}).get("generated", {}).get("sparql_digest", "c2"),
-            "duration_ms": (data.get("meta") or {}).get("duration_ms", 0),
+            "rows": rows,
+            "row_count": row_count,
+            "columns": columns,
+            "raw_ref": digest if isinstance(digest, str) and digest else "c2",
+            "duration_ms": duration_ms,
         }
 
 
@@ -70,9 +174,30 @@ class HttpAuthAdapter:
         body = {"principal": principal, "resource": resource,
                 "action": action, "context": context}
         try:
-            r = httpx.post(f"{self.base}/g/v1/decide", json=body, timeout=self.timeout)
+            r = httpx.post(
+                f"{self.base}/g/v1/decide",
+                json=body,
+                timeout=self.timeout,
+                headers={"X-Request-ID": _request_id(context)},
+            )
+            if not 200 <= r.status_code < 300:
+                return {"decision": "DENY", "reason": "G1 返回非成功状态，默认拒绝"}
             r.raise_for_status()
-            return r.json()
-        except httpx.HTTPError as e:
+            if len(r.content) > MAX_G1_RESPONSE_BYTES:
+                raise ValueError("decision response too large")
+            decision = r.json()
+            if not isinstance(decision, dict):
+                raise ValueError("invalid decision response")
+            contracts.validate("g1_decision.schema.json", decision, stage="D2")
+            choice = decision.get("decision")
+            if choice not in ("ALLOW", "DENY"):
+                raise ValueError("invalid decision")
+            obligations = decision.get("obligations")
+            if obligations is not None and not isinstance(obligations, list):
+                raise ValueError("invalid obligations")
+            if choice == "DENY":
+                return {"decision": "DENY", "reason": "G1 返回拒绝"}
+            return decision
+        except (httpx.HTTPError, ValueError, DeError):
             # 授权服务不可用时默认拒绝（fail-closed）
-            return {"decision": "DENY", "reason": f"G1 不可达：{e}"}
+            return {"decision": "DENY", "reason": "G1 不可达，默认拒绝"}

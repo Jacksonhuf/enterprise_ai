@@ -10,7 +10,7 @@ FIXTURES = ROOT / "docs/development/fixtures"
 
 def main() -> None:
     path = Path(sys.argv[1])
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     status = doc.get("exemption_status")
     if status not in (
         "R18_SHARED_SHELL_EXEMPTIONS_V144",
@@ -20,9 +20,16 @@ def main() -> None:
     matrix_path = FIXTURES / doc.get("matrix_fixture", "")
     if not matrix_path.is_file():
         raise SystemExit(f"missing matrix fixture: {matrix_path.name}")
-    matrix = json.loads(matrix_path.read_text())
+    matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
     by_id = {e["design_id"]: e for e in matrix.get("entries", [])}
-    manifest_slugs = {s["slug"] for s in json.loads((ROOT / "frontend/r18-baselines/manifest.json").read_text())["spots"]}
+    manifest_slugs = {
+        s["slug"]
+        for s in json.loads(
+            (ROOT / "frontend/r18-baselines/manifest.json").read_text(
+                encoding="utf-8"
+            )
+        )["spots"]
+    }
     if status == "R18_SHARED_SHELL_EXEMPTIONS_RESOLVED_V145":
         if doc.get("exemptions"):
             raise SystemExit("resolved v1.45 must have empty exemptions")
@@ -33,7 +40,9 @@ def main() -> None:
         slugs = {
             s["slug"]
             for s in json.loads(
-                (ROOT / "frontend/r18-baselines/manifest.json").read_text()
+                (ROOT / "frontend/r18-baselines/manifest.json").read_text(
+                    encoding="utf-8"
+                )
             )["spots"]
         }
         for item in resolved:

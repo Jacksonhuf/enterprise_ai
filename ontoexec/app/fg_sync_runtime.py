@@ -1,10 +1,10 @@
 """Exclusive runtime for the local JSON synchronous execution journal."""
 from contextlib import contextmanager
-import fcntl
 import os
 import threading
 
 from . import config
+from .fg_file_lock import lock_exclusive
 
 _guard = threading.Lock()
 _runtimes = {}
@@ -23,9 +23,9 @@ def service_runtime():
 
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     directory = config.DATA_DIR.resolve()
-    with (directory / "fg_service_runtime.lock").open("a") as handle:
+    with (directory / "fg_service_runtime.lock").open("a+b") as handle:
         try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_exclusive(handle)
         except BlockingIOError as exc:
             raise RuntimeError("Service JSON journal requires a single runtime with 独占 data directory") from exc
         with _guard:

@@ -23,6 +23,7 @@ class AsyncTaskIdempotentSubmitTests(unittest.TestCase):
         headers = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "async-task-idempotent-1",
             "X-Invocation-Purpose": "application_turn",
             "Idempotency-Key": "async-idem-dup",
         }
@@ -64,14 +65,21 @@ class AsyncTaskIdempotentSubmitTests(unittest.TestCase):
                 importlib.reload(de_config)
                 with patch("app.fg_api.httpx.post", side_effect=_mock_post):
                     with patch("app.fg_async_tasks.execute_service_execution", return_value={"status": "SUCCESS"}):
-                        client = TestClient(app)
-                        body = {
-                            "operation": "SERVICE_EXECUTION",
-                            "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
-                            "arguments": {"order_id": "SO1002", "target_quantity": 350},
-                        }
-                        first = client.post("/internal/v1/async-tasks", json=body, headers=headers).json()
-                        second = client.post("/internal/v1/async-tasks", json=body, headers=headers).json()
+                        with TestClient(app) as client:
+                            body = {
+                                "operation": "SERVICE_EXECUTION",
+                                "service_ref": {"service_id": "replenishment-gap", "version": "v1.1"},
+                                "channel": "INTERNAL_APPLICATION",
+                                "arguments": {"order_id": "SO1002", "target_quantity": 350},
+                                "correlation_context": {
+                                    "turn_id": "async-idempotent-turn",
+                                    "application_release_id": "async-idempotent-release",
+                                    "assistant_message_id": "async-idempotent-message",
+                                    "tool_call_id": "async-idempotent-tool",
+                                },
+                            }
+                            first = client.post("/internal/v1/async-tasks", json=body, headers=headers).json()
+                            second = client.post("/internal/v1/async-tasks", json=body, headers=headers).json()
         self.assertEqual(first["task_id"], second["task_id"])
         self.assertIn(second["state"], {first["state"], "RUNNING", "SUCCEEDED"})
 

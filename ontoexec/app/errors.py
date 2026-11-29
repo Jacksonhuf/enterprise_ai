@@ -16,13 +16,17 @@ CODES = {
     "CAPABILITY_UNAVAILABLE": ("能力类型不支持或未启用", False),
     "EXECUTION_ERROR": ("执行期失败", True),
     "RESOURCE_LIMIT_EXCEEDED": ("超过行数/超时/步数限制", True),
+    "EXECUTION_TIMEOUT": ("远端执行超时，结果可能未知", True),
     "INTERNAL_ERROR": ("未预期异常", True),
 }
 
 # Keep the legacy D/E catalog and task-result enum unchanged. This extension is
 # already part of the F/G contract and is emitted by the FG HTTP facade only.
 FG_CODES = {
+    "AUTHENTICATION_REQUIRED": ("身份凭据缺失、无效或已失效", False),
     "IDEMPOTENCY_CONFLICT": ("同一幂等键对应不同请求内容", False),
+    "REFERENCE_NOT_READY": ("引用或执行概要尚未就绪", False),
+    "CANCELLATION_NOT_SUPPORTED": ("当前目标不支持取消", False),
 }
 
 

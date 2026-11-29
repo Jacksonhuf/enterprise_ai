@@ -11,7 +11,7 @@ from jsonschema import Draft7Validator
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import config, fg_events as events
 
-SPEC = json.loads((Path(__file__).resolve().parents[2] / "contracts/api/fg-ae-v0.3.json").read_text())
+SPEC = json.loads((Path(__file__).resolve().parents[2] / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
 RECEIPT = Draft7Validator({"$ref": "#/components/schemas/EventReceipt", "components": SPEC["components"]})
 EVENT = {"event_id": "original-event"}
 INVALID = [None, [], {}, {"event_id": "original-event"},
@@ -41,11 +41,11 @@ def test_invalid_receipt_keeps_original_queued_event_for_retry(queue, monkeypatc
     if isinstance(body, dict):
         assert body.get("event_id") != EVENT["event_id"] or not RECEIPT.is_valid(body)
     events.enqueue_outbox(kind, {}, EVENT)
-    original = json.loads(queue.read_text())
+    original = json.loads(queue.read_text(encoding="utf-8"))
     post = Mock(return_value=response(body))
     monkeypatch.setattr(events.httpx, "post", post)
     assert events.flush_event_outbox() == 0
-    saved = json.loads(queue.read_text())
+    saved = json.loads(queue.read_text(encoding="utf-8"))
     assert saved["event"] == EVENT and saved["outbox_id"] == original["outbox_id"]
     assert saved["attempts"] == 1
     assert post.call_args.kwargs["headers"]["Idempotency-Key"] == EVENT["event_id"]
@@ -58,7 +58,7 @@ def test_empty_malformed_or_non_contract_success_does_not_confirm(queue, monkeyp
     monkeypatch.setattr(events.httpx, "post", Mock(return_value=httpx.Response(
         status, content=content, request=httpx.Request("POST", "http://fg.test"))))
     assert events.flush_event_outbox() == 0
-    assert json.loads(queue.read_text())["attempts"] == 1
+    assert json.loads(queue.read_text(encoding="utf-8"))["attempts"] == 1
 
 
 @pytest.mark.parametrize("receipt_status", ["ACCEPTED", "DUPLICATE"])
@@ -69,14 +69,14 @@ def test_original_accepted_or_duplicate_receipt_confirms(queue, monkeypatch, rec
     events.enqueue_outbox(kind, {}, EVENT)
     monkeypatch.setattr(events.httpx, "post", Mock(return_value=response(receipt)))
     assert events.flush_event_outbox() == 1
-    assert queue.read_text() == ""
+    assert queue.read_text(encoding="utf-8") == ""
 
 
 def test_immediate_bad_receipts_enqueue_original_completion_events(queue, monkeypatch):
     monkeypatch.setattr(events.httpx, "post", Mock(return_value=response({})))
     events.deliver_service_completion_events({}, {"tenant_id": "42", "actor_user_id": "u1",
         "application_id": "app1", "turn_id": "turn-1"}, "replenishment-gap", "execution-1")
-    original = [json.loads(line) for line in queue.read_text().splitlines()]
+    original = [json.loads(line) for line in queue.read_text(encoding="utf-8").splitlines()]
     assert {row["kind"] for row in original} == {"audit-events", "usage-events"}
     for row in original:
         schema = "AuditEvent" if row["kind"] == "audit-events" else "UsageEvent"
@@ -93,4 +93,4 @@ def test_immediate_bad_receipts_enqueue_original_completion_events(queue, monkey
     events._save_outbox(original)
     assert events.flush_event_outbox() == 2
     assert calls == [row["event"]["event_id"] for row in original]
-    assert queue.read_text() == ""
+    assert queue.read_text(encoding="utf-8") == ""

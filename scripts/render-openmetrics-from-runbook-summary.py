@@ -24,12 +24,12 @@ def main() -> None:
     summary_path = Path(sys.argv[1])
     in_path = Path(sys.argv[2])
     out_path = Path(sys.argv[3]) if len(sys.argv) > 3 else in_path
-    data = json.loads(summary_path.read_text())
+    data = json.loads(summary_path.read_text(encoding="utf-8"))
     status = data.get("status")
     if status not in ("pass", "included_in_package_ok"):
         raise SystemExit(f"runbook summary status invalid: {status}")
     seconds = to_seconds(data["read_phase_elapsed"])
-    text = in_path.read_text()
+    text = in_path.read_text(encoding="utf-8")
     lines = []
     for line in text.splitlines():
         m = re.match(r"^(cognara_fg_runbook_smoke_read_seconds)\s+([\d.eE+-]+)\s*$", line)
@@ -44,7 +44,10 @@ def main() -> None:
         body = "\n".join(lines)
     else:
         body = header + "\n".join(lines)
-    out_path.write_text(body if body.endswith("\n") else body + "\n")
+    out_path.write_text(
+        body if body.endswith("\n") else body + "\n",
+        encoding="utf-8",
+    )
     print(f"Wrote {out_path} (runbook read {seconds:.6g}s)")
 
 

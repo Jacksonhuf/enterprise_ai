@@ -169,7 +169,10 @@ from app.fg_sync_runtime import service_runtime
 from app.fg_event_worker import event_delivery_runtime
 from app.fg_events import _load_outbox
 with service_runtime(),event_delivery_runtime(60 if os.environ['TEST_PHASE']=='hold' else 1):
-    pathlib.Path(os.environ['TEST_READY']).write_text('ready')
+    pathlib.Path(os.environ["TEST_READY"]).write_text(
+        "ready",
+        encoding="utf-8",
+    )
     if os.environ['TEST_PHASE']=='hold': time.sleep(30)
     else:
         deadline=time.monotonic()+5

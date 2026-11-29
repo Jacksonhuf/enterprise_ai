@@ -3,7 +3,12 @@
   "info": {
     "title": "Cognara F/G to A-E Proposed Integration Contracts",
     "version": "0.3.0",
-    "description": "18 proposed internal operations, not a deployed API. Preserves v0.2 core and adds five feature-gated proposals. One Go platform-api, one Python cognition-api. Only metric/rule direct execution payloads are formalized. Public UI APIs are documented separately."
+    "description": "18 proposed internal operations, not a deployed API. Preserves v0.2 core and adds five feature-gated proposals. One Go platform-api, one Python cognition-api. Only metric/rule direct execution payloads are formalized. Public UI APIs are documented separately.",
+    "x-implementation-status-legend": {
+      "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED": "The pinned Python route and cited local contract tests exist. This does not prove a deployed provider, real upstream integrations, production database behavior, multi-instance operation, or joint UAT.",
+      "NOT_IMPLEMENTED_IN_AUDITED_FORKS": "No provider implementation is established by the audited source tree. Python client adapters or local test fakes do not satisfy this status.",
+      "PROPOSED_NOT_IMPLEMENTED": "The operation remains a proposal with no implemented provider route."
+    }
   },
   "servers": [
     {
@@ -145,7 +150,10 @@
         "operationId": "FGX_03",
         "summary": "FGX-03 proposed Python A",
         "x-provider": "Python A",
-        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_discovery_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -209,7 +217,10 @@
         "operationId": "FGX_04",
         "summary": "FGX-04 proposed Python A",
         "x-provider": "Python A",
-        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_asset_context_formal.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -273,7 +284,10 @@
         "operationId": "FGX_05",
         "summary": "FGX-05 proposed Python E",
         "x-provider": "Python E",
-        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_discovery_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -337,7 +351,10 @@
         "operationId": "FGX_06",
         "summary": "FGX-06 proposed Python D",
         "x-provider": "Python D",
-        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_direct_execution_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -410,7 +427,10 @@
         "operationId": "FGX_07",
         "summary": "FGX-07 proposed Python E",
         "x-provider": "Python E",
-        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_service_execution_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -483,7 +503,10 @@
         "operationId": "FGX_08",
         "summary": "FGX-08 proposed Python D",
         "x-provider": "Python D",
-        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_evidence_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -545,7 +568,10 @@
         "operationId": "FGX_09",
         "summary": "FGX-09 proposed Python E",
         "x-provider": "Python E",
-        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_service_execution_lookup.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -679,7 +705,10 @@
         "operationId": "FGX_11",
         "summary": "FGX-11 proposed Python Operations",
         "x-provider": "Python Operations",
-        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_operations_status.py"
+        ],
         "security": [
           {
             "ServiceAuth": []
@@ -868,7 +897,10 @@
         "summary": "FGX_14 proposed Python D/E recovery facade",
         "x-provider": "Python D/E recovery facade",
         "x-feature-gate": "ATOMIC_IDEMPOTENCY_LOOKUP",
-        "x-implementation-status": "PROPOSED_NOT_IMPLEMENTED",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_execution_lookup_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -933,7 +965,10 @@
         "summary": "FGX_15 proposed Python D",
         "x-provider": "Python D",
         "x-feature-gate": "EXECUTION_CANCEL",
-        "x-implementation-status": "PROPOSED_NOT_IMPLEMENTED",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_cancel_request_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -1014,7 +1049,10 @@
         "summary": "FGX_16 proposed Python E",
         "x-provider": "Python E",
         "x-feature-gate": "SERVICE_EXECUTION_CANCEL",
-        "x-implementation-status": "PROPOSED_NOT_IMPLEMENTED",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_cancel_request_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],
@@ -1095,7 +1133,10 @@
         "summary": "FGX_17 proposed Python A/E reference facade",
         "x-provider": "Python A/E reference facade",
         "x-feature-gate": "REFERENCE_VALIDATION",
-        "x-implementation-status": "PROPOSED_NOT_IMPLEMENTED",
+        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
+        "x-local-evidence": [
+          "ontoexec/tests/test_fg_reference_validation_contract.py"
+        ],
         "security": [
           {
             "ServiceAuth": [],

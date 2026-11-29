@@ -115,7 +115,7 @@ body={'service_ref':{'service_id':'svc-1','version':'1'},'arguments':{}}
 counter=config.DATA_DIR/'business-count'
 def invoke(*args,**kwargs):
     assert not counter.exists(), 'business replayed after completed cache'
-    counter.write_text('once')
+    counter.write_text("once", encoding="utf-8")
     return {'status':'SUCCESS','data':{'summary':'completed'},'steps':[{'execution_id':'exe-1'}]}
 s.e.catalog=lambda:[{'service_id':'svc-1','version':'1','status':'PUBLISHED'}]
 s.e.detail=lambda *_:{}
@@ -141,7 +141,7 @@ with service_runtime():
         for phase in ["first", "retry"]:
             subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[1],
                            env={**env, "TEST_ACK_PHASE": phase}, check=True, timeout=10)
-        assert (tmp_path / "business-count").read_text() == "once"
+        assert (tmp_path / "business-count").read_text(encoding="utf-8") == "once"
         assert len(accepted) == 2 and receipts == ["ACCEPTED", "ACCEPTED", "DUPLICATE", "DUPLICATE"]
     finally:
         server.shutdown()

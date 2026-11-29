@@ -6,16 +6,17 @@ import (
 )
 
 type outboxWorkerState struct {
-	mu              sync.Mutex
-	enabled         bool
-	interval        time.Duration
-	lastTickAt      time.Time
-	lastDelivered   int
-	lastTickError   bool
-	instanceID      string
+	mu               sync.Mutex
+	enabled          bool
+	interval         time.Duration
+	lastTickAt       time.Time
+	lastDelivered    int
+	deliveredTotal   int
+	lastTickError    bool
+	instanceID       string
 	configuredLeader string
-	skippedTicks    int
-	lastSkipReason  string
+	skippedTicks     int
+	lastSkipReason   string
 }
 
 func (s *Server) noteOutboxWorkerConfig(interval time.Duration) {
@@ -38,6 +39,9 @@ func (s *Server) noteOutboxWorkerTick(delivered int, failed bool) {
 	s.workerState.mu.Lock()
 	s.workerState.lastTickAt = time.Now()
 	s.workerState.lastDelivered = delivered
+	if delivered > 0 {
+		s.workerState.deliveredTotal += delivered
+	}
 	s.workerState.lastTickError = failed
 	s.workerState.mu.Unlock()
 }
@@ -50,6 +54,7 @@ func (s *Server) outboxWorkerSnapshot() map[string]any {
 		"interval_sec":        int(s.workerState.interval.Seconds()),
 		"last_tick_error":     s.workerState.lastTickError,
 		"last_tick_delivered": s.workerState.lastDelivered,
+		"delivered_total":     s.workerState.deliveredTotal,
 		"instance_id":         s.workerState.instanceID,
 		"configured_leader":   s.workerState.configuredLeader,
 		"skipped_ticks":       s.workerState.skippedTicks,

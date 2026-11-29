@@ -13,7 +13,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import config, fg_api, fg_async_tasks as tasks, fg_idempotency as ids
 
 OWNER = {"tenant_id": "42", "actor_user_id": "u1", "application_id": "app1"}
-BODY = {"operation": "SERVICE_EXECUTION", "service_ref": {"service_id": "svc-1", "version": "1"}, "arguments": {}}
+BODY = {
+    "operation": "SERVICE_EXECUTION",
+    "service_ref": {"service_id": "svc-1", "version": "1"},
+    "channel": "INTERNAL_APPLICATION",
+    "arguments": {},
+    "correlation_context": {
+        "turn_id": "async-restart-turn",
+        "application_release_id": "async-restart-release",
+        "assistant_message_id": "async-restart-message",
+        "tool_call_id": "async-restart-tool",
+    },
+}
 DIGEST = ids.request_digest(BODY)
 TASK = tasks.task_id_for_idempotency("key-1", OWNER)
 
@@ -64,6 +75,7 @@ def plane(tmp_path, monkeypatch):
 
 def headers(purpose="execution_recovery"):
     return {"Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",
+            "X-Request-ID": "async-restart-1",
             "X-Invocation-Purpose": purpose, "Idempotency-Key": "key-1"}
 
 

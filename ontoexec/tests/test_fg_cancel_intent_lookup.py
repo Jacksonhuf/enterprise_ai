@@ -24,11 +24,13 @@ class CancelIntentLookupTests(unittest.TestCase):
         headers_cancel = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "cancel-intent-request-1",
             "X-Invocation-Purpose": "execution_cancel",
         }
         headers_lookup = {
             "Authorization": "Bearer test-token",
             "X-Delegation-Token": "stub",
+            "X-Request-ID": "cancel-intent-lookup-1",
             "X-Invocation-Purpose": "execution_recovery",
         }
         class _Resp:
@@ -66,7 +68,7 @@ class CancelIntentLookupTests(unittest.TestCase):
                         client = TestClient(app)
                         client.post(
                             "/internal/v1/service-executions/svc_intent_1/cancel",
-                            json={},
+                            json={"reason": "user_stop"},
                             headers=headers_cancel,
                         )
                 save_completed(

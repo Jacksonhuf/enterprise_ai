@@ -101,7 +101,9 @@ def test_so1003_uses_its_own_inventory_and_date(plane):
     assert body["result"]["can_commit"] is True
     assert body["result"]["earliest"][:10] == "2026-04-08"
     assert len(body["step_executions"]) == 5
-    assert body["evidence_refs"]
+    assert body["service_execution_id"]
+    assert body["dependency_snapshot_ref"]
+    assert all(step["step_id"] for step in body["step_executions"])
 
 
 def test_so1002_does_not_reuse_so1003_result(plane):
@@ -184,7 +186,8 @@ def test_completed_service_lookup_rechecks_permission_without_reexecuting(plane)
     first = invoke(plane, "SO1003", key)
     assert first.status_code == 200 and first.json()["status"] == "SUCCESS"
     headers = {"Authorization": "Bearer integrated-orders-test-only",
-               "X-Delegation-Token": "orders-user", "X-Invocation-Purpose": "execution_recovery"}
+               "X-Delegation-Token": "orders-user", "X-Request-ID": "integrated-orders-lookup-1",
+               "X-Invocation-Purpose": "execution_recovery"}
     body = {"operation": "SERVICE_EXECUTION", "idempotency_key": key,
             "request_digest": request_digest(json.loads(first.request.content))}
     before = sum(url.endswith("usage-events") for url, _ in calls)
@@ -226,12 +229,12 @@ def test_service_runtime_binds_running_and_completed_cancel(plane, monkeypatch):
     headers = {"Authorization": "Bearer integrated-orders-test-only", "X-Delegation-Token": "orders-user",
                "X-Invocation-Purpose": "execution_cancel", "Idempotency-Key": uuid.uuid4().hex}
     before = sum(url.endswith("usage-events") for url, _ in plane[1])
-    first = plane[0].post(f"/internal/v1/service-executions/{target}/cancel", json={}, headers=headers)
+    first = plane[0].post(f"/internal/v1/service-executions/{target}/cancel", json={"reason": "user_stop"}, headers=headers)
     assert first.status_code == 200, first.text
-    assert first.json()["status"] == "NO_OP_ALREADY_COMPLETED"
+    assert first.json()["status"] == "ALREADY_TERMINAL"
     plane[2].add("service.invoke")
     try:
-        denied = plane[0].post(f"/internal/v1/service-executions/{target}/cancel", json={}, headers=headers)
+        denied = plane[0].post(f"/internal/v1/service-executions/{target}/cancel", json={"reason": "user_stop"}, headers=headers)
         assert denied.status_code == 403, denied.text
         assert sum(url.endswith("usage-events") for url, _ in plane[1]) == before
     finally:
@@ -339,7 +342,8 @@ def test_overtime_rate_distinguishes_unknown_zero_and_over_limit(plane):
                 else:
                     assert result["overtime_missing"] is None
                 assert len(body["step_executions"]) == 4
-                assert body["evidence_refs"]
+                assert body["service_execution_id"]
+                assert body["dependency_snapshot_ref"]
         finally:
             with db:
                 db.execute(
@@ -372,7 +376,7 @@ def test_fg_rejects_unavailable_version_without_dispatch(plane, monkeypatch, lif
         response = invoke_service(plane, SERVICE, {"order_id": "SO1003"}, version=version)
     assert response.status_code == 503, response.text
     body = response.json()
-    assert set(body) == {"error"}, body
+    assert set(body) == {"request_id", "error"}, body
     assert body["error"]["code"] == "CAPABILITY_UNAVAILABLE"
     assert body["error"]["retryable"] is False
     assert not any(url.endswith(("audit-events", "usage-events")) for url, _ in calls[before:])
@@ -423,6 +427,7 @@ def test_asset_discovery_respects_domain_before_pagination(plane):
     headers = {
         "Authorization": "Bearer integrated-orders-test-only",
         "X-Delegation-Token": "orders-user",
+        "X-Request-ID": "integrated-orders-discover-1",
         "X-Invocation-Purpose": "application_configuration",
     }
 
