@@ -60,6 +60,50 @@ class JSONStoreIntegrityTests(unittest.TestCase):
 
             self.assertEqual(read_json(path), {"value": 1})
 
+    def test_write_retries_transient_windows_replace_denial(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "document.json"
+            write_json(path, {"value": 1})
+            real_replace = os.replace
+            calls = 0
+
+            def flaky_replace(source, target):
+                nonlocal calls
+                calls += 1
+                if calls < 3:
+                    raise PermissionError("temporary sharing violation")
+                return real_replace(source, target)
+
+            with patch(
+                "app.fg_json_store.os.replace",
+                side_effect=flaky_replace,
+            ), patch("app.fg_json_store.time.sleep") as sleep:
+                write_json(path, {"value": 2})
+
+            self.assertEqual(calls, 3)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertEqual(read_json(path), {"value": 2})
+
+    def test_write_keeps_original_after_permanent_replace_denial(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "document.json"
+            write_json(path, {"value": 1})
+            original = path.read_bytes()
+
+            with patch(
+                "app.fg_json_store.os.replace",
+                side_effect=PermissionError("persistent denial"),
+            ), patch("app.fg_json_store.time.sleep"):
+                with self.assertRaises(PermissionError):
+                    write_json(path, {"value": 2})
+
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(
+                list(root.glob("document-*.tmp")),
+                [],
+            )
+
     def test_read_rejects_excessive_depth(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "deep.json"

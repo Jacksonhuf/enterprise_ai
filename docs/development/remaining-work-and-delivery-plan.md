@@ -3784,6 +3784,17 @@ LLM安全与管理员门禁专项`11/11`通过。完整discovery首次397项出�
 R12/R16保持开发中或待外部联调。证据见
 [test-report-r16-llm-intent-safety-20261129.md](test-report-r16-llm-intent-safety-20261129.md)。
 
+### 2026-11-29 增量：R21 JSON原子替换瞬时占用重试
+
+共享`write_json`对Windows原子替换的短暂`PermissionError`增加最多5次、10/20/40/80ms
+退避重试；仅重试该瞬时冲突，永久失败继续抛出且原文件字节不变，临时文件统一清理。
+JSON完整性专项与context receipt并发健康15项通过，并发测试连续5轮通过；完整
+discovery `399`项`OK (skipped=3)`。
+
+该措施不提供跨进程锁、断电目录项一致性或网络文件系统保证；生产MySQL/PITR、RPO/RTO、
+Prometheus抓取和联合UAT仍待，R21保持部分交付。证据见
+[test-report-r21-json-replace-retry-20261129.md](test-report-r21-json-replace-retry-20261129.md)。
+
 ### 2026-11-29 增量：R21控制台LLM接入安全回归修复
 
 最新控制台业务语言/真LLM提交曾移除管理员与开发接口默认拒绝、启动显式初始化、有限

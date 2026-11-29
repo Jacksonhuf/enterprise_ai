@@ -39,8 +39,10 @@ Ran 397 tests in 91.746s
 OK (skipped=3)
 ```
 
-相关读写仍使用进程内RLock和原子替换，但Windows文件替换在极端调度下需继续观察，
-不能据一次全绿声称竞态已彻底排除。
+相关读写仍使用进程内RLock和原子替换；后续共享JSON写入已增加Windows瞬时
+`PermissionError`有界重试，见
+[R21 JSON原子替换瞬时占用重试](test-report-r21-json-replace-retry-20261129.md)。
+这不能据一次全绿声称跨进程竞态已彻底排除。
 
 `compileall`、`pip check`和`git diff --check`通过。
 
