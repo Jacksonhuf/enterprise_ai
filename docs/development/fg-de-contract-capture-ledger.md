@@ -25,6 +25,20 @@
 
 `TestFGDEContractCaptureCoverage` 合并 SO1002 链 + 上四项写入同一 capture 文件。`TestFGABCModeWithLiveDE` 验证 `FG_CATALOG_MODE=abc` 时 SO1002 与 capture 仍有效。
 
+## R11-β 恢复、取消与状态增补（2026-11-30）
+
+| 方法 | 路径 | 触发点 |
+|---|---|---|
+| POST | `/internal/v1/execution-requests/lookup` | 直接执行后按原键与摘要恢复 |
+| POST | `/internal/v1/executions/{id}/cancel` | 未知 execution 的正式 404 fail-closed |
+| POST | `/internal/v1/service-executions/{id}/cancel` | 未知 service execution 的正式 404 fail-closed |
+| GET | `/internal/v1/operations/status` | governance status 代理真实 D/E 状态 |
+
+`runExtendedContractCapture` 由普通 D/E 和 ABC catalog 捕获测试共用；两张测试都在
+`COGNARA_REQUIRE_FG_DE_EXTENDED=1` 下校验同一 capture 文件，当前共 13 条
+`de-fg-api` 行。证据见
+[test-report-r11-recovery-status-capture-20261130.md](./test-report-r11-recovery-status-capture-20261130.md)。
+
 ## v1.88 ingress（D/E→F/G，provider: fg-callback）
 
 | 方法 | 路径 | 测试 |
@@ -36,5 +50,4 @@
 
 | FGX | 路径 | 原因 |
 |---|---|---|
-| 01 | `/internal/v1/assets/discover` | 选择器专项；资产 discover 另测 |
-| 13–18 | cancel/lookup/远端 outbox | R14；见 [fgx-de-fg-gap-v1.88.md](./fgx-de-fg-gap-v1.88.md) |
+| 18 | `/internal/v1/resources/{id}/content-projection` | 当前 F/G 尚无调用点；在启用有界资源投影前不伪造 capture |

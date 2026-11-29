@@ -21,6 +21,10 @@ EXTENDED = [
     ("POST", r"^/internal/v1/executions$"),
     ("POST", r"^/internal/v1/assets/discover$"),
     ("POST", r"^/internal/v1/assets/context$"),
+    ("POST", r"^/internal/v1/execution-requests/lookup$"),
+    ("POST", r"^/internal/v1/executions/[^/]+/cancel$"),
+    ("POST", r"^/internal/v1/service-executions/[^/]+/cancel$"),
+    ("GET", r"^/internal/v1/operations/status$"),
 ]
 
 INGRESS = [
