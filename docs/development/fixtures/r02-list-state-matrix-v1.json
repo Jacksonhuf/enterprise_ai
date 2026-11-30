@@ -4,46 +4,109 @@
     {
       "route": "/apps",
       "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     },
     {
       "route": "/apps",
       "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     },
     {
       "route": "/apps",
       "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     },
     {
       "route": "/services",
       "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     },
     {
       "route": "/services",
       "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     },
     {
       "route": "/services",
       "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     },
     {
       "route": "/assets",
       "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     },
     {
       "route": "/assets",
       "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     },
     {
       "route": "/assets",
       "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=grants",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=grants",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=grants",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
       "passed": true
     }
   ]

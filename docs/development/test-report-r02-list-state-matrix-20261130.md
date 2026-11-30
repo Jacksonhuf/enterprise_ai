@@ -2,12 +2,14 @@
 
 ## 覆盖
 
-在应用门户三态基础上扩展到认知资产和认知服务目录，共3个列表路由、9个状态：
+在应用门户三态基础上扩展到认知资产、认知服务和治理资源授权，共4个列表路由、
+12个状态：
 
 ```text
 /apps      empty / error / loading
 /assets    empty / error / loading
 /services  empty / error / loading
+/governance/access?tab=grants empty / error / loading
 ```
 
 身份、运行时状态和偏好继续走真实 F/G；仅按页面精确拦截目标列表 API。
@@ -20,8 +22,12 @@
 - 故意注入的503仅精确豁免该测试请求的控制台错误，其它错误继续失败；
 - 每态独立保存截图，机器报告记录 route/state/passed。
 
-本轮修复 References 页在搜索防抖未完成时 `collection.loading=false` 而顶层
-`loading=true`，导致加载阶段提前显示空态的问题。
+本轮修复：
+
+- References 页在搜索防抖未完成时 `collection.loading=false` 而顶层 `loading=true`，
+  导致加载阶段提前显示空态；
+- 治理授权列表错误/加载阶段不应显示“没有匹配记录”；
+- 三态截图必须先切换至真实1280×720，不能沿用前一窄屏抽页视口；视口写入机器报告。
 
 ## 验证
 
@@ -30,7 +36,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-列表三态                              9/9 PASS
+列表三态                              12/12 PASS
 ```
 
 截图：
@@ -44,6 +50,9 @@ npm run build                        3459 modules PASS
 - [服务空态](artifacts/r02-services-empty-1280.png)
 - [服务错误](artifacts/r02-services-error-1280.png)
 - [服务加载](artifacts/r02-services-loading-1280.png)
+- [治理授权空态](artifacts/r02-governance-empty-1280.png)
+- [治理授权错误](artifacts/r02-governance-error-1280.png)
+- [治理授权加载](artifacts/r02-governance-loading-1280.png)
 
 机器报告见 [r02-list-state-matrix-v1.json](fixtures/r02-list-state-matrix-v1.json)。
 

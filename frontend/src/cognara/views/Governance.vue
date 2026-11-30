@@ -127,7 +127,7 @@
           </tbody>
         </table></div></template
       ><EmptyState
-        v-else
+        v-else-if="!loading && !collection.error && !error"
         :title="
           section === 'exceptions'
             ? '当前没有已记录异常'
