@@ -4480,6 +4480,15 @@ client/proto；清单缺失时重新水合，完成后再次核对。新增2项�
 `pg_query`原生构建条件登记NOT_RUN，不冒充真实A/B/C、身份、MySQL或生产验收。证据见
 [test-report-r18-runtime-environment-notice-20261130.md](test-report-r18-runtime-environment-notice-20261130.md)。
 
+### 2026-11-30 增量：R18应用分类范围占位
+
+按Figma `4-2`在应用使用视图补“全部分类”范围提示，控件显式禁用并说明分类筛选待
+A域分类权威接入；不建立平行分类、不提交固定Mock分类、不改变应用查询参数，也不把
+占位冒充可用筛选。桌面与390px窄屏真实Chromium验证可见、只读、可访问名称明确且
+无横向溢出；159项前端测试、类型检查、3459模块构建、bundle预算及124个UI状态锚点
+通过。证据见
+[test-report-r18-application-category-scope-20261130.md](test-report-r18-application-category-scope-20261130.md)。
+
 ### 2026-11-30 增量：R19等值过滤器授权交集
 
 修复`ROW_FILTER`合并时已有`eq`过滤值不在G1允许集合却改写成允许首项的越权放宽：

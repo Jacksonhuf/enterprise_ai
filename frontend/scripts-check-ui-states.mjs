@@ -32,6 +32,9 @@ const contracts = {
     "正在进入应用",
     "正在进入",
     "searchQueued",
+    "application-category-filter",
+    "全部分类",
+    "分类筛选待 A 域分类权威接入",
   ],
   "Chat.vue": [
     "chat-initial-loading",

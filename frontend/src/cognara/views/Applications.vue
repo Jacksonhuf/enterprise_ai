@@ -20,6 +20,16 @@
     <t-button v-if="collection.error" variant="text" :loading="loading" :disabled="loading" @click="retry">重试加载</t-button>
     <div :class="manage ? 'resource-search-toolbar' : 'application-search-row'">
       <ResourceSearchInput v-model="query" wide placeholder="搜索应用名称或用途" />
+      <t-select
+        v-if="!manage"
+        class="application-category-filter"
+        value="all"
+        :options="categoryOptions"
+        disabled
+        role="group"
+        aria-label="全部分类，分类筛选待接入资产分类权威"
+        title="分类筛选待 A 域分类权威接入"
+      />
     </div><accessible-tabs
       v-if="!manage"
       :value="applicationView"
@@ -223,6 +233,7 @@ const route = useRoute(),
 const applicationView = ref<ApplicationListView>(
   manage.value ? "all" : applicationListView(route.query.view),
 );
+const categoryOptions = [{ label: "全部分类", value: "all" }];
 const recentApplications = ref(readRecentApplications());
 const isRecentView = computed(() => !manage.value && applicationView.value === "recent");
 const recentItems = computed<ApplicationListItem[]>(() => {
@@ -382,8 +393,9 @@ async function reviewCreatedApps(){
 .creation-preview td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
 .creation-preview th:first-child { width: 110px; }
 .resource-search-toolbar { display:flex; align-items:center; flex-wrap:wrap; max-width:100%; }
-.application-search-row { display:flex; align-items:center; gap:12px; max-width:620px; margin-top:24px; }
+.application-search-row { display:flex; align-items:center; flex-wrap:wrap; gap:12px; max-width:780px; margin-top:24px; }
 .application-search-row .resource-search-toolbar { flex:1; }
+.application-category-filter { width:148px; flex:0 0 148px; }
 .application-view-tabs {
   max-width:360px;
   margin-top:18px;
@@ -493,6 +505,7 @@ async function reviewCreatedApps(){
 .application-guidance p { margin:0; color:#5b6475; line-height:1.7; }
 @media (max-width:640px) {
   .application-search-row { max-width:none; margin-top:18px; }
+  .application-category-filter { width:100%; flex-basis:100%; }
   .application-guidance { padding:16px; }
   .application-grid { grid-template-columns:1fr; gap:14px; }
   .application-card { min-height:0; padding:20px; }
