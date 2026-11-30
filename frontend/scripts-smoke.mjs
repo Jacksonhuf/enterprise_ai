@@ -417,6 +417,52 @@ async function settingsFailureStates(page,captureDir){
  expectedFailureConsole=false;
  return results;
 }
+async function settingsSectionFailureStates(page,path,section,identity,title,captureDir){
+ const pattern=`**/api/v1/cognitive/settings/${section}`;
+ const results=[];
+ const values=section==='profile'?{display_name:'张敏'}:section==='public'?{notice:'当前企业公告'}:{};
+ const body={section,revision:'r1',values,mode:'validation',connections_verified:false};
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(id=>localStorage.setItem('cognara_demo_identity',id),identity);
+ const handler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'设置测试不可用'}})})
+  :route.continue();
+ await page.route(pattern,handler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByRole('heading',{name:title,level:1,exact:true}).waitFor();
+  await main.getByText('设置测试不可用',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,`settings-${section}-error-1280.png`)});}
+  results.push({route:path,state:'error',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,handler);}
+ expectedFailureConsole=false;
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ const loadingHandler=async route=>{
+  if(route.request().method()!=='GET')return route.continue();
+  await gate;
+  try{return await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});}
+  catch(error){if(String(error).includes('Route is already handled'))return;throw error;}
+ };
+ await page.route(pattern,loadingHandler);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByRole('heading',{name:title,level:1,exact:true}).waitFor();
+  await main.locator('section[aria-busy="true"]').waitFor();
+  assert.equal(await main.getByRole('button',{name:'重试加载',exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,`settings-${section}-loading-1280.png`)});}
+  results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ return results;
+}
 async function chatFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
@@ -1062,6 +1108,9 @@ try {
  r02StateResults.push(...await editorFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await detailFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/tenant','tenant','demo-admin','企业设置',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/profile','profile','demo-user','个人资料',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/public','public','demo-admin','公共配置',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await chatFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await modelSettingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await releaseHistoryFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));

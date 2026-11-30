@@ -434,7 +434,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_ccd3a5292f5a8c405ca4a587",
+      "route": "/settings/tenant",
       "state": "error",
       "viewport": [
         1280,
@@ -443,7 +443,61 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_ccd3a5292f5a8c405ca4a587",
+      "route": "/settings/tenant",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/profile",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/profile",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/public",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/public",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/apps/channel-replenishment/chat/session_b3f14eafa78d7783a7f8a1b0",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/apps/channel-replenishment/chat/session_b3f14eafa78d7783a7f8a1b0",
       "state": "loading",
       "viewport": [
         1280,
