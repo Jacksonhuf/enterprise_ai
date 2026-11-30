@@ -463,6 +463,34 @@ async function settingsSectionFailureStates(page,path,section,identity,title,cap
  }finally{release();await page.unroute(pattern);}
  return results;
 }
+async function permissionDenialStates(page,captureDir){
+ const cases=[
+  {path:'/build/apps',identity:'demo-user',prefix:'build-user',apiPattern:'**/api/v1/cognitive/apps?*purpose=MANAGE*'},
+  {path:'/governance/access?tab=users',identity:'demo-engineer',prefix:'governance-engineer',apiPattern:'**/api/v1/cognitive/governance/users'},
+  {path:'/settings/models',identity:'demo-user',prefix:'settings-models-user',apiPattern:'**/api/v1/cognitive/models'},
+ ];
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ for(const test of cases){
+  let restrictedRequests=0;
+  const countRestricted=async route=>{restrictedRequests++;await route.continue();};
+  await page.route(test.apiPattern,countRestricted);
+  try{
+   await page.evaluate(id=>localStorage.setItem('cognara_demo_identity',id),test.identity);
+   await page.goto('http://127.0.0.1:14173'+test.path,{waitUntil:'domcontentloaded'});
+   await page.waitForURL('**/forbidden');
+   const main=page.locator('#main-content');
+   await main.getByRole('heading',{name:'当前无法访问此功能',level:1,exact:true}).waitFor();
+   await main.getByText('403',{exact:true}).waitFor();
+   await main.getByText('平台不会通过隐藏菜单来判断权限；服务端仍会重新校验。',{exact:true}).waitFor();
+   assert.equal(await main.locator('section[aria-busy="true"]').count(),0);
+   assert.equal(restrictedRequests,0);
+   if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,`permission-${test.prefix}-forbidden-1280.png`)});}
+   results.push({route:test.path,state:'forbidden',viewport:[1280,720],passed:true});
+  }finally{await page.unroute(test.apiPattern,countRestricted);}
+ }
+ return results;
+}
 async function chatFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
@@ -1111,6 +1139,7 @@ try {
  r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/tenant','tenant','demo-admin','企业设置',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/profile','profile','demo-user','个人资料',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/public','public','demo-admin','公共配置',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await permissionDenialStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await chatFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await modelSettingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await releaseHistoryFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));

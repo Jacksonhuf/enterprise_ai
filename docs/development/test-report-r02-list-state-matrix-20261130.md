@@ -4,7 +4,7 @@
 
 在应用门户三态基础上扩展到认知资产、认知服务、治理身份四类列表、治理资源授权、
 配置编辑器、通用偏好、模型配置、聊天会话、应用详情、发布历史和构建应用管理，
-共23个路由、60个状态：
+共23个路由、63个状态：
 
 ```text
 /apps      empty / error / loading
@@ -30,6 +30,9 @@
 /governance/audit empty / error / loading
 /governance/operations?tab=exceptions empty / error / loading
 /governance/operations?tab=usage empty / error / loading
+/build/apps forbidden（业务用户）
+/governance/access?tab=users forbidden（应用开发者）
+/settings/models forbidden（业务用户）
 ```
 
 身份、运行时状态和偏好继续走真实 F/G；仅按页面精确拦截目标列表 API。
@@ -55,6 +58,9 @@
   暴露接口或内部运行模式。
 - 企业设置、个人资料和公共配置分别验证错误/加载；失败时保留分区结构和说明，字段
   保持不可编辑，恢复入口为“重试加载”；这三页不是数据列表，不伪造空态结论。
+- 业务用户访问开发者模块、应用开发者访问管理员治理、业务用户访问管理员设置时均进入
+  统一403页；目标模块不发专属API请求。该项只验证前端路由守卫，服务端Authorization
+  仍须由真实身份和API权限用例独立验收。
 - 三态截图必须先切换至真实1280×720，不能沿用前一窄屏抽页视口；视口写入机器报告。
 - 编辑器错误必须提供“重新加载草稿”，加载态只显示读取中；
 - 设置页首个认证偏好请求与页面加载请求隔离，避免测试延迟污染全局偏好状态。
@@ -72,7 +78,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-页面状态矩阵                          60/60 PASS
+页面状态矩阵                          63/63 PASS
 ```
 
 截图：
@@ -117,6 +123,9 @@ npm run build                        3459 modules PASS
 - [个人资料加载](artifacts/r02-settings-profile-loading-1280.png)
 - [公共配置错误](artifacts/r02-settings-public-error-1280.png)
 - [公共配置加载](artifacts/r02-settings-public-loading-1280.png)
+- [业务用户进入开发者模块被拒](artifacts/r02-permission-build-user-forbidden-1280.png)
+- [应用开发者进入治理被拒](artifacts/r02-permission-governance-engineer-forbidden-1280.png)
+- [业务用户进入模型配置被拒](artifacts/r02-permission-settings-models-user-forbidden-1280.png)
 - [模型配置错误](artifacts/r02-settings-models-error-1280.png)
 - [模型配置加载](artifacts/r02-settings-models-loading-1280.png)
 - [聊天错误](artifacts/r02-chat-error-1280.png)

@@ -488,7 +488,34 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_b3f14eafa78d7783a7f8a1b0",
+      "route": "/build/apps",
+      "state": "forbidden",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=users",
+      "state": "forbidden",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/models",
+      "state": "forbidden",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/apps/channel-replenishment/chat/session_de222e92c94c776e2488738c",
       "state": "error",
       "viewport": [
         1280,
@@ -497,7 +524,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_b3f14eafa78d7783a7f8a1b0",
+      "route": "/apps/channel-replenishment/chat/session_de222e92c94c776e2488738c",
       "state": "loading",
       "viewport": [
         1280,
