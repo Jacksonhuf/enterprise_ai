@@ -537,6 +537,22 @@ async function lifecycleNavigationStress(page,reportPath){
   assert.equal(await page.locator('.t-drawer:visible').count(),0);
   results.push({scenario:'drawer-back-forward',round,passed:true});
  }
+ for(let round=0;round<5;round++){
+  await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment',{waitUntil:'domcontentloaded'});
+  await page.getByRole('tab',{name:'发布历史',exact:true}).click();
+  await page.waitForURL('**/build/apps/channel-replenishment?tab=releases');
+  const releaseRow=page.locator('table[aria-label="应用发布历史"] tbody tr').first();
+  await releaseRow.waitFor();
+  await releaseRow.getByRole('button',{name:'查看配置差异',exact:true}).click();
+  await page.locator('.t-drawer').waitFor();
+  await page.locator('.t-drawer').getByText('当前草稿',{exact:true}).waitFor();
+  await page.setViewportSize({width:1280+round*8,height:720});
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/build/apps/channel-replenishment'&&!url.searchParams.has('tab'));
+  await page.locator('.t-drawer').waitFor({state:'hidden'});
+  results.push({scenario:'release-drawer-back-to-overview',round,passed:true});
+ }
+ await page.setViewportSize({width:1280,height:720});
  if(reportPath)await writeFile(reportPath,JSON.stringify({schema:'COGNARA_R03_LIFECYCLE_STRESS_V1',results},null,2)+'\n');
  return results;
 }

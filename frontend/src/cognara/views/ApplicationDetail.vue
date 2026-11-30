@@ -172,6 +172,7 @@ async function reloadRestore() {
 const application = ref<Application | null>(null), selected = ref<Release | null>(null), models = ref<{id:string;name:string}[]>([]);
 const tab = ref(applicationDetailTab(route.query.tab)), error = ref(""), compareTarget = ref("draft");
 function changeTab(value: unknown) {
+  selected.value = null;
   tab.value = applicationDetailTab(value);
   void router.push({
     path: route.path,
@@ -179,7 +180,9 @@ function changeTab(value: unknown) {
   });
 }
 watch(() => route.query.tab, value => {
-  tab.value = applicationDetailTab(value);
+  const next = applicationDetailTab(value);
+  if(next !== tab.value) selected.value = null;
+  tab.value = next;
 });
 const current = computed(() => application.value?.releases?.find(r => r.release_id === application.value?.current_release_id));
 const restoreDifferences = computed(() => selected.value && application.value ? compareConfig(application.value.draft, selected.value.config_snapshot) : []);

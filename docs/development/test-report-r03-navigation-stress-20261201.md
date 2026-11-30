@@ -7,6 +7,7 @@
 
 1. 审计列表请求保持挂起，立即离页到应用门户，再释放迟到响应；连续 5 轮。
 2. 打开治理对象详情 Drawer，使用浏览器后退卸载页面，再前进重新进入；连续 6 轮。
+3. 打开发布历史差异 Drawer，改变视口并通过浏览器后退回到应用概览；连续 5 轮。
 
 该专项只验证本地前端生命周期与真实 Go HTTP 宿主组合，不替代真实 SSO、生产网络、
 人工读屏、Figma 签收或生产 UAT。
@@ -15,24 +16,41 @@
 
 - 每次离页后释放审计响应，当前页面不得出现遗留 Drawer。
 - 每次 Drawer 后退/前进后重新进入治理页，页面标题可见，Drawer 必须保持关闭。
+- 发布历史差异 Drawer 在当前 Tab 地址被移除时必须关闭，不能遮挡概览。
 - 完整 Chromium 门禁的 `pageerror`、组件错误和运行时错误集合必须为空。
 - 压力场景不改变业务数据、不执行发布，也不触发授权变更。
 
 机器报告见 [r03-lifecycle-stress-v1.json](fixtures/r03-lifecycle-stress-v1.json)。
+
+## 复现与根因
+
+第 3 组首次执行时稳定复现：发布历史差异 Drawer 打开后，浏览器后退将地址从
+`?tab=releases` 切回概览，但 Drawer 仍保持 `t-drawer--open`，持续遮挡新页面。
+
+根因是 `ApplicationDetail.vue` 的 `route.query.tab` 监听只更新当前 Tab，没有清除
+所选发布记录。Drawer 可见性直接依赖 `selected`，因此路由上下文变化后仍保留旧对象。
+
+修复：
+
+- 路由 Tab 实际变化时清除 `selected`；
+- 页面内主动切换 Tab 时同样清除 `selected`；
+- 既有 `selected` 监听继续把比较目标重置为当前草稿。
 
 ## 结果
 
 ```text
 late-audit-after-leave   5/5 PASS
 drawer-back-forward      6/6 PASS
-R03 stress scenarios    11/11 PASS
+release-drawer-back-to-overview 5/5 PASS
+R03 stress scenarios    16/16 PASS
 完整前端测试             159/159 PASS
+类型检查 / 生产构建      PASS
 browser 全门禁           PASS
 pageerror                none
 ```
 
 ## 边界
 
-本轮没有复现新的 `pageerror`，因此不能据此宣布 R03 根因全部确认。此前 RadioGroup
-卸载测量问题保持已修复；本轮新增的是迟到审计响应和 Drawer 后退/前进的确定性回归。
-其他 Drawer、慢网、真实身份、生产多实例和人工交互仍待独立验收，R03 保持开放。
+本轮修复了发布 Drawer 的路由上下文残留，但没有产生新的 `pageerror`，因此不能据此
+宣布 R03 全部根因已确认。此前 RadioGroup 卸载测量问题保持已修复。其他 Drawer、
+慢网、真实身份、生产多实例和人工交互仍待独立验收，R03 保持开放。

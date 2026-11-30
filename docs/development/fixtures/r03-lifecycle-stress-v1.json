@@ -55,6 +55,31 @@
       "scenario": "drawer-back-forward",
       "round": 5,
       "passed": true
+    },
+    {
+      "scenario": "release-drawer-back-to-overview",
+      "round": 0,
+      "passed": true
+    },
+    {
+      "scenario": "release-drawer-back-to-overview",
+      "round": 1,
+      "passed": true
+    },
+    {
+      "scenario": "release-drawer-back-to-overview",
+      "round": 2,
+      "passed": true
+    },
+    {
+      "scenario": "release-drawer-back-to-overview",
+      "round": 3,
+      "passed": true
+    },
+    {
+      "scenario": "release-drawer-back-to-overview",
+      "round": 4,
+      "passed": true
     }
   ]
 }
