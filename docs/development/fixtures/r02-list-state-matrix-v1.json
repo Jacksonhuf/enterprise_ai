@@ -137,6 +137,87 @@
       "passed": true
     },
     {
+      "route": "/governance/audit",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/audit",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/audit",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=exceptions",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=exceptions",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=exceptions",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=usage",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=usage",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=usage",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
       "route": "/build/apps/channel-replenishment/edit",
       "state": "error",
       "viewport": [
@@ -191,7 +272,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_ca4cb1ee035dc26aadd6a766",
+      "route": "/apps/channel-replenishment/chat/session_2f762f021a89577d3845e56c",
       "state": "error",
       "viewport": [
         1280,
@@ -200,7 +281,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_ca4cb1ee035dc26aadd6a766",
+      "route": "/apps/channel-replenishment/chat/session_2f762f021a89577d3845e56c",
       "state": "loading",
       "viewport": [
         1280,

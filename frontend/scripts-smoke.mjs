@@ -203,9 +203,8 @@ async function catalogFailureStates(page,path,captureDir){
  }finally{release();await page.unroute(pattern);}
  return results;
 }
-async function governanceFailureStates(page,captureDir){
- const path='/governance/access?tab=grants';
- const pattern='**/api/v1/cognitive/governance/grants?**';
+async function governanceFailureStates(page,path,section,emptyText,captureDir){
+ const pattern=`**/api/v1/cognitive/governance/${section}?**`;
  const results=[];
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
@@ -214,19 +213,19 @@ async function governanceFailureStates(page,captureDir){
   try{
    await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
    await verify();
-   if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`governance-${name}-1280.png`)});}
+   if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`governance-${section}-${name}-1280.png`)});}
    results.push({route:path,state:name,viewport:[1280,720],passed:true});
   }finally{await page.unroute(pattern,handler);}
  };
  await run('empty',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,sampled_at:new Date().toISOString()})}),async()=>{
-  await page.locator('#main-content').getByText('没有匹配记录',{exact:true}).waitFor();
+  await page.locator('#main-content').getByText(emptyText,{exact:true}).waitFor();
  });
  expectedFailureConsole=true;
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'治理测试不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('治理测试不可用',{exact:true}).waitFor();
   await main.getByRole('button',{name:'重新加载列表',exact:true}).waitFor();
-  assert.equal(await main.getByText('没有匹配记录',{exact:true}).count(),0);
+  assert.equal(await main.getByText(emptyText,{exact:true}).count(),0);
  });
  expectedFailureConsole=false;
  let release;
@@ -235,8 +234,8 @@ async function governanceFailureStates(page,captureDir){
  try{
   const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
   await page.locator('#main-content section[aria-busy="true"]').waitFor();
-  assert.equal(await page.locator('#main-content').getByText('没有匹配记录',{exact:true}).count(),0);
-  if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,'governance-loading-1280.png')});}
+  assert.equal(await page.locator('#main-content').getByText(emptyText,{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`governance-${section}-loading-1280.png`)});}
   results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
   release();
   await navigation;
@@ -929,7 +928,10 @@ try {
  r02StateResults.push(...await applicationsFailureStates(page,'/build/apps',process.env.COGNARA_R02_STATE_CAPTURE,'demo-engineer','build-apps'));
  r02StateResults.push(...await catalogFailureStates(page,'/services',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await catalogFailureStates(page,'/assets',process.env.COGNARA_R02_STATE_CAPTURE));
- r02StateResults.push(...await governanceFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=grants','grants','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/audit','audit','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=exceptions','exceptions','当前没有已记录异常',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=usage','usage','当前尚无用量事件',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await editorFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await detailFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
