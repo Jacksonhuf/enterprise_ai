@@ -174,6 +174,19 @@ class ContextQuery:
             raise A4Error("INVALID_REQUEST")
 
 
+class A4Reader(Protocol):
+    """Read-only A4 operations available to a trusted host."""
+
+    def discover(self, evidence: object, query: DiscoverQuery = DiscoverQuery()) -> dict: ...
+
+    def get_context(
+        self, evidence: object, asset_id: str, *, level: ContextLevel = ContextLevel.SUMMARY,
+        view: View = View.CONSUMER, exact: ExactReference | None = None,
+    ) -> dict: ...
+
+    def get_context_bundle(self, evidence: object, query: ContextQuery) -> dict: ...
+
+
 class DiscoveryScope(Protocol):
     def asset_ids(self, evidence: object, view: View) -> tuple[str, ...]:
         """Return the complete bounded set for the caller's authorized view.

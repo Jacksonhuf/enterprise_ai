@@ -212,7 +212,7 @@ CREATE TABLE production_orders (
     wo_id VARCHAR(50) NOT NULL,
     order_id VARCHAR(50) NULL,
     item_id VARCHAR(50) NOT NULL,
-	routing_id VARCHAR(50) NULL,--新增，CustomerOrder → ProductionOrder → Routing
+	routing_id VARCHAR(50) NULL,-- 新增，CustomerOrder → ProductionOrder → Routing
     planned_quantity DECIMAL(18,4) NOT NULL,
     confirmed_quantity DECIMAL(18,4) NOT NULL,
     scrap_quantity DECIMAL(18,4) NULL,
@@ -488,8 +488,8 @@ VALUES
 ('ATP002', 'SO1002', 1, '2026-04-12', 'Standard', 84, 'Medium', '["历史承诺样本"]', 0, 'AI_AUTO', '2026-04-01 10:20:00', NULL, NULL, NULL, NULL, NULL);
 
 
-/NO INSERT/
---班次名称、起止时间、工作日配置
+-- /NO INSERT/
+-- 班次名称、起止时间、工作日配置
 CREATE TABLE work_center_shifts (
     shift_id VARCHAR(50) NOT NULL,
     wc_id VARCHAR(50) NOT NULL,
@@ -499,7 +499,7 @@ CREATE TABLE work_center_shifts (
     available_days JSON NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
---不同物料切换的非对称换型时间
+-- 不同物料切换的非对称换型时间
 CREATE TABLE work_center_setup_matrix (
     setup_id VARCHAR(50) NOT NULL,
     wc_id VARCHAR(50) NOT NULL,
@@ -508,7 +508,7 @@ CREATE TABLE work_center_setup_matrix (
     setup_time_hours DECIMAL(10,4) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
---维护计划时间窗口
+-- 维护计划时间窗口
 CREATE TABLE work_center_maintenance_schedule (
     maintenance_id VARCHAR(50) NOT NULL,
     wc_id VARCHAR(50) NOT NULL,
@@ -551,7 +551,7 @@ INSERT INTO purchase_orders (po_id, supplier_id, item_id, ordered_quantity, expe
 VALUES
 ('PO9001', NULL, 'COMP_CHIP_X1', 100, '2026-04-07', 'Delayed'),
 ('PO9002', NULL, 'COMP_PANEL_C', 100, '2026-04-05', 'Planned');
---工艺路线模板级工序依赖
+-- 工艺路线模板级工序依赖
 CREATE TABLE routing_operation_dependencies (
     dependency_id VARCHAR(50) NOT NULL,
     routing_op_id VARCHAR(50) NOT NULL,
