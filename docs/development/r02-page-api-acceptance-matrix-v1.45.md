@@ -2,15 +2,15 @@
 
 > 口径：17个F/G设计条目逐条挂路由、源码、R18抽页、主要API与缺口；不表示R02/R18
 > 已关闭。机器源为 `fixtures/r02-page-api-acceptance-matrix-v1.45.json`，当前R18
-> manifest为42个抽页。
+> manifest为44个抽页。
 
 ## 当前状态
 
 | 指标 | 当前值 | 说明 |
 |---|---:|---|
 | 设计条目 | 17/17 | 已登记路由、视图和R18抽页 |
-| R18抽页 | 42/42 | 与 `frontend/r18-baselines/manifest.json`一致 |
-| 本地Chromium/pixel基线 | 42/42 | 仅本地/合成身份；不代表生产 |
+| R18抽页 | 44/44 | 与 `frontend/r18-baselines/manifest.json`一致 |
+| 本地Chromium/pixel基线 | 44/44 | 仅本地/合成身份；不代表生产 |
 | 真实身份/A–E | 0/17 | R09–R12阻塞 |
 | Figma逐字段核对 | 17/17 matched | 见field checklist v1.55 |
 | Figma最终人工签收 | 0/17 | 全局阻塞 |
@@ -34,7 +34,7 @@
 | CAND-07 | `?tab=releases` | ApplicationDetail.vue | build-releases及窄屏 | Demo | 线上回滚不在本期 |
 | CAND-08 | `?tab=users` | Governance.vue | governance-access, forbidden, grants窄屏 | Demo | 真实身份 |
 | CAND-09 | `?tab=groups` | Governance.vue | governance-access-groups | Demo | 真实身份 |
-| CAND-10 | `?tab=clients` | Governance.vue | governance-access/grant壳内交互 | Demo | 真实身份、Figma |
+| CAND-10 | `?tab=clients` | Governance.vue | governance-access-clients及窄屏 | Demo | 真实身份、Figma |
 | CAND-11 | `?tab=roles` | Governance.vue | governance-access-roles | Demo | 真实身份 |
 | CAND-12 | `?tab=grants` | Governance.vue | governance-access, grants窄屏 | Mock CAS | 真实主体范围 |
 | CAND-13 | `/governance/audit` | Governance.vue | governance-audit及窄屏 | Mock | 跨服务投递 |

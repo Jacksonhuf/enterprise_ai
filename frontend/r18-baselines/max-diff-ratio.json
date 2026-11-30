@@ -22,6 +22,8 @@
   "services-engineer": 0.02,
   "services-narrow": 0.03,
   "governance-access-groups": 0.02,
+  "governance-access-clients": 0.02,
+  "governance-access-clients-narrow": 0.03,
   "governance-access-roles": 0.02,
   "assets-narrow": 0.042,
   "build-apps-narrow": 0.034,

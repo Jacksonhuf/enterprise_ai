@@ -1,14 +1,14 @@
 # R18缺口清单（当前v1.45）
 
-> 当前抽页源：`frontend/r18-baselines/manifest.json`。42个抽页都已有本地Chromium
+> 当前抽页源：`frontend/r18-baselines/manifest.json`。44个抽页都已有本地Chromium
 > spot/pixel基线，不等于Figma最终人工签收或生产UAT。
 
 ## 汇总
 
 | 维度 | 当前 | 仍缺 |
 |---|---:|---|
-| Chromium烟测 | 42/42 | 真实环境复测 |
-| PNG/manifest/pixel门禁 | 42/42 | 最终视觉差异签收 |
+| Chromium烟测 | 44/44 | 真实环境复测 |
+| PNG/manifest/pixel门禁 | 44/44 | 最终视觉差异签收 |
 | Figma绑定节点 | 3 | 其余页面node-id/人工签收 |
 | Figma字段核对 | 17/17 matched | 产品/设计最终签字 |
 | 空/错/加载契约 | 9页面+App壳 | 逐页截图矩阵 |
@@ -16,7 +16,7 @@
 | 真实身份导航 | Demo | SSO后复测 |
 | R18整项 | 未关闭 | R02字段签字+联合UAT |
 
-## 42个抽页
+## 44个抽页
 
 ### 登录与应用
 
@@ -54,6 +54,7 @@
 |---|---|---|
 | `governance-access` | 用户入口 | 真实身份 |
 | `governance-access-groups` | 用户组 | 真实身份 |
+| `governance-access-clients` / `governance-access-clients-narrow` | 应用与Agent身份宽/窄 | 真实身份、Figma |
 | `governance-access-roles` | 角色 | 真实身份 |
 | `governance-grants-narrow` | 资源授权窄屏 | 真实主体/CAS |
 | `governance-audit` / `governance-audit-narrow` | 审计页 | 跨服务投递 |

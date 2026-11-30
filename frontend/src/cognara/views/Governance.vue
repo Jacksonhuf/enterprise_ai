@@ -85,7 +85,7 @@
         />
       </div>
       <template v-else-if="filtered.length"
-        ><table class="data-table governance-table" :aria-label="pageTitle + '列表'">
+        ><div class="governance-table-scroll"><table class="data-table governance-table" :aria-label="pageTitle + '列表'">
           <thead>
             <tr>
               <th v-for="c in columns" :key="c.key" scope="col">{{ c.label }}</th>
@@ -125,7 +125,7 @@
               </td>
             </tr>
           </tbody>
-        </table></template
+        </table></div></template
       ><EmptyState
         v-else
         :title="
@@ -791,6 +791,16 @@ function confirmRevoke(row:any){grantMutation.openRevoke(row,grantReview(row))}
 }
 .governance-table tbody tr:hover {
   background:#f9faff;
+}
+.governance-table-scroll {
+  width:100%;
+  overflow-x:auto;
+  overscroll-behavior-inline:contain;
+}
+.governance-table-scroll .governance-table {
+  display:table;
+  min-width:720px;
+  overflow:visible;
 }
 .badge.danger {
   background:#fff1f0;

@@ -130,6 +130,10 @@ async function assertR18Spot(page,spot){
   await captureTarget.screenshot({path:file});
   r18Manifest.push({slug:spot.slug,path:spot.path,viewport:[w,h],identity,forbidden:!!spot.forbidden,publicLogin:!!spot.publicLogin,chatEntry:!!spot.chatEntry,publishReview:!!spot.publishReview,sessionSidebar:!!spot.sessionSidebar,file:spot.slug+'.png'});
  }
+ if(w<640&&await page.locator('.governance-table-scroll').count()){
+  assert.equal(await page.locator('.governance-table-scroll').evaluate(el=>el.scrollWidth>el.clientWidth),true,'narrow governance table must scroll inside its container');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'narrow governance table must not overflow the page');
+ }
 }
 try {
  for(let i=0;;i++){try{if((await fetch('http://127.0.0.1:18080/ready')).ok)break;}catch{} if(i===100)throw Error('Backend did not become ready');await new Promise(r=>setTimeout(r,100));}
@@ -538,6 +542,7 @@ try {
   {slug:'settings-models',path:'/settings/models',identity:'demo-admin'},
   {slug:'governance-access',path:'/governance/access?tab=grants',identity:'demo-admin'},
   {slug:'governance-access-groups',path:'/governance/access?tab=groups',identity:'demo-admin'},
+  {slug:'governance-access-clients',path:'/governance/access?tab=clients',identity:'demo-admin'},
   {slug:'governance-access-roles',path:'/governance/access?tab=roles',identity:'demo-admin'},
   {slug:'governance-audit',path:'/governance/audit',identity:'demo-admin'},
   {slug:'forbidden-user',path:'/governance/access',identity:'demo-user',forbidden:true},
@@ -553,6 +558,7 @@ try {
   {slug:'governance-ops-exceptions',path:'/governance/operations?tab=exceptions',identity:'demo-admin'},
   {slug:'governance-ops-audit',path:'/governance/operations?tab=audit',identity:'demo-admin'},
   {slug:'governance-grants-narrow',path:'/governance/access?tab=grants',identity:'demo-admin',viewport:[390,844]},
+  {slug:'governance-access-clients-narrow',path:'/governance/access?tab=clients',identity:'demo-admin',viewport:[390,844]},
   {slug:'governance-ops-exceptions-narrow',path:'/governance/operations?tab=exceptions',identity:'demo-admin',viewport:[390,844]},
   {slug:'services-engineer',path:'/services',identity:'demo-engineer'},
   {slug:'services-narrow',path:'/services',viewport:[390,844],identity:'demo-engineer'},

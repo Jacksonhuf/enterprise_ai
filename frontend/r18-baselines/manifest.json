@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T13:34:57.592Z",
+  "generated_at": "2026-11-30T13:52:00.029Z",
   "spots": [
     {
       "slug": "login-public",
@@ -120,6 +120,21 @@
       "publishReview": false,
       "sessionSidebar": false,
       "file": "governance-access-groups.png"
+    },
+    {
+      "slug": "governance-access-clients",
+      "path": "/governance/access?tab=clients",
+      "viewport": [
+        1280,
+        720
+      ],
+      "identity": "demo-admin",
+      "forbidden": false,
+      "publicLogin": false,
+      "chatEntry": false,
+      "publishReview": false,
+      "sessionSidebar": false,
+      "file": "governance-access-clients.png"
     },
     {
       "slug": "governance-access-roles",
@@ -345,6 +360,21 @@
       "publishReview": false,
       "sessionSidebar": false,
       "file": "governance-grants-narrow.png"
+    },
+    {
+      "slug": "governance-access-clients-narrow",
+      "path": "/governance/access?tab=clients",
+      "viewport": [
+        390,
+        844
+      ],
+      "identity": "demo-admin",
+      "forbidden": false,
+      "publicLogin": false,
+      "chatEntry": false,
+      "publishReview": false,
+      "sessionSidebar": false,
+      "file": "governance-access-clients-narrow.png"
     },
     {
       "slug": "governance-ops-exceptions-narrow",

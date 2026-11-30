@@ -3,7 +3,7 @@
   "gap_registry_link": "r02-page-api-open-gap-registry-v1.52.json",
   "supersedes_note": "Expands section-4 scope matrix with routes, views, R18 slugs, and explicit gaps; does not claim R02/R18 closeout.",
   "design_entry_count": 17,
-  "r18_spot_count_expected": 42,
+  "r18_spot_count_expected": 44,
   "entries": [
     {
       "design_id": "PAGE-001",
@@ -113,10 +113,10 @@
       "title": "治理访问-应用身份",
       "routes": ["/governance/access?tab=clients"],
       "views": ["frontend/src/cognara/views/Governance.vue"],
-      "r18_slugs": ["governance-access", "governance-grants-narrow"],
+      "r18_slugs": ["governance-access-clients", "governance-access-clients-narrow"],
       "primary_apis": ["GET /api/v1/cognitive/governance/clients"],
       "link_mode": "demo_fixed_list",
-      "api_evidence": ["Chromium clients tab via grants spot", "R02 gap closeout TAB_PIXEL v1.49"],
+      "api_evidence": ["Chromium clients desktop/narrow spots", "R02 gap closeout TAB_PIXEL v1.49"],
       "gaps": ["REAL_IDENTITY", "FIGMA_SIGNOFF"]
     },
     {
@@ -232,7 +232,7 @@
   "r18_spot_automation": {
     "chromium_smoke": true,
     "pixel_baseline_ci": true,
-    "spot_count": 42,
+    "spot_count": 44,
     "manifest_sync_script": "scripts/validate-r18-spot-manifest-sync.py"
   }
 }

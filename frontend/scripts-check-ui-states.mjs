@@ -101,6 +101,7 @@ const contracts = {
     "按时间范围筛选",
     "dataSection === 'status'",
     "services: \"服务状态\"",
+    "governance-table-scroll",
   ],
   "Login.vue": [
     "v-if=\"error\"",
