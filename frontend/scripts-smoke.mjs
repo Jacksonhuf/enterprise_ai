@@ -131,8 +131,14 @@ async function assertR18Spot(page,spot){
   r18Manifest.push({slug:spot.slug,path:spot.path,viewport:[w,h],identity,forbidden:!!spot.forbidden,publicLogin:!!spot.publicLogin,chatEntry:!!spot.chatEntry,publishReview:!!spot.publishReview,sessionSidebar:!!spot.sessionSidebar,file:spot.slug+'.png'});
  }
  if(w<640&&await page.locator('.governance-table-scroll').count()){
-  assert.equal(await page.locator('.governance-table-scroll').evaluate(el=>el.scrollWidth>el.clientWidth),true,'narrow governance table must scroll inside its container');
+  const tableScroll=page.locator('.governance-table-scroll');
+  assert.equal(await tableScroll.getAttribute('role'),'region');
+  assert.equal(await tableScroll.getAttribute('tabindex'),'0');
+  assert.equal(await tableScroll.evaluate(el=>el.scrollWidth>el.clientWidth),true,'narrow governance table must scroll inside its container');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'narrow governance table must not overflow the page');
+  await tableScroll.focus();
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await tableScroll.evaluate(el=>el.scrollLeft>0),'keyboard must scroll a narrow governance table');
  }
 }
 try {

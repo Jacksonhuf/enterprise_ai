@@ -210,6 +210,14 @@ for (const file of [
     issues.push(`${file}: direct TDesign Tabs imports bypass accessibility semantics`);
 }
 
+const governanceView = readFileSync(
+  join(root, "cognara", "views", "Governance.vue"),
+  "utf8",
+);
+if (!/class="governance-table-scroll"\s+role="region"\s+tabindex="0"[\s\S]*?@keydown="scrollGovernanceTable"/.test(governanceView) ||
+    !/:aria-label="pageTitle \+ '列表，可左右滚动'"/.test(governanceView))
+  issues.push("Governance.vue: horizontally scrollable table regions require a keyboard-focusable accessible name");
+
 const accessibleDialog = readFileSync(
   join(root, "cognara", "components", "AccessibleDialog.vue"),
   "utf8",

@@ -85,7 +85,7 @@
         />
       </div>
       <template v-else-if="filtered.length"
-        ><div class="governance-table-scroll"><table class="data-table governance-table" :aria-label="pageTitle + '列表'">
+        ><div class="governance-table-scroll" role="region" tabindex="0" :aria-label="pageTitle + '列表，可左右滚动'" @keydown="scrollGovernanceTable"><table class="data-table governance-table" :aria-label="pageTitle + '列表'">
           <thead>
             <tr>
               <th v-for="c in columns" :key="c.key" scope="col">{{ c.label }}</th>
@@ -560,6 +560,23 @@ function display(v: any, key = "") {
   if (key === "occurred_at") return formatDateTime(v, preferences.timezone);
   if (v == null) return "—";
   return apps.value.find(a=>a.app_id===String(v))?.draft.basic.name || labels[String(v)] || String(v);
+}
+function scrollGovernanceTable(event: KeyboardEvent) {
+  const region = event.currentTarget as HTMLElement | null;
+  if (!region || region.scrollWidth <= region.clientWidth) return;
+  const page = Math.max(96, Math.round(region.clientWidth * 0.7));
+  const next = event.key === "ArrowRight"
+    ? Math.min(region.scrollWidth - region.clientWidth, region.scrollLeft + page)
+    : event.key === "ArrowLeft"
+      ? Math.max(0, region.scrollLeft - page)
+      : event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? region.scrollWidth - region.clientWidth
+          : null;
+  if (next === null) return;
+  event.preventDefault();
+  region.scrollLeft = next;
 }
 function actionLabel(v: string) {
   return labels[v] || v;
