@@ -29,6 +29,33 @@
       "passed": true
     },
     {
+      "route": "/build/apps",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
       "route": "/services",
       "state": "empty",
       "viewport": [
@@ -164,7 +191,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_c56f567cadcef61f01858dad",
+      "route": "/apps/channel-replenishment/chat/session_ca4cb1ee035dc26aadd6a766",
       "state": "error",
       "viewport": [
         1280,
@@ -173,7 +200,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_c56f567cadcef61f01858dad",
+      "route": "/apps/channel-replenishment/chat/session_ca4cb1ee035dc26aadd6a766",
       "state": "loading",
       "viewport": [
         1280,

@@ -122,18 +122,18 @@ async function keyboardTraversal(page, route, identity, steps=8){
  }
  return {route,identity:identity||null,requested_steps:steps,completed_steps:order.length,exited_document:order.length<steps,order};
 }
-async function applicationsFailureStates(page, captureDir){
+async function applicationsFailureStates(page,path,captureDir,identity='demo-user',prefix='apps'){
  const pattern='**/api/v1/cognitive/apps?**';
  const results=[];
  await page.setViewportSize({width:1280,height:720});
- await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-user'));
+ await page.evaluate(id=>localStorage.setItem('cognara_demo_identity',id),identity);
  const run=async(name,handler,verify)=>{
   await page.route(pattern,handler);
   try{
-   await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+   await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
    await verify();
-   if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`apps-${name}-1280.png`)});}
-   results.push({route:'/apps',state:name,viewport:[1280,720],passed:true});
+   if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`${prefix}-${name}-1280.png`)});}
+   results.push({route:path,state:name,viewport:[1280,720],passed:true});
   }finally{await page.unroute(pattern,handler);}
  };
  await run('empty',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null})}),async()=>{
@@ -151,11 +151,11 @@ async function applicationsFailureStates(page, captureDir){
  const gate=new Promise(resolve=>{release=resolve});
  await page.route(pattern,async route=>{await gate;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null})});});
  try{
-  const navigation=page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
   await page.locator('#main-content section[aria-busy="true"]').waitFor();
   assert.equal(await page.locator('#main-content').getByText('当前没有可用应用',{exact:true}).count(),0);
-  if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,'apps-loading-1280.png')});}
-  results.push({route:'/apps',state:'loading',viewport:[1280,720],passed:true});
+  if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`${prefix}-loading-1280.png`)});}
+  results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
   release();
   await navigation;
   await page.waitForLoadState('networkidle');
@@ -925,7 +925,8 @@ try {
   {slug:'governance-ops-audit-narrow',path:'/governance/operations?tab=audit',identity:'demo-admin',viewport:[390,844]},
  ];
  for(const spot of r18Spots)await assertR18Spot(page,spot);
- const r02StateResults=await applicationsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE);
+ const r02StateResults=await applicationsFailureStates(page,'/apps',process.env.COGNARA_R02_STATE_CAPTURE);
+ r02StateResults.push(...await applicationsFailureStates(page,'/build/apps',process.env.COGNARA_R02_STATE_CAPTURE,'demo-engineer','build-apps'));
  r02StateResults.push(...await catalogFailureStates(page,'/services',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await catalogFailureStates(page,'/assets',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
