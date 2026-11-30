@@ -4,7 +4,7 @@
 
 在应用门户三态基础上扩展到认知资产、认知服务、治理身份四类列表、治理资源授权、
 配置编辑器、通用偏好、模型配置、聊天会话、应用详情、发布历史和构建应用管理，
-共18个路由、48个状态：
+共19个路由、51个状态：
 
 ```text
 /apps      empty / error / loading
@@ -15,6 +15,7 @@
 /governance/access?tab=groups empty / error / loading
 /governance/access?tab=clients empty / error / loading
 /governance/access?tab=roles empty / error / loading
+/governance/operations?tab=services empty / error / loading
 /build/apps/channel-replenishment/edit error / loading
 /settings/general error / loading
 /settings/models error / loading
@@ -44,6 +45,8 @@
 - 治理授权列表错误/加载阶段不应显示“没有匹配记录”；
 - 企业用户、用户组、应用身份和角色列表分别验证三态；静态列表错误恢复入口为“刷新”，
   分页列表为“重新加载列表”，两处都必须可用且不能与空态叠加；
+- 服务状态无模块时显示明确空态，仅在有记录时显示验证适配器说明；错误和加载阶段都不
+  显示该空态。
 - 三态截图必须先切换至真实1280×720，不能沿用前一窄屏抽页视口；视口写入机器报告。
 - 编辑器错误必须提供“重新加载草稿”，加载态只显示读取中；
 - 设置页首个认证偏好请求与页面加载请求隔离，避免测试延迟污染全局偏好状态。
@@ -61,7 +64,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-页面状态矩阵                          48/48 PASS
+页面状态矩阵                          51/51 PASS
 ```
 
 截图：
@@ -90,6 +93,9 @@ npm run build                        3459 modules PASS
 - [治理角色空态](artifacts/r02-governance-roles-empty-1280.png)
 - [治理角色错误](artifacts/r02-governance-roles-error-1280.png)
 - [治理角色加载](artifacts/r02-governance-roles-loading-1280.png)
+- [服务状态空态](artifacts/r02-governance-status-empty-1280.png)
+- [服务状态错误](artifacts/r02-governance-status-error-1280.png)
+- [服务状态加载](artifacts/r02-governance-status-loading-1280.png)
 - [配置编辑器错误](artifacts/r02-editor-error-1280.png)
 - [配置编辑器加载](artifacts/r02-editor-loading-1280.png)
 - [通用偏好错误](artifacts/r02-settings-error-1280.png)

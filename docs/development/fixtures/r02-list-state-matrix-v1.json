@@ -245,6 +245,33 @@
       "passed": true
     },
     {
+      "route": "/governance/operations?tab=services",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=services",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=services",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
       "route": "/governance/audit",
       "state": "empty",
       "viewport": [
@@ -380,7 +407,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_bd75d18795a0bd9a87bd69da",
+      "route": "/apps/channel-replenishment/chat/session_6583e511584d99ae03e32928",
       "state": "error",
       "viewport": [
         1280,
@@ -389,7 +416,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_bd75d18795a0bd9a87bd69da",
+      "route": "/apps/channel-replenishment/chat/session_6583e511584d99ae03e32928",
       "state": "loading",
       "viewport": [
         1280,

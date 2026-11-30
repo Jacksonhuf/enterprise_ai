@@ -245,6 +245,50 @@ async function governanceFailureStates(page,path,section,emptyText,captureDir,is
  }finally{release();await page.unroute(pattern);}
  return results;
 }
+async function statusFailureStates(page,path,captureDir){
+ const pattern='**/api/v1/cognitive/governance/status';
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
+ const run=async(name,handler,verify)=>{
+  await page.route(pattern,handler);
+  try{
+   await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+   await verify();
+   if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`governance-status-${name}-1280.png`)});}
+   results.push({route:path,state:name,viewport:[1280,720],passed:true});
+  }finally{await page.unroute(pattern,handler);}
+ };
+ await run('empty',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({modules:[],sampled_at:new Date().toISOString()})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('当前没有服务状态记录',{exact:true}).waitFor();
+  assert.equal(await main.getByText('当前是验证适配器状态；原文档解析服务未启用，不能据此判断生产服务可用。',{exact:true}).count(),0);
+ });
+ expectedFailureConsole=true;
+ await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'服务状态测试不可用'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('服务状态测试不可用',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'刷新',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByText('当前没有服务状态记录',{exact:true}).count(),0);
+ });
+ expectedFailureConsole=false;
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ await page.route(pattern,async route=>{await gate;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({modules:[],sampled_at:new Date().toISOString()})});});
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.locator('section[aria-busy="true"]').waitFor();
+  assert.equal(await main.getByText('当前没有服务状态记录',{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'governance-status-loading-1280.png')});}
+  results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ return results;
+}
 async function editorFailureStates(page,captureDir){
  const path='/build/apps/channel-replenishment/edit';
  const pattern='**/api/v1/cognitive/apps/channel-replenishment';
@@ -1010,6 +1054,7 @@ try {
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=groups','groups','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=clients','clients','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=roles','roles','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
+ r02StateResults.push(...await statusFailureStates(page,'/governance/operations?tab=services',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/audit','audit','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=exceptions','exceptions','当前没有已记录异常',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=usage','usage','当前尚无用量事件',process.env.COGNARA_R02_STATE_CAPTURE));

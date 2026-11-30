@@ -60,6 +60,12 @@
     <t-button v-if="paged && collection.error" variant="text" :loading="loading" :disabled="loading" @click="load">重新加载列表</t-button>
     <t-loading :loading="loading"
       ><div v-if="dataSection === 'status'" class="status-grid">
+        <EmptyState
+          v-if="!loading && !error && !(data.modules || []).length"
+          class="full-width"
+          title="当前没有服务状态记录"
+          description="仅展示实际接收到的服务状态，不用固定状态填充空视图。"
+        />
         <article
           v-for="(m, i) in data.modules || []"
           :key="m.module"
@@ -79,6 +85,7 @@
           <p class="muted">{{ m.summary }}</p>
         </article>
         <t-alert
+          v-if="(data.modules || []).length"
           class="full-width"
           theme="warning"
           message="当前是验证适配器状态；原文档解析服务未启用，不能据此判断生产服务可用。"
