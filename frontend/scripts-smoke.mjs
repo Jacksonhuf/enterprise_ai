@@ -541,6 +541,7 @@ try {
   {slug:'governance-access-roles',path:'/governance/access?tab=roles',identity:'demo-admin'},
   {slug:'governance-audit',path:'/governance/audit',identity:'demo-admin'},
   {slug:'forbidden-user',path:'/governance/access',identity:'demo-user',forbidden:true},
+  {slug:'apps-user',path:'/apps',identity:'demo-user'},
   {slug:'apps-narrow',path:'/apps',viewport:[390,844],identity:'demo-user'},
   {slug:'chat-user',path:'/apps',identity:'demo-user',chatEntry:true},
   {slug:'editor-channel',path:'/build/apps/channel-replenishment/edit',identity:'demo-engineer'},

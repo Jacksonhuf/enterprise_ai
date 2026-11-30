@@ -9,6 +9,7 @@
   "governance-access": 0.02,
   "governance-audit": 0.02,
   "forbidden-user": 0.02,
+  "apps-user": 0.02,
   "editor-channel": 0.02,
   "app-detail-build": 0.02,
   "session-sidebar": 0.02,

@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL(".", import.meta.url));
 const source = readFileSync(join(root, "r18-figma-route-map.json"), "utf8");
 const routerSource = readFileSync(join(root, "src/cognara/router.ts"), "utf8");
+const spotManifest = JSON.parse(
+  readFileSync(join(root, "r18-baselines", "manifest.json"), "utf8"),
+);
 const map = JSON.parse(source);
 const roles = new Set(["user", "engineer", "admin"]);
 const evidenceLevels = new Set([
@@ -23,7 +26,11 @@ assert.equal(map.schema, "COGNARA_R18_FIGMA_ROUTE_MAP_V1");
 assert.equal(map.design.file_key, "ozzfbjVDKYn7Tsdw9mtbqX");
 assert.equal(map.design.mode, "MANUAL_READ_ONLY_BASELINE");
 assert.equal(map.design.api_sync, false);
-assert.equal(map.coverage.automated_spot_slugs, 41);
+assert.equal(
+  map.coverage.automated_spot_slugs,
+  spotManifest.spots.length,
+  "Figma route-map spot count must match the R18 manifest",
+);
 assert.equal(map.coverage.design_signoff, "OPEN");
 assert.equal(map.frames.length, map.coverage.bound_figma_nodes);
 

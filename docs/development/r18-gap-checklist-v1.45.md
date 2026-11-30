@@ -1,14 +1,14 @@
 # R18缺口清单（当前v1.45）
 
-> 当前抽页源：`frontend/r18-baselines/manifest.json`。41个抽页都已有本地Chromium
+> 当前抽页源：`frontend/r18-baselines/manifest.json`。42个抽页都已有本地Chromium
 > spot/pixel基线，不等于Figma最终人工签收或生产UAT。
 
 ## 汇总
 
 | 维度 | 当前 | 仍缺 |
 |---|---:|---|
-| Chromium烟测 | 41/41 | 真实环境复测 |
-| PNG/manifest/pixel门禁 | 41/41 | 最终视觉差异签收 |
+| Chromium烟测 | 42/42 | 真实环境复测 |
+| PNG/manifest/pixel门禁 | 42/42 | 最终视觉差异签收 |
 | Figma绑定节点 | 3 | 其余页面node-id/人工签收 |
 | Figma字段核对 | 17/17 matched | 产品/设计最终签字 |
 | 空/错/加载契约 | 9页面+App壳 | 逐页截图矩阵 |
@@ -16,13 +16,14 @@
 | 真实身份导航 | Demo | SSO后复测 |
 | R18整项 | 未关闭 | R02字段签字+联合UAT |
 
-## 41个抽页
+## 42个抽页
 
 ### 登录与应用
 
 | slug | 路径/状态 | 仍开放 |
 |---|---|---|
 | `login-public` / `login-public-narrow` | `/login`宽/窄 | Figma、真实SSO |
+| `apps-user` | `/apps`宽 | 真实模型/身份 |
 | `apps-narrow` | `/apps`窄 | 真实模型/身份 |
 | `chat-user` / `chat-user-narrow` | 应用入口聊天 | 真实模型、远端取消 |
 | `session-sidebar` / `session-sidebar-narrow` | 会话侧栏 | Figma、真实历史 |

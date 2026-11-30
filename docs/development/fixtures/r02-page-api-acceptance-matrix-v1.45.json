@@ -3,14 +3,14 @@
   "gap_registry_link": "r02-page-api-open-gap-registry-v1.52.json",
   "supersedes_note": "Expands section-4 scope matrix with routes, views, R18 slugs, and explicit gaps; does not claim R02/R18 closeout.",
   "design_entry_count": 17,
-  "r18_spot_count_expected": 41,
+  "r18_spot_count_expected": 42,
   "entries": [
     {
       "design_id": "PAGE-001",
       "title": "授权应用门户列表",
       "routes": ["/apps"],
       "views": ["frontend/src/cognara/views/Applications.vue"],
-      "r18_slugs": ["apps-narrow", "chat-user", "session-sidebar", "chat-user-narrow", "session-sidebar-narrow"],
+      "r18_slugs": ["apps-user", "apps-narrow", "chat-user", "session-sidebar", "chat-user-narrow", "session-sidebar-narrow"],
       "primary_apis": ["GET /api/v1/cognitive/apps", "GET /api/v1/cognitive/governance/grants"],
       "link_mode": "mock_demo_identity",
       "api_evidence": ["cognara-contract.jsonl", "Chromium scripts-smoke.mjs"],
@@ -232,7 +232,7 @@
   "r18_spot_automation": {
     "chromium_smoke": true,
     "pixel_baseline_ci": true,
-    "spot_count": 41,
+    "spot_count": 42,
     "manifest_sync_script": "scripts/validate-r18-spot-manifest-sync.py"
   }
 }

@@ -84,6 +84,15 @@
   "evidence": [
     {
       "frame_node_id": "4-2",
+      "states": ["default"],
+      "level": "LOCAL_CHROMIUM_FIXTURE",
+      "report": "../docs/development/test-report-r18-apps-user-desktop-20261130.md",
+      "artifacts": [
+        "../docs/development/artifacts/r18-apps-user-1280.png"
+      ]
+    },
+    {
+      "frame_node_id": "4-2",
       "states": ["category-scope-pending", "narrow"],
       "level": "LOCAL_CHROMIUM_FIXTURE",
       "report": "../docs/development/test-report-r18-application-category-scope-20261130.md",
@@ -120,7 +129,7 @@
     { "route": "/forbidden", "reason": "尚未获得拒绝态对应 node-id" }
   ],
   "coverage": {
-    "automated_spot_slugs": 41,
+    "automated_spot_slugs": 42,
     "bound_figma_nodes": 3,
     "design_signoff": "OPEN"
   }
