@@ -4,7 +4,7 @@
 
 在应用门户三态基础上扩展到认知资产、认知服务、治理身份四类列表、治理资源授权、
 配置编辑器、通用偏好、模型配置、聊天会话、应用详情、发布历史和构建应用管理，
-共23个路由、63个状态：
+共23个路由、64个状态：
 
 ```text
 /apps      empty / error / loading
@@ -25,7 +25,7 @@
 /settings/models error / loading
 /apps/{app_id}/chat/{session_id} error / loading
 /build/apps/{app_id} error / loading
-/build/apps/channel-replenishment?tab=releases error / loading
+/build/apps/channel-replenishment?tab=releases empty / error / loading
 /build/apps empty / error / loading
 /governance/audit empty / error / loading
 /governance/operations?tab=exceptions empty / error / loading
@@ -68,6 +68,8 @@
 - 应用详情错误时只显示错误和重新加载，加载态不保留详情Tab或旧概览。
 - 模型配置错误时显示受控错误和重试动作，不误显示无模型空态；加载态保持忙碌语义。
 - 发布历史错误/加载态不显示“尚无发布记录”；只读说明保留，错误动作可重试。
+- 发布历史空态同时返回未发布应用头和零发布列表，避免“已发布但无记录”的矛盾证据；
+  空态提供“完善草稿并开始发布”，不出现错误重试。
 - 构建应用管理复用列表组件但使用 MANAGE 权限与工师身份，仍单独验证三态。
 - 审计、异常、基础用量分别使用各自空态文案，不能共享 grants 证据。
 
@@ -78,7 +80,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-页面状态矩阵                          63/63 PASS
+页面状态矩阵                          64/64 PASS
 ```
 
 截图：
@@ -134,6 +136,7 @@ npm run build                        3459 modules PASS
 - [应用详情加载](artifacts/r02-detail-loading-1280.png)
 - [发布历史错误](artifacts/r02-releases-error-1280.png)
 - [发布历史加载](artifacts/r02-releases-loading-1280.png)
+- [发布历史空态](artifacts/r02-releases-empty-1280.png)
 - [构建应用空态](artifacts/r02-build-apps-empty-1280.png)
 - [构建应用错误](artifacts/r02-build-apps-error-1280.png)
 - [构建应用加载](artifacts/r02-build-apps-loading-1280.png)

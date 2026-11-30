@@ -577,6 +577,24 @@ async function releaseHistoryFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const detailPattern='**/api/v1/cognitive/apps/channel-replenishment';
+ const detailHandler=async route=>{
+  const response=await route.fetch(),body=await response.json();
+  body.current_release_id=null;body.releases=[];
+  await route.fulfill({response,json:body});
+ };
+ const emptyHandler=route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null})});
+ await page.route(detailPattern,detailHandler);await page.route(pattern,emptyHandler);
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('草稿',{exact:true}).waitFor();
+  await main.getByText('尚无发布记录',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'完善草稿并开始发布',exact:true}).waitFor();
+  assert.equal(await main.getByRole('button',{name:'重试加载',exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'releases-empty-1280.png')});}
+  results.push({route:path,state:'empty',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,emptyHandler);await page.unroute(detailPattern,detailHandler);}
  const handler=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'发布历史测试不可用'}})});
  await page.route(pattern,handler);
  expectedFailureConsole=true;
