@@ -272,6 +272,33 @@
       "passed": true
     },
     {
+      "route": "/governance/operations?tab=settings",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=settings",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=settings",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
       "route": "/governance/audit",
       "state": "empty",
       "viewport": [
@@ -407,7 +434,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_6583e511584d99ae03e32928",
+      "route": "/apps/channel-replenishment/chat/session_ccd3a5292f5a8c405ca4a587",
       "state": "error",
       "viewport": [
         1280,
@@ -416,7 +443,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_6583e511584d99ae03e32928",
+      "route": "/apps/channel-replenishment/chat/session_ccd3a5292f5a8c405ca4a587",
       "state": "loading",
       "viewport": [
         1280,

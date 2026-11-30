@@ -1055,6 +1055,7 @@ try {
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=clients','clients','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=roles','roles','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
  r02StateResults.push(...await statusFailureStates(page,'/governance/operations?tab=services',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=settings','settings','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/audit','audit','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=exceptions','exceptions','当前没有已记录异常',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=usage','usage','当前尚无用量事件',process.env.COGNARA_R02_STATE_CAPTURE));
