@@ -128,6 +128,24 @@
       "passed": true
     },
     {
+      "route": "/build/apps/channel-replenishment",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
       "route": "/settings/general",
       "state": "loading",
       "viewport": [
@@ -146,7 +164,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_16d8b486d359eaca85e9426d",
+      "route": "/apps/channel-replenishment/chat/session_c56f567cadcef61f01858dad",
       "state": "error",
       "viewport": [
         1280,
@@ -155,7 +173,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_16d8b486d359eaca85e9426d",
+      "route": "/apps/channel-replenishment/chat/session_c56f567cadcef61f01858dad",
       "state": "loading",
       "viewport": [
         1280,

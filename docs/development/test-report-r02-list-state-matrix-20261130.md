@@ -3,7 +3,7 @@
 ## 覆盖
 
 在应用门户三态基础上扩展到认知资产、认知服务、治理资源授权、配置编辑器、通用偏好
-和聊天会话，共7个路由、18个状态：
+、聊天会话和应用详情，共8个路由、20个状态：
 
 ```text
 /apps      empty / error / loading
@@ -13,6 +13,7 @@
 /build/apps/channel-replenishment/edit error / loading
 /settings/general error / loading
 /apps/{app_id}/chat/{session_id} error / loading
+/build/apps/{app_id} error / loading
 ```
 
 身份、运行时状态和偏好继续走真实 F/G；仅按页面精确拦截目标列表 API。
@@ -34,6 +35,7 @@
 - 编辑器错误必须提供“重新加载草稿”，加载态只显示读取中；
 - 设置页首个认证偏好请求与页面加载请求隔离，避免测试延迟污染全局偏好状态。
 - 聊天进入失败时不显示输入框或消息，加载态只显示会话归属/发布/历史核对提示。
+- 应用详情错误时只显示错误和重新加载，加载态不保留详情Tab或旧概览。
 
 ## 验证
 
@@ -42,7 +44,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-页面状态矩阵                          18/18 PASS
+页面状态矩阵                          20/20 PASS
 ```
 
 截图：
@@ -65,6 +67,8 @@ npm run build                        3459 modules PASS
 - [通用偏好加载](artifacts/r02-settings-loading-1280.png)
 - [聊天错误](artifacts/r02-chat-error-1280.png)
 - [聊天加载](artifacts/r02-chat-loading-1280.png)
+- [应用详情错误](artifacts/r02-detail-error-1280.png)
+- [应用详情加载](artifacts/r02-detail-loading-1280.png)
 
 机器报告见 [r02-list-state-matrix-v1.json](fixtures/r02-list-state-matrix-v1.json)。
 

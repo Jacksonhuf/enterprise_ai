@@ -283,6 +283,48 @@ async function editorFailureStates(page,captureDir){
  }finally{release();await page.unroute(pattern);}
  return results;
 }
+async function detailFailureStates(page,captureDir){
+ const path='/build/apps/channel-replenishment';
+ const pattern='**/api/v1/cognitive/apps/channel-replenishment';
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const handler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'详情测试不可用'}})})
+  :route.continue();
+ await page.route(pattern,handler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('详情测试不可用',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重新加载',exact:true}).waitFor();
+  assert.equal(await main.getByRole('tab',{name:'发布历史'}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'detail-error-1280.png')});}
+  results.push({route:path,state:'error',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,handler);}
+ expectedFailureConsole=false;
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ const loadingHandler=async route=>{
+  if(route.request().method()!=='GET')return route.continue();
+  await gate;
+  try{return await route.continue()}catch(error){if(String(error).includes('Route is already handled'))return;throw error}
+ };
+ await page.route(pattern,loadingHandler);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('正在读取应用详情',{exact:true}).waitFor();
+  assert.equal(await main.getByRole('tab',{name:'发布历史'}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'detail-loading-1280.png')});}
+  results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ return results;
+}
 async function settingsFailureStates(page,captureDir){
  const path='/settings/general';
  const pattern='**/api/v1/cognitive/settings/general';
@@ -888,6 +930,7 @@ try {
  r02StateResults.push(...await catalogFailureStates(page,'/assets',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await editorFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await detailFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await chatFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  if(process.env.COGNARA_R02_STATE_REPORT)await writeFile(process.env.COGNARA_R02_STATE_REPORT,JSON.stringify({schema:'COGNARA_R02_STATE_MATRIX_V1',cases:r02StateResults},null,2)+'\n');
