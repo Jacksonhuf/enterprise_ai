@@ -171,6 +171,12 @@ if (!browserSmoke.includes("getByRole('tablist',{name:'应用视图'})"))
   issues.push("scripts-smoke.mjs: browser smoke must exercise the application view tabs");
 if (!browserSmoke.includes("getByRole('tabpanel',{name:'最近使用',exact:true}).locator('.application-card')"))
   issues.push("scripts-smoke.mjs: application tabs must control the real card panel");
+if (!browserSmoke.includes("全部分类，分类筛选待接入资产分类权威") ||
+    !browserSmoke.includes("categoryScope.getByRole('textbox').isDisabled()"))
+  issues.push("scripts-smoke.mjs: application category scope must remain disabled and labelled");
+if (!browserSmoke.includes("getByRole('button',{name:'切换组织',exact:true})") ||
+    !browserSmoke.includes("getByRole('button',{name:'取消',exact:true}).click()"))
+  issues.push("scripts-smoke.mjs: account switch scope and cancel behavior require browser coverage");
 
 const accessibleTabs = readFileSync(
   join(root, "cognara", "components", "AccessibleTabs.vue"),

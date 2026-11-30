@@ -146,8 +146,14 @@ try {
   })().catch(error=>console.error('Browser source lookup failed: '+error.message)));
   });page.on('console',m=>{const text=m.text();if(text.includes('Failed to load resource: the server responded with a status of 404 (Not Found)'))return;if(m.type()==='error'||/Failed to resolve component|injection.*not found/.test(text))failures.push(text);});
  await page.goto('http://127.0.0.1:14173/login');await page.waitForLoadState('networkidle');await assertBasicA11y(page,'login');await page.getByRole('button',{name:'进入验证工作台'}).click();await page.waitForURL('**/apps');await assertBasicA11y(page,'apps');
+  const categoryScope=page.getByRole('group',{name:'全部分类，分类筛选待接入资产分类权威'});
+  assert.equal(await categoryScope.getByRole('textbox').isDisabled(),true);
+  assert.equal(await categoryScope.getByRole('textbox').inputValue(),'全部分类');
   const accountTrigger=page.getByRole('button',{name:'账户菜单'});await accountTrigger.click();
   const accountPanel=page.getByRole('dialog',{name:'账户与当前企业'});const accountClose=accountPanel.getByRole('button',{name:'关闭账户菜单'});
+  const switchOrganization=accountPanel.getByRole('button',{name:'切换组织',exact:true});
+  assert.equal(await switchOrganization.isDisabled(),true);
+  assert.equal(await switchOrganization.getAttribute('title'),'真实组织切换待 R09/R10 身份契约接入');
   await accountClose.focus();await page.keyboard.press('Shift+Tab');
   assert.equal(await accountPanel.getByRole('button',{name:'退出当前账户'}).evaluate(el=>el===document.activeElement),true);
   await page.keyboard.press('Tab');
@@ -155,6 +161,10 @@ try {
   await page.keyboard.press('Escape');await accountPanel.waitFor({state:'hidden'});
   assert.equal(await accountTrigger.evaluate(el=>el===document.activeElement),true);
   assert.equal(await page.locator('[role="dialog"]').count(),0);
+  await accountTrigger.click();await accountPanel.waitFor();
+  await accountPanel.getByRole('button',{name:'取消',exact:true}).click();
+  await accountPanel.waitFor({state:'hidden'});
+  assert.equal(await accountTrigger.evaluate(el=>el===document.activeElement),true);
  const navSearch=page.getByPlaceholder('搜索导航',{exact:true});
  await navSearch.fill('不存在的导航');
  await page.getByRole('button',{name:'清除导航搜索',exact:true}).click();
