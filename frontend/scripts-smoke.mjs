@@ -412,6 +412,81 @@ async function chatFailureStates(page,captureDir){
  }finally{release();await page.unroute(pattern);}
  return results;
 }
+async function modelSettingsFailureStates(page,captureDir){
+ const path='/settings/models';
+ const pattern='**/api/v1/cognitive/models';
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
+ const handler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'模型测试不可用'}})})
+  :route.continue();
+ await page.route(pattern,handler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('模型测试不可用',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重试加载',exact:true}).waitFor();
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-models-error-1280.png')});}
+  results.push({route:path,state:'error',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,handler);}
+ expectedFailureConsole=false;
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ const loadingHandler=async route=>{
+  if(route.request().method()!=='GET')return route.continue();
+  await gate;
+  try{return await route.continue()}catch(error){if(String(error).includes('Route is already handled'))return;throw error}
+ };
+ await page.route(pattern,loadingHandler);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  await page.locator('#main-content section[aria-busy="true"]').waitFor();
+  if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,'settings-models-loading-1280.png')});}
+  results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ return results;
+}
+async function releaseHistoryFailureStates(page,captureDir){
+ const path='/build/apps/channel-replenishment?tab=releases';
+ const pattern='**/api/v1/cognitive/apps/channel-replenishment/releases?**';
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const handler=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'发布历史测试不可用'}})});
+ await page.route(pattern,handler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('发布历史测试不可用',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重试加载',exact:true}).waitFor();
+  assert.equal(await main.getByText('尚无发布记录',{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'releases-error-1280.png')});}
+  results.push({route:path,state:'error',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,handler);}
+ expectedFailureConsole=false;
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ const loadingHandler=async route=>{await gate;try{return await route.continue()}catch(error){if(String(error).includes('Route is already handled'))return;throw error}};
+ await page.route(pattern,loadingHandler);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.locator('section[aria-busy="true"]').waitFor();
+  assert.equal(await main.getByText('尚无发布记录',{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'releases-loading-1280.png')});}
+  results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ return results;
+}
 async function assertR18Spot(page,spot){
  const [w,h]=spot.viewport||[1280,720];
  const identity=r18ExpectedIdentity(spot);
@@ -936,6 +1011,8 @@ try {
  r02StateResults.push(...await detailFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await chatFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await modelSettingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await releaseHistoryFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  if(process.env.COGNARA_R02_STATE_REPORT)await writeFile(process.env.COGNARA_R02_STATE_REPORT,JSON.stringify({schema:'COGNARA_R02_STATE_MATRIX_V1',cases:r02StateResults},null,2)+'\n');
  const keyboardMatrix=[];
  for(const test of [

@@ -3,7 +3,7 @@
 ## 覆盖
 
 在应用门户三态基础上扩展到认知资产、认知服务、治理资源授权、配置编辑器、通用偏好
-、聊天会话、应用详情和构建应用管理，共12个路由、32个状态：
+、模型配置、聊天会话、应用详情、发布历史和构建应用管理，共14个路由、36个状态：
 
 ```text
 /apps      empty / error / loading
@@ -12,8 +12,10 @@
 /governance/access?tab=grants empty / error / loading
 /build/apps/channel-replenishment/edit error / loading
 /settings/general error / loading
+/settings/models error / loading
 /apps/{app_id}/chat/{session_id} error / loading
 /build/apps/{app_id} error / loading
+/build/apps/channel-replenishment?tab=releases error / loading
 /build/apps empty / error / loading
 /governance/audit empty / error / loading
 /governance/operations?tab=exceptions empty / error / loading
@@ -40,6 +42,8 @@
 - 设置页首个认证偏好请求与页面加载请求隔离，避免测试延迟污染全局偏好状态。
 - 聊天进入失败时不显示输入框或消息，加载态只显示会话归属/发布/历史核对提示。
 - 应用详情错误时只显示错误和重新加载，加载态不保留详情Tab或旧概览。
+- 模型配置错误时显示受控错误和重试动作，不误显示无模型空态；加载态保持忙碌语义。
+- 发布历史错误/加载态不显示“尚无发布记录”；只读说明保留，错误动作可重试。
 - 构建应用管理复用列表组件但使用 MANAGE 权限与工师身份，仍单独验证三态。
 - 审计、异常、基础用量分别使用各自空态文案，不能共享 grants 证据。
 
@@ -50,7 +54,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-页面状态矩阵                          32/32 PASS
+页面状态矩阵                          36/36 PASS
 ```
 
 截图：
@@ -71,10 +75,14 @@ npm run build                        3459 modules PASS
 - [配置编辑器加载](artifacts/r02-editor-loading-1280.png)
 - [通用偏好错误](artifacts/r02-settings-error-1280.png)
 - [通用偏好加载](artifacts/r02-settings-loading-1280.png)
+- [模型配置错误](artifacts/r02-settings-models-error-1280.png)
+- [模型配置加载](artifacts/r02-settings-models-loading-1280.png)
 - [聊天错误](artifacts/r02-chat-error-1280.png)
 - [聊天加载](artifacts/r02-chat-loading-1280.png)
 - [应用详情错误](artifacts/r02-detail-error-1280.png)
 - [应用详情加载](artifacts/r02-detail-loading-1280.png)
+- [发布历史错误](artifacts/r02-releases-error-1280.png)
+- [发布历史加载](artifacts/r02-releases-loading-1280.png)
 - [构建应用空态](artifacts/r02-build-apps-empty-1280.png)
 - [构建应用错误](artifacts/r02-build-apps-error-1280.png)
 - [构建应用加载](artifacts/r02-build-apps-loading-1280.png)
