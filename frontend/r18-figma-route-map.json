@@ -129,7 +129,7 @@
     { "route": "/forbidden", "reason": "尚未获得拒绝态对应 node-id" }
   ],
   "coverage": {
-    "automated_spot_slugs": 48,
+    "automated_spot_slugs": 50,
     "bound_figma_nodes": 3,
     "design_signoff": "OPEN"
   }

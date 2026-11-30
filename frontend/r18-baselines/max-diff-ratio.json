@@ -9,6 +9,8 @@
   "governance-ops-settings": 0.02,
   "settings-models": 0.02,
   "governance-access": 0.02,
+  "governance-access-users": 0.02,
+  "governance-access-users-narrow": 0.03,
   "governance-audit": 0.02,
   "forbidden-user": 0.02,
   "apps-user": 0.02,

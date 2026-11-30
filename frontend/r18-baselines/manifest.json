@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T14:04:12.751Z",
+  "generated_at": "2026-11-30T14:12:57.359Z",
   "spots": [
     {
       "slug": "login-public",
@@ -135,6 +135,21 @@
       "publishReview": false,
       "sessionSidebar": false,
       "file": "governance-access.png"
+    },
+    {
+      "slug": "governance-access-users",
+      "path": "/governance/access?tab=users",
+      "viewport": [
+        1280,
+        720
+      ],
+      "identity": "demo-admin",
+      "forbidden": false,
+      "publicLogin": false,
+      "chatEntry": false,
+      "publishReview": false,
+      "sessionSidebar": false,
+      "file": "governance-access-users.png"
     },
     {
       "slug": "governance-access-groups",
@@ -390,6 +405,21 @@
       "publishReview": false,
       "sessionSidebar": false,
       "file": "governance-grants-narrow.png"
+    },
+    {
+      "slug": "governance-access-users-narrow",
+      "path": "/governance/access?tab=users",
+      "viewport": [
+        390,
+        844
+      ],
+      "identity": "demo-admin",
+      "forbidden": false,
+      "publicLogin": false,
+      "chatEntry": false,
+      "publishReview": false,
+      "sessionSidebar": false,
+      "file": "governance-access-users-narrow.png"
     },
     {
       "slug": "governance-access-clients-narrow",
