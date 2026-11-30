@@ -62,7 +62,14 @@
               >测试连接</t-button
             >
           </div>
+          <EmptyState
+            v-if="!initialLoading && !error && !models.length"
+            compact
+            title="当前没有可用模型"
+            description="模型由服务端配置；完成服务端接入后，可用模型会显示在这里。"
+          />
           <t-alert
+            v-if="models.length"
             class="spaced"
             theme="info"
             message="测试成功表示模型响应有效；应用仍须选择该模型并重新发布。" /></template
@@ -114,6 +121,7 @@ import { SettingsDraft, settingsMode as settingsModeState } from "../settingsDra
 import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite, clearAnnouncements } from "../liveAnnouncements";
 import AccessibleDialog from "../components/AccessibleDialog.vue";
+import EmptyState from "@/components/EmptyState.vue";
 import { UnsavedChangesPrompt } from "../unsavedChangesPrompt";
 import { labelNativeFormControls } from "../formLabels";
 

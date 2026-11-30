@@ -538,6 +538,17 @@ async function modelSettingsFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
+ const emptyHandler=route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[]})});
+ await page.route(pattern,emptyHandler);
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('当前没有可用模型',{exact:true}).waitFor();
+  assert.equal(await main.getByRole('button',{name:'测试连接',exact:true}).count(),0);
+  assert.equal(await main.getByRole('button',{name:'重试加载',exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-models-empty-1280.png')});}
+  results.push({route:path,state:'empty',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,emptyHandler);}
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'模型测试不可用'}})})
   :route.continue();
