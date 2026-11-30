@@ -161,6 +161,46 @@ async function applicationsFailureStates(page, captureDir){
  }finally{release();await page.unroute(pattern);}
  return results;
 }
+async function catalogFailureStates(page,path,captureDir){
+ const kind=path==='/services'?'services':'assets';
+ const pattern=`**/api/v1/cognitive/selectors/${kind}?**`;
+ const results=[];
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const run=async(name,handler,verify)=>{
+  await page.route(pattern,handler);
+  try{
+   await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+   await verify();
+   if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`${kind}-${name}-1280.png`)});}
+   results.push({route:path,state:name,passed:true});
+  }finally{await page.unroute(pattern,handler);}
+ };
+ await run('empty',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'DE_BRIDGE'})}),async()=>{
+  await page.locator('#main-content').getByText('暂无可引用内容',{exact:true}).waitFor();
+ });
+ expectedFailureConsole=true;
+ await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'目录测试不可用'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('目录测试不可用',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重试加载',exact:true}).waitFor();
+  assert.equal(await main.getByText('暂无可引用内容',{exact:true}).count(),0);
+ });
+ expectedFailureConsole=false;
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ await page.route(pattern,async route=>{await gate;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'DE_BRIDGE'})});});
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  await page.locator('#main-content section[aria-busy="true"]').waitFor();
+  assert.equal(await page.locator('#main-content').getByText('暂无可引用内容',{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`${kind}-loading-1280.png`)});}
+  results.push({route:path,state:'loading',passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ return results;
+}
 async function assertR18Spot(page,spot){
  const [w,h]=spot.viewport||[1280,720];
  const identity=r18ExpectedIdentity(spot);
@@ -674,6 +714,8 @@ try {
  ];
  for(const spot of r18Spots)await assertR18Spot(page,spot);
  const r02StateResults=await applicationsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE);
+ r02StateResults.push(...await catalogFailureStates(page,'/services',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await catalogFailureStates(page,'/assets',process.env.COGNARA_R02_STATE_CAPTURE));
  if(process.env.COGNARA_R02_STATE_REPORT)await writeFile(process.env.COGNARA_R02_STATE_REPORT,JSON.stringify({schema:'COGNARA_R02_STATE_MATRIX_V1',cases:r02StateResults},null,2)+'\n');
  const keyboardMatrix=[];
  for(const test of [

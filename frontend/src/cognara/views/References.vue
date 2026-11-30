@@ -29,7 +29,7 @@
         </div>
       </article></div>
       <EmptyState
-        v-if="!collection.loading && !collection.items.length && !collection.error"
+        v-if="!loading && !collection.items.length && !collection.error"
         :title="emptyTitle"
         :description="emptyDescription"
         ><t-button v-if="query.trim()" variant="outline" @click="clearCatalogSearch">清除搜索条件</t-button></EmptyState

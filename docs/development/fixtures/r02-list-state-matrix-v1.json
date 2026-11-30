@@ -1,0 +1,50 @@
+{
+  "schema": "COGNARA_R02_STATE_MATRIX_V1",
+  "cases": [
+    {
+      "route": "/apps",
+      "state": "empty",
+      "passed": true
+    },
+    {
+      "route": "/apps",
+      "state": "error",
+      "passed": true
+    },
+    {
+      "route": "/apps",
+      "state": "loading",
+      "passed": true
+    },
+    {
+      "route": "/services",
+      "state": "empty",
+      "passed": true
+    },
+    {
+      "route": "/services",
+      "state": "error",
+      "passed": true
+    },
+    {
+      "route": "/services",
+      "state": "loading",
+      "passed": true
+    },
+    {
+      "route": "/assets",
+      "state": "empty",
+      "passed": true
+    },
+    {
+      "route": "/assets",
+      "state": "error",
+      "passed": true
+    },
+    {
+      "route": "/assets",
+      "state": "loading",
+      "passed": true
+    }
+  ]
+}
