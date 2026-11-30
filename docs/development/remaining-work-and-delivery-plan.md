@@ -4489,6 +4489,15 @@ A域分类权威接入；不建立平行分类、不提交固定Mock分类、不
 通过。证据见
 [test-report-r18-application-category-scope-20261130.md](test-report-r18-application-category-scope-20261130.md)。
 
+### 2026-11-30 增量：R18账户组织切换范围与面板层级
+
+按Figma `35-3354`在账户面板补充“切换组织”依赖说明和实际可用的“取消”操作；切换
+按钮保持禁用，不伪造组织目录或第二套租户状态，真实切换继续依赖R09/R10。真实
+Chromium发现并修复sticky侧栏层叠上下文不足导致页面Tab/空态文字覆盖账户面板的
+缺陷，增加静态门禁。159项前端测试、类型检查、3459模块构建、bundle预算和128个
+UI状态锚点通过；桌面与390px验证焦点恢复、面板置顶和无横向溢出。证据见
+[test-report-r18-account-switch-scope-20261130.md](test-report-r18-account-switch-scope-20261130.md)。
+
 ### 2026-11-30 增量：R19等值过滤器授权交集
 
 修复`ROW_FILTER`合并时已有`eq`过滤值不在G1允许集合却改写成允许首项的越权放宽：

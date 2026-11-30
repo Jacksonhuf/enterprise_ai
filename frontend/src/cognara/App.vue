@@ -172,6 +172,20 @@
             </div>
             <span class="tenant-status">当前</span>
           </section>
+          <section class="account-switch-scope" aria-label="组织切换">
+            <div>
+              <strong>切换组织</strong>
+              <small>待统一身份源提供组织目录、目标租户与切换撤销契约。</small>
+            </div>
+            <button
+              type="button"
+              class="account-switch-button"
+              disabled
+              title="真实组织切换待 R09/R10 身份契约接入"
+            >
+              切换组织
+            </button>
+          </section>
           <section class="account-context-note" aria-label="企业上下文规则">
             <span class="context-rule-mark" aria-hidden="true">隔</span>
             <div>
@@ -197,6 +211,9 @@
               <small>密度、语言与时区</small>
             </router-link>
           </nav>
+          <button class="account-cancel" type="button" @click="closeAccount(true)">
+            取消
+          </button>
           <button class="account-logout" type="button" @click="logout">
             <span>退出当前账户</span>
             <small>清除当前登录状态</small>

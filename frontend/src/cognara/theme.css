@@ -139,6 +139,7 @@ h3 {
   height: 100vh;
   position: sticky;
   top: 0;
+  z-index: 40;
 }
 .sidebar.collapsed {
   width: 64px;
@@ -486,6 +487,43 @@ h3 {
   font-size: 11px;
   font-weight: 600;
 }
+.account-switch-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 9px 10px;
+  border: 1px solid #e8ebf1;
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+.account-switch-scope > div {
+  min-width: 0;
+  flex: 1;
+}
+.account-switch-scope strong,
+.account-switch-scope small {
+  display: block;
+}
+.account-switch-scope strong {
+  color: #344054;
+  font-size: 12px;
+}
+.account-switch-scope small {
+  margin-top: 3px;
+  color: #7a8494;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.account-switch-button {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid #dce2ec;
+  border-radius: 8px;
+  background: #f4f6f9;
+  color: #8a94a4;
+  font-size: 11px;
+}
 .account-context-note {
   display: flex;
   align-items: flex-start;
@@ -595,6 +633,20 @@ h3 {
   color: #7a8494;
   font-size: 11px;
 }
+.account-cancel {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #dfe4ec;
+  border-radius: 9px;
+  background: #fff;
+  color: #475467;
+  font-size: 12px;
+  font-weight: 600;
+}
+.account-cancel:hover {
+  border-color: #cfd7e5;
+  background: #f8f9fb;
+}
 .account-logout {
   display: flex;
   flex-direction: column;
@@ -614,6 +666,7 @@ h3 {
 .account-tenant-link:focus-visible,
 .account-preferences a:focus-visible,
 .account-links a:focus-visible,
+.account-cancel:focus-visible,
 .account-logout:focus-visible,
 .account-button:focus-visible {
   outline: 2px solid #7c96e8;

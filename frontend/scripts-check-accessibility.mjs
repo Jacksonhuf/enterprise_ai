@@ -129,6 +129,8 @@ if (/outline\s*:\s*(?:none|0)\b/i.test(theme))
   issues.push("theme.css: focus outlines must not be globally removed");
 if (!/\.sr-only\s*\{/.test(theme))
   issues.push("theme.css: visually hidden live-region styles are required");
+if (!/\.sidebar\s*\{[^}]*z-index\s*:\s*40\b/s.test(theme))
+  issues.push("theme.css: sticky sidebar must establish a stacking context above page content");
 
 const live = readFileSync(join(root, "cognara", "liveAnnouncements.ts"), "utf8");
 for (const anchor of ["announcePolite", "announceAssertive", "clearAnnouncements"]) {
