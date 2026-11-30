@@ -80,6 +80,47 @@ async function assertBasicA11y(page,label){
  });
  assert.deepEqual(issues,[],'Basic accessibility failures at '+label+':\n'+issues.join('\n'));
 }
+async function keyboardTraversal(page, route, identity, steps=8){
+ if(identity)await page.evaluate(id=>localStorage.setItem('cognara_demo_identity',id),identity);
+ else await page.evaluate(()=>localStorage.removeItem('cognara_demo_identity'));
+ await page.goto('http://127.0.0.1:14173'+route);
+ await page.waitForLoadState('networkidle');
+ const main=page.locator('#main-content');
+ if(await main.count())await main.focus();
+ else await page.locator('body').focus();
+ const order=[];
+ for(let i=0;i<steps;i++){
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(500);
+  const item=await page.evaluate(()=>{
+   const el=document.activeElement;
+   if(!el||el===document.body||el===document.documentElement)return {tag:'BODY',visible:false,name:'',focusVisible:false};
+   const rect=el.getBoundingClientRect(),style=getComputedStyle(el);
+   const focusHost=el.closest('.t-input,.t-select__wrap,.t-radio-button,.t-button')||el;
+   const hostStyle=getComputedStyle(focusHost);
+   const labelled=el.getAttribute('aria-labelledby');
+   const labelText=labelled?labelled.split(/\s+/).map(id=>document.getElementById(id)?.textContent||'').join(' '):'';
+   const labels=el.labels?.[0]?.textContent||'';
+   const name=(el.getAttribute('aria-label')||labelText||labels||el.getAttribute('placeholder')||el.getAttribute('title')||el.textContent||'').replace(/\s+/g,' ').trim();
+   return {
+    tag:el.tagName,
+    role:el.getAttribute('role')||'',
+    name:name.slice(0,160),
+    visible:style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0&&!el.closest('[aria-hidden="true"]'),
+    focusVisible:(parseFloat(style.outlineWidth)>0&&style.outlineStyle!=='none')||style.boxShadow!=='none'||(parseFloat(hostStyle.outlineWidth)>0&&hostStyle.outlineStyle!=='none')||hostStyle.boxShadow!=='none',
+   };
+  });
+  if(item.tag==='BODY'){
+   assert.ok(order.length>0,`${route}: no focusable content controls were found`);
+   break;
+  }
+  assert.equal(item.visible,true,`${route}: Tab reached a hidden or zero-size element at step ${i+1}`);
+  assert.ok(item.name,`${route}: focused element has no accessible name at step ${i+1}`);
+  assert.equal(item.focusVisible,true,`${route}: focused element has no visible focus indicator at step ${i+1}`);
+  order.push(item);
+ }
+ return {route,identity:identity||null,requested_steps:steps,completed_steps:order.length,exited_document:order.length<steps,order};
+}
 async function assertR18Spot(page,spot){
  const [w,h]=spot.viewport||[1280,720];
  const identity=r18ExpectedIdentity(spot);
@@ -592,6 +633,17 @@ try {
   {slug:'governance-ops-audit-narrow',path:'/governance/operations?tab=audit',identity:'demo-admin',viewport:[390,844]},
  ];
  for(const spot of r18Spots)await assertR18Spot(page,spot);
+ const keyboardMatrix=[];
+ for(const test of [
+  {path:'/login',identity:null,steps:2},
+  {path:'/apps',identity:'demo-user'},
+  {path:'/build/apps',identity:'demo-engineer'},
+  {path:'/build/apps/channel-replenishment/edit',identity:'demo-engineer'},
+  {path:'/governance/access?tab=grants',identity:'demo-admin'},
+  {path:'/settings/general',identity:'demo-user'},
+  {path:'/governance/access',identity:'demo-user',steps:2},
+ ])keyboardMatrix.push(await keyboardTraversal(page,test.path,test.identity,test.steps));
+ if(process.env.COGNARA_R02_KEYBOARD_REPORT)await writeFile(process.env.COGNARA_R02_KEYBOARD_REPORT,JSON.stringify({schema:'COGNARA_R02_KEYBOARD_MATRIX_V1',routes:keyboardMatrix},null,2)+'\n');
  if(r18CaptureDir)await writeFile(join(r18CaptureDir,'manifest.json'),JSON.stringify({generated_at:new Date().toISOString(),spots:r18Manifest},null,2)+'\n');
- await Promise.all(diagnostics);assert.deepEqual(failures,[]);console.log('PASS Chromium: login, chat Enter/Shift+Enter, business result, 13 routes, R18 spot pages ('+r18Spots.map(s=>s.slug).join(', ')+'), 8 RadioGroup resize/drawer/SPA unmount cycles, literal public notice/reload, service input/output contract and raw definition, historical release restore/reload/live snapshot protection, checked publication diff/unchanged baseline/real publish, independent template selector/preview/versioned copy, reviewed user grant/entry/revocation isolation, real failure/audit trace/20 repeated SPA/detail transitions/exception lifecycle, saved density/timezone/reload/account isolation, no component/runtime errors');
+ await Promise.all(diagnostics);assert.deepEqual(failures,[]);console.log('PASS Chromium: login, chat Enter/Shift+Enter, business result, 13 routes, R18 spot pages ('+r18Spots.map(s=>s.slug).join(', ')+'), 7-route keyboard focus matrix, 8 RadioGroup resize/drawer/SPA unmount cycles, literal public notice/reload, service input/output contract and raw definition, historical release restore/reload/live snapshot protection, checked publication diff/unchanged baseline/real publish, independent template selector/preview/versioned copy, reviewed user grant/entry/revocation isolation, real failure/audit trace/20 repeated SPA/detail transitions/exception lifecycle, saved density/timezone/reload/account isolation, no component/runtime errors');
 } finally {await browser?.close();if(server)await new Promise(r=>server.httpServer.close(r));if(wslBackend){const stop=spawn('wsl.exe',['-e','pkill','-f',backendData],{stdio:'ignore'});await new Promise(r=>stop.once('exit',r));}backend.kill('SIGTERM');await new Promise(r=>backend.exitCode!==null?r():backend.once('exit',r));if(wslBackend){const cleanup=spawn('wsl.exe',['-e','rm','-f',backendData],{stdio:'ignore'});await new Promise(r=>cleanup.once('exit',r));}await rm(temp,{recursive:true,force:true});}

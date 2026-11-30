@@ -144,6 +144,8 @@ if (!/role="alert"[\s\S]*aria-live="assertive"[\s\S]*aria-atomic="true"/.test(ap
 
 const chat = readFileSync(join(root, "cognara", "views", "Chat.vue"), "utf8");
 const login = readFileSync(join(root, "cognara", "views", "Login.vue"), "utf8");
+if (!login.includes('setAttribute("aria-label", "选择验证身份")'))
+  issues.push("Login.vue: identity selector must expose its visible field label as the native accessible name");
 const settings = readFileSync(join(root, "cognara", "views", "Settings.vue"), "utf8");
 for (const [file, source] of [["Chat.vue", chat], ["Login.vue", login]]) {
   if (!source.includes("announcePolite") || !source.includes("announceAssertive"))

@@ -1,6 +1,6 @@
 <template>
   <div class="login-page" :aria-busy="loading">
-    <section class="login-card">
+    <section ref="loginCard" class="login-card">
       <header class="login-brand-row">
         <Brand />
         <span class="login-env">验证环境</span>
@@ -44,7 +44,7 @@
 import { Alert as TAlert } from "tdesign-vue-next/es/alert";
 import { Button as TButton } from "tdesign-vue-next/es/button";
 import { Select as TSelect } from "tdesign-vue-next/es/select";
-import { ref, computed, onBeforeUnmount } from "vue";
+import { ref, computed, onBeforeUnmount, onMounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import Brand from "../components/Brand.vue";
 import { useCognaraAuth } from "../stores/auth";
@@ -52,6 +52,7 @@ import { announceAssertive, announcePolite } from "../liveAnnouncements";
 const auth = useCognaraAuth(),
   router = useRouter(),
   identity = ref("demo-user"),
+  loginCard = ref<HTMLElement | null>(null),
   loading = ref(false),
   error = ref("");
 const identities = [
@@ -62,6 +63,10 @@ const identities = [
 ];
 const selectedIdentity = computed(() => identities.find(item => item.value === identity.value) || identities[0]);
 let pageActive = true;
+onMounted(async () => {
+  await nextTick();
+  loginCard.value?.querySelector<HTMLInputElement>(".t-select input")?.setAttribute("aria-label", "选择验证身份");
+});
 onBeforeUnmount(() => { pageActive = false; });
 async function login() {
   if (loading.value) return;

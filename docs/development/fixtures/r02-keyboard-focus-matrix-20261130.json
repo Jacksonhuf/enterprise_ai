@@ -1,0 +1,327 @@
+{
+  "schema": "COGNARA_R02_KEYBOARD_MATRIX_V1",
+  "routes": [
+    {
+      "route": "/login",
+      "identity": null,
+      "requested_steps": 2,
+      "completed_steps": 2,
+      "exited_document": false,
+      "order": [
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "选择验证身份",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "进入验证工作台",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "route": "/apps",
+      "identity": "demo-user",
+      "requested_steps": 8,
+      "completed_steps": 4,
+      "exited_document": true,
+      "order": [
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "搜索应用名称或用途",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "DIV",
+          "role": "tab",
+          "name": "全部应用",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "DIV",
+          "role": "tabpanel",
+          "name": "全部应用",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "进入应用：渠道补货助手",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "route": "/build/apps",
+      "identity": "demo-engineer",
+      "requested_steps": 8,
+      "completed_steps": 8,
+      "exited_document": false,
+      "order": [
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "新建应用",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "搜索应用名称或用途",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "role": "",
+          "name": "详情",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "role": "",
+          "name": "配置",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "进入",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "role": "",
+          "name": "详情",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "role": "",
+          "name": "配置",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "进入",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "route": "/build/apps/channel-replenishment/edit",
+      "identity": "demo-engineer",
+      "requested_steps": 8,
+      "completed_steps": 7,
+      "exited_document": true,
+      "order": [
+        {
+          "tag": "A",
+          "role": "",
+          "name": "认知应用管理",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "重新加载",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "检查并发布",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "DIV",
+          "role": "tab",
+          "name": "基本信息",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "DIV",
+          "role": "tabpanel",
+          "name": "基本信息",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "应用名称",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "TEXTAREA",
+          "role": "",
+          "name": "业务描述",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "route": "/governance/access?tab=grants",
+      "identity": "demo-admin",
+      "requested_steps": 8,
+      "completed_steps": 8,
+      "exited_document": false,
+      "order": [
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "新增授权",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "DIV",
+          "role": "tab",
+          "name": "资源授权",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "DIV",
+          "role": "tabpanel",
+          "name": "资源授权",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "搜索请求编号、用户标识、应用或资源",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "处理状态",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "DIV",
+          "role": "region",
+          "name": "身份与权限列表，可左右滚动",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "详情",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "详情",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "route": "/settings/general",
+      "identity": "demo-user",
+      "requested_steps": 8,
+      "completed_steps": 6,
+      "exited_document": true,
+      "order": [
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "重新加载",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "role": "",
+          "name": "个人资料",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "role": "",
+          "name": "通用偏好",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "语言",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "时区",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "INPUT",
+          "role": "",
+          "name": "界面密度",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "route": "/governance/access",
+      "identity": "demo-user",
+      "requested_steps": 2,
+      "completed_steps": 2,
+      "exited_document": false,
+      "order": [
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "返回应用",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "role": "",
+          "name": "返回上一页",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    }
+  ]
+}
