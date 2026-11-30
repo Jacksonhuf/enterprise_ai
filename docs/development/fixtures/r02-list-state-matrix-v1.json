@@ -12,6 +12,15 @@
     },
     {
       "route": "/apps",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/apps",
       "state": "error",
       "viewport": [
         1280,
@@ -31,6 +40,15 @@
     {
       "route": "/build/apps",
       "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps",
+      "state": "denied",
       "viewport": [
         1280,
         720
@@ -515,7 +533,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_ce019cc2fb3e34b2a6e2e263",
+      "route": "/apps/channel-replenishment/chat/session_cead8963f3372bf40e3d7538",
       "state": "empty",
       "viewport": [
         1280,
@@ -524,7 +542,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_ce019cc2fb3e34b2a6e2e263",
+      "route": "/apps/channel-replenishment/chat/session_cead8963f3372bf40e3d7538",
       "state": "error",
       "viewport": [
         1280,
@@ -533,7 +551,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_ce019cc2fb3e34b2a6e2e263",
+      "route": "/apps/channel-replenishment/chat/session_cead8963f3372bf40e3d7538",
       "state": "loading",
       "viewport": [
         1280,

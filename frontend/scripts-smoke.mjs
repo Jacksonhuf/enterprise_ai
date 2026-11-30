@@ -132,6 +132,7 @@ async function applicationsFailureStates(page,path,captureDir,identity='demo-use
   try{
    await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
    await verify();
+   await page.waitForLoadState('networkidle');
    if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,`${prefix}-${name}-1280.png`)});}
    results.push({route:path,state:name,viewport:[1280,720],passed:true});
   }finally{await page.unroute(pattern,handler);}
@@ -140,6 +141,13 @@ async function applicationsFailureStates(page,path,captureDir,identity='demo-use
   await page.getByText('当前没有可用应用',{exact:true}).waitFor();
  });
  expectedFailureConsole=true;
+ await run('denied',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'应用访问授权已撤销'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('应用访问授权已撤销',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重试加载',exact:true}).waitFor();
+  assert.equal(await main.getByText('当前没有可用应用',{exact:true}).count(),0);
+  assert.equal(await main.locator('.application-card').count(),0);
+ });
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'测试环境不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('测试环境不可用',{exact:true}).waitFor();
@@ -728,7 +736,7 @@ try {
    const source=await(await fetch(location[1])).text(),line=source.split(String.fromCharCode(10))[Number(location[2])-1]||'',column=Number(location[3])-1;
    console.error('Browser source context: '+line.slice(Math.max(0,column-350),column+350));
   })().catch(error=>console.error('Browser source lookup failed: '+error.message)));
-  });page.on('console',m=>{const text=m.text();if(text.includes('Failed to load resource: the server responded with a status of 404 (Not Found)'))return;if(expectedFailureConsole&&text.includes('Failed to load resource: the server responded with a status of 503 (Service Unavailable)'))return;if(m.type()==='error'||/Failed to resolve component|injection.*not found/.test(text))failures.push(text);});
+  });page.on('console',m=>{const text=m.text();if(text.includes('Failed to load resource: the server responded with a status of 404 (Not Found)'))return;if(expectedFailureConsole&&/Failed to load resource: the server responded with a status of (403 \(Forbidden\)|503 \(Service Unavailable\))/.test(text))return;if(m.type()==='error'||/Failed to resolve component|injection.*not found/.test(text))failures.push(text);});
  await page.goto('http://127.0.0.1:14173/login');await page.waitForLoadState('networkidle');await assertBasicA11y(page,'login');await page.getByRole('button',{name:'进入验证工作台'}).click();await page.waitForURL('**/apps');await assertBasicA11y(page,'apps');
   const categoryScope=page.getByRole('group',{name:'全部分类，分类筛选待接入资产分类权威'});
   assert.equal(await categoryScope.getByRole('textbox').isDisabled(),true);

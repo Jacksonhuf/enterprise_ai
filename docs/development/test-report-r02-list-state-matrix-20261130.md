@@ -4,7 +4,7 @@
 
 在应用门户三态基础上扩展到认知资产、认知服务、治理身份四类列表、治理资源授权、
 配置编辑器、通用偏好、模型配置、聊天会话、应用详情、发布历史和构建应用管理，
-共23个路由、66个状态：
+共23个路由、68个状态：
 
 ```text
 /apps      empty / error / loading
@@ -33,6 +33,8 @@
 /build/apps forbidden（业务用户）
 /governance/access?tab=users forbidden（应用开发者）
 /settings/models forbidden（业务用户）
+/apps denied（API授权撤销）
+/build/apps denied（API授权撤销）
 ```
 
 身份、运行时状态和偏好继续走真实 F/G；仅按页面精确拦截目标列表 API。
@@ -61,6 +63,9 @@
 - 业务用户访问开发者模块、应用开发者访问管理员治理、业务用户访问管理员设置时均进入
   统一403页；目标模块不发专属API请求。该项只验证前端路由守卫，服务端Authorization
   仍须由真实身份和API权限用例独立验收。
+- 应用门户与构建管理在允许进入页面后收到API 403时，显示“应用访问授权已撤销”和
+  重试入口，不保留应用卡片、不显示空态。页面上的新建入口不代表已授权，创建请求仍须
+  由服务端重新校验。
 - 三态截图必须先切换至真实1280×720，不能沿用前一窄屏抽页视口；视口写入机器报告。
 - 编辑器错误必须提供“重新加载草稿”，加载态只显示读取中；
 - 设置页首个认证偏好请求与页面加载请求隔离，避免测试延迟污染全局偏好状态。
@@ -84,7 +89,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-页面状态矩阵                          66/66 PASS
+页面状态矩阵                          68/68 PASS
 ```
 
 截图：
@@ -92,6 +97,7 @@ npm run build                        3459 modules PASS
 - [应用空态](artifacts/r02-apps-empty-1280.png)
 - [应用错误](artifacts/r02-apps-error-1280.png)
 - [应用加载](artifacts/r02-apps-loading-1280.png)
+- [应用API授权撤销](artifacts/r02-apps-denied-1280.png)
 - [资产空态](artifacts/r02-assets-empty-1280.png)
 - [资产错误](artifacts/r02-assets-error-1280.png)
 - [资产加载](artifacts/r02-assets-loading-1280.png)
@@ -146,6 +152,7 @@ npm run build                        3459 modules PASS
 - [构建应用空态](artifacts/r02-build-apps-empty-1280.png)
 - [构建应用错误](artifacts/r02-build-apps-error-1280.png)
 - [构建应用加载](artifacts/r02-build-apps-loading-1280.png)
+- [构建应用API授权撤销](artifacts/r02-build-apps-denied-1280.png)
 - [审计空态](artifacts/r02-governance-audit-empty-1280.png)
 - [审计错误](artifacts/r02-governance-audit-error-1280.png)
 - [审计加载](artifacts/r02-governance-audit-loading-1280.png)
