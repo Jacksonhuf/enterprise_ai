@@ -40,7 +40,7 @@
       ><t-tab-panel value="all" label="全部应用" /><t-tab-panel
         value="recent"
         label="最近使用" /></accessible-tabs
-    ><div id="application-view-panel" class="application-view-panel"><t-loading :loading="loading"
+    ><div v-if="!error && !collection.error" id="application-view-panel" class="application-view-panel"><t-loading :loading="loading"
       ><div
         v-if="items.length"
         :class="manage ? 'application-table' : 'application-grid'"
@@ -114,7 +114,7 @@
         </article>
       </div>
       <EmptyState
-        v-else
+        v-else-if="!loading"
          :title="emptyTitle"
         :description="emptyDescription"
         ><t-button v-if="query.trim()" variant="outline" @click="clearApplicationSearch"

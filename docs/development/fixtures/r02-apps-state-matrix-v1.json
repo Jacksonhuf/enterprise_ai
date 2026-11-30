@@ -1,0 +1,20 @@
+{
+  "schema": "COGNARA_R02_STATE_MATRIX_V1",
+  "cases": [
+    {
+      "route": "/apps",
+      "state": "empty",
+      "passed": true
+    },
+    {
+      "route": "/apps",
+      "state": "error",
+      "passed": true
+    },
+    {
+      "route": "/apps",
+      "state": "loading",
+      "passed": true
+    }
+  ]
+}
