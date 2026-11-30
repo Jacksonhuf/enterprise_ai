@@ -244,6 +244,92 @@ async function governanceFailureStates(page,captureDir){
  }finally{release();await page.unroute(pattern);}
  return results;
 }
+async function editorFailureStates(page,captureDir){
+ const path='/build/apps/channel-replenishment/edit';
+ const pattern='**/api/v1/cognitive/apps/channel-replenishment';
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const handler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'配置测试不可用'}})})
+  :route.continue();
+ await page.route(pattern,handler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('配置测试不可用',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重新加载草稿',exact:true}).waitFor();
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'editor-error-1280.png')});}
+  results.push({route:path,state:'error',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,handler);}
+ expectedFailureConsole=false;
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ const loadingHandler=async route=>{
+  if(route.request().method()!=='GET')return route.continue();
+  await gate;
+  return route.continue();
+ };
+ await page.route(pattern,loadingHandler);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  await page.locator('#main-content').getByText('正在读取应用配置',{exact:true}).waitFor();
+  if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,'editor-loading-1280.png')});}
+  results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ return results;
+}
+async function settingsFailureStates(page,captureDir){
+ const path='/settings/general';
+ const pattern='**/api/v1/cognitive/settings/general';
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-user'));
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ let settingsGets=0;
+ const settingsBody={section:'general',revision:'r1',values:{density:'comfortable',language:'zh-CN',timezone:'Asia/Shanghai'},mode:'validation',connections_verified:false};
+ const loadingHandler=async route=>{
+  if(route.request().method()!=='GET')return route.continue();
+  if(++settingsGets===1)return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(settingsBody)});
+  await gate;
+  try{
+   return await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(settingsBody)});
+  }catch(error){
+   if(String(error).includes('Route is already handled'))return;
+   throw error;
+  }
+ };
+ await page.route(pattern,loadingHandler);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  await page.locator('#main-content section[aria-busy="true"]').waitFor();
+  if(captureDir){await mkdir(captureDir,{recursive:true});await page.locator('#main-content').screenshot({path:join(captureDir,'settings-loading-1280.png')});}
+  results.push({route:path,state:'loading',viewport:[1280,720],passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ const handler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'设置测试不可用'}})})
+  :route.continue();
+ await page.route(pattern,handler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('设置测试不可用',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重试加载',exact:true}).waitFor();
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-error-1280.png')});}
+  results.push({route:path,state:'error',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,handler);}
+ expectedFailureConsole=false;
+ return results;
+}
 async function assertR18Spot(page,spot){
  const [w,h]=spot.viewport||[1280,720];
  const identity=r18ExpectedIdentity(spot);
@@ -760,6 +846,8 @@ try {
  r02StateResults.push(...await catalogFailureStates(page,'/services',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await catalogFailureStates(page,'/assets',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await editorFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await settingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  if(process.env.COGNARA_R02_STATE_REPORT)await writeFile(process.env.COGNARA_R02_STATE_REPORT,JSON.stringify({schema:'COGNARA_R02_STATE_MATRIX_V1',cases:r02StateResults},null,2)+'\n');
  const keyboardMatrix=[];
  for(const test of [

@@ -108,6 +108,42 @@
         720
       ],
       "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment/edit",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment/edit",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/general",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/general",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
     }
   ]
 }

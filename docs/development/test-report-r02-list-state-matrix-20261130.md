@@ -1,15 +1,17 @@
-# R02 应用/资产/服务列表三态矩阵（2026-11-30）
+# R02 列表与单对象页面状态矩阵（2026-11-30）
 
 ## 覆盖
 
-在应用门户三态基础上扩展到认知资产、认知服务和治理资源授权，共4个列表路由、
-12个状态：
+在应用门户三态基础上扩展到认知资产、认知服务、治理资源授权、配置编辑器和通用偏好，
+共6个路由、16个状态：
 
 ```text
 /apps      empty / error / loading
 /assets    empty / error / loading
 /services  empty / error / loading
 /governance/access?tab=grants empty / error / loading
+/build/apps/channel-replenishment/edit error / loading
+/settings/general error / loading
 ```
 
 身份、运行时状态和偏好继续走真实 F/G；仅按页面精确拦截目标列表 API。
@@ -28,6 +30,8 @@
   导致加载阶段提前显示空态；
 - 治理授权列表错误/加载阶段不应显示“没有匹配记录”；
 - 三态截图必须先切换至真实1280×720，不能沿用前一窄屏抽页视口；视口写入机器报告。
+- 编辑器错误必须提供“重新加载草稿”，加载态只显示读取中；
+- 设置页首个认证偏好请求与页面加载请求隔离，避免测试延迟污染全局偏好状态。
 
 ## 验证
 
@@ -36,7 +40,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-列表三态                              12/12 PASS
+页面状态矩阵                          16/16 PASS
 ```
 
 截图：
@@ -53,6 +57,10 @@ npm run build                        3459 modules PASS
 - [治理授权空态](artifacts/r02-governance-empty-1280.png)
 - [治理授权错误](artifacts/r02-governance-error-1280.png)
 - [治理授权加载](artifacts/r02-governance-loading-1280.png)
+- [配置编辑器错误](artifacts/r02-editor-error-1280.png)
+- [配置编辑器加载](artifacts/r02-editor-loading-1280.png)
+- [通用偏好错误](artifacts/r02-settings-error-1280.png)
+- [通用偏好加载](artifacts/r02-settings-loading-1280.png)
 
 机器报告见 [r02-list-state-matrix-v1.json](fixtures/r02-list-state-matrix-v1.json)。
 
