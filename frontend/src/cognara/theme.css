@@ -1306,6 +1306,16 @@ h3 {
   .message { max-width: 100%; }
   .composer-header span { max-width: 230px; }
 }
+@media (max-height: 800px) and (min-width: 721px) {
+  .chat-welcome { margin: 0 auto 16px; padding: 20px 28px; }
+  .welcome-mark { width: 52px; height: 52px; margin-bottom: 10px; border-radius: 16px; }
+  .chat-welcome img { width: 36px; height: 36px; }
+  .chat-welcome h2 { margin: 4px 0 7px; font-size: 22px; }
+  .welcome-copy { font-size: 12px; line-height: 1.55; }
+  .suggestions-caption { margin-top: 14px; }
+  .suggestions { gap: 8px; margin-top: 12px; }
+  .suggestions button { padding: 10px 12px; font-size: 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .suggestions button,
   .composer { transition: none; }

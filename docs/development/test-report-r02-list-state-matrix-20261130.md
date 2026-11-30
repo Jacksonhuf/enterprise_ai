@@ -4,7 +4,7 @@
 
 在应用门户三态基础上扩展到认知资产、认知服务、治理身份四类列表、治理资源授权、
 配置编辑器、通用偏好、模型配置、聊天会话、应用详情、发布历史和构建应用管理，
-共23个路由、65个状态：
+共23个路由、66个状态：
 
 ```text
 /apps      empty / error / loading
@@ -23,7 +23,7 @@
 /settings/profile error / loading
 /settings/public error / loading
 /settings/models empty / error / loading
-/apps/{app_id}/chat/{session_id} error / loading
+/apps/{app_id}/chat/{session_id} empty / error / loading
 /build/apps/{app_id} error / loading
 /build/apps/channel-replenishment?tab=releases empty / error / loading
 /build/apps empty / error / loading
@@ -65,6 +65,8 @@
 - 编辑器错误必须提供“重新加载草稿”，加载态只显示读取中；
 - 设置页首个认证偏好请求与页面加载请求隔离，避免测试延迟污染全局偏好状态。
 - 聊天进入失败时不显示输入框或消息，加载态只显示会话归属/发布/历史核对提示。
+- 零消息会话显示“从一个业务问题开始”和输入框，不显示历史错误；低高度桌面视口下
+  欢迎标题必须完整落在消息滚动区内，避免只存在于DOM却被输入区遮挡。
 - 应用详情错误时只显示错误和重新加载，加载态不保留详情Tab或旧概览。
 - 模型配置错误时显示受控错误和重试动作，不误显示无模型空态；加载态保持忙碌语义。
 - 模型配置空态明确说明模型由服务端提供，且不显示无对象的“测试连接”操作或连接测试
@@ -82,7 +84,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-页面状态矩阵                          65/65 PASS
+页面状态矩阵                          66/66 PASS
 ```
 
 截图：
@@ -135,6 +137,7 @@ npm run build                        3459 modules PASS
 - [模型配置加载](artifacts/r02-settings-models-loading-1280.png)
 - [聊天错误](artifacts/r02-chat-error-1280.png)
 - [聊天加载](artifacts/r02-chat-loading-1280.png)
+- [聊天空态](artifacts/r02-chat-empty-1280.png)
 - [应用详情错误](artifacts/r02-detail-error-1280.png)
 - [应用详情加载](artifacts/r02-detail-loading-1280.png)
 - [发布历史错误](artifacts/r02-releases-error-1280.png)

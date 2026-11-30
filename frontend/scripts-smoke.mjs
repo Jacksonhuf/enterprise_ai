@@ -499,6 +499,24 @@ async function chatFailureStates(page,captureDir){
  await page.locator('.application-card').first().getByRole('button',{name:/^进入应用：/}).click();
  await page.waitForURL('**/chat/**');await page.locator('textarea').waitFor();
  const chatPath=new URL(page.url()).pathname;
+ const messagePattern='**/api/v1/messages/*/load?**';
+ const emptyHandler=route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({success:true,data:[],has_more:false,next_before_message_id:null})});
+ await page.route(messagePattern,emptyHandler);
+ try{
+  await page.goto('http://127.0.0.1:14173'+chatPath,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  const welcomeHeading=main.getByRole('heading',{name:'从一个业务问题开始',level:2,exact:true});
+  await welcomeHeading.waitFor();
+  await main.getByLabel('继续提问',{exact:true}).waitFor();
+  assert.equal(await main.locator('.message').count(),0);
+  assert.equal(await main.getByText(/Cannot read properties/).count(),0);
+  const scrollBox=await main.locator('.chat-scroll').boundingBox();
+  const headingBox=await welcomeHeading.boundingBox();
+  assert.ok(scrollBox&&headingBox);
+  assert.ok(headingBox.y>=scrollBox.y&&headingBox.y+headingBox.height<=scrollBox.y+scrollBox.height);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'chat-empty-1280.png')});}
+  results.push({route:chatPath,state:'empty',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(messagePattern,emptyHandler);}
  const pattern='**/api/v1/sessions/*?include_messages=false';
  const handler=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'聊天测试不可用'}})});
  await page.route(pattern,handler);
@@ -963,7 +981,9 @@ try {
  // Publish the copy, then grant user access through the reviewed governance form.
  await page.getByRole('button',{name:'检查并发布',exact:true}).click();
  await page.locator('.publish-review').getByText('首次发布 · 尚无线上的发布版本',{exact:true}).waitFor();
+ const publishResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/apps/'+copiedId+'/releases'));
  await page.getByRole('button',{name:'确认发布',exact:true}).click();
+ assert.equal((await publishResponse).status(),200);
  await page.waitForURL('**/build/apps/'+copiedId);
  const beforeUserAccess=await page.evaluate(async()=>{const r=await fetch('/api/v1/cognitive/apps?purpose=USE&limit=100',{headers:{Authorization:'Bearer demo-user'}});if(!r.ok)throw Error('read user catalogue failed');return r.json()});
  assert.equal(beforeUserAccess.items.some(a=>a.app_id===copiedId),false);
