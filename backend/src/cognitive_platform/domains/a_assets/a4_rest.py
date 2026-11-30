@@ -10,8 +10,7 @@ from fastapi.responses import JSONResponse
 
 from cognitive_platform.shared.errors import AuthorizationDenied
 
-from .a4_model import A4Error, ContextLevel, DiscoverQuery, ExactReference, MAX_PAGE, Status, View
-from .a4_service import A4Service
+from .a4_model import A4Error, A4Reader, ContextLevel, DiscoverQuery, ExactReference, MAX_PAGE, Status, View
 
 
 router = APIRouter(prefix="/api/a4", tags=["A4"])
@@ -23,7 +22,7 @@ _HTTP_ERRORS = {"INVALID_REQUEST": 400, "NOT_FOUND": 404, "UNAVAILABLE": 503, "R
 
 @dataclass(frozen=True, repr=False)
 class A4Request:
-    service: A4Service
+    service: A4Reader
     evidence: object
 
 
