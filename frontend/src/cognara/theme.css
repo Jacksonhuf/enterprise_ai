@@ -662,6 +662,12 @@ h3 {
   border-radius: 50%;
   background: #9a5b00;
 }
+.status-dot[data-tone="production"] {
+  background: #23855b;
+}
+.status-dot[data-tone="unknown"] {
+  background: #b42318;
+}
 .page-canvas {
   padding: 28px 32px;
   max-width: 1700px;

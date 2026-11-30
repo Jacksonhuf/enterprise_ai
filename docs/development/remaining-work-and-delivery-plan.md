@@ -4468,6 +4468,18 @@ client/proto；清单缺失时重新水合，完成后再次核对。新增2项�
 缺失相对路径。固定上游Container、Session handler与cmd/server编译三项1.675–1.689秒
 通过。上游源码仍不提交；正式宿主装配、生产配置和联合UAT不因此完成。证据见
 [test-report-r15-bootstrap-inventory-20261130.md](test-report-r15-bootstrap-inventory-20261130.md)。
+
+### 2026-11-30 增量：R18运行环境提示按权威状态展示
+
+共享壳层不再无条件写死“验证环境 · 合成数据 · 2026-04-02”。页面读取既有
+`runtime-status.mode/catalog_source`：验证环境只声明非生产数据且数据时点以执行
+证据为准，显式生产环境才使用生产文案，未知或缺失模式失败关闭为“环境未声明”。
+目录来源映射`FG_VALIDATION/DE_BRIDGE/ABC_A4`，其他值不猜测。新增4项确定性回归；
+159项前端测试、Cognara类型检查、3459模块生产构建和bundle预算通过。真实Chromium
+使用最小HTTP夹具验证三种模式切换，仍限定为本地夹具联调。完整Go浏览器门禁因缺少
+`pg_query`原生构建条件登记NOT_RUN，不冒充真实A/B/C、身份、MySQL或生产验收。证据见
+[test-report-r18-runtime-environment-notice-20261130.md](test-report-r18-runtime-environment-notice-20261130.md)。
+
 ### 2026-11-30 增量：R19等值过滤器授权交集
 
 修复`ROW_FILTER`合并时已有`eq`过滤值不在G1允许集合却改写成允许首项的越权放宽：

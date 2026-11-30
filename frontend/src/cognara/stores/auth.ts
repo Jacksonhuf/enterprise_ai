@@ -3,20 +3,36 @@ import { ref, computed } from "vue";
 import { api, prefix, credential, formatAPIError } from "../api";
 import { supportedTimeZone } from "../dateTime";
 import type { Principal } from "../types";
+import {
+  catalogSourceLabel,
+  runtimeEnvironmentNotice,
+  runtimeEnvironmentTone,
+} from "../runtimeStatusPresentation";
 export const useCognaraAuth = defineStore("cognara-auth", () => {
   const user = ref<Principal | null>(null);
   const modelsConfigured = ref(false);
+  const runtimeMode = ref("");
+  const catalogSource = ref("");
   const density = ref<"comfortable" | "compact">("comfortable");
   const language = ref<"zh-CN" | "en-US">("zh-CN");
   const timezone = ref("");
   const preferencesError = ref("");
   let preferenceRequest = 0;
+  const environmentNotice = computed(() =>
+    runtimeEnvironmentNotice(runtimeMode.value),
+  );
+  const environmentTone = computed(() =>
+    runtimeEnvironmentTone(runtimeMode.value),
+  );
+  const catalogLabel = computed(() =>
+    catalogSourceLabel(catalogSource.value),
+  );
   const canBuild = computed(() =>
     ["engineer", "admin"].includes(user.value?.role || ""),
   );
   const isAdmin = computed(() => user.value?.role === "admin");
   let generation = 0;
-  function clearState() { user.value = null; modelsConfigured.value = false; density.value = "comfortable"; language.value = "zh-CN"; timezone.value = ""; preferencesError.value = ""; preferenceRequest++; }
+  function clearState() { user.value = null; modelsConfigured.value = false; runtimeMode.value = ""; catalogSource.value = ""; density.value = "comfortable"; language.value = "zh-CN"; timezone.value = ""; preferencesError.value = ""; preferenceRequest++; }
   function active(version: number, identity: string) {
     return generation === version && credential() === identity;
   }
@@ -30,6 +46,9 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     // Publish both results together; partial initialization must not enable navigation.
     user.value = latest;
     modelsConfigured.value = runtime.models_configured === true;
+    runtimeMode.value = typeof runtime.mode === "string" ? runtime.mode : "";
+    catalogSource.value =
+      typeof runtime.catalog_source === "string" ? runtime.catalog_source : "";
     await refreshPreferences();
     if (!active(version, identity)) throw new Error("账户已变化，请重新登录");
   }
@@ -72,5 +91,5 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     localStorage.removeItem("cognara_demo_identity");
     clearState();
   }
-  return { user, modelsConfigured, density, language, timezone, preferencesError, canBuild, isAdmin, load, refreshPreferences, refreshProfile, login, logout };
+  return { user, modelsConfigured, runtimeMode, catalogSource, environmentNotice, environmentTone, catalogLabel, density, language, timezone, preferencesError, canBuild, isAdmin, load, refreshPreferences, refreshProfile, login, logout };
 });

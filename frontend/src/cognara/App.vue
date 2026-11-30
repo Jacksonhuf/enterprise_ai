@@ -206,9 +206,9 @@
     </aside>
     <section class="workspace">
       <div class="validation-banner">
-        <span class="status-dot"></span>验证环境 · 合成数据 · 2026-04-02历史时点
+        <span class="status-dot" :data-tone="auth.environmentTone"></span>{{ auth.environmentNotice }}
         <span class="banner-side"
-          >业务数据为验证集；{{
+          >{{ auth.catalogLabel }}；{{
             auth.modelsConfigured ? "模型按应用发布配置运行" : "模型未配置"
           }}</span
         >
