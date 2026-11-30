@@ -1,0 +1,60 @@
+{
+  "schema": "COGNARA_R03_LIFECYCLE_STRESS_V1",
+  "results": [
+    {
+      "scenario": "late-audit-after-leave",
+      "round": 0,
+      "passed": true
+    },
+    {
+      "scenario": "late-audit-after-leave",
+      "round": 1,
+      "passed": true
+    },
+    {
+      "scenario": "late-audit-after-leave",
+      "round": 2,
+      "passed": true
+    },
+    {
+      "scenario": "late-audit-after-leave",
+      "round": 3,
+      "passed": true
+    },
+    {
+      "scenario": "late-audit-after-leave",
+      "round": 4,
+      "passed": true
+    },
+    {
+      "scenario": "drawer-back-forward",
+      "round": 0,
+      "passed": true
+    },
+    {
+      "scenario": "drawer-back-forward",
+      "round": 1,
+      "passed": true
+    },
+    {
+      "scenario": "drawer-back-forward",
+      "round": 2,
+      "passed": true
+    },
+    {
+      "scenario": "drawer-back-forward",
+      "round": 3,
+      "passed": true
+    },
+    {
+      "scenario": "drawer-back-forward",
+      "round": 4,
+      "passed": true
+    },
+    {
+      "scenario": "drawer-back-forward",
+      "round": 5,
+      "passed": true
+    }
+  ]
+}

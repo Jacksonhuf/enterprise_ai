@@ -499,6 +499,47 @@ async function permissionDenialStates(page,captureDir){
  }
  return results;
 }
+async function lifecycleNavigationStress(page,reportPath){
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
+ const auditPattern='**/api/v1/cognitive/governance/audit?**';
+ for(let round=0;round<5;round++){
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  const handler=async route=>{
+   await gate;
+   try{return await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,sampled_at:new Date().toISOString()})});}
+   catch(error){if(/Route is already handled|Target page, context or browser has been closed|Request is already handled/.test(String(error)))return;throw error;}
+  };
+  await page.route(auditPattern,handler);
+  try{
+   const navigation=page.goto('http://127.0.0.1:14173/governance/audit',{waitUntil:'domcontentloaded'});
+   await page.locator('#main-content section[aria-busy="true"]').waitFor();
+   await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+   release();
+   await navigation.catch(()=>{});
+   await page.waitForTimeout(25);
+   assert.equal(await page.locator('.t-drawer:visible').count(),0);
+   results.push({scenario:'late-audit-after-leave',round,passed:true});
+  }finally{release();await page.unroute(auditPattern,handler);}
+ }
+ for(let round=0;round<6;round++){
+  await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+  await page.locator('.sidebar a.nav-link[href="/governance/access"]').click();
+  await page.waitForURL('**/governance/access');
+  await page.getByRole('button',{name:'详情',exact:true}).first().click();
+  await page.locator('.t-drawer').waitFor();
+  await page.goBack();await page.waitForURL('**/apps');
+  await page.goForward();await page.waitForURL('**/governance/access');
+  await page.locator('#main-content h1').waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await page.locator('.t-drawer:visible').count(),0);
+  results.push({scenario:'drawer-back-forward',round,passed:true});
+ }
+ if(reportPath)await writeFile(reportPath,JSON.stringify({schema:'COGNARA_R03_LIFECYCLE_STRESS_V1',results},null,2)+'\n');
+ return results;
+}
 async function chatFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
@@ -1122,6 +1163,7 @@ try {
  await page.goto('http://127.0.0.1:14173/apps');await page.waitForLoadState('networkidle');
  assert.equal(await page.locator('.application-card').filter({hasText:copiedApp.draft.basic.name}).count(),0);
  assert.equal(await page.locator('.application-card').filter({hasText:publishedDraft.draft.basic.name}).count(),1);
+ await lifecycleNavigationStress(page,process.env.COGNARA_R03_LIFECYCLE_REPORT);
  // R18 spot-page regression (v1.04): expanded surfaces + optional screenshot baseline.
  const r18Spots=[
   {slug:'login-public',path:'/login',publicLogin:true},
