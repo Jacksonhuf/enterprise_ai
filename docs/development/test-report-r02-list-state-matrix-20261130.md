@@ -2,14 +2,19 @@
 
 ## 覆盖
 
-在应用门户三态基础上扩展到认知资产、认知服务、治理资源授权、配置编辑器、通用偏好
-、模型配置、聊天会话、应用详情、发布历史和构建应用管理，共14个路由、36个状态：
+在应用门户三态基础上扩展到认知资产、认知服务、治理身份四类列表、治理资源授权、
+配置编辑器、通用偏好、模型配置、聊天会话、应用详情、发布历史和构建应用管理，
+共18个路由、48个状态：
 
 ```text
 /apps      empty / error / loading
 /assets    empty / error / loading
 /services  empty / error / loading
 /governance/access?tab=grants empty / error / loading
+/governance/access?tab=users empty / error / loading
+/governance/access?tab=groups empty / error / loading
+/governance/access?tab=clients empty / error / loading
+/governance/access?tab=roles empty / error / loading
 /build/apps/channel-replenishment/edit error / loading
 /settings/general error / loading
 /settings/models error / loading
@@ -37,6 +42,8 @@
 - References 页在搜索防抖未完成时 `collection.loading=false` 而顶层 `loading=true`，
   导致加载阶段提前显示空态；
 - 治理授权列表错误/加载阶段不应显示“没有匹配记录”；
+- 企业用户、用户组、应用身份和角色列表分别验证三态；静态列表错误恢复入口为“刷新”，
+  分页列表为“重新加载列表”，两处都必须可用且不能与空态叠加；
 - 三态截图必须先切换至真实1280×720，不能沿用前一窄屏抽页视口；视口写入机器报告。
 - 编辑器错误必须提供“重新加载草稿”，加载态只显示读取中；
 - 设置页首个认证偏好请求与页面加载请求隔离，避免测试延迟污染全局偏好状态。
@@ -54,7 +61,7 @@ npm run test:cognara                 159/159 PASS
 vue-tsc --noEmit                     PASS
 npm run build                        3459 modules PASS
 真实 F/G + Chromium 全门禁            PASS
-页面状态矩阵                          36/36 PASS
+页面状态矩阵                          48/48 PASS
 ```
 
 截图：
@@ -71,6 +78,18 @@ npm run build                        3459 modules PASS
 - [治理授权空态](artifacts/r02-governance-empty-1280.png)
 - [治理授权错误](artifacts/r02-governance-error-1280.png)
 - [治理授权加载](artifacts/r02-governance-loading-1280.png)
+- [治理用户空态](artifacts/r02-governance-users-empty-1280.png)
+- [治理用户错误](artifacts/r02-governance-users-error-1280.png)
+- [治理用户加载](artifacts/r02-governance-users-loading-1280.png)
+- [治理用户组空态](artifacts/r02-governance-groups-empty-1280.png)
+- [治理用户组错误](artifacts/r02-governance-groups-error-1280.png)
+- [治理用户组加载](artifacts/r02-governance-groups-loading-1280.png)
+- [治理应用身份空态](artifacts/r02-governance-clients-empty-1280.png)
+- [治理应用身份错误](artifacts/r02-governance-clients-error-1280.png)
+- [治理应用身份加载](artifacts/r02-governance-clients-loading-1280.png)
+- [治理角色空态](artifacts/r02-governance-roles-empty-1280.png)
+- [治理角色错误](artifacts/r02-governance-roles-error-1280.png)
+- [治理角色加载](artifacts/r02-governance-roles-loading-1280.png)
 - [配置编辑器错误](artifacts/r02-editor-error-1280.png)
 - [配置编辑器加载](artifacts/r02-editor-loading-1280.png)
 - [通用偏好错误](artifacts/r02-settings-error-1280.png)

@@ -137,6 +137,114 @@
       "passed": true
     },
     {
+      "route": "/governance/access?tab=users",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=users",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=users",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=groups",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=groups",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=groups",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=clients",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=clients",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=clients",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=roles",
+      "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=roles",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=roles",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
       "route": "/governance/audit",
       "state": "empty",
       "viewport": [
@@ -272,7 +380,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_5f50b6cde8c14a06dc64eb05",
+      "route": "/apps/channel-replenishment/chat/session_bd75d18795a0bd9a87bd69da",
       "state": "error",
       "viewport": [
         1280,
@@ -281,7 +389,7 @@
       "passed": true
     },
     {
-      "route": "/apps/channel-replenishment/chat/session_5f50b6cde8c14a06dc64eb05",
+      "route": "/apps/channel-replenishment/chat/session_bd75d18795a0bd9a87bd69da",
       "state": "loading",
       "viewport": [
         1280,

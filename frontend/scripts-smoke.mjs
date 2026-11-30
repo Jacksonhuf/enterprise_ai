@@ -203,8 +203,8 @@ async function catalogFailureStates(page,path,captureDir){
  }finally{release();await page.unroute(pattern);}
  return results;
 }
-async function governanceFailureStates(page,path,section,emptyText,captureDir){
- const pattern=`**/api/v1/cognitive/governance/${section}?**`;
+async function governanceFailureStates(page,path,section,emptyText,captureDir,isPaged=true){
+ const pattern=`**/api/v1/cognitive/governance/${section}`+(isPaged?'?**':'');
  const results=[];
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
@@ -224,7 +224,9 @@ async function governanceFailureStates(page,path,section,emptyText,captureDir){
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'治理测试不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('治理测试不可用',{exact:true}).waitFor();
-  await main.getByRole('button',{name:'重新加载列表',exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:isPaged?'重新加载列表':'刷新',exact:true});
+  await retry.waitFor();
+  assert.equal(await retry.isEnabled(),true);
   assert.equal(await main.getByText(emptyText,{exact:true}).count(),0);
  });
  expectedFailureConsole=false;
@@ -1004,6 +1006,10 @@ try {
  r02StateResults.push(...await catalogFailureStates(page,'/services',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await catalogFailureStates(page,'/assets',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=grants','grants','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=users','users','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=groups','groups','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=clients','clients','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
+ r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=roles','roles','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/audit','audit','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=exceptions','exceptions','当前没有已记录异常',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/operations?tab=usage','usage','当前尚无用量事件',process.env.COGNARA_R02_STATE_CAPTURE));
