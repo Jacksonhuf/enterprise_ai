@@ -80,6 +80,31 @@
       "scenario": "release-drawer-back-to-overview",
       "round": 4,
       "passed": true
+    },
+    {
+      "scenario": "unsaved-settings-back-forward",
+      "round": 0,
+      "passed": true
+    },
+    {
+      "scenario": "unsaved-settings-back-forward",
+      "round": 1,
+      "passed": true
+    },
+    {
+      "scenario": "unsaved-settings-back-forward",
+      "round": 2,
+      "passed": true
+    },
+    {
+      "scenario": "unsaved-settings-back-forward",
+      "round": 3,
+      "passed": true
+    },
+    {
+      "scenario": "unsaved-settings-back-forward",
+      "round": 4,
+      "passed": true
     }
   ]
 }

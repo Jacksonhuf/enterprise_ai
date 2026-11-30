@@ -8,6 +8,9 @@
 1. 审计列表请求保持挂起，立即离页到应用门户，再释放迟到响应；连续 5 轮。
 2. 打开治理对象详情 Drawer，使用浏览器后退卸载页面，再前进重新进入；连续 6 轮。
 3. 打开发布历史差异 Drawer，改变视口并通过浏览器后退回到应用概览；连续 5 轮。
+4. 从个人资料进入通用偏好，修改时区后后退触发未保存提示，确认离开后前进重入；连续 5 轮。
+
+压力场景在独立浏览器上下文中执行，避免前面数百次业务导航积累的历史栈影响后退目标。
 
 该专项只验证本地前端生命周期与真实 Go HTTP 宿主组合，不替代真实 SSO、生产网络、
 人工读屏、Figma 签收或生产 UAT。
@@ -17,6 +20,7 @@
 - 每次离页后释放审计响应，当前页面不得出现遗留 Drawer。
 - 每次 Drawer 后退/前进后重新进入治理页，页面标题可见，Drawer 必须保持关闭。
 - 发布历史差异 Drawer 在当前 Tab 地址被移除时必须关闭，不能遮挡概览。
+- 设置未保存 Dialog 完成离开后不得残留，前进重入应显示目标分区且无旧请求错误。
 - 完整 Chromium 门禁的 `pageerror`、组件错误和运行时错误集合必须为空。
 - 压力场景不改变业务数据、不执行发布，也不触发授权变更。
 
@@ -42,7 +46,8 @@
 late-audit-after-leave   5/5 PASS
 drawer-back-forward      6/6 PASS
 release-drawer-back-to-overview 5/5 PASS
-R03 stress scenarios    16/16 PASS
+unsaved-settings-back-forward 5/5 PASS
+R03 stress scenarios    21/21 PASS
 完整前端测试             159/159 PASS
 类型检查 / 生产构建      PASS
 browser 全门禁           PASS

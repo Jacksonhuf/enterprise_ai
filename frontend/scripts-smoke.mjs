@@ -499,9 +499,14 @@ async function permissionDenialStates(page,captureDir){
  }
  return results;
 }
-async function lifecycleNavigationStress(page,reportPath){
+async function lifecycleNavigationStress(browser,reportPath){
+ const page=await browser.newPage({timezoneId:'UTC'});
+ const failures=[];
+ page.on('pageerror',error=>{failures.push(error.message);console.error('R03 pageerror at '+page.url()+'\n'+error.stack);});
+ page.on('console',message=>{const text=message.text();if(message.type()==='error'&&!text.includes('Failed to load resource: the server responded with a status of 404 (Not Found)'))failures.push(text);});
  const results=[];
  await page.setViewportSize({width:1280,height:720});
+ await page.goto('http://127.0.0.1:14173/login',{waitUntil:'domcontentloaded'});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
  const auditPattern='**/api/v1/cognitive/governance/audit?**';
  for(let round=0;round<5;round++){
@@ -552,8 +557,28 @@ async function lifecycleNavigationStress(page,reportPath){
   await page.locator('.t-drawer').waitFor({state:'hidden'});
   results.push({scenario:'release-drawer-back-to-overview',round,passed:true});
  }
+ await page.goto('http://127.0.0.1:14173/settings/profile',{waitUntil:'domcontentloaded'});
+ for(let round=0;round<5;round++){
+  await page.getByRole('link',{name:'通用偏好',exact:true}).click();
+  await page.waitForURL('**/settings/general');
+  const timezone=page.getByRole('textbox',{name:'时区',exact:true});
+  await timezone.waitFor();
+  await timezone.fill('Europe/London');
+  await page.goBack();
+  const prompt=page.getByRole('dialog',{name:'离开未保存设置？'});
+  await prompt.waitFor();
+  await prompt.getByRole('button',{name:'离开',exact:true}).click();
+  await page.waitForURL('**/settings/profile');
+  await page.goForward();
+  await page.waitForURL('**/settings/general');
+  await timezone.waitFor();
+  assert.equal(await prompt.isVisible(),false);
+  results.push({scenario:'unsaved-settings-back-forward',round,passed:true});
+ }
  await page.setViewportSize({width:1280,height:720});
  if(reportPath)await writeFile(reportPath,JSON.stringify({schema:'COGNARA_R03_LIFECYCLE_STRESS_V1',results},null,2)+'\n');
+ assert.deepEqual(failures,[]);
+ await page.close();
  return results;
 }
 async function chatFailureStates(page,captureDir){
@@ -1179,7 +1204,7 @@ try {
  await page.goto('http://127.0.0.1:14173/apps');await page.waitForLoadState('networkidle');
  assert.equal(await page.locator('.application-card').filter({hasText:copiedApp.draft.basic.name}).count(),0);
  assert.equal(await page.locator('.application-card').filter({hasText:publishedDraft.draft.basic.name}).count(),1);
- await lifecycleNavigationStress(page,process.env.COGNARA_R03_LIFECYCLE_REPORT);
+ await lifecycleNavigationStress(browser,process.env.COGNARA_R03_LIFECYCLE_REPORT);
  // R18 spot-page regression (v1.04): expanded surfaces + optional screenshot baseline.
  const r18Spots=[
   {slug:'login-public',path:'/login',publicLogin:true},
