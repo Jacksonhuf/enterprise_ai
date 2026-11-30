@@ -3,7 +3,7 @@
   "gap_registry_link": "r02-page-api-open-gap-registry-v1.52.json",
   "supersedes_note": "Expands section-4 scope matrix with routes, views, R18 slugs, and explicit gaps; does not claim R02/R18 closeout.",
   "design_entry_count": 17,
-  "r18_spot_count_expected": 44,
+  "r18_spot_count_expected": 48,
   "entries": [
     {
       "design_id": "PAGE-001",
@@ -202,7 +202,7 @@
     "title": "Go 支撑配置子视图（计划挂靠项）",
     "routes": ["/settings/:section", "/assets", "/services"],
     "views": ["frontend/src/cognara/views/Settings.vue", "frontend/src/cognara/views/References.vue"],
-    "r18_slugs": ["settings-models", "settings-models-narrow", "assets-engineer", "assets-narrow", "settings-tenant", "settings-tenant-narrow"],
+    "r18_slugs": ["settings-models", "settings-models-narrow", "settings-profile", "settings-profile-narrow", "settings-general", "settings-general-narrow", "assets-engineer", "assets-narrow", "settings-tenant", "settings-tenant-narrow"],
     "primary_apis": ["GET /api/v1/cognitive/settings/models"],
     "link_mode": "partial_readonly_placeholders",
     "api_evidence": ["Chromium models + assets spots"],
@@ -232,7 +232,7 @@
   "r18_spot_automation": {
     "chromium_smoke": true,
     "pixel_baseline_ci": true,
-    "spot_count": 44,
+    "spot_count": 48,
     "manifest_sync_script": "scripts/validate-r18-spot-manifest-sync.py"
   }
 }

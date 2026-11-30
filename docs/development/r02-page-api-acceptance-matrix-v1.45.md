@@ -2,15 +2,15 @@
 
 > 口径：17个F/G设计条目逐条挂路由、源码、R18抽页、主要API与缺口；不表示R02/R18
 > 已关闭。机器源为 `fixtures/r02-page-api-acceptance-matrix-v1.45.json`，当前R18
-> manifest为44个抽页。
+> manifest为48个抽页。
 
 ## 当前状态
 
 | 指标 | 当前值 | 说明 |
 |---|---:|---|
 | 设计条目 | 17/17 | 已登记路由、视图和R18抽页 |
-| R18抽页 | 44/44 | 与 `frontend/r18-baselines/manifest.json`一致 |
-| 本地Chromium/pixel基线 | 44/44 | 仅本地/合成身份；不代表生产 |
+| R18抽页 | 48/48 | 与 `frontend/r18-baselines/manifest.json`一致 |
+| 本地Chromium/pixel基线 | 48/48 | 仅本地/合成身份；不代表生产 |
 | 真实身份/A–E | 0/17 | R09–R12阻塞 |
 | Figma逐字段核对 | 17/17 matched | 见field checklist v1.55 |
 | Figma最终人工签收 | 0/17 | 全局阻塞 |
@@ -45,7 +45,8 @@
 
 ## 挂靠项
 
-- `SETTINGS-SECTIONS`：`settings-models`、`settings-tenant`、`assets-engineer` 及窄屏；
+- `SETTINGS-SECTIONS`：`settings-models`、`settings-profile`、`settings-general`、
+  `settings-tenant`、`assets-engineer` 及窄屏；
 - 公共登录/拒绝态：`login-public`、`forbidden-user` 及窄屏；
 - 运维Drawer审计：`governance-ops-audit`及窄屏；
 - 服务目录：`services-engineer`与`services-narrow`均已存在。
