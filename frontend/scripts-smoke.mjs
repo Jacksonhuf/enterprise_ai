@@ -330,6 +330,47 @@ async function settingsFailureStates(page,captureDir){
  expectedFailureConsole=false;
  return results;
 }
+async function chatFailureStates(page,captureDir){
+ const results=[];
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-user'));
+ await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'networkidle'});
+ await page.locator('.application-card').first().getByRole('button',{name:/^进入应用：/}).click();
+ await page.waitForURL('**/chat/**');await page.locator('textarea').waitFor();
+ const chatPath=new URL(page.url()).pathname;
+ const pattern='**/api/v1/sessions/*?include_messages=false';
+ const handler=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'聊天测试不可用'}})});
+ await page.route(pattern,handler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+chatPath,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('聊天测试不可用',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重试进入会话',exact:true}).waitFor();
+  assert.equal(await main.getByLabel('继续提问',{exact:true}).isVisible(),false);
+  assert.equal(await main.locator('.message').count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'chat-error-1280.png')});}
+  results.push({route:chatPath,state:'error',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,handler);}
+ expectedFailureConsole=false;
+ let release;
+ const gate=new Promise(resolve=>{release=resolve});
+ const loadingHandler=async route=>{await gate;try{return await route.continue()}catch(error){if(String(error).includes('Route is already handled'))return;throw error}};
+ await page.route(pattern,loadingHandler);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+chatPath,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.locator('section[aria-busy="true"]').waitFor();
+  await main.getByText('正在进入应用会话',{exact:true}).waitFor();
+  assert.equal(await main.getByLabel('继续提问',{exact:true}).isVisible(),false);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'chat-loading-1280.png')});}
+  results.push({route:chatPath,state:'loading',viewport:[1280,720],passed:true});
+  release();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{release();await page.unroute(pattern);}
+ return results;
+}
 async function assertR18Spot(page,spot){
  const [w,h]=spot.viewport||[1280,720];
  const identity=r18ExpectedIdentity(spot);
@@ -848,6 +889,7 @@ try {
  r02StateResults.push(...await governanceFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await editorFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await chatFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  if(process.env.COGNARA_R02_STATE_REPORT)await writeFile(process.env.COGNARA_R02_STATE_REPORT,JSON.stringify({schema:'COGNARA_R02_STATE_MATRIX_V1',cases:r02StateResults},null,2)+'\n');
  const keyboardMatrix=[];
  for(const test of [

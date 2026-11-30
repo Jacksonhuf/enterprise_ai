@@ -144,6 +144,24 @@
         720
       ],
       "passed": true
+    },
+    {
+      "route": "/apps/channel-replenishment/chat/session_16d8b486d359eaca85e9426d",
+      "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/apps/channel-replenishment/chat/session_16d8b486d359eaca85e9426d",
+      "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
     }
   ]
 }
