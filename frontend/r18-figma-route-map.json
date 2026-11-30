@@ -18,7 +18,13 @@
         { "width": 1280, "height": 720 },
         { "width": 390, "height": 844 }
       ],
-      "states": ["default", "filtered-empty", "recent", "narrow"],
+      "states": [
+        "default",
+        "filtered-empty",
+        "recent",
+        "category-scope-pending",
+        "narrow"
+      ],
       "code": [
         "src/cognara/views/Applications.vue",
         "src/cognara/App.vue",
@@ -63,6 +69,8 @@
       "states": [
         "account-open",
         "account-focus-loop",
+        "account-switch-unavailable",
+        "account-panel-stacked",
         "admin-manage-enterprise",
         "narrow"
       ],
@@ -71,6 +79,33 @@
         "src/cognara/theme.css"
       ],
       "open_decision": "真实租户列表和切换依赖 R10；当前仅展示已认证的当前企业"
+    }
+  ],
+  "evidence": [
+    {
+      "frame_node_id": "4-2",
+      "states": ["category-scope-pending", "narrow"],
+      "level": "LOCAL_CHROMIUM_FIXTURE",
+      "report": "../docs/development/test-report-r18-application-category-scope-20261130.md",
+      "artifacts": [
+        "../docs/development/artifacts/r18-application-category-scope-1280.png",
+        "../docs/development/artifacts/r18-application-category-scope-390.png"
+      ]
+    },
+    {
+      "frame_node_id": "35-3354",
+      "states": [
+        "account-switch-unavailable",
+        "account-focus-loop",
+        "account-panel-stacked",
+        "narrow"
+      ],
+      "level": "LOCAL_CHROMIUM_FIXTURE",
+      "report": "../docs/development/test-report-r18-account-switch-scope-20261130.md",
+      "artifacts": [
+        "../docs/development/artifacts/r18-account-switch-scope-1280.png",
+        "../docs/development/artifacts/r18-account-switch-scope-390.png"
+      ]
     }
   ],
   "unmapped_routes": [

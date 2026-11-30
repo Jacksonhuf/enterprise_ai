@@ -4498,6 +4498,15 @@ Chromium发现并修复sticky侧栏层叠上下文不足导致页面Tab/空态�
 UI状态锚点通过；桌面与390px验证焦点恢复、面板置顶和无横向溢出。证据见
 [test-report-r18-account-switch-scope-20261130.md](test-report-r18-account-switch-scope-20261130.md)。
 
+### 2026-11-30 增量：R18 Figma节点与证据映射门禁
+
+为已绑定Figma节点增加`Frame → state → evidence level → report → artifacts`机器映射。
+分类范围与账户专项绑定各自状态、报告和1280/390截图；门禁校验状态归属、证据级别、
+报告/截图真实存在、报告引用截图及路径不越出仓库。3个节点、2组本地Chromium证据、
+9个未绑定路由和41个抽页继续受控，`design_signoff`仍为OPEN。本批只提高证据一致性，
+不升级为真实组件或生产验收。159项前端测试与R18映射门禁通过。证据见
+[test-report-r18-figma-evidence-map-20261130.md](test-report-r18-figma-evidence-map-20261130.md)。
+
 ### 2026-11-30 增量：R19等值过滤器授权交集
 
 修复`ROW_FILTER`合并时已有`eq`过滤值不在G1允许集合却改写成允许首项的越权放宽：
