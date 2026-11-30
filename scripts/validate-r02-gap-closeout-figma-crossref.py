@@ -12,7 +12,7 @@ PY = sys.executable
 
 def main() -> None:
     path = Path(sys.argv[1])
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     if doc.get("crossref_status") != "R02_GAP_CLOSEOUT_FIGMA_V151":
         raise SystemExit("crossref_status must be R02_GAP_CLOSEOUT_FIGMA_V151")
     subprocess.run(
@@ -26,7 +26,7 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    figma = json.loads(figma_path.read_text())
+    figma = json.loads(figma_path.read_text(encoding="utf-8"))
     if figma.get("checklist_status") not in (
         "R02_FIGMA_FIELD_CHECKLIST_V151",
         "R02_FIGMA_FIELD_CHECKLIST_V152",
@@ -35,7 +35,7 @@ def main() -> None:
         "R02_FIGMA_FIELD_CHECKLIST_V155",
     ):
         raise SystemExit("figma checklist must be V151 or V152")
-    closeout = json.loads((FX / doc["closeout_fixture"]).read_text())
+    closeout = json.loads((FX / doc["closeout_fixture"]).read_text(encoding="utf-8"))
     required = doc.get("required_matched_fields", {})
     closeout_ids = {item["design_id"] for item in closeout.get("items", [])}
     if set(required.keys()) != closeout_ids:
@@ -49,7 +49,7 @@ def main() -> None:
         for fid in field_ids:
             if fid not in got:
                 raise SystemExit(f"{did}: closeout requires matched figma field {fid}")
-    print(f"OK: gap closeout↔figma crossref ({len(required)} designs)")
+    print(f"OK: gap closeout<->figma crossref ({len(required)} designs)")
     print(f"Validated {path}")
 
 

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> None:
     path = Path(sys.argv[1])
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     if doc.get("shape_status") != "R02_PRODUCTION_UAT_SIGNOFF_SHAPE_V167":
         raise SystemExit("shape_status must be R02_PRODUCTION_UAT_SIGNOFF_SHAPE_V167")
     if not doc.get("not_production"):

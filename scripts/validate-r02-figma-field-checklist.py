@@ -10,7 +10,7 @@ MATRIX = ROOT / "docs/development/fixtures/r02-page-api-acceptance-matrix-v1.45.
 
 def main() -> None:
     path = Path(sys.argv[1])
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     if doc.get("checklist_status") not in (
         "R02_FIGMA_FIELD_CHECKLIST_V144",
         "R02_FIGMA_FIELD_CHECKLIST_V145",
@@ -76,7 +76,7 @@ def main() -> None:
     want = int(doc.get("design_entry_count", 17))
     if len(entries) != want:
         raise SystemExit(f"entries {len(entries)} != design_entry_count {want}")
-    matrix_ids = {e["design_id"] for e in json.loads(MATRIX.read_text()).get("entries", [])}
+    matrix_ids = {e["design_id"] for e in json.loads(MATRIX.read_text(encoding="utf-8")).get("entries", [])}
     seen: set[str] = set()
     for entry in entries:
         did = entry.get("design_id")

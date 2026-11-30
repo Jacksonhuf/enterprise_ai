@@ -13,7 +13,7 @@ PY = sys.executable
 
 def main() -> None:
     path = Path(sys.argv[1])
-    dd = json.loads(path.read_text())
+    dd = json.loads(path.read_text(encoding="utf-8"))
     if dd.get("drilldown_status") != "R02_MATRIX_ENTRY_GAP_R18_DRILLDOWN_V159":
         raise SystemExit("drilldown_status must be R02_MATRIX_ENTRY_GAP_R18_DRILLDOWN_V159")
     subprocess.run(
@@ -21,13 +21,13 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    matrix = json.loads((FX / dd["matrix_fixture"]).read_text())
+    matrix = json.loads((FX / dd["matrix_fixture"]).read_text(encoding="utf-8"))
     entries = matrix.get("entries", [])
     if len(entries) != int(dd.get("required_design_entries", 0)):
         raise SystemExit("required_design_entries mismatch")
-    manifest = json.loads((ROOT / "frontend/r18-baselines/manifest.json").read_text())
+    manifest = json.loads((ROOT / "frontend/r18-baselines/manifest.json").read_text(encoding="utf-8"))
     manifest_slugs = {s["slug"] for s in manifest.get("spots", [])}
-    text = (DOC / dd["r18_gap_doc"]).read_text()
+    text = (DOC / dd["r18_gap_doc"]).read_text(encoding="utf-8")
     for entry in entries:
         slugs = entry.get("r18_slugs", [])
         if not slugs:
@@ -47,7 +47,7 @@ def main() -> None:
         for g in sample.get("matrix_gaps", []):
             if not any(g in x or x in g for x in ent.get("gaps", [])):
                 raise SystemExit(f"sample gap {g} not in matrix for {sid}")
-    print(f"OK: matrix entry gap↔R18 drilldown ({len(entries)} entries)")
+    print(f"OK: matrix entry gap<->R18 drilldown ({len(entries)} entries)")
     print(f"Validated {path}")
 
 

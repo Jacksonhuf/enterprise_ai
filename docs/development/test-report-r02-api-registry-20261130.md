@@ -35,6 +35,11 @@ python scripts/validate-r02-r18-doc-sync.py PASS
 python scripts/validate-r18-spot-manifest-sync.py PASS
 ```
 
+同时在**未设置 `PYTHONUTF8`** 的 Windows 控制台，按 CI 参数运行全部16条 R02 门禁，
+全部通过。所有 R02 JSON/文档读取统一显式 `UTF-8`，结果输出改 ASCII `<->`，避免
+校验通过后因 GBK 控制台打印箭头而返回非零。该批量执行还修正了 PAGE-001 drilldown
+fixture 未包含新增 `apps-user` 的漂移。
+
 ## 边界
 
 本门禁证明页面矩阵引用的路径/方法已在 Go 路由表登记，不证明每个 API 的真实MySQL、

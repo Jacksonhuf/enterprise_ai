@@ -13,7 +13,7 @@ PY = sys.executable
 
 def main() -> None:
     path = Path(sys.argv[1])
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     if doc.get("rehearsal_status") != "R02_FIGMA_PIXEL_GREEN_UAT_V167":
         raise SystemExit("rehearsal_status must be R02_FIGMA_PIXEL_GREEN_UAT_V167")
     subprocess.run(
@@ -41,12 +41,12 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    reg = json.loads((FX / doc["open_gap_registry_fixture"]).read_text())
+    reg = json.loads((FX / doc["open_gap_registry_fixture"]).read_text(encoding="utf-8"))
     remain = set(doc.get("global_gaps_remain_open", []))
     for gap in remain:
         if gap not in reg.get("global_gaps_expected", []):
             raise SystemExit(f"{gap} must stay in open gap registry")
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     slugs = {s["slug"] for s in manifest["spots"]}
     for slug in doc.get("pixel_green_spot_slugs", []):
         if slug not in slugs:

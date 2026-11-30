@@ -12,7 +12,7 @@ PY = sys.executable
 
 def main() -> None:
     path = Path(sys.argv[1])
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     if doc.get("rehearsal_status") != "R02_GLOBAL_GAP_ITEM_CLOSEOUT_V168":
         raise SystemExit("rehearsal_status must be R02_GLOBAL_GAP_ITEM_CLOSEOUT_V168")
     subprocess.run(
@@ -35,8 +35,8 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    reg = json.loads((FX / doc["open_gap_registry_fixture"]).read_text())
-    visual = json.loads((FX / doc["global_gap_visual_fixture"]).read_text())
+    reg = json.loads((FX / doc["open_gap_registry_fixture"]).read_text(encoding="utf-8"))
+    visual = json.loads((FX / doc["global_gap_visual_fixture"]).read_text(encoding="utf-8"))
     expected = set(reg.get("global_gaps_expected", []))
     panels = set(visual.get("panels", {}).get("global_blockers", []))
     if expected != panels:

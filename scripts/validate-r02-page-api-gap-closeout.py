@@ -14,11 +14,11 @@ FORBIDDEN_AFTER_CLOSEOUT = {
 
 def main() -> None:
     path = Path(sys.argv[1])
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding="utf-8"))
     if doc.get("closeout_status") != "R02_GAP_CLOSEOUT_V149":
         raise SystemExit("closeout_status must be R02_GAP_CLOSEOUT_V149")
     matrix_path = FX / doc["matrix_fixture"]
-    matrix = json.loads(matrix_path.read_text())
+    matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
     entries_by_id = {e["design_id"]: e for e in matrix.get("entries", [])}
     for item in doc.get("items", []):
         did = item.get("design_id", "")

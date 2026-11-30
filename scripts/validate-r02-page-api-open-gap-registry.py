@@ -12,7 +12,7 @@ PY = sys.executable
 
 def main() -> None:
     path = Path(sys.argv[1])
-    reg = json.loads(path.read_text())
+    reg = json.loads(path.read_text(encoding="utf-8"))
     if reg.get("registry_status") != "R02_OPEN_GAP_REGISTRY_V152":
         raise SystemExit("registry_status must be R02_OPEN_GAP_REGISTRY_V152")
     matrix_path = FX / reg["matrix_fixture"]
@@ -21,7 +21,7 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    matrix = json.loads(matrix_path.read_text())
+    matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
     want = reg.get("matrix_status_required")
     if matrix.get("matrix_status") != want:
         raise SystemExit(f"matrix_status must be {want}")
@@ -30,7 +30,7 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    closeout = json.loads((FX / reg["closeout_fixture"]).read_text())
+    closeout = json.loads((FX / reg["closeout_fixture"]).read_text(encoding="utf-8"))
     if len(closeout.get("items", [])) != int(reg.get("engineering_closeout_count", 0)):
         raise SystemExit("engineering_closeout_count mismatch")
     rollup: dict[str, list[str]] = {}

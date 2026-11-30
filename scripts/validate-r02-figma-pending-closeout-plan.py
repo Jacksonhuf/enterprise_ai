@@ -12,7 +12,7 @@ PY = sys.executable
 
 def main() -> None:
     path = Path(sys.argv[1])
-    plan = json.loads(path.read_text())
+    plan = json.loads(path.read_text(encoding="utf-8"))
     status = plan.get("plan_status")
     if status not in (
         "R02_FIGMA_PENDING_CLOSEOUT_PLAN_V153",
@@ -26,7 +26,7 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    figma = json.loads(figma_path.read_text())
+    figma = json.loads(figma_path.read_text(encoding="utf-8"))
     pending: list[tuple[str, str]] = []
     for entry in figma.get("entries", []):
         did = entry["design_id"]

@@ -6,7 +6,7 @@
   "required_design_entries": 17,
   "sample_entry_links": [
     {"design_id": "CAND-14", "matrix_gaps": ["REAL_SAMPLING", "FIGMA_SIGNOFF"], "r18_slugs": ["services-engineer", "services-narrow"]},
-    {"design_id": "PAGE-001", "matrix_gaps": ["REAL_MODEL_AE", "FIGMA_SIGNOFF"], "r18_slugs": ["apps-narrow", "chat-user", "session-sidebar", "chat-user-narrow", "session-sidebar-narrow"]}
+    {"design_id": "PAGE-001", "matrix_gaps": ["REAL_MODEL_AE", "FIGMA_SIGNOFF"], "r18_slugs": ["apps-user", "apps-narrow", "chat-user", "session-sidebar", "chat-user-narrow", "session-sidebar-narrow"]}
   ],
   "notes": "条目级 gap↔R18 slug 下钻；CI 全量校验 17 条目"
 }

@@ -12,7 +12,7 @@ PY = sys.executable
 
 def main() -> None:
     path = Path(sys.argv[1])
-    link = json.loads(path.read_text())
+    link = json.loads(path.read_text(encoding="utf-8"))
     link_status = link.get("link_status")
     if link_status not in (
         "R02_MATRIX_FIGMA_BIDIRECTIONAL_V150",
@@ -32,8 +32,8 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    matrix = json.loads(matrix_path.read_text())
-    figma = json.loads(figma_path.read_text())
+    matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
+    figma = json.loads(figma_path.read_text(encoding="utf-8"))
     if matrix.get("matrix_status") not in (
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V149",
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V150",
@@ -91,7 +91,7 @@ def main() -> None:
         )
         if pending:
             raise SystemExit("rehearsal_all_fields_matched requires zero pending")
-    print(f"OK: matrix↔figma bidirectional ({total_matched} matched fields)")
+    print(f"OK: matrix<->figma bidirectional ({total_matched} matched fields)")
     print(f"Validated {path}")
 
 

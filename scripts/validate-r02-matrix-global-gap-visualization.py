@@ -12,7 +12,7 @@ PY = sys.executable
 
 def main() -> None:
     path = Path(sys.argv[1])
-    vis = json.loads(path.read_text())
+    vis = json.loads(path.read_text(encoding="utf-8"))
     status = vis.get("visual_status")
     if status not in (
         "R02_GLOBAL_GAP_VISUAL_V154",
@@ -31,7 +31,7 @@ def main() -> None:
         check=True,
         cwd=ROOT,
     )
-    matrix = json.loads(matrix_path.read_text())
+    matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
     panels = vis.get("panels", {})
     global_list = panels.get("global_blockers", [])
     matrix_global = matrix.get("r18_global_gaps", [])
