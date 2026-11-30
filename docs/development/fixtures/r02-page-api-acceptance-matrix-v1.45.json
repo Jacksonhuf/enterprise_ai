@@ -11,7 +11,7 @@
       "routes": ["/apps"],
       "views": ["frontend/src/cognara/views/Applications.vue"],
       "r18_slugs": ["apps-user", "apps-narrow", "chat-user", "session-sidebar", "chat-user-narrow", "session-sidebar-narrow"],
-      "primary_apis": ["GET /api/v1/cognitive/apps", "GET /api/v1/cognitive/governance/grants"],
+      "primary_apis": ["GET /api/v1/cognitive/apps"],
       "link_mode": "mock_demo_identity",
       "api_evidence": ["cognara-contract.jsonl", "Chromium scripts-smoke.mjs"],
       "gaps": ["REAL_MODEL_AE", "FIELD_BY_FIELD", "FIGMA_SIGNOFF", "KEYBOARD_A11Y"]
@@ -23,9 +23,9 @@
       "views": ["frontend/src/cognara/views/Chat.vue"],
       "r18_slugs": ["chat-user", "chat-user-narrow"],
       "primary_apis": [
-        "POST /api/v1/sessions",
+        "POST /api/v1/cognitive/apps/{app_id}/sessions",
         "GET /api/v1/sessions/continue-stream/{id}",
-        "GET /api/v1/messages/{id}/load"
+        "GET /api/v1/messages/{session_id}/load"
       ],
       "link_mode": "mock_ae_chain",
       "api_evidence": ["TestR07Schema8RevokedHistoryRedaction", "TestR20Schema8DualHostContinueStreamReplay", "r02-mysql-api-evidence-v0.85.md"],
@@ -70,7 +70,7 @@
       "routes": ["/build/apps/:appId"],
       "views": ["frontend/src/cognara/views/ApplicationDetail.vue"],
       "r18_slugs": ["app-detail-build", "app-detail-build-narrow"],
-      "primary_apis": ["GET /api/v1/cognitive/apps/{id}"],
+      "primary_apis": ["GET /api/v1/cognitive/apps/{app_id}"],
       "link_mode": "mock_demo_identity",
       "api_evidence": ["Chromium SPA transitions"],
       "gaps": ["FIGMA_SIGNOFF", "DISABLE_WITHDRAW_NOT_DEFAULT"]
@@ -81,7 +81,10 @@
       "routes": ["/build/apps/:appId"],
       "views": ["frontend/src/cognara/views/ApplicationDetail.vue"],
       "r18_slugs": ["build-releases", "build-releases-narrow"],
-      "primary_apis": ["POST /api/v1/cognitive/apps/{id}/releases", "POST .../restore-draft"],
+      "primary_apis": [
+        "GET /api/v1/cognitive/apps/{app_id}/releases",
+        "PUT /api/v1/cognitive/apps/{app_id}"
+      ],
       "link_mode": "mock_demo_identity",
       "api_evidence": ["Chromium historical release restore"],
       "gaps": ["ONLINE_ROLLBACK_OUT_OF_SCOPE"]
@@ -136,7 +139,10 @@
       "routes": ["/governance/access?tab=grants"],
       "views": ["frontend/src/cognara/views/Governance.vue"],
       "r18_slugs": ["governance-access", "governance-grants-narrow"],
-      "primary_apis": ["POST/DELETE /api/v1/cognitive/governance/grants"],
+      "primary_apis": [
+        "POST /api/v1/cognitive/governance/grants",
+        "DELETE /api/v1/cognitive/governance/grants/{id}"
+      ],
       "link_mode": "mock_demo_identity",
       "api_evidence": ["TestR20Schema8DualHostConcurrentGrants", "r02-mysql-api-evidence-v0.85.md"],
       "gaps": ["REAL_SUBJECT_SCOPE", "FIGMA_SIGNOFF"]
@@ -169,7 +175,10 @@
       "routes": ["/governance/operations?tab=exceptions"],
       "views": ["frontend/src/cognara/views/Governance.vue"],
       "r18_slugs": ["governance-ops-exceptions", "governance-ops-exceptions-narrow"],
-      "primary_apis": ["GET/PUT /api/v1/cognitive/governance/exceptions"],
+      "primary_apis": [
+        "GET /api/v1/cognitive/governance/{section}",
+        "POST /api/v1/cognitive/governance/exceptions/{id}/status"
+      ],
       "link_mode": "mock_demo_identity",
       "api_evidence": ["Chromium exception lifecycle", "TestR20Schema8DualHost exceptions CAS"],
       "gaps": ["FIGMA_SIGNOFF"]
@@ -191,7 +200,10 @@
       "routes": ["/governance/operations?tab=settings", "/settings/:section"],
       "views": ["frontend/src/cognara/views/Governance.vue", "frontend/src/cognara/views/Settings.vue"],
       "r18_slugs": ["governance-ops-settings", "governance-ops-settings-narrow"],
-      "primary_apis": ["GET/PUT /api/v1/cognitive/settings/{section}", "GET /api/v1/settings/public"],
+      "primary_apis": [
+        "GET /api/v1/cognitive/settings/{section}",
+        "PUT /api/v1/cognitive/settings/{section}"
+      ],
       "link_mode": "mock_demo_identity",
       "api_evidence": ["R01 PR40", "TestR20Schema8DualHostSettingsProfileCAS", "Chromium public notice"],
       "gaps": ["NO_FULL_USER_BROADCAST", "FIGMA_SIGNOFF"]

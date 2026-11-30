@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate R02 page/API acceptance matrix fixture against router, views, and R18 manifest (v1.43)."""
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -8,6 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FX = ROOT / "docs/development/fixtures"
 ROUTER = ROOT / "frontend/src/cognara/router.ts"
 MANIFEST = ROOT / "frontend/r18-baselines/manifest.json"
+SERVER = ROOT / "backend/platform/internal/platform/api/server.go"
+API_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH) (/[^\s]+)$")
+REGISTERED_RE = re.compile(r'(?:add|HandleFunc)\("(GET|POST|PUT|DELETE|PATCH) (/[^"]+)"')
 
 
 def route_patterns(router_text: str) -> list[str]:
@@ -17,6 +21,31 @@ def route_patterns(router_text: str) -> list[str]:
         if line.startswith('path: "'):
             paths.append(line.split('"')[1])
     return paths
+
+
+def path_segments(path: str) -> list[str]:
+    return [segment for segment in path.split("/") if segment]
+
+
+def api_matches(want: tuple[str, str], registered: tuple[str, str]) -> bool:
+    want_method, want_path = want
+    registered_method, registered_path = registered
+    if want_method != registered_method:
+        return False
+    want_parts = path_segments(want_path)
+    registered_parts = path_segments(registered_path)
+    if len(want_parts) != len(registered_parts):
+        return False
+    for wanted, actual in zip(want_parts, registered_parts):
+        actual_parameter = actual.startswith("{") and actual.endswith("}")
+        wanted_parameter = wanted.startswith("{") and wanted.endswith("}")
+        if actual_parameter:
+            if not wanted_parameter and not wanted:
+                return False
+            continue
+        if wanted_parameter or wanted != actual:
+            return False
+    return True
 
 
 def main() -> None:
@@ -50,6 +79,13 @@ def main() -> None:
         raise SystemExit(f"manifest spot count {len(manifest_slugs)} != {expected_spots}")
     router_text = ROUTER.read_text(encoding="utf-8")
     patterns = route_patterns(router_text)
+    registered_apis = [
+        (method, api_path)
+        for method, api_path in REGISTERED_RE.findall(SERVER.read_text(encoding="utf-8"))
+    ]
+    if not registered_apis:
+        raise SystemExit("no registered APIs parsed from server.go")
+    primary_apis: list[str] = []
     for entry in entries:
         for route in entry.get("routes", []):
             base = route.split("?")[0].split(":")[0].rstrip("/") or "/"
@@ -64,6 +100,7 @@ def main() -> None:
             vp = ROOT / view
             if not vp.is_file():
                 raise SystemExit(f"{entry['design_id']}: missing view file {view}")
+        primary_apis.extend(entry.get("primary_apis", []))
     def ingest_extra(block: dict | None, label: str) -> None:
         if not block:
             return
@@ -83,12 +120,24 @@ def main() -> None:
     extra = matrix.get("settings_sections_entry")
     if extra:
         all_matrix_slugs.update(extra.get("r18_slugs", []))
+        primary_apis.extend(extra.get("primary_apis", []))
     for block in matrix.get("supplementary_r18_mappings", []):
         all_matrix_slugs.update(block.get("r18_slugs", []))
     uncovered = manifest_slugs - all_matrix_slugs
     if uncovered:
         raise SystemExit(f"R18 slugs not mapped to any design entry: {sorted(uncovered)}")
-    print(f"OK: R02 matrix ({len(entries)} design entries, {len(all_matrix_slugs)} R18 slugs mapped)")
+    for api in primary_apis:
+        match = API_RE.fullmatch(api)
+        if not match:
+            raise SystemExit(f"primary API must be exactly 'METHOD path': {api}")
+        wanted = (match.group(1), match.group(2))
+        if not any(api_matches(wanted, actual) for actual in registered_apis):
+            raise SystemExit(f"primary API is not registered in server.go: {api}")
+    print(
+        f"OK: R02 matrix ({len(entries)} design entries, "
+        f"{len(all_matrix_slugs)} R18 slugs, "
+        f"{len(set(primary_apis))} unique APIs mapped)"
+    )
     print(f"Validated {path}")
 
 
