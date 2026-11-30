@@ -173,6 +173,7 @@ const application = ref<Application | null>(null), selected = ref<Release | null
 const tab = ref(applicationDetailTab(route.query.tab)), error = ref(""), compareTarget = ref("draft");
 function changeTab(value: unknown) {
   selected.value = null;
+  restore.close();
   tab.value = applicationDetailTab(value);
   void router.push({
     path: route.path,
@@ -181,7 +182,10 @@ function changeTab(value: unknown) {
 }
 watch(() => route.query.tab, value => {
   const next = applicationDetailTab(value);
-  if(next !== tab.value) selected.value = null;
+  if(next !== tab.value) {
+    selected.value = null;
+    restore.close();
+  }
   tab.value = next;
 });
 const current = computed(() => application.value?.releases?.find(r => r.release_id === application.value?.current_release_id));

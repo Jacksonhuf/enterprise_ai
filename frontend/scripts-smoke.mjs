@@ -557,6 +557,26 @@ async function lifecycleNavigationStress(browser,reportPath){
   await page.locator('.t-drawer').waitFor({state:'hidden'});
   results.push({scenario:'release-drawer-back-to-overview',round,passed:true});
  }
+ for(let round=0;round<5;round++){
+  await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment',{waitUntil:'domcontentloaded'});
+  await page.getByRole('tab',{name:'发布历史',exact:true}).click();
+  await page.waitForURL('**/build/apps/channel-replenishment?tab=releases');
+  const releaseRow=page.locator('table[aria-label="应用发布历史"] tbody tr').nth(1);
+  await releaseRow.waitFor();
+  await releaseRow.getByRole('button',{name:'查看配置差异',exact:true}).click();
+  const drawer=page.locator('.t-drawer');
+  await drawer.waitFor();
+  const restoreButton=drawer.getByRole('button',{name:'恢复为草稿',exact:true});
+  await restoreButton.waitFor();assert.equal(await restoreButton.isEnabled(),true);
+  await restoreButton.click();
+  const restoreDialog=page.getByRole('dialog',{name:'确认恢复为草稿'});
+  await restoreDialog.waitFor();
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/build/apps/channel-replenishment'&&!url.searchParams.has('tab'));
+  await restoreDialog.waitFor({state:'hidden'});
+  await drawer.waitFor({state:'hidden'});
+  results.push({scenario:'restore-dialog-back-to-overview',round,passed:true});
+ }
  await page.goto('http://127.0.0.1:14173/settings/profile',{waitUntil:'domcontentloaded'});
  for(let round=0;round<5;round++){
   await page.getByRole('link',{name:'通用偏好',exact:true}).click();
