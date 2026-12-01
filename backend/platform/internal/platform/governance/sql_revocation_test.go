@@ -43,6 +43,20 @@ func TestSQLRevocationStoreSQLiteLifecycleDualInstanceRestartAndFailClosed(t *te
 	now := time.Date(2026, 12, 1, 13, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 
+	// Runtime startup MUST fail closed on an unmigrated DB and MUST NOT auto-create the table.
+	if _, err := NewSQLRevocationStore(ctx, dbA, "sqlite"); err == nil {
+		t.Fatal("expected fail-closed error on unmigrated sqlite db")
+	}
+	var tableCount int
+	if err := dbA.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='cognara_fg_revocations'`).Scan(&tableCount); err != nil || tableCount != 0 {
+		t.Fatalf("NewSQLRevocationStore must not execute DDL on startup: count=%d err=%v", tableCount, err)
+	}
+
+	// Explicit migration creates and validates the table.
+	if err := MigrateSQLRevocationSchema(ctx, dbA, "sqlite"); err != nil {
+		t.Fatalf("MigrateSQLRevocationSchema sqlite: %v", err)
+	}
+
 	storeA, err := NewSQLRevocationStore(ctx, dbA, "sqlite")
 	if err != nil {
 		t.Fatalf("NewSQLRevocationStore A: %v", err)
@@ -179,6 +193,18 @@ func TestSQLRevocationStoreMySQLDualConnectionMonotonicAndPrune(t *testing.T) {
 		t.Fatalf("open mysql B: %v", err)
 	}
 	defer dbB.Close()
+
+	// Unmigrated MySQL must fail closed without creating cognara_fg_revocations.
+	if _, err := NewSQLRevocationStore(ctx, dbA, "mysql"); err == nil {
+		t.Fatal("expected fail-closed error on unmigrated mysql db")
+	}
+	var mysqlTableCount int
+	if err := dbA.QueryRow(`SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='cognara_fg_revocations'`).Scan(&mysqlTableCount); err != nil || mysqlTableCount != 0 {
+		t.Fatalf("NewSQLRevocationStore must not execute DDL on MySQL startup: count=%d err=%v", mysqlTableCount, err)
+	}
+	if err := MigrateSQLRevocationSchema(ctx, dbA, "mysql"); err != nil {
+		t.Fatalf("MigrateSQLRevocationSchema mysql: %v", err)
+	}
 
 	storeA, err := NewSQLRevocationStore(ctx, dbA, "mysql")
 	if err != nil {

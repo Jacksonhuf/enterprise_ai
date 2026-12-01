@@ -15,9 +15,23 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/platform/adapters/host"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
+
+func migrateSQLiteRevocationsForTest(t *testing.T, storePath string) {
+	t.Helper()
+	st, err := app.OpenSQLite(storePath)
+	if err != nil {
+		t.Fatalf("open sqlite store for revocation migration: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	db, dialect := st.SQLDB()
+	if err := governance.MigrateSQLRevocationSchema(context.Background(), db, dialect); err != nil {
+		t.Fatalf("MigrateSQLRevocationSchema(%s): %v", storePath, err)
+	}
+}
 
 type stubResourceCleaner struct {
 	names []string
@@ -223,6 +237,7 @@ func TestRegisterFormalPlatformFullLifecycleAndRoutes(t *testing.T) {
 	if err := seedStore.Close(); err != nil {
 		t.Fatalf("close seed store: %v", err)
 	}
+	migrateSQLiteRevocationsForTest(t, storePath)
 
 	cfg := FormalPlatformConfig{
 		Enabled:            true,
@@ -381,10 +396,12 @@ func TestFormalPlatformInternalCallbackListenerAuthAndShutdown(t *testing.T) {
 	addr := probe.Addr().String()
 	_ = probe.Close()
 
+	storePath := filepath.Join(t.TempDir(), "internal-cb.sqlite")
+	migrateSQLiteRevocationsForTest(t, storePath)
 	cfg := FormalPlatformConfig{
 		Enabled:            true,
 		StoreDriver:        "sqlite",
-		StorePath:          filepath.Join(t.TempDir(), "internal-cb.sqlite"),
+		StorePath:          storePath,
 		CognitiveURL:       "http://127.0.0.1:18082",
 		ServiceToken:       "internal-cb-token",
 		SigningKey:         []byte("0123456789abcdef0123456789abcdef"),
@@ -434,3 +451,51 @@ func TestFormalPlatformInternalCallbackListenerAuthAndShutdown(t *testing.T) {
 		t.Fatal("expected internal listener to be closed after cleanup")
 	}
 }
+
+func TestFormalPlatformFailsClosedWithoutExplicitRevocationMigration(t *testing.T) {
+	storePath := filepath.Join(t.TempDir(), "unmigrated-formal.sqlite")
+	cfg := FormalPlatformConfig{
+		Enabled:           true,
+		StoreDriver:       "sqlite",
+		StorePath:         storePath,
+		CognitiveURL:      "http://127.0.0.1:18082",
+		ServiceToken:      "formal-unmigrated-token",
+		SigningKey:        []byte("0123456789abcdef0123456789abcdef"),
+		StartOutboxWorker: false,
+	}
+	if _, _, err := buildFormalPlatformRuntime(cfg); err == nil {
+		t.Fatal("expected formal platform startup to fail closed when cognara_fg_revocations is unmigrated")
+	} else if !strings.Contains(err.Error(), "cognara-migrate-revocations") {
+		t.Fatalf("expected error mentioning cognara-migrate-revocations, got %v", err)
+	}
+
+	// Verify startup did NOT implicitly execute DDL to create cognara_fg_revocations.
+	st, err := app.OpenSQLite(storePath)
+	if err != nil {
+		t.Fatalf("open sqlite store to inspect tables: %v", err)
+	}
+	db, _ := st.SQLDB()
+	var tableCount int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='cognara_fg_revocations'`).Scan(&tableCount); err != nil {
+		_ = st.Close()
+		t.Fatalf("inspect sqlite_master: %v", err)
+	}
+	_ = st.Close()
+	if tableCount != 0 {
+		t.Fatalf("formal runtime startup must not auto-create cognara_fg_revocations; tableCount=%d", tableCount)
+	}
+
+	// After explicit migration, formal runtime startup succeeds cleanly.
+	migrateSQLiteRevocationsForTest(t, storePath)
+	sessions, cleanup, err := buildFormalPlatformRuntime(cfg)
+	if err != nil {
+		t.Fatalf("buildFormalPlatformRuntime after explicit migration failed: %v", err)
+	}
+	if sessions == nil || cleanup == nil {
+		t.Fatal("expected non-nil sessions and cleanup after explicit migration")
+	}
+	if err := cleanup(); err != nil {
+		t.Fatalf("cleanup failed: %v", err)
+	}
+}
+

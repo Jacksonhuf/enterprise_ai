@@ -10,6 +10,7 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -263,7 +264,33 @@ def check_configured_application_routes(base: str, owner: str, other: str) -> st
     return session_id
 
 
-def check_formal_env_fail_closed_startup(binary: Path, temp: Path) -> None:
+def run_revocation_migrator(
+    migrator: Path | None,
+    sqlite_path: Path,
+    mode: str,
+) -> subprocess.CompletedProcess[str]:
+    if migrator is not None:
+        cmd = [str(migrator), "--driver", "sqlite", "--sqlite-path", str(sqlite_path), mode]
+    else:
+        cmd = [
+            "go",
+            "run",
+            "-tags=nomsgpack",
+            "./cmd/cognara-migrate-revocations",
+            "--driver",
+            "sqlite",
+            "--sqlite-path",
+            str(sqlite_path),
+            mode,
+        ]
+    return subprocess.run(cmd, cwd=PLATFORM, capture_output=True, text=True, timeout=60)
+
+
+def check_formal_env_fail_closed_startup(
+    binary: Path,
+    temp: Path,
+    migrator: Path | None,
+) -> None:
     env = {
         **os.environ,
         "DB_DRIVER": "sqlite",
@@ -308,6 +335,34 @@ def check_formal_env_fail_closed_startup(binary: Path, temp: Path) -> None:
     )
     if proc2.returncode == 0:
         raise RuntimeError("formal host unexpectedly started with insecure http COGNARA_IDENTITY_DIR_URL")
+
+    # Valid formal config against an unmigrated SQLite DB must fail closed AND must not run DDL.
+    unmigrated_db = temp / "unmigrated-fg.sqlite"
+    unmigrated_env = {
+        **env,
+        "COGNARA_STORE_PATH": str(unmigrated_db),
+        "COGNARA_SIGNING_KEY": "r15-formal-env-signing-key-32bytes",
+    }
+    proc3 = subprocess.run(
+        [str(binary)],
+        cwd=PLATFORM,
+        env=unmigrated_env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    if proc3.returncode == 0:
+        raise RuntimeError("formal host unexpectedly started against unmigrated revocation schema")
+    if unmigrated_db.exists():
+        with sqlite3.connect(str(unmigrated_db)) as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='cognara_fg_revocations'"
+            ).fetchone()
+            if row and row[0] != 0:
+                raise RuntimeError("formal host startup unexpectedly auto-created cognara_fg_revocations")
+    check_unmigrated = run_revocation_migrator(migrator, unmigrated_db, "--check")
+    if check_unmigrated.returncode == 0:
+        raise RuntimeError("cognara-migrate-revocations --check unexpectedly passed on unmigrated DB")
 
 
 def sign_delegation_token(
@@ -516,12 +571,19 @@ def main() -> int:
                         help="run a cmd/server Go test binary with the isolated F/G provider")
     parser.add_argument("--formal-env", action="store_true",
                         help="run the real cmd/server binary with COGNARA_FORMAL_ENABLED=true")
+    parser.add_argument("--revocation-migrator", default="",
+                        help="optional built cognara-migrate-revocations binary for --formal-env")
     args = parser.parse_args()
     if args.fg_fixture and args.formal_env:
         raise SystemExit("--fg-fixture and --formal-env are mutually exclusive")
     binary = Path(args.server).resolve()
     if not binary.is_file():
         raise SystemExit(f"server binary does not exist: {binary}")
+    migrator: Path | None = None
+    if args.revocation_migrator:
+        migrator = Path(args.revocation_migrator).resolve()
+        if not migrator.is_file():
+            raise SystemExit(f"revocation migrator binary does not exist: {migrator}")
 
     marker = uuid.uuid4().hex[:8]
     password = "R15Strong!234"
@@ -537,13 +599,26 @@ def main() -> int:
             internal_base = ""
             service_token = "r15-formal-env-service-token"
             if args.formal_env:
-                check_formal_env_fail_closed_startup(binary, temp)
+                check_formal_env_fail_closed_startup(binary, temp, migrator)
+                fg_db = temp / "fg-formal.sqlite"
+                apply_res = run_revocation_migrator(migrator, fg_db, "--apply")
+                if apply_res.returncode != 0:
+                    raise RuntimeError(
+                        f"explicit revocation migration failed (rc={apply_res.returncode}): "
+                        f"{apply_res.stdout} {apply_res.stderr}"
+                    )
+                check_res = run_revocation_migrator(migrator, fg_db, "--check")
+                if check_res.returncode != 0:
+                    raise RuntimeError(
+                        f"revocation schema --check failed after --apply (rc={check_res.returncode}): "
+                        f"{check_res.stdout} {check_res.stderr}"
+                    )
                 internal_port = free_port()
                 internal_base = f"http://127.0.0.1:{internal_port}"
                 formal_env = {
                     "COGNARA_FORMAL_ENABLED": "true",
                     "COGNARA_STORE_DRIVER": "sqlite",
-                    "COGNARA_STORE_PATH": str(temp / "fg-formal.sqlite"),
+                    "COGNARA_STORE_PATH": str(fg_db),
                     "COGNARA_COGNITIVE_URL": "http://127.0.0.1:18081",
                     "COGNARA_SERVICE_TOKEN": service_token,
                     "COGNARA_SIGNING_KEY": "r15-formal-env-signing-key-32bytes",

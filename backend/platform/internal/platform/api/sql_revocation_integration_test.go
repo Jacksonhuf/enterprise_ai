@@ -43,6 +43,24 @@ func runDualInstanceSQLRevocationScenario(t *testing.T, openStore func() *app.St
 	prevSigningKey := []byte("r09-r20-prev-signing-key-32bytes")
 	currSigningKey := []byte("r09-r20-curr-signing-key-32bytes")
 
+	// Explicit one-time migration before any runtime instances boot; verify unmigrated fails closed first.
+	bootstrapStore := openStore()
+	bootDB, bootDialect := bootstrapStore.SQLDB()
+	if bootDB == nil || bootDialect == "" {
+		t.Fatalf("expected SQL-backed store, got dialect=%q", bootDialect)
+	}
+	if _, err := governance.NewSQLRevocationStore(ctx, bootDB, bootDialect); err == nil {
+		_ = bootstrapStore.Close()
+		t.Fatalf("expected fail-closed error before explicit revocation migration (%s)", bootDialect)
+	}
+	if err := governance.MigrateSQLRevocationSchema(ctx, bootDB, bootDialect); err != nil {
+		_ = bootstrapStore.Close()
+		t.Fatalf("MigrateSQLRevocationSchema(%s): %v", bootDialect, err)
+	}
+	if err := bootstrapStore.Close(); err != nil {
+		t.Fatalf("close bootstrapStore: %v", err)
+	}
+
 	newInstance := func() (*app.Store, *governance.SQLRevocationStore, *httptest.Server) {
 		store := openStore()
 		db, dialect := store.SQLDB()
@@ -231,6 +249,9 @@ func TestDualInstanceSQLRevocationSQLiteAndFailClosedLogout(t *testing.T) {
 		t.Fatal(err)
 	}
 	db, dialect := st.SQLDB()
+	if err := governance.MigrateSQLRevocationSchema(context.Background(), db, dialect); err != nil {
+		t.Fatal(err)
+	}
 	revStore, err := governance.NewSQLRevocationStore(context.Background(), db, dialect)
 	if err != nil {
 		t.Fatal(err)

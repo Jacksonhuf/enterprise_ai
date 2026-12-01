@@ -354,10 +354,12 @@ func TestRegisterFormalPlatformWithHostDirectoryLiveGrantsRoleChangeAndLogoutRev
 	if err := c.Provide(func() interfaces.UserRepository { return users }); err != nil {
 		t.Fatal(err)
 	}
+	storePath := filepath.Join(t.TempDir(), "formal-host-dir.sqlite")
+	migrateSQLiteRevocationsForTest(t, storePath)
 	cfg := FormalPlatformConfig{
 		Enabled:             true,
 		StoreDriver:         "sqlite",
-		StorePath:           filepath.Join(t.TempDir(), "formal-host-dir.sqlite"),
+		StorePath:           storePath,
 		CognitiveURL:        "http://127.0.0.1:18081",
 		ServiceToken:        "formal-dir-svc-token",
 		SigningKey:          primaryKey,
@@ -552,10 +554,12 @@ func TestRegisterFormalPlatformWithExternalHTTPIdentityDirectory(t *testing.T) {
 	_ = c.Provide(func() interfaces.TenantMemberRepository { return &stubHostTenantMemberRepo{} })
 	_ = c.Provide(func() interfaces.UserRepository { return &stubHostUserRepo{users: map[string]*types.User{}} })
 
+	storePath := filepath.Join(t.TempDir(), "formal-ext-dir.sqlite")
+	migrateSQLiteRevocationsForTest(t, storePath)
 	cfg := FormalPlatformConfig{
 		Enabled:                      true,
 		StoreDriver:                  "sqlite",
-		StorePath:                    filepath.Join(t.TempDir(), "formal-ext-dir.sqlite"),
+		StorePath:                    storePath,
 		CognitiveURL:                 "http://127.0.0.1:18081",
 		ServiceToken:                 "formal-ext-svc-token",
 		SigningKey:                   []byte("0123456789abcdef0123456789abcdef"),

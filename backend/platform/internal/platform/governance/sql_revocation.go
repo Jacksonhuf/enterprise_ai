@@ -16,6 +16,14 @@ const (
 	defaultSQLRevocationTimeout = 5 * time.Second
 )
 
+var requiredRevocationColumns = map[string]struct{}{
+	"kind":               {},
+	"tenant_id":          {},
+	"revocation_key":     {},
+	"cutoff_unix_ns":     {},
+	"updated_at_unix_ns": {},
+}
+
 // PersistentTokenRevoker is an optional extension of TokenRevoker for durable,
 // cross-instance revocation stores (SQLite/MySQL/PostgreSQL). Callers such as
 // logout MUST fail closed when persistence returns an error instead of claiming
@@ -35,17 +43,34 @@ type SQLRevocationStore struct {
 	now     func() time.Time
 }
 
-// NewSQLRevocationStore initializes the `cognara_fg_revocations` table on an
-// existing SQLite, MySQL, or PostgreSQL database handle.
-func NewSQLRevocationStore(ctx context.Context, db *sql.DB, dialect string) (*SQLRevocationStore, error) {
-	if db == nil {
-		return nil, errors.New("sql revocation store requires a non-nil database handle")
+func normalizeSQLRevocationDialect(dialect string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(dialect)) {
+	case "sqlite", "sqlite3":
+		return "sqlite", nil
+	case "mysql":
+		return "mysql", nil
+	case "postgres", "postgresql":
+		return "postgres", nil
+	default:
+		return "", fmt.Errorf("unsupported sql revocation dialect: %q", dialect)
 	}
-	normalized := strings.ToLower(strings.TrimSpace(dialect))
+}
+
+// MigrateSQLRevocationSchema explicitly creates the `cognara_fg_revocations`
+// table (idempotent) and validates its schema. Per repository rules, DDL MUST
+// only be executed via an explicit migration command (`cognara-migrate-revocations`)
+// and NEVER automatically during ordinary application startup.
+func MigrateSQLRevocationSchema(ctx context.Context, db *sql.DB, dialect string) error {
+	if db == nil {
+		return errors.New("sql revocation migration requires a non-nil database handle")
+	}
+	normalized, err := normalizeSQLRevocationDialect(dialect)
+	if err != nil {
+		return err
+	}
 	var ddl string
 	switch normalized {
-	case "sqlite", "sqlite3":
-		normalized = "sqlite"
+	case "sqlite":
 		ddl = `CREATE TABLE IF NOT EXISTS cognara_fg_revocations (
 			kind TEXT NOT NULL,
 			tenant_id TEXT NOT NULL,
@@ -63,8 +88,7 @@ func NewSQLRevocationStore(ctx context.Context, db *sql.DB, dialect string) (*SQ
 			updated_at_unix_ns BIGINT NOT NULL,
 			PRIMARY KEY (kind, tenant_id, revocation_key)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`
-	case "postgres", "postgresql":
-		normalized = "postgres"
+	case "postgres":
 		ddl = `CREATE TABLE IF NOT EXISTS cognara_fg_revocations (
 			kind TEXT NOT NULL,
 			tenant_id TEXT NOT NULL,
@@ -73,14 +97,118 @@ func NewSQLRevocationStore(ctx context.Context, db *sql.DB, dialect string) (*SQ
 			updated_at_unix_ns BIGINT NOT NULL,
 			PRIMARY KEY (kind, tenant_id, revocation_key)
 		)`
-	default:
-		return nil, fmt.Errorf("unsupported sql revocation dialect: %q", dialect)
 	}
 
 	opCtx, cancel := withRevocationTimeout(ctx)
 	defer cancel()
 	if _, err := db.ExecContext(opCtx, ddl); err != nil {
-		return nil, fmt.Errorf("init cognara_fg_revocations (%s): %w", normalized, err)
+		return fmt.Errorf("migrate cognara_fg_revocations (%s): %w", normalized, err)
+	}
+	return ValidateSQLRevocationSchema(opCtx, db, normalized)
+}
+
+// ValidateSQLRevocationSchema performs a strictly read-only check that
+// `cognara_fg_revocations` exists and exposes the expected columns (and InnoDB
+// engine on MySQL). It never executes DDL.
+func ValidateSQLRevocationSchema(ctx context.Context, db *sql.DB, dialect string) error {
+	if db == nil {
+		return errors.New("sql revocation schema check requires a non-nil database handle")
+	}
+	normalized, err := normalizeSQLRevocationDialect(dialect)
+	if err != nil {
+		return err
+	}
+	opCtx, cancel := withRevocationTimeout(ctx)
+	defer cancel()
+
+	found := map[string]bool{}
+	switch normalized {
+	case "sqlite":
+		rows, err := db.QueryContext(opCtx, `SELECT name FROM pragma_table_info('cognara_fg_revocations')`)
+		if err != nil {
+			return fmt.Errorf("validate cognara_fg_revocations (sqlite): %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var col string
+			if err := rows.Scan(&col); err != nil {
+				return fmt.Errorf("scan cognara_fg_revocations column (sqlite): %w", err)
+			}
+			found[strings.ToLower(strings.TrimSpace(col))] = true
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("validate cognara_fg_revocations (sqlite): %w", err)
+		}
+	case "mysql":
+		var engine string
+		err := db.QueryRowContext(opCtx, `SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='cognara_fg_revocations'`).Scan(&engine)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("cognara_fg_revocations table missing; run cognara-migrate-revocations --apply explicitly")
+		}
+		if err != nil {
+			return fmt.Errorf("validate cognara_fg_revocations table (mysql): %w", err)
+		}
+		if !strings.EqualFold(strings.TrimSpace(engine), "InnoDB") {
+			return fmt.Errorf("cognara_fg_revocations requires InnoDB engine, got %q", engine)
+		}
+		rows, err := db.QueryContext(opCtx, `SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='cognara_fg_revocations'`)
+		if err != nil {
+			return fmt.Errorf("validate cognara_fg_revocations columns (mysql): %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var col string
+			if err := rows.Scan(&col); err != nil {
+				return fmt.Errorf("scan cognara_fg_revocations column (mysql): %w", err)
+			}
+			found[strings.ToLower(strings.TrimSpace(col))] = true
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("validate cognara_fg_revocations columns (mysql): %w", err)
+		}
+	case "postgres":
+		rows, err := db.QueryContext(opCtx, `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'cognara_fg_revocations'`)
+		if err != nil {
+			return fmt.Errorf("validate cognara_fg_revocations columns (postgres): %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var col string
+			if err := rows.Scan(&col); err != nil {
+				return fmt.Errorf("scan cognara_fg_revocations column (postgres): %w", err)
+			}
+			found[strings.ToLower(strings.TrimSpace(col))] = true
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("validate cognara_fg_revocations columns (postgres): %w", err)
+		}
+	}
+
+	if len(found) == 0 {
+		return errors.New("cognara_fg_revocations table missing; run cognara-migrate-revocations --apply explicitly")
+	}
+	for col := range requiredRevocationColumns {
+		if !found[col] {
+			return fmt.Errorf("cognara_fg_revocations schema incompatible: missing column %q; run cognara-migrate-revocations --apply explicitly", col)
+		}
+	}
+	return nil
+}
+
+// NewSQLRevocationStore attaches to an already-migrated `cognara_fg_revocations`
+// table on SQLite, MySQL, or PostgreSQL. It performs read-only schema
+// validation and fails closed without running DDL if the explicit migration
+// has not been applied.
+func NewSQLRevocationStore(ctx context.Context, db *sql.DB, dialect string) (*SQLRevocationStore, error) {
+	if db == nil {
+		return nil, errors.New("sql revocation store requires a non-nil database handle")
+	}
+	normalized, err := normalizeSQLRevocationDialect(dialect)
+	if err != nil {
+		return nil, err
+	}
+	if err := ValidateSQLRevocationSchema(ctx, db, normalized); err != nil {
+		return nil, err
 	}
 	return &SQLRevocationStore{
 		db:      db,
