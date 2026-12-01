@@ -17,11 +17,11 @@ dev-api-de: bootstrap
 	@test -n "$$COGNARA_SERVICE_TOKEN" || (echo 'Set COGNARA_SERVICE_TOKEN (same value as dev-de)' >&2; exit 1)
 	cd backend/platform && DE_FG_URL=http://127.0.0.1:$(FG_PORT) $(GO) run ./cmd/cognara-dev --demo --port=$(FG_PORT) --cognitive-url=http://127.0.0.1:$(DE_PORT)
 
-# 终端 A：D/E fg_api（无 mock 路由）。
+# 终端 A：D/E 兼容入口（公开 D/E 契约 + F/G internal 契约，无 mock 路由）。
 dev-de: init-de
 	@test -n "$$COGNARA_SERVICE_TOKEN" || (echo 'Set COGNARA_SERVICE_TOKEN' >&2; exit 1)
 	@test -n "$$DE_FG_URL" || (echo 'Set DE_FG_URL=http://127.0.0.1:$(FG_PORT) when F/G is on dev-api-de' >&2; exit 1)
-	cd ontoexec && python3 -m pip install -q -r requirements.txt && python3 -m uvicorn app.fg_api:app --host 127.0.0.1 --port $(DE_PORT)
+	cd ontoexec && python3 -m pip install -q -r requirements.txt && python3 -m uvicorn app.compat_api:app --host 127.0.0.1 --port $(DE_PORT)
 
 fg-de-smoke: bootstrap build-dev
 	python3 -m pip install -q -r ontoexec/requirements.txt httpx
@@ -38,7 +38,7 @@ check-de:
 	python3 scripts/validate-fg-execution-profile.py
 	python3 scripts/validate-fg-ae-implementation-status.py
 	python3 -m pip install -q -r ontoexec/requirements.txt pytest
-	DE_STARTUP_BOOTSTRAP=1 python3 -m pytest -q ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_asset_context_contract.py ontoexec/tests/test_fg_internal_routes.py ontoexec/tests/test_fg_validation_fixtures.py ontoexec/tests/test_fg_events.py ontoexec/tests/test_fg_event_receipts.py ontoexec/tests/test_fg_completion_event_pair.py ontoexec/tests/test_fg_post_enqueue_failure.py ontoexec/tests/test_fg_outbox_metrics.py ontoexec/tests/test_fg_outbox_inspect.py ontoexec/tests/test_fg_event_worker.py ontoexec/tests/test_fg_event_credentials.py ontoexec/tests/test_fg_event_batches.py ontoexec/tests/test_fg_outbox_concurrency.py ontoexec/tests/test_fg_callback_unreachable.py ontoexec/tests/test_fg_execution_lookup.py ontoexec/tests/test_fg_execution_cancel.py ontoexec/tests/test_fg_execution_cancel_completed.py ontoexec/tests/test_fg_execution_cancel_inflight.py ontoexec/tests/test_fg_cancel_idempotent.py ontoexec/tests/test_fg_cancel_intent_lookup.py ontoexec/tests/test_fg_cancel_intent_unknown.py ontoexec/tests/test_fg_async_abort.py ontoexec/tests/test_fg_async_tasks.py ontoexec/tests/test_fg_async_tasks_e2e.py ontoexec/tests/test_fg_async_tasks_idempotent.py ontoexec/tests/test_fg_async_task_lookup.py ontoexec/tests/test_fg_async_task_idempotency_lookup.py ontoexec/tests/test_fg_async_task_lookup_failed.py ontoexec/tests/test_fg_validate_delay.py ontoexec/tests/test_fg_service_correlation.py
+	DE_STARTUP_BOOTSTRAP=1 python3 -m pytest -q ontoexec/tests/test_compat_api.py ontoexec/tests/test_fg_boundary.py ontoexec/tests/test_fg_asset_context_contract.py ontoexec/tests/test_fg_internal_routes.py ontoexec/tests/test_fg_validation_fixtures.py ontoexec/tests/test_fg_events.py ontoexec/tests/test_fg_event_receipts.py ontoexec/tests/test_fg_completion_event_pair.py ontoexec/tests/test_fg_post_enqueue_failure.py ontoexec/tests/test_fg_outbox_metrics.py ontoexec/tests/test_fg_outbox_inspect.py ontoexec/tests/test_fg_event_worker.py ontoexec/tests/test_fg_event_credentials.py ontoexec/tests/test_fg_event_batches.py ontoexec/tests/test_fg_outbox_concurrency.py ontoexec/tests/test_fg_callback_unreachable.py ontoexec/tests/test_fg_execution_lookup.py ontoexec/tests/test_fg_execution_cancel.py ontoexec/tests/test_fg_execution_cancel_completed.py ontoexec/tests/test_fg_execution_cancel_inflight.py ontoexec/tests/test_fg_cancel_idempotent.py ontoexec/tests/test_fg_cancel_intent_lookup.py ontoexec/tests/test_fg_cancel_intent_unknown.py ontoexec/tests/test_fg_async_abort.py ontoexec/tests/test_fg_async_tasks.py ontoexec/tests/test_fg_async_tasks_e2e.py ontoexec/tests/test_fg_async_tasks_idempotent.py ontoexec/tests/test_fg_async_task_lookup.py ontoexec/tests/test_fg_async_task_idempotency_lookup.py ontoexec/tests/test_fg_async_task_lookup_failed.py ontoexec/tests/test_fg_validate_delay.py ontoexec/tests/test_fg_service_correlation.py
 	DE_STARTUP_BOOTSTRAP=1 python3 -m pytest -q ontoexec/tests/test_fg_async_task_security.py ontoexec/tests/test_fg_async_fixture_isolation.py ontoexec/tests/test_fg_recovery_security.py ontoexec/tests/test_fg_cancel_security.py ontoexec/tests/test_fg_async_restart.py ontoexec/tests/test_fg_sync_restart.py ontoexec/tests/test_fg_direct_journal.py ontoexec/tests/test_fg_direct_restart_http.py
 	python3 scripts/validate-r02-de-fg-api-matrix.py
 	python3 scripts/validate-r02-r18-doc-sync.py

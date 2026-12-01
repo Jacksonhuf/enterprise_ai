@@ -66,7 +66,7 @@ def main() -> int:
         stderr=subprocess.DEVNULL,
     )
     de = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "app.fg_api:app", "--host", "127.0.0.1", f"--port={de_port}"],
+        [sys.executable, "-m", "uvicorn", "app.compat_api:app", "--host", "127.0.0.1", f"--port={de_port}"],
         cwd=ONTOEXEC,
         env=env,
         stdout=subprocess.DEVNULL,

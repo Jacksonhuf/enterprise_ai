@@ -28,7 +28,10 @@ F/G 身份/授权/事件回调为测试夹具。不是 Go 双进程烟测、真�
 修复语义：缓存结果返回前仍检查当前 service.invoke；同键不同请求返回
 409 IDEMPOTENCY_CONFLICT（retryable=false），不再触发未注册错误码断言。
 
-使用 `app.fg_api:app`，不要使用 `run.py` 或 `app.api:app`：原入口会注册 Mock 路由。
+双契约部署使用 `app.compat_api:app`：同一个进程同时提供远端公开业务路由
+`/d|e|g/v1/*` 和 F/G 可信集成路由 `/internal/v1/*`，但不注册 `run.py` /
+`app.api:app` 中的 Mock、演示和开发路由。仅验证 F/G internal 契约时仍可直接使用
+`app.fg_api:app`；该入口不会暴露公开 A—E 业务路由。
 
 ```sh
 cd ontoexec
@@ -36,7 +39,7 @@ export DE_FG_URL=http://127.0.0.1:8080
 export DE_DATA_DIR=/path/to/dedicated-fg-de-data
 # 从部署秘密环境注入与 F/G 相同的 COGNARA_SERVICE_TOKEN
 python -m app.init_db
-python -m uvicorn app.fg_api:app --host 127.0.0.1 --port 8033 --workers 1
+python -m uvicorn app.compat_api:app --host 127.0.0.1 --port 8033 --workers 1
 ```
 
 `app.init_db`是显式本地建表/seed步骤。普通启动只读校验schema，缺失即失败；
@@ -44,6 +47,16 @@ python -m uvicorn app.fg_api:app --host 127.0.0.1 --port 8033 --workers 1
 
 F/G 使用现有 `--cognitive-url http://127.0.0.1:8033` 参数；该参数会禁止启动 mockae。
 F/G 当前宿主仍须 `--demo`，代表本地验证身份，不代表 D/E 使用模拟业务执行。
+
+### 双契约安全边界
+
+| 路由族 | 用途 | 身份与授权 |
+|------|------|------------|
+| `/internal/v1/*` | F/G 浏览器经 Go BFF 调用 D/E | `COGNARA_SERVICE_TOKEN`、签名 `X-Delegation-Token`、`X-Invocation-Purpose`、实时 identity/authorization 回调；请求体 principal 不作为身份依据 |
+| `/d/v1/*`、`/e/v1/*`、`/g/v1/*` | OntoExec 独立公开业务 API | 保持公开 API 自身契约；其 `principal_context` 不转换为 F/G 可信身份 |
+
+两套路由共存只解决部署入口和路径契约，不把公开 API 的身份模型混入 F/G。
+F/G 前端只能经 Go BFF 访问 `/internal/v1/*`，不得直接调用公开 A—E 路由。
 
 已实现服务发现、直接规则执行、E 服务调用三条 internal 路由。
 每个请求通过 F/G identity/introspect 校验委托，以 authorization/check 实时授权。
