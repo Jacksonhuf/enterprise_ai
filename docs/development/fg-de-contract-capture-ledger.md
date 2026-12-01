@@ -51,3 +51,20 @@
 | FGX | 路径 | 原因 |
 |---|---|---|
 | 18 | `/internal/v1/resources/{id}/content-projection` | 当前 F/G 尚无调用点；在启用有界资源投影前不伪造 capture |
+
+## 运行时兼容冻结（2026-12-01）
+
+[`fg-ae-runtime-compat-v1.json`](../../contracts/api/fg-ae-runtime-compat-v1.json)
+把18个正式操作和3个异步任务扩展登记为同一版本化兼容面。门禁
+`scripts/validate-fg-contract-freeze.py` 校验：
+
+- 正式契约规范哈希、操作ID、方法与路径无漂移；
+- 请求、成功响应和默认错误Schema引用一致；
+- `X-Request-ID`、`Idempotency-Key`要求与正式契约一致；
+- 13个Python FGX和3个D/E扩展均有路由、与实现归属一致，且证据文件存在；
+- 5个Go侧操作不会误登记为Python路由；
+- 异步任务扩展示例Schema不能接受未知身份字段；
+- FGX-06正式/兼容Profile差异和FGX-18 capture豁免必须显式登记。
+
+该冻结是“已实现兼容面的候选冻结”，不替代正式`ExecutionRequest`联合签认或
+生产验收。

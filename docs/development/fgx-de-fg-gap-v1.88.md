@@ -23,3 +23,12 @@
 契约元数据门禁：`scripts/validate-fg-ae-implementation-status.py` 仅把固定Python
 路由及所列本地测试证明的13个操作标为本地实现；Go上游未实现项保持独立状态，
 FGX-18有界资源投影已本地实现。该状态不升级真实Go、MySQL、部署或UAT验收。
+
+## 运行时兼容冻结 v1
+
+`contracts/api/fg-ae-runtime-compat-v1.json` 现已登记表中18个正式FGX及3个
+异步任务扩展。`scripts/validate-fg-contract-freeze.py` 同时校验契约哈希、
+请求/成功/错误Schema、请求ID、幂等要求、实现归属、路由和证据。
+
+FGX-06的正式`ExecutionRequest`与D/E兼容Profile差异仍是唯一业务契约OPEN项；
+机器门禁固定其范围，不能据此宣称联合冻结已完成。

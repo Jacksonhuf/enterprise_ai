@@ -1,0 +1,344 @@
+{
+  "version": "1.0.0",
+  "status": "COMPAT_FREEZE_CANDIDATE",
+  "scope": "Implemented F/G internal operations and reviewed D/E extensions. This does not claim production acceptance or joint sign-off.",
+  "formal_contract": {
+    "path": "contracts/api/fg-ae-v0.3.json",
+    "version": "0.3.0",
+    "canonical_sha256": "b1519c44e4510e832b432e4f5a57a0002a0c5a9bac1914aef578866ad08d9f9b"
+  },
+  "error_schema": "ErrorEnvelope",
+  "open_items": [
+    {
+      "id": "FGX_06_FORMAL_EXECUTION_PROFILE",
+      "status": "OPEN",
+      "reason": "The D/E compatibility profile is machine-gated but differs from the formal ExecutionRequest in asset_ref, rule_ref and required preconditions/correlation context. Joint provider sign-off is still required."
+    }
+  ],
+  "operations": [
+    {
+      "id": "FGX_01",
+      "source": "FORMAL",
+      "provider": "FG_GO",
+      "method": "POST",
+      "path": "/internal/v1/identity/introspect",
+      "request_schema": "IntrospectRequest",
+      "success_status": 200,
+      "success_schema": "IntrospectResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "backend/platform/internal/platform/api/service_auth_integration_test.go"
+      ]
+    },
+    {
+      "id": "FGX_02",
+      "source": "FORMAL",
+      "provider": "FG_GO",
+      "method": "POST",
+      "path": "/internal/v1/authorization/check",
+      "request_schema": "AuthorizationRequest",
+      "success_status": 200,
+      "success_schema": "AuthorizationResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "backend/platform/internal/platform/api/service_auth_integration_test.go"
+      ]
+    },
+    {
+      "id": "FGX_03",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/assets/discover",
+      "request_schema": "DiscoverAssetsRequest",
+      "success_status": 200,
+      "success_schema": "DiscoverAssetsResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_discovery_contract.py"
+      ]
+    },
+    {
+      "id": "FGX_04",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/assets/context",
+      "request_schema": "AssetContextRequest",
+      "success_status": 200,
+      "success_schema": "AssetContextResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_asset_context_formal.py"
+      ]
+    },
+    {
+      "id": "FGX_05",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/services/discover",
+      "request_schema": "DiscoverServicesRequest",
+      "success_status": 200,
+      "success_schema": "DiscoverServicesResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_discovery_contract.py"
+      ]
+    },
+    {
+      "id": "FGX_06",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/executions",
+      "request_schema": "ExecutionRequest",
+      "request_profile": "REVIEWED_COMPATIBILITY_OPEN",
+      "success_status": 200,
+      "success_schema": "ExecutionResponse",
+      "request_id_required": true,
+      "idempotency_key_required": true,
+      "evidence": [
+        "ontoexec/tests/test_fg_direct_execution_contract.py",
+        "ontoexec/tests/test_fg_execution_profile_contract.py"
+      ]
+    },
+    {
+      "id": "FGX_07",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/service-executions",
+      "request_schema": "ServiceExecutionRequest",
+      "success_status": 200,
+      "success_schema": "ServiceExecutionResponse",
+      "request_id_required": true,
+      "idempotency_key_required": true,
+      "evidence": [
+        "ontoexec/tests/test_fg_service_execution_contract.py"
+      ]
+    },
+    {
+      "id": "FGX_08",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "GET",
+      "path": "/internal/v1/executions/{id}/evidence",
+      "request_schema": null,
+      "success_status": 200,
+      "success_schema": "EvidenceResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_evidence_contract.py"
+      ]
+    },
+    {
+      "id": "FGX_09",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "GET",
+      "path": "/internal/v1/service-executions/{id}",
+      "request_schema": null,
+      "success_status": 200,
+      "success_schema": "ServiceExecutionResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_service_execution_lookup.py"
+      ]
+    },
+    {
+      "id": "FGX_10",
+      "source": "FORMAL",
+      "provider": "FG_GO",
+      "method": "POST",
+      "path": "/internal/v1/audit-events",
+      "request_schema": "AuditEvent",
+      "success_status": 200,
+      "success_schema": "EventReceipt",
+      "request_id_required": true,
+      "idempotency_key_required": true,
+      "evidence": [
+        "backend/platform/internal/platform/api/service_auth_integration_test.go"
+      ]
+    },
+    {
+      "id": "FGX_11",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "GET",
+      "path": "/internal/v1/operations/status",
+      "request_schema": null,
+      "success_status": 200,
+      "success_schema": "OperationsResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_operations_status.py"
+      ]
+    },
+    {
+      "id": "FGX_12",
+      "source": "FORMAL",
+      "provider": "FG_GO",
+      "method": "POST",
+      "path": "/internal/v1/usage-events",
+      "request_schema": "UsageEvent",
+      "success_status": 200,
+      "success_schema": "EventReceipt",
+      "request_id_required": true,
+      "idempotency_key_required": true,
+      "evidence": [
+        "backend/platform/internal/platform/api/service_auth_integration_test.go"
+      ]
+    },
+    {
+      "id": "FGX_13",
+      "source": "FORMAL",
+      "provider": "FG_GO",
+      "method": "POST",
+      "path": "/internal/v1/config/resolve",
+      "request_schema": "ConfigRequest",
+      "success_status": 200,
+      "success_schema": "ConfigResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "backend/platform/internal/platform/api/service_auth_test.go"
+      ]
+    },
+    {
+      "id": "FGX_14",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/execution-requests/lookup",
+      "request_schema": "ExecutionLookupRequest",
+      "success_status": 200,
+      "success_schema": "ExecutionLookupResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_execution_lookup_contract.py"
+      ]
+    },
+    {
+      "id": "FGX_15",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/executions/{id}/cancel",
+      "request_schema": "CancelRequest",
+      "success_status": 200,
+      "success_schema": "CancelResponse",
+      "request_id_required": true,
+      "idempotency_key_required": true,
+      "evidence": [
+        "ontoexec/tests/test_fg_cancel_request_contract.py",
+        "ontoexec/tests/test_fg_cancel_idempotent.py"
+      ]
+    },
+    {
+      "id": "FGX_16",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/service-executions/{id}/cancel",
+      "request_schema": "CancelRequest",
+      "success_status": 200,
+      "success_schema": "CancelResponse",
+      "request_id_required": true,
+      "idempotency_key_required": true,
+      "evidence": [
+        "ontoexec/tests/test_fg_cancel_request_contract.py",
+        "ontoexec/tests/test_fg_cancel_idempotent.py"
+      ]
+    },
+    {
+      "id": "FGX_17",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/references/validate",
+      "request_schema": "ReferenceValidationRequest",
+      "success_status": 200,
+      "success_schema": "ReferenceValidationResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_reference_validation_contract.py"
+      ]
+    },
+    {
+      "id": "FGX_18",
+      "source": "FORMAL",
+      "provider": "DE_PYTHON",
+      "method": "GET",
+      "path": "/internal/v1/resources/{id}/content-projection",
+      "request_schema": null,
+      "success_status": 200,
+      "success_schema": "ResourceProjectionResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "capture_required": false,
+      "capture_exemption": "F/G has no production caller before a bounded projection UI is enabled.",
+      "evidence": [
+        "ontoexec/tests/test_fg_resource_projection_contract.py"
+      ]
+    },
+    {
+      "id": "FGX_EXT_ASYNC_SUBMIT",
+      "source": "EXTENSION",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/async-tasks",
+      "request_schema_ref": "ontoexec/contracts/fg_async_tasks_v1.schema.json#/$defs/SubmitRequest",
+      "success_status": 200,
+      "success_schema_ref": "ontoexec/contracts/fg_async_tasks_v1.schema.json#/$defs/TaskView",
+      "request_id_required": true,
+      "idempotency_key_required": true,
+      "evidence": [
+        "ontoexec/tests/test_fg_async_tasks.py",
+        "ontoexec/tests/test_fg_async_tasks_idempotent.py"
+      ]
+    },
+    {
+      "id": "FGX_EXT_ASYNC_POLL",
+      "source": "EXTENSION",
+      "provider": "DE_PYTHON",
+      "method": "GET",
+      "path": "/internal/v1/async-tasks/{id}",
+      "request_schema_ref": null,
+      "success_status": 200,
+      "success_schema_ref": "ontoexec/contracts/fg_async_tasks_v1.schema.json#/$defs/TaskView",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_async_tasks.py",
+        "ontoexec/tests/test_fg_async_task_security.py"
+      ]
+    },
+    {
+      "id": "FGX_EXT_ASYNC_CANCEL",
+      "source": "EXTENSION",
+      "provider": "DE_PYTHON",
+      "method": "POST",
+      "path": "/internal/v1/async-tasks/{id}/cancel",
+      "request_schema_ref": null,
+      "success_status": 200,
+      "success_schema_ref": "ontoexec/contracts/fg_async_tasks_v1.schema.json#/$defs/CancelResponse",
+      "request_id_required": true,
+      "idempotency_key_required": false,
+      "evidence": [
+        "ontoexec/tests/test_fg_async_tasks.py",
+        "ontoexec/tests/test_fg_async_task_security.py"
+      ]
+    }
+  ]
+}
