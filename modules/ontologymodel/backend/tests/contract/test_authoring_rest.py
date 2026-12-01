@@ -238,6 +238,14 @@ def test_version_comparison_reports_structure_and_requires_both_version_grants()
     assert filtered["totals"] == data["totals"]
     assert filtered["matched_count"] == 2
     assert {item["type"] for item in filtered["items"]} == {"ENTITY", "RELATION"}
+    for change_type in ("ENTITY", "RELATION"):
+        category = {**query, "action": "ADDED", "query": "RELATED", "change_type": change_type}
+        page = client.post(path, json=category, headers=HEADERS).json()
+        export = client.post(path, json={**category, "export_batch": True}, headers=HEADERS).json()
+        assert page == export
+        assert page["matched_count"] == 1 and page["totals"] == data["totals"]
+        assert page["items"][0]["type"] == change_type
+    assert client.post(path, json={**query, "change_type": "unknown"}, headers=HEADERS).status_code == 400
     assert client.post(path, json={**query, "action": "REMOVED", "query": "related"}, headers=HEADERS).json()["items"] == []
     assert {"type": "ENTITY", "action": "CHANGED", "iri": "urn:orders:Order", "fields": ["labels"]} in data["items"]
     assert {"type": "RELATION", "action": "ADDED", "source": "urn:orders:Order",
@@ -279,7 +287,7 @@ def test_version_comparison_filters_before_paging():
     assert client.post(IMPORT, json={**payload(modified), "version": "2"}, headers=HEADERS).status_code == 200
     path = "/api/b1/version-comparison"
     query = {"domain": "orders", "model": "order-model", "version": "1", "compare_to": "2",
-             "action": "REMOVED", "query": "OLD"}
+             "action": "REMOVED", "query": "OLD", "change_type": "ENTITY"}
     first = client.post(path, json=query, headers=HEADERS).json()
     second = client.post(path, json={**query, "offset": first["next_offset"]}, headers=HEADERS).json()
     assert first["next_offset"] == 30 and second["next_offset"] is None

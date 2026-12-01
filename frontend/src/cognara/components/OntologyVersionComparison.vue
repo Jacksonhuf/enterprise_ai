@@ -8,6 +8,13 @@
           <option v-for="(label, value) in actions" :key="value" :value="value">{{ label }}</option>
         </select>
       </label>
+      <label>差异类别
+        <select v-model="changeType">
+          <option value="">全部类别</option>
+          <option value="ENTITY">对象定义</option>
+          <option value="RELATION">关系投影</option>
+        </select>
+      </label>
       <label>筛选 IRI <input v-model.trim="query" maxlength="160" /></label>
       <button type="submit" :disabled="loading || exporting">对比版本</button>
     </form>
@@ -28,7 +35,7 @@
       <p v-if="exportNotice" role="status">{{ exportNotice }}</p>
       <p v-if="exportError" role="alert">{{ exportError }}</p>
       <details><summary>TTL 包摘要</summary><p>基准 {{ result.baseline_digest }}</p><p>对比 {{ result.target_digest }}</p></details>
-      <p v-if="submittedFilters.action || submittedFilters.query" role="status">筛选命中 {{ result.matched_count }} 项。</p>
+      <p v-if="submittedFilters.action || submittedFilters.change_type || submittedFilters.query" role="status">筛选命中 {{ result.matched_count }} 项。</p>
       <p v-if="!result.items.length">{{ result.totals.ADDED || result.totals.REMOVED || result.totals.CHANGED ? "没有符合筛选条件的变化。" : "两版的已索引结构一致。" }}</p>
       <ul v-else class="changes" aria-label="结构变化">
         <li v-for="(item, i) in result.items" :key="i">
@@ -106,8 +113,9 @@ const linkNotice = ref("");
 const linkInput = ref<HTMLInputElement | null>(null);
 const comparedVersion = ref("");
 const action = ref<Action | "">("");
+const changeType = ref<Change["type"] | "">("");
 const query = ref("");
-const submittedFilters = ref({ action: "", query: "" });
+const submittedFilters = ref({ action: "", change_type: "", query: "" });
 const result = ref<Result | null>(null);
 const loading = ref(false);
 const error = ref("");
@@ -136,7 +144,7 @@ function compare() {
     return;
   }
   comparedVersion.value = version.value;
-  submittedFilters.value = { action: action.value, query: query.value };
+  submittedFilters.value = { action: action.value, change_type: changeType.value, query: query.value };
   void load(0);
 }
 function comparisonLocation(baseline: string, target: string) {

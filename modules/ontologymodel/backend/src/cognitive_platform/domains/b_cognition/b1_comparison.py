@@ -35,7 +35,7 @@ def compare_entity_values(before, after):
             for field in changed_fields(before, after)]
 
 
-def compare_structure(before, after, *, offset, action="", query="", export_batch=False):
+def compare_structure(before, after, *, offset, action="", query="", change_type="", export_batch=False):
     old_entities = {row["iri"]: row for row in before["entities"]}
     new_entities = {row["iri"]: row for row in after["entities"]}
     changes = []
@@ -66,6 +66,7 @@ def compare_structure(before, after, *, offset, action="", query="", export_batc
     needle = query.casefold()
     matched = [change for change in changes
                if (not action or change["action"] == action)
+               and (not change_type or change["type"] == change_type)
                and (not needle or any(needle in change.get(field, "").casefold()
                                       for field in ("iri", "source", "predicate", "target")))]
     end = offset + (_EXPORT_BATCH_SIZE if export_batch else _PAGE_SIZE)

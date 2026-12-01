@@ -192,17 +192,17 @@ class B1Service:
         with self._repository.transaction() as store:
             return store.browse(self._id(store, key))
 
-    def compare_versions(self, evidence, baseline, target, *, offset=0, iri=None, action="", query="", export_batch=False):
+    def compare_versions(self, evidence, baseline, target, *, offset=0, iri=None, action="", query="", change_type="", export_batch=False):
         self._authorize(evidence, "read", "version", (baseline, target))
         if baseline.model != target.model or baseline == target:
             raise B1Error("INVALID_INPUT")
         if type(offset) is not int or not 0 <= offset <= 100_000:
             raise B1Error("INVALID_INPUT")
-        if action not in ("", "ADDED", "REMOVED", "CHANGED"):
+        if action not in ("", "ADDED", "REMOVED", "CHANGED") or change_type not in ("", "ENTITY", "RELATION"):
             raise B1Error("INVALID_INPUT")
         query = _text(query, 160, optional=True)
         if iri is not None:
-            if offset or action or query or export_batch:
+            if offset or action or query or change_type or export_batch:
                 raise B1Error("INVALID_INPUT")
             iri = _iri(iri)
         with self._repository.transaction() as store:
@@ -215,7 +215,8 @@ class B1Service:
             before_graph = store.browse(before["id"])
             after_graph = store.browse(after["id"])
         return {"baseline_digest": before["digest"], "target_digest": after["digest"],
-                **compare_structure(before_graph, after_graph, offset=offset, action=action, query=query, export_batch=export_batch)}
+                **compare_structure(before_graph, after_graph, offset=offset, action=action, query=query,
+                                    change_type=change_type, export_batch=export_batch)}
 
     def browse_page(self, evidence, key, *, after="", limit=20):
         self._authorize(evidence, "read", "version", (key,))
