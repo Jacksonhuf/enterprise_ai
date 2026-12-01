@@ -1,8 +1,12 @@
 package api
 
 import (
+	"context"
+	"errors"
+	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,13 +23,54 @@ func (s *Server) testModel(w http.ResponseWriter, r *http.Request) error {
 	if e := s.requireAdmin(p); e != nil {
 		return e
 	}
-	if err := s.Models.Test(r.Context(), r.PathValue("id")); err != nil {
-		s.event(p, "model.connection.test", r.PathValue("id"), "failed", "")
-		return fail(503, "CAPABILITY_UNAVAILABLE", "连接测试失败，请检查服务端模型配置及凭据")
+	id := r.PathValue("id")
+	probe, err := s.Models.TestWithResult(r.Context(), id)
+	if err != nil {
+		s.event(p, "model.connection.test", id, "failed", "")
+		return mapModelProbeFailure(w, probe, err)
 	}
-	s.event(p, "model.connection.test", r.PathValue("id"), "success", "")
-	Write(w, map[string]any{"status": "VERIFIED"})
+	s.event(p, "model.connection.test", id, "success", "")
+	Write(w, map[string]any{"status": "VERIFIED", "usage": probe.Usage})
 	return nil
+}
+
+func mapModelProbeFailure(w http.ResponseWriter, probe agentruntime.ModelProbeResult, err error) error {
+	var me *agentruntime.ModelError
+	if errors.As(err, &me) {
+		switch me.Kind {
+		case agentruntime.ModelErrorRateLimited:
+			if probe.RetryAfterSec > 0 {
+				w.Header().Set("Retry-After", strconv.Itoa(probe.RetryAfterSec))
+			}
+			return fail(429, "CAPABILITY_UNAVAILABLE", "模型供应商限流，请稍后重试")
+		case agentruntime.ModelErrorTimeout:
+			return fail(504, "EXECUTION_TIMEOUT", "模型连接测试超时，请检查服务端模型端点与网络")
+		case agentruntime.ModelErrorCanceled:
+			return fail(409, "EXECUTION_TIMEOUT", "模型连接测试已取消")
+		}
+	}
+	return fail(503, "CAPABILITY_UNAVAILABLE", "连接测试失败，请检查服务端模型配置及凭据")
+}
+
+func mapChatModelFailure(w http.ResponseWriter, ctx context.Context, err error) error {
+	var me *agentruntime.ModelError
+	if errors.As(err, &me) {
+		switch me.Kind {
+		case agentruntime.ModelErrorRateLimited:
+			if secs := me.RetryAfterSeconds(); secs > 0 {
+				w.Header().Set("Retry-After", strconv.Itoa(secs))
+			}
+			return fail(429, "CAPABILITY_UNAVAILABLE", "模型供应商限流，请稍后重试")
+		case agentruntime.ModelErrorTimeout:
+			return fail(504, "EXECUTION_TIMEOUT", "模型执行超时，未生成业务结论")
+		case agentruntime.ModelErrorCanceled:
+			return fail(409, "EXECUTION_TIMEOUT", "本次接收已停止；远端执行状态须另行确认")
+		}
+	}
+	if ctx != nil && errors.Is(ctx.Err(), context.Canceled) {
+		return fail(409, "EXECUTION_TIMEOUT", "本次接收已停止；远端执行状态须另行确认")
+	}
+	return fail(503, "CAPABILITY_UNAVAILABLE", "模型或受控工具执行未成功，未生成业务结论")
 }
 func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 	enabled := s.configuredModels()
