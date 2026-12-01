@@ -552,7 +552,25 @@
     },
     {
       "route": "/settings/general",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/general",
       "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/tenant",
+      "state": "denied",
       "viewport": [
         1280,
         720
@@ -579,6 +597,15 @@
     },
     {
       "route": "/settings/profile",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/profile",
       "state": "error",
       "viewport": [
         1280,
@@ -589,6 +616,15 @@
     {
       "route": "/settings/profile",
       "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/public",
+      "state": "denied",
       "viewport": [
         1280,
         720
@@ -670,6 +706,15 @@
     {
       "route": "/settings/models",
       "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/models",
+      "state": "denied",
       "viewport": [
         1280,
         720

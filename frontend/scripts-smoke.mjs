@@ -433,6 +433,23 @@ async function settingsFailureStates(page,captureDir){
   await navigation;
   await page.waitForLoadState('networkidle');
  }finally{release();await page.unroute(pattern);}
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'设置访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('设置访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByRole('button',{name:'保存',exact:true}).isDisabled(),true);
+  await main.getByText('无法编辑',{exact:true}).waitFor();
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'设置测试不可用'}})})
   :route.continue();
@@ -456,6 +473,26 @@ async function settingsSectionFailureStates(page,path,section,identity,title,cap
  const body={section,revision:'r1',values,mode:'validation',connections_verified:false};
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(id=>localStorage.setItem('cognara_demo_identity',id),identity);
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'设置访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByRole('heading',{name:title,level:1,exact:true}).waitFor();
+  await main.getByText('设置访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  if(section!=='tenant'){
+   assert.equal(await main.getByRole('button',{name:'保存',exact:true}).isDisabled(),true);
+   await main.getByText('无法编辑',{exact:true}).waitFor();
+  }
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,`settings-${section}-denied-1280.png`)});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'设置测试不可用'}})})
   :route.continue();
@@ -701,6 +738,24 @@ async function modelSettingsFailureStates(page,captureDir){
   if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-models-empty-1280.png')});}
   results.push({route:path,state:'empty',viewport:[1280,720],passed:true});
  }finally{await page.unroute(pattern,emptyHandler);}
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'模型配置访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('模型配置访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.locator('.settings-model-row').count(),0);
+  assert.equal(await main.getByRole('button',{name:'测试连接',exact:true}).count(),0);
+  assert.equal(await main.getByText('当前没有可用模型',{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-models-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'模型测试不可用'}})})
   :route.continue();
