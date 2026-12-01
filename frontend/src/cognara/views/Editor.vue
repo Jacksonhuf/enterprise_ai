@@ -317,7 +317,7 @@ import { ApplicationDraft } from "../applicationDraft";
 import { loadAllOptions } from "../applicationOptions";
 import { serviceKey, toggleServiceVersion, resolveServiceSelection } from "../capabilitySelection";
 import { assetCatalogMeta, assetTagLabel } from "../assetCatalogLabel";
-import { api, prefix } from "../api";
+import { api, prefix, formatAPIError, isFailClosedStatus } from "../api";
 import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
 import AccessibleTabs from "../components/AccessibleTabs.vue";
@@ -348,6 +348,7 @@ const route = useRoute(),
   services = ref<Service[]>([]);
 const editorRoute=route.fullPath, appId=String(route.params.appId), appPath=prefix+`/apps/${encodeURIComponent(appId)}`;
 const pageController = new AbortController();
+let pickerController: AbortController | null = null;
 const editorRoot = ref<HTMLElement | null>(null);
 const modelRequests = new RequestGeneration();
 const pickerRequests = new RequestGeneration();
@@ -413,7 +414,10 @@ async function loadModels(){
   }
   catch(e){
     if(pageController.signal.aborted||!modelRequests.isCurrent(request))return;
-    modelError.value="模型目录读取失败："+(e as Error).message;
+    if(isFailClosedStatus(e)){
+      modelOptions.value=[{label:"确定性验证 · 不调用模型",value:"validation-only"}];
+    }
+    modelError.value="模型目录读取失败："+formatAPIError(e);
   }
 }
 function labelEditorControls() {
@@ -434,12 +438,22 @@ onMounted(()=>{
 onUpdated(() => {
   void nextTick(labelEditorControls);
 });
+function cancelPicker() {
+  pickerRequests.invalidate();
+  pickerController?.abort();
+  pickerController = null;
+  pickerLoading.value = false;
+  pickerVisible.value = false;
+}
+watch(tab, cancelPicker);
 onBeforeUnmount(()=>{
   window.removeEventListener("beforeunload", warnBeforeUnload);
   unsavedPrompt.settle(false);
   clearInterval(clockTimer);
   modelRequests.dispose();
+  cancelPicker();
   pickerRequests.dispose();
+  publishVisible.value = false;
   pageController.abort();
   state.invalidate();
 });
@@ -494,12 +508,12 @@ async function publish(){
   announcePolite(message);
   router.push(`/build/apps/${appId}`);
 }
-async function loadOptions<T>(kind:string, key:(value:T)=>string) {
+async function loadOptions<T>(kind:string, key:(value:T)=>string, signal:AbortSignal=pageController.signal) {
   return loadAllOptions<T>(cursor => {
     const params = new URLSearchParams({limit:"100"});
     if (cursor !== null) params.set("cursor",cursor);
     return api(prefix + "/selectors/" + kind + "?" + params, {
-      signal: pageController.signal,
+      signal,
     });
   }, key);
 }
@@ -507,37 +521,57 @@ async function openAssets() {
   if (pickerLoading.value) return;
   const request=pickerRequests.begin();
   if(request===null)return;
+  pickerController?.abort();
+  const controller=new AbortController();
+  pickerController=controller;
   pickerLoading.value=true; error.value="";
   try {
-    const rows=await loadOptions<Asset>("assets", asset=>asset.asset_id);
-    if(!pickerRequests.isCurrent(request))return;
+    const rows=await loadOptions<Asset>("assets", asset=>asset.asset_id, controller.signal);
+    if(pageController.signal.aborted||controller.signal.aborted||!pickerRequests.isCurrent(request))return;
     assets.value = rows;
     pickerKind.value = "assets"; pickerQuery.value = "";
     selected.value = config.value.capability_refs.asset_refs.map(x=>x.asset_id);
     pickerVisible.value = true;
   } catch (e) {
-    if(pageController.signal.aborted||!pickerRequests.isCurrent(request))return;
-    error.value=(e as Error).message;
+    if(pageController.signal.aborted||controller.signal.aborted||!pickerRequests.isCurrent(request))return;
+    if(isFailClosedStatus(e)){
+      assets.value=[];
+      pickerVisible.value=false;
+    }
+    error.value=formatAPIError(e);
   }
-  finally { if(pickerRequests.isCurrent(request))pickerLoading.value=false; }
+  finally {
+    if(pickerController===controller)pickerController=null;
+    if(pickerRequests.isCurrent(request))pickerLoading.value=false;
+  }
 }
 async function openServices() {
   if (pickerLoading.value) return;
   const request=pickerRequests.begin();
   if(request===null)return;
+  pickerController?.abort();
+  const controller=new AbortController();
+  pickerController=controller;
   pickerLoading.value=true; error.value="";
   try {
-    const rows=await loadOptions<Service>("services", service=>serviceKey({service_id:service.service_id,version:service.service_version}));
-    if(!pickerRequests.isCurrent(request))return;
+    const rows=await loadOptions<Service>("services", service=>serviceKey({service_id:service.service_id,version:service.service_version}), controller.signal);
+    if(pageController.signal.aborted||controller.signal.aborted||!pickerRequests.isCurrent(request))return;
     services.value = rows;
     pickerKind.value = "services"; pickerQuery.value = "";
     selected.value = config.value.capability_refs.service_refs.map(serviceKey);
     pickerVisible.value = true;
   } catch (e) {
-    if(pageController.signal.aborted||!pickerRequests.isCurrent(request))return;
-    error.value=(e as Error).message;
+    if(pageController.signal.aborted||controller.signal.aborted||!pickerRequests.isCurrent(request))return;
+    if(isFailClosedStatus(e)){
+      services.value=[];
+      pickerVisible.value=false;
+    }
+    error.value=formatAPIError(e);
   }
-  finally { if(pickerRequests.isCurrent(request))pickerLoading.value=false; }
+  finally {
+    if(pickerController===controller)pickerController=null;
+    if(pickerRequests.isCurrent(request))pickerLoading.value=false;
+  }
 }
 async function focusPickerSearch() {
   await nextTick();

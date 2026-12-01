@@ -48,7 +48,7 @@
       <t-button v-if="history.cursor" :disabled="running" :loading="history.loading" variant="outline" @click="loadOlder">加载较早消息</t-button>
     </div>
     <div ref="scrollArea" class="chat-scroll" v-show="!initialLoading && !loadError">
-      <div v-if="!messages.length" class="chat-welcome">
+      <div v-if="!messages.length && !history.loading && !history.error" class="chat-welcome">
         <div class="welcome-mark"><img src="/brand/cognara-mark.svg" alt="" /></div>
         <span class="chat-eyebrow">业务问答</span>
         <h2>从一个业务问题开始</h2>
@@ -292,7 +292,7 @@ import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
 import { useRoute, onBeforeRouteLeave } from "vue-router";
 import { MessagePlugin } from "tdesign-vue-next/es/message";
-import { api, prefix, sendTurn, formatAPIError } from "../api";
+import { api, prefix, sendTurn, formatAPIError, isFailClosedStatus } from "../api";
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
@@ -408,6 +408,14 @@ async function loadSession() {
     announcePolite("应用会话已加载");
   } catch (e) {
     if (pageController.signal.aborted || !metadataRequests.isCurrent(request)) return;
+    if (isFailClosedStatus(e)) {
+      application.value = { suggested_questions: [] };
+      evidenceVisible.value = false;
+      evidence.value = null;
+      history.invalidate();
+      history.items = [];
+      history.cursor = null;
+    }
     loadError.value = formatAPIError(e);
     announceAssertive(`应用会话加载失败：${loadError.value}`);
   } finally {

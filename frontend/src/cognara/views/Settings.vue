@@ -117,7 +117,7 @@ import { ref, computed, reactive, nextTick, onMounted, onBeforeUnmount, onUpdate
 import { useRoute, onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import { MessagePlugin } from "tdesign-vue-next/es/message";
 import { api, prefix, formatAPIError } from "../api";
-import { SettingsDraft, settingsMode as settingsModeState } from "../settingsDraft";
+import { SettingsDraft, settingsMode as settingsModeState, shouldClearSettingsData } from "../settingsDraft";
 import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite, clearAnnouncements } from "../liveAnnouncements";
 import AccessibleDialog from "../components/AccessibleDialog.vue";
@@ -235,17 +235,22 @@ async function loadPage() {
   if (request === null) return;
   initialLoading.value = true;
   try {
+    let loadedModels: any[] | null = null;
     if (["models", "model-catalog"].includes(section.value)) {
       const loaded = await api(prefix + "/models", { signal: pageController.signal });
       if (!initialRequests.isCurrent(request)) return;
-      models.value = loaded.items;
+      loadedModels = loaded.items;
     }
     await api(prefix + "/settings/" + section.value, { signal: pageController.signal });
+    if (!initialRequests.isCurrent(request)) return;
+    if (loadedModels !== null) models.value = loadedModels;
     clearAnnouncements();
     announcePolite("设置已加载");
   } catch (e) {
-    if (!pageController.signal.aborted && initialRequests.isCurrent(request))
+    if (!pageController.signal.aborted && initialRequests.isCurrent(request)) {
+      if (shouldClearSettingsData(e)) models.value = [];
       error.value = formatAPIError(e);
+    }
   } finally {
     if (initialRequests.isCurrent(request)) initialLoading.value = false;
   }
@@ -355,6 +360,10 @@ async function testModel(id: string) {
   } catch (e) {
     if(controller.signal.aborted||!testRequests.isCurrent(request))return;
     error.value = formatAPIError(e);
+    if (shouldClearSettingsData(e)) {
+      models.value = [];
+      return;
+    }
     try {
       const loaded=await api(prefix + "/models",{signal:controller.signal});
       if(testRequests.isCurrent(request))models.value = loaded.items;

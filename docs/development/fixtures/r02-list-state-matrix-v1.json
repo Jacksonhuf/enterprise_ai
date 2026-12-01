@@ -84,6 +84,15 @@
     },
     {
       "route": "/services",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/services",
       "state": "error",
       "viewport": [
         1280,
@@ -111,6 +120,15 @@
     },
     {
       "route": "/assets",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/assets",
       "state": "error",
       "viewport": [
         1280,
@@ -138,6 +156,15 @@
     },
     {
       "route": "/governance/access?tab=grants",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=grants",
       "state": "error",
       "viewport": [
         1280,
@@ -165,6 +192,15 @@
     },
     {
       "route": "/governance/access?tab=users",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=users",
       "state": "error",
       "viewport": [
         1280,
@@ -192,6 +228,15 @@
     },
     {
       "route": "/governance/access?tab=groups",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=groups",
       "state": "error",
       "viewport": [
         1280,
@@ -219,6 +264,15 @@
     },
     {
       "route": "/governance/access?tab=clients",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=clients",
       "state": "error",
       "viewport": [
         1280,
@@ -246,6 +300,15 @@
     },
     {
       "route": "/governance/access?tab=roles",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/access?tab=roles",
       "state": "error",
       "viewport": [
         1280,
@@ -273,6 +336,15 @@
     },
     {
       "route": "/governance/operations?tab=services",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=services",
       "state": "error",
       "viewport": [
         1280,
@@ -300,6 +372,15 @@
     },
     {
       "route": "/governance/operations?tab=settings",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=settings",
       "state": "error",
       "viewport": [
         1280,
@@ -327,6 +408,15 @@
     },
     {
       "route": "/governance/audit",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/audit",
       "state": "error",
       "viewport": [
         1280,
@@ -354,6 +444,15 @@
     },
     {
       "route": "/governance/operations?tab=exceptions",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=exceptions",
       "state": "error",
       "viewport": [
         1280,
@@ -381,6 +480,15 @@
     },
     {
       "route": "/governance/operations?tab=usage",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/governance/operations?tab=usage",
       "state": "error",
       "viewport": [
         1280,
@@ -399,6 +507,15 @@
     },
     {
       "route": "/build/apps/channel-replenishment/edit",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment/edit",
       "state": "error",
       "viewport": [
         1280,
@@ -417,6 +534,15 @@
     },
     {
       "route": "/build/apps/channel-replenishment",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment",
       "state": "error",
       "viewport": [
         1280,
@@ -444,7 +570,25 @@
     },
     {
       "route": "/settings/general",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/general",
       "state": "error",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/tenant",
+      "state": "denied",
       "viewport": [
         1280,
         720
@@ -471,6 +615,15 @@
     },
     {
       "route": "/settings/profile",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/profile",
       "state": "error",
       "viewport": [
         1280,
@@ -481,6 +634,15 @@
     {
       "route": "/settings/profile",
       "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/public",
+      "state": "denied",
       "viewport": [
         1280,
         720
@@ -543,6 +705,15 @@
     },
     {
       "route": "/apps/channel-replenishment/chat/session_cead8963f3372bf40e3d7538",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/apps/channel-replenishment/chat/session_cead8963f3372bf40e3d7538",
       "state": "error",
       "viewport": [
         1280,
@@ -570,6 +741,15 @@
     },
     {
       "route": "/settings/models",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/settings/models",
       "state": "error",
       "viewport": [
         1280,
@@ -589,6 +769,15 @@
     {
       "route": "/build/apps/channel-replenishment?tab=releases",
       "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment?tab=releases",
+      "state": "denied",
       "viewport": [
         1280,
         720

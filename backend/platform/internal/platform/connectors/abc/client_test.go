@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
@@ -120,4 +121,80 @@ func TestDiscoverRequiresA4CursorType(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGetContextMapsRealA4FieldsAndPreservesRevision(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/a4/assets/asset-real/context" || r.URL.Query().Get("level") != "STANDARD" {
+			t.Errorf("unexpected context request: %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"level": "STANDARD",
+			"asset": map[string]any{
+				"asset_id": "asset-real",
+				"version": map[string]any{
+					"package_version":     "v1",
+					"activation_revision": int64(9007199254740993),
+				},
+			},
+			"professional": map[string]any{
+				"model_label":    "Offline orders",
+				"package_digest": "ac677fe61ef74864b7aac954773d5a28fbe00ac09c13f6b35b038213fe7005ff",
+			},
+			"exact_reference": map[string]any{
+				"version":             "v1",
+				"digest":              "ac677fe61ef74864b7aac954773d5a28fbe00ac09c13f6b35b038213fe7005ff",
+				"activation_revision": int64(9007199254740993),
+			},
+		})
+	}))
+	defer srv.Close()
+
+	out, err := (&abc.Client{BaseURL: srv.URL}).GetContext(context.Background(), "asset-real", "STANDARD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["mapping_version"] != "Offline orders" {
+		t.Fatalf("mapping_version=%v want Offline orders", out["mapping_version"])
+	}
+	if out["package_digest"] != "ac677fe61ef74864b7aac954773d5a28fbe00ac09c13f6b35b038213fe7005ff" {
+		t.Fatalf("package_digest=%v", out["package_digest"])
+	}
+	if out["resolved_version"] != "v1" {
+		t.Fatalf("resolved_version=%v", out["resolved_version"])
+	}
+	if out["activation_revision"] != json.Number("9007199254740993") {
+		t.Fatalf("activation_revision=%T %v", out["activation_revision"], out["activation_revision"])
+	}
+	exact, ok := out["exact_reference"].(map[string]any)
+	if !ok || exact["activation_revision"] != json.Number("9007199254740993") {
+		t.Fatalf("exact_reference=%v", out["exact_reference"])
+	}
+	items := out["items"].([]map[string]any)
+	if items[0]["activation_revision"] != json.Number("9007199254740993") {
+		t.Fatalf("item activation_revision=%v", items[0])
+	}
+}
+
+func TestGetContextRejectsOversizedOrTrailingJSON(t *testing.T) {
+	t.Run("oversized", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"level":"SUMMARY","pad":"` + strings.Repeat("a", 1<<20+32) + `"}`))
+		}))
+		defer srv.Close()
+		if _, err := (&abc.Client{BaseURL: srv.URL}).GetContext(context.Background(), "m1", "SUMMARY"); err == nil {
+			t.Fatal("expected oversized response error")
+		}
+	})
+	t.Run("trailing_json", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"level":"SUMMARY","asset":{"asset_id":"m1"}}{"extra":true}`))
+		}))
+		defer srv.Close()
+		if _, err := (&abc.Client{BaseURL: srv.URL}).GetContext(context.Background(), "m1", "SUMMARY"); err == nil {
+			t.Fatal("expected trailing JSON token error")
+		}
+	})
 }
