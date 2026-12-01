@@ -68,11 +68,23 @@ def main() -> int:
 
     token = os.environ.get("COGNARA_SERVICE_TOKEN") or secrets.token_hex(16)
     peer_port = free_port()
+    peer_mock_port = free_port()
     fg_port = free_port()
+    fg_mock_port = free_port()
     peer_env = os.environ.copy()
     peer_env["COGNARA_SERVICE_TOKEN"] = token
+    peer_data = DEVDATA / f"outbox-smoke-peer-{os.getpid()}.json"
+    if peer_data.exists():
+        peer_data.unlink()
     peer = subprocess.Popen(
-        [str(BINARY), "--demo", f"--port={peer_port}", "--data", str(DEVDATA / "outbox-smoke-peer.json")],
+        [
+            str(BINARY),
+            "--demo",
+            f"--port={peer_port}",
+            f"--mock-port={peer_mock_port}",
+            "--data",
+            str(peer_data),
+        ],
         cwd=PLATFORM,
         env=peer_env,
         stdout=subprocess.PIPE,
@@ -94,6 +106,7 @@ def main() -> int:
             "--storage",
             "mysql",
             f"--port={fg_port}",
+            f"--mock-port={fg_mock_port}",
         ],
         cwd=PLATFORM,
         env=fg_env,
@@ -120,7 +133,12 @@ def main() -> int:
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             if fg.poll() is not None or peer.poll() is not None:
-                raise RuntimeError("cognara-dev exited early")
+                fg_out = fg.stdout.read() if fg.stdout and fg.poll() is not None else ""
+                peer_out = peer.stdout.read() if peer.stdout and peer.poll() is not None else ""
+                raise RuntimeError(
+                    f"cognara-dev exited early (fg={fg.poll()}, peer={peer.poll()})\n"
+                    f"fg output:\n{fg_out}\npeer output:\n{peer_out}"
+                )
             try:
                 if http_json(base, "/ready").get("status") == "UP":
                     break
@@ -158,6 +176,8 @@ def main() -> int:
         raise RuntimeError(f"outbox still pending: {last_ready}")
     finally:
         stop()
+        if peer_data.exists():
+            peer_data.unlink()
     return 1
 
 

@@ -283,7 +283,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 		cp.ReleaseID = assistant.ReleaseID
 		cp.TurnID = assistant.TurnID
 		cp.Purpose = "execution_cancel"
-		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop", "session_id": v.ID, "message_id": req.MessageID}, "stop_"+assistant.ID)
+		raw, err := s.Client.Do(r.Context(), cp, "POST", "/internal/v1/executions/"+assistant.ExecutionID+"/cancel", map[string]any{"reason": "user_stop"}, "stop_"+assistant.ID)
 		if err != nil {
 			remoteCancel.Status = remoteCancelFailureStatus(err)
 		} else {

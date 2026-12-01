@@ -57,7 +57,7 @@ func TestInternalCallbacksRejectEmptyKeyDelegationButAllowServiceOnlyEvents(t *t
 	f := setup(t)
 	f.server.SigningKey = nil
 	p, _ := governance.DemoIdentity("demo-user")
-	p.Purpose, p.Expires = "asset_context", time.Now().Add(time.Minute).Unix()
+	p.Purpose, p.Expires = "application_configuration", time.Now().Add(time.Minute).Unix()
 	b, _ := json.Marshal(p)
 	payload := base64.RawURLEncoding.EncodeToString(b)
 	mac := hmac.New(sha256.New, nil)
@@ -85,7 +85,7 @@ func TestInternalCallbacksRejectEmptyKeyDelegationButAllowServiceOnlyEvents(t *t
 	if got["active"] != false || got["principal_context"] != nil {
 		t.Fatal("empty-key delegation disclosed an active principal")
 	}
-	request("/internal/v1/authorization/check", map[string]any{"action": "asset.context.read", "resource": map[string]string{"Type": "ASSET", "ID": "inventory-policy"}, "context": map[string]any{}}, 401)
+	request("/internal/v1/authorization/check", map[string]any{"action": "asset.context.read", "resource": map[string]string{"type": "ASSET", "id": "inventory-policy"}, "context": map[string]any{"entrypoint": "APPLICATION_CONFIGURATION"}}, 401)
 	// Audit/usage ingress intentionally uses service identity, not user delegation.
 	event := map[string]any{"event_id": "service-only-event", "occurred_at": "2026-11-26T00:00:00Z", "producer": "E", "tenant_id": "42", "capability": "svc-1", "count": 1, "unit": "CALL"}
 	for _, status := range []string{"ACCEPTED", "DUPLICATE"} {

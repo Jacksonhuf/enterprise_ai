@@ -23,6 +23,8 @@ export function remoteCancelNotice(
     case "UNREACHABLE":
       return "无法连接远端确认取消状态。" + recovery;
     default:
-      return STOP_RECEIVING_NOTICE;
+      return recoveryRequired
+        ? "远端执行状态未知，可能仍在运行。" + recovery
+        : STOP_RECEIVING_NOTICE;
   }
 }

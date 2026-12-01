@@ -64,6 +64,7 @@ func TestDevHostExplicitDemoEnablesBrowserIdentityAndGracefulShutdown(t *testing
 	a.Close()
 	b.Close()
 	cmd := devHostCommand(t, "--demo", "--port", fmt.Sprint(port), "--mock-port", fmt.Sprint(mockPort), "--data", filepath.Join(t.TempDir(), "state.json"))
+	cmd.Env = append(cmd.Env, "COGNARA_SERVICE_TOKEN=dev-host-shared-token")
 	var logs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &logs, &logs
 	if err := cmd.Start(); err != nil {
@@ -89,6 +90,16 @@ func TestDevHostExplicitDemoEnablesBrowserIdentityAndGracefulShutdown(t *testing
 			resp.Body.Close()
 			if resp.StatusCode != 200 {
 				t.Fatalf("explicit --demo failed: status=%d", resp.StatusCode)
+			}
+			svcReq, _ := http.NewRequest("GET", fmt.Sprintf("http://127.0.0.1:%d/internal/v1/outbox-metrics", port), nil)
+			svcReq.Header.Set("Authorization", "Bearer dev-host-shared-token")
+			svcResp, svcErr := client.Do(svcReq)
+			if svcErr != nil {
+				t.Fatalf("internal outbox-metrics request failed: %v", svcErr)
+			}
+			svcResp.Body.Close()
+			if svcResp.StatusCode != 200 {
+				t.Fatalf("COGNARA_SERVICE_TOKEN was not honored in local mock mode: status=%d", svcResp.StatusCode)
 			}
 			if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 				t.Fatal(err)

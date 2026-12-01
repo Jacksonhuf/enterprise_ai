@@ -127,7 +127,7 @@ func setupDE(t *testing.T) *fixture {
 	}
 	token := "fg-de-integration-token"
 	key := []byte("test-key-not-production")
-	c := &cognitive.Client{ServiceToken: token, SigningKey: key}
+	c := &cognitive.Client{ServiceToken: token, SigningKey: key, ContractCaptureProvider: "de-fg-api"}
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	dataDir := t.TempDir()
@@ -374,11 +374,22 @@ func TestFGDEIncompatibleServiceVersionBlocksRelease(t *testing.T) {
 
 func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
 	f := setupDE(t)
+	// Exercises D/E's documented rule_ref compatibility profile (see validate-fg-execution-profile.py)
+	// rather than the frozen v0.3 RulePayload schema.
+	f.client.ContractCaptureProvider = ""
 	p, _ := governance.DemoIdentity("demo-user")
 	p.ApplicationID = "channel-replenishment"
 	p.ReleaseID = "release-seed-1"
 	p.TurnID = "de-exec-turn"
 	p.Purpose = "application_turn"
+	ctxRaw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/assets/context", map[string]any{
+		"asset_refs": []map[string]string{{"asset_id": "chip-gap-metric"}},
+		"level":      "EXECUTION_CONTEXT",
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, _ := decode(t, ctxRaw)["context_receipt"].(string)
 	body := map[string]any{
 		"capability_type": "BASIC_RULE",
 		"target":          map[string]string{"asset_id": "chip-gap-metric"},
@@ -386,6 +397,7 @@ func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
 		},
+		"preconditions": map[string]string{"context_receipt": receipt},
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "msg-de-exec", "tool_call_id": "tool-de-exec",
 		},
@@ -509,7 +521,7 @@ func TestFGDECallbackUnreachableDeniesSignedCall(t *testing.T) {
 	}
 	token := "fg-de-callback-dead-token"
 	key := []byte("test-key-not-production")
-	c := &cognitive.Client{ServiceToken: token, SigningKey: key}
+	c := &cognitive.Client{ServiceToken: token, SigningKey: key, ContractCaptureProvider: "de-fg-api"}
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	defer h.Close()
@@ -559,7 +571,7 @@ func TestFGDEIntegratedDownstreamSO1002Chain(t *testing.T) {
 	}
 	token := "fg-de-integrated-token"
 	key := []byte("test-key-not-production")
-	c := &cognitive.Client{ServiceToken: token, SigningKey: key}
+	c := &cognitive.Client{ServiceToken: token, SigningKey: key, ContractCaptureProvider: "de-fg-api"}
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	defer h.Close()

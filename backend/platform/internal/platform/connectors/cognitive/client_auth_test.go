@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -102,5 +104,51 @@ func TestConfiguredCognitiveClientPreservesDelegationAndServiceAuth(t *testing.T
 	}
 	if calls.Load() != 1 {
 		t.Fatal("unexpected network attempt count")
+	}
+}
+
+func TestCognitiveClientContractCaptureOptIn(t *testing.T) {
+	capturePath := filepath.Join(t.TempDir(), "capture.jsonl")
+	t.Setenv("COGNARA_CONTRACT_CAPTURE", capturePath)
+
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{}, "next_cursor": nil})
+	}))
+	defer host.Close()
+
+	key := []byte("configured-key")
+	p, _ := governance.DemoIdentity("demo-user")
+
+	stubClient := &Client{BaseURL: host.URL, ServiceToken: "configured-token", SigningKey: key}
+	if _, err := stubClient.Do(context.Background(), p, http.MethodPost, "/internal/v1/assets/discover", map[string]any{}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(capturePath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("client without ContractCaptureProvider wrote capture file: %v", err)
+	}
+
+	realClient := &Client{
+		BaseURL:                 host.URL,
+		ServiceToken:            "configured-token",
+		SigningKey:              key,
+		ContractCaptureProvider: "de-fg-api",
+	}
+	if _, err := realClient.Do(context.Background(), p, http.MethodPost, "/internal/v1/assets/discover", map[string]any{}, ""); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(capturePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) != 1 {
+		t.Fatalf("captured %d lines, want 1: %s", len(lines), raw)
+	}
+	var rec map[string]any
+	if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+		t.Fatal(err)
+	}
+	if rec["provider"] != "de-fg-api" || rec["path"] != "/internal/v1/assets/discover" {
+		t.Fatalf("unexpected capture record: %#v", rec)
 	}
 }
