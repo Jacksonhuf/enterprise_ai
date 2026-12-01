@@ -100,14 +100,21 @@ func TestFGDESyncRestartKeepsInterruptedExecutionBlocked(t *testing.T) {
 	p.ReleaseID = saved.PendingServiceTurn.ReleaseID
 	p.TurnID = saved.ActiveTurnID
 	p.Purpose = "execution_cancel"
-	_, err = f.client.Do(context.Background(), p, "POST", "/internal/v1/service-executions/"+target+"/cancel", map[string]any{}, "cancel-interrupted")
+	_, err = f.client.Do(context.Background(), p, "POST", "/internal/v1/service-executions/"+target+"/cancel", map[string]any{"reason": "user_stop"}, "cancel-interrupted")
 	if remote, ok := err.(*cognitive.RemoteError); !ok || remote.Status != 409 {
 		t.Fatalf("cancel falsely accepted after D/E restart: %v", err)
 	}
 	p.Purpose = "application_turn"
 	_, err = f.client.Do(context.Background(), p, "POST", "/internal/v1/service-executions", map[string]any{
 		"service_ref": map[string]string{"service_id": "replenishment-gap", "version": "v1.1"},
+		"channel":     "INTERNAL_APPLICATION",
 		"arguments":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
+		"correlation_context": map[string]string{
+			"turn_id":                saved.PendingServiceTurn.TurnID,
+			"application_release_id": saved.PendingServiceTurn.ReleaseID,
+			"assistant_message_id":   saved.PendingServiceTurn.AssistantMessageID,
+			"tool_call_id":           saved.PendingServiceTurn.IdempotencyKey,
+		},
 	}, saved.PendingServiceTurn.IdempotencyKey)
 	if remote, ok := err.(*cognitive.RemoteError); !ok || remote.Status != 409 {
 		t.Fatalf("interrupted service re-executed: %v", err)
