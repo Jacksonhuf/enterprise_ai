@@ -48,7 +48,7 @@
         </accessible-tabs>
         <div id="ontology-version-panel">
           <ontology-graph v-if="tab === 'graph'" :version-key="key" @open="openGraphObject" @denied="denyGraphAccess" />
-          <ontology-version-comparison v-else-if="tab === 'comparison'" :version-key="key" />
+          <ontology-version-comparison v-else-if="tab === 'comparison'" :version-key="key" :initial-target="comparisonTarget" />
           <ontology-references v-else-if="tab === 'references'" :version-key="key" :selected-iri="selected?.iri" />
           <ul v-else-if="tab === 'validation'">
             <li v-for="check in page.validation" :key="check.stage">
@@ -143,7 +143,8 @@ type ModelSelector = { domain: string; model: string };
 type VersionDirectory = { name: string; versions: string[]; next_after: string | null };
 const directory = ref<(VersionDirectory & { key: ModelSelector }) | null>(null);
 const directoryError = ref("");
-const tab = ref("structure");
+const comparisonTarget = typeof route.query.compare === "string" ? route.query.compare : undefined;
+const tab = ref(comparisonTarget ? "comparison" : "structure");
 const loading = ref(false);
 const error = ref("");
 const lastRequest = ref({ after: "", history: [""] });
@@ -332,7 +333,7 @@ onMounted(async () => {
   if (isDirectory || isImport) return;
   await load("");
   const iri = route.query.iri;
-  if (page.value && typeof iri === "string" && iri.length > 0 && iri.length <= 1024) {
+  if (page.value && !comparisonTarget && typeof iri === "string" && iri.length > 0 && iri.length <= 1024) {
     await selectTarget(iri);
   }
 });

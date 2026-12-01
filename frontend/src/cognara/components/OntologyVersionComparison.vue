@@ -14,6 +14,11 @@
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="result">
       <p role="status">从 {{ versionKey.version }} 到 {{ comparedVersion }}，新增 {{ result.totals.ADDED }} 项，移除 {{ result.totals.REMOVED }} 项，变更 {{ result.totals.CHANGED }} 项。</p>
+      <button type="button" :disabled="loading || exporting" @click="copyComparisonLink">复制对比链接</button>
+      <label v-if="showLink" class="comparison-link">对比链接
+        <input ref="linkInput" readonly :value="comparisonLink()" />
+      </label>
+      <p v-if="linkNotice" role="status">{{ linkNotice }}</p>
       <button v-if="result.matched_count" type="button"
         :disabled="loading || detailLoading || exporting || result.matched_count > comparisonExportLimit"
         @click="exportDifferences">下载筛选结果（JSON）</button>
@@ -66,7 +71,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { api, APIError, prefix } from "../api";
 import OntologyComparisonVersionPicker from "./OntologyComparisonVersionPicker.vue";
 import { collectComparisonExport, comparisonExportLimit } from "../ontologyComparisonExport";
@@ -86,13 +92,17 @@ type Result = {
 type Preview = { values: string[]; total: number; truncated: boolean };
 type FieldDetail = { field: string; before: Preview; after: Preview };
 const sides = [{ key: "before", label: "基准值" }, { key: "after", label: "对比值" }] as const;
-const props = defineProps<{ versionKey: OntologyVersionKey }>();
+const props = defineProps<{ versionKey: OntologyVersionKey; initialTarget?: string }>();
+const router = useRouter();
 const actions: Record<Action, string> = { ADDED: "新增", REMOVED: "移除", CHANGED: "变更" };
 const fields: Record<string, string> = {
   kinds: "类型", labels: "名称", comments: "描述", domains: "定义域", ranges: "值域",
   superclasses: "父类", restrictions: "约束", modeling_status: "建模状态", external_placeholder: "外部占位",
 };
-const version = ref("");
+const version = ref(props.initialTarget ?? "");
+const showLink = ref(false);
+const linkNotice = ref("");
+const linkInput = ref<HTMLInputElement | null>(null);
 const comparedVersion = ref("");
 const action = ref<Action | "">("");
 const query = ref("");
@@ -115,6 +125,8 @@ function compare() {
   if (loading.value || exporting.value) return;
   exportNotice.value = "";
   exportError.value = "";
+  showLink.value = false;
+  linkNotice.value = "";
   closeDetails();
   result.value = null;
   const { domain, model, version: baseline } = props.versionKey;
@@ -125,6 +137,27 @@ function compare() {
   comparedVersion.value = version.value;
   submittedFilters.value = { action: action.value, query: query.value };
   void load(0);
+}
+function comparisonLink() {
+  const { domain, model, version: baseline } = props.versionKey;
+  const href = router.resolve({
+    path: ontologyVersionPath(domain, model, baseline),
+    query: { compare: comparedVersion.value },
+  }).href;
+  return new URL(href, window.location.origin).href;
+}
+async function copyComparisonLink() {
+  const link = comparisonLink();
+  try {
+    await navigator.clipboard.writeText(link);
+    linkNotice.value = "对比链接已复制。";
+  } catch {
+    showLink.value = true;
+    linkNotice.value = "请手动复制对比链接。";
+    await nextTick();
+    linkInput.value?.focus();
+    linkInput.value?.select();
+  }
 }
 function more() {
   const offset = result.value?.next_offset;
@@ -228,6 +261,7 @@ async function exportDifferences() {
     exporting.value = false;
   }
 }
+onMounted(() => { if (props.initialTarget) compare(); });
 onBeforeUnmount(() => { request.abort(); closeDetails(); });
 </script>
 
@@ -236,6 +270,7 @@ onBeforeUnmount(() => { request.abort(); closeDetails(); });
 form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 form label { display: grid; gap: 4px; max-width: 100%; }
 input, select, button { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid #bac6d6; border-radius: 6px; background: white; }
+.comparison-link { display: grid; gap: 4px; margin-top: 8px; }
 .changes { padding-left: 20px; }
 .changes li { padding: 8px 4px; }
 .changes strong { margin-right: 8px; }
