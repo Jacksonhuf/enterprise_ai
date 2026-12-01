@@ -1,0 +1,59 @@
+diff --git a/backend/platform/cmd/server/fg_session_live_test.go b/backend/platform/cmd/server/fg_session_live_test.go
+new file mode 100644
+--- /dev/null
++++ b/backend/platform/cmd/server/fg_session_live_test.go
+@@ -0,0 +1,54 @@
++package main
++
++import (
++	"errors"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"testing"
++
++	"github.com/Tencent/WeKnora/internal/platform/api"
++	app "github.com/Tencent/WeKnora/internal/platform/applications"
++	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
++	"github.com/Tencent/WeKnora/internal/platform/governance"
++	"github.com/Tencent/WeKnora/internal/platform/mockae"
++	"github.com/Tencent/WeKnora/internal/runtime"
++	"github.com/Tencent/WeKnora/internal/types"
++)
++
++// Invoked by the smoke runner in a dedicated process with temporary stores.
++func TestRunFormalFGSessionFixture(t *testing.T) {
++	storePath := os.Getenv("COGNARA_R15_FIXTURE_STORE")
++	if storePath == "" {
++		t.Skip("started only by the formal F/G session smoke runner")
++	}
++	store, err := app.Open(storePath)
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { _ = store.Close() })
++
++	const token = "r15-loopback-fixture-service"
++	key := []byte("r15-loopback-fixture-signing-key")
++	client := &cognitive.Client{ServiceToken: token, SigningKey: key}
++	server := &api.Server{
++		Store: store, Client: client, ServiceToken: token, SigningKey: key,
++		ResolveBrowserIdentity: func(r *http.Request) (governance.Principal, error) {
++			p, ok := types.PrincipalFromContext(r.Context())
++			if !ok || p.Type != types.PrincipalWebUser {
++				return governance.Principal{}, errors.New("fixture requires a host web principal")
++			}
++			// Map only into the isolated fixture's seeded business tenant.
++			return governance.Principal{TenantID: "42", UserID: p.ID, Role: "user", Scope: "east"}, nil
++		},
++	}
++	callback := httptest.NewServer(server.InternalHandler())
++	t.Cleanup(callback.Close)
++	cognitiveFixture := httptest.NewServer(mockae.New(callback.URL, token).Handler())
++	t.Cleanup(cognitiveFixture.Close)
++	client.BaseURL = cognitiveFixture.URL
++	if err := api.RegisterFormalSessions(runtime.GetContainer(), server); err != nil {
++		t.Fatal(err)
++	}
++	main()
++}

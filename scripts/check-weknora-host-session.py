@@ -86,6 +86,7 @@ def start_server(
     port: int,
     database: Path,
     log_path: Path,
+    fg_fixture: bool = False,
 ) -> tuple[subprocess.Popen, str]:
     env = {
         **os.environ,
@@ -100,9 +101,13 @@ def start_server(
         "SYSTEM_AES_KEY": AES_KEY,
         "SYSTEM_SIGNING_KEY": AES_KEY,
     }
+    command = [str(binary)]
+    if fg_fixture:
+        env["COGNARA_R15_FIXTURE_STORE"] = str(database.with_name("fg.json"))
+        command.append("-test.run=^TestRunFormalFGSessionFixture$")
     log = log_path.open("w", encoding="utf-8")
     process = subprocess.Popen(
-        [str(binary)],
+        command,
         cwd=PLATFORM,
         env=env,
         stdout=log,
@@ -156,9 +161,78 @@ def register_and_login(
     return login(base, email, password)
 
 
+def check_unconfigured_application_routes(base: str, token: str) -> None:
+    session_id = "session_" + uuid.uuid4().hex[:24]
+    routes = (
+        ("GET", "/api/v1/sessions?app_id=r15-smoke", None),
+        ("POST", "/api/v1/cognitive/apps/r15-smoke/sessions", {}),
+        ("GET", f"/api/v1/sessions/{session_id}", None),
+        ("PUT", f"/api/v1/sessions/{session_id}", {"title": "smoke"}),
+        ("GET", f"/api/v1/messages/{session_id}/load", None),
+        ("POST", f"/api/v1/agent-chat/{session_id}", {"query": "smoke"}),
+        ("POST", f"/api/v1/knowledge-chat/{session_id}", {"query": "smoke"}),
+        ("GET", f"/api/v1/sessions/continue-stream/{session_id}", None),
+        ("POST", f"/api/v1/sessions/{session_id}/stop", {}),
+        ("POST", f"/api/v1/sessions/{session_id}/recover", {}),
+        ("POST", f"/api/v1/sessions/{session_id}/tool-executions/lookup", {}),
+    )
+    for method, path, body in routes:
+        status, _ = request(base, method, path, body)
+        if status != 401:
+            raise RuntimeError(f"unauthenticated {method} {path} returned HTTP {status}, want 401")
+        status, payload = request(base, method, path, body, token)
+        if status != 503 or (payload.get("error") or {}).get("code") != 1008:
+            raise RuntimeError(f"unconfigured {method} {path} returned HTTP {status}, want 503")
+
+
+def check_configured_application_routes(base: str, owner: str, other: str) -> str:
+    app_id = "channel-replenishment"
+    status, session = request(base, "POST", f"/api/v1/cognitive/apps/{app_id}/sessions",
+                              {"title": "F/G host smoke"}, owner)
+    session_id = session.get("session_id")
+    if status != 200 or not isinstance(session_id, str) or not session_id.startswith("session_"):
+        raise RuntimeError(f"F/G create returned HTTP {status} or an invalid session ID")
+    path = f"/api/v1/sessions/{session_id}"
+    for token, expected in (("", 401), (other, 404), (owner, 200)):
+        status, _ = request(base, "GET", path, token=token)
+        if status != expected:
+            raise RuntimeError(f"F/G session ownership returned HTTP {status}, want {expected}")
+    for token, should_see in ((owner, True), (other, False)):
+        status, body = request(base, "GET", f"/api/v1/sessions?app_id={app_id}", token=token)
+        visible = any(row.get("session_id") == session_id for row in body.get("items", []))
+        if status != 200 or visible != should_see:
+            raise RuntimeError("F/G application history had unexpected session visibility")
+    chat = urllib.request.Request(
+        base + f"/api/v1/agent-chat/{session_id}",
+        data=json.dumps({"query": "SO1002需求增加到350后，有多少物料缺口？"}).encode("utf-8"),
+        headers={"Authorization": "Bearer " + owner, "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(chat, timeout=20) as response:
+        stream = response.read()
+        if response.headers.get_content_type() != "text/event-stream" or not all(
+            value in stream for value in (b"276.6", b"336.6")
+        ):
+            raise RuntimeError("F/G chat stream did not contain the expected fixture result")
+    check_application_messages(base, owner, session_id)
+    status, _ = request(base, "GET", f"/api/v1/messages/{session_id}/load", token=other)
+    if status != 404:
+        raise RuntimeError(f"cross-user F/G message load returned HTTP {status}, want 404")
+    return session_id
+
+
+def check_application_messages(base: str, owner: str, session_id: str) -> None:
+    status, body = request(base, "GET", f"/api/v1/messages/{session_id}/load", token=owner)
+    messages = body.get("data")
+    if status != 200 or not isinstance(messages, list) or len(messages) != 2:
+        raise RuntimeError(f"F/G message persistence returned HTTP {status} or an unexpected message count")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("server", help="built pinned WeKnora cmd/server binary")
+    parser.add_argument("--fg-fixture", action="store_true",
+                        help="run a cmd/server Go test binary with the isolated F/G provider")
     args = parser.parse_args()
     binary = Path(args.server).resolve()
     if not binary.is_file():
@@ -174,7 +248,7 @@ def main() -> int:
             temp = Path(temporary)
             database = temp / "weknora.db"
             port = free_port()
-            process, base = start_server(binary, port, database, temp / "server-1.log")
+            process, base = start_server(binary, port, database, temp / "server-1.log", args.fg_fixture)
             owner_token = register_and_login(
                 base,
                 "r15-owner-" + marker,
@@ -187,6 +261,10 @@ def main() -> int:
                 f"r15-other-{marker}@example.com",
                 password,
             )
+            if args.fg_fixture:
+                application_session_id = check_configured_application_routes(base, owner_token, other_token)
+            else:
+                check_unconfigured_application_routes(base, owner_token)
             status, body = request(
                 base,
                 "POST",
@@ -258,12 +336,14 @@ def main() -> int:
             stop(process)
             process = None
 
-            process, base = start_server(binary, port, database, temp / "server-2.log")
+            process, base = start_server(binary, port, database, temp / "server-2.log", args.fg_fixture)
             owner_token = login(
                 base,
                 f"r15-owner-{marker}@example.com",
                 password,
             )
+            if args.fg_fixture:
+                check_application_messages(base, owner_token, application_session_id)
             status, body = request(
                 base,
                 "GET",
@@ -310,7 +390,7 @@ def main() -> int:
             stop(process)
             process = None
 
-            process, base = start_server(binary, port, database, temp / "server-3.log")
+            process, base = start_server(binary, port, database, temp / "server-3.log", args.fg_fixture)
             owner_token = login(
                 base,
                 f"r15-owner-{marker}@example.com",
@@ -330,6 +410,8 @@ def main() -> int:
         stop(process)
 
     print("OK: formal host Auth/Session restart persistence and ownership passed")
+    if args.fg_fixture:
+        print("OK: injected F/G session ownership, SSE, and restart persistence passed")
     return 0
 
 
