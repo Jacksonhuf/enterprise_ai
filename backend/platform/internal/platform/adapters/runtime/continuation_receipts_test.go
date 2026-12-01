@@ -1,0 +1,106 @@
+package runtime
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/models/chat"
+)
+
+func continuationMessages(t *testing.T) []chat.Message {
+	t.Helper()
+	raw := []byte(`[
+	  {"role":"system","content":"system"},
+	  {"role":"user","content":"核查 SO1002"},
+	  {"role":"assistant","content":"","tool_calls":[{"id":"discover-1","type":"function","function":{"name":"cognitive_discover_assets","arguments":"{\"query\":\"库存\"}"}}]},
+	  {"role":"tool","tool_call_id":"discover-1","content":"{\"items\":[]}"},
+	  {"role":"assistant","content":"","tool_calls":[{"id":"tool-1","type":"function","function":{"name":"cognitive_call_service","arguments":"{\"service_id\":\"replenishment-gap\",\"arguments\":{\"order_id\":\"SO1002\",\"target_quantity\":350}}"}}]},
+	  {"role":"tool","tool_call_id":"tool-1","content":"{\"status\":\"SUCCESS\"}"}
+	]`)
+	var messages []chat.Message
+	if err := json.Unmarshal(raw, &messages); err != nil {
+		t.Fatal(err)
+	}
+	return messages
+}
+
+func continuationWithReadOnlyTool(t *testing.T) app.ModelContinuation {
+	t.Helper()
+	messages, _ := json.Marshal(continuationMessages(t))
+	return app.ModelContinuation{
+		Version:      1,
+		Messages:     messages,
+		Result:       json.RawMessage(`{"status":"SUCCESS","step_executions":[{"execution_id":"exe-1"}]}`),
+		ExecutionID:  "exe-1",
+		ExecutionIDs: []string{"exe-1"},
+		Resources: []app.ResourceUse{{
+			Type: "SERVICE", ID: "replenishment-gap", Action: "service.invoke",
+		}},
+		CallCount: 1,
+	}
+}
+
+func TestContinuationCountsOnlyDurableExecutionReceipts(t *testing.T) {
+	messages := continuationMessages(t)
+	var saved *app.ModelContinuation
+	model := &continuationModel{
+		tool: &serviceTool{
+			last:         json.RawMessage(`{"status":"SUCCESS"}`),
+			executionID:  "exe-1",
+			executionIDs: []string{"exe-1"},
+			calls:        2, // One read-only discovery plus one execution.
+			receiptCalls: 1,
+			resources: map[string]ResourceCheck{
+				"SERVICE:replenishment-gap:service.invoke": {
+					Type: "SERVICE", ID: "replenishment-gap", Action: "service.invoke",
+				},
+			},
+		},
+		save: func(_ context.Context, c *app.ModelContinuation) error {
+			saved = c
+			return nil
+		},
+	}
+	if err := model.checkpoint(context.Background(), messages); err != nil {
+		t.Fatal(err)
+	}
+	if saved == nil || saved.CallCount != 1 {
+		t.Fatalf("saved continuation call count = %+v", saved)
+	}
+}
+
+func TestContinuationReceiptsAllowReadOnlyToolsAndBindExecution(t *testing.T) {
+	c := continuationWithReadOnlyTool(t)
+	calls := []app.ToolCallReceipt{{
+		ID:             "tool-1",
+		Operation:      "SERVICE_EXECUTION",
+		IdempotencyKey: "tool-1",
+		RequestDigest:  "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		ResourceType:   "SERVICE",
+		ResourceID:     "replenishment-gap",
+		State:          "RESPONSE_RECEIVED",
+	}}
+	if err := ValidateContinuationReceipts(c, calls); err != nil {
+		t.Fatal(err)
+	}
+
+	wrongCount := c
+	wrongCount.CallCount = 2
+	if err := ValidateContinuationReceipts(wrongCount, calls); err == nil {
+		t.Fatal("mismatched transcript call count accepted")
+	}
+
+	uncertain := append([]app.ToolCallReceipt(nil), calls...)
+	uncertain[0].State = "UNCERTAIN"
+	if err := ValidateContinuationReceipts(c, uncertain); err == nil {
+		t.Fatal("uncertain receipt accepted as a model boundary")
+	}
+
+	unbound := c
+	unbound.Resources = nil
+	if err := ValidateContinuationReceipts(unbound, calls); err == nil {
+		t.Fatal("continuation without bound resource accepted")
+	}
+}

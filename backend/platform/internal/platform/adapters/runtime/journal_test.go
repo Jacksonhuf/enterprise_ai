@@ -38,7 +38,7 @@ func TestServiceJournalPrecedesDispatchAndCacheDoesNotAppend(t *testing.T) {
 	if _, err := tool.Execute(context.Background(), args); err != nil {
 		t.Fatal(err)
 	}
-	if calls.Load() != 1 || len(records) != 2 || records[1].State != "RESPONSE_RECEIVED" || records[0].RequestDigest != records[1].RequestDigest || records[0].ID != records[1].ID {
+	if calls.Load() != 1 || tool.receiptCalls != 1 || len(records) != 2 || records[1].State != "RESPONSE_RECEIVED" || records[0].RequestDigest != records[1].RequestDigest || records[0].ID != records[1].ID {
 		t.Fatalf("invalid journal: %+v", records)
 	}
 }

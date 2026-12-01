@@ -39,7 +39,7 @@ func (s *Server) modelContinuationRecorder(p governance.Principal, session app.S
 			pending.DisableTitle = disableTitle
 			v.PendingToolTurn = &pending
 			if c != nil {
-				if _, err := agentruntime.ContinuationMessages(*c); err != nil || c.CallCount != len(pending.Calls) {
+				if err := agentruntime.ValidateContinuationReceipts(*c, pending.Calls); err != nil {
 					return fail(409, "REFERENCE_NOT_READY", "模型上下文不完整")
 				}
 				check := continuationSession(v, *c)

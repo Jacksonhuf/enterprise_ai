@@ -44,7 +44,7 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 	c := &app.ModelContinuation{
 		Version: 1, Messages: raw, Result: append(json.RawMessage(nil), m.tool.last...),
 		ExecutionID: m.tool.executionID, ExecutionIDs: append([]string(nil), m.tool.executionIDs...),
-		CallCount: m.tool.calls,
+		CallCount: m.tool.receiptCalls,
 	}
 	for _, r := range m.tool.resources {
 		c.Resources = append(c.Resources, r)
@@ -56,6 +56,63 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 	if err = m.save(ctx, c); err != nil {
 		m.tool.failure = err
 		return fmt.Errorf("model boundary could not be persisted: %w", err)
+	}
+	return nil
+}
+
+// ContinuationExecutionCallIDs returns only tools that create durable execution
+// receipts. Discovery and context reads may share the transcript without being
+// mistaken for business execution calls.
+func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
+	messages, err := ContinuationMessages(c)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, message := range messages {
+		for _, call := range message.ToolCalls {
+			switch call.Function.Name {
+			case "cognitive_call_service", "cognitive_execute":
+				ids = append(ids, call.ID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("continuation has no execution tool call")
+	}
+	return ids, nil
+}
+
+// ValidateContinuationReceipts binds the model transcript to the durable tool
+// journal. Read-only discovery/context calls are allowed; every execution call
+// must match the same ordered receipt and resource authorization.
+func ValidateContinuationReceipts(c app.ModelContinuation, calls []app.ToolCallReceipt) error {
+	ids, err := ContinuationExecutionCallIDs(c)
+	if err != nil || c.CallCount != len(ids) || len(calls) != len(ids) {
+		return fmt.Errorf("continuation execution calls do not match receipts")
+	}
+	resources := map[app.ResourceUse]bool{}
+	for _, resource := range c.Resources {
+		resources[resource] = true
+	}
+	for _, call := range calls {
+		if call.ID == "" || call.IdempotencyKey != call.ID ||
+			call.State != "RESPONSE_RECEIVED" || call.RequestDigest == "" || call.ResourceID == "" {
+			return fmt.Errorf("continuation receipt is incomplete or out of order")
+		}
+		switch {
+		case call.Operation == "SERVICE_EXECUTION" && call.ResourceType == "SERVICE":
+			if !resources[app.ResourceUse{Type: "SERVICE", ID: call.ResourceID, Action: "service.invoke"}] {
+				return fmt.Errorf("continuation service resource is not bound")
+			}
+		case call.Operation == "DIRECT_EXECUTION" && call.ResourceType == "ASSET":
+			if !resources[app.ResourceUse{Type: "ASSET", ID: call.ResourceID, Action: "execution.invoke"}] ||
+				!resources[app.ResourceUse{Type: "ASSET", ID: call.ResourceID, Action: "asset.context.read"}] {
+				return fmt.Errorf("continuation asset resources are not bound")
+			}
+		default:
+			return fmt.Errorf("continuation receipt has unsupported operation")
+		}
 	}
 	return nil
 }

@@ -22,6 +22,7 @@ func (t *serviceTool) dispatchExecution(ctx context.Context, operation, kind, re
 		if err = t.recordCall(ctx, record); err != nil {
 			return nil, fmt.Errorf("tool receipt could not be persisted: %w", err)
 		}
+		t.receiptCalls++
 	}
 	raw, dispatchErr := t.client.Do(ctx, t.request.Principal, "POST", path, body, key)
 	if t.recordCall != nil {
