@@ -137,6 +137,7 @@ type serviceTool struct {
 	executionIDs []string
 	failure      error
 	calls        int
+	receiptCalls int
 }
 
 func (*serviceTool) Name() string { return "cognitive_call_service" }

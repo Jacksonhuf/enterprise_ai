@@ -1,7 +1,7 @@
 GO ?= go
 DE_PORT ?= 8033
 FG_PORT ?= 8080
-.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-host-compile check-host-session check-host-session-live validate-fg-ae-status
+.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-r14-continuation check-host-compile check-host-session check-host-session-live validate-fg-ae-status
 
 bootstrap:
 	python3 scripts/import-source.py
@@ -46,6 +46,10 @@ check-de:
 	@if [ "$${FG_DE_CHECK_INTEGRATED_ORDERS:-0}" = "1" ]; then \
 		python3 ontoexec/scripts/check_fg_integrated_orders.py; \
 	fi
+
+check-r14-continuation: bootstrap
+	cd backend/platform && $(GO) test -tags=nomsgpack -count=1 ./internal/platform/adapters/runtime -run '^TestContinuation'
+	cd backend/platform && $(GO) test -tags=nomsgpack -count=1 ./internal/platform/api -run '^TestModelContinuation' -timeout=5m
 
 validate-fg-ae-status:
 	python3 scripts/validate-fg-ae-implementation-status.py

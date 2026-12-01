@@ -72,7 +72,7 @@ func TestContinuationSaveFailureBlocksNextModelRequest(t *testing.T) {
 	var messages []chat.Message
 	json.Unmarshal(c.Messages, &messages)
 	inner := &checkpointModel{}
-	tool := &serviceTool{last: c.Result, executionID: c.ExecutionID, calls: 1, resources: map[string]ResourceCheck{"svc": c.Resources[0]}}
+	tool := &serviceTool{last: c.Result, executionID: c.ExecutionID, calls: 1, receiptCalls: 1, resources: map[string]ResourceCheck{"svc": c.Resources[0]}}
 	model := &continuationModel{inner: inner, tool: tool, save: func(context.Context, *app.ModelContinuation) error { return errors.New("disk failure") }}
 	if _, err := model.ChatStream(context.Background(), messages, nil); err == nil {
 		t.Fatal("failed checkpoint did not stop inference")
@@ -91,7 +91,7 @@ func TestOpaqueContinuationClearsPreviouslySavedBoundary(t *testing.T) {
 	json.Unmarshal(c.Messages, &messages)
 	messages[2].ReasoningContent = "opaque thoughts"
 	inner := &checkpointModel{}
-	tool := &serviceTool{last: c.Result, executionID: c.ExecutionID, calls: 1, resources: map[string]ResourceCheck{"svc": c.Resources[0]}}
+	tool := &serviceTool{last: c.Result, executionID: c.ExecutionID, calls: 1, receiptCalls: 1, resources: map[string]ResourceCheck{"svc": c.Resources[0]}}
 	cleared := false
 	model := &continuationModel{inner: inner, tool: tool, save: func(_ context.Context, c *app.ModelContinuation) error { cleared = c == nil; return nil }}
 	if _, err := model.ChatStream(context.Background(), messages, nil); err != nil {
@@ -113,6 +113,7 @@ func TestContinuationPersistsEveryExecutionIDFromMultiToolTurn(t *testing.T) {
 		executionID:  "exec-2",
 		executionIDs: []string{"exec-1", "exec-2"},
 		calls:        2,
+		receiptCalls: 2,
 		resources:    map[string]ResourceCheck{"svc": c.Resources[0]},
 	}
 	var saved *app.ModelContinuation
