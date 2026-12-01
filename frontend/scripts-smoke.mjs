@@ -690,6 +690,125 @@ async function lifecycleNavigationStress(browser,reportPath){
   assert.equal(await prompt.isVisible(),false);
   results.push({scenario:'unsaved-settings-back-forward',round,passed:true});
  }
+ for(let round=0;round<5;round++){
+  await page.goto('http://127.0.0.1:14173/governance/access',{waitUntil:'networkidle'});
+  await page.getByRole('tab',{name:'资源授权',exact:true}).click();
+  await page.waitForURL('**/governance/access?tab=grants');
+  await page.getByRole('button',{name:'新增授权',exact:true}).click();
+  const grantDrawer=page.getByRole('dialog',{name:'新增资源授权'});
+  await grantDrawer.waitFor();
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/governance/access'&&!url.searchParams.has('tab'));
+  await grantDrawer.waitFor({state:'hidden'});
+  results.push({scenario:'governance-grant-drawer-back-to-users',round,passed:true});
+ }
+ for(let round=0;round<5;round++){
+  await page.goto('http://127.0.0.1:14173/governance/access',{waitUntil:'networkidle'});
+  await page.getByRole('tab',{name:'资源授权',exact:true}).click();
+  await page.waitForURL('**/governance/access?tab=grants');
+  await page.locator('button[aria-controls="account-panel"]').click();
+  const accountPanel=page.locator('#account-panel');
+  await accountPanel.waitFor();
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/governance/access'&&!url.searchParams.has('tab'));
+  await accountPanel.waitFor({state:'hidden'});
+  results.push({scenario:'account-panel-tab-back-forward',round,passed:true});
+ }
+ const editorAssetsPattern='**/api/v1/cognitive/selectors/assets*';
+ for(let round=0;round<5;round++){
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  const handler=async route=>{
+   try{
+    const resp=await route.fetch();
+    await gate;
+    return await route.fulfill({response:resp});
+   }catch(error){
+    if(/Route is already handled|Target page, context or browser has been closed|Request is already handled|aborted|closed/i.test(String(error)))return;
+    throw error;
+   }
+  };
+  await page.route(editorAssetsPattern,handler);
+  try{
+   await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment/edit',{waitUntil:'networkidle'});
+   await page.getByRole('tab',{name:'能力引用',exact:true}).click();
+   await page.getByRole('button',{name:'选择资产',exact:true}).click();
+   await page.getByRole('tab',{name:'基本信息',exact:true}).click();
+   release();
+   await page.waitForTimeout(40);
+   assert.equal(await page.locator('.t-drawer:visible').count(),0);
+   results.push({scenario:'editor-picker-slow-network-tab-switch',round,passed:true});
+  }finally{release();await page.unroute(editorAssetsPattern,handler);}
+ }
+ for(let round=0;round<5;round++){
+  await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+  await page.locator('.sidebar a.nav-link[href="/build/apps"]').click();
+  await page.waitForURL('**/build/apps');
+  await page.getByRole('button',{name:'新建应用',exact:true}).click();
+  const createDrawer=page.getByRole('dialog',{name:'创建认知应用'});
+  await createDrawer.waitFor();
+  await createDrawer.getByText('从现有应用复制',{exact:true}).click();
+  await page.setViewportSize({width:1280+round*8,height:720});
+  await page.goBack();await page.waitForURL('**/apps');
+  await page.goForward();await page.waitForURL('**/build/apps');
+  await page.locator('#main-content h1').waitFor();
+  assert.equal(await page.locator('.t-drawer:visible').count(),0);
+  results.push({scenario:'create-app-drawer-radiogroup-back-forward',round,passed:true});
+ }
+ const contextPattern='**/api/v1/cognitive/selectors/assets/*/context*';
+ for(let round=0;round<5;round++){
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  const handler=async route=>{
+   await gate;
+   try{return await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({asset_id:'chip-gap-metric',summary:'delayed'})});}
+   catch(error){if(/Route is already handled|Target page, context or browser has been closed|Request is already handled/i.test(String(error)))return;throw error;}
+  };
+  await page.route(contextPattern,handler);
+  try{
+   await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+   await page.locator('.sidebar a.nav-link[href="/assets"]').click();
+   await page.waitForURL('**/assets');
+   await page.getByRole('button',{name:'查看详情',exact:true}).first().click();
+   await page.getByRole('dialog',{name:'引用详情'}).waitFor();
+   await page.goBack();await page.waitForURL('**/apps');
+   release();
+   await page.waitForTimeout(40);
+   assert.equal(await page.locator('.t-drawer:visible').count(),0);
+   results.push({scenario:'references-asset-drawer-slow-network-back',round,passed:true});
+  }finally{release();await page.unroute(contextPattern,handler);}
+ }
+ await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'networkidle'});
+ await page.getByRole('button',{name:/^进入应用：/}).first().click();
+ await page.waitForURL('**/chat/**');
+ const stressChatUrl=page.url();
+ const stressInput=page.locator('textarea');
+ await stressInput.waitFor();
+ await stressInput.fill('SO1002需求增加到350');
+ await stressInput.press('Enter');
+ await page.getByRole('button',{name:/^查看(?:依据与来源|全部依据)/}).last().waitFor();
+ const evidencePattern='**/api/v1/cognitive/evidence/*';
+ for(let round=0;round<5;round++){
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  const handler=async route=>{
+   await gate;
+   try{return await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({execution_id:'exec-delayed',status:'succeeded'})});}
+   catch(error){if(/Route is already handled|Target page, context or browser has been closed|Request is already handled/i.test(String(error)))return;throw error;}
+  };
+  await page.route(evidencePattern,handler);
+  try{
+   await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+   await page.goto(stressChatUrl,{waitUntil:'networkidle'});
+   await page.getByRole('button',{name:/^查看(?:依据与来源|全部依据)/}).last().click();
+   await page.getByRole('dialog',{name:'依据与来源'}).waitFor();
+   await page.goBack();await page.waitForURL('**/apps');
+   release();
+   await page.waitForTimeout(40);
+   assert.equal(await page.locator('.t-drawer:visible').count(),0);
+   results.push({scenario:'chat-evidence-drawer-slow-network-back',round,passed:true});
+  }finally{release();await page.unroute(evidencePattern,handler);}
+ }
  await page.setViewportSize({width:1280,height:720});
  if(reportPath)await writeFile(reportPath,JSON.stringify({schema:'COGNARA_R03_LIFECYCLE_STRESS_V1',results},null,2)+'\n');
  assert.deepEqual(failures,[]);

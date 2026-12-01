@@ -472,6 +472,8 @@ const filterDebounce=new DebouncedRunner(220,()=>{
 });
 onBeforeUnmount(()=>{
   pageActive=false;
+  grantVisible.value=false;
+  selected.value=null;
   filterDebounce.cancel();
   filterQueued.value=false;
   appsGeneration++;
@@ -508,6 +510,7 @@ watch(filterKey, () => {
 });
 watch(section, async (next, previous) => {
   if (!pageActive || next === previous) return;
+  grantVisible.value = false;
   grantMutation.close();
   exceptionChange.close();
   filterDebounce.cancel();
