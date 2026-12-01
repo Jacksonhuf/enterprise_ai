@@ -84,6 +84,15 @@
     },
     {
       "route": "/services",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/services",
       "state": "error",
       "viewport": [
         1280,
@@ -103,6 +112,15 @@
     {
       "route": "/assets",
       "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/assets",
+      "state": "denied",
       "viewport": [
         1280,
         720

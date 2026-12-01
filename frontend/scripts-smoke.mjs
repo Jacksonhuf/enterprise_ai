@@ -189,6 +189,13 @@ async function catalogFailureStates(page,path,captureDir){
   await page.locator('#main-content').getByText('暂无可引用内容',{exact:true}).waitFor();
  });
  expectedFailureConsole=true;
+ await run('denied',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'目录访问授权已拒绝'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('目录访问授权已拒绝',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重试加载',exact:true}).waitFor();
+  assert.equal(await main.getByText('暂无可引用内容',{exact:true}).count(),0);
+  assert.equal(await main.locator('.catalog-card').count(),0);
+ });
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'目录测试不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('目录测试不可用',{exact:true}).waitFor();

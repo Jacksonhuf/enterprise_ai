@@ -27,6 +27,7 @@ __pycache__/
 !/frontend/scripts-check-keyboard-contract.mjs
 !/frontend/scripts-check-action-feedback.mjs
 !/frontend/scripts-check-announcement-policy.mjs
+!/frontend/scripts-check-r02-catalog-denied.mjs
 !/frontend/scripts-check-r18-figma-map.mjs
 !/frontend/r18-figma-route-map.json
 !/frontend/scripts-smoke.mjs
