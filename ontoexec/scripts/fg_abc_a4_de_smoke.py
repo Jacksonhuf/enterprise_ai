@@ -39,6 +39,13 @@ def main() -> int:
     env.setdefault("DE_FG_DOWNSTREAM", "rules")
     env["DE_DATA_DIR"] = str(ONTOEXEC / ".fg_smoke_abc_data")
 
+    subprocess.run(
+        [sys.executable, "-m", "app.init_db"],
+        cwd=ONTOEXEC,
+        env=env,
+        check=True,
+    )
+
     DEVDATA.mkdir(parents=True, exist_ok=True)
     if os.environ.get("COGNARA_RUNTIME_BINARY"):
         if not BINARY.exists():
