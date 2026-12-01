@@ -57,12 +57,13 @@ func main() {
 	if _, e = rand.Read(key); e != nil {
 		log.Fatal(e)
 	}
-	token := hex.EncodeToString(key)
+	token := os.Getenv("COGNARA_SERVICE_TOKEN")
 	if *cognitiveURL != "" {
-		token = os.Getenv("COGNARA_SERVICE_TOKEN")
 		if token == "" {
 			log.Fatal("external A-E requires COGNARA_SERVICE_TOKEN")
 		}
+	} else if token == "" {
+		token = hex.EncodeToString(key)
 	}
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	mockAddr := fmt.Sprintf("127.0.0.1:%d", *mockPort)
