@@ -57,7 +57,7 @@
 
 拓扑后续增量已支持同一精确版本的跨页关系定位。`version-browser` 可接收 `iri` 做单对象读取，访问控制与版本分页一致。图中点击边的目标后焦点进入对象标题，并可返回上一对象。当前版本没有独立声明的目标会显示具体状态。
 
-工作台按显式业务域和模型标识查询版本目录。F/G 路径为 `POST /api/v1/cognitive/authoring/model-versions`，A/B 路径为 `POST /api/b1/model-versions`，请求包含 `domain`、`model` 及可选分页游标 `after`。A/B 宿主需要为获准浏览目录的人配置 `b1.list_versions` 动作，资源为 `b1.model`，范围为精确模型 `b1/model/<domain>/<model>`。该权限允许查看此模型的名称和版本标识，打开版本时仍独立检查 `b1.read` 的精确版本权限。工作台保留直接按版本标识进入的流程。跨业务域全局检索仍依赖单独的模型发现契约。
+工作台按显式业务域和模型标识查询版本目录。F/G 路径为 `POST /api/v1/cognitive/authoring/model-versions`，A/B 路径为 `POST /api/b1/model-versions`，请求包含 `domain`、`model` 及可选分页游标 `after`。A/B 宿主需要为获准浏览目录的人配置 `b1.list_versions` 动作，资源为 `b1.model`，范围为精确模型 `b1/model/<domain>/<model>`。该权限允许查看此模型的名称和版本标识，打开版本时仍独立检查 `b1.read` 的精确版本权限。工作台保留直接按版本标识进入的流程。跨业务域检索使用下文的授权发现接口。
 
 ## 跨模型引用增量
 
@@ -69,4 +69,10 @@ TTL 导入表单可填写不同业务域的目标精确版本。导入时由 B1 
 
 版本详情新增“全图概览”。画布展示同一个授权版本的类、父类声明和单一定义域及值域的对象属性投影。画布支持滚动、缩放和点选，文本列表提供可键盘操作的等价入口。目标对象在当前版本结构页中定位。
 
-`POST /api/v1/cognitive/authoring/version-graph` 读取同一版本的 B1 索引，可按类名称或 IRI 过滤。画布单次最多显示 60 个类及这些类之间的 120 条关系，超限时报告可见数量并提供筛选。全局模型检索仍待独立授权发现接口。
+`POST /api/v1/cognitive/authoring/version-graph` 读取同一版本的 B1 索引，可按类名称或 IRI 过滤。画布单次最多显示 60 个类及这些类之间的 120 条关系，超限时报告可见数量并提供筛选。跨业务域检索使用独立的授权发现接口。
+
+## 授权模型检索增量
+
+本体模型入口可按模型名称、业务域或标识搜索，并打开结果的版本列表。F/G 路径为 `POST /api/v1/cognitive/authoring/model-discovery`，A/B 路径为 `POST /api/b1/model-discovery`。可提交 `query` 和上一页的 `after`，每页返回最多 20 个模型。
+
+A/B 宿主需向 `bind_authoring` 提供 `model_scope(evidence)`，从可信目录返回当前请求最多 256 个明确的 B1 `Model` 键。B1 对每个候选独立核对模型读取与版本目录权限。搜索、分页与显示仅使用通过核验的记录。宿主未装配该目录时返回 503，已知模型标识的直接查找仍可使用。

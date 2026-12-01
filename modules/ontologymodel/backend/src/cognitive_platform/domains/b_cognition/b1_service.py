@@ -4,7 +4,7 @@ import re
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 
-from .b1_model import B1Error, Limits, Member, Model, Version, level, package
+from .b1_model import B1Error, Limits, Member, Model, Version, level, package, token
 from .b1_rdf import inspect_version, validation_levels
 
 
@@ -99,6 +99,35 @@ class B1Service:
         self._authorize(evidence, "read", "model", models)
         with self._repository.transaction() as store:
             return [row for key in dict.fromkeys(models) if (row := store.model(key)) is not None]
+
+    def discover_models(self, evidence, candidates, *, query="", after=""):
+        if (type(candidates) not in (tuple, list) or len(candidates) > 256
+                or any(type(key) is not Model or not key.valid() for key in candidates)):
+            raise B1Error("UNAVAILABLE")
+        if after and not token(after):
+            raise B1Error("INVALID_INPUT")
+        needle = _text(query, 160, optional=True).casefold()
+        allowed = []
+        for key in sorted(set(candidates), key=lambda item: (item.domain, item.model)):
+            if key.domain <= after:
+                continue
+            try:
+                self._authorize(evidence, "read", "model", (key,))
+                self._authorize(evidence, "list_versions", "model", (key,))
+            except AuthorizationDenied:
+                continue
+            allowed.append(key)
+        items = []
+        if allowed:
+            with self._repository.transaction() as store:
+                for key in allowed:
+                    row = store.model(key)
+                    if row is None or not any(needle in value.casefold() for value in (key.domain, key.model, row["label"])):
+                        continue
+                    items.append({"domain": key.domain, "model": key.model, "name": row["label"]})
+                    if len(items) == 21:
+                        break
+        return {"items": items[:20], "next_after": items[19]["domain"] if len(items) > 20 else None}
 
     def list_versions(self, evidence, key, *, after=""):
         self._authorize(evidence, "list_versions", "model", (key,))

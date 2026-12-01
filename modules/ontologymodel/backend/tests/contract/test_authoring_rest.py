@@ -9,6 +9,7 @@ from cognitive_platform.authoring_rest import bind_authoring, router
 from cognitive_platform.domains.a_assets.a123_model import SubjectRef
 from cognitive_platform.domains.a_assets.a123_service import AssetService
 from cognitive_platform.domains.a_assets.a123_sources import ProfessionalSources
+from cognitive_platform.domains.b_cognition.b1_model import Model
 from cognitive_platform.domains.b_cognition.b1_service import B1Service
 
 
@@ -26,7 +27,7 @@ class AuthoringPolicy(_Policy):
             return super().grant(principal, request)
 
 
-def make_app(configured=True, denied_actions=()):
+def make_app(configured=True, denied_actions=(), model_scope=None):
     app = FastAPI()
     app.include_router(router)
     if configured:
@@ -35,7 +36,7 @@ def make_app(configured=True, denied_actions=()):
         assets = AssetService(MemoryRepository(), ProfessionalSources(b1=b1, c1=None, a5=None),
                               identity_provider=identity, policy_provider=policy, directory=Directory())
         bind_authoring(app, assets=assets, models=b1,
-                       verify_bearer=lambda token: EVIDENCE if token == "demo-engineer" else None)
+                       verify_bearer=lambda token: EVIDENCE if token == "demo-engineer" else None, model_scope=model_scope)
     return app
 
 
@@ -186,3 +187,25 @@ def test_version_graph_filters_the_exact_version_and_bounds_the_display():
     assert filtered["edges"] == []
     assert client.post(path, json={**key, "version": "2"}, headers=HEADERS).status_code == 404
     assert client.post(path, json=key).status_code == 401
+
+def test_model_discovery_is_limited_to_host_scope_and_model_grants():
+    key = Model("orders", "order-model")
+    other = Model("supply", "warehouse")
+    scope = lambda evidence: (key, key) if evidence is EVIDENCE else ()
+    client = TestClient(make_app(model_scope=scope))
+    assert client.post(IMPORT, json=payload(), headers=HEADERS).status_code == 200
+    assert client.post(IMPORT, json={**payload(), "domain": other.domain, "model": other.model,
+                                    "name": "Warehouse"}, headers=HEADERS).status_code == 200
+    path = "/api/b1/model-discovery"
+    assert client.post(path, json={"query": "ORD"}, headers=HEADERS).json() == {
+        "items": [{"domain": "orders", "model": "order-model", "name": "Orders"}], "next_after": None,
+    }
+    assert client.post(path, json={"query": "warehouse"}, headers=HEADERS).json()["items"] == []
+    assert client.post(path, json={"after": "orders"}, headers=HEADERS).json()["items"] == []
+    assert client.post(path, json={"candidates": [{"domain": other.domain}]}, headers=HEADERS).status_code == 400
+    assert client.post(path, json={}).status_code == 401
+    assert TestClient(make_app()).post(path, json={}, headers=HEADERS).status_code == 503
+
+    denied = TestClient(make_app(denied_actions={"b1.list_versions"}, model_scope=scope))
+    assert denied.post(IMPORT, json=payload(), headers=HEADERS).status_code == 200
+    assert denied.post(path, json={}, headers=HEADERS).json()["items"] == []

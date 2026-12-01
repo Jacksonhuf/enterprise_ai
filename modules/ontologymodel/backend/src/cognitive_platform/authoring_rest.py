@@ -3,7 +3,7 @@
 from base64 import b64decode
 from dataclasses import dataclass
 import json
-from typing import Annotated, Literal
+from typing import Annotated, Callable, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -26,6 +26,7 @@ class AuthoringRequest:
     assets: AssetService
     models: B1Service
     evidence: object
+    model_scope: Callable[[object], tuple[Model, ...]] | None = None
 
 
 def authoring_request() -> AuthoringRequest | None:
@@ -33,7 +34,7 @@ def authoring_request() -> AuthoringRequest | None:
     return None
 
 
-def bind_authoring(app: FastAPI, *, assets: AssetService, models: B1Service, verify_bearer):
+def bind_authoring(app: FastAPI, *, assets: AssetService, models: B1Service, verify_bearer, model_scope=None):
     """Use the host verifier to construct evidence accepted by the domain services."""
     def trusted(request: Request) -> AuthoringRequest:
         values = request.headers.getlist("authorization")
@@ -43,7 +44,7 @@ def bind_authoring(app: FastAPI, *, assets: AssetService, models: B1Service, ver
             evidence = verify_bearer(values[0][7:])
         except AuthorizationDenied:
             evidence = None
-        return AuthoringRequest(assets, models, evidence)
+        return AuthoringRequest(assets, models, evidence, model_scope)
 
     app.dependency_overrides[authoring_request] = trusted
 
@@ -153,7 +154,7 @@ async def dispatch(request, trusted, schema, operation):
         return respond({"error": {"code": "AUTHORIZATION_DENIED"}}, 403)
     except (AssetError, B1Error) as error:
         code = error.code
-        status = (503 if code in {"STORAGE_ERROR", "SOURCE_UNAVAILABLE"} else
+        status = (503 if code in {"STORAGE_ERROR", "SOURCE_UNAVAILABLE", "UNAVAILABLE"} else
                   409 if code.endswith("CONFLICT") else 404 if code.endswith("NOT_FOUND") else 422)
         details = {"validation": error.validation} if isinstance(error, B1Error) and error.validation else {}
         return respond({"error": {"code": code}, **details}, status)
@@ -265,3 +266,24 @@ def graph_overview(services, data):
 @router.post("/api/b1/version-graph")
 async def get_version_graph(request: Request, trusted: Trusted):
     return await dispatch(request, trusted, GraphLookup, graph_overview)
+
+class ModelDiscovery(StrictBody):
+    query: str = Field(default="", max_length=160)
+    after: str = Field(default="", max_length=64)
+
+
+def discover_models(services, data):
+    if services.model_scope is None:
+        raise B1Error("UNAVAILABLE")
+    try:
+        candidates = services.model_scope(services.evidence)
+    except AuthorizationDenied:
+        raise
+    except Exception:
+        raise B1Error("UNAVAILABLE") from None
+    return services.models.discover_models(services.evidence, candidates, query=data.query, after=data.after)
+
+
+@router.post("/api/b1/model-discovery")
+async def discover_ontology_models(request: Request, trusted: Trusted):
+    return await dispatch(request, trusted, ModelDiscovery, discover_models)

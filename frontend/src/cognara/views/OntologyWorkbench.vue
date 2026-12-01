@@ -11,6 +11,7 @@
 
     <asset-creation-draft v-if="isImport" mode="model" inline />
     <template v-else-if="isDirectory">
+      <ontology-model-search @open="openModel" />
       <form class="lookup" @submit.prevent="searchVersions">
         <h2>查找模型版本</h2>
         <label>业务域<input v-model.trim="domain" required maxlength="64" /></label>
@@ -116,6 +117,7 @@ import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
 import { api, APIError, prefix } from "../api";
 import AccessibleTabs from "../components/AccessibleTabs.vue";
 import AssetCreationDraft from "../components/AssetCreationDraft.vue";
+import OntologyModelSearch from "../components/OntologyModelSearch.vue";
 import OntologyGraph from "../components/OntologyGraph.vue";
 import OntologyReferences from "../components/OntologyReferences.vue";
 import { entityName, ontologyFocus, ontologyRoot, ontologyVersionPath, type OntologyEntity } from "../ontologyVersion";
@@ -162,6 +164,13 @@ const description = computed(() => selected.value?.annotation?.description || se
 function openVersion() {
   if (domain.value && model.value && version.value)
     void router.push(ontologyVersionPath(domain.value, model.value, version.value));
+}
+function openModel(selector: ModelSelector) {
+  if (loading.value) return;
+  domain.value = selector.domain;
+  model.value = selector.model;
+  version.value = "";
+  searchVersions();
 }
 function searchVersions() {
   if (loading.value || !domain.value || !model.value) return;
