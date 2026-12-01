@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import os
+import re
 import tempfile
 import threading
 import time
@@ -30,6 +31,8 @@ _COMPLETION_OUTCOMES = {
     "FAILED": "failed",
 }
 _AUDIT_OUTCOMES = ("success", "accepted", "denied", "failed", "partial", "canceled")
+_TENANT_ID_PATTERN = re.compile(r"^[1-9][0-9]{0,19}$")
+_MAX_UINT64 = 18446744073709551615
 
 
 def _now_iso() -> str:
@@ -43,6 +46,40 @@ def completion_outcome(status: Any) -> str:
     if outcome is None:
         raise ValueError("Unsupported completion result status")
     return outcome
+
+
+def _bounded_event_id(value: Any, field: str, maximum: int = 128) -> str:
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or len(value) > maximum
+    ):
+        raise ValueError(f"{field} must be a nonempty bounded ID")
+    return value
+
+
+def _event_subject(principal: dict[str, Any]) -> dict[str, Any]:
+    tenant_id = str(principal.get("tenant_id") or "")
+    if (
+        not _TENANT_ID_PATTERN.fullmatch(tenant_id)
+        or int(tenant_id) > _MAX_UINT64
+    ):
+        raise ValueError("Event tenant_id must be a canonical uint64")
+    actor_user_id = _bounded_event_id(
+        principal.get("actor_user_id"),
+        "Event actor_user_id",
+        maximum=64,
+    )
+    application_id = _bounded_event_id(
+        principal.get("application_id"),
+        "Event application_id",
+    )
+    return {
+        "tenant_id": tenant_id,
+        "actor_user_id": actor_user_id,
+        "client_id": application_id,
+    }
 
 
 def _outbox_path():
@@ -167,21 +204,27 @@ def service_completion_events(
     principal: dict[str, Any],
     service_id: str,
     service_execution_id: str,
-    execution_id: str,
+    execution_id: str | None,
     status: str = "SUCCESS",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    subject = {
-        "tenant_id": str(principal.get("tenant_id") or ""),
-        "actor_user_id": principal.get("actor_user_id") or "",
-        "client_id": principal.get("application_id") or "",
-    }
-    correlation = {
-        "execution_id": execution_id,
+    subject = _event_subject(principal)
+    service_id = _bounded_event_id(service_id, "Event service_id", maximum=64)
+    service_execution_id = _bounded_event_id(
+        service_execution_id,
+        "Event service_execution_id",
+    )
+    correlation: dict[str, str] = {
         "service_execution_id": service_execution_id,
     }
     turn_id = principal.get("turn_id")
     if isinstance(turn_id, str) and turn_id:
-        correlation["turn_id"] = turn_id
+        correlation["turn_id"] = _bounded_event_id(turn_id, "Event turn_id")
+    if execution_id is not None:
+        execution_id = _bounded_event_id(
+            execution_id,
+            "Event execution_id",
+        )
+        correlation["execution_id"] = execution_id
     audit = {
         "event_id": "audit-" + service_execution_id,
         "event_type": "service.execution.completed",
@@ -192,8 +235,9 @@ def service_completion_events(
         "action": "service.invoke",
         "outcome": completion_outcome(status),
         "correlation": correlation,
-        "evidence_ref": {"execution_id": execution_id},
     }
+    if execution_id is not None:
+        audit["evidence_ref"] = {"execution_id": execution_id}
     usage = {
         "event_id": "usage-" + service_execution_id,
         "occurred_at": audit["occurred_at"],
@@ -203,8 +247,9 @@ def service_completion_events(
         "capability": service_id,
         "count": 1,
         "unit": "CALL",
-        "execution_id": execution_id,
     }
+    if execution_id is not None:
+        usage["execution_id"] = execution_id
     return audit, usage
 
 
@@ -214,16 +259,14 @@ def direct_completion_events(
     execution_id: str,
     status: str = "SUCCESS",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    subject = {
-        "tenant_id": str(principal.get("tenant_id") or ""),
-        "actor_user_id": principal.get("actor_user_id") or "",
-        "client_id": principal.get("application_id") or "",
-    }
+    subject = _event_subject(principal)
+    asset_id = _bounded_event_id(asset_id, "Event asset_id", maximum=64)
+    execution_id = _bounded_event_id(execution_id, "Event execution_id")
     occurred_at = _now_iso()
     correlation = {"execution_id": execution_id}
     turn_id = principal.get("turn_id")
     if isinstance(turn_id, str) and turn_id:
-        correlation["turn_id"] = turn_id
+        correlation["turn_id"] = _bounded_event_id(turn_id, "Event turn_id")
     audit = {
         "event_id": "audit-" + execution_id,
         "event_type": "execution.completed",
@@ -518,7 +561,7 @@ def deliver_service_completion_events(
     headers: dict[str, str],
     principal: dict[str, Any],
     service_id: str,
-    execution_id: str,
+    execution_id: str | None,
     service_execution_id: str | None = None,
 ) -> None:
     """Durably queue both completion events, then attempt their normal delivery."""
