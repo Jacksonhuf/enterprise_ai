@@ -21,6 +21,12 @@ export class GrantMutation {
   this.generation++;this.kind="REVOKE";this.plan={kind:"REVOKE",id:grant.grant_id};this.rows=rows.map(row=>({...row}));this.error="";this.visible=true;return true;
  }
  close(){if(this.saving)return;this.generation++;this.visible=false;this.plan=null;if(!this.blocked)this.error=""}
+ dismissForNavigation(){
+  if(!this.saving){this.close();return}
+  // The pending request retains its captured plan and generation.
+  this.visible=false;
+  this.plan=null;
+ }
  invalidate(){this.generation++;this.visible=false;this.plan=null}
  async confirm():Promise<Grant|{success:boolean}|null>{
   if(!this.visible||!this.plan||this.saving||this.blocked)return null;

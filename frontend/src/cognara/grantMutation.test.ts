@@ -22,6 +22,24 @@ test("Grant requests are serialized and cannot be replaced or closed while savin
  assert.equal(state.openRevoke(granted(),rows()),false);assert.equal(await state.confirm(),null);
  pending.resolve(granted());assert.ok(await sending);assert.equal(calls,1);
 });
+test("Leaving the grant tab hides an in-flight review and still validates the result",async()=>{
+ const pending=deferred<{success:boolean}>();let calls=0;
+ const state=new GrantMutation(transport({revoke:async()=>{calls++;return pending.promise}}));
+ state.openRevoke(granted(),rows());
+ const sending=state.confirm();
+ state.dismissForNavigation();
+ assert.equal(state.visible,false);
+ assert.equal(state.saving,true);
+ assert.equal(state.openRevoke(granted(),rows()),false);
+ assert.equal(await state.confirm(),null);
+ pending.resolve({success:false});
+ assert.equal(await sending,null);
+ assert.equal(state.saving,false);
+ assert.equal(state.blocked,true);
+ assert.match(state.error,/结果未确认/);
+ assert.equal(state.openRevoke(granted(),rows()),false);
+ assert.equal(calls,1);
+});
 test("Revocation captures the selected grant and ignores responses after leaving the page",async()=>{
  const pending=deferred<{success:boolean}>();let id="";const grant=granted(),state=new GrantMutation(transport({revoke:async value=>{id=value;return pending.promise}}));
  state.openRevoke(grant,rows());grant.grant_id="other";const sending=state.confirm();state.invalidate();pending.resolve({success:true});

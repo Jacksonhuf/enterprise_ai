@@ -542,6 +542,73 @@ async function lifecycleNavigationStress(browser,reportPath){
   assert.equal(await page.locator('.t-drawer:visible').count(),0);
   results.push({scenario:'drawer-back-forward',round,passed:true});
  }
+ for(let round=0;round<3;round++){
+  await page.goto('http://127.0.0.1:14173/governance/access',{waitUntil:'domcontentloaded'});
+  await page.getByRole('tab',{name:'资源授权',exact:true}).click();
+  await page.waitForURL('**/governance/access?tab=grants');
+  await page.getByRole('button',{name:'新增授权',exact:true}).click();
+  const drawer=page.getByRole('dialog',{name:'新增资源授权',exact:true});
+  await drawer.waitFor();
+  if(round===1){
+   await drawer.getByRole('button',{name:'审阅授权',exact:true}).click();
+   await drawer.getByRole('button',{name:'确认授权',exact:true}).waitFor();
+  }
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/governance/access'&&!url.searchParams.has('tab'));
+  await drawer.waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('tab',{name:'企业用户',exact:true}).getAttribute('aria-selected'),'true');
+  assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('[aria-label="新增资源授权"]')),false);
+  await page.goForward();
+  await page.waitForURL('**/governance/access?tab=grants');
+  await page.getByRole('button',{name:'新增授权',exact:true}).waitFor();
+  assert.equal(await drawer.isVisible(),false);
+  results.push({scenario:'grant-create-drawer-back-forward',round,passed:true});
+ }
+ await page.goto('http://127.0.0.1:14173/governance/access',{waitUntil:'domcontentloaded'});
+ await page.getByRole('tab',{name:'资源授权',exact:true}).click();
+ await page.waitForURL('**/governance/access?tab=grants');
+ const revoke=page.getByRole('button',{name:'撤销',exact:true}).first();
+ const revokeDialog=page.getByRole('dialog',{name:'撤销授权'});
+ const grantReload=page.getByRole('button',{name:'重新加载授权列表',exact:true});
+ const revokePattern='**/api/v1/cognitive/governance/grants/*';
+ let releaseRevoke;
+ let revokeCalls=0;
+ const revokeGate=new Promise(resolve=>{releaseRevoke=resolve});
+ const revokeHandler=async route=>{
+  if(route.request().method()!=='DELETE')return route.continue();
+  revokeCalls++;
+  await revokeGate;
+  await route.fulfill({status:200,json:{success:false}});
+ };
+ await page.route(revokePattern,revokeHandler);
+ try{
+  await revoke.click();
+  await revokeDialog.waitFor();
+  const started=page.waitForRequest(request=>request.method()==='DELETE'&&request.url().includes('/governance/grants/'));
+  const returned=page.waitForResponse(response=>response.request().method()==='DELETE'&&response.url().includes('/governance/grants/'));
+  await revokeDialog.getByRole('button',{name:'确认撤销',exact:true}).click();
+  await started;
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/governance/access'&&!url.searchParams.has('tab'));
+  await revokeDialog.waitFor({state:'hidden'});
+  releaseRevoke();
+  await returned;
+  assert.equal(await grantReload.isVisible(),false);
+  await page.goForward();
+  await page.waitForURL('**/governance/access?tab=grants');
+  await grantReload.waitFor();
+  assert.equal(await revokeDialog.isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'新增授权',exact:true}).isDisabled(),true);
+  assert.equal(revokeCalls,1);
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/governance/access'&&!url.searchParams.has('tab'));
+  assert.equal(await grantReload.isVisible(),false);
+  await page.goForward();
+  await page.waitForURL('**/governance/access?tab=grants');
+  await grantReload.click();
+  await grantReload.waitFor({state:'hidden'});
+  results.push({scenario:'grant-pending-revoke-after-tab-leave',round:0,passed:true});
+ }finally{releaseRevoke();await page.unroute(revokePattern,revokeHandler);}
  for(let round=0;round<5;round++){
   await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment',{waitUntil:'domcontentloaded'});
   await page.getByRole('tab',{name:'发布历史',exact:true}).click();

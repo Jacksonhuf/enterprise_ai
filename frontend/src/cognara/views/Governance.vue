@@ -14,7 +14,7 @@
         >新增授权</t-button
       ><t-button v-else :loading="loading" :disabled="loading" @click="load">刷新</t-button>
     </header>
-    <t-alert v-if="grantMutation.error && !grantVisible && !grantMutation.visible" theme="error" :message="grantMutation.error" /><t-button v-if="grantMutation.blocked && !grantVisible && !grantMutation.visible"  :loading="reloadingGrant" @click="reloadGrantState">重新加载授权列表</t-button>
+    <t-alert v-if="section === 'grants' && grantMutation.error && !grantVisible && !grantMutation.visible" theme="error" :message="grantMutation.error" /><t-button v-if="section === 'grants' && grantMutation.blocked && !grantVisible && !grantMutation.visible"  :loading="reloadingGrant" @click="reloadGrantState">重新加载授权列表</t-button>
     <t-alert v-if="exceptionChange.error && !exceptionChange.visible" theme="error" :message="exceptionChange.error" />
     <t-button v-if="exceptionChange.blocked && !exceptionChange.visible" :loading="reloadingException" @click="reloadExceptionState">重新加载异常列表</t-button>
     <t-alert v-if="section === 'settings'" theme="info" message="这里展示当前企业已保存的公告；尚未提供面向所有用户的公告分发。"><template #operation><router-link to="/settings/public">编辑公共配置</router-link></template></t-alert>
@@ -507,7 +507,8 @@ watch(filterKey, () => {
 });
 watch(section, async (next, previous) => {
   if (!pageActive || next === previous) return;
-  grantMutation.close();
+  grantVisible.value = false;
+  grantMutation.dismissForNavigation();
   exceptionChange.close();
   filterDebounce.cancel();
   filterQueued.value = false;
@@ -755,17 +756,18 @@ async function saveGrant(){
 async function commitGrantMutation(){
  const kind=grantMutation.kind,result=await grantMutation.confirm();if(!result||!pageActive)return;
  if(kind==="CREATE")grantVisible.value=false;
- await load();if(pageActive){
+ if(section.value==="grants")await load();
+ if(pageActive){
    const message=kind==="CREATE"?"授权已生效；相同有效授权不会重复创建":"本条授权已撤销";
    MessagePlugin.success(message);
    announcePolite(message);
  }
 }
 async function reloadGrantState(){
- if(grantMutation.saving||reloadingGrant.value)return;
+ if(section.value!=="grants"||grantMutation.saving||reloadingGrant.value)return;
  reloadingGrant.value=true;
  try{
-  await load();if(!pageActive||error.value||collection.error||collection.loading||staticLoading.value&& !paged.value)return;
+  await load();if(!pageActive||section.value!=="grants"||error.value||collection.error||collection.loading||staticLoading.value&& !paged.value)return;
   grantMutation.blocked=false;grantMutation.close();grantVisible.value=false;
  }finally{reloadingGrant.value=false}
 }
