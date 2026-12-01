@@ -236,6 +236,15 @@ async function governanceFailureStates(page,path,section,emptyText,captureDir,is
   await page.locator('#main-content').getByText(emptyText,{exact:true}).waitFor();
  });
  expectedFailureConsole=true;
+ await run('denied',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'治理访问授权已拒绝'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('治理访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:isPaged?'重新加载列表':'刷新',exact:true});
+  await retry.waitFor();
+  assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByText(emptyText,{exact:true}).count(),0);
+  assert.equal(await main.locator('.governance-table tbody tr').count(),0);
+ });
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'治理测试不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('治理测试不可用',{exact:true}).waitFor();
@@ -280,6 +289,14 @@ async function statusFailureStates(page,path,captureDir){
   assert.equal(await main.getByText('当前是验证适配器状态；原文档解析服务未启用，不能据此判断生产服务可用。',{exact:true}).count(),0);
  });
  expectedFailureConsole=true;
+ await run('denied',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'服务状态访问授权已拒绝'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('服务状态访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'刷新',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByText('当前没有服务状态记录',{exact:true}).count(),0);
+  assert.equal(await main.locator('.status-card').count(),0);
+ });
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'服务状态测试不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('服务状态测试不可用',{exact:true}).waitFor();

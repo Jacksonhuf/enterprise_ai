@@ -323,6 +323,7 @@ import {
   governanceOperationSection,
   governanceParams,
   pagedGovernance,
+  shouldClearGovernanceData,
 } from "../governanceFilters";
 import { loadApplicationOptions } from "../applicationOptions";
 import { RequestGeneration } from "../requestGeneration";
@@ -511,6 +512,15 @@ watch(section, async (next, previous) => {
   exceptionChange.close();
   filterDebounce.cancel();
   filterQueued.value = false;
+  staticRequests.invalidate();
+  staticLoading.value = false;
+  data.value = { items: [] };
+  collection.invalidate();
+  collection.error = "";
+  collection.items = [];
+  collection.nextCursor = null;
+  error.value = "";
+  selected.value = null;
   query.value = route.path.endsWith("/audit") ? auditRequestId(route.query.request_id) : "";
   statusFilter.value = "";
   outcomeFilter.value = "";
@@ -656,7 +666,10 @@ async function load() {
     if(staticRequests.isCurrent(request))data.value=loaded;
   }
   catch (e) {
-    if(!pageController.signal.aborted&&staticRequests.isCurrent(request))error.value = formatAPIError(e);
+    if(!pageController.signal.aborted&&staticRequests.isCurrent(request)){
+      if(shouldClearGovernanceData(e))data.value = { items: [] };
+      error.value = formatAPIError(e);
+    }
   }
   finally { if(staticRequests.isCurrent(request))staticLoading.value = false; }
 }
