@@ -75,11 +75,13 @@ func TestContinuationReceiptsAllowReadOnlyToolsAndBindExecution(t *testing.T) {
 	c := continuationWithReadOnlyTool(t)
 	calls := []app.ToolCallReceipt{{
 		ID:             "tool-1",
+		ToolName:       "cognitive_call_service",
 		Operation:      "SERVICE_EXECUTION",
 		IdempotencyKey: "tool-1",
 		RequestDigest:  "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		ResourceType:   "SERVICE",
 		ResourceID:     "replenishment-gap",
+		RecoveryRequest: json.RawMessage(`{"service_ref":{"service_id":"replenishment-gap","version":"v1.1"},"arguments":{"order_id":"SO1002","target_quantity":350}}`),
 		State:          "RESPONSE_RECEIVED",
 	}}
 	if err := ValidateContinuationReceipts(c, calls); err != nil {

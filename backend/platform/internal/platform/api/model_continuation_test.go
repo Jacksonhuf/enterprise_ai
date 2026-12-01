@@ -285,8 +285,8 @@ func TestModelContinuationInvalidatedBeforeNextBusinessCall(t *testing.T) {
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "核查两个需求量"}, 503)
 	v := f.store.Read().Sessions[id]
-	if v.PendingToolTurn == nil || len(v.PendingToolTurn.Calls) != 2 || v.PendingToolTurn.Calls[1].State != "UNCERTAIN" || v.PendingToolTurn.Continuation != nil {
-		t.Fatal("old continuation survived a new uncertain execution")
+	if v.PendingToolTurn == nil || len(v.PendingToolTurn.Calls) != 2 || v.PendingToolTurn.Calls[1].State != "UNCERTAIN" || v.PendingToolTurn.Continuation == nil {
+		t.Fatal("completed model boundary was not retained for guarded recovery")
 	}
 	before := p.calls.Load()
 	f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 409)

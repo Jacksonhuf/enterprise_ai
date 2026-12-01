@@ -187,7 +187,7 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 		id := executionToolCallID(ctx)
 		body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": input.Arguments, "correlation_context": map[string]string{"turn_id": t.request.Principal.TurnID, "application_release_id": t.request.Release.ID, "assistant_message_id": t.request.MessageID, "tool_call_id": id}}
 		var err error
-		raw, err = t.dispatchExecution(ctx, "SERVICE_EXECUTION", "SERVICE", ref.ServiceID, "/internal/v1/service-executions", body, id)
+		raw, err = t.dispatchExecution(ctx, "SERVICE_EXECUTION", "SERVICE", ref.ServiceID, "/internal/v1/service-executions", body, id, t.Name())
 		if err != nil {
 			return fail(err)
 		}

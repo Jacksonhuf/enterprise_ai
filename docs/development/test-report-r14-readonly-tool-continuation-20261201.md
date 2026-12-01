@@ -12,6 +12,10 @@
 - 读只读工具不会要求伪造工具执行回执；
 - 模型规范化后的 tool_call_id 直接作为执行幂等键，持久化回执与 transcript
   不再使用两套无法关联的ID；
+- 新业务工具 STARTED 时保留上一完整模型边界，不再直接清空；
+- 若进程在第二个工具结果回写模型前退出，恢复时通过原幂等键查询结果，
+  安全重建 assistant tool-call + tool-result transcript；
+- 重建阶段不派发任何业务，只允许后续无工具最终说明；
 - 续答 transcript 中执行型调用数量必须等于回执数量；
 - 每条回执ID必须与transcript执行调用顺序一致，状态为 `RESPONSE_RECEIVED`，
   请求摘要非空且资源已在 continuation
@@ -42,6 +46,8 @@ ok github.com/Tencent/WeKnora/internal/platform/api
 
 - discovery + execution 的 transcript 只产生一个执行凭据；
 - 模型 tool_call_id 写入 STARTED/RESPONSE_RECEIVED 两阶段回执；
+- 第一轮执行完成、第二轮执行已请求并返回后中断，恢复可沿第二轮原键
+  查询并完成一次消息，不重复调用业务；
 - 缓存工具调用不重复增加执行凭据；
 - 执行凭据缺失、ID/顺序漂移、UNCERTAIN、资源未绑定及调用数漂移均拒绝。
 

@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"reflect"
 	"time"
@@ -9,6 +11,7 @@ import (
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"github.com/Tencent/WeKnora/internal/models/chat"
 )
 
 func continuationSession(session app.Session, c app.ModelContinuation) app.Session {
@@ -68,6 +71,12 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	s.running[session.ID] = cancel
 	s.mu.Unlock()
 	defer func() { cancel(); s.mu.Lock(); delete(s.running, session.ID); s.mu.Unlock() }()
+	p.ApplicationID, p.ReleaseID, p.TurnID, p.Purpose = session.AppID, session.PendingToolTurn.ReleaseID, session.PendingToolTurn.TurnID, "execution_recovery"
+	var err error
+	session, err = s.rebuildPendingContinuation(r.Context(), p, session)
+	if err != nil {
+		return err
+	}
 	pending := session.PendingToolTurn
 	c := pending.Continuation
 	if c == nil || pending.ResumeAttempts >= 3 || c.CallCount != len(pending.Calls) {
@@ -80,7 +89,6 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	if err := validatePreparedModelAnswer(check); err != nil {
 		return err
 	}
-	p.ApplicationID, p.ReleaseID, p.TurnID, p.Purpose = session.AppID, pending.ReleaseID, pending.TurnID, "execution_recovery"
 	var modelID string
 	leaseID := app.ID("resume_lease")
 	var leaseUntil int64
@@ -144,6 +152,202 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}
 	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": false})
 	return nil
+}
+
+type continuationLookup struct {
+	Operation          string          `json:"operation"`
+	State              string          `json:"state"`
+	ExecutionID        string          `json:"execution_id"`
+	ServiceExecutionID string          `json:"service_execution_id"`
+	ExecutionResult    json.RawMessage `json:"execution_result"`
+	ServiceResult      json.RawMessage `json:"service_result"`
+}
+
+func receiptActions(call app.ToolCallReceipt) ([]string, error) {
+	switch {
+	case call.Operation == "SERVICE_EXECUTION" && call.ResourceType == "SERVICE":
+		return []string{"service.invoke"}, nil
+	case call.Operation == "DIRECT_EXECUTION" && call.ResourceType == "ASSET":
+		return []string{"execution.invoke", "asset.context.read"}, nil
+	default:
+		return nil, fmt.Errorf("unsupported continuation receipt")
+	}
+}
+
+func recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessage, error) {
+	if len(call.RecoveryRequest) == 0 || !json.Valid(call.RecoveryRequest) {
+		return nil, fmt.Errorf("continuation recovery request is missing")
+	}
+	switch call.ToolName {
+	case "cognitive_call_service":
+		var request struct {
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if json.Unmarshal(call.RecoveryRequest, &request) != nil || len(request.Arguments) == 0 || !json.Valid(request.Arguments) {
+			return nil, fmt.Errorf("invalid service recovery request")
+		}
+		return json.Marshal(map[string]any{
+			"service_id": call.ResourceID,
+			"arguments":  request.Arguments,
+		})
+	case "cognitive_execute":
+		var request struct {
+			Payload struct {
+				Parameters json.RawMessage `json:"parameters"`
+			} `json:"payload"`
+		}
+		if json.Unmarshal(call.RecoveryRequest, &request) != nil || len(request.Payload.Parameters) == 0 || !json.Valid(request.Payload.Parameters) {
+			return nil, fmt.Errorf("invalid metric recovery request")
+		}
+		return json.Marshal(map[string]any{
+			"asset_id":   call.ResourceID,
+			"parameters": request.Payload.Parameters,
+		})
+	default:
+		return nil, fmt.Errorf("unsupported continuation tool")
+	}
+}
+
+// rebuildPendingContinuation extends the last complete model boundary with
+// authoritative results for executions already requested before interruption.
+// It never re-dispatches business work and never enables tools.
+func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Principal, session app.Session) (app.Session, error) {
+	pending := session.PendingToolTurn
+	if pending == nil || pending.Continuation == nil {
+		return session, nil
+	}
+	base := *pending.Continuation
+	if base.CallCount < 0 || base.CallCount > len(pending.Calls) {
+		return session, fail(409, "REFERENCE_NOT_READY", "续答检查点与执行凭据不一致")
+	}
+	if base.CallCount == len(pending.Calls) {
+		return session, nil
+	}
+	messages, err := agentruntime.ContinuationMessages(base)
+	if err != nil {
+		return session, fail(409, "REFERENCE_NOT_READY", "原续答上下文不可用")
+	}
+	resources := map[app.ResourceUse]bool{}
+	for _, resource := range base.Resources {
+		resources[resource] = true
+	}
+	executionIDs := append([]string(nil), base.ExecutionIDs...)
+	lastResult := append(json.RawMessage(nil), base.Result...)
+	lastExecutionID := base.ExecutionID
+	for _, call := range pending.Calls[base.CallCount:] {
+		if call.State != "RESPONSE_RECEIVED" {
+			return session, fail(409, "REFERENCE_NOT_READY", "原工具结果尚未确认，禁止续答")
+		}
+		actions, err := receiptActions(call)
+		if err != nil {
+			return session, fail(409, "REFERENCE_NOT_READY", "原工具恢复凭据不完整")
+		}
+		for _, action := range actions {
+			if !s.CanResource(p, call.ResourceType, call.ResourceID, action) {
+				return session, fail(403, "AUTHORIZATION_DENIED", "工具资源授权已撤销")
+			}
+			resources[app.ResourceUse{Type: call.ResourceType, ID: call.ResourceID, Action: action}] = true
+		}
+		args, err := recoveryToolArguments(call)
+		if err != nil {
+			return session, fail(409, "REFERENCE_NOT_READY", "原工具参数快照不完整")
+		}
+		raw, err := s.Client.Do(ctx, p, "POST", "/internal/v1/execution-requests/lookup", map[string]any{
+			"operation": call.Operation, "idempotency_key": call.IdempotencyKey, "request_digest": call.RequestDigest,
+		}, "")
+		if err != nil {
+			return session, err
+		}
+		var lookup continuationLookup
+		if json.Unmarshal(raw, &lookup) != nil || lookup.Operation != call.Operation || lookup.State != "COMPLETED" {
+			return session, fail(409, "REFERENCE_NOT_READY", "原工具结果尚不能确认")
+		}
+		result := lookup.ServiceResult
+		var resultHeader struct {
+			Status string `json:"status"`
+		}
+		if call.Operation == "DIRECT_EXECUTION" {
+			result = lookup.ExecutionResult
+		}
+		if len(result) == 0 || json.Unmarshal(result, &resultHeader) != nil || resultHeader.Status != "SUCCESS" {
+			return session, fail(409, "REFERENCE_NOT_READY", "原工具没有可续答的成功结果")
+		}
+		messages = append(messages,
+			chat.Message{
+				Role: "assistant",
+				ToolCalls: []chat.ToolCall{{
+					ID: call.ID, Type: "function",
+					Function: chat.FunctionCall{Name: call.ToolName, Arguments: string(args)},
+				}},
+			},
+			chat.Message{Role: "tool", Name: call.ToolName, ToolCallID: call.ID, Content: string(result)},
+		)
+		lastResult = append(json.RawMessage(nil), result...)
+		if call.Operation == "DIRECT_EXECUTION" {
+			if lookup.ExecutionID == "" {
+				return session, fail(409, "REFERENCE_NOT_READY", "原执行ID缺失")
+			}
+			lastExecutionID = lookup.ExecutionID
+		} else {
+			var service struct {
+				Steps []struct {
+					ID string `json:"execution_id"`
+				} `json:"step_executions"`
+			}
+			if json.Unmarshal(result, &service) != nil || len(service.Steps) == 0 || service.Steps[len(service.Steps)-1].ID == "" {
+				return session, fail(409, "REFERENCE_NOT_READY", "原服务子执行ID缺失")
+			}
+			lastExecutionID = service.Steps[len(service.Steps)-1].ID
+		}
+		if !containsString(executionIDs, lastExecutionID) {
+			executionIDs = append(executionIDs, lastExecutionID)
+		}
+	}
+	messagesJSON, err := json.Marshal(messages)
+	if err != nil {
+		return session, err
+	}
+	next := base
+	next.Messages = messagesJSON
+	next.Result = lastResult
+	next.ExecutionID = lastExecutionID
+	next.ExecutionIDs = executionIDs
+	next.CallCount = len(pending.Calls)
+	next.Resources = next.Resources[:0]
+	for resource := range resources {
+		next.Resources = append(next.Resources, resource)
+	}
+	if _, err = agentruntime.ContinuationMessages(next); err != nil {
+		return session, fail(409, "REFERENCE_NOT_READY", "重建后的续答上下文无效")
+	}
+	if err = agentruntime.ValidateContinuationReceipts(next, pending.Calls); err != nil {
+		return session, fail(409, "REFERENCE_NOT_READY", "重建后的执行凭据不匹配")
+	}
+	if err = s.applySessionMutation(ctx, func(st *app.State) error {
+		current, ok := st.Sessions[session.ID]
+		if !ok || current.TenantID != p.TenantID || current.OwnerID != p.UserID ||
+			current.ActiveTurnID != pending.TurnID || !reflect.DeepEqual(current.PendingToolTurn, pending) {
+			return fail(409, "VERSION_INCOMPATIBLE", "续答上下文已变更")
+		}
+		updated := *current.PendingToolTurn
+		updated.Continuation = &next
+		current.PendingToolTurn = &updated
+		current.UpdatedAt = app.Now()
+		st.Sessions[current.ID] = current
+		return nil
+	}); err != nil {
+		return session, err
+	}
+	return s.owned(p, session.ID)
+}
+
+func containsString(values []string, wanted string) bool {
+	for _, value := range values {
+		if value == wanted {
+			return true
+		}
+	}
+	return false
 }
 
 // A late/canceled worker may only release its own lease. Failure leaves a bounded stale lease.
