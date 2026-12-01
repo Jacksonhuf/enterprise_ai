@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -89,7 +90,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	if err := validatePreparedModelAnswer(check); err != nil {
 		return err
 	}
-	var modelID string
+	var release app.Release
 	leaseID := app.ID("resume_lease")
 	var leaseUntil int64
 	if err := s.applySessionMutation(ctx, func(st *app.State) error {
@@ -108,9 +109,9 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 				return fail(409, "REFERENCE_NOT_READY", "原恢复请求持有租约，请稍后查询")
 			}
 		}
-		for _, release := range st.Apps[session.AppID].Releases {
-			if release.ID == pending.ReleaseID {
-				modelID = release.Config.ModelPrompt.ModelID
+		for _, candidate := range st.Apps[session.AppID].Releases {
+			if candidate.ID == pending.ReleaseID {
+				release = candidate
 			}
 		}
 		next := *pending
@@ -126,31 +127,85 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		return err
 	}
 	defer s.releaseModelResumeLease(p, session.ID, pending.TurnID, leaseID)
-	engine := &agentruntime.Engine{Models: s.Models}
-	content, err := engine.ExplainContinuation(ctx, modelID, *c)
-	if err != nil {
-		return fail(503, "CAPABILITY_UNAVAILABLE", "模型恢复说明未完成，未重新执行工具")
+	engine := &agentruntime.Engine{
+		Models: s.Models, Client: s.Client, Authorize: s.CanResource,
+		RecordCall: s.toolCallRecorder(
+			p, session, pending.TurnID, pending.UserMessage, pending.AssistantMessageID,
+		),
+		RecordContinuation: s.modelContinuationRecorder(
+			p, session, pending.TurnID, pending.DisableTitle,
+		),
+		CheckRun: func(checkCtx context.Context) error {
+			return s.checkChatLease(checkCtx, p, session, pending.TurnID)
+		},
 	}
-	answer := *check.PendingToolTurn.PreparedAnswer
-	answer.Content = content
-	answer.CreatedAt = app.Now()
-	expected := *pending
-	expected.ResumeAttempts++
-	expected.ResumeLeaseID = leaseID
-	expected.ResumeLeaseUntil = leaseUntil
-	session.PendingToolTurn = &expected
-	if err = s.prepareModelAnswer(ctx, p, session, pending.TurnID, answer, pending.DisableTitle); err != nil {
+	toolPrincipal := p
+	toolPrincipal.Purpose = "application_turn"
+	result, err := engine.ContinueRun(ctx, agentruntime.Request{
+		Principal: toolPrincipal, Release: release, Session: session,
+		MessageID: pending.AssistantMessageID, Query: pending.UserMessage.Content,
+	}, *c, pending.UserMessage.Content)
+	if err != nil {
+		if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
+			return stateErr
+		}
+		var contractError *Error
+		if errors.As(err, &contractError) {
+			return contractError
+		}
+		return fail(503, "CAPABILITY_UNAVAILABLE", "模型恢复未完成，原执行仍需核对")
+	}
+	if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
+		return stateErr
+	}
+	answer := app.Message{
+		ID: pending.AssistantMessageID, SessionID: session.ID, Role: "assistant",
+		Content: result.Content, Completed: true, CreatedAt: app.Now(),
+		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1,
+		Result: result.ServiceResult, ExecutionID: result.ExecutionID,
+		ExecutionIDs: append([]string(nil), result.ExecutionIDs...),
+		Resources: append([]app.ResourceUse(nil), result.CheckedResources...),
+	}
+	prepared, err := s.owned(p, session.ID)
+	if err != nil {
+		return err
+	}
+	if err = s.prepareModelAnswer(ctx, p, prepared, pending.TurnID, answer, pending.DisableTitle); err != nil {
 		return err
 	}
 	// Re-read the prepared record and use the same CAS completion path as ordinary prepared recovery.
-	prepared, err := s.owned(p, session.ID)
+	prepared, err = s.owned(p, session.ID)
 	if err != nil {
 		return err
 	}
 	if err = s.completeServiceTurn(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, answer.Resources, pending.DisableTitle, requestID(r)); err != nil {
 		return err
 	}
-	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": false})
+	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": true})
+	return nil
+}
+
+func (s *Server) validateRecoveredContinuationState(
+	p governance.Principal,
+	sessionID, turn, leaseID string,
+) error {
+	state := s.Store.ReadOperational()
+	current, ok := state.Sessions[sessionID]
+	if !ok || current.TenantID != p.TenantID || current.OwnerID != p.UserID ||
+		current.ActiveTurnID != turn || current.PendingToolTurn == nil ||
+		current.PendingToolTurn.Continuation == nil ||
+		current.PendingToolTurn.ResumeLeaseID != leaseID {
+		return fail(409, "VERSION_INCOMPATIBLE", "模型恢复检查点已变更")
+	}
+	application, ok := state.Apps[current.AppID]
+	if !ok || !s.canUse(state, p, application) {
+		return fail(403, "AUTHORIZATION_DENIED", "应用使用授权已撤销")
+	}
+	for _, resource := range current.PendingToolTurn.Continuation.Resources {
+		if !s.canResource(state, p, resource.Type, resource.ID, resource.Action) {
+			return fail(403, "AUTHORIZATION_DENIED", "恢复资源授权已撤销")
+		}
+	}
 	return nil
 }
 

@@ -83,6 +83,23 @@ func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
 	return ids, nil
 }
 
+func ContinuationBudget(c app.ModelContinuation) (rounds, calls int, err error) {
+	messages, err := ContinuationMessages(c)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, message := range messages {
+		if message.Role == "assistant" && len(message.ToolCalls) > 0 {
+			rounds++
+		}
+		calls += len(message.ToolCalls)
+	}
+	if rounds < 1 || rounds > 5 || calls < 1 || calls > 8 {
+		return 0, 0, fmt.Errorf("continuation exceeds model or tool budget")
+	}
+	return rounds, calls, nil
+}
+
 // ValidateContinuationReceipts binds the model transcript to the durable tool
 // journal. Read-only discovery/context calls are allowed; every execution call
 // must match the same ordered receipt and resource authorization.
