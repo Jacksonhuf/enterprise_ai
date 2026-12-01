@@ -290,6 +290,21 @@ def check_formal_env_fail_closed_startup(binary: Path, temp: Path) -> None:
     )
     if proc.returncode == 0:
         raise RuntimeError("formal host unexpectedly started with invalid COGNARA_SIGNING_KEY")
+    bad_dir_env = {
+        **env,
+        "COGNARA_SIGNING_KEY": "r15-formal-env-signing-key-32bytes",
+        "COGNARA_IDENTITY_DIR_URL": "http://insecure.corp.example/dir",
+    }
+    proc2 = subprocess.run(
+        [str(binary)],
+        cwd=PLATFORM,
+        env=bad_dir_env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    if proc2.returncode == 0:
+        raise RuntimeError("formal host unexpectedly started with insecure http COGNARA_IDENTITY_DIR_URL")
 
 
 def check_formal_env_application_routes(
@@ -299,9 +314,22 @@ def check_formal_env_application_routes(
     owner: str,
     other: str,
 ) -> str:
+    status, auth_mode = request(base, "GET", "/api/v1/cognitive/auth-mode", token=owner)
+    if (
+        status != 200
+        or auth_mode.get("auth_mode") != "shared_sso"
+        or auth_mode.get("demo_identities_enabled") is not False
+        or auth_mode.get("provider_name") != "WeKnora 租户成员目录"
+    ):
+        raise RuntimeError(f"formal-env /cognitive/auth-mode returned HTTP {status}: {auth_mode}")
     status, me = request(base, "GET", "/api/v1/cognitive/me", token=owner)
     if status != 200 or not me.get("actor_user_id") or not me.get("tenant_id"):
         raise RuntimeError(f"formal-env /cognitive/me returned HTTP {status}: {me}")
+    owner_user_id = me["actor_user_id"]
+    status, other_me = request(base, "GET", "/api/v1/cognitive/me", token=other)
+    if status != 200 or not other_me.get("actor_user_id") or other_me.get("tenant_id") == me.get("tenant_id"):
+        raise RuntimeError(f"formal-env other /cognitive/me returned HTTP {status}: {other_me}")
+    other_user_id = other_me["actor_user_id"]
     status, runtime_status = request(base, "GET", "/api/v1/cognitive/runtime-status", token=owner)
     if status != 200 or not isinstance(runtime_status, dict):
         raise RuntimeError(f"formal-env /cognitive/runtime-status returned HTTP {status}: {runtime_status}")
@@ -325,6 +353,16 @@ def check_formal_env_application_routes(
     if status != 200 or not isinstance(gov, dict):
         raise RuntimeError(f"formal-env governance audit returned HTTP {status}: {gov}")
 
+    # R10+R15: WeKnora host directory lists only current-tenant real users and host role groups.
+    status, users_payload = request(base, "GET", "/api/v1/cognitive/governance/users", token=owner)
+    user_ids = {item.get("id") for item in (users_payload.get("items") or []) if isinstance(item, dict)}
+    if status != 200 or owner_user_id not in user_ids or other_user_id in user_ids:
+        raise RuntimeError(f"formal-env governance users isolation failed HTTP {status}: {users_payload}")
+    status, groups_payload = request(base, "GET", "/api/v1/cognitive/governance/groups", token=owner)
+    group_ids = {item.get("id") for item in (groups_payload.get("items") or []) if isinstance(item, dict)}
+    if status != 200 or "tenant-members" not in group_ids or "tenant-admins" not in group_ids or "all-users" in group_ids:
+        raise RuntimeError(f"formal-env governance groups unexpected HTTP {status}: {groups_payload}")
+
     status, created_app = request(
         base,
         "POST",
@@ -336,11 +374,50 @@ def check_formal_env_application_routes(
     if status != 200 or not isinstance(app_id, str) or not app_id:
         raise RuntimeError(f"formal-env create app returned HTTP {status}: {created_app}")
 
+    # Governance grants reject demo subjects ("all-users") and accept real WeKnora host groups.
+    status, _ = request(
+        base,
+        "POST",
+        "/api/v1/cognitive/governance/grants",
+        {
+            "subject_type": "GROUP",
+            "subject_id": "all-users",
+            "resource_type": "APPLICATION",
+            "resource_id": app_id,
+            "action": "application.use",
+            "scope": "east",
+        },
+        owner,
+    )
+    if status != 400:
+        raise RuntimeError(f"formal-env demo group grant returned HTTP {status}, want 400")
+    status, grant_resp = request(
+        base,
+        "POST",
+        "/api/v1/cognitive/governance/grants",
+        {
+            "subject_type": "GROUP",
+            "subject_id": "tenant-members",
+            "resource_type": "APPLICATION",
+            "resource_id": app_id,
+            "action": "application.use",
+            "scope": "east",
+        },
+        owner,
+    )
+    if status != 200 or not grant_resp.get("grant_id"):
+        raise RuntimeError(f"formal-env host group grant returned HTTP {status}: {grant_resp}")
+
     # Cross-tenant isolation: other user registered in a separate WeKnora tenant cannot read owner's app.
     for token, expected in (("", 401), (other, 404), (owner, 200)):
         status, _ = request(base, "GET", f"/api/v1/cognitive/apps/{app_id}", token=token)
         if status != expected:
             raise RuntimeError(f"formal-env app tenant isolation returned HTTP {status}, want {expected}")
+
+    # Logout revokes subject delegation tokens via wired RevocationChecker.
+    status, logout_resp = request(base, "POST", "/api/v1/cognitive/logout", {}, owner)
+    if status != 200 or logout_resp.get("logged_out") is not True or logout_resp.get("revoked") is not True:
+        raise RuntimeError(f"formal-env logout returned HTTP {status}: {logout_resp}")
 
     unknown_id = "session_" + "f" * 24
     status, _ = request(base, "GET", f"/api/v1/sessions/{unknown_id}", token=owner)
@@ -395,6 +472,7 @@ def main() -> int:
                     "COGNARA_COGNITIVE_URL": "http://127.0.0.1:18081",
                     "COGNARA_SERVICE_TOKEN": service_token,
                     "COGNARA_SIGNING_KEY": "r15-formal-env-signing-key-32bytes",
+                    "COGNARA_PREVIOUS_SIGNING_KEYS": "r15-formal-env-prev-signing-key-32b",
                     "COGNARA_INTERNAL_LISTEN_ADDR": f"127.0.0.1:{internal_port}",
                     "COGNARA_OUTBOX_DELIVERY": "true",
                 }
