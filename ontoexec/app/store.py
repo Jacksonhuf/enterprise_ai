@@ -40,6 +40,7 @@ JSON_PROBE_COLUMNS = {
 
 
 def connect() -> sqlite3.Connection:
+    Path(PLATFORM_DB).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(PLATFORM_DB)
     conn.row_factory = sqlite3.Row
     return conn
