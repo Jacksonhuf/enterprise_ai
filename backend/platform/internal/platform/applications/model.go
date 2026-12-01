@@ -262,6 +262,19 @@ func initializeState(state *State) {
 	}
 }
 func (s *Store) Dialect() string { return s.dialect }
+
+// SQLDB returns the underlying SQL handle and normalized dialect ("sqlite",
+// "mysql", or "postgres") when the store is SQL-backed, or (nil, "") for
+// JSON/memory stores.
+func (s *Store) SQLDB() (*sql.DB, string) {
+	if s == nil || s.db == nil {
+		return nil, ""
+	}
+	if s.dialect == "" {
+		return s.db, "sqlite"
+	}
+	return s.db, s.dialect
+}
 func clone(v State) State {
 	b, _ := json.Marshal(v)
 	var out State
