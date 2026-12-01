@@ -45,6 +45,10 @@ const accessibleDrawer = readFileSync(
   join(root, "cognara", "components", "AccessibleDrawer.vue"),
   "utf8",
 );
+const ontologyWorkbench = readFileSync(
+  join(root, "cognara", "views", "OntologyWorkbench.vue"),
+  "utf8",
+);
 
 if ((app.match(/aria-keyshortcuts="\/"/g) || []).length < 2)
   issues.push("App.vue: sidebar search must expose the / keyboard shortcut");
@@ -81,6 +85,10 @@ if (!/wrappedFocusIndex/.test(accessibleDrawer) ||
     !/event\.key !== "Tab"/.test(accessibleDrawer) ||
     !/restore\.focus\(\)/.test(accessibleDrawer))
   issues.push("AccessibleDrawer.vue: Tab loop or focus restoration is missing");
+if (!/@keydown="moveEntityFocus"/.test(ontologyWorkbench) ||
+    !/nextRovingIndex/.test(ontologyWorkbench) ||
+    !/role="status"/.test(ontologyWorkbench))
+  issues.push("OntologyWorkbench.vue: object roving focus or visible loading status is missing");
 
 if (issues.length) {
   for (const issue of issues) console.error(issue);

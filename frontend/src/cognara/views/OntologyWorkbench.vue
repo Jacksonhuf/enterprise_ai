@@ -21,6 +21,7 @@
         <button type="button" :disabled="!domain || !model || !version" @click="openVersion">直接打开版本</button>
       </form>
       <p v-if="directoryError" role="alert">{{ directoryError }}</p>
+      <p v-if="loading && !directory" class="state-note" role="status">正在查找模型版本…</p>
       <section v-if="directory" class="lookup version-results" aria-label="查询结果">
         <h2>{{ directory.name }}</h2>
         <p class="iri">{{ directory.key.domain }} / {{ directory.key.model }}</p>
@@ -36,6 +37,7 @@
 
     <template v-else>
       <p v-if="error" role="alert">{{ error }} <button type="button" @click="retry">重试</button></p>
+      <p v-if="loading && !page" class="state-note" role="status">正在读取本体版本…</p>
       <template v-if="page">
         <p class="iri"><strong>候选版本</strong> · 包摘要 {{ page.digest }}</p>
         <accessible-tabs v-model="tab" label="版本视图" panel-id="ontology-version-panel">
@@ -61,7 +63,8 @@
               <section aria-label="本页对象">
                 <label>筛选本页对象<input v-model.trim="query" placeholder="名称或 IRI" /></label>
                 <p v-if="!filtered.length">本页没有匹配的对象。</p>
-                <ul class="entity-list">
+                <p v-if="!page.entities.length" class="state-note">当前版本没有可展示的对象。</p>
+                <ul class="entity-list" aria-label="本页对象列表，可用上下方向键移动" @keydown="moveEntityFocus">
                   <li v-for="entity in filtered" :key="entity.iri">
                     <button type="button" :aria-pressed="selected?.iri === entity.iri" @click="chooseEntity(entity)">{{ entityName(entity) }}</button>
                   </li>
@@ -124,6 +127,7 @@ import OntologyGraph from "../components/OntologyGraph.vue";
 import OntologyVersionComparison from "../components/OntologyVersionComparison.vue";
 import OntologyReferences from "../components/OntologyReferences.vue";
 import { entityName, ontologyFocus, ontologyRoot, ontologyVersionPath, type OntologyEntity } from "../ontologyVersion";
+import { nextRovingIndex, type RovingFocusKey } from "../rovingFocus";
 
 type VersionPage = {
   digest: string;
@@ -148,6 +152,17 @@ const tab = ref(comparisonTarget ? "comparison" : "structure");
 const loading = ref(false);
 const error = ref("");
 const lastRequest = ref({ after: "", history: [""] });
+
+function moveEntityFocus(event: KeyboardEvent) {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  const list = event.currentTarget as HTMLElement;
+  const buttons = [...list.querySelectorAll<HTMLButtonElement>(".entity-list button")];
+  const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  const next = nextRovingIndex(current, buttons.length, event.key as RovingFocusKey);
+  if (next === null) return;
+  event.preventDefault();
+  buttons[next]?.focus();
+}
 const page = ref<VersionPage | null>(null);
 const query = ref("");
 const selected = ref<OntologyEntity | null>(null);
@@ -348,6 +363,7 @@ onBeforeUnmount(() => { request.abort(); cancelTarget(); });
 input, button { max-width: 100%; padding: 7px; border: 1px solid #bac6d6; border-radius: 6px; background: white; color: inherit; }
 button { overflow-wrap: anywhere; }
 button[aria-pressed=true] { border-color: var(--td-brand-color); color: var(--td-brand-color); }
+.state-note { color: var(--td-text-color-secondary); }
 .objects { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
 .entity-list, .graph { list-style: none; padding: 0; display: grid; gap: 8px; }
 .iri, .node { overflow-wrap: anywhere; word-break: break-word; }
