@@ -3,6 +3,35 @@
 _FIELDS = ("kinds", "labels", "comments", "domains", "ranges", "superclasses",
            "restrictions", "modeling_status", "external_placeholder")
 _PAGE_SIZE = 30
+_PREVIEW_ITEMS = 12
+_PREVIEW_CHARS = 512
+
+
+def changed_fields(before, after):
+    return [field for field in _FIELDS if before.get(field) != after.get(field)]
+
+
+def _preview(value):
+    values = value if isinstance(value, list) else [] if value is None else [value]
+    lines = []
+    shortened = len(values) > _PREVIEW_ITEMS
+    for item in values[:_PREVIEW_ITEMS]:
+        if isinstance(item, (list, tuple)):
+            line = " · ".join(str(part) for part in item if part is not None and part != "")
+        elif isinstance(item, bool):
+            line = "true" if item else "false"
+        else:
+            line = str(item)
+        if len(line) > _PREVIEW_CHARS:
+            shortened = True
+            line = line[:_PREVIEW_CHARS] + "…"
+        lines.append(line)
+    return {"values": lines, "total": len(values), "truncated": shortened}
+
+
+def compare_entity_values(before, after):
+    return [{"field": field, "before": _preview(before.get(field)), "after": _preview(after.get(field))}
+            for field in changed_fields(before, after)]
 
 
 def compare_structure(before, after, *, offset):
@@ -17,7 +46,7 @@ def compare_structure(before, after, *, offset):
         elif new is None:
             action = "REMOVED"
         else:
-            fields = [field for field in _FIELDS if old.get(field) != new.get(field)]
+            fields = changed_fields(old, new)
             if not fields:
                 continue
             action = "CHANGED"

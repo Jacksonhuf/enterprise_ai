@@ -236,7 +236,28 @@ def test_version_comparison_reports_structure_and_requires_both_version_grants()
     assert client.post(path, json={**query, "compare_to": "1"}, headers=HEADERS).status_code == 422
     assert client.post(path, json={**query, "compare_to": "3"}, headers=HEADERS).status_code == 404
 
+    detail_query = {**query, "iri": "urn:orders:Order"}
+    detail = client.post(path, json=detail_query, headers=HEADERS).json()
+    assert detail == {"iri": "urn:orders:Order", "fields": [{
+        "field": "labels", "before": {"values": [], "total": 0, "truncated": False},
+        "after": {"values": ["New label"], "total": 1, "truncated": False},
+    }]}
+    assert client.post(path, json={**detail_query, "offset": 30}, headers=HEADERS).status_code == 422
+    assert client.post(path, json={**detail_query, "iri": "urn:orders:Legacy"}, headers=HEADERS).status_code == 404
+
     denied.add(("b1.read", "b1/model/orders/order-model/version/2"))
+    assert client.post(path, json=detail_query, headers=HEADERS).status_code == 403
     assert client.post(path, json=query, headers=HEADERS).status_code == 403
     single = {field: query[field] for field in ("domain", "model", "version")}
     assert client.post("/api/b1/version-browser", json=single, headers=HEADERS).status_code == 200
+
+def test_version_comparison_field_preview_is_bounded():
+    from cognitive_platform.domains.b_cognition.b1_comparison import compare_entity_values
+
+    baseline = {"comments": [["原说明", "zh", ""]]}
+    revised = {"comments": [["a" * 600, "", ""]] + [[str(i), "zh", ""] for i in range(15)]}
+    detail, = compare_entity_values(baseline, revised)
+    assert detail["before"] == {"values": ["原说明 · zh"], "total": 1, "truncated": False}
+    assert detail["after"]["total"] == 16 and detail["after"]["truncated"] is True
+    assert len(detail["after"]["values"]) == 12
+    assert detail["after"]["values"][0] == ("a" * 512) + "…"
