@@ -12,15 +12,7 @@ MANIFEST = ROOT / "frontend/r18-baselines/manifest.json"
 SERVER = ROOT / "backend/platform/internal/platform/api/server.go"
 API_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH) (/[^\s]+)$")
 REGISTERED_RE = re.compile(r'(?:add|HandleFunc)\("(GET|POST|PUT|DELETE|PATCH) (/[^"]+)"')
-
-
-def route_patterns(router_text: str) -> list[str]:
-    paths: list[str] = []
-    for line in router_text.splitlines():
-        line = line.strip()
-        if line.startswith('path: "'):
-            paths.append(line.split('"')[1])
-    return paths
+ROUTE_RE = re.compile(r'^[ \t]*(?:\{[ \t]*)?path:[ \t]*"(/[^"]*)"', re.MULTILINE)
 
 
 def path_segments(path: str) -> list[str]:
@@ -78,21 +70,24 @@ def main() -> None:
     if len(manifest_slugs) != expected_spots:
         raise SystemExit(f"manifest spot count {len(manifest_slugs)} != {expected_spots}")
     router_text = ROUTER.read_text(encoding="utf-8")
-    patterns = route_patterns(router_text)
+    patterns = set(ROUTE_RE.findall(router_text))
+    if not patterns:
+        raise SystemExit("no registered routes parsed from router.ts")
     registered_apis = [
         (method, api_path)
         for method, api_path in REGISTERED_RE.findall(SERVER.read_text(encoding="utf-8"))
     ]
     if not registered_apis:
         raise SystemExit("no registered APIs parsed from server.go")
+
+    def validate_routes(block: dict, label: str) -> None:
+        for route in block.get("routes", []):
+            if route.partition("?")[0] not in patterns:
+                raise SystemExit(f"{label}: route not in router: {route}")
+
     primary_apis: list[str] = []
     for entry in entries:
-        for route in entry.get("routes", []):
-            base = route.split("?")[0].split(":")[0].rstrip("/") or "/"
-            if base == "/":
-                continue
-            if not any(p.startswith(base) or base.startswith(p.rstrip("/")) for p in patterns):
-                raise SystemExit(f"{entry['design_id']}: route not in router: {route}")
+        validate_routes(entry, entry["design_id"])
         for slug in entry.get("r18_slugs", []):
             if slug not in manifest_slugs:
                 raise SystemExit(f"{entry['design_id']}: unknown r18 slug {slug}")
@@ -101,9 +96,11 @@ def main() -> None:
             if not vp.is_file():
                 raise SystemExit(f"{entry['design_id']}: missing view file {view}")
         primary_apis.extend(entry.get("primary_apis", []))
+
     def ingest_extra(block: dict | None, label: str) -> None:
         if not block:
             return
+        validate_routes(block, label)
         for slug in block.get("r18_slugs", []):
             if slug not in manifest_slugs:
                 raise SystemExit(f"{label}: unknown r18 slug {slug}")
