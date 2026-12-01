@@ -1,5 +1,30 @@
 # ISSUE-003 · A/B/C 服务默认只有 /health 可用，缺少可被 D/E 调用的装配入口
 
+## 当前状态（2026-12-01）
+
+**已修复组件装配缺口。** 仓库现提供：
+
+- `build_abc_providers(...) -> AbcProviders`：由可信宿主注入数据库连接、
+  identity、policy、scope、Ontop readiness 等依赖，不在服务内部打开或猜测配置；
+- `compose_api(providers, TrustedHttpRuntime(...))`：一次挂载 A4、A1/B1、
+  可选 ABC-VAL，并绑定 Host 提供的逐请求 A4 evidence 与 Bearer 验证器；
+- `compose_route_inventory()`：启动时输出不含秘密的模块路由自检。
+
+默认 `cognitive_platform.main:app` 仍保持 fail-closed，避免空配置自动连库或开启
+验证工作台。采用建议方案 A，并额外提供一个正式 HTTP composition 门面。
+
+验证：
+
+```text
+python -m pytest -q \
+  modules/ontologymodel/backend/tests/contract/test_abc_composition.py
+
+3 passed
+```
+
+证据见
+[test-report-issue-240-abc-composition-20261201.md](../development/test-report-issue-240-abc-composition-20261201.md)。
+
 | 项 | 内容 |
 |---|---|
 | 收件人 | **A/B/C 责任人**（涉及 BE-09 A4、BE-10 C2、BE-02 G1、ABC-VAL） |

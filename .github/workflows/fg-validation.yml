@@ -182,6 +182,9 @@ jobs:
       - run: python scripts/validate-fg-de-contract-coverage.py /tmp/cognara-contract.jsonl
       - run: python scripts/validate-fg-contract-freeze.py
       - run: python scripts/validate-abc-seed-sql.py
+      - run: >-
+          PYTHONPATH=modules/ontologymodel:modules/ontologymodel/backend/src
+          python -m pytest -q modules/ontologymodel/backend/tests/contract/test_abc_composition.py
       - run: python scripts/validate-r02-de-fg-api-matrix.py docs/development/fixtures/r02-de-fg-api-matrix-v1.84.json
       - run: python scripts/verify-runtime.py --binary /tmp/cognara-dev --storage json
       - run: python scripts/verify-runtime.py --binary /tmp/cognara-dev --storage sqlite

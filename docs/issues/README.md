@@ -13,7 +13,7 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 |---|---|---|---|
 | [`ISSUE-001-github-api-token-access.md`](ISSUE-001-github-api-token-access.md) | [#249](https://github.com/Jacksonhuf/enterprise_ai/issues/249)（已关闭） | F/G | Token 无仓库权限；已修复，留痕关闭 |
 | [`ISSUE-002-abc-data-script-not-runnable.md`](ISSUE-002-abc-data-script-not-runnable.md) | [#239](https://github.com/Jacksonhuf/enterprise_ai/issues/239) | A/B/C | 已修 | SQL 注释和占位行已修复；隔离 MySQL 8.4 直接导入与静态门禁通过 |
-| [`ISSUE-003-abc-composition-missing.md`](ISSUE-003-abc-composition-missing.md) | [#240](https://github.com/Jacksonhuf/enterprise_ai/issues/240) | A/B/C | 阻塞 | 服务默认只有 `/health`；A4/ABC-VAL 默认 503，装配只在测试里 |
+| [`ISSUE-003-abc-composition-missing.md`](ISSUE-003-abc-composition-missing.md) | [#240](https://github.com/Jacksonhuf/enterprise_ai/issues/240) | A/B/C | 已修 | 已提供可信组件工厂与显式`compose_api()`；默认入口继续fail-closed |
 | [`ISSUE-004-e-unknown-input-silently-accepted.md`](ISSUE-004-e-unknown-input-silently-accepted.md) | [#241](https://github.com/Jacksonhuf/enterprise_ai/issues/241) | D/E | 已修 | 不按 `input_schema` 校验：缺必填、传未知字段都返回 SUCCESS |
 | [`ISSUE-005-scenario-services-lack-commitment.md`](ISSUE-005-scenario-services-lack-commitment.md) | [#242](https://github.com/Jacksonhuf/enterprise_ai/issues/242) | D/E | 部分实现 | 四场景承诺/缺口/方案/依据已进入显式输出契约；产品口径与真实联调待确认 |
 | [`ISSUE-006-scenario-service-inputs-too-narrow.md`](ISSUE-006-scenario-service-inputs-too-narrow.md) | [#243](https://github.com/Jacksonhuf/enterprise_ai/issues/243) | D/E | 已修 | 场景入参太窄：插单量、延迟天数、负荷工时无处可放 |

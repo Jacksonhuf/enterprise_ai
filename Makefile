@@ -1,7 +1,7 @@
 GO ?= go
 DE_PORT ?= 8033
 FG_PORT ?= 8080
-.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-abc-seed check-r14-continuation check-host-compile check-host-session check-host-session-live validate-fg-ae-status
+.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-abc-seed check-abc-composition check-r14-continuation check-host-compile check-host-session check-host-session-live validate-fg-ae-status
 
 bootstrap:
 	python3 scripts/import-source.py
@@ -54,6 +54,9 @@ check-r14-continuation: bootstrap
 check-abc-seed:
 	python3 scripts/validate-abc-seed-sql.py
 	python3 -m pytest -q modules/ontologymodel/backend/tests/unit/test_abc_seed_sql.py
+
+check-abc-composition:
+	PYTHONPATH=modules/ontologymodel:modules/ontologymodel/backend/src python3 -m pytest -q modules/ontologymodel/backend/tests/contract/test_abc_composition.py
 
 validate-fg-ae-status:
 	python3 scripts/validate-fg-ae-implementation-status.py
