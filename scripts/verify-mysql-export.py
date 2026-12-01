@@ -18,7 +18,9 @@ with tempfile.TemporaryDirectory(prefix='cognara-export-check-') as temp:
     command = [args.binary, '--output', str(output)]
     first = subprocess.run(command, capture_output=True, text=True, timeout=20)
     if first.returncode:
-        raise SystemExit('Compiled MySQL snapshot export failed')
+        detail = first.stderr.strip()
+        msg = f'Compiled MySQL snapshot export failed: {detail}' if detail else 'Compiled MySQL snapshot export failed'
+        raise SystemExit(msg)
     report = json.loads(first.stdout)
     data = output.read_bytes()
     snapshot = json.loads(data)
