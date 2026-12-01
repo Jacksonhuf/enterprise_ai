@@ -72,10 +72,14 @@ check-host-session-live-fg: bootstrap
 	cd backend/platform && $(GO) test -tags=nomsgpack -c -o .devdata/r15-weknora-host-fixture ./cmd/server
 	python3 scripts/check-weknora-host-session.py --fg-fixture backend/platform/.devdata/r15-weknora-host-fixture
 
-.PHONY: check-r14-hard-exit
+.PHONY: check-r14-hard-exit check-r19-dual-process
 check-r14-hard-exit: bootstrap
 	cd backend/platform && COGNARA_REQUIRE_FG_DE_TESTS=1 $(GO) test -tags=nomsgpack -count=1 -timeout=15m -v \
 		-run '^Test(PreparedModelAnswerSIGKILLRecoveryWithRealDE|ModelContinuationSIGKILLBeforeFinalAnswerWithRealDE|ResumeLeaseSIGKILLWaitsForExpiryBeforeReclaim|PredispatchSIGKILLRecoveryWithRealDE|TurnSIGKILLRecoveryAgainstRealDE)$$' ./internal/platform/api
+
+check-r19-dual-process: bootstrap
+	cd backend/platform && COGNARA_REQUIRE_FG_DE_TESTS=1 $(GO) test -tags=nomsgpack -race -count=1 -timeout=10m -v \
+		-run '^TestR19DualProcess' ./internal/platform/api
 
 dev-ui: bootstrap
 	cd frontend && npm ci && npm run dev
