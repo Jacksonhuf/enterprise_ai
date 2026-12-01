@@ -519,9 +519,11 @@ async function settingsSectionFailureStates(page,path,section,identity,title,cap
   await main.getByText('设置访问授权已拒绝',{exact:true}).waitFor();
   const retry=main.getByRole('button',{name:'重试加载',exact:true});
   await retry.waitFor();assert.equal(await retry.isEnabled(),true);
-  if(section!=='tenant'){
+  if(section==='profile'||section==='public'){
    assert.equal(await main.getByRole('button',{name:'保存',exact:true}).isDisabled(),true);
    await main.getByText('无法编辑',{exact:true}).waitFor();
+  }else if(section!=='tenant'){
+   assert.equal(await main.getByRole('button',{name:'保存',exact:true}).count(),0);
   }
   if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,`settings-${section}-denied-1280.png`)});}
   results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
@@ -1769,6 +1771,8 @@ try {
  r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/tenant','tenant','demo-admin','企业设置',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/profile','profile','demo-user','个人资料',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/public','public','demo-admin','公共配置',process.env.COGNARA_R02_STATE_CAPTURE));
+ for(const [section,title] of [['model-catalog','模型目录'],['mcp','MCP工具'],['skills','技能管理'],['websearch','网页搜索'],['credentials','凭据管理'],['storage','对象存储'],['vectorstore','向量存储'],['queues','任务队列'],['system','系统设置'],['api-keys','API密钥']])
+  r02StateResults.push(...await settingsSectionFailureStates(page,'/settings/'+section,section,'demo-admin',title,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await permissionDenialStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await chatFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await modelSettingsFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
