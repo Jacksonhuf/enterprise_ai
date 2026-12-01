@@ -317,7 +317,7 @@ import { ApplicationDraft } from "../applicationDraft";
 import { loadAllOptions } from "../applicationOptions";
 import { serviceKey, toggleServiceVersion, resolveServiceSelection } from "../capabilitySelection";
 import { assetCatalogMeta, assetTagLabel } from "../assetCatalogLabel";
-import { api, prefix } from "../api";
+import { api, prefix, formatAPIError, isFailClosedStatus } from "../api";
 import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
 import AccessibleTabs from "../components/AccessibleTabs.vue";
@@ -413,7 +413,10 @@ async function loadModels(){
   }
   catch(e){
     if(pageController.signal.aborted||!modelRequests.isCurrent(request))return;
-    modelError.value="模型目录读取失败："+(e as Error).message;
+    if(isFailClosedStatus(e)){
+      modelOptions.value=[{label:"确定性验证 · 不调用模型",value:"validation-only"}];
+    }
+    modelError.value="模型目录读取失败："+formatAPIError(e);
   }
 }
 function labelEditorControls() {
@@ -517,7 +520,11 @@ async function openAssets() {
     pickerVisible.value = true;
   } catch (e) {
     if(pageController.signal.aborted||!pickerRequests.isCurrent(request))return;
-    error.value=(e as Error).message;
+    if(isFailClosedStatus(e)){
+      assets.value=[];
+      pickerVisible.value=false;
+    }
+    error.value=formatAPIError(e);
   }
   finally { if(pickerRequests.isCurrent(request))pickerLoading.value=false; }
 }
@@ -535,7 +542,11 @@ async function openServices() {
     pickerVisible.value = true;
   } catch (e) {
     if(pageController.signal.aborted||!pickerRequests.isCurrent(request))return;
-    error.value=(e as Error).message;
+    if(isFailClosedStatus(e)){
+      services.value=[];
+      pickerVisible.value=false;
+    }
+    error.value=formatAPIError(e);
   }
   finally { if(pickerRequests.isCurrent(request))pickerLoading.value=false; }
 }

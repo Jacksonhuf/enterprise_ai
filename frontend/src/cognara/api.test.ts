@@ -111,3 +111,21 @@ test("Request tracing preserves safe IDs and rejects unsafe response identifiers
   assert.equal(second.requestId, undefined);
   assert.equal(formatAPIError(second), "服务不可用");
 });
+
+test("isFailClosedStatus matches only 401/403/404 APIError instances", async () => {
+  const { isFailClosedStatus } = await import("./api");
+  for (const status of [401, 403, 404]) {
+    assert.equal(
+      isFailClosedStatus(new APIError(status, "AUTHORIZATION_DENIED", "denied")),
+      true,
+    );
+  }
+  for (const status of [400, 409, 429, 500, 502, 503]) {
+    assert.equal(
+      isFailClosedStatus(new APIError(status, "UNAVAILABLE", "transient")),
+      false,
+    );
+  }
+  assert.equal(isFailClosedStatus(new Error("network")), false);
+  assert.equal(isFailClosedStatus(null), false);
+});

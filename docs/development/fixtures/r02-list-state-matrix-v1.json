@@ -507,6 +507,15 @@
     },
     {
       "route": "/build/apps/channel-replenishment/edit",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment/edit",
       "state": "error",
       "viewport": [
         1280,
@@ -517,6 +526,15 @@
     {
       "route": "/build/apps/channel-replenishment/edit",
       "state": "loading",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment",
+      "state": "denied",
       "viewport": [
         1280,
         720
@@ -687,6 +705,15 @@
     },
     {
       "route": "/apps/channel-replenishment/chat/session_cead8963f3372bf40e3d7538",
+      "state": "denied",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/apps/channel-replenishment/chat/session_cead8963f3372bf40e3d7538",
       "state": "error",
       "viewport": [
         1280,
@@ -742,6 +769,15 @@
     {
       "route": "/build/apps/channel-replenishment?tab=releases",
       "state": "empty",
+      "viewport": [
+        1280,
+        720
+      ],
+      "passed": true
+    },
+    {
+      "route": "/build/apps/channel-replenishment?tab=releases",
+      "state": "denied",
       "viewport": [
         1280,
         720

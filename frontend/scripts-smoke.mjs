@@ -327,6 +327,23 @@ async function editorFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'应用配置访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('应用配置访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重新加载草稿',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByRole('button',{name:'保存草稿',exact:true}).count(),0);
+  assert.equal(await main.getByRole('button',{name:'检查并发布',exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'editor-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'配置测试不可用'}})})
   :route.continue();
@@ -366,6 +383,23 @@ async function detailFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'应用详情访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('应用详情访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重新加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByRole('tab',{name:'发布历史'}).count(),0);
+  assert.equal(await main.getByRole('button',{name:'编辑草稿',exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'detail-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'详情测试不可用'}})})
   :route.continue();
@@ -689,6 +723,22 @@ async function chatFailureStates(page,captureDir){
   results.push({route:chatPath,state:'empty',viewport:[1280,720],passed:true});
  }finally{await page.unroute(messagePattern,emptyHandler);}
  const pattern='**/api/v1/sessions/*?include_messages=false';
+ const deniedHandler=route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'会话访问授权已拒绝'}})});
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+chatPath,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('会话访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试进入会话',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByLabel('继续提问',{exact:true}).isVisible(),false);
+  assert.equal(await main.locator('.message').count(),0);
+  assert.equal(await main.locator('.chat-welcome').isVisible(),false);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'chat-denied-1280.png')});}
+  results.push({route:chatPath,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'聊天测试不可用'}})});
  await page.route(pattern,handler);
  expectedFailureConsole=true;
@@ -813,6 +863,21 @@ async function releaseHistoryFailureStates(page,captureDir){
   if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'releases-empty-1280.png')});}
   results.push({route:path,state:'empty',viewport:[1280,720],passed:true});
  }finally{await page.unroute(pattern,emptyHandler);await page.unroute(detailPattern,detailHandler);}
+ const deniedHandler=route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'发布历史访问授权已拒绝'}})});
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('发布历史访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.locator('.release-table tbody tr').count(),0);
+  assert.equal(await main.getByText('尚无发布记录',{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'releases-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'发布历史测试不可用'}})});
  await page.route(pattern,handler);
  expectedFailureConsole=true;
