@@ -33,3 +33,13 @@ go test -tags=nomsgpack -count=1 -timeout=20m \
 
 真实 D/E 进程未启动，因此 4 个 SIGKILL 用例不计为通过。生产 G1、跨主机租约、
 多实例原子恢复、TLS 和联合 UAT 仍待，R14 保持开发中。
+
+## 真实 D/E 补跑
+
+在 `main@b71e4c2` 使用 Go 1.26、Python 3.12 和独立的本机 D/E 子进程补跑。
+此前跳过的四项全部通过，另验证了 Go 进程在调用提供方之前和之后被硬终止时的
+恢复行为。共通过 5 个顶层用例和 6 个子用例，Go 包耗时 37.111 秒。
+
+使用已安装 `ontoexec/requirements.txt` 的 Python 环境运行
+`make check-r14-hard-exit` 即可复测。默认使用临时 JSON 和 SQLite 存储。
+本次补跑未覆盖 MySQL、生产 G1、跨主机租约、TLS 或联合 UAT。
