@@ -22,9 +22,11 @@
     <template v-if="result">
       <p role="status">从 {{ versionKey.version }} 到 {{ comparedVersion }}，新增 {{ result.totals.ADDED }} 项，移除 {{ result.totals.REMOVED }} 项，变更 {{ result.totals.CHANGED }} 项。</p>
       <router-link :to="comparisonLocation(comparedVersion, versionKey.version)">交换基准和对比版本</router-link>
-      <button type="button" :disabled="loading || exporting" @click="copyComparisonLink">复制对比链接</button>
-      <label v-if="showLink" class="comparison-link">对比链接
-        <input ref="linkInput" readonly :value="comparisonLink()" />
+      <button type="button" :disabled="loading || exporting" @click="copyComparisonLink(false)">复制对比链接</button>
+      <button v-if="hasFilters" type="button" :disabled="loading || exporting" @click="copyComparisonLink(true)">复制筛选链接</button>
+      <p v-if="submittedFilters.query">筛选链接会包含已提交的 IRI 关键词。</p>
+      <label v-if="manualLink" class="comparison-link">对比链接
+        <input ref="linkInput" readonly :value="manualLink" />
       </label>
       <p v-if="linkNotice" role="status">{{ linkNotice }}</p>
       <button v-if="result.matched_count" type="button"
@@ -35,7 +37,7 @@
       <p v-if="exportNotice" role="status">{{ exportNotice }}</p>
       <p v-if="exportError" role="alert">{{ exportError }}</p>
       <details><summary>TTL 包摘要</summary><p>基准 {{ result.baseline_digest }}</p><p>对比 {{ result.target_digest }}</p></details>
-      <p v-if="submittedFilters.action || submittedFilters.change_type || submittedFilters.query" role="status">筛选命中 {{ result.matched_count }} 项。</p>
+      <p v-if="hasFilters" role="status">筛选命中 {{ result.matched_count }} 项。</p>
       <p v-if="!result.items.length">{{ result.totals.ADDED || result.totals.REMOVED || result.totals.CHANGED ? "没有符合筛选条件的变化。" : "两版的已索引结构一致。" }}</p>
       <ul v-else class="changes" aria-label="结构变化">
         <li v-for="(item, i) in result.items" :key="i">
@@ -79,10 +81,11 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { api, APIError, prefix } from "../api";
 import OntologyComparisonVersionPicker from "./OntologyComparisonVersionPicker.vue";
+import { comparisonFilterQuery, parseComparisonFilters, type ComparisonFilters } from "../ontologyComparisonLinks";
 import { collectComparisonExport, comparisonExportLimit } from "../ontologyComparisonExport";
 import { ontologyVersionPath, parseOntologyVersion, type OntologyVersionKey } from "../ontologyVersion";
 
@@ -102,20 +105,23 @@ type FieldDetail = { field: string; before: Preview; after: Preview };
 const sides = [{ key: "before", label: "基准值" }, { key: "after", label: "对比值" }] as const;
 const props = defineProps<{ versionKey: OntologyVersionKey; initialTarget?: string }>();
 const router = useRouter();
+const route = useRoute();
 const actions: Record<Action, string> = { ADDED: "新增", REMOVED: "移除", CHANGED: "变更" };
 const fields: Record<string, string> = {
   kinds: "类型", labels: "名称", comments: "描述", domains: "定义域", ranges: "值域",
   superclasses: "父类", restrictions: "约束", modeling_status: "建模状态", external_placeholder: "外部占位",
 };
 const version = ref(props.initialTarget ?? "");
-const showLink = ref(false);
+const manualLink = ref("");
 const linkNotice = ref("");
 const linkInput = ref<HTMLInputElement | null>(null);
 const comparedVersion = ref("");
-const action = ref<Action | "">("");
-const changeType = ref<Change["type"] | "">("");
-const query = ref("");
-const submittedFilters = ref({ action: "", change_type: "", query: "" });
+const initialFilters = parseComparisonFilters(props.initialTarget ? route.query : {});
+const action = ref(initialFilters.action);
+const changeType = ref(initialFilters.change_type);
+const query = ref(initialFilters.query);
+const submittedFilters = ref<ComparisonFilters>({ action: "", change_type: "", query: "" });
+const hasFilters = computed(() => Object.values(submittedFilters.value).some(Boolean));
 const result = ref<Result | null>(null);
 const loading = ref(false);
 const error = ref("");
@@ -134,7 +140,7 @@ function compare() {
   if (loading.value || exporting.value) return;
   exportNotice.value = "";
   exportError.value = "";
-  showLink.value = false;
+  manualLink.value = "";
   linkNotice.value = "";
   closeDetails();
   result.value = null;
@@ -151,19 +157,23 @@ function comparisonLocation(baseline: string, target: string) {
   const { domain, model } = props.versionKey;
   return { path: ontologyVersionPath(domain, model, baseline), query: { compare: target } };
 }
-function comparisonLink() {
-  const href = router.resolve(comparisonLocation(props.versionKey.version, comparedVersion.value)).href;
+function comparisonLink(filtered: boolean) {
+  const location = comparisonLocation(props.versionKey.version, comparedVersion.value);
+  const href = router.resolve({
+    ...location, query: { ...location.query, ...(filtered ? comparisonFilterQuery(submittedFilters.value) : {}) },
+  }).href;
   return new URL(href, window.location.origin).href;
 }
-async function copyComparisonLink() {
-  const link = comparisonLink();
+async function copyComparisonLink(filtered: boolean) {
+  const link = comparisonLink(filtered);
   try {
     await navigator.clipboard.writeText(link);
-    if (!result.value || comparisonLink() !== link) return;
-    linkNotice.value = "对比链接已复制。";
+    if (!result.value || comparisonLink(filtered) !== link) return;
+    manualLink.value = "";
+    linkNotice.value = filtered ? "筛选链接已复制。" : "对比链接已复制。";
   } catch {
-    if (!result.value || comparisonLink() !== link) return;
-    showLink.value = true;
+    if (!result.value || comparisonLink(filtered) !== link) return;
+    manualLink.value = link;
     linkNotice.value = "请手动复制对比链接。";
     await nextTick();
     linkInput.value?.focus();
