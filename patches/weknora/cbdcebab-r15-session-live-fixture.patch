@@ -43,8 +43,8 @@ new file mode 100644
 +			if !ok || p.Type != types.PrincipalWebUser {
 +				return governance.Principal{}, errors.New("fixture requires a host web principal")
 +			}
-+			// Map only into the isolated fixture's seeded business tenant.
-+			return governance.Principal{TenantID: "42", UserID: p.ID, Role: "user", Scope: "east"}, nil
++			// Map only into the isolated fixture's seeded business tenant and group.
++			return governance.Principal{TenantID: "42", UserID: p.ID, Role: "user", Scope: "east", Groups: []string{"all-users"}}, nil
 +		},
 +	}
 +	callback := httptest.NewServer(server.InternalHandler())

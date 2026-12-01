@@ -14,6 +14,7 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/Tencent/WeKnora/internal/platform/adapters/host"
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
@@ -194,10 +195,39 @@ func TestRegisterFormalPlatformFullLifecycleAndRoutes(t *testing.T) {
 	if err := c.Provide(func() interfaces.ResourceCleaner { return cleaner }); err != nil {
 		t.Fatal(err)
 	}
+	storePath := filepath.Join(t.TempDir(), "formal-host.sqlite")
+	// Under R10 explicit group/user authorization, ungranted host principals do not
+	// implicitly inherit the demo "all-users" group; persist an explicit USER grant
+	// for host-admin before booting the formal runtime.
+	seedStore, err := app.OpenSQLite(storePath)
+	if err != nil {
+		t.Fatalf("open seed store: %v", err)
+	}
+	if err := seedStore.Update(func(st *app.State) error {
+		st.Grants = append(st.Grants, app.Grant{
+			ID:           "grant-host-admin-app",
+			TenantID:     "42",
+			SubjectType:  "USER",
+			SubjectID:    "host-admin",
+			ResourceType: "APPLICATION",
+			ResourceID:   "channel-replenishment",
+			Action:       "application.use",
+			Scope:        "east",
+			Active:       true,
+		})
+		return nil
+	}); err != nil {
+		_ = seedStore.Close()
+		t.Fatalf("seed host-admin grant: %v", err)
+	}
+	if err := seedStore.Close(); err != nil {
+		t.Fatalf("close seed store: %v", err)
+	}
+
 	cfg := FormalPlatformConfig{
 		Enabled:            true,
 		StoreDriver:        "sqlite",
-		StorePath:          filepath.Join(t.TempDir(), "formal-host.sqlite"),
+		StorePath:          storePath,
 		CognitiveURL:       "http://127.0.0.1:18081",
 		ServiceToken:       "formal-svc-token",
 		SigningKey:         []byte("0123456789abcdef0123456789abcdef"),
@@ -320,7 +350,17 @@ func TestRegisterFormalPlatformFullLifecycleAndRoutes(t *testing.T) {
 		}
 	}
 
-	// 6. Creating an application session through /api/v1/cognitive/* succeeds.
+	// 6. Ungrouped/ungranted viewer is denied (403) while explicitly granted admin creates a session (200).
+	{
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/cognitive/apps/channel-replenishment/sessions", strings.NewReader(`{"title":"Denied Session"}`))
+		req.Header.Set("X-Test-User", "viewer")
+		req.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("ungranted viewer POST /api/v1/cognitive/apps/.../sessions: status=%d body=%s; want 403", rec.Code, rec.Body.String())
+		}
+	}
 	{
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/cognitive/apps/channel-replenishment/sessions", strings.NewReader(`{"title":"Wired Session"}`))
