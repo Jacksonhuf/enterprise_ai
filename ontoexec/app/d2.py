@@ -36,6 +36,7 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     ctx = {
         "limit": resolved["limit"],
         "obligations": resolved.get("obligations"),
+        "principal": env.get("principal_context") or {},
         "request_id": (
             correlation.get("request_id")
             if isinstance(correlation, dict)
@@ -55,7 +56,11 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
             step["adapter"] = C2.adapter_id
             step["rows"] = out["row_count"]
             step["table"] = out.get("raw_ref")
-            data = {"rows": out["rows"], "row_count": out["row_count"], "columns": out["columns"]}
+            columns = [
+                col["name"] if isinstance(col, dict) and isinstance(col.get("name"), str) else col
+                for col in out["columns"]
+            ]
+            data = {"rows": out["rows"], "row_count": out["row_count"], "columns": columns}
 
         elif cap == "GRAPH_QUERY":
             out = GRAPH.execute(payload, ctx)
