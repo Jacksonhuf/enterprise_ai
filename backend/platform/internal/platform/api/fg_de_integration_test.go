@@ -623,8 +623,9 @@ func TestFGDEUnknownExecutionCancelFailsClosed(t *testing.T) {
 	p, _ := governance.DemoIdentity("demo-user")
 	p.ApplicationID = "channel-replenishment"
 	p.ReleaseID = "release-seed-1"
+	p.TurnID = "turn-cancel-unknown"
 	p.Purpose = "execution_cancel"
-	raw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions/exe_fake/cancel", map[string]any{}, "")
+	raw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions/exe_fake/cancel", map[string]any{"reason": "user_stop"}, "")
 	var remote *cognitive.RemoteError
 	if !errors.As(err, &remote) || remote.Status != 404 || !strings.Contains(remote.Body, "ASSET_UNAVAILABLE") {
 		t.Fatalf("unknown cancellation must fail closed: %v %s", err, raw)

@@ -427,6 +427,13 @@ const visibleGroups = computed(() => {
     .filter((g) => g.items.length);
 });
 watch(
+  () => route.fullPath,
+  () => {
+    accountOpen.value = false;
+    renameDraft.close();
+  },
+);
+watch(
   () => pageKey.value,
   async () => {
     clearAnnouncements();

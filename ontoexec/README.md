@@ -248,6 +248,12 @@ curl 'http://127.0.0.1:8000/healthz?format=prometheus'
 审计outcome积压和关键存储gauge，不包含事件正文、路径、凭据或异常文本。
 健康降级或outbox不可读时HTTP返回503。
 
+`outbox_oldest_pending_age_seconds` 表示最老待投递事件从 `occurred_at` 到采样时刻的
+整秒数，包含可立即重试和等待退避的事件，已耗尽重试的事件单独计数。没有待投递事件时为
+0。若旧记录缺少带时区的有效时间，或事件时间晚于采样时刻，`outbox_pending_age_unknown`
+记录这类待投递事件的数量，最老年龄在 JSON 中返回 `null`，Prometheus 文本省略该指标。
+Prometheus 指标使用 `cognara_de_` 前缀。年龄来自单实例队列快照。
+
 ---
 
 ## 8. 已经落地的关键点

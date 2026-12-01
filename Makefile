@@ -66,6 +66,17 @@ check-host-session-live: bootstrap
 	@test -n "$$COGNARA_HOST_BINARY" || (echo 'Set COGNARA_HOST_BINARY to a built cmd/server binary' >&2; exit 1)
 	python3 scripts/check-weknora-host-session.py "$$COGNARA_HOST_BINARY"
 
+.PHONY: check-host-session-live-fg
+check-host-session-live-fg: bootstrap
+	mkdir -p backend/platform/.devdata
+	cd backend/platform && $(GO) test -tags=nomsgpack -c -o .devdata/r15-weknora-host-fixture ./cmd/server
+	python3 scripts/check-weknora-host-session.py --fg-fixture backend/platform/.devdata/r15-weknora-host-fixture
+
+.PHONY: check-r14-hard-exit
+check-r14-hard-exit: bootstrap
+	cd backend/platform && COGNARA_REQUIRE_FG_DE_TESTS=1 $(GO) test -tags=nomsgpack -count=1 -timeout=15m -v \
+		-run '^Test(PreparedModelAnswerSIGKILLRecoveryWithRealDE|ModelContinuationSIGKILLBeforeFinalAnswerWithRealDE|ResumeLeaseSIGKILLWaitsForExpiryBeforeReclaim|PredispatchSIGKILLRecoveryWithRealDE|TurnSIGKILLRecoveryAgainstRealDE)$$' ./internal/platform/api
+
 dev-ui: bootstrap
 	cd frontend && npm ci && npm run dev
 

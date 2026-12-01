@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reactive } from "vue";
 import { APIError } from "./api";
-import { SettingsDraft,settingsMode,settingsValues,type SettingsSnapshot } from "./settingsDraft";
+import { SettingsDraft,settingsMode,settingsValues,shouldClearSettingsData,type SettingsSnapshot } from "./settingsDraft";
 const deferred=()=>{let resolve!:(s:SettingsSnapshot)=>void;const promise=new Promise<SettingsSnapshot>(r=>{resolve=r});return{resolve,promise}};
 test("Settings drafts block saves before successful load and isolate editable fields",async()=>{
  let writes=0;const state=reactive(new SettingsDraft("profile",async()=>{throw new Error("offline")},async()=>{writes++;return{values:{},revision:"r2"}}));
@@ -43,4 +43,15 @@ test("Settings mode distinguishes sync, pending, conflict and unavailable states
  assert.deepEqual(settingsMode({...base,loaded:false}),{label:"无法编辑",tone:"warning"});
  assert.deepEqual(settingsMode({...base,loading:true}),{label:"读取中",tone:"loading"});
  assert.deepEqual(settingsMode({...base,editable:false}),{label:"只读",tone:"readonly"});
+});
+
+test("shouldClearSettingsData clears cached settings data on 401/403/404 only",()=>{
+ for(const status of [401,403,404]){
+  assert.equal(shouldClearSettingsData(new APIError(status,"AUTHORIZATION_DENIED","denied")),true);
+ }
+ for(const status of [400,409,429,500,502,503]){
+  assert.equal(shouldClearSettingsData(new APIError(status,"UNAVAILABLE","transient")),false);
+ }
+ assert.equal(shouldClearSettingsData(new Error("network")),false);
+ assert.equal(shouldClearSettingsData(null),false);
 });

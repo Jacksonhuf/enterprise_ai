@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -21,7 +22,23 @@ type Principal struct {
 	TurnID        string `json:"turn_id,omitempty"`
 	Audience      string `json:"audience"`
 	Purpose       string `json:"purpose"`
+	IssuedAt      int64  `json:"iat,omitempty"`
 	Expires       int64  `json:"expires"`
+}
+
+// ValidCanonicalTenantID enforces the R09 principal contract: 1..20 ASCII decimal
+// digits, non-zero, no leading zeros, and within uint64 range.
+func ValidCanonicalTenantID(id string) bool {
+	if len(id) == 0 || len(id) > 20 || id[0] < '1' || id[0] > '9' {
+		return false
+	}
+	for i := 1; i < len(id); i++ {
+		if id[i] < '0' || id[i] > '9' {
+			return false
+		}
+	}
+	v, err := strconv.ParseUint(id, 10, 64)
+	return err == nil && v > 0
 }
 
 func DemoIdentity(token string) (Principal, error) {
@@ -55,7 +72,9 @@ func Sign(p Principal, key []byte) string {
 	if len(key) == 0 {
 		return "" // No delegation can be issued without configured signing material.
 	}
-	p.Expires = time.Now().Add(5 * time.Minute).Unix()
+	now := time.Now()
+	p.IssuedAt = now.Unix()
+	p.Expires = now.Add(5 * time.Minute).Unix()
 	b, _ := json.Marshal(p)
 	v := base64.RawURLEncoding.EncodeToString(b)
 	m := hmac.New(sha256.New, key)
@@ -63,8 +82,21 @@ func Sign(p Principal, key []byte) string {
 	return v + "." + base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 func Verify(token string, key []byte) (Principal, error) {
+	return VerifyWithKeys(token, key)
+}
+
+// VerifyWithKeys validates a delegation token against an ordered key ring
+// (active key followed by previous rotation keys). Empty keys are ignored; if
+// no non-empty key is provided, verification fails closed.
+func VerifyWithKeys(token string, keys ...[]byte) (Principal, error) {
 	var p Principal
-	if len(key) == 0 {
+	usable := make([][]byte, 0, len(keys))
+	for _, k := range keys {
+		if len(k) > 0 {
+			usable = append(usable, k)
+		}
+	}
+	if len(usable) == 0 {
 		return p, errors.New("delegation authentication unavailable")
 	}
 	a := strings.Split(token, ".")
@@ -75,9 +107,16 @@ func Verify(token string, key []byte) (Principal, error) {
 	if e != nil {
 		return p, e
 	}
-	m := hmac.New(sha256.New, key)
-	m.Write([]byte(a[0]))
-	if !hmac.Equal(sig, m.Sum(nil)) {
+	matched := false
+	for _, key := range usable {
+		m := hmac.New(sha256.New, key)
+		m.Write([]byte(a[0]))
+		if hmac.Equal(sig, m.Sum(nil)) {
+			matched = true
+			break
+		}
+	}
+	if !matched {
 		return p, errors.New("invalid delegation")
 	}
 	b, e := base64.RawURLEncoding.DecodeString(a[0])

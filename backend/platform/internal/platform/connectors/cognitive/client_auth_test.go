@@ -3,6 +3,7 @@ package cognitive
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -41,6 +42,40 @@ func TestCognitiveClientRejectsMissingCredentialsBeforeHTTP(t *testing.T) {
 	}
 	if calls.Load() != 0 {
 		t.Fatal("invalid authentication made network calls")
+	}
+}
+
+func TestCognitiveClientTreatsRedirectAsProviderFailure(t *testing.T) {
+	var redirected atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		redirected.Add(1)
+		_, _ = w.Write([]byte(`{"status":"SUCCESS"}`))
+	}))
+	defer target.Close()
+
+	for _, status := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Location", target.URL)
+				w.WriteHeader(status)
+				_, _ = w.Write([]byte(`{"error":{"code":"AUTHORIZATION_DENIED"}}`))
+			}))
+			defer provider.Close()
+			for _, transport := range []*http.Client{nil, provider.Client()} {
+				client := &Client{
+					BaseURL: provider.URL, ServiceToken: "fixture-token", SigningKey: []byte("fixture-key"), HTTP: transport,
+				}
+				result, err := client.Do(context.Background(), governance.Principal{}, http.MethodPost,
+					"/internal/v1/service-executions", map[string]string{"input": "fixture"}, "fixture-invocation")
+				var remote *RemoteError
+				if result != nil || !errors.As(err, &remote) || remote.Status != status || remote.Body != "" {
+					t.Fatalf("redirect result = %s, error = %#v; want HTTP %d without provider body", result, err, status)
+				}
+			}
+		})
+	}
+	if got := redirected.Load(); got != 0 {
+		t.Fatalf("sent %d requests to the redirect destination; want 0", got)
 	}
 }
 

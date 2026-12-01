@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { governanceDataSection, governanceOperationSection, governanceParams, pagedGovernance, type GovernanceFilters } from "./governanceFilters";
+import { APIError } from "./api";
+import { governanceDataSection, governanceOperationSection, governanceParams, pagedGovernance, shouldClearGovernanceData, type GovernanceFilters } from "./governanceFilters";
 const filters=():GovernanceFilters=>({query:"request_1",status:"OPEN",outcome:"failed",unit:"TOKEN",range:[]});
 test("Governance filters serialize real instants and preserve opaque cursor",()=>{
  const f=filters();f.range=["2026-11-16T08:00:00+08:00","2026-11-16T08:30:00+08:00"];
@@ -24,4 +25,14 @@ test("Governance service status route uses the existing status interface",()=>{
  assert.equal(governanceOperationSection("usage"),"usage");
  assert.equal(governanceDataSection("services"),"status");
  assert.equal(governanceDataSection("usage"),"usage");
+});
+test("Governance static loaders clear cached data only on 401/403/404 API errors",()=>{
+ for(const status of [401,403,404]){
+  assert.equal(shouldClearGovernanceData(new APIError(status,"AUTHORIZATION_DENIED","治理访问授权已拒绝")),true);
+ }
+ for(const status of [400,409,429,500,503]){
+  assert.equal(shouldClearGovernanceData(new APIError(status,"UNAVAILABLE","治理测试不可用")),false);
+ }
+ assert.equal(shouldClearGovernanceData(new Error("network")),false);
+ assert.equal(shouldClearGovernanceData(null),false);
 });

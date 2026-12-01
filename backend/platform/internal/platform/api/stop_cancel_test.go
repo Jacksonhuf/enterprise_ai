@@ -20,6 +20,14 @@ func TestStopClearsActiveTurnAndReportsRemoteCancel(t *testing.T) {
 	if msg.ExecutionID == "" {
 		t.Fatal("expected execution id on assistant message")
 	}
+	if err := f.store.Update(func(st *app.State) error {
+		s := st.Sessions[id]
+		s.ActiveTurnID = msg.TurnID
+		st.Sessions[id] = s
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	raw := f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/stop", map[string]string{"message_id": msg.ID}, 200)
 	var body map[string]any
 	if json.Unmarshal(raw, &body) != nil {

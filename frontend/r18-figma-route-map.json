@@ -43,6 +43,7 @@
       ],
       "states": [
         "default",
+        "all-config-overview",
         "picker-empty",
         "picker-recovered",
         "unsaved-reload",
@@ -54,7 +55,7 @@
         "src/cognara/components/AccessibleDrawer.vue",
         "src/cognara/components/AccessibleDialog.vue"
       ],
-      "open_decision": "设计稿同时展示四组配置，当前实现使用四个 Tab；最终交互需人工签收"
+      "open_decision": "已支持同页查看四组，默认仍为 Tab；默认展示方式与视觉需人工签收"
     },
     {
       "node_id": "35-3354",

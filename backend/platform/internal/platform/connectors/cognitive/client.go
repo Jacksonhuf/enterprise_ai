@@ -5,12 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
 type Client struct {
@@ -49,25 +50,31 @@ func (c *Client) Do(ctx context.Context, p governance.Principal, method, path st
 	if key != "" {
 		req.Header.Set("Idempotency-Key", key)
 	}
-	h := c.HTTP
-	if h == nil {
-		h = &http.Client{Timeout: 15 * time.Second}
+	h := http.Client{Timeout: 15 * time.Second}
+	if c.HTTP != nil {
+		h = *c.HTTP
 	}
+	// Service credentials and signed delegation are scoped to the configured provider.
+	h.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := h.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	var requestBody any
+	if len(data) > 0 {
+		_ = json.Unmarshal(data, &requestBody)
+	}
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		recordContractCapture(method, path, requestBody, resp.StatusCode, nil)
+		return nil, &RemoteError{Status: resp.StatusCode}
+	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
 	if err != nil {
 		return nil, err
 	}
 	if len(b) > 1<<20 {
 		return nil, fmt.Errorf("认知服务响应超过限制")
-	}
-	var requestBody any
-	if len(data) > 0 {
-		_ = json.Unmarshal(data, &requestBody)
 	}
 	recordContractCapture(method, path, requestBody, resp.StatusCode, decodeJSONBody(b))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

@@ -10,11 +10,29 @@
         v-if="section === 'grants'"
         theme="primary"
         @click="openGrant"
-        :disabled="grantMutation.saving || grantMutation.blocked"
+        :disabled="grantMutation.saving || grantMutation.blocked || (hasGrantTarget && !canOpenTargetGrant)"
         >新增授权</t-button
       ><t-button v-else :loading="loading" :disabled="loading" @click="load">刷新</t-button>
     </header>
-    <t-alert v-if="grantMutation.error && !grantVisible && !grantMutation.visible" theme="error" :message="grantMutation.error" /><t-button v-if="grantMutation.blocked && !grantVisible && !grantMutation.visible"  :loading="reloadingGrant" @click="reloadGrantState">重新加载授权列表</t-button>
+    <template v-if="section === 'grants' && hasGrantTarget">
+      <t-alert
+        v-if="grantTarget"
+        :theme="canOpenTargetGrant ? 'info' : 'warning'"
+        :message="runtimeGrant
+          ? canOpenTargetGrant ? '运行授权：' + grantTarget.draft.basic.name : '当前发布没有可在此配置运行授权的资源。'
+          : '授权应用：' + grantTarget.draft.basic.name"
+      >
+        <template #operation>
+          <router-link :to="{ path: '/build/apps/' + encodeURIComponent(grantTarget.app_id) }">返回应用详情</router-link>
+        </template>
+      </t-alert>
+      <t-alert v-else-if="appsError" theme="error" :message="appsError">
+        <template #operation><t-button variant="text" @click="loadApps">重新加载应用选项</t-button></template>
+      </t-alert>
+      <t-alert v-else-if="appsLoading" theme="info" message="正在核对授权应用。" />
+      <t-alert v-else theme="warning" message="当前应用未发布或不可管理，无法从此入口新增授权。" />
+    </template>
+    <t-alert v-if="section === 'grants' && grantMutation.error && !grantVisible && !grantMutation.visible" theme="error" :message="grantMutation.error" /><t-button v-if="section === 'grants' && grantMutation.blocked && !grantVisible && !grantMutation.visible"  :loading="reloadingGrant" @click="reloadGrantState">重新加载授权列表</t-button>
     <t-alert v-if="exceptionChange.error && !exceptionChange.visible" theme="error" :message="exceptionChange.error" />
     <t-button v-if="exceptionChange.blocked && !exceptionChange.visible" :loading="reloadingException" @click="reloadExceptionState">重新加载异常列表</t-button>
     <t-alert v-if="section === 'settings'" theme="info" message="这里展示当前企业已保存的公告；尚未提供面向所有用户的公告分发。"><template #operation><router-link to="/settings/public">编辑公共配置</router-link></template></t-alert>
@@ -215,32 +233,25 @@
         ><t-form-item label="主体类型"
           ><t-select
             v-model="grant.subject_type"
-            :options="[
-              { label: '用户组', value: 'GROUP' },
-              { label: '用户', value: 'USER' },
-              { label: '应用身份', value: 'APPLICATION' },
-            ]"
+            :disabled="runtimeGrant"
+            :options="grantSubjectTypes"
             @change="resetGrant" /></t-form-item
         ><t-form-item label="授权主体"
           ><t-select
             v-model="grant.subject_id"
+            :disabled="runtimeGrant"
             filterable
             :options="subjectOptions" /></t-form-item
         ><t-form-item label="资源类型"
           ><t-select
             v-model="grant.resource_type"
-            :options="
-              grant.subject_type === 'APPLICATION'
-                ? [
-                    { label: '认知服务', value: 'SERVICE' },
-                    { label: '认知资产', value: 'ASSET' },
-                  ]
-                : [{ label: '应用', value: 'APPLICATION' }]
-            "
+            :disabled="!!grantTarget && !runtimeGrant"
+            :options="grantResourceTypes"
             @change="resetResource" /></t-form-item
         ><t-form-item label="资源"
           ><t-select
             v-model="grant.resource_id"
+            :disabled="!!grantTarget && !runtimeGrant"
             filterable
             :options="resourceOptions"
             @change="resetAction" /></t-form-item
@@ -323,8 +334,10 @@ import {
   governanceOperationSection,
   governanceParams,
   pagedGovernance,
+  shouldClearGovernanceData,
 } from "../governanceFilters";
 import { loadApplicationOptions } from "../applicationOptions";
+import type { Application } from "../types";
 import { RequestGeneration } from "../requestGeneration";
 import { DebouncedRunner } from "../debouncedRunner";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
@@ -342,7 +355,7 @@ const route = useRoute(),
   timeRange = ref<(string|number|Date)[]>([]),
   selected = ref<any>(null),
   grantVisible = ref(false),
-  apps = ref<any[]>([]),
+  apps = ref<Application[]>([]),
   appsLoading = ref(false),
   appsError = ref(""),
   grant = ref({
@@ -353,6 +366,51 @@ const route = useRoute(),
     action: "application.use",
     scope: "east",
   });
+const runtimeGrant = computed(() => route.query.grant === "runtime");
+const hasGrantTarget = computed(() => route.query.app_id !== undefined || route.query.grant !== undefined);
+const grantTarget = computed(() => {
+  const id = route.query.app_id;
+  return typeof id === "string" && (route.query.grant === undefined || runtimeGrant.value)
+    ? apps.value.find(app => app.app_id === id && app.current_release_id)
+    : undefined;
+});
+const supportedGrantServices = [{ label: "补货缺口分析", value: "replenishment-gap" }];
+const supportedGrantAssets = [
+  { label: "物料原始缺口", value: "chip-gap-metric" },
+  { label: "渠道库存管理制度", value: "inventory-policy" },
+];
+const applicationGrantResourceTypes = [
+  { label: "认知服务", value: "SERVICE" },
+  { label: "认知资产", value: "ASSET" },
+];
+const runtimeGrantOptions = computed(() => {
+  const app = grantTarget.value;
+  const refs = app?.releases.find(release => release.release_id === app.current_release_id)?.config_snapshot.capability_refs;
+  return {
+    SERVICE: refs?.tool_names.includes("cognitive_call_service")
+      ? supportedGrantServices.filter(option => refs.service_refs.some(ref => ref.service_id === option.value))
+      : [],
+    ASSET: supportedGrantAssets.filter(option => option.value === "chip-gap-metric" &&
+      refs?.asset_refs.some(ref => ref.asset_id === option.value)),
+  };
+});
+const runtimeGrantResourceTypes = computed(() => applicationGrantResourceTypes.filter(
+  option => runtimeGrantOptions.value[option.value as "ASSET" | "SERVICE"].length > 0,
+));
+const canOpenTargetGrant = computed(() =>
+  !!grantTarget.value && (!runtimeGrant.value || runtimeGrantResourceTypes.value.length > 0),
+);
+const grantSubjectTypes = computed(() => runtimeGrant.value ? [{ label: "应用身份", value: "APPLICATION" }] : [
+  { label: "用户组", value: "GROUP" },
+  { label: "用户", value: "USER" },
+  ...(!grantTarget.value ? [{ label: "应用身份", value: "APPLICATION" }] : []),
+]);
+const grantResourceTypes = computed(() => {
+  if (runtimeGrant.value) return runtimeGrantResourceTypes.value;
+  return grant.value.subject_type === "APPLICATION"
+    ? applicationGrantResourceTypes
+    : [{ label: "应用", value: "APPLICATION" }];
+});
 const grantMutation=reactive(new GrantMutation({
  create:body=>api(prefix+"/governance/grants",{method:"POST",body:JSON.stringify(body),signal:AbortSignal.timeout(15000)}),
  revoke:id=>api(prefix+"/governance/grants/"+encodeURIComponent(id),{method:"DELETE",signal:AbortSignal.timeout(15000)})
@@ -471,6 +529,8 @@ const filterDebounce=new DebouncedRunner(220,()=>{
 });
 onBeforeUnmount(()=>{
   pageActive=false;
+  grantVisible.value=false;
+  selected.value=null;
   filterDebounce.cancel();
   filterQueued.value=false;
   appsGeneration++;
@@ -507,10 +567,20 @@ watch(filterKey, () => {
 });
 watch(section, async (next, previous) => {
   if (!pageActive || next === previous) return;
-  grantMutation.close();
+  grantVisible.value = false;
+  grantMutation.dismissForNavigation();
   exceptionChange.close();
   filterDebounce.cancel();
   filterQueued.value = false;
+  staticRequests.invalidate();
+  staticLoading.value = false;
+  data.value = { items: [] };
+  collection.invalidate();
+  collection.error = "";
+  collection.items = [];
+  collection.nextCursor = null;
+  error.value = "";
+  selected.value = null;
   query.value = route.path.endsWith("/audit") ? auditRequestId(route.query.request_id) : "";
   statusFilter.value = "";
   outcomeFilter.value = "";
@@ -656,7 +726,10 @@ async function load() {
     if(staticRequests.isCurrent(request))data.value=loaded;
   }
   catch (e) {
-    if(!pageController.signal.aborted&&staticRequests.isCurrent(request))error.value = formatAPIError(e);
+    if(!pageController.signal.aborted&&staticRequests.isCurrent(request)){
+      if(shouldClearGovernanceData(e))data.value = { items: [] };
+      error.value = formatAPIError(e);
+    }
   }
   finally { if(staticRequests.isCurrent(request))staticLoading.value = false; }
 }
@@ -675,11 +748,8 @@ const resourceOptions = computed(() =>
   grant.value.resource_type === "APPLICATION"
     ? apps.value.map((a) => ({ label: a.draft.basic.name, value: a.app_id }))
     : grant.value.resource_type === "SERVICE"
-      ? [{ label: "补货缺口分析", value: "replenishment-gap" }]
-      : [
-          { label: "物料原始缺口", value: "chip-gap-metric" },
-          { label: "渠道库存管理制度", value: "inventory-policy" },
-        ],
+      ? runtimeGrant.value ? runtimeGrantOptions.value.SERVICE : supportedGrantServices
+      : runtimeGrant.value ? runtimeGrantOptions.value.ASSET : supportedGrantAssets,
 );
 function exceptionActions(row:any){return section.value==="exceptions"?exceptionTransitions(row.status):[]}
 function transitionException(row:any,action:{label:string;status:string}){exceptionChange.open(row,action.status)}
@@ -708,17 +778,19 @@ async function showRequestAudit(value:unknown){
  if(pageActive&&generation===auditNavigation)await router.push(location);
 }
 function resetGrant() {
-  grant.value.subject_id = subjectOptions.value[0]?.value || "";
+  grant.value.subject_id = hasGrantTarget.value ? "" : subjectOptions.value[0]?.value || "";
   grant.value.resource_type =
     grant.value.subject_type === "APPLICATION" ? "SERVICE" : "APPLICATION";
   resetResource();
 }
 function resetResource() {
-  grant.value.resource_id = resourceOptions.value[0]?.value || "";
+  grant.value.resource_id = runtimeGrant.value ? "" : grant.value.resource_type === "APPLICATION" && grantTarget.value
+    ? grantTarget.value.app_id
+    : resourceOptions.value[0]?.value || "";
   resetAction();
 }
 const grantActions = computed(() =>
-  grant.value.resource_type === "ASSET" &&
+  !runtimeGrant.value && grant.value.resource_type === "ASSET" &&
   grant.value.resource_id === "chip-gap-metric"
     ? [
         { label: "读取资产上下文", value: "asset.context.read" },
@@ -732,7 +804,7 @@ function resetAction() {
       ? "application.use"
       : grant.value.resource_type === "SERVICE"
         ? "service.invoke"
-        : grant.value.resource_id === "chip-gap-metric"
+        : runtimeGrant.value || grant.value.resource_id === "chip-gap-metric"
           ? "execution.invoke"
           : "asset.context.read";
 }
@@ -745,7 +817,20 @@ function grantReview(input:GrantInput):GrantReviewRow[]{
   {label:"数据范围",value:display(input.scope)}
  ];
 }
-function openGrant(){if(grantMutation.saving||grantMutation.blocked)return;grantMutation.close();grantVisible.value=true}
+function openGrant(){
+ if(grantMutation.saving||grantMutation.blocked||(hasGrantTarget.value&&!canOpenTargetGrant.value))return;
+ grantMutation.close();
+ if(grantTarget.value && runtimeGrant.value){
+   grant.value.subject_type="APPLICATION";
+   grant.value.subject_id=grantTarget.value.app_id;
+   grant.value.resource_type=runtimeGrantResourceTypes.value[0].value;
+   resetResource();
+ }else if(grantTarget.value){
+   grant.value.subject_type="GROUP";
+   resetGrant();
+ }
+ grantVisible.value=true;
+}
 function closeGrant(){if(grantMutation.saving)return;grantVisible.value=false;grantMutation.close()}
 async function saveGrant(){
  if(appsLoading.value||appsError.value||grantMutation.saving||grantMutation.blocked)return;
@@ -755,17 +840,18 @@ async function saveGrant(){
 async function commitGrantMutation(){
  const kind=grantMutation.kind,result=await grantMutation.confirm();if(!result||!pageActive)return;
  if(kind==="CREATE")grantVisible.value=false;
- await load();if(pageActive){
+ if(section.value==="grants")await load();
+ if(pageActive){
    const message=kind==="CREATE"?"授权已生效；相同有效授权不会重复创建":"本条授权已撤销";
    MessagePlugin.success(message);
    announcePolite(message);
  }
 }
 async function reloadGrantState(){
- if(grantMutation.saving||reloadingGrant.value)return;
+ if(section.value!=="grants"||grantMutation.saving||reloadingGrant.value)return;
  reloadingGrant.value=true;
  try{
-  await load();if(!pageActive||error.value||collection.error||collection.loading||staticLoading.value&& !paged.value)return;
+  await load();if(!pageActive||section.value!=="grants"||error.value||collection.error||collection.loading||staticLoading.value&& !paged.value)return;
   grantMutation.blocked=false;grantMutation.close();grantVisible.value=false;
  }finally{reloadingGrant.value=false}
 }

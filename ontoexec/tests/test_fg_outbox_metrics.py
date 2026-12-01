@@ -69,6 +69,7 @@ def test_missing_queue_is_clear_without_creating_file(queue):
     snapshot = events.outbox_delivery_snapshot()
     assert snapshot == {"outbox_total": 0, "outbox_pending": 0, "outbox_retry_ready": 0,
                         "outbox_retry_waiting": 0, "outbox_exhausted": 0,
+                        "outbox_oldest_pending_age_seconds": 0, "outbox_pending_age_unknown": 0,
                         "outbox_pending_audit_outcomes": {
                             "success": 0, "accepted": 0, "denied": 0,
                             "failed": 0, "partial": 0, "canceled": 0,
@@ -184,7 +185,46 @@ def test_unreadable_health_prometheus_is_503_without_private_details(
 
     assert response.status_code == 503
     assert "cognara_de_health_up 0" in response.text
+    assert "cognara_de_outbox_oldest_pending_age_seconds" not in response.text
     assert "private-directory" not in response.text
+
+
+def test_pending_age_includes_waiting_but_excludes_exhausted(queue):
+    ready = row(next_at=100)
+    ready["event"]["occurred_at"] = "1970-01-01T00:01:20Z"
+    waiting = audit_row("success", next_at=120)
+    waiting["event"]["occurred_at"] = "1970-01-01T08:00:30+08:00"
+    exhausted = audit_row("failed", attempts=8)
+    exhausted["event"]["occurred_at"] = "1970-01-01T00:00:01Z"
+    events._save_outbox([ready, waiting, exhausted])
+
+    client = TestClient(fg_api.app)
+    health = client.get("/healthz").json()
+    assert health["outbox_oldest_pending_age_seconds"] == 70
+    assert health["outbox_pending_age_unknown"] == 0
+    assert events.inspect_event_outbox()["summary"]["outbox_oldest_pending_age_seconds"] == 70
+    metrics = client.get("/healthz?format=prometheus").text
+    assert "cognara_de_outbox_oldest_pending_age_seconds 70\n" in metrics
+    assert "cognara_de_outbox_pending_age_unknown 0\n" in metrics
+
+
+@pytest.mark.parametrize("occurred_at", [None, "invalid", "1970-01-01T00:00:01", "1970-01-01T00:02:00Z"])
+def test_pending_age_is_unknown_when_a_pending_timestamp_is_unusable(queue, occurred_at):
+    legacy = row()
+    if occurred_at is not None:
+        legacy["event"]["occurred_at"] = occurred_at
+    known = audit_row("success")
+    known["event"]["occurred_at"] = "1970-01-01T00:00:01Z"
+    events._save_outbox([legacy, known])
+
+    client = TestClient(fg_api.app)
+    health = client.get("/healthz").json()
+    assert health["outbox_pending"] == 2
+    assert health["outbox_oldest_pending_age_seconds"] is None
+    assert health["outbox_pending_age_unknown"] == 1
+    metrics = client.get("/healthz?format=prometheus").text
+    assert "cognara_de_outbox_oldest_pending_age_seconds" not in metrics
+    assert "cognara_de_outbox_pending_age_unknown 1\n" in metrics
 
 
 def test_health_reports_exhausted_counts_without_payload_or_callbacks(queue, monkeypatch):

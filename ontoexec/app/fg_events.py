@@ -338,13 +338,35 @@ def _delivery_state(row: dict[str, Any], now: float) -> str:
     return "READY" if row.get("next_at", 0) <= now else "WAITING"
 
 
+def _pending_event_age_seconds(event: dict[str, Any], now: float) -> int | None:
+    occurred_at = event.get("occurred_at")
+    if not isinstance(occurred_at, str):
+        return None
+    try:
+        occurred = datetime.fromisoformat(occurred_at)
+        if occurred.utcoffset() is None:
+            return None
+        elapsed = now - occurred.timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
+    return int(elapsed) if elapsed >= 0 else None
+
+
 def _delivery_snapshot(rows: list[dict[str, Any]], now: float) -> dict[str, Any]:
     states = [_delivery_state(row, now) for row in rows]
     exhausted, ready = states.count("EXHAUSTED"), states.count("READY")
     pending = len(rows) - exhausted
     pending_outcomes = {outcome: 0 for outcome in _AUDIT_OUTCOMES}
     exhausted_outcomes = {outcome: 0 for outcome in _AUDIT_OUTCOMES}
+    oldest_pending_age = 0
+    unknown_pending_age = 0
     for row, state in zip(rows, states):
+        if state != "EXHAUSTED":
+            age = _pending_event_age_seconds(row["event"], now)
+            if age is None:
+                unknown_pending_age += 1
+            else:
+                oldest_pending_age = max(oldest_pending_age, age)
         if row["kind"] != "audit-events":
             continue
         outcome = row["event"].get("outcome")
@@ -358,6 +380,8 @@ def _delivery_snapshot(rows: list[dict[str, Any]], now: float) -> dict[str, Any]
         "outbox_total": len(rows), "outbox_pending": pending,
         "outbox_retry_ready": ready, "outbox_retry_waiting": pending - ready,
         "outbox_exhausted": exhausted,
+        "outbox_oldest_pending_age_seconds": None if unknown_pending_age else oldest_pending_age,
+        "outbox_pending_age_unknown": unknown_pending_age,
         "outbox_pending_audit_outcomes": pending_outcomes,
         "outbox_exhausted_audit_outcomes": exhausted_outcomes,
         "outbox_delivery_status": "EXHAUSTED" if exhausted else "PENDING" if pending else "CLEAR",

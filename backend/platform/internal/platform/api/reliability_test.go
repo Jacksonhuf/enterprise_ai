@@ -156,6 +156,31 @@ func TestProviderErrorResponseDoesNotExposeRawBody(t *testing.T) {
 		t.Fatal("error trace mismatch")
 	}
 }
+
+func TestProviderRedirectReturnsUnavailable(t *testing.T) {
+	f := setup(t)
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "/redirect-target")
+		w.WriteHeader(http.StatusTemporaryRedirect)
+		_, _ = io.WriteString(w, `{"error":{"code":"AUTHORIZATION_DENIED","message":"fixture redirect body"}}`)
+	}))
+	defer provider.Close()
+	f.client.BaseURL = provider.URL
+
+	body := f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/services", nil, http.StatusServiceUnavailable)
+	var response struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &response); err != nil || response.Error.Code != "CAPABILITY_UNAVAILABLE" {
+		t.Fatalf("unexpected provider error response: %s (%v)", body, err)
+	}
+	if bytes.Contains(body, []byte("fixture redirect body")) || bytes.Contains(body, []byte("redirect-target")) {
+		t.Fatalf("redirect details leaked: %s", body)
+	}
+}
+
 func TestAuthorizationMutationAndAuditCommitTogether(t *testing.T) {
 	f := setup(t)
 	before := len(f.store.Read().Audit)

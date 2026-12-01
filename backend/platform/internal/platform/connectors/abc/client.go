@@ -131,6 +131,9 @@ func (c *Client) GetContext(ctx context.Context, assetID, level string) (map[str
 	if err != nil {
 		return nil, err
 	}
+	if len(body) > 1<<20 {
+		return nil, fmt.Errorf("ABC response too large")
+	}
 	if resp.StatusCode >= 400 {
 		var errBody struct {
 			Error struct {
@@ -145,8 +148,13 @@ func (c *Client) GetContext(ctx context.Context, assetID, level string) (map[str
 		return nil, &RemoteError{Status: resp.StatusCode, Code: code}
 	}
 	var parsed map[string]any
-	if err := json.Unmarshal(body, &parsed); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(&parsed); err != nil {
 		return nil, err
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return nil, fmt.Errorf("ABC response must contain a single JSON value")
 	}
 	return MapContextResponse(parsed), nil
 }
@@ -231,9 +239,17 @@ func MapContextResponse(a4 map[string]any) map[string]any {
 	}
 	if prof, ok := a4["professional"].(map[string]any); ok {
 		out["professional"] = prof
-		if d, ok := prof["model_name"].(string); ok {
+		if label, ok := prof["model_label"].(string); ok && label != "" {
+			out["mapping_version"] = label
+		} else if d, ok := prof["model_name"].(string); ok && d != "" {
 			out["mapping_version"] = d
 		}
+		if digest, ok := prof["package_digest"].(string); ok && digest != "" {
+			out["package_digest"] = digest
+		}
+	}
+	if exact, ok := a4["exact_reference"].(map[string]any); ok && len(exact) > 0 {
+		out["exact_reference"] = exact
 	}
 	if exec, ok := a4["execution"].(map[string]any); ok {
 		out["execution"] = exec
@@ -258,6 +274,9 @@ func MapContextResponse(a4 map[string]any) map[string]any {
 		if pv, ok := ver["package_version"].(string); ok {
 			out["resolved_version"] = pv
 		}
+		if rev, ok := ver["activation_revision"]; ok && rev != nil {
+			out["activation_revision"] = rev
+		}
 	}
 	return out
 }
@@ -276,6 +295,9 @@ func MapContextItem(assetID string, a4 map[string]any) map[string]any {
 		if ver, ok := v["version"].(map[string]any); ok {
 			if pv, ok := ver["package_version"].(string); ok {
 				item["resolved_version"] = pv
+			}
+			if rev, ok := ver["activation_revision"]; ok && rev != nil {
+				item["activation_revision"] = rev
 			}
 		}
 	}

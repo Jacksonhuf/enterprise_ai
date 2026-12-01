@@ -12,6 +12,16 @@
         <p class="muted">{{ application.draft.basic.description }}</p>
       </div>
       <div class="detail-actions">
+        <router-link
+          v-if="preferences.isAdmin && application.current_release_id"
+          class="grant-entry"
+          :to="{ path: '/governance/access', query: { tab: 'grants', app_id: application.app_id } }"
+        >管理使用授权</router-link>
+        <router-link
+          v-if="preferences.isAdmin && canRequestRuntimeGrant"
+          class="grant-entry"
+          :to="{ path: '/governance/access', query: { tab: 'grants', app_id: application.app_id, grant: 'runtime' } }"
+        >管理运行授权</router-link>
         <router-link :to="`/build/apps/${application.app_id}/edit`"><t-button theme="primary">编辑草稿</t-button></router-link>
       </div>
     </header>
@@ -134,7 +144,7 @@ import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
 import { Tag as TTag } from "tdesign-vue-next/es/tag";
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, prefix, formatAPIError } from "../api";
+import { api, prefix, formatAPIError, isFailClosedStatus } from "../api";
 import { assetTagLabel } from "../assetCatalogLabel";
 import { ReleaseRestore } from "../releaseRestore";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
@@ -189,6 +199,13 @@ watch(() => route.query.tab, value => {
   tab.value = next;
 });
 const current = computed(() => application.value?.releases?.find(r => r.release_id === application.value?.current_release_id));
+const canRequestRuntimeGrant = computed(() => {
+  const refs = current.value?.config_snapshot.capability_refs;
+  return !!refs && (
+    refs.asset_refs.some(ref => ref.asset_id === "chip-gap-metric") ||
+    (refs.service_refs.length > 0 && refs.tool_names.includes("cognitive_call_service"))
+  );
+});
 const restoreDifferences = computed(() => selected.value && application.value ? compareConfig(application.value.draft, selected.value.config_snapshot) : []);
 const differences = computed(() => selected.value && application.value ? compareConfig(selected.value.config_snapshot, compareTarget.value === "current" && current.value ? current.value.config_snapshot : application.value.draft) : []);
 watch(selected, () => { compareTarget.value = "draft"; });
@@ -219,6 +236,11 @@ async function load() {
   }
   catch (e) {
     if (pageController.signal.aborted || !detailRequests.isCurrent(request)) return;
+    if (isFailClosedStatus(e)) {
+      application.value = null;
+      selected.value = null;
+      restore.close();
+    }
     error.value = formatAPIError(e);
   }
 }
@@ -272,7 +294,18 @@ onBeforeUnmount(disposePage);
 .detail-header { align-items:flex-start; }
 .detail-title-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .detail-title-row h1 { margin:0; }
-.detail-actions { display:flex; align-items:center; gap:8px; padding-top:22px; }
+.detail-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding-top:22px; }
+.grant-entry {
+  display:inline-flex;
+  align-items:center;
+  min-height:36px;
+  padding:0 14px;
+  color:var(--app-brand);
+  background:var(--app-surface);
+  border:1px solid var(--app-border);
+  border-radius:6px;
+  white-space:nowrap;
+}
 .overview-panel {
   margin-top:18px;
   padding:22px;
