@@ -406,6 +406,8 @@ def _health_prometheus(body: dict) -> str:
         "outbox_retry_ready",
         "outbox_retry_waiting",
         "outbox_exhausted",
+        "outbox_oldest_pending_age_seconds",
+        "outbox_pending_age_unknown",
     ):
         value = body.get(name)
         if type(value) is int and value >= 0:
