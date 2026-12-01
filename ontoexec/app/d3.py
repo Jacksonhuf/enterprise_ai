@@ -165,13 +165,25 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     if not entity and rule_ref in upstream.RULE_SOURCE:
         entity, related = upstream.RULE_SOURCE[rule_ref]
         tables = sorted(set(tables) | set(related))
-    return {
+    abc_calls = [
+        s.get("abc")
+        for s in steps
+        if isinstance(s.get("abc"), dict) and s.get("abc")
+    ]
+    block = {
         "source": scn.source(),
         "b1_class": upstream.B1_CLASS.get(entity or ""),
         "c1_tables": tables,
         "b2_assets": sorted(set(refs)),
         "package": "B1 v1.1 / B2 / B3 / create-database.sql",
     }
+    if abc_calls:
+        block["source"] = "ABC_PROVIDERS"
+        block["abc_calls"] = abc_calls
+        block["note"] = (
+            "Reconcile call_id, config.ref and scope_ref with C2/G2 receipts"
+        )
+    return block
 
 
 def audit(event: dict[str, Any]) -> None:

@@ -55,7 +55,14 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
             step["adapter"] = C2.adapter_id
             step["rows"] = out["row_count"]
             step["table"] = out.get("raw_ref")
+            if out.get("has_more"):
+                step["has_more"] = True
+            if isinstance(out.get("abc"), dict):
+                # Preserve INT-02 call_id / ConfigRef / scope_ref for D3 reconciliation.
+                step["abc"] = out["abc"]
             data = {"rows": out["rows"], "row_count": out["row_count"], "columns": out["columns"]}
+            if out.get("has_more"):
+                data["has_more"] = True
 
         elif cap == "GRAPH_QUERY":
             out = GRAPH.execute(payload, ctx)
@@ -110,7 +117,9 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     row_caps = ("RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL")
     row_count = data.get("row_count", 0)
     limit = int(ctx.get("limit", 100))
-    truncated = cap in row_caps and row_count > 0 and row_count >= limit
+    truncated = cap in row_caps and (
+        (row_count > 0 and row_count >= limit) or bool(data.get("has_more"))
+    )
     if truncated:
         data["truncated"] = True
         step["truncated"] = True
