@@ -80,10 +80,14 @@ check-host-formal-live: bootstrap
 	python3 scripts/check-weknora-host-session.py backend/platform/.devdata/r15-weknora-server
 	python3 scripts/check-weknora-host-session.py --formal-env backend/platform/.devdata/r15-weknora-server
 
-.PHONY: check-r14-hard-exit
+.PHONY: check-r14-hard-exit check-r19-dual-process
 check-r14-hard-exit: bootstrap
 	cd backend/platform && COGNARA_REQUIRE_FG_DE_TESTS=1 $(GO) test -tags=nomsgpack -count=1 -timeout=15m -v \
 		-run '^Test(PreparedModelAnswerSIGKILLRecoveryWithRealDE|ModelContinuationSIGKILLBeforeFinalAnswerWithRealDE|ResumeLeaseSIGKILLWaitsForExpiryBeforeReclaim|PredispatchSIGKILLRecoveryWithRealDE|TurnSIGKILLRecoveryAgainstRealDE)$$' ./internal/platform/api
+
+check-r19-dual-process: bootstrap
+	cd backend/platform && COGNARA_REQUIRE_FG_DE_TESTS=1 $(GO) test -tags=nomsgpack -race -count=1 -timeout=10m -v \
+		-run '^TestR19DualProcess' ./internal/platform/api
 
 dev-ui: bootstrap
 	cd frontend && npm ci && npm run dev

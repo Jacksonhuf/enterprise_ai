@@ -53,6 +53,17 @@ class _Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b"not-json")
                 return
+            if body.get("query_ir", {}).get("mode") == "echo_principal":
+                self._write(
+                    200,
+                    {
+                        "rows": [{"principal": body.get("principal_context") or {}}],
+                        "row_count": 1,
+                        "columns": [{"name": "principal", "data_type": "STRING"}],
+                        "meta": {"duration_ms": 1},
+                    },
+                )
+                return
             if body.get("query_ir", {}).get("delay"):
                 time.sleep(0.25)
             payload = {
@@ -263,6 +274,110 @@ class HTTPAdapterTCPTests(unittest.TestCase):
                 decision = adapter.decide({}, {}, action, {})
             self.assertEqual(decision["decision"], "DENY")
             self.assertNotIn("private", json.dumps(decision))
+
+    def test_d2_dispatch_forwards_principal_context_to_http_c2(self):
+        from app import d2, resolver
+
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        principal = {
+            "user_id": "u_planner",
+            "tenant_id": "42",
+            "application_id": "app-r19",
+        }
+        resolved = {
+            "envelope": {
+                "task_id": "task-principal-check",
+                "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+                "target": {"asset_id": "asset:supplychain.customer_order"},
+                "payload": {"query_ir": {"mode": "echo_principal"}},
+                "correlation_context": {"request_id": "req-principal-check"},
+                "principal_context": principal,
+            },
+            "obligations": [],
+            "limit": 10,
+        }
+        with patch.object(resolver, "c2", return_value=adapter):
+            result = d2.dispatch(resolved)
+
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertEqual(result["data"]["rows"][0]["principal"], principal)
+        self.assertEqual(result["data"]["columns"], ["principal"])
+
+    def test_d2_dispatch_normalizes_structured_u06_columns_for_contract_validation(self):
+        from app import contracts, d2, resolver
+
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        resolved = {
+            "envelope": {
+                "task_id": "task-columns-normalize",
+                "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+                "target": {"asset_id": "asset:supplychain.customer_order"},
+                "payload": {"query_ir": {"mode": "echo_principal"}},
+                "correlation_context": {"request_id": "req-columns-normalize"},
+                "principal_context": {"user_id": "u1", "tenant_id": "1"},
+            },
+            "obligations": [],
+            "limit": 10,
+        }
+        with patch.object(resolver, "c2", return_value=adapter):
+            result = d2.dispatch(resolved)
+
+        self.assertEqual(result["data"]["columns"], ["principal"])
+        contracts.result(
+            {
+                "task_id": "task-columns-normalize",
+                "execution_id": "exe_columns_normalize",
+                "status": result["status"],
+                "data": result["data"],
+                "error": None,
+                "meta": {
+                    "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+                    "capability_version": "1.0.0",
+                    "asset_id": "asset:supplychain.customer_order",
+                    "duration_ms": 5,
+                },
+                "evidence_ref": "evd_columns_normalize",
+            }
+        )
+
+    def test_task_result_contract_accepts_execution_timeout(self):
+        from app import contracts
+
+        payload = {
+            "task_id": "task-timeout-check",
+            "execution_id": "exe_timeout_check",
+            "status": "FAILED",
+            "data": None,
+            "error": {
+                "code": "EXECUTION_TIMEOUT",
+                "message": "c2 adapter timeout",
+                "stage": "D2",
+                "retryable": True,
+            },
+            "meta": {
+                "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+                "capability_version": "1.0.0",
+                "asset_id": "asset:supplychain.customer_order",
+                "duration_ms": 12,
+            },
+            "evidence_ref": "evd_timeout_check",
+        }
+        contracts.result(payload)
+
+    def test_scenario_database_status_available_with_upstream_schema(self):
+        import tempfile
+        from app import scenario, upstream
+
+        src_dir = Path(__file__).resolve().parents[1] / "data" / "upstream_src"
+        self.assertTrue((src_dir / "create-database.sql").exists())
+        with tempfile.TemporaryDirectory() as td:
+            db_path = Path(td) / "upstream.db"
+            with patch.object(upstream, "UPSTREAM_DB", db_path), patch.object(
+                upstream, "_unpacked", return_value=src_dir
+            ):
+                built = upstream.build_db(force=True)
+                self.assertTrue(built.get("ok"), built)
+                self.assertEqual(scenario.database_status(), "AVAILABLE")
 
 
 if __name__ == "__main__":

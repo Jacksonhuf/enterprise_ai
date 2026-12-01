@@ -80,6 +80,7 @@
             "IDEMPOTENCY_CONFLICT",
             "CAPABILITY_UNAVAILABLE",
             "EXECUTION_ERROR",
+            "EXECUTION_TIMEOUT",
             "RESOURCE_LIMIT_EXCEEDED",
             "INTERNAL_ERROR"
           ]

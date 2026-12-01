@@ -133,7 +133,7 @@ UP_PROPERTY_COLUMN: dict[str, dict[str, str]] = {
     },
     "PurchaseOrder": {
         "poId": "po_id", "supplierId": "supplier_id", "itemId": "item_id",
-        "quantity": "quantity", "expectedArrival": "expected_arrival", "status": "status",
+        "quantity": "ordered_quantity", "expectedArrival": "expected_arrival_date", "status": "status",
     },
     "Document": {
         "docId": "doc_id", "itemId": "item_id", "docType": "doc_type",
