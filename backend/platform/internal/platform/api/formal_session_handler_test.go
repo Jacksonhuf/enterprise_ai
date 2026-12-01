@@ -85,7 +85,7 @@ func TestFormalSessionHandlerLifecycle(t *testing.T) {
 			c.AbortWithStatus(http.StatusUnauthorized)
 			return
 		}
-		principal := governance.Principal{TenantID: "42", UserID: userID, Role: "user", Scope: "east"}
+		principal := governance.Principal{TenantID: "42", UserID: userID, Role: "user", Scope: "east", Groups: []string{"all-users"}}
 		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), principalKey{}, principal))
 	})
 	native := func(c *gin.Context) { c.Status(http.StatusTeapot) }

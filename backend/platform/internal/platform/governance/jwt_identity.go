@@ -45,6 +45,13 @@ type RevocationChecker interface {
 	IsRevoked(ctx context.Context, in RevocationCheckInput) (bool, error)
 }
 
+// TokenRevoker is implemented by revocation stores that support active token
+// and subject-cutoff revocation (for example on explicit user logout).
+type TokenRevoker interface {
+	RevokeToken(jti string, expiresAt time.Time)
+	RevokeSubjectBefore(tenantID, userID string, cutoff time.Time)
+}
+
 // RevocationCheckerFunc adapts a function to RevocationChecker.
 type RevocationCheckerFunc func(ctx context.Context, in RevocationCheckInput) (bool, error)
 
@@ -424,6 +431,7 @@ type JWTConfig struct {
 	TenantClaim       string
 	RoleClaim         string
 	RolesClaim        string
+	GroupsClaim       string
 	ScopeClaim        string
 	NameClaim         string
 	RoleMapping       map[string]string
@@ -431,6 +439,7 @@ type JWTConfig struct {
 	ClockSkew         time.Duration
 	RequireJTI        bool
 	Revocation        RevocationChecker
+	Directory         IdentityDirectory
 	Now               func() time.Time
 }
 
@@ -510,6 +519,10 @@ func NewJWTIdentityResolver(cfg JWTConfig) (func(*http.Request) (Principal, erro
 		roleClaim = "role"
 	}
 	rolesClaim := strings.TrimSpace(cfg.RolesClaim)
+	groupsClaim := strings.TrimSpace(cfg.GroupsClaim)
+	if groupsClaim == "" {
+		groupsClaim = "groups"
+	}
 	scopeClaim := strings.TrimSpace(cfg.ScopeClaim)
 	if scopeClaim == "" {
 		scopeClaim = "scope"
@@ -638,9 +651,18 @@ func NewJWTIdentityResolver(cfg JWTConfig) (func(*http.Request) (Principal, erro
 			return Principal{}, errors.New("missing jwt jti claim")
 		}
 
+		groups, err := optionalStringSliceClaim(claims, groupsClaim)
+		if err != nil {
+			return Principal{}, err
+		}
+
 		var issuedAt time.Time
 		if iat, err := claims.GetIssuedAt(); err == nil && iat != nil {
 			issuedAt = iat.Time
+		}
+		var expiresAt int64
+		if exp, err := claims.GetExpirationTime(); err == nil && exp != nil {
+			expiresAt = exp.Time.Unix()
 		}
 
 		if cfg.Revocation != nil {
@@ -655,14 +677,34 @@ func NewJWTIdentityResolver(cfg JWTConfig) (func(*http.Request) (Principal, erro
 			}
 		}
 
+		if cfg.Directory != nil {
+			dirUser, ok, err := cfg.Directory.GetUser(r.Context(), tenantID, sub)
+			if err != nil {
+				return Principal{}, errors.New("identity directory unavailable")
+			}
+			if !ok || dirUser.Status != DirectoryStatusActive {
+				return Principal{}, errors.New("identity user inactive or not found")
+			}
+			groups = dedupeStrings(dirUser.Groups)
+			if name == "" {
+				name = dirUser.Name
+			}
+			if scope == "" {
+				scope = dirUser.Scope
+			}
+		}
+
 		return Principal{
 			TenantID: tenantID,
 			UserID:   sub,
 			Name:     name,
 			Role:     role,
 			Scope:    scope,
+			Groups:   groups,
 			Audience: "cognitive-business",
 			IssuedAt: issuedAt.Unix(),
+			Expires:  expiresAt,
+			TokenID:  jti,
 		}, nil
 	}, nil
 }
@@ -693,6 +735,47 @@ func optionalStringClaim(claims jwt.MapClaims, key string) (string, error) {
 		return "", fmt.Errorf("jwt claim %q must be a string", key)
 	}
 	return strings.TrimSpace(s), nil
+}
+
+func optionalStringSliceClaim(claims jwt.MapClaims, key string) ([]string, error) {
+	raw, exists := claims[key]
+	if !exists || raw == nil {
+		return nil, nil
+	}
+	var out []string
+	switch items := raw.(type) {
+	case []any:
+		out = make([]string, 0, len(items))
+		for _, item := range items {
+			s, ok := item.(string)
+			if !ok {
+				return nil, fmt.Errorf("jwt claim %q must contain only strings", key)
+			}
+			trimmed := strings.TrimSpace(s)
+			if trimmed == "" {
+				continue
+			}
+			if !validSubject(trimmed) {
+				return nil, fmt.Errorf("jwt claim %q contains invalid group id", key)
+			}
+			out = append(out, trimmed)
+		}
+	case []string:
+		out = make([]string, 0, len(items))
+		for _, item := range items {
+			trimmed := strings.TrimSpace(item)
+			if trimmed == "" {
+				continue
+			}
+			if !validSubject(trimmed) {
+				return nil, fmt.Errorf("jwt claim %q contains invalid group id", key)
+			}
+			out = append(out, trimmed)
+		}
+	default:
+		return nil, fmt.Errorf("jwt claim %q must be an array of strings", key)
+	}
+	return dedupeStrings(out), nil
 }
 
 func resolveMappedRole(claims jwt.MapClaims, roleClaim, rolesClaim string, mapping map[string]string) (string, bool) {

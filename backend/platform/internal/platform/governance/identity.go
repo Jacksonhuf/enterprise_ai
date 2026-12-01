@@ -12,18 +12,33 @@ import (
 )
 
 type Principal struct {
-	TenantID      string `json:"tenant_id"`
-	UserID        string `json:"actor_user_id"`
-	Name          string `json:"name"`
-	Role          string `json:"role"`
-	Scope         string `json:"scope"`
-	ApplicationID string `json:"application_id,omitempty"`
-	ReleaseID     string `json:"application_release_id,omitempty"`
-	TurnID        string `json:"turn_id,omitempty"`
-	Audience      string `json:"audience"`
-	Purpose       string `json:"purpose"`
-	IssuedAt      int64  `json:"iat,omitempty"`
-	Expires       int64  `json:"expires"`
+	TenantID      string   `json:"tenant_id"`
+	UserID        string   `json:"actor_user_id"`
+	Name          string   `json:"name"`
+	Role          string   `json:"role"`
+	Scope         string   `json:"scope"`
+	Groups        []string `json:"groups,omitempty"`
+	ApplicationID string   `json:"application_id,omitempty"`
+	ReleaseID     string   `json:"application_release_id,omitempty"`
+	TurnID        string   `json:"turn_id,omitempty"`
+	Audience      string   `json:"audience"`
+	Purpose       string   `json:"purpose"`
+	TokenID       string   `json:"-"`
+	IssuedAt      int64    `json:"iat,omitempty"`
+	Expires       int64    `json:"expires"`
+}
+
+// HasGroup reports whether groupID is present in groups.
+func HasGroup(groups []string, groupID string) bool {
+	if strings.TrimSpace(groupID) == "" {
+		return false
+	}
+	for _, g := range groups {
+		if g == groupID {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidCanonicalTenantID enforces the R09 principal contract: 1..20 ASCII decimal
@@ -48,14 +63,17 @@ func DemoIdentity(token string) (Principal, error) {
 		p.UserID = token
 		p.Name = "张敏"
 		p.Role = "user"
+		p.Groups = []string{"all-users"}
 	case "demo-engineer":
 		p.UserID = token
 		p.Name = "应用开发者"
 		p.Role = "engineer"
+		p.Groups = []string{"all-users"}
 	case "demo-admin":
 		p.UserID = token
 		p.Name = "企业与平台管理员"
 		p.Role = "admin"
+		p.Groups = []string{"all-users"}
 	case "demo-outsider":
 		p.UserID = token
 		p.Name = "隔离验证账户"
