@@ -626,6 +626,7 @@ async function lifecycleNavigationStress(browser,reportPath){
  }
  for(let round=0;round<6;round++){
   await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+  await page.getByRole('heading',{name:'应用',level:1,exact:true}).waitFor();
   await page.locator('.sidebar a.nav-link[href="/governance/access"]').click();
   await page.waitForURL('**/governance/access');
   await page.getByRole('button',{name:'详情',exact:true}).first().click();
@@ -955,7 +956,69 @@ async function chatFailureStates(page,captureDir){
   await navigation;
   await page.waitForLoadState('networkidle');
  }finally{release();await page.unroute(pattern);}
+ await chatTurnRecovery(page,chatPath,pattern,messagePattern);
+ results.push({route:chatPath,state:'turn-recovery',viewport:[1280,720],passed:true});
  return results;
+}
+async function chatTurnRecovery(page,chatPath,metadataPattern,messagePattern){
+ let pending=false,recovered=false,sends=0,attempts=0;
+ const sendPattern='**/api/v1/agent-chat/*';
+ const recoveryPattern='**/api/v1/sessions/*/recover';
+ const metadata=async route=>{
+  const response=await route.fetch();
+  const json=await response.json();
+  if(pending) json.session.active_turn_id='interrupted-turn';
+  await route.fulfill({response,json});
+ };
+ const send=async route=>{
+  sends++;
+  pending=true;
+  await route.fulfill({status:200,contentType:'text/event-stream',body:''});
+ };
+ const recover=async route=>{
+  assert.equal(route.request().method(),'POST');
+  assert.deepEqual(route.request().postDataJSON(),{});
+  if(++attempts===1){
+   await route.fulfill({status:409,json:{error:{code:'REFERENCE_NOT_READY',message:'原轮次仍在执行，请稍后查询'}}});
+   return;
+  }
+  pending=false;
+  recovered=true;
+  await route.fulfill({json:{state:'COMPLETED',message_id:'recovered-answer'}});
+ };
+ const history=route=>recovered
+  ?route.fulfill({json:{success:true,data:[{id:'recovered-answer',role:'assistant',content:'原轮次恢复的业务回答'}],has_more:false}})
+  :route.continue();
+ const routes=[[metadataPattern,metadata],[sendPattern,send],[recoveryPattern,recover],[messagePattern,history]];
+ for(const [pattern,handler] of routes) await page.route(pattern,handler);
+ expectedFailureConsole=true;
+ try{
+  await page.reload({waitUntil:'domcontentloaded'});
+  const composer=page.locator('.composer textarea');
+  const sendButton=page.getByRole('button',{name:'发送',exact:true});
+  const recoverButton=page.getByRole('button',{name:'恢复原轮次',exact:true});
+  await composer.fill('原问题');
+  await sendButton.click();
+  await recoverButton.waitFor();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await recoverButton.waitFor();
+  await composer.fill('下一轮草稿');
+  assert.equal(await sendButton.isEnabled(),false);
+  await composer.press('Enter');
+  await recoverButton.click();
+  await page.getByText('原轮次仍在执行，请稍后查询',{exact:true}).waitFor();
+  assert.equal(await sendButton.isEnabled(),false);
+  await recoverButton.click();
+  await page.getByText('原轮次恢复的业务回答',{exact:true}).waitFor();
+  await page.getByText('原轮次已完成，请查看会话记录。',{exact:true}).waitFor();
+  assert.equal(await composer.inputValue(),'下一轮草稿');
+  assert.equal(await sendButton.isEnabled(),true);
+  assert.equal(sends,1);
+  assert.equal(attempts,2);
+ }finally{
+  expectedFailureConsole=false;
+  for(const [pattern,handler] of routes) await page.unroute(pattern,handler);
+ }
 }
 async function modelSettingsFailureStates(page,captureDir){
  const path='/settings/models';
@@ -1168,7 +1231,7 @@ try {
    const source=await(await fetch(location[1])).text(),line=source.split(String.fromCharCode(10))[Number(location[2])-1]||'',column=Number(location[3])-1;
    console.error('Browser source context: '+line.slice(Math.max(0,column-350),column+350));
   })().catch(error=>console.error('Browser source lookup failed: '+error.message)));
-  });page.on('console',m=>{const text=m.text();if(text.includes('Failed to load resource: the server responded with a status of 404 (Not Found)'))return;if(expectedFailureConsole&&/Failed to load resource: the server responded with a status of (403 \(Forbidden\)|503 \(Service Unavailable\))/.test(text))return;if(m.type()==='error'||/Failed to resolve component|injection.*not found/.test(text))failures.push(text);});
+  });page.on('console',m=>{const text=m.text();if(text.includes('Failed to load resource: the server responded with a status of 404 (Not Found)'))return;if(expectedFailureConsole&&/Failed to load resource: the server responded with a status of (403 \(Forbidden\)|409 \(Conflict\)|503 \(Service Unavailable\))/.test(text))return;if(m.type()==='error'||/Failed to resolve component|injection.*not found/.test(text))failures.push(text);});
  await page.goto('http://127.0.0.1:14173/login');await page.waitForLoadState('networkidle');await assertBasicA11y(page,'login');await page.getByRole('button',{name:'进入验证工作台'}).click();await page.waitForURL('**/apps');await assertBasicA11y(page,'apps');
   const categoryScope=page.getByRole('group',{name:'全部分类，分类筛选待接入资产分类权威'});
   assert.equal(await categoryScope.getByRole('textbox').isDisabled(),true);
@@ -1303,6 +1366,28 @@ try {
   assert.equal(await page.getByRole('tabpanel',{name:'模型与提示词',exact:true}).getByRole('textbox',{name:'提示词'}).count(),1);
   assert.equal(await page.getByRole('textbox',{name:'主模型'}).count(),1);
   assert.equal(await page.getByRole('textbox',{name:'提示词'}).count(),1);
+ const overviewToggle=page.getByRole('button',{name:'同页查看四组配置',exact:true});
+ await overviewToggle.focus();
+ await overviewToggle.press('Enter');
+ assert.equal(await overviewToggle.getAttribute('aria-pressed'),'true');
+ assert.equal(await overviewToggle.evaluate(el=>el===document.activeElement),true);
+ assert.equal(await editorTabs.count(),0);
+ const editorPanel=page.locator('#editor-config-panel');
+ assert.equal(await editorPanel.getAttribute('role'),null);
+ assert.deepEqual(await editorPanel.getByRole('heading',{level:2}).allTextContents(),
+  ['基础信息','模型与提示词','能力引用','对话默认项']);
+ const overviewName=editorPanel.getByRole('textbox',{name:'应用名称',exact:true});
+ const originalName=await overviewName.inputValue();
+ await overviewName.fill(originalName+' 同页草稿');
+ await overviewToggle.click();
+ await page.getByRole('tabpanel',{name:'模型与提示词',exact:true}).waitFor();
+ await overviewToggle.click();
+ assert.equal(await overviewName.inputValue(),originalName+' 同页草稿');
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await overviewName.fill(originalName);
+ await overviewToggle.click();
+ await page.setViewportSize({width:1280,height:720});
  // Exercise RadioGroup observer callbacks while a resized open drawer is unmounted by SPA back.
  await page.goto('http://127.0.0.1:14173/apps');
  for(let cycle=0;cycle<8;cycle++){
@@ -1416,6 +1501,11 @@ try {
  assert.notEqual(copiedApp.app_id,publishedDraft.app_id);assert.notEqual(copiedApp.agent_id,publishedDraft.agent_id);
  assert.equal(copiedApp.current_release_id,null);assert.deepEqual(copiedApp.releases,[]);
  assert.deepEqual(copiedApp.draft,{...publishedDraft.draft,basic:{name:'模板复制浏览器回归',description:'独立草稿验证'}});
+ await page.goto('http://127.0.0.1:14173/build/apps/'+encodeURIComponent(copiedId));
+ await page.getByRole('heading',{name:copiedApp.draft.basic.name,level:1}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'管理使用授权',exact:true}).count(),0);
+ await page.getByRole('button',{name:'编辑草稿',exact:true}).click();
+ await page.waitForURL('**/build/apps/'+copiedId+'/edit');
  const unchangedSource=await page.evaluate(async()=>{const r=await fetch('/api/v1/cognitive/apps/channel-replenishment',{headers:{Authorization:'Bearer '+localStorage.getItem('cognara_demo_identity')}});if(!r.ok)throw Error('read source failed');return r.json()});
  assert.deepEqual(unchangedSource,publishedDraft);
  // Publish the copy, then grant user access through the reviewed governance form.
@@ -1428,13 +1518,17 @@ try {
  const beforeUserAccess=await page.evaluate(async()=>{const r=await fetch('/api/v1/cognitive/apps?purpose=USE&limit=100',{headers:{Authorization:'Bearer demo-user'}});if(!r.ok)throw Error('read user catalogue failed');return r.json()});
  assert.equal(beforeUserAccess.items.some(a=>a.app_id===copiedId),false);
  const grantOptions=page.waitForResponse(r=>r.url().includes('/api/v1/cognitive/apps?')&&r.url().includes('purpose=MANAGE')&&r.url().includes('limit=100'));
- await page.goto('http://127.0.0.1:14173/governance/access?tab=grants');assert.equal((await grantOptions).status(),200);
+ await page.getByRole('link',{name:'管理使用授权',exact:true}).click();
+ await page.waitForURL(url=>url.pathname==='/governance/access'&&url.searchParams.get('tab')==='grants'&&url.searchParams.get('app_id')===copiedId);
+ assert.equal((await grantOptions).status(),200);
+ await page.getByText('授权应用：'+copiedApp.draft.basic.name,{exact:true}).waitFor();
  await page.getByRole('button',{name:'新增授权',exact:true}).click();
  const grantForm=page.locator('.grant-form');
+ assert.equal(await grantForm.locator('.t-form__item').nth(3).locator('input').isDisabled(),true);
  await grantForm.locator('.t-form__item').first().locator('.t-select').click();
  await page.locator('.t-select-option').filter({hasText:/^用户$/}).click();
- await grantForm.locator('.t-form__item').nth(3).locator('.t-select').click();
- await page.locator('.t-select-option').filter({hasText:copiedApp.draft.basic.name}).click();
+ await grantForm.locator('.t-form__item').nth(1).locator('.t-select').click();
+ await page.locator('.t-select-option').filter({hasText:/^张敏$/}).click();
  await page.getByRole('button',{name:'审阅授权',exact:true}).click();
  const grantReview=page.locator('.grant-review');await grantReview.waitFor();
  assert.match(await grantReview.innerText(),/张敏/);assert.ok((await grantReview.innerText()).includes(copiedApp.draft.basic.name));
@@ -1446,6 +1540,45 @@ try {
  assert.equal(grantBody.resource_id,copiedId);assert.equal(grantBody.action,'application.use');
  const grantHTTP=await grantResponse;assert.equal(grantHTTP.status(),200);const createdAccessGrant=await grantHTTP.json();
  await page.getByRole('row').filter({hasText:copiedApp.draft.basic.name}).first().waitFor();
+ await page.getByRole('link',{name:'返回应用详情',exact:true}).click();
+ await page.getByRole('link',{name:'管理运行授权',exact:true}).click();
+ await page.waitForURL(url=>url.pathname==='/governance/access'&&url.searchParams.get('app_id')===copiedId&&url.searchParams.get('grant')==='runtime');
+ await page.getByText('运行授权：'+copiedApp.draft.basic.name,{exact:true}).waitFor();
+ await page.getByRole('button',{name:'新增授权',exact:true}).click();
+ const serviceGrantForm=page.locator('.grant-form');
+ assert.equal(await serviceGrantForm.locator('.t-form__item').nth(1).locator('input').isDisabled(),true);
+ await serviceGrantForm.locator('.t-form__item').nth(3).locator('.t-select').click();
+ await page.locator('.t-select-option').filter({hasText:/^补货缺口分析$/}).click();
+ await page.getByRole('button',{name:'审阅授权',exact:true}).click();
+ const serviceReview=page.locator('.grant-review');
+ await serviceReview.getByText('调用服务',{exact:true}).waitFor();
+ assert.match(await serviceReview.innerText(),new RegExp(copiedId));
+ const serviceGrantResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/v1/cognitive/governance/grants'));
+ await page.getByRole('button',{name:'确认授权',exact:true}).click();
+ const serviceGrantHTTP=await serviceGrantResponse;
+ assert.equal(serviceGrantHTTP.status(),200);
+ const serviceGrantBody=serviceGrantHTTP.request().postDataJSON();
+ assert.equal(serviceGrantBody.subject_type,'APPLICATION');
+ assert.equal(serviceGrantBody.subject_id,copiedId);
+ assert.equal(serviceGrantBody.resource_id,'replenishment-gap');
+ assert.equal(serviceGrantBody.action,'service.invoke');
+ await page.getByRole('dialog',{name:'新增资源授权',exact:true}).waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'新增授权',exact:true}).click();
+ await serviceGrantForm.locator('.t-form__item').nth(2).locator('.t-select').click();
+ await page.locator('.t-select-option').filter({hasText:/^认知资产$/}).click();
+ await serviceGrantForm.locator('.t-form__item').nth(3).locator('.t-select').click();
+ await page.locator('.t-select-option').filter({hasText:/^物料原始缺口$/}).click();
+ await page.getByRole('button',{name:'审阅授权',exact:true}).click();
+ await serviceReview.getByText('执行正式指标',{exact:true}).waitFor();
+ const assetGrantResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/v1/cognitive/governance/grants'));
+ await page.getByRole('button',{name:'确认授权',exact:true}).click();
+ const assetGrantHTTP=await assetGrantResponse;
+ assert.equal(assetGrantHTTP.status(),200);
+ const assetGrantBody=assetGrantHTTP.request().postDataJSON();
+ assert.equal(assetGrantBody.subject_id,copiedId);
+ assert.equal(assetGrantBody.resource_type,'ASSET');
+ assert.equal(assetGrantBody.resource_id,'chip-gap-metric');
+ assert.equal(assetGrantBody.action,'execution.invoke');
  // A real missing-model failure creates the exception and correlated request audit.
  // Use Node fetch for this expected 503, so browser console failures stay unexpected.
  const failedModel=await fetch('http://127.0.0.1:18080/api/v1/cognitive/models/not-configured/test',{method:'POST',headers:{Authorization:'Bearer demo-admin','Content-Type':'application/json'},body:'{}'});
@@ -1531,9 +1664,16 @@ try {
  // User can enter after authorization; revocation removes only the copied application's access.
  const copiedCard=page.locator('.application-card').filter({hasText:copiedApp.draft.basic.name});
  await copiedCard.waitFor();await copiedCard.getByRole('button',{name:/^进入应用：/}).click();await page.waitForURL('**/chat/**');
+ const copiedChat=page.locator('textarea');
+ await copiedChat.fill('SO1002需求增加到350');
+ await copiedChat.press('Enter');
+ const copiedResult=page.locator('.message.assistant').filter({hasText:'276.6'});
+ await copiedResult.waitFor();
+ await copiedResult.getByRole('button',{name:'查看依据与来源',exact:true}).click();
+ await page.getByRole('dialog',{name:'依据与来源'}).getByText('受权只读投影',{exact:true}).waitFor();
  await page.goto('http://127.0.0.1:14173/apps');await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
  await page.goto('http://127.0.0.1:14173/governance/access?tab=grants');
- const grantedRow=page.getByRole('row').filter({hasText:copiedApp.draft.basic.name});await grantedRow.waitFor();
+ const grantedRow=page.getByRole('row').filter({hasText:copiedApp.draft.basic.name}).filter({hasText:'使用应用'});await grantedRow.waitFor();
  const revokeTrigger=grantedRow.getByRole('button',{name:'撤销',exact:true});await revokeTrigger.click();
  const revokeDialog=page.getByRole('dialog',{name:'撤销授权'});await revokeDialog.waitFor();
  const revokeClose=revokeDialog.getByRole('button',{name:'关闭撤销授权'});

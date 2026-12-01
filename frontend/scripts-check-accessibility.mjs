@@ -296,7 +296,7 @@ for (const file of ["Editor.vue", "Settings.vue"]) {
 const busyContracts = {
   "Login.vue": ':aria-busy="loading"',
   "Applications.vue": ':aria-busy="loading"',
-  "Chat.vue": ':aria-busy="initialLoading || running"',
+  "Chat.vue": ':aria-busy="initialLoading || running || recovering"',
   "Editor.vue": ':aria-busy="state.busy"',
   "Governance.vue": ':aria-busy="loading"',
   "References.vue": ':aria-busy="loading"',

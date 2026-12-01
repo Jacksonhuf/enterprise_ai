@@ -1,5 +1,5 @@
 <template>
-  <section class="chat-page" :aria-busy="initialLoading || running">
+  <section class="chat-page" :aria-busy="initialLoading || running || recovering">
     <header class="chat-header" v-show="!initialLoading && !loadError">
       <div class="chat-title-group">
         <span class="chat-eyebrow">应用对话</span>
@@ -148,6 +148,16 @@
       </div>
     </div>
     <div ref="composerArea" class="composer" v-show="!initialLoading && !loadError">
+      <div v-if="recoveryPending" class="chat-stop-notice">
+        <div role="status">
+          <strong>上一轮结果待确认</strong>
+          <p>{{ recoveryError || "请先恢复上一轮，再发送新问题。" }}</p>
+        </div>
+        <t-button variant="outline" :loading="recovering" :disabled="recovering || stopping || running" @click="recoverTurn">
+          恢复原轮次
+        </t-button>
+      </div>
+      <p v-else-if="recoveryNotice" class="chat-stop-notice" role="status">{{ recoveryNotice }}</p>
       <div class="composer-header">
         <div>
           <strong>继续提问</strong>
@@ -173,7 +183,7 @@
         ><t-button
           theme="primary"
           :loading="running"
-          :disabled="!draft.trim() || running"
+          :disabled="!draft.trim() || sendBlocked"
           @click="send"
           >发送</t-button
         >
@@ -292,7 +302,7 @@ import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
 import { useRoute, onBeforeRouteLeave } from "vue-router";
 import { MessagePlugin } from "tdesign-vue-next/es/message";
-import { api, prefix, sendTurn, formatAPIError, isFailClosedStatus } from "../api";
+import { api, APIError, prefix, sendTurn, formatAPIError, isFailClosedStatus } from "../api";
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
@@ -312,6 +322,10 @@ const route = useRoute(),
   draft = ref(""),
   running = ref(false),
   stopping = ref(false),
+  recoveryPending = ref(false),
+  recovering = ref(false),
+  recoveryError = ref(""),
+  recoveryNotice = ref(""),
   error = ref(""),
   loadError = ref(""),
   stopNotice = ref(""),
@@ -334,6 +348,8 @@ const history = reactive(new MessageHistory(cursor => {
 }));
 const messages = computed(() => history.items);
 const initialLoading = ref(true);
+const sendBlocked = computed(() => initialLoading.value || !!loadError.value || running.value ||
+  stopping.value || recovering.value || recoveryPending.value);
 const metadataRequests = new RequestGeneration();
 const evidenceRequests = new RequestGeneration();
 let evidenceController: AbortController | null = null;
@@ -361,23 +377,27 @@ async function stopReceiving() {
     {
       method: "POST",
       body: "{}",
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.any([pageController.signal, AbortSignal.timeout(10000)]),
     },
   );
   controller?.abort();
   announcePolite("正在停止接收并核对远端取消状态");
   try {
     const result = await stopRequest;
+    if (pageController.signal.aborted) return;
     remoteStopResultReceived = true;
+    recoveryPending.value = result.recovery_required === true;
     stopNotice.value = remoteCancelNotice(
       result.remote_cancel_status,
       result.recovery_required === true,
     );
     announcePolite(stopNotice.value);
   } catch {
+    if (pageController.signal.aborted) return;
     remoteStopResultReceived = true;
     stopNotice.value = STOP_RECEIVING_NOTICE;
     announcePolite(STOP_RECEIVING_ANNOUNCEMENT);
+    await loadSession();
   } finally {
     stopping.value = false;
   }
@@ -403,6 +423,7 @@ async function loadSession() {
     if (data.session.app_id !== route.params.appId)
       throw new Error("会话与应用不匹配");
     application.value = data.application;
+    recoveryPending.value = Boolean(data.session.active_turn_id);
     await refreshHistory();
     if (pageController.signal.aborted || !metadataRequests.isCurrent(request)) return;
     announcePolite("应用会话已加载");
@@ -422,6 +443,35 @@ async function loadSession() {
     if (!pageController.signal.aborted && metadataRequests.isCurrent(request)) {
       initialLoading.value = false;
     }
+  }
+}
+const recoveryMessages: Record<string, string> = {
+  COMPLETED: "原轮次已完成，请查看会话记录。",
+  ABANDONED_BEFORE_EXECUTION: "原轮次在执行前已结束，可以重新提问。",
+  NO_PENDING_RECOVERY: "当前没有待恢复的轮次，请查看会话记录。",
+};
+async function recoverTurn() {
+  if (!recoveryPending.value || recovering.value || stopping.value || running.value ||
+      pageController.signal.aborted) return;
+  recovering.value = true;
+  recoveryError.value = "";
+  try {
+    const result = await api<{ state: string }>(`/api/v1/sessions/${encodeURIComponent(String(route.params.sessionId))}/recover`, {
+      method: "POST",
+      body: "{}",
+      signal: AbortSignal.any([pageController.signal, AbortSignal.timeout(30000)]),
+    });
+    if (pageController.signal.aborted) return;
+    if (!Object.hasOwn(recoveryMessages, result.state)) throw new Error("恢复结果未确认，请稍后重试。");
+    await loadSession();
+    if (!pageController.signal.aborted && !loadError.value && !recoveryPending.value) {
+      recoveryNotice.value = recoveryMessages[result.state];
+      error.value = "";
+    }
+  } catch (e) {
+    if (!pageController.signal.aborted) recoveryError.value = formatAPIError(e);
+  } finally {
+    recovering.value = false;
   }
 }
 onMounted(loadSession);
@@ -469,27 +519,32 @@ async function chooseSuggestion(question: string) {
     ?.focus();
 }
 async function send() {
-  if (running.value || !draft.value.trim()) return;
+  if (sendBlocked.value || !draft.value.trim()) return;
   const query = draft.value;
   draft.value = "";
   error.value = "";
   stopNotice.value = "";
+  recoveryNotice.value = "";
+  recoveryError.value = "";
   stopping.value = false;
   remoteStopResultReceived = false;
   running.value = true;
   announcePolite("正在处理问题");
   const runController = new AbortController();
   controller = runController;
+  let completed = false;
   try {
     await sendTurn(
       String(route.params.sessionId),
       query,
       (type, data) => {
         if (!pageController.signal.aborted && type === "answer") history.items.push(data);
+        if (type === "done" && data?.done === true) completed = true;
       },
       runController.signal,
     );
     if (pageController.signal.aborted) return;
+    if (!completed) throw new Error("回答连接已中断，请查看会话记录或恢复原轮次。");
     await refreshHistory();
     announcePolite("回答已完成");
   } catch (e) {
@@ -506,13 +561,16 @@ async function send() {
       if (pageController.signal.aborted) return;
       error.value = formatAPIError(e);
       announceAssertive(error.value);
-      draft.value = query;
+      await loadSession();
+      if (e instanceof APIError && e.status < 500 && !pageController.signal.aborted &&
+          !draft.value && !recoveryPending.value && !loadError.value) {
+        draft.value = query;
+      }
     }
   } finally {
     if (controller === runController) {
       controller = null;
       running.value = false;
-      stopping.value = false;
     }
   }
 }

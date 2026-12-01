@@ -12,7 +12,8 @@ const contracts = {
   ],
   "Chat.vue": [
     ':loading="running"',
-    ':disabled="!draft.trim() || running"',
+    ':disabled="!draft.trim() || sendBlocked"',
+    ':loading="recovering"',
     'v-if="running"',
     '/stop',
     'remoteCancelNotice',

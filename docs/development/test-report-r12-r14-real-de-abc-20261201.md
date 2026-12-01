@@ -37,3 +37,12 @@
 
 - INT-02 真实 A4 冒烟使用 `modules/ontologymodel` 离线 `OfflineScene`，未连接独立 MySQL 8.x 实库或 SC-SEED（Issue `#239`）；
 - 本报告不修改 `docs/development/remaining-work-and-delivery-plan.md`（由 Codex 统一维护总账与交付状态）；生产 G1、跨主机租约、多实例原子恢复与 TLS 联调仍按原交付计划推进。
+
+## 发布、授权与业务运行的浏览器联调
+
+用 Chromium、F/G 和独立的 `fg_api` integrated 进程验证复制应用。新应用发布后，
+管理员分别审核用户使用权、应用身份的补货服务调用权和物料缺口指标执行权。
+只有使用权与服务调用权时，真实 D/E 返回 403；补齐当前发布引用的指标执行权后，
+普通用户从门户进入复制应用，取得 SO1002 缺口结果并打开执行证据。
+
+该验证使用临时存储、演示身份和集成测试数据，生产身份和业务数据仍待联调。

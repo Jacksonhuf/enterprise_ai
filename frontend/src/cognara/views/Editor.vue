@@ -23,26 +23,29 @@
       v-if="saved"
       theme="success"
       message="草稿已保存，当前线上发布未改变。"
-    /><accessible-tabs v-model="tab" class="config-tabs" label="应用配置分组" panel-id="editor-config-panel"
-      ><t-tab-panel value="basic" label="基本信息" /><t-tab-panel
-        value="model"
-        label="模型与提示词" /><t-tab-panel
-        value="refs"
-        label="能力引用" /><t-tab-panel value="conversation" label="对话默认项"
-    /></accessible-tabs>
+    />
+    <div class="config-view-controls">
+      <accessible-tabs v-if="!showAllConfig" v-model="tab" class="config-tabs" label="应用配置分组" panel-id="editor-config-panel">
+        <t-tab-panel v-for="group in configGroups" :key="group.id" :value="group.id" :label="group.tabLabel" />
+      </accessible-tabs>
+      <t-button
+        class="config-view-toggle"
+        variant="outline"
+        :theme="showAllConfig ? 'primary' : 'default'"
+        :aria-pressed="showAllConfig"
+        aria-controls="editor-config-panel"
+        @click="showAllConfig = !showAllConfig"
+      >同页查看四组配置</t-button>
+    </div>
     <t-alert v-if="state.conflict" theme="warning" message="当前草稿或发布已被修改。输入仍保留，请重新加载后核对。" />
-    <t-alert v-if="tab === 'model' && modelError" theme="warning" :message="modelError" />
-    <t-button v-if="tab === 'model' && modelError" variant="text" @click="loadModels">重新加载模型目录</t-button>
-    <div id="editor-config-panel" class="form-panel">
-      <section class="config-section-heading">
-        <span class="config-section-index">{{ tab === "basic" ? "01" : tab === "model" ? "02" : tab === "refs" ? "03" : "04" }}</span>
-        <div>
-          <h2>{{ tab === "basic" ? "基础信息" : tab === "model" ? "模型与提示词" : tab === "refs" ? "能力引用" : "对话默认项" }}</h2>
-          <p>{{ tab === "basic" ? "定义应用名称和业务用途，帮助使用者理解应用边界。" : tab === "model" ? "选择一个主模型并配置受控运行指令；业务数值仍由服务计算。" : tab === "refs" ? "显式选择可引用资产、服务版本和工具；引用不等于使用授权。" : "配置进入应用后的欢迎语与建议问题。" }}</p>
-        </div>
-      </section>
-      <t-form label-align="left" :label-width="170" :disabled="state.busy"
-        ><template v-if="tab === 'basic'"
+    <div id="editor-config-panel" :key="showAllConfig ? 'all' : 'tabs'" :class="{ 'config-panel--all': showAllConfig }">
+      <section v-for="group in visibleConfigGroups" :key="group.id" class="form-panel" :aria-labelledby="'config-heading-' + group.id">
+      <header class="config-section-heading">
+        <h2 :id="'config-heading-' + group.id">{{ group.heading }}</h2>
+        <p>{{ group.description }}</p>
+      </header>
+      <t-form :label-align="showAllConfig ? 'top' : 'left'" :label-width="170" :disabled="state.busy"
+        ><template v-if="group.id === 'basic'"
           ><t-form-item label="应用名称" required-mark
             ><t-input
               v-model="config.basic.name"
@@ -51,8 +54,10 @@
             ><t-textarea
               v-model="config.basic.description"
               :autosize="{ minRows: 3, maxRows: 6 }" /></t-form-item></template
-        ><template v-if="tab === 'model'"
-          ><t-form-item label="主模型" required-mark
+        ><template v-if="group.id === 'model'"
+          ><t-alert v-if="modelError" theme="warning" :message="modelError" />
+          <t-button v-if="modelError" variant="text" @click="loadModels">重新加载模型目录</t-button>
+          <t-form-item label="主模型" required-mark
             ><t-select
               v-model="config.model_prompt.model_id"
               :options="availableModels" /></t-form-item
@@ -64,7 +69,7 @@
           ><t-alert
             theme="info"
             message="验证模式不调用模型；选择已配置模型后使用原有Agent引擎，业务数值仍由受控服务计算。" /></template
-        ><template v-if="tab === 'refs'"
+        ><template v-if="group.id === 'refs'"
           ><t-form-item label="认知资产"
             ><div class="reference-box">
               <p v-if="!config.capability_refs.asset_refs.length" class="reference-empty">尚未选择认知资产</p>
@@ -112,7 +117,7 @@
           ><t-alert
             theme="info"
             message="引用不等于消费授权。应用使用与数据范围由企业管理员独立授权。" /></template
-        ><template v-if="tab === 'conversation'"
+        ><template v-if="group.id === 'conversation'"
           ><t-form-item label="欢迎语"
             ><t-textarea
               v-model="config.conversation_defaults.welcome" /></t-form-item
@@ -134,6 +139,7 @@
           ></template
         ></t-form
       >
+      </section>
     </div>
     <section
       class="config-boundary"
@@ -330,12 +336,19 @@ const FALLBACK_ASSET_NAMES: Record<string, string> = {
   "inventory-policy": "渠道库存管理制度",
   "chip-gap-metric": "物料原始缺口",
 };
+const configGroups = [
+  { id: "basic", tabLabel: "基本信息", heading: "基础信息", description: "定义应用名称和业务用途，帮助使用者理解应用边界。" },
+  { id: "model", tabLabel: "模型与提示词", heading: "模型与提示词", description: "选择一个主模型并配置受控运行指令；业务数值仍由服务计算。" },
+  { id: "refs", tabLabel: "能力引用", heading: "能力引用", description: "显式选择可引用资产、服务版本和工具；引用不等于使用授权。" },
+  { id: "conversation", tabLabel: "对话默认项", heading: "对话默认项", description: "配置进入应用后的欢迎语与建议问题。" },
+] as const;
 const modelOptions = ref([
   { label: "确定性验证 · 不调用模型", value: "validation-only" },
 ]);
 const route = useRoute(),
   router = useRouter(),
   tab = ref("basic"),
+  showAllConfig = ref(false),
   publishVisible = ref(false),
   releaseNote = ref(""),
   pickerVisible = ref(false),
@@ -346,6 +359,9 @@ const route = useRoute(),
   selected = ref<string[]>([]),
   assets = ref<Asset[]>([]),
   services = ref<Service[]>([]);
+const visibleConfigGroups = computed(() => showAllConfig.value
+  ? configGroups
+  : configGroups.filter(group => group.id === tab.value));
 const editorRoute=route.fullPath, appId=String(route.params.appId), appPath=prefix+`/apps/${encodeURIComponent(appId)}`;
 const pageController = new AbortController();
 let pickerController: AbortController | null = null;
@@ -446,6 +462,7 @@ function cancelPicker() {
   pickerVisible.value = false;
 }
 watch(tab, cancelPicker);
+watch(showAllConfig, cancelPicker);
 onBeforeUnmount(()=>{
   window.removeEventListener("beforeunload", warnBeforeUnload);
   unsavedPrompt.settle(false);
@@ -608,7 +625,17 @@ function confirmPicker() {
   flex-wrap:wrap;
   justify-content:flex-end;
 }
-.config-tabs { margin-top:20px; }
+.config-view-controls {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px 16px;
+  margin-top:20px;
+}
+.config-tabs { flex:1 1 auto; min-width:0; }
+.config-view-toggle { margin-inline-start:auto; }
+.config-panel--all { display:grid; gap:16px; margin-top:12px; }
+.config-panel--all .form-panel { margin-top:0; min-height:0; }
 .form-panel {
   padding:0;
   overflow:hidden;
@@ -618,24 +645,9 @@ function confirmPicker() {
   box-shadow:0 10px 30px rgba(31,50,92,.04);
 }
 .config-section-heading {
-  display:flex;
-  align-items:flex-start;
-  gap:13px;
   padding:20px 24px;
   border-bottom:1px solid #e8ecf3;
   background:linear-gradient(135deg,#f8faff,#fff);
-}
-.config-section-index {
-  display:grid;
-  place-items:center;
-  width:34px;
-  height:34px;
-  flex:0 0 34px;
-  border-radius:10px;
-  background:#eaf0ff;
-  color:#3154c7;
-  font-size:11px;
-  font-weight:700;
 }
 .config-section-heading h2 { margin:0 0 4px; font-size:17px; }
 .config-section-heading p { margin:0; color:#6d7788; font-size:12px; line-height:1.6; }
