@@ -34,7 +34,7 @@ def compare_entity_values(before, after):
             for field in changed_fields(before, after)]
 
 
-def compare_structure(before, after, *, offset):
+def compare_structure(before, after, *, offset, action="", query=""):
     old_entities = {row["iri"]: row for row in before["entities"]}
     new_entities = {row["iri"]: row for row in after["entities"]}
     changes = []
@@ -42,25 +42,31 @@ def compare_structure(before, after, *, offset):
         old, new = old_entities.get(iri), new_entities.get(iri)
         fields = []
         if old is None:
-            action = "ADDED"
+            change_action = "ADDED"
         elif new is None:
-            action = "REMOVED"
+            change_action = "REMOVED"
         else:
             fields = changed_fields(old, new)
             if not fields:
                 continue
-            action = "CHANGED"
-        changes.append({"type": "ENTITY", "action": action, "iri": iri, "fields": fields})
+            change_action = "CHANGED"
+        changes.append({"type": "ENTITY", "action": change_action, "iri": iri, "fields": fields})
 
     old_relations = {tuple(row) for row in before["relations"]}
     new_relations = {tuple(row) for row in after["relations"]}
-    for action, relations in (("REMOVED", old_relations - new_relations), ("ADDED", new_relations - old_relations)):
-        changes.extend({"type": "RELATION", "action": action, "source": source,
+    for change_action, relations in (("REMOVED", old_relations - new_relations), ("ADDED", new_relations - old_relations)):
+        changes.extend({"type": "RELATION", "action": change_action, "source": source,
                         "predicate": predicate, "target": target}
                        for source, predicate, target in sorted(relations))
 
     totals = {"ADDED": 0, "REMOVED": 0, "CHANGED": 0}
     for change in changes:
         totals[change["action"]] += 1
+    needle = query.casefold()
+    matched = [change for change in changes
+               if (not action or change["action"] == action)
+               and (not needle or any(needle in change.get(field, "").casefold()
+                                      for field in ("iri", "source", "predicate", "target")))]
     end = offset + _PAGE_SIZE
-    return {"totals": totals, "items": changes[offset:end], "next_offset": end if end < len(changes) else None}
+    return {"totals": totals, "matched_count": len(matched), "items": matched[offset:end],
+            "next_offset": end if end < len(matched) else None}

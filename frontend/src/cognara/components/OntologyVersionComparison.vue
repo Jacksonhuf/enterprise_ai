@@ -2,13 +2,21 @@
   <section class="comparison" :aria-busy="loading">
     <form @submit.prevent="compare">
       <label>对比版本标识 <input v-model.trim="version" maxlength="64" required /></label>
+      <label>变更类型
+        <select v-model="action">
+          <option value="">全部变更</option>
+          <option v-for="(label, value) in actions" :key="value" :value="value">{{ label }}</option>
+        </select>
+      </label>
+      <label>筛选 IRI <input v-model.trim="query" maxlength="160" /></label>
       <button type="submit" :disabled="loading">对比版本</button>
     </form>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="result">
       <p role="status">从 {{ versionKey.version }} 到 {{ comparedVersion }}，新增 {{ result.totals.ADDED }} 项，移除 {{ result.totals.REMOVED }} 项，变更 {{ result.totals.CHANGED }} 项。</p>
       <details><summary>TTL 包摘要</summary><p>基准 {{ result.baseline_digest }}</p><p>对比 {{ result.target_digest }}</p></details>
-      <p v-if="!result.items.length">两版的已索引结构一致。</p>
+      <p v-if="submittedFilters.action || submittedFilters.query" role="status">筛选命中 {{ result.matched_count }} 项。</p>
+      <p v-if="!result.items.length">{{ result.totals.ADDED || result.totals.REMOVED || result.totals.CHANGED ? "没有符合筛选条件的变化。" : "两版的已索引结构一致。" }}</p>
       <ul v-else class="changes" aria-label="结构变化">
         <li v-for="(item, i) in result.items" :key="i">
           <strong>{{ actions[item.action] }}</strong>
@@ -64,6 +72,7 @@ type Result = {
   totals: Record<Action, number>;
   items: Change[];
   next_offset: number | null;
+  matched_count: number;
 };
 type Preview = { values: string[]; total: number; truncated: boolean };
 type FieldDetail = { field: string; before: Preview; after: Preview };
@@ -76,6 +85,9 @@ const fields: Record<string, string> = {
 };
 const version = ref("");
 const comparedVersion = ref("");
+const action = ref<Action | "">("");
+const query = ref("");
+const submittedFilters = ref({ action: "", query: "" });
 const result = ref<Result | null>(null);
 const loading = ref(false);
 const error = ref("");
@@ -97,6 +109,7 @@ function compare() {
     return;
   }
   comparedVersion.value = version.value;
+  submittedFilters.value = { action: action.value, query: query.value };
   void load(0);
 }
 function more() {
@@ -114,7 +127,7 @@ async function load(offset: number) {
   try {
     const page = await api<Result>(prefix + "/authoring/version-comparison", {
       method: "POST", signal: request.signal,
-      body: JSON.stringify({ ...props.versionKey, compare_to: comparedVersion.value, offset }),
+      body: JSON.stringify({ ...props.versionKey, compare_to: comparedVersion.value, offset, ...submittedFilters.value }),
     });
     result.value = { ...page, items: [...(offset ? result.value?.items ?? [] : []), ...page.items] };
   } catch (cause) {
@@ -171,8 +184,9 @@ onBeforeUnmount(() => { request.abort(); closeDetails(); });
 
 <style scoped>
 .comparison { padding: 16px; background: white; overflow-wrap: anywhere; }
-form { display: flex; flex-wrap: wrap; gap: 8px; }
-input, button { max-width: 100%; padding: 7px; border: 1px solid #bac6d6; border-radius: 6px; background: white; }
+form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+form label { display: grid; gap: 4px; max-width: 100%; }
+input, select, button { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid #bac6d6; border-radius: 6px; background: white; }
 .changes { padding-left: 20px; }
 .changes li { padding: 8px 4px; }
 .changes strong { margin-right: 8px; }

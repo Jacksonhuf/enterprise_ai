@@ -84,3 +84,5 @@ A/B 宿主需向 `bind_authoring` 提供 `model_scope(evidence)`，从可信目�
 `POST /api/v1/cognitive/authoring/version-comparison` 转发至 `POST /api/b1/version-comparison`。输入为 `domain/model/version/compare_to` 和可选的 `offset`。B1 同时核验两个精确版本并读取同一事务快照。每页至多 30 条。此接口比较已索引的 TTL 结构，轻量业务标注、TTL 排版和发布状态单独管理。
 
 变更项可按需展开旧值和新值，窄屏按基准值、对比值顺序堆叠。同一个对比接口支持 `iri` 详情模式，仍要求两版读取权限。详情仅返回变更字段的预览，每侧最多 12 项，每项最多 512 字符，截短时保留原项目数并提示。
+
+版本对比支持按变更类型与 IRI 片段联合筛选。请求可传 `action` 和 `query`，IRI 检索覆盖对象 IRI 及关系的主语、谓词、宾语。B1 先筛选再分页，返回命中数 `matched_count`，同时保留两版的全部差异统计。

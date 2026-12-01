@@ -230,6 +230,11 @@ def test_version_comparison_reports_structure_and_requires_both_version_grants()
     data = response.json()
     assert data["totals"] == {"ADDED": 3, "REMOVED": 1, "CHANGED": 1}
     assert data["baseline_digest"] != data["target_digest"]
+    filtered = client.post(path, json={**query, "action": "ADDED", "query": "RELATED"}, headers=HEADERS).json()
+    assert filtered["totals"] == data["totals"]
+    assert filtered["matched_count"] == 2
+    assert {item["type"] for item in filtered["items"]} == {"ENTITY", "RELATION"}
+    assert client.post(path, json={**query, "action": "REMOVED", "query": "related"}, headers=HEADERS).json()["items"] == []
     assert {"type": "ENTITY", "action": "CHANGED", "iri": "urn:orders:Order", "fields": ["labels"]} in data["items"]
     assert {"type": "RELATION", "action": "ADDED", "source": "urn:orders:Order",
             "predicate": "urn:orders:related", "target": "urn:orders:New"} in data["items"]
@@ -261,3 +266,21 @@ def test_version_comparison_field_preview_is_bounded():
     assert detail["after"]["total"] == 16 and detail["after"]["truncated"] is True
     assert len(detail["after"]["values"]) == 12
     assert detail["after"]["values"][0] == ("a" * 512) + "…"
+
+def test_version_comparison_filters_before_paging():
+    client = TestClient(make_app())
+    classes = b" ".join(f"<urn:orders:old{i:02}> a owl:Class .".encode() for i in range(35))
+    assert client.post(IMPORT, json=payload(TTL + b" " + classes), headers=HEADERS).status_code == 200
+    modified = TTL + b" <urn:orders:other> a owl:Class ."
+    assert client.post(IMPORT, json={**payload(modified), "version": "2"}, headers=HEADERS).status_code == 200
+    path = "/api/b1/version-comparison"
+    query = {"domain": "orders", "model": "order-model", "version": "1", "compare_to": "2",
+             "action": "REMOVED", "query": "OLD"}
+    first = client.post(path, json=query, headers=HEADERS).json()
+    second = client.post(path, json={**query, "offset": first["next_offset"]}, headers=HEADERS).json()
+    assert first["next_offset"] == 30 and second["next_offset"] is None
+    assert first["matched_count"] == second["matched_count"] == 35
+    assert [item["iri"] for item in first["items"] + second["items"]] == [
+        f"urn:orders:old{i:02}" for i in range(35)
+    ]
+    assert first["totals"] == second["totals"] == {"REMOVED": 35, "ADDED": 1, "CHANGED": 0}

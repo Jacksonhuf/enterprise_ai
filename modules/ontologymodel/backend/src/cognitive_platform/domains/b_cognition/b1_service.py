@@ -192,14 +192,17 @@ class B1Service:
         with self._repository.transaction() as store:
             return store.browse(self._id(store, key))
 
-    def compare_versions(self, evidence, baseline, target, *, offset=0, iri=None):
+    def compare_versions(self, evidence, baseline, target, *, offset=0, iri=None, action="", query=""):
         self._authorize(evidence, "read", "version", (baseline, target))
         if baseline.model != target.model or baseline == target:
             raise B1Error("INVALID_INPUT")
         if type(offset) is not int or not 0 <= offset <= 100_000:
             raise B1Error("INVALID_INPUT")
+        if action not in ("", "ADDED", "REMOVED", "CHANGED"):
+            raise B1Error("INVALID_INPUT")
+        query = _text(query, 160, optional=True)
         if iri is not None:
-            if offset:
+            if offset or action or query:
                 raise B1Error("INVALID_INPUT")
             iri = _iri(iri)
         with self._repository.transaction() as store:
@@ -212,7 +215,7 @@ class B1Service:
             before_graph = store.browse(before["id"])
             after_graph = store.browse(after["id"])
         return {"baseline_digest": before["digest"], "target_digest": after["digest"],
-                **compare_structure(before_graph, after_graph, offset=offset)}
+                **compare_structure(before_graph, after_graph, offset=offset, action=action, query=query)}
 
     def browse_page(self, evidence, key, *, after="", limit=20):
         self._authorize(evidence, "read", "version", (key,))
