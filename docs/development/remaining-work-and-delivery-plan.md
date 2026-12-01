@@ -4627,3 +4627,12 @@ MySQL/身份/A–E/生产UAT。证据见
 与最新main等价树的全量733项通过。`ROW_LIMIT/TIME_WINDOW`因结构/语义未冻结
 继续明确拒绝，不自行扩展。证据见
 [test-report-r19-eq-obligation-intersection-20261130.md](test-report-r19-eq-obligation-intersection-20261130.md)。
+
+### 2026-12-01 增量：R02设置占位页状态矩阵
+
+管理员只读设置分区（模型目录、MCP、技能、网页搜索、凭据、对象存储、向量存储、任务队列、
+系统设置、API密钥）接入同一`settingsSectionFailureStates`门禁，各覆盖拒绝/错误/加载三态，
+共39项通过，占位页不存在保存按钮。完整冒烟在未改动基线上已有既有失败（资产选择器过滤与
+治理授权撤销等待），本轮以同一helper独立运行器验证。全页面状态矩阵、Figma签收与读屏仍开放，
+R02保持开发中。证据见
+[test-report-r02-settings-placeholder-states-20261201.md](test-report-r02-settings-placeholder-states-20261201.md)。
