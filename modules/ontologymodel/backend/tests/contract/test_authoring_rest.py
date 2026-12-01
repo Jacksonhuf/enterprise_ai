@@ -284,3 +284,7 @@ def test_version_comparison_filters_before_paging():
         f"urn:orders:old{i:02}" for i in range(35)
     ]
     assert first["totals"] == second["totals"] == {"REMOVED": 35, "ADDED": 1, "CHANGED": 0}
+    exported = client.post(path, json={**query, "export_batch": True}, headers=HEADERS).json()
+    assert exported["items"] == first["items"] + second["items"]
+    assert exported["matched_count"] == 35 and exported["next_offset"] is None
+    assert client.post(path, json={**query, "export_batch": True}).status_code == 401

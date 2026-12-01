@@ -3,6 +3,7 @@
 _FIELDS = ("kinds", "labels", "comments", "domains", "ranges", "superclasses",
            "restrictions", "modeling_status", "external_placeholder")
 _PAGE_SIZE = 30
+_EXPORT_BATCH_SIZE = 250
 _PREVIEW_ITEMS = 12
 _PREVIEW_CHARS = 512
 
@@ -34,7 +35,7 @@ def compare_entity_values(before, after):
             for field in changed_fields(before, after)]
 
 
-def compare_structure(before, after, *, offset, action="", query=""):
+def compare_structure(before, after, *, offset, action="", query="", export_batch=False):
     old_entities = {row["iri"]: row for row in before["entities"]}
     new_entities = {row["iri"]: row for row in after["entities"]}
     changes = []
@@ -67,6 +68,6 @@ def compare_structure(before, after, *, offset, action="", query=""):
                if (not action or change["action"] == action)
                and (not needle or any(needle in change.get(field, "").casefold()
                                       for field in ("iri", "source", "predicate", "target")))]
-    end = offset + _PAGE_SIZE
+    end = offset + (_EXPORT_BATCH_SIZE if export_batch else _PAGE_SIZE)
     return {"totals": totals, "matched_count": len(matched), "items": matched[offset:end],
             "next_offset": end if end < len(matched) else None}

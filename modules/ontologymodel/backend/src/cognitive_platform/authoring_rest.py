@@ -291,6 +291,7 @@ async def discover_ontology_models(request: Request, trusted: Trusted):
 
 class VersionComparison(VersionSelector):
     compare_to: str = Field(min_length=1, max_length=64)
+    export_batch: bool = False
     action: Literal["", "ADDED", "REMOVED", "CHANGED"] = ""
     query: str = Field(default="", max_length=160)
     iri: str | None = Field(default=None, min_length=1, max_length=1024)
@@ -301,7 +302,7 @@ def compare_ontology_versions(services, data):
     baseline = data.key()
     target = Version(baseline.model, data.compare_to)
     return services.models.compare_versions(services.evidence, baseline, target, offset=data.offset, iri=data.iri,
-                                            action=data.action, query=data.query)
+                                            action=data.action, query=data.query, export_batch=data.export_batch)
 
 
 @router.post("/api/b1/version-comparison")

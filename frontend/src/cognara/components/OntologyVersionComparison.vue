@@ -1,5 +1,5 @@
 <template>
-  <section class="comparison" :aria-busy="loading">
+  <section class="comparison" :aria-busy="loading || exporting">
     <form @submit.prevent="compare">
       <label>对比版本标识 <input v-model.trim="version" maxlength="64" required /></label>
       <label>变更类型
@@ -9,11 +9,18 @@
         </select>
       </label>
       <label>筛选 IRI <input v-model.trim="query" maxlength="160" /></label>
-      <button type="submit" :disabled="loading">对比版本</button>
+      <button type="submit" :disabled="loading || exporting">对比版本</button>
     </form>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="result">
       <p role="status">从 {{ versionKey.version }} 到 {{ comparedVersion }}，新增 {{ result.totals.ADDED }} 项，移除 {{ result.totals.REMOVED }} 项，变更 {{ result.totals.CHANGED }} 项。</p>
+      <button v-if="result.matched_count" type="button"
+        :disabled="loading || detailLoading || exporting || result.matched_count > comparisonExportLimit"
+        @click="exportDifferences">下载筛选结果（JSON）</button>
+      <p v-if="result.matched_count > comparisonExportLimit">最多可下载 {{ comparisonExportLimit }} 项，请缩小筛选范围。</p>
+      <p v-if="exporting" role="status">正在准备下载</p>
+      <p v-if="exportNotice" role="status">{{ exportNotice }}</p>
+      <p v-if="exportError" role="alert">{{ exportError }}</p>
       <details><summary>TTL 包摘要</summary><p>基准 {{ result.baseline_digest }}</p><p>对比 {{ result.target_digest }}</p></details>
       <p v-if="submittedFilters.action || submittedFilters.query" role="status">筛选命中 {{ result.matched_count }} 项。</p>
       <p v-if="!result.items.length">{{ result.totals.ADDED || result.totals.REMOVED || result.totals.CHANGED ? "没有符合筛选条件的变化。" : "两版的已索引结构一致。" }}</p>
@@ -24,7 +31,7 @@
             <router-link :to="objectLink(item.iri, item.action)">{{ item.iri }}</router-link>
             <template v-if="item.fields.length">
               <p>变更字段 {{ item.fields.map(field => fields[field] || field).join("、") }}</p>
-              <button type="button" :aria-expanded="detailIri === item.iri" :disabled="loading" @click="toggleDetails(item.iri)">
+              <button type="button" :aria-expanded="detailIri === item.iri" :disabled="loading || exporting" @click="toggleDetails(item.iri)">
                 {{ detailIri === item.iri ? "收起字段值" : "查看字段值" }}
               </button>
               <div v-if="detailIri === item.iri" class="field-details" :aria-busy="detailLoading">
@@ -53,7 +60,7 @@
           </template>
         </li>
       </ul>
-      <button v-if="result.next_offset !== null" type="button" :disabled="loading || detailLoading" @click="more">加载更多变化</button>
+      <button v-if="result.next_offset !== null" type="button" :disabled="loading || detailLoading || exporting" @click="more">加载更多变化</button>
     </template>
   </section>
 </template>
@@ -61,6 +68,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from "vue";
 import { api, APIError, prefix } from "../api";
+import { collectComparisonExport, comparisonExportLimit } from "../ontologyComparisonExport";
 import { ontologyVersionPath, parseOntologyVersion, type OntologyVersionKey } from "../ontologyVersion";
 
 type Action = "ADDED" | "REMOVED" | "CHANGED";
@@ -91,6 +99,9 @@ const submittedFilters = ref({ action: "", query: "" });
 const result = ref<Result | null>(null);
 const loading = ref(false);
 const error = ref("");
+const exporting = ref(false);
+const exportNotice = ref("");
+const exportError = ref("");
 const request = new AbortController();
 const detailIri = ref("");
 const detailFields = ref<FieldDetail[]>([]);
@@ -100,7 +111,9 @@ let detailRequest: AbortController | null = null;
 const unavailable = "无法读取对比结果，请核对两个版本的标识和读取权限。";
 
 function compare() {
-  if (loading.value) return;
+  if (loading.value || exporting.value) return;
+  exportNotice.value = "";
+  exportError.value = "";
   closeDetails();
   result.value = null;
   const { domain, model, version: baseline } = props.versionKey;
@@ -114,7 +127,7 @@ function compare() {
 }
 function more() {
   const offset = result.value?.next_offset;
-  if (!detailLoading.value && offset != null) void load(offset);
+  if (!detailLoading.value && !exporting.value && offset != null) void load(offset);
 }
 function objectLink(iri: string, action: Action) {
   const { domain, model, version: baseline } = props.versionKey;
@@ -159,7 +172,7 @@ function toggleDetails(iri: string) {
   else void loadDetails(iri);
 }
 async function loadDetails(iri: string) {
-  if (loading.value) return;
+  if (loading.value || exporting.value) return;
   closeDetails();
   const controller = new AbortController();
   detailRequest = controller;
@@ -177,6 +190,41 @@ async function loadDetails(iri: string) {
     else detailError.value = "暂时无法读取字段值，请重试。";
   } finally {
     if (detailRequest === controller) detailLoading.value = false;
+  }
+}
+async function exportDifferences() {
+  if (loading.value || detailLoading.value || exporting.value ||
+      !result.value?.matched_count || result.value.matched_count > comparisonExportLimit) return;
+  exporting.value = true;
+  exportError.value = "";
+  exportNotice.value = "";
+  const baseline = { ...props.versionKey };
+  const target = { ...baseline, version: comparedVersion.value };
+  const filters = { ...submittedFilters.value };
+  try {
+    const data = await collectComparisonExport<Change, Result>(offset =>
+      api<Result>(prefix + "/authoring/version-comparison", {
+        method: "POST", signal: request.signal,
+        body: JSON.stringify({ ...baseline, compare_to: target.version, ...filters, offset, export_batch: true }),
+      }),
+    );
+    if (request.signal.aborted) return;
+    const documentData = { baseline, target, filters, baseline_digest: data.baseline_digest,
+      target_digest: data.target_digest, totals: data.totals, matched_count: data.matched_count, items: data.items };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(documentData, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = baseline.model + "-" + baseline.version + "-to-" + target.version + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    exportNotice.value = "已准备 " + data.items.length + " 项差异的下载。";
+  } catch (cause) {
+    if (request.signal.aborted) return;
+    if (cause instanceof APIError && [401, 403, 404].includes(cause.status)) clearRestrictedResults();
+    else exportError.value = cause instanceof APIError || !(cause instanceof Error)
+      ? "暂时无法下载差异，请重试。" : cause.message;
+  } finally {
+    exporting.value = false;
   }
 }
 onBeforeUnmount(() => { request.abort(); closeDetails(); });
