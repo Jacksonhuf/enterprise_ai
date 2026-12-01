@@ -165,3 +165,24 @@ def test_cross_model_references_are_version_pinned_and_permission_checked():
     assert client.post(path, json=outgoing).status_code == 401
     denied.add("b1.read")
     assert client.post(path, json={**outgoing, "other": target}, headers=HEADERS).status_code == 403
+
+
+def test_version_graph_filters_the_exact_version_and_bounds_the_display():
+    client = TestClient(make_app())
+    classes = b" ".join(f"<urn:orders:Class{i:02}> a owl:Class .".encode() for i in range(65))
+    relation = (b" <urn:orders:Class00> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <urn:orders:Class01> ."
+                b" <urn:orders:rel> a owl:ObjectProperty ; "
+                b"<http://www.w3.org/2000/01/rdf-schema#domain> <urn:orders:Class00> ; "
+                b"<http://www.w3.org/2000/01/rdf-schema#range> <urn:orders:Class01> .")
+    assert client.post(IMPORT, json=payload(TTL + b" " + classes + relation), headers=HEADERS).status_code == 200
+    key = {"domain": "orders", "model": "order-model", "version": "1"}
+    path = "/api/b1/version-graph"
+    full = client.post(path, json=key, headers=HEADERS).json()
+    assert full["total_classes"] == full["matched_classes"] == 66
+    assert len(full["nodes"]) == 60
+    assert {edge["kind"] for edge in full["edges"]} == {"DECLARED", "PROJECTION"}
+    filtered = client.post(path, json={**key, "query": "class64"}, headers=HEADERS).json()
+    assert filtered["nodes"] == [{"iri": "urn:orders:Class64", "name": "urn:orders:Class64", "external": False}]
+    assert filtered["edges"] == []
+    assert client.post(path, json={**key, "version": "2"}, headers=HEADERS).status_code == 404
+    assert client.post(path, json=key).status_code == 401

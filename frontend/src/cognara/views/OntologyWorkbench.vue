@@ -41,10 +41,12 @@
           <t-tab-panel value="structure" label="结构列表" />
           <t-tab-panel value="topology" label="三元组拓扑" />
           <t-tab-panel value="validation" label="导入校验" />
+          <t-tab-panel value="graph" label="全图概览" />
           <t-tab-panel value="references" label="跨模型引用" />
         </accessible-tabs>
         <div id="ontology-version-panel">
-          <ontology-references v-if="tab === 'references'" :version-key="key" :selected-iri="selected?.iri" />
+          <ontology-graph v-if="tab === 'graph'" :version-key="key" @open="openGraphObject" @denied="denyGraphAccess" />
+          <ontology-references v-else-if="tab === 'references'" :version-key="key" :selected-iri="selected?.iri" />
           <ul v-else-if="tab === 'validation'">
             <li v-for="check in page.validation" :key="check.stage">
               第 {{ check.stage }} 级 · {{ check.status }}
@@ -114,6 +116,7 @@ import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
 import { api, APIError, prefix } from "../api";
 import AccessibleTabs from "../components/AccessibleTabs.vue";
 import AssetCreationDraft from "../components/AssetCreationDraft.vue";
+import OntologyGraph from "../components/OntologyGraph.vue";
 import OntologyReferences from "../components/OntologyReferences.vue";
 import { entityName, ontologyFocus, ontologyRoot, ontologyVersionPath, type OntologyEntity } from "../ontologyVersion";
 
@@ -298,6 +301,20 @@ async function selectTarget(iri: string) {
       targetLoading.value = false;
     }
   }
+}
+function openGraphObject(iri: string) {
+  tab.value = "topology";
+  void nextTick().then(async () => {
+    if (selected.value?.iri === iri) entityHeading.value?.focus();
+    else await selectTarget(iri);
+  });
+}
+function denyGraphAccess() {
+  cancelTarget();
+  page.value = null;
+  selected.value = null;
+  previousEntity.value = null;
+  error.value = "无法读取该版本，请核对标识与版本访问权限。";
 }
 onMounted(async () => {
   if (isDirectory || isImport) return;

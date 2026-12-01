@@ -231,3 +231,37 @@ def browse_references(services, data):
 @router.post("/api/b1/version-references")
 async def get_version_references(request: Request, trusted: Trusted):
     return await dispatch(request, trusted, ReferenceLookup, browse_references)
+
+
+class GraphLookup(VersionSelector):
+    query: str = Field(default="", max_length=160)
+
+
+def graph_overview(services, data):
+    graph = services.models.browse(services.evidence, data.key())
+    classes = {row["iri"]: row for row in graph["entities"] if "CLASS" in row["kinds"]}
+    query = data.query.strip().casefold()
+    matches = []
+    for iri, row in classes.items():
+        name = (row.get("annotation") or {}).get("name") or next((label[0] for label in row["labels"]), iri)
+        if query in iri.casefold() or query in name.casefold():
+            matches.append({"iri": iri, "name": name[:160], "external": row["external_placeholder"]})
+    nodes = matches[:60]
+    visible = {node["iri"] for node in nodes}
+    edges = {(iri, "rdfs:subClassOf", parent, "DECLARED")
+             for iri in visible for parent in classes[iri]["superclasses"] if parent in visible}
+    properties = {row["iri"]: row for row in graph["entities"] if "OBJECT_PROPERTY" in row["kinds"]}
+    for source, relation, target in graph["relations"]:
+        prop = properties.get(relation)
+        if (source in visible and target in visible and prop
+                and len(prop["domains"]) == 1 and len(prop["ranges"]) == 1):
+            edges.add((source, relation, target, "PROJECTION"))
+    connections = [{"source": source, "predicate": predicate, "target": target, "kind": kind}
+                   for source, predicate, target, kind in sorted(edges)[:120]]
+    return {"nodes": nodes, "edges": connections, "total_classes": len(classes),
+            "matched_classes": len(matches), "matched_edges": len(edges)}
+
+
+@router.post("/api/b1/version-graph")
+async def get_version_graph(request: Request, trusted: Trusted):
+    return await dispatch(request, trusted, GraphLookup, graph_overview)

@@ -31,6 +31,10 @@ func (s *Server) browseABCReferences(w http.ResponseWriter, r *http.Request) err
 	return s.abcAuthoring(w, r, "/api/b1/version-references")
 }
 
+func (s *Server) browseABCGraph(w http.ResponseWriter, r *http.Request) error {
+	return s.abcAuthoring(w, r, "/api/b1/version-graph")
+}
+
 func (s *Server) abcAuthoring(w http.ResponseWriter, r *http.Request, path string) error {
 	role := Principal(r).Role
 	if role != "engineer" && role != "admin" {

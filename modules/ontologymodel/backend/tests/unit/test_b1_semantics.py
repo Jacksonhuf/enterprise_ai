@@ -83,6 +83,9 @@ class _MemoryStore:
     def members(self, stored_id):
         return self.packages[stored_id][0]
 
+    def browse(self, stored_id):
+        return deepcopy(self.packages[stored_id][1])
+
     def browse_entity(self, stored_id, iri):
         return next((entity for entity in self.packages[stored_id][1]["entities"] if entity["iri"] == iri), None)
 
