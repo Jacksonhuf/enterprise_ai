@@ -95,8 +95,8 @@ func ValidateContinuationReceipts(c app.ModelContinuation, calls []app.ToolCallR
 	for _, resource := range c.Resources {
 		resources[resource] = true
 	}
-	for _, call := range calls {
-		if call.ID == "" || call.IdempotencyKey != call.ID ||
+	for i, call := range calls {
+		if call.ID == "" || call.ID != ids[i] || call.IdempotencyKey != call.ID ||
 			call.State != "RESPONSE_RECEIVED" || call.RequestDigest == "" || call.ResourceID == "" {
 			return fmt.Errorf("continuation receipt is incomplete or out of order")
 		}

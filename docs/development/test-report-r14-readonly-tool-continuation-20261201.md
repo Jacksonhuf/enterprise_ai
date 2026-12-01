@@ -10,8 +10,11 @@
 - 工具预算仍按所有实际工具调用计数；
 - `ModelContinuation.CallCount` 只统计已持久化执行凭据；
 - 读只读工具不会要求伪造工具执行回执；
+- 模型规范化后的 tool_call_id 直接作为执行幂等键，持久化回执与 transcript
+  不再使用两套无法关联的ID；
 - 续答 transcript 中执行型调用数量必须等于回执数量；
-- 每条回执必须为 `RESPONSE_RECEIVED`，请求摘要非空且资源已在 continuation
+- 每条回执ID必须与transcript执行调用顺序一致，状态为 `RESPONSE_RECEIVED`，
+  请求摘要非空且资源已在 continuation
   Resources 中绑定；
 - 服务执行必须绑定 `service.invoke`，直接资产执行必须同时绑定
   `execution.invoke` 与 `asset.context.read`。
@@ -38,8 +41,9 @@ ok github.com/Tencent/WeKnora/internal/platform/api
 新增测试覆盖：
 
 - discovery + execution 的 transcript 只产生一个执行凭据；
+- 模型 tool_call_id 写入 STARTED/RESPONSE_RECEIVED 两阶段回执；
 - 缓存工具调用不重复增加执行凭据；
-- 执行凭据缺失、UNCERTAIN、资源未绑定及调用数漂移均拒绝。
+- 执行凭据缺失、ID/顺序漂移、UNCERTAIN、资源未绑定及调用数漂移均拒绝。
 
 测试环境是隔离临时 worktree、JSON/SQLite 测试路径和 loopback 模型夹具；
 不是生产 MySQL、多机或真实商业模型验收。

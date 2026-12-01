@@ -86,10 +86,11 @@ func TestContinuationReceiptsAllowReadOnlyToolsAndBindExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wrongCount := c
-	wrongCount.CallCount = 2
-	if err := ValidateContinuationReceipts(wrongCount, calls); err == nil {
-		t.Fatal("mismatched transcript call count accepted")
+	wrongID := append([]app.ToolCallReceipt(nil), calls...)
+	wrongID[0].ID = "different-tool"
+	wrongID[0].IdempotencyKey = "different-tool"
+	if err := ValidateContinuationReceipts(c, wrongID); err == nil {
+		t.Fatal("mismatched transcript call ID accepted")
 	}
 
 	uncertain := append([]app.ToolCallReceipt(nil), calls...)
