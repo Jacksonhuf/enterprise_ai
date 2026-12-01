@@ -23,6 +23,10 @@ func (s *Server) browseABCVersion(w http.ResponseWriter, r *http.Request) error 
 	return s.abcAuthoring(w, r, "/api/b1/version-browser")
 }
 
+func (s *Server) listABCModelVersions(w http.ResponseWriter, r *http.Request) error {
+	return s.abcAuthoring(w, r, "/api/b1/model-versions")
+}
+
 func (s *Server) abcAuthoring(w http.ResponseWriter, r *http.Request, path string) error {
 	role := Principal(r).Role
 	if role != "engineer" && role != "admin" {

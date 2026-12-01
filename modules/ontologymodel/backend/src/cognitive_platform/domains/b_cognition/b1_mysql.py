@@ -93,6 +93,13 @@ class _Store:
         row = self.one(sql + (" FOR UPDATE" if lock else ""), (_bytes(key.domain), _bytes(key.model)))
         return {"key": key, **row} if row is not None else None
 
+    def list_versions(self, key, after, limit):
+        rows = self.all("""SELECT version_key FROM b1_version
+                           WHERE model_key = %s AND version_key > %s
+                           ORDER BY version_key LIMIT %s""",
+                        (_bytes(key.model), _bytes(after), limit))
+        return [_text(row["version_key"]) for row in rows]
+
     def version(self, key, lock=False):
         sql = """SELECT v.id, v.digest, v.validation FROM b1_version v JOIN b1_model m ON v.model_key = m.model_key
                  WHERE m.domain_key = %s AND m.model_key = %s AND v.version_key = %s"""

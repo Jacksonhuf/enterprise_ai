@@ -67,6 +67,10 @@ class _MemoryStore:
     def model(self, key, lock=False):
         return self.models.get(key)
 
+    def list_versions(self, key, after, limit):
+        return sorted(version.version for version in self.versions
+                      if version.model == key and version.version > after)[:limit]
+
     def version(self, key, lock=False):
         return deepcopy(self.versions.get(key))
 

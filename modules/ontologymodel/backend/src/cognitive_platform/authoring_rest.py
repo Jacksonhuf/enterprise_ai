@@ -176,3 +176,18 @@ def browse_version(services, data):
 @router.post("/api/b1/version-browser")
 async def browse_ontology(request: Request, trusted: Trusted):
     return await dispatch(request, trusted, VersionLookup, browse_version)
+
+
+class ModelVersions(StrictBody):
+    domain: str = Field(min_length=1, max_length=64)
+    model: str = Field(min_length=1, max_length=64)
+    after: str = Field(default="", max_length=64)
+
+
+def list_versions(services, data):
+    return services.models.list_versions(services.evidence, Model(data.domain, data.model), after=data.after)
+
+
+@router.post("/api/b1/model-versions")
+async def list_model_versions(request: Request, trusted: Trusted):
+    return await dispatch(request, trusted, ModelVersions, list_versions)

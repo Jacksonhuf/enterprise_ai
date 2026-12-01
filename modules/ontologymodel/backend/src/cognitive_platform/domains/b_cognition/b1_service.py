@@ -100,6 +100,17 @@ class B1Service:
         with self._repository.transaction() as store:
             return [row for key in dict.fromkeys(models) if (row := store.model(key)) is not None]
 
+    def list_versions(self, evidence, key, *, after=""):
+        self._authorize(evidence, "list_versions", "model", (key,))
+        if after and not Version(key, after).valid():
+            raise B1Error("INVALID_INPUT")
+        limit = 20
+        with self._repository.transaction() as store:
+            model = self._require(store.model(key))
+            versions = store.list_versions(key, after, limit + 1)
+        return {"name": model["label"], "versions": versions[:limit],
+                "next_after": versions[limit - 1] if len(versions) > limit else None}
+
     def import_package(self, evidence, key, members, *, targets=()):
         targets = self._selectors(targets)
         identity = self._authorize(evidence, "import", "version", (key,))

@@ -17,11 +17,20 @@ class Directory:
         return evidence is EVIDENCE and subject == SubjectRef("USER", "demo-engineer")
 
 
-def make_app(configured=True):
+class AuthoringPolicy(_Policy):
+    def __init__(self, denied_actions):
+        self.denied_actions = denied_actions
+
+    def grant(self, principal, request):
+        if request.action not in self.denied_actions:
+            return super().grant(principal, request)
+
+
+def make_app(configured=True, denied_actions=()):
     app = FastAPI()
     app.include_router(router)
     if configured:
-        identity, policy = _Identity(), _Policy()
+        identity, policy = _Identity(), AuthoringPolicy(denied_actions)
         b1 = B1Service(_MemoryStore(), identity_provider=identity, policy_provider=policy)
         assets = AssetService(MemoryRepository(), ProfessionalSources(b1=b1, c1=None, a5=None),
                               identity_provider=identity, policy_provider=policy, directory=Directory())
@@ -102,3 +111,26 @@ def test_version_browser_resolves_off_page_iri_without_switching_versions():
     assert client.post(path, json={**query, "iri": "urn:missing"}, headers=HEADERS).status_code == 404
     assert client.post(path, json=query).status_code == 401
     assert client.post(path, json={**query, "after": page["next_after"]}, headers=HEADERS).status_code == 400
+
+def test_model_versions_directory_requires_separate_grant_and_exact_model():
+    path = "/api/b1/model-versions"
+    key = {"domain": "orders", "model": "order-model"}
+    client = TestClient(make_app())
+    for version in ("1", "2"):
+        assert client.post(IMPORT, json={**payload(), "version": version}, headers=HEADERS).status_code == 200
+    assert client.post(path, json=key, headers=HEADERS).json() == {
+        "name": "Orders", "versions": ["1", "2"], "next_after": None,
+    }
+    assert client.post(path, json={**key, "after": "1"}, headers=HEADERS).json()["versions"] == ["2"]
+    assert client.post(path, json={**key, "domain": "other"}, headers=HEADERS).status_code == 404
+
+    no_directory = TestClient(make_app(denied_actions={"b1.list_versions"}))
+    assert no_directory.post(IMPORT, json=payload(), headers=HEADERS).status_code == 200
+    assert no_directory.post(path, json=key, headers=HEADERS).status_code == 403
+    browser = "/api/b1/version-browser"
+    assert no_directory.post(browser, json={**key, "version": "1"}, headers=HEADERS).status_code == 200
+
+    no_read = TestClient(make_app(denied_actions={"b1.read"}))
+    assert no_read.post(IMPORT, json=payload(), headers=HEADERS).status_code == 200
+    assert no_read.post(path, json=key, headers=HEADERS).status_code == 200
+    assert no_read.post(browser, json={**key, "version": "1"}, headers=HEADERS).status_code == 403

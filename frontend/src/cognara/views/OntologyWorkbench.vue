@@ -10,13 +10,28 @@
     </header>
 
     <asset-creation-draft v-if="isImport" mode="model" inline />
-    <form v-else-if="isDirectory" class="lookup" @submit.prevent="openVersion">
-      <h2>按标识查找版本</h2>
-      <label>业务域<input v-model.trim="domain" required maxlength="64" /></label>
-      <label>模型标识<input v-model.trim="model" required maxlength="64" /></label>
-      <label>版本标识<input v-model.trim="version" required maxlength="64" /></label>
-      <button type="submit">查看版本</button>
-    </form>
+    <template v-else-if="isDirectory">
+      <form class="lookup" @submit.prevent="searchVersions">
+        <h2>查找模型版本</h2>
+        <label>业务域<input v-model.trim="domain" required maxlength="64" /></label>
+        <label>模型标识<input v-model.trim="model" required maxlength="64" /></label>
+        <button type="submit" :disabled="loading">查找版本</button>
+        <label>精确版本标识（可选）<input v-model.trim="version" maxlength="64" /></label>
+        <button type="button" :disabled="!domain || !model || !version" @click="openVersion">直接打开版本</button>
+      </form>
+      <p v-if="directoryError" role="alert">{{ directoryError }}</p>
+      <section v-if="directory" class="lookup version-results" aria-label="查询结果">
+        <h2>{{ directory.name }}</h2>
+        <p class="iri">{{ directory.key.domain }} / {{ directory.key.model }}</p>
+        <p v-if="!directory.versions.length">此模型尚未导入版本。</p>
+        <ul v-else>
+          <li v-for="item in directory.versions" :key="item">
+            <router-link :to="ontologyVersionPath(directory.key.domain, directory.key.model, item)">{{ item }}</router-link>
+          </li>
+        </ul>
+        <button v-if="directory.next_after" type="button" :disabled="loading" @click="loadMoreVersions">加载更多版本</button>
+      </section>
+    </template>
 
     <template v-else>
       <p v-if="error" role="alert">{{ error }} <button type="button" @click="retry">重试</button></p>
@@ -113,6 +128,10 @@ const key = { domain: String(route.params.domain ?? ""), model: String(route.par
 const domain = ref("");
 const model = ref("");
 const version = ref("");
+type ModelSelector = { domain: string; model: string };
+type VersionDirectory = { name: string; versions: string[]; next_after: string | null };
+const directory = ref<(VersionDirectory & { key: ModelSelector }) | null>(null);
+const directoryError = ref("");
 const tab = ref("structure");
 const loading = ref(false);
 const error = ref("");
@@ -137,6 +156,39 @@ const description = computed(() => selected.value?.annotation?.description || se
 function openVersion() {
   if (domain.value && model.value && version.value)
     void router.push(ontologyVersionPath(domain.value, model.value, version.value));
+}
+function searchVersions() {
+  if (loading.value || !domain.value || !model.value) return;
+  directory.value = null;
+  void loadVersions({ domain: domain.value, model: model.value }, "");
+}
+function loadMoreVersions() {
+  const current = directory.value;
+  if (current?.next_after) void loadVersions(current.key, current.next_after);
+}
+async function loadVersions(selector: ModelSelector, after: string) {
+  if (loading.value) return;
+  loading.value = true;
+  directoryError.value = "";
+  try {
+    const result = await api<VersionDirectory>(prefix + "/authoring/model-versions", {
+      method: "POST", body: JSON.stringify({ ...selector, after }), signal: request.signal,
+    });
+    directory.value = {
+      ...result, key: selector,
+      versions: [...new Set([...(after ? directory.value?.versions ?? [] : []), ...result.versions])],
+    };
+  } catch (cause) {
+    if (request.signal.aborted) return;
+    if (cause instanceof APIError && [401, 403, 404].includes(cause.status)) {
+      directory.value = null;
+      directoryError.value = "无法列出该模型的版本，请核对模型标识与版本目录权限。";
+    } else {
+      directoryError.value = "B1 版本目录暂不可用，可重试查询。";
+    }
+  } finally {
+    loading.value = false;
+  }
 }
 async function load(after: string, history = cursors.value) {
   if (loading.value) return;
@@ -254,6 +306,7 @@ onBeforeUnmount(() => { request.abort(); cancelTarget(); });
 .lookup, .entity-detail, .objects > section { padding: 16px; background: white; border-radius: 10px; }
 .lookup, label { display: grid; gap: 6px; }
 .lookup { max-width: 540px; gap: 12px; }
+.version-results { margin-top: 12px; }
 input, button { max-width: 100%; padding: 7px; border: 1px solid #bac6d6; border-radius: 6px; background: white; color: inherit; }
 button { overflow-wrap: anywhere; }
 button[aria-pressed=true] { border-color: var(--td-brand-color); color: var(--td-brand-color); }
