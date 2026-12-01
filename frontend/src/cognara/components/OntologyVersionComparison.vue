@@ -1,7 +1,7 @@
 <template>
   <section class="comparison" :aria-busy="loading || exporting">
     <form @submit.prevent="compare">
-      <label>对比版本标识 <input v-model.trim="version" maxlength="64" required /></label>
+      <ontology-comparison-version-picker v-model="version" :version-key="versionKey" />
       <label>变更类型
         <select v-model="action">
           <option value="">全部变更</option>
@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from "vue";
 import { api, APIError, prefix } from "../api";
+import OntologyComparisonVersionPicker from "./OntologyComparisonVersionPicker.vue";
 import { collectComparisonExport, comparisonExportLimit } from "../ontologyComparisonExport";
 import { ontologyVersionPath, parseOntologyVersion, type OntologyVersionKey } from "../ontologyVersion";
 
