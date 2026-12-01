@@ -32,3 +32,13 @@ export function ontologyFocus(entity: OntologyEntity) {
     return { direct, projection: { from: entity.domains[0], predicate: entity.iri, to: entity.ranges[0] } };
   return { direct, projection: null };
 }
+
+export type OntologyVersionKey = { domain: string; model: string; version: string };
+
+export function parseOntologyVersion(value: string): OntologyVersionKey | null {
+  const parts = value.trim().split("/");
+  if (parts.length !== 3 || parts.some(part => !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(part) || part.includes("..")))
+    return null;
+  const [domain, model, version] = parts;
+  return { domain, model, version };
+}

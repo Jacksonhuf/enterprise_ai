@@ -3,7 +3,7 @@
 from base64 import b64decode
 from dataclasses import dataclass
 import json
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -76,12 +76,22 @@ class PackageMember(StrictBody):
     content_base64: str = Field(min_length=1, max_length=4 * ((LIMITS.member_bytes + 2) // 3))
 
 
+class VersionSelector(StrictBody):
+    domain: str = Field(min_length=1, max_length=64)
+    model: str = Field(min_length=1, max_length=64)
+    version: str = Field(min_length=1, max_length=64)
+
+    def key(self):
+        return Version(Model(self.domain, self.model), self.version)
+
+
 class ModelImport(StrictBody):
     domain: str = Field(min_length=1, max_length=64)
     model: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=160)
     version: str = Field(min_length=1, max_length=64)
     members: list[PackageMember] = Field(min_length=1, max_length=LIMITS.members)
+    targets: list[VersionSelector] = Field(default_factory=list, max_length=31)
 
 
 def respond(body, status=200):
@@ -106,6 +116,9 @@ def import_model(services, data):
         sum(len(m.content) for m in members) > LIMITS.package_bytes
     ):
         raise ValueError("invalid package limits")
+    targets = tuple(target.key() for target in data.targets)
+    if any(not key.valid() or key.model.domain == model.domain for key in targets):
+        raise ValueError("invalid reference target")
     label = data.name.strip()
     if not label:
         raise ValueError("missing model name")
@@ -116,7 +129,7 @@ def import_model(services, data):
             {"key": model, "label": label}
         ]:
             raise
-    imported = services.models.import_package(services.evidence, version, members)
+    imported = services.models.import_package(services.evidence, version, members, targets=targets)
     return {"domain": model.domain, "model": model.model, "version": version.version, "created": imported["created"],
             "digest": imported["digest"], "validation": imported["validation"], "technical_status": "CANDIDATE"}
 
@@ -155,16 +168,13 @@ async def register_asset(request: Request, trusted: Trusted):
 async def import_ontology(request: Request, trusted: Trusted):
     return await dispatch(request, trusted, ModelImport, import_model)
 
-class VersionLookup(StrictBody):
-    domain: str = Field(min_length=1, max_length=64)
-    model: str = Field(min_length=1, max_length=64)
-    version: str = Field(min_length=1, max_length=64)
+class VersionLookup(VersionSelector):
     after: str = Field(default="", max_length=1024)
     iri: str | None = Field(default=None, min_length=1, max_length=1024)
 
 
 def browse_version(services, data):
-    key = Version(Model(data.domain, data.model), data.version)
+    key = data.key()
     if data.iri is not None:
         if data.after:
             raise ValueError("entity and pagination are mutually exclusive")
@@ -191,3 +201,33 @@ def list_versions(services, data):
 @router.post("/api/b1/model-versions")
 async def list_model_versions(request: Request, trusted: Trusted):
     return await dispatch(request, trusted, ModelVersions, list_versions)
+
+class ReferenceLookup(VersionSelector):
+    direction: Literal["outgoing", "incoming"]
+    other: VersionSelector | None = None
+    iri: str | None = Field(default=None, min_length=1, max_length=1024)
+
+
+def version_reference(key):
+    return {"domain": key.model.domain, "model": key.model.model, "version": key.version} if key else None
+
+
+def browse_references(services, data):
+    key = data.key()
+    other = data.other.key() if data.other else None
+    if data.direction == "incoming":
+        if other is None or data.iri is None:
+            raise ValueError("incoming references require source version and target IRI")
+        rows = services.models.incoming(services.evidence, key, data.iri, sources=(other,))
+    else:
+        rows = services.models.outgoing(services.evidence, key, targets=(other,) if other else ())
+        if data.iri:
+            rows = [row for row in rows if row["source_iri"] == data.iri]
+    return {"items": [{**row, "source": version_reference(row["source"]),
+                       "target": version_reference(row["target"])} for row in rows[:100]],
+            "truncated": len(rows) > 100}
+
+
+@router.post("/api/b1/version-references")
+async def get_version_references(request: Request, trusted: Trusted):
+    return await dispatch(request, trusted, ReferenceLookup, browse_references)

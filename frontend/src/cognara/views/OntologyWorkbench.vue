@@ -41,9 +41,11 @@
           <t-tab-panel value="structure" label="结构列表" />
           <t-tab-panel value="topology" label="三元组拓扑" />
           <t-tab-panel value="validation" label="导入校验" />
+          <t-tab-panel value="references" label="跨模型引用" />
         </accessible-tabs>
         <div id="ontology-version-panel">
-          <ul v-if="tab === 'validation'">
+          <ontology-references v-if="tab === 'references'" :version-key="key" :selected-iri="selected?.iri" />
+          <ul v-else-if="tab === 'validation'">
             <li v-for="check in page.validation" :key="check.stage">
               第 {{ check.stage }} 级 · {{ check.status }}
               <span v-if="check.diagnostics?.length">（{{ check.diagnostics.join("、") }}）</span>
@@ -112,6 +114,7 @@ import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
 import { api, APIError, prefix } from "../api";
 import AccessibleTabs from "../components/AccessibleTabs.vue";
 import AssetCreationDraft from "../components/AssetCreationDraft.vue";
+import OntologyReferences from "../components/OntologyReferences.vue";
 import { entityName, ontologyFocus, ontologyRoot, ontologyVersionPath, type OntologyEntity } from "../ontologyVersion";
 
 type VersionPage = {
@@ -296,8 +299,13 @@ async function selectTarget(iri: string) {
     }
   }
 }
-onMounted(() => {
-  if (!isDirectory && !isImport) void load("");
+onMounted(async () => {
+  if (isDirectory || isImport) return;
+  await load("");
+  const iri = route.query.iri;
+  if (page.value && typeof iri === "string" && iri.length > 0 && iri.length <= 1024) {
+    await selectTarget(iri);
+  }
 });
 onBeforeUnmount(() => { request.abort(); cancelTarget(); });
 </script>

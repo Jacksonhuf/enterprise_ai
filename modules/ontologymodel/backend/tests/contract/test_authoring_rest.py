@@ -134,3 +134,34 @@ def test_model_versions_directory_requires_separate_grant_and_exact_model():
     assert no_read.post(IMPORT, json=payload(), headers=HEADERS).status_code == 200
     assert no_read.post(path, json=key, headers=HEADERS).status_code == 200
     assert no_read.post(browser, json={**key, "version": "1"}, headers=HEADERS).status_code == 403
+
+
+def test_cross_model_references_are_version_pinned_and_permission_checked():
+    denied = set()
+    client = TestClient(make_app(denied_actions=denied))
+    supplier = b"<urn:supply:Supplier> a <http://www.w3.org/2002/07/owl#Class> ."
+    target = {"domain": "supply", "model": "suppliers", "version": "1"}
+    target_payload = {**payload(supplier), **target, "name": "Suppliers"}
+    assert client.post(IMPORT, json=target_payload, headers=HEADERS).status_code == 200
+    assert client.post(IMPORT, json={**target_payload, "version": "2"}, headers=HEADERS).status_code == 200
+    relation = (b" <urn:orders:supplier> a owl:ObjectProperty ; "
+                b"<http://www.w3.org/2000/01/rdf-schema#domain> <urn:orders:Order> ; "
+                b"<http://www.w3.org/2000/01/rdf-schema#range> <urn:supply:Supplier> .")
+    source = {"domain": "orders", "model": "order-model", "version": "1"}
+    assert client.post(IMPORT, json={**payload(TTL + relation), "targets": [target]}, headers=HEADERS).status_code == 200
+
+    path = "/api/b1/version-references"
+    outgoing = {**source, "direction": "outgoing"}
+    unresolved = client.post(path, json=outgoing, headers=HEADERS).json()["items"][0]
+    assert unresolved["status"] == "UNRESOLVED" and unresolved["target"] is None
+    resolved = client.post(path, json={**outgoing, "other": target}, headers=HEADERS).json()["items"][0]
+    assert resolved["status"] == "RESOLVED" and resolved["target"] == target
+    wrong = client.post(path, json={**outgoing, "other": {**target, "version": "2"}}, headers=HEADERS).json()["items"][0]
+    assert wrong["status"] == "UNRESOLVED" and wrong["target"] is None
+
+    incoming = {**target, "direction": "incoming", "other": source, "iri": "urn:supply:Supplier"}
+    assert client.post(path, json=incoming, headers=HEADERS).json()["items"][0]["source"] == source
+    assert client.post(path, json={**incoming, "other": None}, headers=HEADERS).status_code == 400
+    assert client.post(path, json=outgoing).status_code == 401
+    denied.add("b1.read")
+    assert client.post(path, json={**outgoing, "other": target}, headers=HEADERS).status_code == 403

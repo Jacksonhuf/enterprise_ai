@@ -24,6 +24,9 @@
         <h2 v-if="inline">2. 准备 TTL 包</h2>
         <label>TTL 模型文件<input type="file" accept=".ttl" multiple required @change="selectFiles" /></label>
         <p>选择原始 TTL 文件。最多 16 个文件，每个 512 KiB，合计 2 MiB。</p>
+        <label>跨业务域目标版本（可选）
+          <input v-model.trim="targetVersion" placeholder="业务域/模型标识/版本" maxlength="194" />
+        </label>
       </template>
       <template v-else>
         <label>
@@ -51,7 +54,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import { api, APIError, prefix } from "../api";
-import { ontologyVersionPath } from "../ontologyVersion";
+import { ontologyVersionPath, parseOntologyVersion } from "../ontologyVersion";
 import AccessibleDrawer from "./AccessibleDrawer.vue";
 
 const props = defineProps<{ mode: "asset" | "model"; inline?: boolean }>();
@@ -80,6 +83,8 @@ const domain = ref("");
 const objectId = ref("");
 const modelName = ref("");
 const version = ref("");
+const targetVersion = ref("");
+const target = computed(() => parseOntologyVersion(targetVersion.value));
 const ownerKind = ref("USER");
 const ownerId = ref("");
 const files = ref<File[]>([]);
@@ -106,6 +111,10 @@ function validate() {
     error.value = "请选择 TTL 模型文件。";
     return false;
   }
+  if (isModel.value && targetVersion.value && (!target.value || target.value.domain === domain.value)) {
+    error.value = "请填写不同业务域的目标版本，格式为业务域/模型标识/版本。";
+    return false;
+  }
   error.value = "";
   return true;
 }
@@ -118,7 +127,10 @@ function assetDetails() {
 }
 
 function modelDetails() {
-  return { domain: domain.value, model: objectId.value, name: modelName.value, version: version.value };
+  return {
+    domain: domain.value, model: objectId.value, name: modelName.value, version: version.value,
+    ...(target.value ? { targets: [target.value] } : {}),
+  };
 }
 
 function encodeFile(file: File) {

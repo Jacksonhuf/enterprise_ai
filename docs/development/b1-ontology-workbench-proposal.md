@@ -53,8 +53,14 @@
 
 独立导入页复用 A1/B1 表单组件中的 B1 导入能力。三个阶段按单页分段展示。资产目录原快捷抽屉仍可用。模型入口支持查询指定模型的授权版本目录，以及按版本标识精确定位。
 
-版本页通过 `POST /api/v1/cognitive/authoring/version-browser` 访问 B1 的 `POST /api/b1/version-browser`。请求指定 `domain/model/version` 和可选的上一页末尾 IRI `after`。B1 在查数据前核验精确版本的读取权限，每页最多返回 20 个结构对象，并携带包摘要与校验记录。响应不含 TTL 文件。图展示选中对象的直接结构关系，页内目标可点选。跨模型引用和全图画布留待后续独立交付。
+版本页通过 `POST /api/v1/cognitive/authoring/version-browser` 访问 B1 的 `POST /api/b1/version-browser`。请求指定 `domain/model/version` 和可选的上一页末尾 IRI `after`。B1 在查数据前核验精确版本的读取权限，每页最多返回 20 个结构对象，并携带包摘要与校验记录。响应不含 TTL 文件。图展示选中对象的直接结构关系，页内目标可点选。全图画布留待后续独立交付。
 
 拓扑后续增量已支持同一精确版本的跨页关系定位。`version-browser` 可接收 `iri` 做单对象读取，访问控制与版本分页一致。图中点击边的目标后焦点进入对象标题，并可返回上一对象。当前版本没有独立声明的目标会显示具体状态。
 
 工作台按显式业务域和模型标识查询版本目录。F/G 路径为 `POST /api/v1/cognitive/authoring/model-versions`，A/B 路径为 `POST /api/b1/model-versions`，请求包含 `domain`、`model` 及可选分页游标 `after`。A/B 宿主需要为获准浏览目录的人配置 `b1.list_versions` 动作，资源为 `b1.model`，范围为精确模型 `b1/model/<domain>/<model>`。该权限允许查看此模型的名称和版本标识，打开版本时仍独立检查 `b1.read` 的精确版本权限。工作台保留直接按版本标识进入的流程。跨业务域全局检索仍依赖单独的模型发现契约。
+
+## 跨模型引用增量
+
+TTL 导入表单可填写不同业务域的目标精确版本。导入时由 B1 核验目标读取权限并在原始版本写入时记录引用，重复导入同一版本不会重新绑定历史引用。
+
+版本页的“跨模型引用”支持发出和反向查询。浏览发出引用时可指定对端精确版本，反向查询需指定来源版本和当前对象 IRI。经 B1 解析的结果可跳转到授权对端版本的对应对象。每次响应最多 100 条，超过上限时页面提示按对象 IRI 缩小范围。未解析记录不提供跳转链接。F/G 路径为 `POST /api/v1/cognitive/authoring/version-references`，A/B 路径为 `POST /api/b1/version-references`。
