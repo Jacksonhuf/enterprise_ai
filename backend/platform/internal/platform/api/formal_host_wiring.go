@@ -1,0 +1,332 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.uber.org/dig"
+
+	"github.com/Tencent/WeKnora/internal/platform/adapters/host"
+	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
+	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"github.com/Tencent/WeKnora/internal/types"
+	"github.com/Tencent/WeKnora/internal/types/interfaces"
+)
+
+const (
+	minFormalSigningKeyBytes = 16
+	defaultFormalScope       = "east"
+)
+
+// FormalPlatformConfig holds validated production configuration for wiring the
+// F/G cognitive platform inside the upstream WeKnora host DI container.
+type FormalPlatformConfig struct {
+	Enabled            bool
+	StoreDriver        string
+	StorePath          string
+	MySQLDSN           string
+	PostgresDSN        string
+	CognitiveURL       string
+	ServiceToken       string
+	SigningKey         []byte
+	ModelConfigPath    string
+	PlatformURL        string
+	PeerDeliveryURL    string
+	CatalogMode        string
+	ABCBaseURL         string
+	DefaultScope       string
+	InternalListenAddr string
+	StartOutboxWorker  bool
+}
+
+// HostBrowserIdentityResolver translates the verified upstream WeKnora request
+// context into an F/G governance.Principal. It fails closed whenever the host
+// auth middleware has not authenticated a web user with a valid tenant ID.
+func HostBrowserIdentityResolver(defaultScope string) func(*http.Request) (governance.Principal, error) {
+	scope := strings.TrimSpace(defaultScope)
+	if scope == "" {
+		scope = defaultFormalScope
+	}
+	return func(r *http.Request) (governance.Principal, error) {
+		ctx := r.Context()
+		principal, ok := types.PrincipalFromContext(ctx)
+		if !ok || principal.Type != types.PrincipalWebUser || strings.TrimSpace(principal.ID) == "" {
+			return governance.Principal{}, errors.New("verified host web user principal required")
+		}
+		tenantID, ok := types.TenantIDFromContext(ctx)
+		if !ok || tenantID == 0 {
+			return governance.Principal{}, errors.New("verified host tenant id required")
+		}
+		role := mapHostRoleToCognitiveRole(ctx)
+		return governance.Principal{
+			TenantID: strconv.FormatUint(tenantID, 10),
+			UserID:   principal.ID,
+			Role:     role,
+			Scope:    scope,
+		}, nil
+	}
+}
+
+func mapHostRoleToCognitiveRole(ctx context.Context) string {
+	if types.IsSystemAdminFromContext(ctx) {
+		return "admin"
+	}
+	switch types.TenantRoleFromContext(ctx) {
+	case types.TenantRoleOwner, types.TenantRoleAdmin:
+		return "admin"
+	case types.TenantRoleContributor:
+		return "engineer"
+	default:
+		return "user"
+	}
+}
+
+// FormalPlatformConfigFromEnv parses and validates COGNARA_FORMAL_* environment
+// variables. When COGNARA_FORMAL_ENABLED is unset or false, it returns Enabled: false
+// with no error so the upstream host runs unchanged.
+func FormalPlatformConfigFromEnv() (FormalPlatformConfig, error) {
+	return parseFormalPlatformConfig(os.Getenv)
+}
+
+func parseFormalPlatformConfig(getenv func(string) string) (FormalPlatformConfig, error) {
+	rawEnabled := strings.TrimSpace(getenv("COGNARA_FORMAL_ENABLED"))
+	if rawEnabled == "" {
+		return FormalPlatformConfig{Enabled: false}, nil
+	}
+	enabled, err := parseStrictBool(rawEnabled)
+	if err != nil {
+		return FormalPlatformConfig{}, fmt.Errorf("invalid COGNARA_FORMAL_ENABLED %q: %w", rawEnabled, err)
+	}
+	if !enabled {
+		return FormalPlatformConfig{Enabled: false}, nil
+	}
+
+	driver := strings.ToLower(strings.TrimSpace(getenv("COGNARA_STORE_DRIVER")))
+	if driver == "" {
+		driver = "sqlite"
+	}
+	cfg := FormalPlatformConfig{
+		Enabled:            true,
+		StoreDriver:        driver,
+		StorePath:          strings.TrimSpace(getenv("COGNARA_STORE_PATH")),
+		MySQLDSN:           strings.TrimSpace(getenv("COGNARA_MYSQL_DSN")),
+		PostgresDSN:        strings.TrimSpace(getenv("COGNARA_POSTGRES_DSN")),
+		CognitiveURL:       strings.TrimSpace(getenv("COGNARA_COGNITIVE_URL")),
+		ServiceToken:       strings.TrimSpace(getenv("COGNARA_SERVICE_TOKEN")),
+		SigningKey:         []byte(strings.TrimSpace(getenv("COGNARA_SIGNING_KEY"))),
+		ModelConfigPath:    strings.TrimSpace(getenv("COGNARA_MODEL_CONFIG")),
+		PlatformURL:        strings.TrimSpace(getenv("COGNARA_PLATFORM_URL")),
+		PeerDeliveryURL:    strings.TrimSpace(getenv("COGNARA_PEER_DELIVERY_URL")),
+		CatalogMode:        strings.TrimSpace(getenv("FG_CATALOG_MODE")),
+		ABCBaseURL:         strings.TrimSpace(getenv("ABC_BASE_URL")),
+		DefaultScope:       strings.TrimSpace(getenv("COGNARA_DEFAULT_SCOPE")),
+		InternalListenAddr: strings.TrimSpace(getenv("COGNARA_INTERNAL_LISTEN_ADDR")),
+		StartOutboxWorker:  true,
+	}
+	if cfg.DefaultScope == "" {
+		cfg.DefaultScope = defaultFormalScope
+	}
+	if rawOutbox := strings.TrimSpace(getenv("COGNARA_OUTBOX_DELIVERY")); rawOutbox != "" {
+		outboxEnabled, err := parseStrictBool(rawOutbox)
+		if err != nil {
+			return FormalPlatformConfig{}, fmt.Errorf("invalid COGNARA_OUTBOX_DELIVERY %q: %w", rawOutbox, err)
+		}
+		cfg.StartOutboxWorker = outboxEnabled
+	}
+	if err := cfg.Validate(); err != nil {
+		return FormalPlatformConfig{}, err
+	}
+	return cfg, nil
+}
+
+func parseStrictBool(raw string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "1", "true", "yes":
+		return true, nil
+	case "0", "false", "no":
+		return false, nil
+	default:
+		return false, errors.New("expected boolean (true/false/1/0)")
+	}
+}
+
+// Validate enforces fail-closed production requirements for formal host wiring.
+func (c FormalPlatformConfig) Validate() error {
+	if !c.Enabled {
+		return nil
+	}
+	switch c.StoreDriver {
+	case "json", "sqlite":
+		if c.StorePath == "" {
+			return fmt.Errorf("COGNARA_STORE_PATH is required when COGNARA_STORE_DRIVER=%s", c.StoreDriver)
+		}
+	case "mysql":
+		if c.MySQLDSN == "" {
+			return errors.New("COGNARA_MYSQL_DSN is required when COGNARA_STORE_DRIVER=mysql")
+		}
+	case "postgres":
+		if c.PostgresDSN == "" {
+			return errors.New("COGNARA_POSTGRES_DSN is required when COGNARA_STORE_DRIVER=postgres")
+		}
+	default:
+		return fmt.Errorf("unsupported COGNARA_STORE_DRIVER %q", c.StoreDriver)
+	}
+	parsedURL, err := url.Parse(c.CognitiveURL)
+	if err != nil || parsedURL == nil || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") || parsedURL.Host == "" {
+		return errors.New("COGNARA_COGNITIVE_URL must be a valid http(s) URL")
+	}
+	if c.ServiceToken == "" {
+		return errors.New("COGNARA_SERVICE_TOKEN is required when COGNARA_FORMAL_ENABLED=true")
+	}
+	if len(c.SigningKey) < minFormalSigningKeyBytes {
+		return fmt.Errorf("COGNARA_SIGNING_KEY must be at least %d bytes", minFormalSigningKeyBytes)
+	}
+	return nil
+}
+
+func openFormalStore(cfg FormalPlatformConfig) (*app.Store, error) {
+	switch cfg.StoreDriver {
+	case "json":
+		return app.Open(cfg.StorePath)
+	case "sqlite":
+		return app.OpenSQLite(cfg.StorePath)
+	case "mysql":
+		return app.OpenMySQL(cfg.MySQLDSN)
+	case "postgres":
+		return app.OpenPostgres(cfg.PostgresDSN)
+	default:
+		return nil, fmt.Errorf("unsupported COGNARA_STORE_DRIVER %q", cfg.StoreDriver)
+	}
+}
+
+// RegisterFormalPlatformFromEnv wires the F/G platform into the upstream WeKnora
+// dig container when COGNARA_FORMAL_ENABLED is true. When disabled, it is a no-op
+// so existing host startup and optional-DI behavior stay unchanged.
+func RegisterFormalPlatformFromEnv(container *dig.Container) error {
+	cfg, err := FormalPlatformConfigFromEnv()
+	if err != nil {
+		return err
+	}
+	return RegisterFormalPlatform(container, cfg)
+}
+
+// RegisterFormalPlatform provides *host.ApplicationSessions into container using
+// validated production configuration, registering store, outbox worker, and
+// optional internal callback HTTP server shutdown on the host ResourceCleaner.
+func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) error {
+	if !cfg.Enabled {
+		return nil
+	}
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	type provideParams struct {
+		dig.In
+		Cleaner interfaces.ResourceCleaner `optional:"true"`
+	}
+	return container.Provide(func(params provideParams) (*host.ApplicationSessions, error) {
+		sessions, cleanup, err := buildFormalPlatformRuntime(cfg)
+		if err != nil {
+			return nil, err
+		}
+		if params.Cleaner != nil {
+			params.Cleaner.RegisterWithName("cognara-formal-platform", cleanup)
+		}
+		return sessions, nil
+	})
+}
+
+func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSessions, types.CleanupFunc, error) {
+	store, err := openFormalStore(cfg)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open formal cognara store: %w", err)
+	}
+	models, err := agentruntime.Load(cfg.ModelConfigPath)
+	if err != nil {
+		_ = store.Close()
+		return nil, nil, fmt.Errorf("load formal cognara model config: %w", err)
+	}
+	client := &cognitive.Client{
+		BaseURL:      cfg.CognitiveURL,
+		ServiceToken: cfg.ServiceToken,
+		SigningKey:   cfg.SigningKey,
+	}
+	server := &Server{
+		AllowDemoIdentities:    false,
+		ResolveBrowserIdentity: HostBrowserIdentityResolver(cfg.DefaultScope),
+		Models:                 models,
+		Store:                  store,
+		Client:                 client,
+		ServiceToken:           cfg.ServiceToken,
+		SigningKey:             cfg.SigningKey,
+		PlatformURL:            cfg.PlatformURL,
+		PeerDeliveryURL:        cfg.PeerDeliveryURL,
+		CatalogMode:            cfg.CatalogMode,
+		ABCBaseURL:             cfg.ABCBaseURL,
+		CatalogSource:          ResolveCatalogSource(cfg.CatalogMode, cfg.CognitiveURL),
+	}
+	handler, err := server.FormalSessionHandler()
+	if err != nil {
+		_ = store.Close()
+		return nil, nil, err
+	}
+
+	var internalServer *http.Server
+	if cfg.InternalListenAddr != "" {
+		listener, listenErr := net.Listen("tcp", cfg.InternalListenAddr)
+		if listenErr != nil {
+			_ = store.Close()
+			return nil, nil, fmt.Errorf("listen formal cognara internal endpoint %s: %w", cfg.InternalListenAddr, listenErr)
+		}
+		internalServer = &http.Server{
+			Addr:              listener.Addr().String(),
+			Handler:           server.trace(server.InternalHandler()),
+			ReadHeaderTimeout: 5 * time.Second,
+		}
+		go func() {
+			if serveErr := internalServer.Serve(listener); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+				// Errors after shutdown are ignored; startup bind errors already returned above.
+				_ = serveErr
+			}
+		}()
+	}
+
+	var stopWorker context.CancelFunc
+	var workerDone <-chan struct{}
+	if cfg.StartOutboxWorker {
+		var workerCtx context.Context
+		workerCtx, stopWorker = context.WithCancel(context.Background())
+		workerDone = server.StartOutboxWorker(workerCtx, ParseOutboxFlushInterval())
+	}
+
+	cleanup := func() error {
+		var errs []error
+		if internalServer != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := internalServer.Shutdown(ctx); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		if stopWorker != nil {
+			stopWorker()
+			<-workerDone
+		}
+		if err := store.Close(); err != nil {
+			errs = append(errs, err)
+		}
+		return errors.Join(errs...)
+	}
+
+	return &host.ApplicationSessions{Handler: handler}, cleanup, nil
+}

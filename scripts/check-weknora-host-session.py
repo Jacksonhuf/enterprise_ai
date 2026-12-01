@@ -87,6 +87,7 @@ def start_server(
     database: Path,
     log_path: Path,
     fg_fixture: bool = False,
+    formal_env: dict[str, str] | None = None,
 ) -> tuple[subprocess.Popen, str]:
     env = {
         **os.environ,
@@ -101,6 +102,8 @@ def start_server(
         "SYSTEM_AES_KEY": AES_KEY,
         "SYSTEM_SIGNING_KEY": AES_KEY,
     }
+    if formal_env:
+        env.update(formal_env)
     command = [str(binary)]
     if fg_fixture:
         env["COGNARA_R15_FIXTURE_STORE"] = str(database.with_name("fg.json"))
@@ -161,9 +164,32 @@ def register_and_login(
     return login(base, email, password)
 
 
+def check_native_only_session_guards(base: str, token: str, session_id: str) -> None:
+    native_only_routes = (
+        ("POST", f"/api/v1/knowledge-chat/{session_id}", {"query": "smoke"}),
+        ("DELETE", f"/api/v1/sessions/{session_id}", None),
+        ("DELETE", f"/api/v1/sessions/{session_id}/messages", None),
+        ("GET", f"/api/v1/sessions/{session_id}/host-approval-mode", None),
+        ("PUT", f"/api/v1/sessions/{session_id}/host-approval-mode", {"mode": "always"}),
+        ("POST", f"/api/v1/sessions/{session_id}/fork", {}),
+        ("POST", f"/api/v1/sessions/{session_id}/rewind", {}),
+        ("POST", f"/api/v1/sessions/{session_id}/pin", {}),
+        ("DELETE", f"/api/v1/sessions/{session_id}/pin", None),
+        ("DELETE", f"/api/v1/messages/{session_id}/msg-1", None),
+    )
+    for method, path, body in native_only_routes:
+        status, payload = request(base, method, path, body, token)
+        if status != 503 or (payload.get("error") or {}).get("code") != 1008:
+            raise RuntimeError(
+                f"native-only route {method} {path} did not reject cognitive session: HTTP {status} {payload}"
+            )
+
+
 def check_unconfigured_application_routes(base: str, token: str) -> None:
     session_id = "session_" + uuid.uuid4().hex[:24]
     routes = (
+        ("GET", "/api/v1/cognitive/me", None),
+        ("GET", "/api/v1/cognitive/apps", None),
         ("GET", "/api/v1/sessions?app_id=r15-smoke", None),
         ("POST", "/api/v1/cognitive/apps/r15-smoke/sessions", {}),
         ("GET", f"/api/v1/sessions/{session_id}", None),
@@ -183,9 +209,17 @@ def check_unconfigured_application_routes(base: str, token: str) -> None:
         status, payload = request(base, method, path, body, token)
         if status != 503 or (payload.get("error") or {}).get("code") != 1008:
             raise RuntimeError(f"unconfigured {method} {path} returned HTTP {status}, want 503")
+    check_native_only_session_guards(base, token, session_id)
 
 
 def check_configured_application_routes(base: str, owner: str, other: str) -> str:
+    status, me = request(base, "GET", "/api/v1/cognitive/me", token=owner)
+    if status != 200 or not me.get("actor_user_id"):
+        raise RuntimeError(f"F/G /cognitive/me returned HTTP {status}: {me}")
+    status, apps_payload = request(base, "GET", "/api/v1/cognitive/apps", token=owner)
+    if status != 200 or not isinstance(apps_payload.get("items"), list):
+        raise RuntimeError(f"F/G /cognitive/apps returned HTTP {status}: {apps_payload}")
+
     app_id = "channel-replenishment"
     status, session = request(base, "POST", f"/api/v1/cognitive/apps/{app_id}/sessions",
                               {"title": "F/G host smoke"}, owner)
@@ -197,6 +231,11 @@ def check_configured_application_routes(base: str, owner: str, other: str) -> st
         status, _ = request(base, "GET", path, token=token)
         if status != expected:
             raise RuntimeError(f"F/G session ownership returned HTTP {status}, want {expected}")
+    unknown_id = "session_" + "0" * 24
+    status, _ = request(base, "GET", f"/api/v1/sessions/{unknown_id}", token=owner)
+    if status != 404:
+        raise RuntimeError(f"unknown cognitive session returned HTTP {status}, want 404")
+    check_native_only_session_guards(base, owner, session_id)
     for token, should_see in ((owner, True), (other, False)):
         status, body = request(base, "GET", f"/api/v1/sessions?app_id={app_id}", token=token)
         visible = any(row.get("session_id") == session_id for row in body.get("items", []))
@@ -221,6 +260,96 @@ def check_configured_application_routes(base: str, owner: str, other: str) -> st
     return session_id
 
 
+def check_formal_env_fail_closed_startup(binary: Path, temp: Path) -> None:
+    env = {
+        **os.environ,
+        "DB_DRIVER": "sqlite",
+        "DB_PATH": str(temp / "fail-closed.db"),
+        "RETRIEVE_DRIVER": "sqlite",
+        "STORAGE_TYPE": "local",
+        "SERVER_HOST": "127.0.0.1",
+        "SERVER_PORT": str(free_port()),
+        "GIN_MODE": "release",
+        "JWT_SECRET": JWT_SECRET,
+        "SYSTEM_AES_KEY": AES_KEY,
+        "SYSTEM_SIGNING_KEY": AES_KEY,
+        "COGNARA_FORMAL_ENABLED": "true",
+        "COGNARA_STORE_DRIVER": "sqlite",
+        "COGNARA_STORE_PATH": str(temp / "fail-closed-fg.sqlite"),
+        "COGNARA_COGNITIVE_URL": "http://127.0.0.1:18081",
+        "COGNARA_SERVICE_TOKEN": "r15-formal-svc-token",
+        "COGNARA_SIGNING_KEY": "short",
+    }
+    proc = subprocess.run(
+        [str(binary)],
+        cwd=PLATFORM,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    if proc.returncode == 0:
+        raise RuntimeError("formal host unexpectedly started with invalid COGNARA_SIGNING_KEY")
+
+
+def check_formal_env_application_routes(
+    base: str,
+    internal_base: str,
+    service_token: str,
+    owner: str,
+    other: str,
+) -> str:
+    status, me = request(base, "GET", "/api/v1/cognitive/me", token=owner)
+    if status != 200 or not me.get("actor_user_id") or not me.get("tenant_id"):
+        raise RuntimeError(f"formal-env /cognitive/me returned HTTP {status}: {me}")
+    status, runtime_status = request(base, "GET", "/api/v1/cognitive/runtime-status", token=owner)
+    if status != 200 or not isinstance(runtime_status, dict):
+        raise RuntimeError(f"formal-env /cognitive/runtime-status returned HTTP {status}: {runtime_status}")
+    status, apps_payload = request(base, "GET", "/api/v1/cognitive/apps", token=owner)
+    if status != 200 or not isinstance(apps_payload.get("items"), list):
+        raise RuntimeError(f"formal-env /cognitive/apps returned HTTP {status}: {apps_payload}")
+
+    # Dedicated internal callback listener enforces service bearer authentication.
+    status, _ = request(internal_base, "GET", "/internal/v1/outbox-metrics")
+    if status != 401:
+        raise RuntimeError(f"unauthenticated internal callback returned HTTP {status}, want 401")
+    status, metrics = request(internal_base, "GET", "/internal/v1/outbox-metrics", token=service_token)
+    if status != 200 or "outbox_delivered" not in metrics:
+        raise RuntimeError(f"authenticated internal callback returned HTTP {status}: {metrics}")
+
+    # Owner is the WeKnora tenant owner (mapped to F/G admin), so creating an
+    # application and querying governance through /api/v1/cognitive/* works end-to-end.
+    if me.get("role") != "admin":
+        raise RuntimeError(f"formal-env tenant owner role = {me.get('role')!r}, want 'admin'")
+    status, gov = request(base, "GET", "/api/v1/cognitive/governance/audit", token=owner)
+    if status != 200 or not isinstance(gov, dict):
+        raise RuntimeError(f"formal-env governance audit returned HTTP {status}: {gov}")
+
+    status, created_app = request(
+        base,
+        "POST",
+        "/api/v1/cognitive/apps",
+        {"creation_mode": "BLANK", "name": "R15 Formal Host App", "description": "Formal DI wiring smoke"},
+        owner,
+    )
+    app_id = created_app.get("app_id")
+    if status != 200 or not isinstance(app_id, str) or not app_id:
+        raise RuntimeError(f"formal-env create app returned HTTP {status}: {created_app}")
+
+    # Cross-tenant isolation: other user registered in a separate WeKnora tenant cannot read owner's app.
+    for token, expected in (("", 401), (other, 404), (owner, 200)):
+        status, _ = request(base, "GET", f"/api/v1/cognitive/apps/{app_id}", token=token)
+        if status != expected:
+            raise RuntimeError(f"formal-env app tenant isolation returned HTTP {status}, want {expected}")
+
+    unknown_id = "session_" + "f" * 24
+    status, _ = request(base, "GET", f"/api/v1/sessions/{unknown_id}", token=owner)
+    if status != 404:
+        raise RuntimeError(f"formal-env unknown cognitive session returned HTTP {status}, want 404")
+    check_native_only_session_guards(base, owner, unknown_id)
+    return app_id
+
+
 def check_application_messages(base: str, owner: str, session_id: str) -> None:
     status, body = request(base, "GET", f"/api/v1/messages/{session_id}/load", token=owner)
     messages = body.get("data")
@@ -233,7 +362,11 @@ def main() -> int:
     parser.add_argument("server", help="built pinned WeKnora cmd/server binary")
     parser.add_argument("--fg-fixture", action="store_true",
                         help="run a cmd/server Go test binary with the isolated F/G provider")
+    parser.add_argument("--formal-env", action="store_true",
+                        help="run the real cmd/server binary with COGNARA_FORMAL_ENABLED=true")
     args = parser.parse_args()
+    if args.fg_fixture and args.formal_env:
+        raise SystemExit("--fg-fixture and --formal-env are mutually exclusive")
     binary = Path(args.server).resolve()
     if not binary.is_file():
         raise SystemExit(f"server binary does not exist: {binary}")
@@ -248,7 +381,26 @@ def main() -> int:
             temp = Path(temporary)
             database = temp / "weknora.db"
             port = free_port()
-            process, base = start_server(binary, port, database, temp / "server-1.log", args.fg_fixture)
+            formal_env: dict[str, str] | None = None
+            internal_base = ""
+            service_token = "r15-formal-env-service-token"
+            if args.formal_env:
+                check_formal_env_fail_closed_startup(binary, temp)
+                internal_port = free_port()
+                internal_base = f"http://127.0.0.1:{internal_port}"
+                formal_env = {
+                    "COGNARA_FORMAL_ENABLED": "true",
+                    "COGNARA_STORE_DRIVER": "sqlite",
+                    "COGNARA_STORE_PATH": str(temp / "fg-formal.sqlite"),
+                    "COGNARA_COGNITIVE_URL": "http://127.0.0.1:18081",
+                    "COGNARA_SERVICE_TOKEN": service_token,
+                    "COGNARA_SIGNING_KEY": "r15-formal-env-signing-key-32bytes",
+                    "COGNARA_INTERNAL_LISTEN_ADDR": f"127.0.0.1:{internal_port}",
+                    "COGNARA_OUTBOX_DELIVERY": "true",
+                }
+            process, base = start_server(
+                binary, port, database, temp / "server-1.log", args.fg_fixture, formal_env
+            )
             owner_token = register_and_login(
                 base,
                 "r15-owner-" + marker,
@@ -261,8 +413,13 @@ def main() -> int:
                 f"r15-other-{marker}@example.com",
                 password,
             )
+            application_session_id = ""
             if args.fg_fixture:
                 application_session_id = check_configured_application_routes(base, owner_token, other_token)
+            elif args.formal_env:
+                application_session_id = check_formal_env_application_routes(
+                    base, internal_base, service_token, owner_token, other_token
+                )
             else:
                 check_unconfigured_application_routes(base, owner_token)
             status, body = request(
@@ -336,7 +493,9 @@ def main() -> int:
             stop(process)
             process = None
 
-            process, base = start_server(binary, port, database, temp / "server-2.log", args.fg_fixture)
+            process, base = start_server(
+                binary, port, database, temp / "server-2.log", args.fg_fixture, formal_env
+            )
             owner_token = login(
                 base,
                 f"r15-owner-{marker}@example.com",
@@ -344,6 +503,18 @@ def main() -> int:
             )
             if args.fg_fixture:
                 check_application_messages(base, owner_token, application_session_id)
+            elif args.formal_env:
+                status, fg_restored = request(
+                    base,
+                    "GET",
+                    f"/api/v1/cognitive/apps/{application_session_id}",
+                    token=owner_token,
+                )
+                restored_id = fg_restored.get("app_id")
+                if status != 200 or restored_id != application_session_id:
+                    raise RuntimeError(
+                        f"formal-env F/G application did not survive restart: HTTP {status} {fg_restored}"
+                    )
             status, body = request(
                 base,
                 "GET",
@@ -390,7 +561,9 @@ def main() -> int:
             stop(process)
             process = None
 
-            process, base = start_server(binary, port, database, temp / "server-3.log", args.fg_fixture)
+            process, base = start_server(
+                binary, port, database, temp / "server-3.log", args.fg_fixture, formal_env
+            )
             owner_token = login(
                 base,
                 f"r15-owner-{marker}@example.com",
@@ -412,6 +585,8 @@ def main() -> int:
     print("OK: formal host Auth/Session restart persistence and ownership passed")
     if args.fg_fixture:
         print("OK: injected F/G session ownership, SSE, and restart persistence passed")
+    if args.formal_env:
+        print("OK: real cmd/server COGNARA_FORMAL_ENABLED=true wiring, /cognitive/*, internal callback, and SQLite restart passed")
     return 0
 
 

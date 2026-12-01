@@ -43,7 +43,7 @@ P0：影响生产正确性或安全；P1：首期完整体验及可运营性；P
 | R12 | P0 | 真实A–E调用与权限链验收 | 目录→配置引用→发布→会话→执行→证据追溯完整真实链；双身份和权限/范围；403/撤权/退役/超时/不可用；不用Mock替代真实通过 | demo 身份可启 R12-α；生产身份仍依赖 R09 | 3–5 | **开发中**：双进程烟测+CI；identity/authorization本机真实TCP回调成功/拒绝/fail-closed已补；2026-11-29本机真实F/G+fg_api integrated已覆盖 release-check→会话→SO1002→EvidenceResponse→usage→outbox，Chromium `--cognitive-url` 真实D/E通过；R12-γ已补撤权/不可达/超时零消息/usage/outbox副作用、EMPTY/PARTIAL业务终态及403/503/504浏览器故障矩阵；生产SSO/G1、真实A/B/C/商业模型与联合UAT仍待 |
 | R13 | P0 | 关键事件持久待发送与有限重试 | 业务提交与outbox同事务；幂等事件ID；可恢复重试、退避上限、失败可查；成功业务不因投递失败伪报回滚；接收方回执区分本地入库 | R04及R11；F/G发送端，A–E接收端协作 | 3–5 | **开发中**：schema9 co-commit + worker 端到端专项；本地 outbox 读写锁、事件载荷有限值/64层深度校验、稳定事件身份、服务完成与直接执行SUCCESS两阶段恢复、event_id去重及同ID异内容冲突失败关闭、本机真实TCP 429/DUPLICATE/无效回执/8次耗尽矩阵已补；直接执行SUCCESS/EMPTY/PARTIAL/FAILED均先与完成缓存保存再入队；真实MySQL同事务、跨进程单机租约、强制终止后锁释放，以及本轮隔离MySQL 8.4 co-commit/worker/reconcile harness（73.335秒）已验；多机/生产回执、其他无稳定子执行ID业务事件与SLO仍待 |
 | R14 | P0 | 运行中断恢复与取消语义 | Turn状态持久化；进程中断后可识别未完成状态；明确续执行/失败恢复策略，禁止盲重放有副作用调用；停止接收与远端取消区分；重复取消幂等 | R07、R11；复用Go Runtime | 3–5 | **开发中**：恢复/取消归属与撤权、异步中断识别、取消幂等、请求ID/错误信封和前端权威状态投影已补；Go Turn SIGKILL恢复已在真实D/E下通过JSON/SQLite/MySQL schema9；RUNNING异步服务任务HTTP取消后协作中止并进入CANCELED已通过同进程与独立uvicorn网络进程；2026-12-01选择回归14项本地用例通过；随后在main@b71e4c2补跑真实D/E SIGKILL，原跳过的4项和JSON/SQLite提供方调用前后矩阵均通过（5个顶层用例、6个子用例），已提供 make check-r14-hard-exit；生产G1、跨主机、多实例原子恢复、TLS与联合UAT仍待 |
-| R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | **开发中**：固定版本`internal/container`、`internal/handler/session`与`cmd/server`已通过`make check-host-compile`；bootstrap已增加固定来源完整清单、空白容错补丁应用和显式后置条件，避免补丁/哨兵漂移假成功；Session handler 498项及SessionService 174项行为测试通过`make check-host-session`；本轮release模式临时SQLite正式宿主live smoke通过注册/登录、Session重放、重启持久化和所有权边界；正式Container替换、完整消息/路由装配、生产配置和真实联调仍待 |
+| R15 | P0 | 上游Go主宿主集成验证 | 将当前平台适配器接入正式容器/Session/消息/路由装配；必要编译和回归通过；无效应用上下文不降级普通问答；不复制第二套Runtime | R05、R07、R09，F/G | 3–5 | **开发中**：已完成正式DI容器装配（`RegisterFormalPlatformFromEnv` + `HostBrowserIdentityResolver` + `ResourceCleaner`优雅关闭）、`/api/v1/cognitive/*`全量路由挂载（GET/POST/PUT/DELETE + RBAC自检）、全部原生Session/消息变更路由的`session_<24hex>`防泄漏守卫，以及真实`cmd/server`二进制`COGNARA_FORMAL_ENABLED=true`生产配置fail-closed启动+多租户隔离+独立`/internal/v1/*`回调监听+SQLite重启持久化联调门禁（`make check-host-formal-live`与`make check-host-session-live-fg`全过）；真实外部A/B/C、MySQL、TLS多实例与联合UAT仍待R22 |
 | R16 | P0 | 真实模型与秘密配置验收 | 配置一个选定商业模型的真实凭据引用；连接/流式/取消/超时/限流/失败真实测试；秘密不返回前端与日志；供应商用量缺失时明确未知 | F/G；有效模型端点/凭据 | 2–3 | 待外部联调：本机loopback TCP已验证两阶段意图/自然回答、当前Authorization、JSON模式、无用户委托头；严格JSON/1MiB上限/空密钥零调用/固定错误脱敏专项通过。真实商业模型鉴权、流式/取消/限流/质量、秘密轮换与用量仍待 |
 | R17 | P1 | 启用能力的Go组件接入 | 逐项选择MCP/网页搜索/文档读取/存储/向量/队列/Skills中首期实际需要项；复用Go组件；有权才执行、参数校验、超时、脱敏、真实连接；未启用保持明确禁用 | R09、R16；每个提供方单独验收 | 每项2–4 | 待范围确认，不能承诺全部移植 |
 | R18 | P1 | 全页面视觉与交互验收 | 逐页对照当前Figma/UI规范；角色导航、蓝色主题、字体/间距/密度、左下账户、无架构编号；空/错/加载/拒绝/窄屏/键盘；截图差异闭环 | R02，F/G；当前设计文件 | 3–5 | 开发中：50抽页、静态/单元门禁通过；真实F/G Go宿主经WSL CGO构建并由Chromium完成13路由、50抽页、聊天/发布/授权/恢复及分类范围/账户切换/取消焦点状态回归；CAND-08/10已有独立宽/窄抽页，个人资料/通用偏好有宽/窄基线，治理表窄屏可聚焦横向滚动并支持方向键/Home/End；50/50像素基线在阈值内；159项前端测试、类型检查、3459模块构建及bundle预算通过；三个已映射Figma节点已只读复核，四组Tab/单页展示仍待设计确认；其余逐页node-id/人工像素签收、真实SSO/A-B-C/MySQL多实例、读屏与联合UAT仍开放 |
@@ -4627,3 +4627,23 @@ MySQL/身份/A–E/生产UAT。证据见
 与最新main等价树的全量733项通过。`ROW_LIMIT/TIME_WINDOW`因结构/语义未冻结
 继续明确拒绝，不自行扩展。证据见
 [test-report-r19-eq-obligation-intersection-20261130.md](test-report-r19-eq-obligation-intersection-20261130.md)。
+
+### 2026-12-01 增量：R15正式容器装配、完整/cognitive路由与真实cmd/server联调门禁
+
+完成R15上游Go主宿主正式容器与路由装配：新增`backend/platform/internal/platform/api/formal_host_wiring.go`，
+提供基于上游已验证请求上下文的`HostBrowserIdentityResolver`（严格要求`PrincipalWebUser`与非零`TenantID`，
+按`SystemAdmin/Owner/Admin→admin`、`Contributor→engineer`、`Viewer/默认→user`失败关闭映射）、
+严格校验生产环境变量的`FormalPlatformConfigFromEnv`（禁用演示身份、`COGNARA_SIGNING_KEY`长度≥16字节、
+合法`http(s)`认知服务地址及存储配置）、以及接入`dig.Container`与`interfaces.ResourceCleaner`的
+`RegisterFormalPlatformFromEnv`（含可选独立`/internal/v1/*`服务回调监听与outbox worker优雅关闭）。
+在`adapters/host/session.go`补齐`IsCognitiveSessionID`与`RequireNativeSessionParam`，并通过受控补丁
+`patches/weknora/cbdcebab-r15-z-formal-platform-wiring.patch`及`scripts/import-source.py`后置条件，
+将`cmd/server/main.go`接入`RegisterFormalPlatformFromEnv`、将`routes_chat.go`扩展为全量
+`/api/v1/cognitive/*path`（GET/POST/PUT/DELETE），并为全部原生Session/消息变更路由补齐
+`session_<24hex>`隔离守卫。新增`make check-host-formal-live`，在真实编译的`cmd/server`二进制上验证
+默认fail-closed模式、无效生产配置启动即拒、`COGNARA_FORMAL_ENABLED=true`全链路（`/cognitive/me`、
+`/cognitive/runtime-status`、`/cognitive/apps`、`/cognitive/governance/audit`、跨租户隔离、
+原生路由防泄漏、独立`/internal/v1/outbox-metrics`服务鉴权与SQLite重启持久化）；`make check-host-compile`、
+`make check-host-session`、`make check-host-session-live-fg`与`internal/router` RBAC自检全部通过。
+真实外部A/B/C、MySQL、TLS多实例与联合UAT仍待R22，R15继续受控推进。证据见
+[test-report-r15-formal-host-container-wiring-20261201.md](test-report-r15-formal-host-container-wiring-20261201.md)。

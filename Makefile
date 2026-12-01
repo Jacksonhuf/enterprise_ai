@@ -66,11 +66,19 @@ check-host-session-live: bootstrap
 	@test -n "$$COGNARA_HOST_BINARY" || (echo 'Set COGNARA_HOST_BINARY to a built cmd/server binary' >&2; exit 1)
 	python3 scripts/check-weknora-host-session.py "$$COGNARA_HOST_BINARY"
 
-.PHONY: check-host-session-live-fg
+.PHONY: check-host-session-live-fg check-host-formal-live
 check-host-session-live-fg: bootstrap
 	mkdir -p backend/platform/.devdata
 	cd backend/platform && $(GO) test -tags=nomsgpack -c -o .devdata/r15-weknora-host-fixture ./cmd/server
 	python3 scripts/check-weknora-host-session.py --fg-fixture backend/platform/.devdata/r15-weknora-host-fixture
+
+# Build and exercise the real production cmd/server binary in both default
+# fail-closed mode and COGNARA_FORMAL_ENABLED=true formal DI wiring mode.
+check-host-formal-live: bootstrap
+	mkdir -p backend/platform/.devdata
+	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/r15-weknora-server ./cmd/server
+	python3 scripts/check-weknora-host-session.py backend/platform/.devdata/r15-weknora-server
+	python3 scripts/check-weknora-host-session.py --formal-env backend/platform/.devdata/r15-weknora-server
 
 .PHONY: check-r14-hard-exit
 check-r14-hard-exit: bootstrap
