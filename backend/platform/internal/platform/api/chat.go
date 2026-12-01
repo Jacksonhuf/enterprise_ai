@@ -131,8 +131,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		engine := &agentruntime.Engine{Models: s.Models, Client: s.Client, Authorize: s.CanResource, RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
 		run, err := engine.Run(ctx, agentruntime.Request{Principal: p, Release: release, Session: app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: s.visibleMessages(p, session)}, MessageID: answer.ID, Query: req.Query})
 		if err != nil {
-
-			return fail(503, "CAPABILITY_UNAVAILABLE", "模型或受控工具执行未成功，未生成业务结论")
+			return mapChatModelFailure(w, ctx, err)
 		}
 		answer.Content = run.Content
 		answer.Result = run.ServiceResult

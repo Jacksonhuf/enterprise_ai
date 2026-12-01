@@ -28,6 +28,7 @@ type Result struct {
 	ExecutionID      string
 	ExecutionIDs     []string
 	CheckedResources []ResourceCheck
+	ModelUsage       ProviderUsage
 }
 type Engine struct {
 	CheckRun           func(context.Context) error
@@ -39,9 +40,9 @@ type Engine struct {
 }
 
 func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
-	model, err := e.Models.Client(r.Release.Config.ModelPrompt.ModelID)
+	model, usage, err := e.Models.clientWithUsage(r.Release.Config.ModelPrompt.ModelID)
 	if err != nil {
-		return Result{}, err
+		return Result{ModelUsage: ProviderUsage{Status: UsageStatusUnknown}}, err
 	}
 	registry := tools.NewToolRegistry()
 	tool := &serviceTool{client: e.Client, request: r, authorize: e.Authorize, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: e.RecordCall}
@@ -88,23 +89,29 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	}
 	state, err := engine.Execute(ctx, r.Session.ID, r.MessageID, r.Query, history)
 	if err != nil || state == nil || !state.IsComplete {
-		return Result{}, fmt.Errorf("agent execution incomplete")
+		if lastModelErr := usage.LastError(); lastModelErr != nil {
+			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete: %w", lastModelErr)
+		}
+		if ctx.Err() != nil {
+			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete: %w", ClassifyModelError(ctx, ctx.Err()))
+		}
+		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete")
 	}
 	tool.mu.Lock()
 	defer tool.mu.Unlock()
 	if tool.failure != nil {
-		return Result{}, tool.failure
+		return Result{ModelUsage: usage.Snapshot()}, tool.failure
 	}
 	if len(tool.last) == 0 || tool.executionID == "" {
-		return Result{Content: "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。"}, nil
+		return Result{Content: "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。", ModelUsage: usage.Snapshot()}, nil
 	}
 	if state.FinalAnswer == "" {
-		return Result{}, fmt.Errorf("empty agent answer")
+		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("empty agent answer")
 	}
 	checks := []ResourceCheck{}
 	for _, c := range tool.resources {
 		if e.Authorize == nil || !e.Authorize(r.Principal, c.Type, c.ID, c.Action) {
-			return Result{}, fmt.Errorf("authorization changed before answer")
+			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("authorization changed before answer")
 		}
 		checks = append(checks, c)
 	}
@@ -112,6 +119,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		Content: state.FinalAnswer, ServiceResult: tool.last,
 		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
 		CheckedResources: checks,
+		ModelUsage:       usage.Snapshot(),
 	}, nil
 }
 
