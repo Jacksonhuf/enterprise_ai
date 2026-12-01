@@ -1,5 +1,15 @@
 /** Present F/G-projected A4 asset context fields for the catalog detail drawer. */
 
+/** True when a context fetch was cancelled by navigation or disposal. */
+export function isAssetContextAbort(error: unknown): boolean {
+  return (
+    !!error &&
+    typeof error === "object" &&
+    "name" in error &&
+    (error as { name?: string }).name === "AbortError"
+  );
+}
+
 export type AssetContextDetail = {
   data_source?: string;
   resolved_version?: string;

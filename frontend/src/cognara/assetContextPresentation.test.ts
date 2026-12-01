@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { assetContextRows } from "./assetContextPresentation.ts";
+import {
+  assetContextRows,
+  isAssetContextAbort,
+} from "./assetContextPresentation.ts";
+
+assert.equal(isAssetContextAbort(undefined), false);
+assert.equal(isAssetContextAbort(new Error("boom")), false);
+assert.equal(isAssetContextAbort(Object.assign(new Error("aborted"), { name: "AbortError" })), true);
 
 assert.deepEqual(assetContextRows(null), []);
 assert.deepEqual(assetContextRows(undefined), []);

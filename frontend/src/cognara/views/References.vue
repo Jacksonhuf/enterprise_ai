@@ -53,9 +53,24 @@
         <div id="service-contract-panel" class="service-contract-panel"><ServiceContract :key="contractTab" :schema="contractTab === 'input' ? selected.input_schema : selected.output_schema" />
         <t-alert class="spaced" theme="info" message="此页供契约阅读；实际调用仍需参数校验、发布引用及执行授权。" /></div>
       </template>
-        <t-loading v-if="!isServices" :loading="contextLoading"><div v-if="contextRows.length" class="detail-list spaced">
-          <div v-for="row in contextRows" :key="row.key"><span>{{ row.label }}</span><strong>{{ row.value }}</strong></div>
-        </div></t-loading>
+        <template v-if="!isServices">
+          <t-alert v-if="contextError" class="spaced" theme="error" :message="contextError">
+            <template #operation>
+              <t-button size="small" variant="text" :loading="contextLoading" :disabled="contextLoading" @click="reloadAssetContext">重试</t-button>
+            </template>
+          </t-alert>
+          <t-loading :loading="contextLoading">
+            <div v-if="!contextError && contextRows.length" class="detail-list spaced">
+              <div v-for="row in contextRows" :key="row.key"><span>{{ row.label }}</span><strong>{{ row.value }}</strong></div>
+            </div>
+            <t-alert
+              v-else-if="!contextLoading && !contextError && selected?.asset_id"
+              class="spaced"
+              theme="warning"
+              message="未能取得执行上下文；目录可发现不等于已获执行授权或上下文已评估。"
+            />
+          </t-loading>
+        </template>
         <t-alert class="spaced" theme="info" message="目录可发现不等于已获执行授权。引用时保留服务版本，发布与运行仍重新检查权限。" /></template>
     </accessible-drawer>
   </section>
@@ -69,7 +84,7 @@ import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
 import ServiceContract from "../components/ServiceContract.vue";
 import { ref, computed, reactive, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute } from "vue-router";
-import { api, prefix } from "../api";
+import { api, formatAPIError, prefix } from "../api";
 import { PagedCollection } from "../pagedCollection";
 import { serviceKey } from "../capabilitySelection";
 import { RequestGeneration } from "../requestGeneration";
@@ -78,7 +93,7 @@ import { announceAssertive, announcePolite } from "../liveAnnouncements";
 import AccessibleTabs from "../components/AccessibleTabs.vue";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import EmptyState from "@/components/EmptyState.vue";
-import { assetContextRows } from "../assetContextPresentation";
+import { assetContextRows, isAssetContextAbort } from "../assetContextPresentation";
 const route=useRoute(), isServices=computed(()=>route.path==="/services"), query=ref(""), selected=ref<any>(null), contractTab=ref("input"), contextDetail=ref<any>(null);
 const contextRows=computed(()=>assetContextRows(contextDetail.value));
 const catalogSource=ref("FG_VALIDATION");
@@ -86,6 +101,8 @@ const pageController=new AbortController();
 const statusRequests=new RequestGeneration();
 const contextRequests=new RequestGeneration();
 const contextLoading=ref(false);
+const contextError=ref("");
+const contextReloadToken=ref(0);
 const searchQueued=ref(false);
 let contextController:AbortController|null=null;
 const catalogMessage=computed(()=>{
@@ -100,8 +117,16 @@ onMounted(async()=>{
     if(statusRequests.isCurrent(request))catalogSource.value=String(st.catalog_source||"FG_VALIDATION");
   }catch{/* keep default */}
 });
-watch(selected,(item,_previous,onCleanup)=>{
-  contractTab.value="input"; contextDetail.value=null; contextLoading.value=false;
+function reloadAssetContext(){
+  if(!selected.value?.asset_id||isServices.value||contextLoading.value)return;
+  contextReloadToken.value+=1;
+}
+watch([selected,contextReloadToken],([item],previous,onCleanup)=>{
+  const previousItem=Array.isArray(previous)?previous[0]:undefined;
+  if(item!==previousItem)contractTab.value="input";
+  contextDetail.value=null;
+  contextError.value="";
+  contextLoading.value=false;
   contextRequests.invalidate();
   if(!item||isServices.value||!item.asset_id) return;
   const request=contextRequests.begin(); if(request===null)return;
@@ -113,8 +138,17 @@ watch(selected,(item,_previous,onCleanup)=>{
   });
   contextLoading.value=true;
   void api(prefix+"/selectors/assets/"+encodeURIComponent(item.asset_id)+"/context?level=EXECUTION_CONTEXT",{signal:controller.signal})
-    .then(data=>{if(contextRequests.isCurrent(request))contextDetail.value=data})
-    .catch(()=>{})
+    .then(data=>{
+      if(!contextRequests.isCurrent(request))return;
+      contextDetail.value=data;
+      contextError.value="";
+    })
+    .catch(error=>{
+      if(!contextRequests.isCurrent(request)||isAssetContextAbort(error))return;
+      contextDetail.value=null;
+      contextError.value=formatAPIError(error)||"执行上下文加载失败";
+      announceAssertive(contextError.value);
+    })
     .finally(()=>{if(contextRequests.isCurrent(request))contextLoading.value=false});
 });
 const key=(item:any)=>isServices.value?serviceKey({service_id:item.service_id,version:item.service_version}):item.asset_id;
