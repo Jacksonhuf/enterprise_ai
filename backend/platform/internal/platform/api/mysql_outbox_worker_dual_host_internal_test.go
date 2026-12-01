@@ -83,10 +83,14 @@ func TestMySQLDualHostOutboxWorkerLeaseSoak(t *testing.T) {
 	deadline := time.Now().Add(6 * time.Second)
 	var delivered, skippedA, skippedB float64
 	for time.Now().Before(deadline) {
-		skippedA = float64(hostA.workerState.skippedTicks)
-		skippedB = float64(hostB.workerState.skippedTicks)
-		if hostA.workerState.lastDelivered > 0 || hostB.workerState.lastDelivered > 0 {
-			delivered = float64(max(hostA.workerState.lastDelivered, hostB.workerState.lastDelivered))
+		snapA := hostA.outboxWorkerSnapshot()
+		snapB := hostB.outboxWorkerSnapshot()
+		skippedA = float64(snapA["skipped_ticks"].(int))
+		skippedB = float64(snapB["skipped_ticks"].(int))
+		lastDeliveredA := snapA["last_tick_delivered"].(int)
+		lastDeliveredB := snapB["last_tick_delivered"].(int)
+		if lastDeliveredA > 0 || lastDeliveredB > 0 {
+			delivered = float64(max(lastDeliveredA, lastDeliveredB))
 		}
 		pending := app.CountPendingOutbox(storeA.ReadOperational())
 		if pending == 0 && delivered >= 1 {
