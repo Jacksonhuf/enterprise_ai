@@ -39,6 +39,26 @@ function revisionText(value: string | number | null | undefined): string | null 
   return String(value);
 }
 
+function exactReferenceText(
+  exact: Record<string, unknown> | null | undefined,
+): string | null {
+  if (!exact || typeof exact !== "object") return null;
+  const parts: string[] = [];
+  const packageVersion = exact.package_version;
+  if (typeof packageVersion === "string" && packageVersion.trim()) {
+    parts.push(packageVersion.trim());
+  }
+  const activation = revisionText(
+    exact.activation_revision as string | number | null | undefined,
+  );
+  if (activation) parts.push(`rev ${activation}`);
+  const digest =
+    typeof exact.package_digest === "string" ? exact.package_digest.trim() : "";
+  if (digest) parts.push(digestPreview(digest));
+  if (parts.length === 0) return null;
+  return parts.join(" · ");
+}
+
 /** Rows shown under asset context; omit empty optional fields. */
 export function assetContextRows(
   detail: AssetContextDetail | null | undefined,
@@ -89,6 +109,11 @@ export function assetContextRows(
       label: "激活修订",
       value: activation,
     });
+  }
+
+  const exact = exactReferenceText(detail.exact_reference);
+  if (exact) {
+    rows.push({ key: "exact_reference", label: "精确引用", value: exact });
   }
 
   if (detail.evidence_id?.trim()) {

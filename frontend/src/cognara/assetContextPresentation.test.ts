@@ -18,6 +18,12 @@ assert.deepEqual(
     package_digest:
       "ac677fe61ef74864b7aac954773d5a28fbe00ac09c13f6b35b038213fe7005ff",
     activation_revision: 1,
+    exact_reference: {
+      package_version: "v1",
+      activation_revision: "9007199254740993",
+      package_digest:
+        "ac677fe61ef74864b7aac954773d5a28fbe00ac09c13f6b35b038213fe7005ff",
+    },
     evidence_id: "ev-1",
   }),
   [
@@ -31,6 +37,11 @@ assert.deepEqual(
       value: "ac677fe61ef7…",
     },
     { key: "activation_revision", label: "激活修订", value: "1" },
+    {
+      key: "exact_reference",
+      label: "精确引用",
+      value: "v1 · rev 9007199254740993 · ac677fe61ef7…",
+    },
     { key: "evidence_id", label: "兼容证据", value: "ev-1" },
     { key: "data_source", label: "上下文来源", value: "ABC_A4" },
   ],
