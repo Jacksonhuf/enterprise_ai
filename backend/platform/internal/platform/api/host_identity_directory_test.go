@@ -474,13 +474,13 @@ func TestRegisterFormalPlatformWithHostDirectoryLiveGrantsRoleChangeAndLogoutRev
 		Scope:         "east",
 		ApplicationID: "channel-replenishment",
 		Audience:      "cognitive-business",
-		Purpose:       "execution",
+		Purpose:       "application_turn",
 		IssuedAt:      time.Now().UTC().Add(-2 * time.Second).Unix(),
 		Expires:       time.Now().UTC().Add(5 * time.Minute).Unix(),
 	}, prevKey)
 	introspectActive := func() bool {
 		req, _ := http.NewRequest(http.MethodPost, "http://"+internalAddr+"/internal/v1/identity/introspect",
-			strings.NewReader(`{"audience":"cognitive-business","purpose":"execution"}`))
+			strings.NewReader(`{"audience":"cognitive-business","purpose":"application_turn"}`))
 		req.Header.Set("Authorization", "Bearer formal-dir-svc-token")
 		req.Header.Set("X-Delegation-Token", delegation)
 		req.Header.Set("Content-Type", "application/json")
