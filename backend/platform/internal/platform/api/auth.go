@@ -1,0 +1,86 @@
+package api
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/Tencent/WeKnora/internal/platform/governance"
+)
+
+func safeAuthLoginURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" {
+		return ""
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "https" && scheme != "http" {
+		return ""
+	}
+	return trimmed
+}
+
+func (s *Server) authMode(w http.ResponseWriter, _ *http.Request) {
+	mode := "unconfigured"
+	demoEnabled := false
+	providerName := ""
+	ssoLoginURL := ""
+
+	switch {
+	case s.ResolveBrowserIdentity != nil:
+		mode = "shared_sso"
+		providerName = strings.TrimSpace(s.AuthProviderName)
+		if providerName == "" {
+			providerName = "企业共享身份源"
+		}
+		ssoLoginURL = safeAuthLoginURL(s.AuthLoginURL)
+	case s.AllowDemoIdentities:
+		mode = "demo"
+		demoEnabled = true
+		providerName = "本地验证身份"
+	}
+
+	Write(w, map[string]any{
+		"auth_mode":               mode,
+		"demo_identities_enabled": demoEnabled,
+		"provider_name":           providerName,
+		"sso_login_url":           ssoLoginURL,
+	})
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
+	p := Principal(r)
+	revoked := false
+	if revoker, ok := s.RevocationChecker.(governance.TokenRevoker); ok && revoker != nil {
+		now := time.Now().UTC()
+		if s.Now != nil {
+			now = s.Now().UTC()
+		}
+		if strings.TrimSpace(p.TokenID) != "" {
+			var exp time.Time
+			if p.Expires > 0 {
+				exp = time.Unix(p.Expires, 0).UTC()
+			}
+			revoker.RevokeToken(p.TokenID, exp)
+		}
+		cutoff := now
+		if p.IssuedAt > 0 {
+			if iat := time.Unix(p.IssuedAt, 0).UTC(); iat.After(cutoff) {
+				cutoff = iat
+			}
+		}
+		revoker.RevokeSubjectBefore(p.TenantID, p.UserID, cutoff)
+		revoked = true
+	}
+	s.event(p, "identity.logout", p.UserID, "success", "")
+	Write(w, map[string]any{
+		"logged_out": true,
+		"revoked":    revoked,
+	})
+	return nil
+}

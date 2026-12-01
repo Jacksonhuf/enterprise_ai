@@ -1,3 +1,8 @@
+import type { AuthModeInfo } from "./types";
+
+export const AUTH_TOKEN_KEY = "cognara_auth_token";
+export const DEMO_IDENTITY_KEY = "cognara_demo_identity";
+
 export class APIError extends Error {
   constructor(
     public status: number,
@@ -8,8 +13,113 @@ export class APIError extends Error {
     super(message);
   }
 }
+
+function readStorage(kind: "session" | "local", key: string): string {
+  try {
+    const store =
+      kind === "session"
+        ? typeof sessionStorage === "undefined"
+          ? null
+          : sessionStorage
+        : typeof localStorage === "undefined"
+          ? null
+          : localStorage;
+    return store?.getItem(key) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStorage(kind: "session" | "local", key: string, value: string | null) {
+  try {
+    const store =
+      kind === "session"
+        ? typeof sessionStorage === "undefined"
+          ? null
+          : sessionStorage
+        : typeof localStorage === "undefined"
+          ? null
+          : localStorage;
+    if (!store) return;
+    if (value === null) {
+      store.removeItem(key);
+    } else {
+      store.setItem(key, value);
+    }
+  } catch {
+    // Storage can be unavailable in restricted browser contexts.
+  }
+}
+
 export const credential = () =>
-  localStorage.getItem("cognara_demo_identity") || "";
+  readStorage("session", AUTH_TOKEN_KEY) ||
+  readStorage("local", DEMO_IDENTITY_KEY) ||
+  "";
+
+export function setAuthToken(token: string) {
+  const cleaned = token.trim();
+  writeStorage("local", DEMO_IDENTITY_KEY, null);
+  writeStorage("session", AUTH_TOKEN_KEY, cleaned || null);
+}
+
+export function setDemoIdentity(id: string) {
+  writeStorage("session", AUTH_TOKEN_KEY, null);
+  writeStorage("local", DEMO_IDENTITY_KEY, id);
+}
+
+export function clearCredentials() {
+  writeStorage("session", AUTH_TOKEN_KEY, null);
+  writeStorage("local", DEMO_IDENTITY_KEY, null);
+}
+
+export async function fetchAuthMode(): Promise<AuthModeInfo> {
+  const response = await fetch(prefix + "/auth-mode", {
+    headers: { Accept: "application/json" },
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new APIError(
+      response.status,
+      data.error?.code || "REQUEST_FAILED",
+      data.error?.message || "无法获取登录模式",
+      safeRequestID(data.request_id),
+    );
+  }
+  const mode =
+    data.auth_mode === "shared_sso" || data.auth_mode === "demo"
+      ? data.auth_mode
+      : "unconfigured";
+  const safeUrl =
+    typeof data.sso_login_url === "string" &&
+    /^https?:\/\//i.test(data.sso_login_url.trim())
+      ? data.sso_login_url.trim()
+      : "";
+  return {
+    auth_mode: mode,
+    demo_identities_enabled:
+      mode === "demo" && data.demo_identities_enabled === true,
+    provider_name:
+      typeof data.provider_name === "string" ? data.provider_name.trim() : "",
+    sso_login_url: safeUrl,
+  };
+}
+
+export async function logoutRemote(token: string): Promise<void> {
+  if (!token.trim()) return;
+  try {
+    await fetch(prefix + "/logout", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: "{}",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // Best-effort remote revocation; local credentials are already cleared.
+  }
+}
 export async function api<T = any>(
   path: string,
   init: RequestInit = {},

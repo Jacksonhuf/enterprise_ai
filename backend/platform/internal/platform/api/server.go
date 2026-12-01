@@ -76,6 +76,13 @@ type Server struct {
 	PreviousSigningKeys [][]byte
 	// RevocationChecker optionally verifies that delegations have not been revoked before introspect/authorization.
 	RevocationChecker governance.RevocationChecker
+	// IdentityDirectory optionally supplies tenant-scoped users, groups, and roles from a shared identity source.
+	IdentityDirectory governance.IdentityDirectory
+	// AuthProviderName and AuthLoginURL describe the shared SSO login entry for GET /api/v1/cognitive/auth-mode.
+	AuthProviderName string
+	AuthLoginURL     string
+	// Now optionally overrides the wall clock for token revocation cutoffs in tests.
+	Now func() time.Time
 	// PlatformURL is the F/G base URL for outbox mirror HTTP delivery (e.g. same host in multi-instance setups).
 	PlatformURL string
 	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
@@ -134,9 +141,29 @@ func (s *Server) browserPrincipal(r *http.Request) (governance.Principal, error)
 			(p.Role != "user" && p.Role != "engineer" && p.Role != "admin") {
 			return governance.Principal{}, fail(401, "AUTHENTICATION_REQUIRED", "请先登录")
 		}
+		groups := append([]string(nil), p.Groups...)
+		name := p.Name
+		scope := p.Scope
+		if s.IdentityDirectory != nil {
+			dirUser, ok, dirErr := s.IdentityDirectory.GetUser(r.Context(), p.TenantID, p.UserID)
+			if dirErr != nil {
+				return governance.Principal{}, fail(503, "CAPABILITY_UNAVAILABLE", "身份目录服务暂不可用")
+			}
+			if !ok || dirUser.Status != governance.DirectoryStatusActive {
+				return governance.Principal{}, fail(401, "AUTHENTICATION_REQUIRED", "当前身份已停用或不存在")
+			}
+			groups = append([]string(nil), dirUser.Groups...)
+			if strings.TrimSpace(name) == "" {
+				name = dirUser.Name
+			}
+			if strings.TrimSpace(scope) == "" {
+				scope = dirUser.Scope
+			}
+		}
 		return governance.Principal{
-			UserID: p.UserID, TenantID: p.TenantID, Name: p.Name, Role: p.Role,
-			Scope: p.Scope, Audience: "cognitive-business",
+			UserID: p.UserID, TenantID: p.TenantID, Name: name, Role: p.Role,
+			Scope: scope, Groups: groups, Audience: "cognitive-business",
+			IssuedAt: p.IssuedAt, Expires: p.Expires, TokenID: p.TokenID,
 		}, nil
 	}
 
@@ -182,12 +209,40 @@ func (s *Server) requireAdmin(p governance.Principal) error {
 	}
 	return nil
 }
+func (s *Server) effectiveGroups(ctx context.Context, p governance.Principal) ([]string, bool) {
+	if s.IdentityDirectory != nil {
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		user, ok, err := s.IdentityDirectory.GetUser(ctx, p.TenantID, p.UserID)
+		if err != nil || !ok || user.Status != governance.DirectoryStatusActive {
+			return nil, false
+		}
+		return user.Groups, true
+	}
+	return p.Groups, true
+}
+
 func (s *Server) canUse(st app.State, p governance.Principal, a app.App) bool {
+	return s.canUseContext(context.Background(), st, p, a)
+}
+
+func (s *Server) canUseContext(ctx context.Context, st app.State, p governance.Principal, a app.App) bool {
 	if a.TenantID != p.TenantID || a.CurrentReleaseID == nil {
 		return false
 	}
+	groups, active := s.effectiveGroups(ctx, p)
+	if !active {
+		return false
+	}
 	for _, g := range st.Grants {
-		if g.Active && g.TenantID == p.TenantID && g.ResourceID == a.ID && g.Action == "application.use" && g.Scope == p.Scope && ((g.SubjectType == "GROUP" && g.SubjectID == "all-users") || (g.SubjectType == "USER" && g.SubjectID == p.UserID)) {
+		if !g.Active || g.TenantID != p.TenantID || g.ResourceID != a.ID || g.Action != "application.use" || g.Scope != p.Scope {
+			continue
+		}
+		if g.SubjectType == "USER" && g.SubjectID == p.UserID {
+			return true
+		}
+		if g.SubjectType == "GROUP" && governance.HasGroup(groups, g.SubjectID) {
 			return true
 		}
 	}
@@ -312,6 +367,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		Write(w, map[string]any{"status": "UP", "mode": "validation", "model_execution": s.configuredModels()})
 	})
+	m.HandleFunc("GET /api/v1/cognitive/auth-mode", s.authMode)
+	add("POST /api/v1/cognitive/logout", s.logout)
 	add("GET /api/v1/cognitive/models", s.models)
 	add("POST /api/v1/cognitive/models/{id}/test", s.testModel)
 	add("GET /api/v1/cognitive/runtime-status", s.runtimeStatus)

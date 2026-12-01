@@ -6,8 +6,20 @@ import (
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"net/http"
+	"strings"
 	"time"
 )
+
+func (s *Server) demoDirectoryMode() bool {
+	return s.IdentityDirectory == nil && s.AllowDemoIdentities && s.ResolveBrowserIdentity == nil
+}
+
+func directoryStatusLabel(status string) string {
+	if status == governance.DirectoryStatusActive {
+		return "启用"
+	}
+	return "停用"
+}
 
 func (s *Server) governanceList(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
@@ -43,9 +55,69 @@ func (s *Server) governanceList(w http.ResponseWriter, r *http.Request) error {
 	var items any = []any{}
 	switch section {
 	case "users":
-		items = []map[string]any{{"id": "demo-user", "name": "张敏", "source": "验证账户", "group": "业务用户组", "status": "启用"}, {"id": "demo-engineer", "name": "应用开发者", "source": "验证账户", "group": "应用构建组", "status": "启用"}, {"id": "demo-admin", "name": "企业与平台管理员", "source": "验证账户", "group": "治理管理组", "status": "启用"}}
+		if s.IdentityDirectory != nil {
+			users, err := s.IdentityDirectory.ListUsers(r.Context(), p.TenantID)
+			if err != nil {
+				return fail(503, "CAPABILITY_UNAVAILABLE", "身份目录服务暂不可用")
+			}
+			groupNames := map[string]string{}
+			if groups, gErr := s.IdentityDirectory.ListGroups(r.Context(), p.TenantID); gErr == nil {
+				for _, g := range groups {
+					groupNames[g.ID] = g.Name
+				}
+			}
+			rows := make([]map[string]any, 0, len(users))
+			for _, u := range users {
+				labels := make([]string, 0, len(u.Groups))
+				for _, gid := range u.Groups {
+					if label, ok := groupNames[gid]; ok && label != "" {
+						labels = append(labels, label)
+					} else {
+						labels = append(labels, gid)
+					}
+				}
+				groupDisplay := "未分组"
+				if len(labels) > 0 {
+					groupDisplay = strings.Join(labels, "、")
+				}
+				rows = append(rows, map[string]any{
+					"id":     u.ID,
+					"name":   u.Name,
+					"source": u.Source,
+					"group":  groupDisplay,
+					"groups": u.Groups,
+					"role":   u.Role,
+					"status": directoryStatusLabel(u.Status),
+				})
+			}
+			items = rows
+		} else if s.demoDirectoryMode() && p.TenantID == "42" {
+			items = []map[string]any{{"id": "demo-user", "name": "张敏", "source": "验证账户", "group": "业务用户组", "status": "启用"}, {"id": "demo-engineer", "name": "应用开发者", "source": "验证账户", "group": "应用构建组", "status": "启用"}, {"id": "demo-admin", "name": "企业与平台管理员", "source": "验证账户", "group": "治理管理组", "status": "启用"}}
+		} else {
+			items = []map[string]any{}
+		}
 	case "groups":
-		items = []map[string]any{{"id": "all-users", "name": "业务用户组", "members": 3, "source": "本地验证配置", "status": "启用"}}
+		if s.IdentityDirectory != nil {
+			groups, err := s.IdentityDirectory.ListGroups(r.Context(), p.TenantID)
+			if err != nil {
+				return fail(503, "CAPABILITY_UNAVAILABLE", "身份目录服务暂不可用")
+			}
+			rows := make([]map[string]any, 0, len(groups))
+			for _, g := range groups {
+				rows = append(rows, map[string]any{
+					"id":      g.ID,
+					"name":    g.Name,
+					"members": g.Members,
+					"source":  g.Source,
+					"status":  directoryStatusLabel(g.Status),
+				})
+			}
+			items = rows
+		} else if s.demoDirectoryMode() && p.TenantID == "42" {
+			items = []map[string]any{{"id": "all-users", "name": "业务用户组", "members": 3, "source": "本地验证配置", "status": "启用"}}
+		} else {
+			items = []map[string]any{}
+		}
 	case "clients":
 		rows := []map[string]any{}
 		for _, a := range st.Apps {
@@ -55,7 +127,15 @@ func (s *Server) governanceList(w http.ResponseWriter, r *http.Request) error {
 		}
 		items = rows
 	case "roles":
-		items = []map[string]any{{"id": "user", "name": "普通业务用户", "operations": "已授权应用使用", "scope": "当前企业与数据范围"}, {"id": "engineer", "name": "AI应用开发者", "operations": "应用配置、发布与能力引用", "scope": "当前企业"}, {"id": "admin", "name": "企业与平台管理员", "operations": "身份授权与公共配置", "scope": "管理权不等于全部数据权"}}
+		if s.IdentityDirectory != nil {
+			roles, err := s.IdentityDirectory.ListRoles(r.Context(), p.TenantID)
+			if err != nil {
+				return fail(503, "CAPABILITY_UNAVAILABLE", "身份目录服务暂不可用")
+			}
+			items = roles
+		} else {
+			items = []map[string]any{{"id": "user", "name": "普通业务用户", "operations": "已授权应用使用", "scope": "当前企业与数据范围"}, {"id": "engineer", "name": "AI应用开发者", "operations": "应用配置、发布与能力引用", "scope": "当前企业"}, {"id": "admin", "name": "企业与平台管理员", "operations": "身份授权与公共配置", "scope": "管理权不等于全部数据权"}}
+		}
 	case "grants":
 		rows := []app.Grant{}
 		for _, g := range st.Grants {
@@ -72,6 +152,9 @@ func (s *Server) governanceList(w http.ResponseWriter, r *http.Request) error {
 				continue
 			}
 			if e.TenantID == "" {
+				if !s.demoDirectoryMode() {
+					continue
+				}
 				actor, err := governance.DemoIdentity(e.ActorID)
 				if err != nil || actor.TenantID != p.TenantID {
 					continue
@@ -173,15 +256,36 @@ func (s *Server) createGrant(w http.ResponseWriter, r *http.Request) error {
 	if req.Scope != "east" {
 		return fail(400, "INVALID_REQUEST", "验证集当前只支持华东范围")
 	}
+	var subjectVerified bool
+	switch req.SubjectType {
+	case "USER":
+		if s.IdentityDirectory != nil {
+			user, ok, err := s.IdentityDirectory.GetUser(r.Context(), p.TenantID, req.SubjectID)
+			if err != nil {
+				return fail(503, "CAPABILITY_UNAVAILABLE", "身份目录服务暂不可用")
+			}
+			subjectVerified = ok && user.TenantID == p.TenantID && user.Status == governance.DirectoryStatusActive
+		} else if s.demoDirectoryMode() {
+			subject, err := governance.DemoIdentity(req.SubjectID)
+			subjectVerified = err == nil && subject.TenantID == p.TenantID
+		}
+	case "GROUP":
+		if s.IdentityDirectory != nil {
+			group, ok, err := s.IdentityDirectory.GetGroup(r.Context(), p.TenantID, req.SubjectID)
+			if err != nil {
+				return fail(503, "CAPABILITY_UNAVAILABLE", "身份目录服务暂不可用")
+			}
+			subjectVerified = ok && group.TenantID == p.TenantID && group.Status == governance.DirectoryStatusActive
+		} else if s.demoDirectoryMode() {
+			subjectVerified = req.SubjectID == "all-users" && p.TenantID == "42"
+		}
+	}
 	g := app.Grant{ID: app.ID("grant"), TenantID: p.TenantID, SubjectType: req.SubjectType, SubjectID: req.SubjectID, ResourceType: req.ResourceType, ResourceID: req.ResourceID, Action: req.Action, Scope: req.Scope, Active: true}
 	mutate := func(st *app.State) error {
 		valid := false
 		switch req.SubjectType {
-		case "USER":
-			subject, err := governance.DemoIdentity(req.SubjectID)
-			valid = err == nil && subject.TenantID == p.TenantID
-		case "GROUP":
-			valid = req.SubjectID == "all-users" && p.TenantID == "42"
+		case "USER", "GROUP":
+			valid = subjectVerified
 		case "APPLICATION":
 			subject, ok := st.Apps[req.SubjectID]
 			valid = ok && subject.TenantID == p.TenantID

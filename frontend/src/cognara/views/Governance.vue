@@ -220,7 +220,7 @@
       role="dialog"
       aria-modal="true"
       aria-label="新增资源授权"
-      :confirm-btn="{ content: grantMutation.visible ? '确认授权' : '审阅授权', loading: grantMutation.saving, disabled: appsLoading || !!appsError || grantMutation.blocked }"
+      :confirm-btn="{ content: grantMutation.visible ? '确认授权' : '审阅授权', loading: grantMutation.saving, disabled: appsLoading || directoryLoading || !!appsError || !!directoryError || !grant.subject_id || !grant.resource_id || grantMutation.blocked }"
       @confirm="saveGrant"
       ><section class="drawer-intro">
         <span>资源授权</span>
@@ -229,7 +229,9 @@
       </section>
       <t-alert v-if="appsError" theme="error" :message="appsError" />
       <t-button v-if="appsError" variant="text" @click="loadApps">重新加载应用选项</t-button>
-      <t-loading :loading="appsLoading"><t-form class="grant-form" label-align="top" :disabled="grantMutation.visible || grantMutation.saving || grantMutation.blocked"
+      <t-alert v-if="directoryError" theme="error" :message="directoryError" />
+      <t-button v-if="directoryError" variant="text" @click="loadDirectorySubjects">重新加载身份目录</t-button>
+      <t-loading :loading="appsLoading || directoryLoading"><t-form class="grant-form" label-align="top" :disabled="grantMutation.visible || grantMutation.saving || grantMutation.blocked"
         ><t-form-item label="主体类型"
           ><t-select
             v-model="grant.subject_type"
@@ -338,6 +340,12 @@ import {
 } from "../governanceFilters";
 import { loadApplicationOptions } from "../applicationOptions";
 import type { Application } from "../types";
+import {
+  buildGrantSubjectOptions,
+  normalizeDirectorySubjects,
+  resolveDirectorySubjectLabel,
+  type DirectorySubjectRow,
+} from "../governanceSubjects";
 import { RequestGeneration } from "../requestGeneration";
 import { DebouncedRunner } from "../debouncedRunner";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
@@ -358,11 +366,15 @@ const route = useRoute(),
   apps = ref<Application[]>([]),
   appsLoading = ref(false),
   appsError = ref(""),
+  directoryUsers = ref<DirectorySubjectRow[]>([]),
+  directoryGroups = ref<DirectorySubjectRow[]>([]),
+  directoryLoading = ref(false),
+  directoryError = ref(""),
   grant = ref({
     subject_type: "GROUP",
-    subject_id: "all-users",
+    subject_id: "",
     resource_type: "APPLICATION",
-    resource_id: "channel-replenishment",
+    resource_id: "",
     action: "application.use",
     scope: "east",
   });
@@ -421,7 +433,7 @@ const reloadingGrant=ref(false);
 const pageController=new AbortController();
 const staticRequests=new RequestGeneration();
 const filterQueued=ref(false);
-let pageActive=true,appsGeneration=0,auditNavigation=0;
+let pageActive=true,appsGeneration=0,directoryGeneration=0,auditNavigation=0;
 const accessTabs = {
     users: "企业用户",
     groups: "用户组",
@@ -534,6 +546,7 @@ onBeforeUnmount(()=>{
   filterDebounce.cancel();
   filterQueued.value=false;
   appsGeneration++;
+  directoryGeneration++;
   auditNavigation++;
   staticRequests.dispose();
   pageController.abort();
@@ -590,10 +603,13 @@ watch(section, async (next, previous) => {
   if (pageActive && isAccess.value && !apps.value.length && !appsLoading.value) {
     await loadApps();
   }
+  if (pageActive && isAccess.value && !directoryUsers.value.length && !directoryGroups.value.length && !directoryLoading.value) {
+    await loadDirectorySubjects();
+  }
 });
 watch(() => collection.error, value => {if(value)selected.value=null;});
 watch(
-  () => [error.value, collection.error, appsError.value, grantMutation.error, exceptionChange.error],
+  () => [error.value, collection.error, appsError.value, directoryError.value, grantMutation.error, exceptionChange.error],
   values => {
     const message = values.find(value => typeof value === "string" && value.trim());
     if (message) announceAssertive(message);
@@ -606,10 +622,6 @@ const columns = computed(() => columnMap[section.value] || []),
     ),
   );
 const labels: Record<string, string> = {
-  "demo-user": "张敏",
-  "demo-engineer": "应用开发者",
-  "demo-admin": "管理员",
-  "all-users": "业务用户组",
   "channel-replenishment": "渠道补货助手",
   "replenishment-gap": "补货缺口分析",
   "chip-gap-metric": "物料原始缺口",
@@ -636,7 +648,13 @@ function display(v: any, key = "") {
   if (section.value === "settings" && key === "value") return v == null ? "—" : String(v);
   if (key === "occurred_at") return formatDateTime(v, preferences.timezone);
   if (v == null) return "—";
-  return apps.value.find(a=>a.app_id===String(v))?.draft.basic.name || labels[String(v)] || String(v);
+  const raw = String(v);
+  return (
+    apps.value.find(a=>a.app_id===raw)?.draft.basic.name ||
+    resolveDirectorySubjectLabel(raw, directoryUsers.value, directoryGroups.value) ||
+    labels[raw] ||
+    raw
+  );
 }
 function scrollGovernanceTable(event: KeyboardEvent) {
   const region = event.currentTarget as HTMLElement | null;
@@ -695,9 +713,43 @@ function changeTab(v: any) {
 onMounted(async () => {
   await load();
   if (pageActive && isAccess.value) {
-    await loadApps();
+    await Promise.all([loadApps(), loadDirectorySubjects()]);
   }
 });
+function syncGrantDefaults() {
+  if (hasGrantTarget.value) return;
+  if (!subjectOptions.value.some((opt) => opt.value === grant.value.subject_id)) {
+    grant.value.subject_id = subjectOptions.value[0]?.value || "";
+  }
+  if (!resourceOptions.value.some((opt) => opt.value === grant.value.resource_id)) {
+    grant.value.resource_id = resourceOptions.value[0]?.value || "";
+    resetAction();
+  }
+}
+async function loadDirectorySubjects() {
+  if (directoryLoading.value) return;
+  const generation = ++directoryGeneration;
+  directoryLoading.value = true;
+  directoryError.value = "";
+  try {
+    const [usersRes, groupsRes] = await Promise.all([
+      api(prefix + "/governance/users", { signal: pageController.signal }),
+      api(prefix + "/governance/groups", { signal: pageController.signal }),
+    ]);
+    if (generation !== directoryGeneration) return;
+    directoryUsers.value = normalizeDirectorySubjects(usersRes?.items);
+    directoryGroups.value = normalizeDirectorySubjects(groupsRes?.items);
+    syncGrantDefaults();
+  } catch (e) {
+    if (generation === directoryGeneration) {
+      directoryUsers.value = [];
+      directoryGroups.value = [];
+      directoryError.value = formatAPIError(e);
+    }
+  } finally {
+    if (generation === directoryGeneration) directoryLoading.value = false;
+  }
+}
 async function loadApps() {
   if (appsLoading.value) return;
   const generation=++appsGeneration;
@@ -708,7 +760,10 @@ async function loadApps() {
       if (cursor !== null) params.set("cursor", cursor);
       return api(prefix + "/apps?" + params, { signal: pageController.signal });
     });
-    if(generation===appsGeneration)apps.value=loaded;
+    if(generation===appsGeneration){
+      apps.value=loaded;
+      syncGrantDefaults();
+    }
   } catch (e) { if(generation===appsGeneration)appsError.value = formatAPIError(e); }
   finally { if(generation===appsGeneration)appsLoading.value = false; }
 }
@@ -734,15 +789,12 @@ async function load() {
   finally { if(staticRequests.isCurrent(request))staticLoading.value = false; }
 }
 const subjectOptions = computed(() =>
-  grant.value.subject_type === "APPLICATION"
-    ? apps.value.map((a) => ({ label: a.draft.basic.name, value: a.app_id }))
-    : grant.value.subject_type === "USER"
-      ? [
-          { label: "张敏", value: "demo-user" },
-          { label: "应用开发者", value: "demo-engineer" },
-          { label: "管理员", value: "demo-admin" },
-        ]
-      : [{ label: "业务用户组", value: "all-users" }],
+  buildGrantSubjectOptions(
+    grant.value.subject_type,
+    apps.value,
+    directoryUsers.value,
+    directoryGroups.value,
+  ),
 );
 const resourceOptions = computed(() =>
   grant.value.resource_type === "APPLICATION"
@@ -828,12 +880,15 @@ function openGrant(){
  }else if(grantTarget.value){
    grant.value.subject_type="GROUP";
    resetGrant();
+ }else{
+   syncGrantDefaults();
  }
  grantVisible.value=true;
+ if(!directoryLoading.value && (directoryError.value || (!directoryUsers.value.length && !directoryGroups.value.length))) void loadDirectorySubjects();
 }
 function closeGrant(){if(grantMutation.saving)return;grantVisible.value=false;grantMutation.close()}
 async function saveGrant(){
- if(appsLoading.value||appsError.value||grantMutation.saving||grantMutation.blocked)return;
+ if(appsLoading.value||directoryLoading.value||appsError.value||directoryError.value||!grant.value.subject_id||!grant.value.resource_id||grantMutation.saving||grantMutation.blocked)return;
  if(grantMutation.visible&&grantMutation.kind==="CREATE"){await commitGrantMutation();return}
  grantMutation.openCreate(grant.value,grantReview(grant.value));
 }

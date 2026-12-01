@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { createPinia, setActivePinia } from "pinia";
+import { AUTH_TOKEN_KEY, DEMO_IDENTITY_KEY, credential } from "./api";
+import {
+  RECENT_APPLICATIONS_KEY,
+  readRecentApplications,
+  rememberRecentApplication,
+} from "./recentApplications";
+import { useCognaraAuth } from "./stores/auth";
+
+function createMemoryStorage() {
+  const map = new Map<string, string>();
+  return {
+    getItem(key: string) {
+      return map.has(key) ? map.get(key)! : null;
+    },
+    setItem(key: string, value: string) {
+      map.set(key, value);
+    },
+    removeItem(key: string) {
+      map.delete(key);
+    },
+  };
+}
+
+function setupStores() {
+  setActivePinia(createPinia());
+  const local = createMemoryStorage();
+  const session = createMemoryStorage();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: local,
+  });
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: session,
+  });
+  return { auth: useCognaraAuth(), local, session };
+}
+
+const jsonResp = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+test("loadAuthMode reflects shared_sso, demo, and fail-closed unconfigured modes", async (t) => {
+  const { auth } = setupStores();
+
+  t.mock.method(globalThis, "fetch", async () =>
+    jsonResp({
+      auth_mode: "shared_sso",
+      demo_identities_enabled: true, // client must ignore true when mode is shared_sso
+      provider_name: "企业 OIDC",
+      sso_login_url: "javascript:alert(1)",
+    }),
+  );
+  const sso = await auth.loadAuthMode();
+  assert.equal(sso.auth_mode, "shared_sso");
+  assert.equal(sso.demo_identities_enabled, false);
+  assert.equal(sso.provider_name, "企业 OIDC");
+  assert.equal(sso.sso_login_url, "");
+  assert.equal(auth.authMode, "shared_sso");
+  assert.equal(auth.demoIdentitiesEnabled, false);
+
+  t.mock.method(globalThis, "fetch", async () =>
+    jsonResp({ error: { message: "服务不可用" } }, 503),
+  );
+  await assert.rejects(() => auth.loadAuthMode());
+  assert.equal(auth.authMode, "unconfigured");
+  assert.equal(auth.demoIdentitiesEnabled, false);
+  assert.ok(auth.authModeError);
+});
+
+test("loginWithToken stores bearer JWT in sessionStorage only and clears stale demo identity", async (t) => {
+  const { auth, local, session } = setupStores();
+  local.setItem(DEMO_IDENTITY_KEY, "demo-admin");
+
+  const seenAuthHeaders: string[] = [];
+  t.mock.method(globalThis, "fetch", async (path: any, init?: RequestInit) => {
+    const authHeader = (init?.headers as Record<string, string>)?.Authorization || "";
+    seenAuthHeaders.push(authHeader);
+    if (String(path).endsWith("/me")) {
+      return jsonResp({
+        tenant_id: "42",
+        actor_user_id: "corp-alice",
+        name: "陈晓",
+        role: "user",
+        scope: "east",
+        groups: ["supply-east"],
+      });
+    }
+    if (String(path).endsWith("/runtime-status")) {
+      return jsonResp({ models_configured: true, mode: "production" });
+    }
+    return jsonResp({ revision: "r1", values: { density: "comfortable", language: "zh-CN", timezone: "" } });
+  });
+
+  await auth.loginWithToken("eyJhbGciOiJSUzI1NiJ9.payload.sig");
+  assert.equal(local.getItem(DEMO_IDENTITY_KEY), null);
+  assert.equal(session.getItem(AUTH_TOKEN_KEY), "eyJhbGciOiJSUzI1NiJ9.payload.sig");
+  assert.equal(credential(), "eyJhbGciOiJSUzI1NiJ9.payload.sig");
+  assert.equal(auth.user?.actor_user_id, "corp-alice");
+  assert.deepEqual(auth.user?.groups, ["supply-east"]);
+  assert.ok(seenAuthHeaders.every((h) => h === "Bearer eyJhbGciOiJSUzI1NiJ9.payload.sig"));
+});
+
+test("signOut revokes token remotely and wipes session token, demo identity, recent apps, and store state", async (t) => {
+  const { auth, local, session } = setupStores();
+  session.setItem(AUTH_TOKEN_KEY, "jwt-active-token");
+  local.setItem(DEMO_IDENTITY_KEY, "demo-user");
+  rememberRecentApplication(
+    { app_id: "channel-replenishment", name: "渠道补货助手", description: "补货分析" },
+    local,
+  );
+  assert.equal(readRecentApplications(local).length, 1);
+
+  auth.user = {
+    tenant_id: "42",
+    actor_user_id: "corp-alice",
+    name: "陈晓",
+    role: "user",
+    scope: "east",
+    groups: ["supply-east"],
+  };
+  auth.modelsConfigured = true;
+
+  let logoutCalled = false;
+  let logoutAuthHeader = "";
+  let logoutMethod = "";
+  t.mock.method(globalThis, "fetch", async (path: any, init?: RequestInit) => {
+    if (String(path).endsWith("/logout")) {
+      logoutCalled = true;
+      logoutMethod = init?.method || "";
+      logoutAuthHeader = (init?.headers as Record<string, string>)?.Authorization || "";
+      // Credentials must already be cleared before remote logout completes
+      assert.equal(credential(), "");
+      assert.equal(auth.user, null);
+      return jsonResp({ logged_out: true, revoked: true });
+    }
+    return jsonResp({});
+  });
+
+  await auth.signOut();
+  assert.equal(logoutCalled, true);
+  assert.equal(logoutMethod, "POST");
+  assert.equal(logoutAuthHeader, "Bearer jwt-active-token");
+  assert.equal(session.getItem(AUTH_TOKEN_KEY), null);
+  assert.equal(local.getItem(DEMO_IDENTITY_KEY), null);
+  assert.equal(local.getItem(RECENT_APPLICATIONS_KEY), null);
+  assert.equal(auth.user, null);
+  assert.equal(auth.modelsConfigured, false);
+});
+
+test("UI sources do not treat hardcoded demo lists as real identities", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const loginSource = readFileSync(join(here, "views", "Login.vue"), "utf8");
+  const governanceSource = readFileSync(join(here, "views", "Governance.vue"), "utf8");
+
+  assert.match(loginSource, /auth\.authMode === 'shared_sso'/);
+  assert.match(loginSource, /auth\.authMode === 'demo'/);
+  assert.doesNotMatch(governanceSource, /"demo-user"|"demo-engineer"|"demo-admin"|"all-users"/);
+});

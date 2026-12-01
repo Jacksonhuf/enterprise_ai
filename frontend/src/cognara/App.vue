@@ -129,7 +129,7 @@
             auth.user?.name?.slice(0, 1) || "人"
           }}</span><span v-if="!collapsed"
             ><strong>{{ auth.user?.name }}</strong
-            ><small>演示企业 · {{ roleLabel }}</small></span
+            ><small>{{ tenantDisplayName }} · {{ roleLabel }}</small></span
           >
         </button>
         <div
@@ -160,7 +160,7 @@
             <span class="tenant-mark" aria-hidden="true">企</span>
             <div>
               <small>当前企业</small>
-              <strong>演示企业</strong>
+              <strong>{{ tenantDisplayName }}</strong>
               <router-link
                 v-if="auth.isAdmin"
                 class="account-tenant-link"
@@ -390,6 +390,12 @@ const roleLabel = computed(
       auth.user?.role || "user"
     ],
 );
+const tenantDisplayName = computed(() => {
+  if (auth.authMode === "shared_sso") {
+    return auth.user?.tenant_id ? `企业 #${auth.user.tenant_id}` : "当前企业";
+  }
+  return "演示企业";
+});
 const visibleGroups = computed(() => {
   const groups = [{ label: "应用", items: [{ label: "应用", path: "/apps", mark: "应" }] }];
   if (auth.canBuild)
@@ -455,9 +461,17 @@ async function newChat() {
   } catch (e) { sessionError.value = formatAPIError(e); }
   finally { creatingSession.value = false; }
 }
-function logout() {
+async function logout() {
   closeAccount(false);
-  auth.logout();
+  renameDraft.close();
+  navQuery.value = "";
+  historyQuery.value = "";
+  sessionError.value = "";
+  sessionPages.invalidate();
+  sessionPages.items = [];
+  sessionPages.nextCursor = null;
+  sessionPages.error = "";
+  await auth.signOut();
   router.push("/login");
 }
 </script>

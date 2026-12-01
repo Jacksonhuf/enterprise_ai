@@ -1,50 +1,122 @@
 <template>
   <div class="login-page" :aria-busy="loading">
-    <section ref="loginCard" class="login-card">
+    <section ref="loginCard" class="login-card" :aria-busy="checkingMode">
       <header class="login-brand-row">
         <Brand />
-        <span class="login-env">验证环境</span>
+        <span class="login-env">{{ envBadge }}</span>
       </header>
       <span class="login-eyebrow">企业认知平台</span>
       <h1>登录 Cognara</h1>
-      <p class="muted login-subtitle">选择验证身份，进入应用构建、受控对话与治理工作台。</p>
-      <t-alert
-        theme="info"
-        message="当前使用验证账户；未连接企业SSO，不接收真实密码。"
-      /><label class="field-label">选择验证身份</label
-      ><t-select
-        v-model="identity"
-        :options="identities"
-        aria-label="选择验证身份"
-        @enter="login"
-      />
-      <div class="identity-preview">
-        <span class="identity-avatar" aria-hidden="true">{{ selectedIdentity.mark }}</span>
-        <div>
-          <strong>{{ selectedIdentity.label }}</strong>
-          <p>{{ selectedIdentity.description }}</p>
+
+      <template v-if="checkingMode">
+        <p class="muted login-subtitle">正在检查当前环境的身份认证模式…</p>
+        <div class="login-assurance">
+          <span>企业身份校验</span><span>按服务端模式生效</span>
         </div>
-      </div>
-      <t-alert v-if="error" theme="error" aria-live="off" :message="error" /><t-button
-        block
-        theme="primary"
-        :loading="loading"
-        :disabled="loading"
-        @click="login"
-        >进入验证工作台</t-button
-      >
-      <div class="login-assurance">
-        <span>本地验证</span><span>合成业务数据</span><span>不接收生产凭据</span>
-      </div>
-      <p class="login-footnote">运行服务只监听本机。请勿在此输入生产凭据。</p>
+      </template>
+
+      <template v-else-if="auth.authMode === 'shared_sso'">
+        <p class="muted login-subtitle">
+          通过{{ auth.authProviderName || "企业共享身份源" }}认证进入应用构建、受控对话与治理工作台。
+        </p>
+        <t-alert
+          theme="info"
+          message="当前已接入企业共享身份源；演示验证账户已禁用。"
+        />
+        <a
+          v-if="auth.ssoLoginUrl"
+          class="sso-link-button"
+          :href="auth.ssoLoginUrl"
+          rel="noopener noreferrer"
+          >前往企业单点登录（SSO）</a
+        >
+        <label class="field-label" for="shared-identity-token">共享身份令牌（Bearer JWT）</label>
+        <input
+          id="shared-identity-token"
+          v-model="sharedToken"
+          class="shared-token-input"
+          type="password"
+          autocomplete="off"
+          placeholder="粘贴企业身份源签发的访问令牌"
+          @keydown.enter.prevent="loginWithSharedToken"
+        />
+        <t-alert v-if="error" theme="error" aria-live="off" :message="error" />
+        <t-button
+          block
+          theme="primary"
+          :loading="loading"
+          :disabled="loading || !sharedToken.trim()"
+          @click="loginWithSharedToken"
+          >使用共享身份登录</t-button
+        >
+        <div class="login-assurance">
+          <span>共享身份源</span><span>按租户与用户组授权</span><span>退出即撤销</span>
+        </div>
+        <p class="login-footnote">令牌仅存于当前浏览器会话，退出时将向服务端申请撤销并清理本地缓存。</p>
+      </template>
+
+      <template v-else-if="auth.authMode === 'demo'">
+        <p class="muted login-subtitle">选择验证身份，进入应用构建、受控对话与治理工作台。</p>
+        <t-alert
+          theme="info"
+          message="当前使用本地验证账户；未连接企业SSO，不接收真实密码。"
+        /><label class="field-label">选择验证身份</label
+        ><t-select
+          v-model="identity"
+          :options="identities"
+          aria-label="选择验证身份"
+          @enter="login"
+        />
+        <div class="identity-preview">
+          <span class="identity-avatar" aria-hidden="true">{{ selectedIdentity.mark }}</span>
+          <div>
+            <strong>{{ selectedIdentity.label }}</strong>
+            <p>{{ selectedIdentity.description }}</p>
+          </div>
+        </div>
+        <t-alert v-if="error" theme="error" aria-live="off" :message="error" /><t-button
+          block
+          theme="primary"
+          :loading="loading"
+          :disabled="loading"
+          @click="login"
+          >进入验证工作台</t-button
+        >
+        <div class="login-assurance">
+          <span>本地验证</span><span>合成业务数据</span><span>不接收生产凭据</span>
+        </div>
+        <p class="login-footnote">运行服务只监听本机。请勿在此输入生产凭据。</p>
+      </template>
+
+      <template v-else>
+        <p class="muted login-subtitle">当前环境尚未配置可用的企业身份认证源，已按安全策略拒绝登录。</p>
+        <t-alert
+          theme="error"
+          aria-live="off"
+          :message="error || auth.authModeError || '未配置共享身份源且已禁用本地验证账户，请联系平台管理员。'"
+        />
+        <t-button
+          block
+          theme="default"
+          :loading="loading || checkingMode"
+          :disabled="loading || checkingMode"
+          @click="checkMode"
+          >重新检测身份模式</t-button
+        >
+        <div class="login-assurance">
+          <span>默认拒绝</span><span>未回退演示账户</span>
+        </div>
+        <p class="login-footnote">生产环境不会自动展示本地演示账户列表。</p>
+      </template>
     </section>
   </div>
 </template>
 <script setup lang="ts">
 import { Alert as TAlert } from "tdesign-vue-next/es/alert";
 import { Button as TButton } from "tdesign-vue-next/es/button";
+import { Input as TInput } from "tdesign-vue-next/es/input";
 import { Select as TSelect } from "tdesign-vue-next/es/select";
-import { ref, computed, onBeforeUnmount, onMounted, nextTick } from "vue";
+import { ref, computed, onBeforeUnmount, onMounted, nextTick, watch } from "vue";
 import { useRouter } from "vue-router";
 import Brand from "../components/Brand.vue";
 import { useCognaraAuth } from "../stores/auth";
@@ -52,7 +124,9 @@ import { announceAssertive, announcePolite } from "../liveAnnouncements";
 const auth = useCognaraAuth(),
   router = useRouter(),
   identity = ref("demo-user"),
+  sharedToken = ref(""),
   loginCard = ref<HTMLElement | null>(null),
+  checkingMode = ref(true),
   loading = ref(false),
   error = ref("");
 const identities = [
@@ -62,20 +136,75 @@ const identities = [
   { label: "隔离验证账户 · 另一企业", value: "demo-outsider", mark: "隔", description: "验证跨企业隔离，不应看到当前企业业务内容。" },
 ];
 const selectedIdentity = computed(() => identities.find(item => item.value === identity.value) || identities[0]);
+const envBadge = computed(() =>
+  auth.authMode === "shared_sso"
+    ? "共享身份"
+    : auth.authMode === "demo"
+      ? "验证环境"
+      : "未配置认证",
+);
 let pageActive = true;
-onMounted(async () => {
+async function syncDemoSelectLabel() {
   await nextTick();
   loginCard.value?.querySelector<HTMLInputElement>(".t-select input")?.setAttribute("aria-label", "选择验证身份");
+}
+async function checkMode() {
+  checkingMode.value = true;
+  error.value = "";
+  try {
+    await auth.loadAuthMode();
+  } catch (e) {
+    if (pageActive) {
+      error.value = (e as Error).message || "无法获取身份认证模式";
+      announceAssertive(error.value);
+    }
+  } finally {
+    if (pageActive) {
+      checkingMode.value = false;
+      if (auth.authMode === "demo") await syncDemoSelectLabel();
+    }
+  }
+}
+watch(() => auth.authMode, async (mode) => {
+  if (mode === "demo" && pageActive) await syncDemoSelectLabel();
+});
+onMounted(async () => {
+  await checkMode();
 });
 onBeforeUnmount(() => { pageActive = false; });
 async function login() {
-  if (loading.value) return;
+  if (loading.value || auth.authMode !== "demo") return;
   loading.value = true;
   error.value = "";
   announcePolite("正在验证身份");
   try {
     await auth.login(identity.value);
     if (!pageActive) return;
+    router.push("/apps");
+  } catch (e) {
+    if (pageActive) {
+      error.value = (e as Error).message;
+      announceAssertive(error.value);
+    }
+  } finally {
+    if (pageActive) loading.value = false;
+  }
+}
+async function loginWithSharedToken() {
+  if (loading.value || auth.authMode !== "shared_sso") return;
+  const token = sharedToken.value.trim();
+  if (!token) {
+    error.value = "请输入企业身份令牌";
+    announceAssertive(error.value);
+    return;
+  }
+  loading.value = true;
+  error.value = "";
+  announcePolite("正在校验企业身份令牌");
+  try {
+    await auth.loginWithToken(token);
+    if (!pageActive) return;
+    sharedToken.value = "";
     router.push("/apps");
   } catch (e) {
     if (pageActive) {
@@ -129,6 +258,41 @@ async function login() {
   text-transform:uppercase;
 }
 .login-subtitle { line-height:1.7; }
+.sso-link-button {
+  display:block;
+  margin:0 0 16px;
+  padding:10px 14px;
+  border:1px solid #c9d6f6;
+  border-radius:8px;
+  background:#f4f7ff;
+  color:#3154c7;
+  font-size:13px;
+  font-weight:600;
+  text-align:center;
+  text-decoration:none;
+}
+.sso-link-button:hover {
+  background:#eaf0ff;
+}
+.shared-token-input {
+  display:block;
+  width:100%;
+  box-sizing:border-box;
+  height:36px;
+  margin:0 0 16px;
+  padding:0 12px;
+  border:1px solid #d5dce8;
+  border-radius:6px;
+  background:#fff;
+  color:#1f2937;
+  font-size:13px;
+  outline:none;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+.shared-token-input:focus-visible {
+  border-color:#3154c7;
+  box-shadow:0 0 0 2px rgba(49,84,199,.18);
+}
 .identity-preview {
   display:flex;
   align-items:flex-start;

@@ -11,6 +11,7 @@ export interface RecentApplication {
 export interface RecentApplicationStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 function browserStorage(): RecentApplicationStorage | null {
@@ -121,4 +122,19 @@ export function forgetRecentApplication(
     ? readRecentApplications(storage).filter(row => row.app_id !== id)
     : readRecentApplications(storage);
   return writeRecentApplications(rows, storage);
+}
+
+export function clearRecentApplications(
+  storage: RecentApplicationStorage | null = browserStorage(),
+): void {
+  if (!storage) return;
+  try {
+    if (typeof storage.removeItem === "function") {
+      storage.removeItem(RECENT_APPLICATIONS_KEY);
+      return;
+    }
+    storage.setItem(RECENT_APPLICATIONS_KEY, "[]");
+  } catch {
+    // Storage can be unavailable in restricted browser contexts.
+  }
 }

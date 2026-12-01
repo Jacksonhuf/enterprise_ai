@@ -62,6 +62,14 @@ export interface Principal {
   name: string;
   role: "user" | "engineer" | "admin";
   scope: string;
+  groups?: string[];
+}
+export type AuthModeKind = "shared_sso" | "demo" | "unconfigured";
+export interface AuthModeInfo {
+  auth_mode: AuthModeKind;
+  demo_identities_enabled: boolean;
+  provider_name: string;
+  sso_login_url: string;
 }
 export interface Asset {
   asset_id: string;
