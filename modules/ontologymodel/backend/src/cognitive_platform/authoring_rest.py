@@ -287,3 +287,19 @@ def discover_models(services, data):
 @router.post("/api/b1/model-discovery")
 async def discover_ontology_models(request: Request, trusted: Trusted):
     return await dispatch(request, trusted, ModelDiscovery, discover_models)
+
+
+class VersionComparison(VersionSelector):
+    compare_to: str = Field(min_length=1, max_length=64)
+    offset: int = Field(default=0, ge=0, le=100_000)
+
+
+def compare_ontology_versions(services, data):
+    baseline = data.key()
+    target = Version(baseline.model, data.compare_to)
+    return services.models.compare_versions(services.evidence, baseline, target, offset=data.offset)
+
+
+@router.post("/api/b1/version-comparison")
+async def get_version_comparison(request: Request, trusted: Trusted):
+    return await dispatch(request, trusted, VersionComparison, compare_ontology_versions)

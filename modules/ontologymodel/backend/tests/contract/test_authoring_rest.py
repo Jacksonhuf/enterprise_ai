@@ -23,7 +23,9 @@ class AuthoringPolicy(_Policy):
         self.denied_actions = denied_actions
 
     def grant(self, principal, request):
-        if request.action not in self.denied_actions:
+        if request.action not in self.denied_actions and not any(
+            (request.action, item) in self.denied_actions for item in request.scope
+        ):
             return super().grant(principal, request)
 
 
@@ -209,3 +211,32 @@ def test_model_discovery_is_limited_to_host_scope_and_model_grants():
     denied = TestClient(make_app(denied_actions={"b1.list_versions"}, model_scope=scope))
     assert denied.post(IMPORT, json=payload(), headers=HEADERS).status_code == 200
     assert denied.post(path, json={}, headers=HEADERS).json()["items"] == []
+
+def test_version_comparison_reports_structure_and_requires_both_version_grants():
+    denied = set()
+    client = TestClient(make_app(denied_actions=denied))
+    baseline = TTL + b" <urn:orders:Legacy> a owl:Class ."
+    target = (TTL + b" <urn:orders:Order> <http://www.w3.org/2000/01/rdf-schema#label> \"New label\" ."
+              b" <urn:orders:New> a owl:Class ."
+              b" <urn:orders:related> a owl:ObjectProperty ;"
+              b" <http://www.w3.org/2000/01/rdf-schema#domain> <urn:orders:Order> ;"
+              b" <http://www.w3.org/2000/01/rdf-schema#range> <urn:orders:New> .")
+    assert client.post(IMPORT, json=payload(baseline), headers=HEADERS).status_code == 200
+    assert client.post(IMPORT, json={**payload(target), "version": "2"}, headers=HEADERS).status_code == 200
+    path = "/api/b1/version-comparison"
+    query = {"domain": "orders", "model": "order-model", "version": "1", "compare_to": "2"}
+    response = client.post(path, json=query, headers=HEADERS)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["totals"] == {"ADDED": 3, "REMOVED": 1, "CHANGED": 1}
+    assert data["baseline_digest"] != data["target_digest"]
+    assert {"type": "ENTITY", "action": "CHANGED", "iri": "urn:orders:Order", "fields": ["labels"]} in data["items"]
+    assert {"type": "RELATION", "action": "ADDED", "source": "urn:orders:Order",
+            "predicate": "urn:orders:related", "target": "urn:orders:New"} in data["items"]
+    assert client.post(path, json={**query, "compare_to": "1"}, headers=HEADERS).status_code == 422
+    assert client.post(path, json={**query, "compare_to": "3"}, headers=HEADERS).status_code == 404
+
+    denied.add(("b1.read", "b1/model/orders/order-model/version/2"))
+    assert client.post(path, json=query, headers=HEADERS).status_code == 403
+    single = {field: query[field] for field in ("domain", "model", "version")}
+    assert client.post("/api/b1/version-browser", json=single, headers=HEADERS).status_code == 200

@@ -4,6 +4,7 @@ import re
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 
+from .b1_comparison import compare_structure
 from .b1_model import B1Error, Limits, Member, Model, Version, level, package, token
 from .b1_rdf import inspect_version, validation_levels
 
@@ -190,6 +191,20 @@ class B1Service:
         self._authorize(evidence, "read", "version", (key,))
         with self._repository.transaction() as store:
             return store.browse(self._id(store, key))
+
+    def compare_versions(self, evidence, baseline, target, *, offset=0):
+        self._authorize(evidence, "read", "version", (baseline, target))
+        if baseline.model != target.model or baseline == target:
+            raise B1Error("INVALID_INPUT")
+        if type(offset) is not int or not 0 <= offset <= 100_000:
+            raise B1Error("INVALID_INPUT")
+        with self._repository.transaction() as store:
+            before = self._require(store.version(baseline))
+            after = self._require(store.version(target))
+            before_graph = store.browse(before["id"])
+            after_graph = store.browse(after["id"])
+        return {"baseline_digest": before["digest"], "target_digest": after["digest"],
+                **compare_structure(before_graph, after_graph, offset=offset)}
 
     def browse_page(self, evidence, key, *, after="", limit=20):
         self._authorize(evidence, "read", "version", (key,))

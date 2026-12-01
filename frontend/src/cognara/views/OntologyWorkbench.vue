@@ -43,10 +43,12 @@
           <t-tab-panel value="topology" label="三元组拓扑" />
           <t-tab-panel value="validation" label="导入校验" />
           <t-tab-panel value="graph" label="全图概览" />
+          <t-tab-panel value="comparison" label="版本对比" />
           <t-tab-panel value="references" label="跨模型引用" />
         </accessible-tabs>
         <div id="ontology-version-panel">
           <ontology-graph v-if="tab === 'graph'" :version-key="key" @open="openGraphObject" @denied="denyGraphAccess" />
+          <ontology-version-comparison v-else-if="tab === 'comparison'" :version-key="key" />
           <ontology-references v-else-if="tab === 'references'" :version-key="key" :selected-iri="selected?.iri" />
           <ul v-else-if="tab === 'validation'">
             <li v-for="check in page.validation" :key="check.stage">
@@ -119,6 +121,7 @@ import AccessibleTabs from "../components/AccessibleTabs.vue";
 import AssetCreationDraft from "../components/AssetCreationDraft.vue";
 import OntologyModelSearch from "../components/OntologyModelSearch.vue";
 import OntologyGraph from "../components/OntologyGraph.vue";
+import OntologyVersionComparison from "../components/OntologyVersionComparison.vue";
 import OntologyReferences from "../components/OntologyReferences.vue";
 import { entityName, ontologyFocus, ontologyRoot, ontologyVersionPath, type OntologyEntity } from "../ontologyVersion";
 

@@ -389,6 +389,7 @@ func (s *Server) Handler() http.Handler {
 	add("POST /api/v1/cognitive/authoring/version-references", s.browseABCReferences)
 	add("POST /api/v1/cognitive/authoring/version-graph", s.browseABCGraph)
 	add("POST /api/v1/cognitive/authoring/model-discovery", s.discoverABCModels)
+	add("POST /api/v1/cognitive/authoring/version-comparison", s.compareABCVersions)
 	add("GET /api/v1/cognitive/selectors/assets/{asset_id}/context", s.assetSelectorContext)
 	add("GET /api/v1/cognitive/selectors/services", s.services)
 	add("GET /api/v1/cognitive/evidence/{execution_id}", s.evidence)

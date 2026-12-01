@@ -76,3 +76,9 @@ TTL 导入表单可填写不同业务域的目标精确版本。导入时由 B1 
 本体模型入口可按模型名称、业务域或标识搜索，并打开结果的版本列表。F/G 路径为 `POST /api/v1/cognitive/authoring/model-discovery`，A/B 路径为 `POST /api/b1/model-discovery`。可提交 `query` 和上一页的 `after`，每页返回最多 20 个模型。
 
 A/B 宿主需向 `bind_authoring` 提供 `model_scope(evidence)`，从可信目录返回当前请求最多 256 个明确的 B1 `Model` 键。B1 对每个候选独立核对模型读取与版本目录权限。搜索、分页与显示仅使用通过核验的记录。宿主未装配该目录时返回 503，已知模型标识的直接查找仍可使用。
+
+## 版本结构对比增量
+
+版本详情的“版本对比”以当前版本为基准，填写同一模型的对比版本。列表显示新增、移除和变化的已索引声明，以及对象属性投影的增减。声明项可跳到相应版本的对象。包摘要用于核对差异的来源。
+
+`POST /api/v1/cognitive/authoring/version-comparison` 转发至 `POST /api/b1/version-comparison`。输入为 `domain/model/version/compare_to` 和可选的 `offset`。B1 同时核验两个精确版本并读取同一事务快照。每页至多 30 条。此接口比较已索引的 TTL 结构，轻量业务标注、TTL 排版和发布状态单独管理。
