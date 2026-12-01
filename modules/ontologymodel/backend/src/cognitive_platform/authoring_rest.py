@@ -154,3 +154,25 @@ async def register_asset(request: Request, trusted: Trusted):
 @router.post("/api/b1/model-imports")
 async def import_ontology(request: Request, trusted: Trusted):
     return await dispatch(request, trusted, ModelImport, import_model)
+
+class VersionLookup(StrictBody):
+    domain: str = Field(min_length=1, max_length=64)
+    model: str = Field(min_length=1, max_length=64)
+    version: str = Field(min_length=1, max_length=64)
+    after: str = Field(default="", max_length=1024)
+    iri: str | None = Field(default=None, min_length=1, max_length=1024)
+
+
+def browse_version(services, data):
+    key = Version(Model(data.domain, data.model), data.version)
+    if data.iri is not None:
+        if data.after:
+            raise ValueError("entity and pagination are mutually exclusive")
+        return {"entity": services.models.browse_entity(services.evidence, key, data.iri)}
+    page = services.models.browse_page(services.evidence, key, after=data.after)
+    return {**page, "technical_status": "CANDIDATE"}
+
+
+@router.post("/api/b1/version-browser")
+async def browse_ontology(request: Request, trusted: Trusted):
+    return await dispatch(request, trusted, VersionLookup, browse_version)

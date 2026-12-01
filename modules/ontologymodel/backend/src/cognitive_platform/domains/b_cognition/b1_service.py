@@ -151,6 +151,23 @@ class B1Service:
         with self._repository.transaction() as store:
             return store.browse(self._id(store, key))
 
+    def browse_page(self, evidence, key, *, after="", limit=20):
+        self._authorize(evidence, "read", "version", (key,))
+        if after:
+            _iri(after)
+        if type(limit) is not int or not 1 <= limit <= 20:
+            raise B1Error("INVALID_INPUT")
+        with self._repository.transaction() as store:
+            version = self._require(store.version(key))
+            entities = store.browse_page(version["id"], after, limit + 1)
+            return {"digest": version["digest"], "validation": version["validation"],
+                    "entities": entities[:limit], "next_after": entities[limit - 1]["iri"] if len(entities) > limit else None}
+
+    def browse_entity(self, evidence, key, iri):
+        self._authorize(evidence, "read", "version", (key,))
+        with self._repository.transaction() as store:
+            return self._require(store.browse_entity(self._id(store, key), _iri(iri)))
+
     def read_search_index(self, evidence, key, digest, *, iri=None):
         self._authorize(evidence, "read", "version", (key,))
         if iri is not None:

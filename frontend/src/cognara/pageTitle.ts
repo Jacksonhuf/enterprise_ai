@@ -24,11 +24,15 @@ export function pageDocumentTitle(path: string): string {
   if (/^\/apps\/[^/]+\/chat\/[^/]+$/.test(clean)) return "应用会话 · Cognara";
   if (/^\/build\/apps\/[^/]+\/edit$/.test(clean)) return "应用配置 · Cognara";
   if (/^\/build\/apps\/[^/]+$/.test(clean)) return "应用详情 · Cognara";
+  if (clean.startsWith("/assets/ontology-models/") && clean.includes("/versions/"))
+    return "本体模型版本 · Cognara";
   const settings = clean.match(/^\/settings\/([^/]+)$/);
   if (settings) return `${settingsTitles[settings[1]] || "设置"} · Cognara`;
   const titles: Record<string, string> = {
     "/apps": "应用 · Cognara",
     "/build/apps": "认知应用管理 · Cognara",
+    "/assets/ontology-models": "本体模型 · Cognara",
+    "/assets/ontology-models/import": "导入本体模型 · Cognara",
     "/assets": "认知资产目录 · Cognara",
     "/services": "认知服务 · Cognara",
     "/governance/access": "身份与权限 · Cognara",

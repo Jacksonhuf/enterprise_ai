@@ -19,6 +19,10 @@ func (s *Server) importABCModel(w http.ResponseWriter, r *http.Request) error {
 	return s.abcAuthoring(w, r, "/api/b1/model-imports")
 }
 
+func (s *Server) browseABCVersion(w http.ResponseWriter, r *http.Request) error {
+	return s.abcAuthoring(w, r, "/api/b1/version-browser")
+}
+
 func (s *Server) abcAuthoring(w http.ResponseWriter, r *http.Request, path string) error {
 	role := Principal(r).Role
 	if role != "engineer" && role != "admin" {
@@ -57,8 +61,8 @@ func (s *Server) abcAuthoring(w http.ResponseWriter, r *http.Request, path strin
 		return fail(503, "UNAVAILABLE", "A1/B1 编制服务不可用")
 	}
 	defer response.Body.Close()
-	payload, err := io.ReadAll(io.LimitReader(response.Body, 64*1024+1))
-	if err != nil || len(payload) > 64*1024 || !json.Valid(payload) {
+	payload, err := io.ReadAll(io.LimitReader(response.Body, 4*1024*1024+1))
+	if err != nil || len(payload) > 4*1024*1024 || !json.Valid(payload) {
 		return fail(503, "UNAVAILABLE", "A1/B1 编制响应不可用")
 	}
 	switch response.StatusCode {

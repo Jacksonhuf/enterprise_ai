@@ -1,0 +1,268 @@
+<template>
+  <section :aria-busy="loading">
+    <header class="page-header">
+      <div>
+        <router-link v-if="!isDirectory" :to="ontologyRoot">本体模型</router-link>
+        <h1>{{ isImport ? "导入本体模型" : isDirectory ? "本体模型" : "本体模型版本" }}</h1>
+        <p v-if="!isDirectory && !isImport" class="iri">{{ key.domain }} / {{ key.model }} / {{ key.version }}</p>
+      </div>
+      <router-link v-if="isDirectory" :to="ontologyRoot + '/import'">导入本体模型</router-link>
+    </header>
+
+    <asset-creation-draft v-if="isImport" mode="model" inline />
+    <form v-else-if="isDirectory" class="lookup" @submit.prevent="openVersion">
+      <h2>按标识查找版本</h2>
+      <label>业务域<input v-model.trim="domain" required maxlength="64" /></label>
+      <label>模型标识<input v-model.trim="model" required maxlength="64" /></label>
+      <label>版本标识<input v-model.trim="version" required maxlength="64" /></label>
+      <button type="submit">查看版本</button>
+    </form>
+
+    <template v-else>
+      <p v-if="error" role="alert">{{ error }} <button type="button" @click="retry">重试</button></p>
+      <template v-if="page">
+        <p class="iri"><strong>候选版本</strong> · 包摘要 {{ page.digest }}</p>
+        <accessible-tabs v-model="tab" label="版本视图" panel-id="ontology-version-panel">
+          <t-tab-panel value="structure" label="结构列表" />
+          <t-tab-panel value="topology" label="三元组拓扑" />
+          <t-tab-panel value="validation" label="导入校验" />
+        </accessible-tabs>
+        <div id="ontology-version-panel">
+          <ul v-if="tab === 'validation'">
+            <li v-for="check in page.validation" :key="check.stage">
+              第 {{ check.stage }} 级 · {{ check.status }}
+              <span v-if="check.diagnostics?.length">（{{ check.diagnostics.join("、") }}）</span>
+            </li>
+          </ul>
+          <template v-else>
+            <div class="objects">
+              <section aria-label="本页对象">
+                <label>筛选本页对象<input v-model.trim="query" placeholder="名称或 IRI" /></label>
+                <p v-if="!filtered.length">本页没有匹配的对象。</p>
+                <ul class="entity-list">
+                  <li v-for="entity in filtered" :key="entity.iri">
+                    <button type="button" :aria-pressed="selected?.iri === entity.iri" @click="chooseEntity(entity)">{{ entityName(entity) }}</button>
+                  </li>
+                </ul>
+                <div class="paging">
+                  <button type="button" :disabled="loading || cursors.length < 2" @click="previousPage">上一页</button>
+                  <button type="button" :disabled="loading || !page.next_after" @click="nextPage">下一页</button>
+                </div>
+              </section>
+              <section v-if="selected" class="entity-detail">
+                <button v-if="previousEntity" type="button" @click="goBackToEntity">返回上一对象</button>
+                <h2 ref="entityHeading" tabindex="-1">{{ entityName(selected) }}</h2>
+                <p v-if="targetLoading" role="status">正在读取关联对象</p>
+                <p v-if="targetError" role="alert">{{ targetError }}</p>
+                <p class="iri">{{ selected.iri }}</p>
+                <p>{{ selected.kinds.join(" · ") }}<span v-if="selected.external_placeholder"> · 外部占位声明</span></p>
+                <p v-if="description">{{ description }}</p>
+                <p v-if="!focus?.direct.length">此对象没有可展示的直接结构关系。</p>
+                <template v-if="tab === 'topology'">
+                  <ul class="graph" aria-label="关系拓扑">
+                    <li v-for="edge in focus?.direct" :key="edge.predicate + edge.target">
+                      <span class="node">{{ entityName(selected) }}</span>
+                      <span class="edge">{{ edge.predicate }} →</span>
+                      <button type="button" class="node iri" :disabled="loading || targetLoading" @click="selectTarget(edge.target)">{{ targetLabel(edge.target) }}</button>
+                    </li>
+                  </ul>
+                  <div v-if="focus?.projection">
+                    <h3>对象属性投影</h3>
+                    <p class="iri">{{ targetLabel(focus.projection.from) }} → {{ focus.projection.predicate }} → {{ targetLabel(focus.projection.to) }}</p>
+                    <p>依据该属性的定义域和值域。</p>
+                  </div>
+                </template>
+                <dl v-else class="iri">
+                  <template v-for="edge in focus?.direct" :key="edge.predicate + edge.target">
+                    <dt>{{ edge.predicate }}</dt><dd>{{ edge.target }}</dd>
+                  </template>
+                </dl>
+                <template v-if="selected.restrictions.length">
+                  <h3>OWL 约束</h3>
+                  <ul class="iri"><li v-for="constraint in selected.restrictions" :key="JSON.stringify(constraint)">{{ constraint.join(" · ") }}</li></ul>
+                </template>
+              </section>
+            </div>
+          </template>
+        </div>
+      </template>
+    </template>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
+import { api, APIError, prefix } from "../api";
+import AccessibleTabs from "../components/AccessibleTabs.vue";
+import AssetCreationDraft from "../components/AssetCreationDraft.vue";
+import { entityName, ontologyFocus, ontologyRoot, ontologyVersionPath, type OntologyEntity } from "../ontologyVersion";
+
+type VersionPage = {
+  digest: string;
+  entities: OntologyEntity[];
+  next_after: string | null;
+  validation: { stage: number; status: string; diagnostics?: string[] }[];
+};
+const route = useRoute();
+const router = useRouter();
+const isDirectory = route.path === ontologyRoot;
+const isImport = route.path === ontologyRoot + "/import";
+const key = { domain: String(route.params.domain ?? ""), model: String(route.params.model ?? ""), version: String(route.params.version ?? "") };
+const domain = ref("");
+const model = ref("");
+const version = ref("");
+const tab = ref("structure");
+const loading = ref(false);
+const error = ref("");
+const lastRequest = ref({ after: "", history: [""] });
+const page = ref<VersionPage | null>(null);
+const query = ref("");
+const selected = ref<OntologyEntity | null>(null);
+const previousEntity = ref<OntologyEntity | null>(null);
+const entityHeading = ref<HTMLHeadingElement | null>(null);
+const targetLoading = ref(false);
+const targetError = ref("");
+let targetRequest: AbortController | null = null;
+const cursors = ref([""]);
+const request = new AbortController();
+const filtered = computed(() => {
+  const needle = query.value.toLowerCase();
+  return page.value?.entities.filter(entity => (entityName(entity) + " " + entity.iri).toLowerCase().includes(needle)) ?? [];
+});
+const focus = computed(() => selected.value && ontologyFocus(selected.value));
+const description = computed(() => selected.value?.annotation?.description || selected.value?.comments[0]?.[0]);
+
+function openVersion() {
+  if (domain.value && model.value && version.value)
+    void router.push(ontologyVersionPath(domain.value, model.value, version.value));
+}
+async function load(after: string, history = cursors.value) {
+  if (loading.value) return;
+  cancelTarget();
+  previousEntity.value = null;
+  loading.value = true;
+  error.value = "";
+  lastRequest.value = { after, history };
+  try {
+    const result = await api<VersionPage>(prefix + "/authoring/version-browser", {
+      method: "POST", body: JSON.stringify({ ...key, after }), signal: request.signal,
+    });
+    page.value = result;
+    cursors.value = history;
+    selected.value = result.entities[0] ?? null;
+    query.value = "";
+  } catch (cause) {
+    if (request.signal.aborted) return;
+    error.value = cause instanceof APIError && [401, 403, 404].includes(cause.status)
+      ? "无法读取该版本，请核对标识与版本访问权限。" : "B1 版本暂不可用。";
+    if (cause instanceof APIError && [401, 403, 404].includes(cause.status)) {
+      page.value = null;
+      selected.value = null;
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+function retry() {
+  void load(lastRequest.value.after, lastRequest.value.history);
+}
+function nextPage() {
+  const after = page.value?.next_after;
+  if (after) void load(after, [...cursors.value, after]);
+}
+function previousPage() {
+  const history = cursors.value.slice(0, -1);
+  if (history.length) void load(history[history.length - 1], history);
+}
+function findEntity(iri: string) {
+  return page.value?.entities.find(entity => entity.iri === iri);
+}
+function targetLabel(iri: string) {
+  const entity = findEntity(iri);
+  return entity ? entityName(entity) : iri;
+}
+function cancelTarget() {
+  targetRequest?.abort();
+  targetRequest = null;
+  targetLoading.value = false;
+  targetError.value = "";
+}
+function chooseEntity(entity: OntologyEntity) {
+  cancelTarget();
+  previousEntity.value = null;
+  selected.value = entity;
+}
+async function focusEntity(entity: OntologyEntity) {
+  selected.value = entity;
+  await nextTick();
+  entityHeading.value?.focus();
+}
+function goBackToEntity() {
+  const entity = previousEntity.value;
+  if (!entity) return;
+  cancelTarget();
+  previousEntity.value = null;
+  void focusEntity(entity);
+}
+async function selectTarget(iri: string) {
+  if (loading.value || targetLoading.value || selected.value?.iri === iri) return;
+  targetError.value = "";
+  const source = selected.value;
+  const local = findEntity(iri);
+  if (local) {
+    previousEntity.value = source;
+    await focusEntity(local);
+    return;
+  }
+  const controller = new AbortController();
+  targetRequest = controller;
+  targetLoading.value = true;
+  try {
+    const result = await api<{ entity: OntologyEntity }>(prefix + "/authoring/version-browser", {
+      method: "POST", body: JSON.stringify({ ...key, iri }), signal: controller.signal,
+    });
+    if (targetRequest !== controller) return;
+    previousEntity.value = source;
+    await focusEntity(result.entity);
+  } catch (cause) {
+    if (targetRequest !== controller) return;
+    if (cause instanceof APIError && [401, 403].includes(cause.status)) {
+      page.value = null;
+      selected.value = null;
+      previousEntity.value = null;
+      error.value = "无法读取该版本，请核对标识与版本访问权限。";
+    } else {
+      targetError.value = cause instanceof APIError && cause.status === 404
+        ? "当前版本没有该 IRI 的独立对象定义。" : "暂时无法读取关联对象，请重试。";
+    }
+  } finally {
+    if (targetRequest === controller) {
+      targetRequest = null;
+      targetLoading.value = false;
+    }
+  }
+}
+onMounted(() => {
+  if (!isDirectory && !isImport) void load("");
+});
+onBeforeUnmount(() => { request.abort(); cancelTarget(); });
+</script>
+
+<style scoped>
+.lookup, .entity-detail, .objects > section { padding: 16px; background: white; border-radius: 10px; }
+.lookup, label { display: grid; gap: 6px; }
+.lookup { max-width: 540px; gap: 12px; }
+input, button { max-width: 100%; padding: 7px; border: 1px solid #bac6d6; border-radius: 6px; background: white; color: inherit; }
+button { overflow-wrap: anywhere; }
+button[aria-pressed=true] { border-color: var(--td-brand-color); color: var(--td-brand-color); }
+.objects { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+.entity-list, .graph { list-style: none; padding: 0; display: grid; gap: 8px; }
+.iri, .node { overflow-wrap: anywhere; word-break: break-word; }
+.paging, .graph li { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.graph li { padding: 6px; border-bottom: 1px solid #e3e9f1; }
+.graph .node { padding: 5px; border-radius: 6px; background: #eef3fc; }
+.edge { color: #364b75; }
+@media (max-width: 700px) { .objects { grid-template-columns: minmax(0, 1fr); } }
+</style>

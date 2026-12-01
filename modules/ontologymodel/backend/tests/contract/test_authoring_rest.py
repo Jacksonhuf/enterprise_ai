@@ -71,3 +71,34 @@ def test_authoring_fails_closed_and_bounds_requests():
     assert invalid.status_code == 422 and invalid.json()["validation"]
     corrected = client.post(IMPORT, json=payload(), headers=HEADERS)
     assert corrected.status_code == 200
+
+
+def test_version_browser_uses_exact_version_and_returns_index_without_ttl():
+    client = TestClient(make_app())
+    imported = client.post(IMPORT, json=payload(), headers=HEADERS).json()
+    key = {"domain": "orders", "model": "order-model", "version": "1"}
+    response = client.post("/api/b1/version-browser", json=key, headers=HEADERS)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["digest"] == imported["digest"]
+    assert result["entities"][0]["iri"] == "urn:orders:Order"
+    assert result["next_after"] is None and "members" not in result
+    assert client.post("/api/b1/version-browser", json={**key, "version": "2"}, headers=HEADERS).status_code == 404
+    assert client.post("/api/b1/version-browser", json=key).status_code == 401
+
+
+def test_version_browser_resolves_off_page_iri_without_switching_versions():
+    client = TestClient(make_app())
+    classes = b" ".join(f"<urn:orders:Class{i:02}> a owl:Class .".encode() for i in range(21))
+    assert client.post(IMPORT, json=payload(TTL + b" " + classes), headers=HEADERS).status_code == 200
+    path = "/api/b1/version-browser"
+    key = {"domain": "orders", "model": "order-model", "version": "1"}
+    page = client.post(path, json=key, headers=HEADERS).json()
+    assert len(page["entities"]) == 20 and page["next_after"] == "urn:orders:Class19"
+    query = {**key, "iri": "urn:orders:Order"}
+    result = client.post(path, json=query, headers=HEADERS)
+    assert result.status_code == 200 and result.json()["entity"]["iri"] == "urn:orders:Order"
+    assert client.post(path, json={**query, "version": "2"}, headers=HEADERS).status_code == 404
+    assert client.post(path, json={**query, "iri": "urn:missing"}, headers=HEADERS).status_code == 404
+    assert client.post(path, json=query).status_code == 401
+    assert client.post(path, json={**query, "after": page["next_after"]}, headers=HEADERS).status_code == 400

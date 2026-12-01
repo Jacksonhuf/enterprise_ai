@@ -1,16 +1,9 @@
 <template>
-  <accessible-drawer
-    :visible="true"
-    :label="title"
-    :header="title"
-    size="520px"
-    :footer="false"
-    :close-on-esc-keydown="true"
-    @update:visible="emit('close')"
-  >
+  <component :is="inline ? 'section' : AccessibleDrawer" v-bind="drawerProps" :close-on-esc-keydown="inline ? undefined : true" @update:visible="emit('close')">
     <p>{{ isModel ? "模型与版本由 B1 登记和校验。导入的版本进入候选状态。" : "A1 会核对专业对象和责任主体，再登记资产。" }}</p>
     <form class="draft-form" @submit.prevent="submitAuthoring">
       <fieldset :disabled="submitting">
+      <h2 v-if="inline">1. 模型与版本</h2>
       <label v-if="!isModel">
         专业对象类型
         <select v-model="kind">
@@ -28,6 +21,7 @@
       <template v-if="isModel">
         <label>模型名称<input v-model.trim="modelName" required maxlength="160" /></label>
         <label>版本标识<input v-model.trim="version" required maxlength="64" /></label>
+        <h2 v-if="inline">2. 准备 TTL 包</h2>
         <label>TTL 模型文件<input type="file" accept=".ttl" multiple required @change="selectFiles" /></label>
         <p>选择原始 TTL 文件。最多 16 个文件，每个 512 KiB，合计 2 MiB。</p>
       </template>
@@ -39,25 +33,35 @@
         <label>责任主体标识<input v-model.trim="ownerId" required maxlength="160" /></label>
       </template>
       <p v-if="error" role="alert">{{ error }}</p>
+      <h2 v-if="inline && receipt">3. 导入结果</h2>
       <p v-if="receipt" role="status">{{ receipt }}</p>
+      <ul v-if="checks.length" aria-label="B1 导入校验">
+        <li v-for="check in checks" :key="check.stage">第 {{ check.stage }} 级 · {{ check.status }}</li>
+      </ul>
+      <router-link v-if="versionLink" :to="versionLink">查看模型版本</router-link>
       <div class="header-actions">
         <button type="submit" class="draft-submit" :disabled="!!receipt">{{ isModel ? "导入模型" : "登记资产" }}</button>
         <button type="button" @click="downloadDraft">下载草稿</button>
       </div>
       </fieldset>
     </form>
-  </accessible-drawer>
+  </component>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import { api, APIError, prefix } from "../api";
+import { ontologyVersionPath } from "../ontologyVersion";
 import AccessibleDrawer from "./AccessibleDrawer.vue";
 
-const props = defineProps<{ mode: "asset" | "model" }>();
+const props = defineProps<{ mode: "asset" | "model"; inline?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const isModel = computed(() => props.mode === "model");
 const title = computed(() => isModel.value ? "导入本体模型" : "登记资产");
+const drawerProps = computed(() => props.inline ? {} : {
+  visible: true, label: title.value, header: title.value, size: "520px",
+  footer: false,
+});
 const assetKinds = [
   ["B1_MODEL", "业务语义模型"],
   ["B2_TERM", "业务术语"],
@@ -81,6 +85,8 @@ const ownerId = ref("");
 const files = ref<File[]>([]);
 const submitting = ref(false);
 const receipt = ref("");
+const versionLink = ref("");
+const checks = ref<{ stage: number; status: string }[]>([]);
 const request = new AbortController();
 onBeforeUnmount(() => request.abort());
 const error = ref("");
@@ -150,12 +156,14 @@ async function submitAuthoring() {
         name: file.name, content_base64: await encodeFile(file),
       }))),
     } : assetDetails();
-    const result = await api<{ asset_id?: string; technical_status?: string; digest?: string }>(
+    const result = await api<{ asset_id?: string; technical_status?: string; digest?: string; validation?: { stage: number; status: string }[] }>(
       prefix + "/authoring/" + (model ? "model-imports" : "assets"),
       { method: "POST", body: JSON.stringify(body), signal: request.signal },
     );
     if (model && result.technical_status === "CANDIDATE" && result.digest) {
       receipt.value = "B1 候选版本已保存。包摘要 " + result.digest;
+      checks.value = result.validation ?? [];
+      versionLink.value = ontologyVersionPath(domain.value, objectId.value, version.value);
     } else if (!model && result.asset_id) {
       receipt.value = "资产已登记。资产标识 " + result.asset_id;
     } else {

@@ -79,6 +79,13 @@ class _MemoryStore:
     def members(self, stored_id):
         return self.packages[stored_id][0]
 
+    def browse_entity(self, stored_id, iri):
+        return next((entity for entity in self.packages[stored_id][1]["entities"] if entity["iri"] == iri), None)
+
+    def browse_page(self, stored_id, after, limit):
+        entities = self.packages[stored_id][1]["entities"]
+        return sorted((entity for entity in entities if entity["iri"] > after), key=lambda entity: entity["iri"])[:limit]
+
     def annotate(self, stored_id, iri, data):
         self.entity(stored_id, iri)
         history = self.packages[stored_id][2].setdefault(iri, [])

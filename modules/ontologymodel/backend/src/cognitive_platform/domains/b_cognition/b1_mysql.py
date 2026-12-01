@@ -145,6 +145,20 @@ class _Store:
                             WHERE e.version_id = %s ORDER BY e.iri""", (version_id,))
         return {**json.loads(row["graph_metadata"]), "entities": [self.entity(item) for item in rows]}
 
+    def browse_page(self, version_id, after, limit):
+        predicate = " AND e.iri > %s" if after else ""
+        params = (version_id, _bytes(after), limit) if after else (version_id, limit)
+        rows = self.all(f"""SELECT e.data, a.data AS annotation, a.revision
+                            FROM b1_entity e {_CURRENT_ANNOTATION}
+                            WHERE e.version_id = %s{predicate} ORDER BY e.iri LIMIT %s""", params)
+        return [self.entity(row) for row in rows]
+
+    def browse_entity(self, version_id, iri):
+        row = self.one(f"""SELECT e.data, a.data AS annotation, a.revision
+                           FROM b1_entity e {_CURRENT_ANNOTATION}
+                           WHERE e.version_id = %s AND e.iri = %s""", (version_id, _bytes(iri)))
+        return self.entity(row) if row is not None else None
+
     def search_index(self, version_id, iri):
         query = "SELECT data FROM b1_entity WHERE version_id = %s"
         args = (version_id,)
