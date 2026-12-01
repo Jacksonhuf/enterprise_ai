@@ -1,0 +1,73 @@
+from base64 import b64encode
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from backend.tests.unit.test_b1_semantics import EVIDENCE, _Identity, _MemoryStore, _Policy
+from backend.tests.unit.test_be06_a123_service import MemoryRepository
+from cognitive_platform.authoring_rest import bind_authoring, router
+from cognitive_platform.domains.a_assets.a123_model import SubjectRef
+from cognitive_platform.domains.a_assets.a123_service import AssetService
+from cognitive_platform.domains.a_assets.a123_sources import ProfessionalSources
+from cognitive_platform.domains.b_cognition.b1_service import B1Service
+
+
+class Directory:
+    def eligible(self, evidence, subject):
+        return evidence is EVIDENCE and subject == SubjectRef("USER", "demo-engineer")
+
+
+def make_app(configured=True):
+    app = FastAPI()
+    app.include_router(router)
+    if configured:
+        identity, policy = _Identity(), _Policy()
+        b1 = B1Service(_MemoryStore(), identity_provider=identity, policy_provider=policy)
+        assets = AssetService(MemoryRepository(), ProfessionalSources(b1=b1, c1=None, a5=None),
+                              identity_provider=identity, policy_provider=policy, directory=Directory())
+        bind_authoring(app, assets=assets, models=b1,
+                       verify_bearer=lambda token: EVIDENCE if token == "demo-engineer" else None)
+    return app
+
+
+HEADERS = {"Authorization": "Bearer demo-engineer"}
+IMPORT = "/api/b1/model-imports"
+REGISTER = "/api/a1/assets"
+TTL = b"@prefix owl: <http://www.w3.org/2002/07/owl#> . <urn:orders:Order> a owl:Class ."
+
+
+def payload(ttl=TTL):
+    return {"domain": "orders", "model": "order-model", "name": "Orders", "version": "1",
+            "members": [{"name": "orders.ttl", "content_base64": b64encode(ttl).decode()}]}
+
+
+def test_create_model_and_register_asset_through_domain_services():
+    client = TestClient(make_app())
+    first = client.post(IMPORT, json=payload(), headers=HEADERS)
+    assert first.status_code == 200, first.json()
+    result = first.json()
+    assert result["technical_status"] == "CANDIDATE" and result["created"] is True
+    assert len(result["digest"]) == 64
+    repeated = client.post(IMPORT, json=payload(), headers=HEADERS).json()
+    assert repeated == {**result, "created": False}
+    assert client.post(IMPORT, json=payload(TTL + b"\n"), headers=HEADERS).status_code == 409
+    assert client.post(IMPORT, json={**payload(), "name": "New Label"}, headers=HEADERS).status_code == 409
+    asset = {"professional_ref": {"kind": "B1_MODEL", "domain": "orders", "object_id": "order-model"},
+             "owner": {"kind": "USER", "subject": "demo-engineer"}}
+    assert client.post(REGISTER, json={**asset, "owner": {"kind": "USER", "subject": "unknown"}},
+                       headers=HEADERS).status_code in (403, 422)
+    registered = client.post(REGISTER, json=asset, headers=HEADERS)
+    assert registered.status_code == 200 and registered.json()["asset_id"]
+    assert client.post(REGISTER, json=asset, headers=HEADERS).json() == registered.json()
+
+
+def test_authoring_fails_closed_and_bounds_requests():
+    assert TestClient(make_app(False)).post(IMPORT, json=payload(), headers=HEADERS).status_code == 503
+    client = TestClient(make_app())
+    assert client.post(IMPORT, json=payload(), headers={"Authorization": "Bearer forged"}).status_code == 401
+    assert client.post(IMPORT, json={**payload(), "tenant": "forged"}, headers=HEADERS).status_code == 400
+    assert client.post(IMPORT, content=b" " * (3 * 1024 * 1024 + 1), headers=HEADERS).status_code == 413
+    invalid = client.post(IMPORT, json=payload(b"wrong TTL"), headers=HEADERS)
+    assert invalid.status_code == 422 and invalid.json()["validation"]
+    corrected = client.post(IMPORT, json=payload(), headers=HEADERS)
+    assert corrected.status_code == 200

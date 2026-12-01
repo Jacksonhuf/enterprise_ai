@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { spawn } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -962,6 +962,75 @@ async function chatFailureStates(page,captureDir){
  results.push({route:chatPath,state:'turn-recovery',viewport:[1280,720],passed:true});
  return results;
 }
+async function assetCreationDrafts(page){
+ const download=async drawer=>{
+  const [file]=await Promise.all([
+   page.waitForEvent('download'),
+   drawer.getByRole('button',{name:'下载草稿',exact:true}).click(),
+  ]);
+  return JSON.parse(await readFile(await file.path(),'utf8'));
+ };
+ const assetTrigger=page.getByRole('button',{name:'资产登记',exact:true});
+ await assetTrigger.click();
+ const asset=page.getByRole('dialog',{name:'登记资产',exact:true});
+ await asset.getByLabel('业务域标识').fill('supply');
+ await asset.getByLabel('专业对象标识').fill('inventory');
+ await asset.getByLabel('责任主体标识').fill('demo-engineer');
+ assert.deepEqual(await download(asset),{
+  type:'asset-registration-draft',
+  professional_ref:{kind:'B1_MODEL',object_id:'inventory',domain:'supply'},
+  owner:{kind:'USER',subject:'demo-engineer'},
+ });
+ await page.keyboard.press('Escape');
+ await asset.waitFor({state:'hidden'});
+ await assetTrigger.and(page.locator(':focus')).waitFor();
+ await page.setViewportSize({width:390,height:844});
+ try{
+  await page.getByRole('button',{name:'本体模型导入',exact:true}).click();
+  const model=page.getByRole('dialog',{name:'导入本体模型',exact:true});
+  await model.getByLabel('业务域标识').fill('supply');
+  await model.getByLabel('模型标识').fill('inventory');
+  await model.getByLabel('模型名称').fill('库存本体');
+  await model.getByLabel('版本标识').fill('v1');
+  const files=model.getByLabel('TTL 模型文件');
+  await files.setInputFiles({name:'inventory.txt',mimeType:'text/plain',buffer:Buffer.from('invalid extension')});
+  await model.getByRole('button',{name:'下载草稿',exact:true}).click();
+  await model.getByRole('alert').getByText('请选择 TTL 模型文件。').waitFor();
+  await files.setInputFiles({name:'inventory.ttl',mimeType:'text/turtle',buffer:Buffer.from('@prefix ex: <urn:example:> .')});
+  assert.deepEqual(await download(model),{
+   type:'ontology-model-draft',domain:'supply',model:'inventory',name:'库存本体',version:'v1',filenames:['inventory.ttl'],
+  });
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  if(process.env.COGNARA_SMOKE_ABC_AUTHORING==='1'){
+   await files.setInputFiles({name:'inventory.ttl',mimeType:'text/turtle',buffer:Buffer.from('invalid Turtle')});
+   await model.getByRole('button',{name:'导入模型',exact:true}).click();
+   await model.getByRole('alert').waitFor();
+   assert.equal(await model.getByLabel('模型标识').inputValue(),'inventory');
+   const ttl='@prefix owl: <http://www.w3.org/2002/07/owl#> . <urn:supply:Inventory> a owl:Class .';
+   await files.setInputFiles({name:'inventory.ttl',mimeType:'text/turtle',buffer:Buffer.from(ttl)});
+   await model.getByRole('button',{name:'导入模型',exact:true}).click();
+   await model.getByRole('status').filter({hasText:/B1 候选版本已保存。包摘要 [a-f0-9]{64}/}).waitFor();
+  }
+  await page.keyboard.press('Escape');
+  await model.waitFor({state:'hidden'});
+ }finally{
+  await page.setViewportSize({width:1280,height:720});
+ }
+ if(process.env.COGNARA_SMOKE_ABC_AUTHORING==='1'){
+  await assetTrigger.click();
+  await asset.getByLabel('业务域标识').fill('supply');
+  await asset.getByLabel('专业对象标识').fill('inventory');
+  await asset.getByLabel('责任主体标识').fill('demo-engineer');
+  await asset.getByRole('button',{name:'登记资产',exact:true}).click();
+  await asset.getByRole('status').filter({hasText:/资产已登记。资产标识 [a-f0-9]{32}/}).waitFor();
+  await page.keyboard.press('Escape');
+  await asset.waitFor({state:'hidden'});
+  const denied=await page.request.post(new URL('/api/v1/cognitive/authoring/assets',page.url()).href,{
+   headers:{Authorization:'Bearer demo-user'},data:{},
+  });
+  assert.equal(denied.status(),403);
+ }
+}
 async function chatTurnRecovery(page,chatPath,metadataPattern,messagePattern){
  let pending=false,recovered=false,sends=0,attempts=0;
  const sendPattern='**/api/v1/agent-chat/*';
@@ -1378,6 +1447,11 @@ try {
  assert.equal(await editorPanel.getAttribute('role'),null);
  assert.deepEqual(await editorPanel.getByRole('heading',{level:2}).allTextContents(),
   ['基础信息','模型与提示词','能力引用','对话默认项']);
+ const configNav=page.getByRole('navigation',{name:'同页配置分组'});
+ const referenceJump=configNav.getByRole('link',{name:'能力引用',exact:true});
+ await referenceJump.press('Enter');
+ assert.equal(await editorPanel.getByRole('heading',{name:'能力引用',exact:true}).evaluate(el=>el===document.activeElement),true);
+ assert.equal(new URL(page.url()).hash,'');
  const overviewName=editorPanel.getByRole('textbox',{name:'应用名称',exact:true});
  const originalName=await overviewName.inputValue();
  await overviewName.fill(originalName+' 同页草稿');
@@ -1387,6 +1461,8 @@ try {
  assert.equal(await overviewName.inputValue(),originalName+' 同页草稿');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await configNav.getByRole('link',{name:'对话默认项',exact:true}).click();
+ assert.equal(await editorPanel.getByRole('heading',{name:'对话默认项',exact:true}).evaluate(el=>el===document.activeElement),true);
  await overviewName.fill(originalName);
  await overviewToggle.click();
  await page.setViewportSize({width:1280,height:720});
@@ -1421,9 +1497,10 @@ try {
  await page.getByText('输入契约',{exact:true}).click();await quantityRow.waitFor();
   assert.equal(await page.getByRole('tabpanel',{name:'输入契约',exact:true}).locator('.service-contract').count(),1);
   await page.keyboard.press('Escape');await page.locator('.t-drawer').waitFor({state:'hidden'});
-  assert.equal(await serviceDetailTrigger.evaluate(el=>el===document.activeElement),true);
+  await serviceDetailTrigger.and(page.locator(':focus')).waitFor();
  await page.goto('http://127.0.0.1:14173/assets');
  await page.waitForLoadState('networkidle');
+ await assetCreationDrafts(page);
  const assetsBanner=await page.locator('.t-alert').first().innerText();
  assert.match(assetsBanner,/目录|D\/E|A4|验证桥接|认知平台|业务服务/);
  await page.locator('.resource-card').first().getByRole('button',{name:'查看详情',exact:true}).click();

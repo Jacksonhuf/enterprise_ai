@@ -7,7 +7,7 @@ from typing import Protocol
 from mysql.connector.abstracts import MySQLConnectionAbstract
 
 from cognitive_platform.domains.a_assets.a123_mysql import MySQLRepository as AssetRepository
-from cognitive_platform.domains.a_assets.a123_service import AssetService
+from cognitive_platform.domains.a_assets.a123_service import AssetService, ResponsibilityDirectory
 from cognitive_platform.domains.a_assets.a123_sources import ProfessionalSources
 from cognitive_platform.domains.a_assets.a4_model import (
     A4Reader, ContextLevel, ContextQuery, DiscoverQuery, DiscoveryScope, ExactReference, View,
@@ -120,6 +120,8 @@ class AbcProviders:
     c2_status: RuntimeStatusReader
     authorize: Callable[[object, AccessRequest], AccessRequest]
     resolve_effective: EffectiveVersionReader
+    assets: AssetService
+    models: B1Service
 
 
 @dataclass(frozen=True, repr=False)
@@ -171,6 +173,7 @@ def build_abc_providers(
     cursor_key: bytes | None = None,
     b2: B2Dependencies | None = None,
     b3: B3Dependencies | None = None,
+    responsibility_directory: ResponsibilityDirectory | None = None,
 ) -> AbcProviders:
     """Build read/query services without opening any of the supplied connections."""
     if not isinstance(connections, AbcConnections):
@@ -199,6 +202,8 @@ def build_abc_providers(
         _require_method("version_compatibility", version_compatibility, "check")
     if annotation_verifier is not None:
         _require_method("annotation_verifier", annotation_verifier, "effective_revision")
+    if responsibility_directory is not None:
+        _require_method("responsibility_directory", responsibility_directory, "eligible")
     if b2 is not None:
         if not isinstance(b2, B2Dependencies) or not callable(b2.connect):
             raise TypeError("b2 must be B2Dependencies with a callable connection factory")
@@ -235,7 +240,7 @@ def build_abc_providers(
         approvals = ProfessionalApprovals(b1_approval, b2_service, b2_reviews=b2.reviews)
 
     sources = ProfessionalSources(b1=b1, c1=c1, a5=a5, b2=b2_service, b3=b3_service)
-    assets = AssetService(AssetRepository(connections.a123), sources, **providers)
+    assets = AssetService(AssetRepository(connections.a123), sources, directory=responsibility_directory, **providers)
     lifecycle = LifecycleService(
         LifecycleRepository(connections.a6), assets, approvals, compatibility=version_compatibility, **providers,
     )
@@ -260,4 +265,4 @@ def build_abc_providers(
         confirmations=confirmation_authority, scopes=scope_authority, audit=audit_port, limits=c2_limits,
     )
     return AbcProviders(_A4Consumer(a4), _C2Query(c2), c2.get_runtime_status, access.authorize,
-                        lifecycle.resolve_effective)
+                        lifecycle.resolve_effective, assets, b1)

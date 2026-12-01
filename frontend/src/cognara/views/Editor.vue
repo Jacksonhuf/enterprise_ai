@@ -37,11 +37,19 @@
         @click="showAllConfig = !showAllConfig"
       >同页查看四组配置</t-button>
     </div>
+    <nav v-if="showAllConfig" class="config-section-nav" aria-label="同页配置分组">
+      <a
+        v-for="group in configGroups"
+        :key="group.id"
+        :href="'#config-heading-' + group.id"
+        @click.prevent="focusConfigHeading"
+      >{{ group.heading }}</a>
+    </nav>
     <t-alert v-if="state.conflict" theme="warning" message="当前草稿或发布已被修改。输入仍保留，请重新加载后核对。" />
     <div id="editor-config-panel" :key="showAllConfig ? 'all' : 'tabs'" :class="{ 'config-panel--all': showAllConfig }">
       <section v-for="group in visibleConfigGroups" :key="group.id" class="form-panel" :aria-labelledby="'config-heading-' + group.id">
       <header class="config-section-heading">
-        <h2 :id="'config-heading-' + group.id">{{ group.heading }}</h2>
+        <h2 :id="'config-heading-' + group.id" :tabindex="showAllConfig ? -1 : undefined">{{ group.heading }}</h2>
         <p>{{ group.description }}</p>
       </header>
       <t-form :label-align="showAllConfig ? 'top' : 'left'" :label-width="170" :disabled="state.busy"
@@ -362,6 +370,12 @@ const route = useRoute(),
 const visibleConfigGroups = computed(() => showAllConfig.value
   ? configGroups
   : configGroups.filter(group => group.id === tab.value));
+function focusConfigHeading(event: MouseEvent) {
+  const link = event.currentTarget as HTMLAnchorElement;
+  const heading = document.getElementById(link.hash.slice(1));
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: "start" });
+}
 const editorRoute=route.fullPath, appId=String(route.params.appId), appPath=prefix+`/apps/${encodeURIComponent(appId)}`;
 const pageController = new AbortController();
 let pickerController: AbortController | null = null;
@@ -635,6 +649,9 @@ function confirmPicker() {
 .config-tabs { flex:1 1 auto; min-width:0; }
 .config-view-toggle { margin-inline-start:auto; }
 .config-panel--all { display:grid; gap:16px; margin-top:12px; }
+.config-section-nav { display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:12px; }
+.config-section-nav a { padding:4px 0; color:var(--td-brand-color); }
+.config-panel--all h2 { scroll-margin-top:16px; }
 .config-panel--all .form-panel { margin-top:0; min-height:0; }
 .form-panel {
   padding:0;
