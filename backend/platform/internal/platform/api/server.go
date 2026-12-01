@@ -72,6 +72,10 @@ type Server struct {
 	Client                 *cognitive.Client
 	ServiceToken           string
 	SigningKey             []byte
+	// PreviousSigningKeys holds retired delegation signing keys accepted during key rotation.
+	PreviousSigningKeys [][]byte
+	// RevocationChecker optionally verifies that delegations have not been revoked before introspect/authorization.
+	RevocationChecker governance.RevocationChecker
 	// PlatformURL is the F/G base URL for outbox mirror HTTP delivery (e.g. same host in multi-instance setups).
 	PlatformURL string
 	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
@@ -98,6 +102,31 @@ func (s *Server) event(p governance.Principal, action, resource, outcome, execut
 		return nil
 	})
 }
+func (s *Server) verifyDelegation(ctx context.Context, token string) (governance.Principal, error) {
+	keys := make([][]byte, 0, 1+len(s.PreviousSigningKeys))
+	keys = append(keys, s.SigningKey)
+	keys = append(keys, s.PreviousSigningKeys...)
+	p, err := governance.VerifyWithKeys(token, keys...)
+	if err != nil {
+		return governance.Principal{}, err
+	}
+	if s.RevocationChecker != nil {
+		var issuedAt time.Time
+		if p.IssuedAt > 0 {
+			issuedAt = time.Unix(p.IssuedAt, 0).UTC()
+		}
+		revoked, revErr := s.RevocationChecker.IsRevoked(ctx, governance.RevocationCheckInput{
+			TenantID: p.TenantID,
+			UserID:   p.UserID,
+			IssuedAt: issuedAt,
+		})
+		if revErr != nil || revoked {
+			return governance.Principal{}, errors.New("delegation revoked")
+		}
+	}
+	return p, nil
+}
+
 func (s *Server) browserPrincipal(r *http.Request) (governance.Principal, error) {
 	if s.ResolveBrowserIdentity != nil {
 		p, err := s.ResolveBrowserIdentity(r)
@@ -1063,7 +1092,7 @@ func (s *Server) InternalHandler() http.Handler {
 			ErrorResponse(w, e)
 			return
 		}
-		p, e := governance.Verify(r.Header.Get("X-Delegation-Token"), s.SigningKey)
+		p, e := s.verifyDelegation(r.Context(), r.Header.Get("X-Delegation-Token"))
 		if e != nil || req.Audience != p.Audience || req.Purpose != p.Purpose {
 			Write(w, map[string]any{"active": false})
 			return
@@ -1094,7 +1123,7 @@ func (s *Server) InternalHandler() http.Handler {
 			ErrorResponse(w, e)
 			return
 		}
-		p, e := governance.Verify(r.Header.Get("X-Delegation-Token"), s.SigningKey)
+		p, e := s.verifyDelegation(r.Context(), r.Header.Get("X-Delegation-Token"))
 		if e != nil {
 			ErrorResponse(w, fail(401, "AUTHENTICATION_REQUIRED", "委托无效"))
 			return
