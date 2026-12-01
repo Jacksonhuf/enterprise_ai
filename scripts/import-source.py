@@ -15,6 +15,14 @@ SOURCE = 'https://github.com/Jacksonhuf/WeKnora.git'
 REVISION = 'cbdcebabf48c5ee2d6868b370326aa8341703f62'
 STAMP = ROOT / '.source-revision'
 PATCHES = ROOT / 'patches' / 'weknora'
+PATCH_POSTCONDITIONS = {
+    'cbdcebab-r15-route-count.patch': (
+        ('backend/platform/cmd/server/main.go', 'runtime.LogGinRouteCount(context.Background(), router)'),
+        ('backend/platform/internal/runtime/startup.go', 'func LogGinRouteCount(ctx context.Context, engine *gin.Engine)'),
+        ('backend/platform/internal/runtime/startup.go', 'return len(engine.Routes())'),
+        ('backend/platform/internal/runtime/startup_test.go', 'TestGinRouteCountUsesCompletedRouterInReleaseMode'),
+    ),
+}
 REQUIRED_SOURCE_FILES = (
     'frontend/src/components/EmptyState.vue',
     'frontend/src/upstream-main.ts',
@@ -55,34 +63,50 @@ def copy_missing(source: Path, target: Path):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
 
-def apply_patches():
-    if not PATCHES.is_dir():
+def patch_postconditions_hold(name: str, root: Path = ROOT) -> bool:
+    markers = PATCH_POSTCONDITIONS.get(name)
+    if not markers:
+        return False
+    for relative, marker in markers:
+        path = root / relative
+        if not path.is_file() or marker not in path.read_text(encoding='utf-8'):
+            return False
+    return True
+
+def apply_patches(root: Path = ROOT):
+    patches = root / 'patches' / 'weknora'
+    if not patches.is_dir():
         return
-    for patch in sorted(PATCHES.glob('*.patch')):
+    for patch in sorted(patches.glob('*.patch')):
         check = subprocess.run(
-            ['git', 'apply', '--recount', '--check', str(patch)],
-            cwd=ROOT,
+            ['git', 'apply', '--recount', '--ignore-whitespace', '--check', str(patch)],
+            cwd=root,
             capture_output=True,
             text=True,
         )
         if check.returncode == 0:
             subprocess.run(
-                ['git', 'apply', '--recount', str(patch)],
-                cwd=ROOT,
+                ['git', 'apply', '--recount', '--ignore-whitespace', str(patch)],
+                cwd=root,
                 check=True,
             )
             print(f'Applied upstream patch: {patch.name}')
             continue
         reverse = subprocess.run(
-            ['git', 'apply', '--recount', '--reverse', '--check', str(patch)],
-            cwd=ROOT,
+            ['git', 'apply', '--recount', '--ignore-whitespace', '--reverse', '--check', str(patch)],
+            cwd=root,
             capture_output=True,
             text=True,
         )
-        if reverse.returncode != 0:
-            raise SystemExit(
-                f'Upstream patch does not apply cleanly: {patch.name}\n{check.stderr}'
-            )
+        if reverse.returncode == 0:
+            print(f'Pinned upstream patch already applied: {patch.name}')
+            continue
+        if patch_postconditions_hold(patch.name, root):
+            print(f'Pinned upstream patch postconditions hold: {patch.name}')
+            continue
+        raise SystemExit(
+            f'Upstream patch does not apply cleanly: {patch.name}\n{check.stderr}'
+        )
 
 def main():
     if STAMP.exists():

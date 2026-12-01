@@ -41,3 +41,24 @@ def test_missing_anydoc_dependency_rejects_partial_checkout(tmp_path):
         "backend/platform/third_party/anydoc-go/go.mod"
     ]
     assert not module.source_complete(tmp_path)
+
+
+def test_evolved_upstream_patch_requires_all_postconditions(tmp_path):
+    module = _import_source_module()
+    name = "cbdcebab-r15-route-count.patch"
+    for relative, marker in module.PATCH_POSTCONDITIONS[name]:
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        previous = path.read_text(encoding="utf-8") if path.exists() else ""
+        path.write_text(previous + marker + "\n", encoding="utf-8")
+    assert module.patch_postconditions_hold(name, tmp_path)
+
+    path = tmp_path / "backend/platform/internal/runtime/startup.go"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "return len(engine.Routes())", ""
+        ),
+        encoding="utf-8",
+    )
+    assert not module.patch_postconditions_hold(name, tmp_path)
+    assert not module.patch_postconditions_hold("unknown.patch", tmp_path)
