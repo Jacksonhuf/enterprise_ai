@@ -230,6 +230,10 @@ def test_version_comparison_reports_structure_and_requires_both_version_grants()
     data = response.json()
     assert data["totals"] == {"ADDED": 3, "REMOVED": 1, "CHANGED": 1}
     assert data["baseline_digest"] != data["target_digest"]
+    reversed_result = client.post(path, json={**query, "version": "2", "compare_to": "1"}, headers=HEADERS).json()
+    assert reversed_result["totals"] == {"ADDED": 1, "REMOVED": 3, "CHANGED": 1}
+    assert reversed_result["baseline_digest"] == data["target_digest"]
+    assert reversed_result["target_digest"] == data["baseline_digest"]
     filtered = client.post(path, json={**query, "action": "ADDED", "query": "RELATED"}, headers=HEADERS).json()
     assert filtered["totals"] == data["totals"]
     assert filtered["matched_count"] == 2

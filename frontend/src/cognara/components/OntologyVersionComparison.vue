@@ -14,6 +14,7 @@
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="result">
       <p role="status">从 {{ versionKey.version }} 到 {{ comparedVersion }}，新增 {{ result.totals.ADDED }} 项，移除 {{ result.totals.REMOVED }} 项，变更 {{ result.totals.CHANGED }} 项。</p>
+      <router-link :to="comparisonLocation(comparedVersion, versionKey.version)">交换基准和对比版本</router-link>
       <button type="button" :disabled="loading || exporting" @click="copyComparisonLink">复制对比链接</button>
       <label v-if="showLink" class="comparison-link">对比链接
         <input ref="linkInput" readonly :value="comparisonLink()" />
@@ -138,20 +139,22 @@ function compare() {
   submittedFilters.value = { action: action.value, query: query.value };
   void load(0);
 }
+function comparisonLocation(baseline: string, target: string) {
+  const { domain, model } = props.versionKey;
+  return { path: ontologyVersionPath(domain, model, baseline), query: { compare: target } };
+}
 function comparisonLink() {
-  const { domain, model, version: baseline } = props.versionKey;
-  const href = router.resolve({
-    path: ontologyVersionPath(domain, model, baseline),
-    query: { compare: comparedVersion.value },
-  }).href;
+  const href = router.resolve(comparisonLocation(props.versionKey.version, comparedVersion.value)).href;
   return new URL(href, window.location.origin).href;
 }
 async function copyComparisonLink() {
   const link = comparisonLink();
   try {
     await navigator.clipboard.writeText(link);
+    if (!result.value || comparisonLink() !== link) return;
     linkNotice.value = "对比链接已复制。";
   } catch {
+    if (!result.value || comparisonLink() !== link) return;
     showLink.value = true;
     linkNotice.value = "请手动复制对比链接。";
     await nextTick();
