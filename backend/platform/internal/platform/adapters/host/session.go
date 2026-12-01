@@ -13,11 +13,27 @@ import (
 // F/G issues app.ID("session") IDs. The native host issues UUIDs.
 var cognitiveSessionID = regexp.MustCompile(`^session_[0-9a-f]{24}$`)
 
+// IsCognitiveSessionID reports whether id matches the F/G generated
+// application session ID format ("session_" + 24 lowercase hex chars).
+func IsCognitiveSessionID(id string) bool {
+	return cognitiveSessionID.MatchString(id)
+}
+
 // RequireNativeSession keeps application sessions out of the native message
-// handlers until the formal host has a configured F/G runtime.
+// and knowledge-QA handlers using the ":session_id" route parameter.
 func RequireNativeSession(c *gin.Context) {
-	if cognitiveSessionID.MatchString(c.Param("session_id")) {
+	if IsCognitiveSessionID(c.Param("session_id")) {
 		rejectApplicationSession(c)
+	}
+}
+
+// RequireNativeSessionParam rejects F/G application session IDs on native-only
+// session routes regardless of whether the route binds ":id" or ":session_id".
+func RequireNativeSessionParam(param string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if IsCognitiveSessionID(c.Param(param)) {
+			rejectApplicationSession(c)
+		}
 	}
 }
 

@@ -191,3 +191,132 @@ func TestApplicationSessionList(t *testing.T) {
 		})
 	}
 }
+
+func TestRequireNativeSessionParamBlocksCognitiveSessionsAcrossParams(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	nativeReached := 0
+	errorResponder := func(c *gin.Context) {
+		c.Next()
+		if last := c.Errors.Last(); last != nil {
+			appErr, ok := errors.IsAppError(last.Err)
+			if !ok {
+				t.Fatalf("unexpected route error: %v", last.Err)
+			}
+			c.Status(appErr.HTTPCode)
+		}
+	}
+	native := func(c *gin.Context) {
+		nativeReached++
+		c.Status(http.StatusNoContent)
+	}
+	v1 := router.Group("/api/v1", errorResponder)
+	v1.DELETE("/sessions/:id", RequireNativeSessionParam("id"), native)
+	v1.POST("/sessions/:session_id/fork", RequireNativeSessionParam("session_id"), native)
+	v1.POST("/sessions/:session_id/rewind", RequireNativeSessionParam("session_id"), native)
+	v1.DELETE("/messages/:session_id/:id", RequireNativeSession, native)
+
+	cognitiveID := "session_0123456789abcdef01234567"
+	nativeID := "11111111-2222-3333-4444-555555555555"
+	if !IsCognitiveSessionID(cognitiveID) || IsCognitiveSessionID(nativeID) {
+		t.Fatal("IsCognitiveSessionID misclassified test IDs")
+	}
+
+	for _, req := range []struct {
+		method string
+		path   string
+		want   int
+	}{
+		{http.MethodDelete, "/api/v1/sessions/" + cognitiveID, http.StatusServiceUnavailable},
+		{http.MethodPost, "/api/v1/sessions/" + cognitiveID + "/fork", http.StatusServiceUnavailable},
+		{http.MethodPost, "/api/v1/sessions/" + cognitiveID + "/rewind", http.StatusServiceUnavailable},
+		{http.MethodDelete, "/api/v1/messages/" + cognitiveID + "/msg-1", http.StatusServiceUnavailable},
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(req.method, req.path, nil))
+		if rec.Code != req.want {
+			t.Fatalf("%s %s: status = %d; want %d", req.method, req.path, rec.Code, req.want)
+		}
+	}
+	if nativeReached != 0 {
+		t.Fatalf("native handler reached %d times for cognitive session IDs; want 0", nativeReached)
+	}
+
+	for _, req := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodDelete, "/api/v1/sessions/" + nativeID},
+		{http.MethodPost, "/api/v1/sessions/" + nativeID + "/fork"},
+		{http.MethodPost, "/api/v1/sessions/" + nativeID + "/rewind"},
+		{http.MethodDelete, "/api/v1/messages/" + nativeID + "/msg-1"},
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(req.method, req.path, nil))
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("%s %s: status = %d; want 204", req.method, req.path, rec.Code)
+		}
+	}
+	if nativeReached != 4 {
+		t.Fatalf("native handler reached %d times for native session IDs; want 4", nativeReached)
+	}
+}
+
+func TestCognitiveWildcardServePreservesPathAndFailsClosedWhenNil(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var seen []string
+	configured := &ApplicationSessions{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.Method+" "+r.URL.Path)
+		w.WriteHeader(http.StatusOK)
+	})}
+
+	buildRouter := func(sessions *ApplicationSessions) *gin.Engine {
+		router := gin.New()
+		group := router.Group("/api/v1/cognitive", func(c *gin.Context) {
+			c.Next()
+			if last := c.Errors.Last(); last != nil {
+				if appErr, ok := errors.IsAppError(last.Err); ok {
+					c.Status(appErr.HTTPCode)
+				}
+			}
+		})
+		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete} {
+			group.Handle(method, "/*path", sessions.Serve)
+		}
+		return router
+	}
+
+	okRouter := buildRouter(configured)
+	nilRouter := buildRouter(nil)
+	cases := []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/api/v1/cognitive/me"},
+		{http.MethodGet, "/api/v1/cognitive/apps"},
+		{http.MethodPut, "/api/v1/cognitive/apps/channel-replenishment"},
+		{http.MethodPost, "/api/v1/cognitive/apps/channel-replenishment/sessions"},
+		{http.MethodDelete, "/api/v1/cognitive/governance/grants/g-1"},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		okRouter.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("configured %s %s: status = %d; want 200", tc.method, tc.path, rec.Code)
+		}
+		nilRec := httptest.NewRecorder()
+		nilRouter.ServeHTTP(nilRec, httptest.NewRequest(tc.method, tc.path, nil))
+		if nilRec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("unconfigured %s %s: status = %d; want 503", tc.method, tc.path, nilRec.Code)
+		}
+	}
+	if len(seen) != len(cases) {
+		t.Fatalf("forwarded %d requests; want %d", len(seen), len(cases))
+	}
+	for i, tc := range cases {
+		want := tc.method + " " + tc.path
+		if seen[i] != want {
+			t.Fatalf("seen[%d] = %q; want %q", i, seen[i], want)
+		}
+	}
+}

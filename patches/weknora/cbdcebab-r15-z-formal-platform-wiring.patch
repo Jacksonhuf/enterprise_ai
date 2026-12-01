@@ -1,0 +1,90 @@
+diff --git a/backend/platform/cmd/server/main.go b/backend/platform/cmd/server/main.go
+index c890283..aa1006f 100644
+--- a/backend/platform/cmd/server/main.go
++++ b/backend/platform/cmd/server/main.go
+@@ -38,6 +38,7 @@ import (
+ 	"github.com/Tencent/WeKnora/internal/envfile"
+ 	"github.com/Tencent/WeKnora/internal/handler"
+ 	"github.com/Tencent/WeKnora/internal/logger"
++	platformapi "github.com/Tencent/WeKnora/internal/platform/api"
+ 	"github.com/Tencent/WeKnora/internal/runtime"
+ 	"github.com/Tencent/WeKnora/internal/types/interfaces"
+ )
+@@ -70,6 +71,9 @@ func main() {
+ 
+ 	// Build dependency injection container
+ 	c := container.BuildContainer(runtime.GetContainer())
++	if err := platformapi.RegisterFormalPlatformFromEnv(c); err != nil {
++		logger.Fatalf(context.Background(), "Failed to register formal cognara platform: %v", err)
++	}
+ 
+ 	// One-shot bootstrap hooks (e.g. promote env-named user to system
+ 	// admin). Best-effort: never aborts startup — see bootstrap.go.
+diff --git a/backend/platform/internal/router/routes_chat.go b/backend/platform/internal/router/routes_chat.go
+index 3132243..43eba19 100644
+--- a/backend/platform/internal/router/routes_chat.go
++++ b/backend/platform/internal/router/routes_chat.go
+@@ -31,7 +31,7 @@ func RegisterMessageRoutes(r *gin.RouterGroup, handler *handler.MessageHandler,
+ 		messages.With(apiKeyManageTenantSettings(apiKeyFullAccess())).
+ 			POST("/chat-history-index/clear", g.Admin(), handler.ClearChatHistoryIndex)
+ 		chatMessages.GET("/:session_id/load", g.Viewer(), g.applicationSessions.Dispatch("session_id"), handler.LoadMessages)
+-		chatMessages.DELETE("/:session_id/:id", g.Viewer(), handler.DeleteMessage)
++		chatMessages.DELETE("/:session_id/:id", g.Viewer(), host.RequireNativeSession, handler.DeleteMessage)
+ 	}
+ }
+ 
+@@ -61,11 +61,11 @@ func RegisterSessionRoutes(
+ 		sessions.GET("/:id", g.applicationSessions.Dispatch("id"), handler.GetSession)
+ 		sessions.GET("", g.applicationSessions.DispatchList, handler.GetSessionsByTenant)
+ 		sessions.PUT("/:id", g.applicationSessions.Dispatch("id"), handler.UpdateSession)
+-		sessions.GET("/:id/host-approval-mode", handler.GetHostApprovalMode)
+-		sessions.PUT("/:id/host-approval-mode", handler.SetHostApprovalMode)
+-		sessions.DELETE("/:id", handler.DeleteSession)
+-		sessions.DELETE("/:id/messages", handler.ClearSessionMessages)
+-		sessions.POST("/:session_id/generate_title", handler.GenerateTitle)
++		sessions.GET("/:id/host-approval-mode", host.RequireNativeSessionParam("id"), handler.GetHostApprovalMode)
++		sessions.PUT("/:id/host-approval-mode", host.RequireNativeSessionParam("id"), handler.SetHostApprovalMode)
++		sessions.DELETE("/:id", host.RequireNativeSessionParam("id"), handler.DeleteSession)
++		sessions.DELETE("/:id/messages", host.RequireNativeSessionParam("id"), handler.ClearSessionMessages)
++		sessions.POST("/:session_id/generate_title", host.RequireNativeSession, handler.GenerateTitle)
+ 		sessions.POST("/:session_id/attachments", handler.UploadTemporaryDocument)
+ 		sessions.GET("/:id/attachments", handler.ListTemporaryDocuments)
+ 		sessions.GET("/:id/attachments/:attachment_id", handler.GetTemporaryDocument)
+@@ -74,8 +74,8 @@ func RegisterSessionRoutes(
+ 		sessions.POST("/:session_id/stop", g.applicationSessions.Dispatch("session_id"), handler.StopSession)
+ 		sessions.POST("/:session_id/recover", g.applicationSessions.Serve)
+ 		sessions.POST("/:session_id/tool-executions/lookup", g.applicationSessions.Serve)
+-		sessions.POST("/:session_id/fork", handler.ForkSession)
+-		sessions.POST("/:session_id/rewind", handler.RewindSession)
++		sessions.POST("/:session_id/fork", host.RequireNativeSession, handler.ForkSession)
++		sessions.POST("/:session_id/rewind", host.RequireNativeSession, handler.RewindSession)
+ 		sessions.POST("/:session_id/sandbox/terminal-ticket", handler.IssueSandboxTerminalTicket)
+ 		sessions.POST("/:session_id/sandbox/desktop-ticket", handler.IssueSandboxDesktopTicket)
+ 		sessions.POST("/:session_id/sandbox/desktop/activity", handler.ReportSandboxDesktopActivity)
+@@ -100,8 +100,8 @@ func RegisterSessionRoutes(
+ 		// per HTTP verb, and the existing trees use different wildcard names
+ 		// (POST uses :session_id, DELETE uses :id). Use whatever matches each
+ 		// tree to avoid "wildcard conflicts" panic at route registration.
+-		sessions.POST("/:session_id/pin", handler.PinSession)
+-		sessions.DELETE("/:id/pin", handler.UnpinSession)
++		sessions.POST("/:session_id/pin", host.RequireNativeSession, handler.PinSession)
++		sessions.DELETE("/:id/pin", host.RequireNativeSessionParam("id"), handler.UnpinSession)
+ 		// 继续接收活跃流
+ 		sessions.GET("/continue-stream/:session_id", g.applicationSessions.Dispatch("session_id"), handler.ContinueStream)
+ 		if suggestionHandler != nil {
+@@ -131,8 +131,13 @@ func RegisterSessionRoutes(
+ 		sessions.DELETE("/:id/messages/:message_id/artifacts/:index", handler.DeleteMessageArtifact)
+ 	}
+ 
+-	applicationSessions := g.apiKeyGroup(r.Group("/cognitive/apps", g.Viewer()), apiKeyChat(apiKeyFullAccess()))
+-	applicationSessions.POST("/:app_id/sessions", g.applicationSessions.Serve)
++	cognitive := g.apiKeyGroup(r.Group("/cognitive", g.Viewer()), apiKeyChat(apiKeyFullAccess()))
++	{
++		cognitive.GET("/*path", g.applicationSessions.Serve)
++		cognitive.POST("/*path", g.applicationSessions.Serve)
++		cognitive.PUT("/*path", g.applicationSessions.Serve)
++		cognitive.DELETE("/*path", g.applicationSessions.Serve)
++	}
+ 
+ 	// Cross-session artifact library. Same guards as /sessions: the rows come
+ 	// from the caller's own sessions, and downloads go back through the

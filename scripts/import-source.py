@@ -22,6 +22,17 @@ PATCH_POSTCONDITIONS = {
         ('backend/platform/internal/runtime/startup.go', 'return len(engine.Routes())'),
         ('backend/platform/internal/runtime/startup_test.go', 'TestGinRouteCountUsesCompletedRouterInReleaseMode'),
     ),
+    'cbdcebab-r15-session-routing.patch': (
+        ('backend/platform/internal/router/rbac.go', 'applicationSessions *host.ApplicationSessions'),
+        ('backend/platform/internal/router/router.go', 'rbacGuards.applicationSessions = params.ApplicationSessions'),
+        ('backend/platform/internal/router/routes_chat.go', 'g.applicationSessions.Dispatch("session_id")'),
+        ('backend/platform/internal/router/routes_chat.go', 'host.RequireNativeSession'),
+    ),
+    'cbdcebab-r15-z-formal-platform-wiring.patch': (
+        ('backend/platform/cmd/server/main.go', 'platformapi.RegisterFormalPlatformFromEnv(c)'),
+        ('backend/platform/internal/router/routes_chat.go', 'cognitive := g.apiKeyGroup(r.Group("/cognitive", g.Viewer())'),
+        ('backend/platform/internal/router/routes_chat.go', 'host.RequireNativeSessionParam("id")'),
+    ),
 }
 REQUIRED_SOURCE_FILES = (
     'frontend/src/components/EmptyState.vue',
