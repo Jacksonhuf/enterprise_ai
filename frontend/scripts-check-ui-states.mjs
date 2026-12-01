@@ -152,6 +152,17 @@ for (const [file, anchors] of Object.entries(contracts)) {
   }
 }
 const appShell = readFileSync(join(frontendRoot, "src", "cognara", "App.vue"), "utf8");
+const ontologyComponents = {
+  "OntologyModelSearch.vue": "正在搜索模型…",
+  "OntologyGraph.vue": "正在读取图谱…",
+  "OntologyReferences.vue": "正在读取引用…",
+  "OntologyVersionComparison.vue": "正在比较版本结构…",
+};
+for (const [file, anchor] of Object.entries(ontologyComponents)) {
+  const source = readFileSync(join(frontendRoot, "src", "cognara", "components", file), "utf8");
+  if (!source.includes(anchor) || !/role="status"/.test(source))
+    missing.push(`${file}: missing visible loading state '${anchor}'`);
+}
 const shellAnchors = [
   "语言偏好",
   "account-preferences",
@@ -182,8 +193,8 @@ if (missing.length) {
   process.exit(1);
 }
 
-const count = shellAnchors.length + Object.values(contracts).reduce(
+const count = Object.keys(ontologyComponents).length + shellAnchors.length + Object.values(contracts).reduce(
   (total, anchors) => total + anchors.length,
   0,
 );
-console.log(`OK: UI state contract (${Object.keys(contracts).length} views + App shell, ${count} anchors)`);
+console.log(`OK: UI state contract (${Object.keys(contracts).length} views + ${Object.keys(ontologyComponents).length} ontology components + App shell, ${count} anchors)`);

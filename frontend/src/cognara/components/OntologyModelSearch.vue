@@ -7,6 +7,7 @@
       </label>
       <button type="submit" :disabled="loading">搜索模型</button>
     </form>
+    <p v-if="loading" role="status">正在搜索模型…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="result">
       <p role="status">{{ result.items.length ? "已加载 " + result.items.length + " 个模型。" : "没有匹配的可访问模型。" }}</p>

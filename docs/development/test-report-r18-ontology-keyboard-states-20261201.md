@@ -16,6 +16,8 @@
 - 空版本明确显示“当前版本没有可展示的对象”；
 - 目录错误显示受控消息和明确“重试查询”动作；
 - 版本错误继续显示受控消息与重试。
+- 模型搜索、图谱、引用和版本对比组件均显示可见加载文本，而不只依赖
+  `aria-busy`。
 
 ## 验证
 
@@ -27,7 +29,7 @@ npm run check:keyboard
 OK: keyboard contract (24 Vue files)
 
 npm run check:ui-states
-OK: UI state contract (10 views + App shell, 135 anchors)
+OK: UI state contract (10 views + 4 ontology components + App shell, 139 anchors)
 
 npx vue-tsc --noEmit -p tsconfig.cognara.json
 PASS

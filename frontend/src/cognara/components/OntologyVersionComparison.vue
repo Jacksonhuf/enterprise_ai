@@ -1,5 +1,6 @@
 <template>
   <section class="comparison" :aria-busy="loading || exporting">
+    <p v-if="loading" role="status">正在比较版本结构…</p>
     <form @submit.prevent="compare">
       <ontology-comparison-version-picker v-model="version" :version-key="versionKey" />
       <label>变更类型

@@ -4,6 +4,7 @@
       <label>按类名称或 IRI 筛选 <input v-model.trim="query" maxlength="160" /></label>
       <button type="submit" :disabled="loading">更新图谱</button>
     </form>
+    <p v-if="loading" role="status">正在读取图谱…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="graph">
       <p role="status">版本共 {{ graph.total_classes }} 个类，匹配 {{ graph.matched_classes }} 个，当前显示 {{ graph.nodes.length }} 个类、{{ graph.edges.length }} 条关系。</p>

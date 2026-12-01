@@ -16,6 +16,7 @@
       <button v-if="selectedIri" type="button" @click="iri = selectedIri">使用当前所选对象</button>
       <button type="submit" :disabled="loading">查询引用</button>
     </form>
+    <p v-if="loading" role="status">正在读取引用…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="result">
       <p v-if="!result.items.length" role="status">没有匹配的引用记录。</p>
