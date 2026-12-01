@@ -32,6 +32,12 @@ def main() -> int:
             "COGNARA_SERVICE_TOKEN": "integrated-orders-test-only",
             "FG_INTEGRATED_ORDERS_TEST": "1",
         })
+        init = subprocess.run(
+            [sys.executable, "-m", "app.init_db"],
+            cwd=root, env=env, check=False,
+        )
+        if init.returncode != 0:
+            return init.returncode
         return subprocess.run(
             [sys.executable, "-m", "pytest", "-q", str(root / "tests/test_fg_integrated_orders.py")],
             cwd=root.parent, env=env, check=False,

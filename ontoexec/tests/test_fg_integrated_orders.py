@@ -77,6 +77,7 @@ def invoke_service(plane, service, arguments, *, key=None, who="orders-user", ve
                                 "assistant_message_id": "orders-message", "tool_call_id": "orders-call"},
     }, headers={"Authorization": "Bearer integrated-orders-test-only",
                 "X-Delegation-Token": who,
+                "X-Request-ID": f"integrated-orders-{uuid.uuid4().hex}",
                 "X-Invocation-Purpose": "application_turn",
                 "Idempotency-Key": key or uuid.uuid4().hex})
 
@@ -231,6 +232,7 @@ def test_service_runtime_binds_running_and_completed_cancel(plane, monkeypatch):
     target = running_ids[0]
     assert record_by_id(target) is None
     headers = {"Authorization": "Bearer integrated-orders-test-only", "X-Delegation-Token": "orders-user",
+               "X-Request-ID": "integrated-orders-cancel-1",
                "X-Invocation-Purpose": "execution_cancel", "Idempotency-Key": uuid.uuid4().hex}
     before = sum(url.endswith("usage-events") for url, _ in plane[1])
     first = plane[0].post(f"/internal/v1/service-executions/{target}/cancel", json={"reason": "user_stop"}, headers=headers)
@@ -414,10 +416,10 @@ def test_callback_timeout_does_not_dispatch_or_claim_service_request(plane, monk
         guard.setattr(d, "handle", unexpected_dispatch)
         response = invoke(plane, "SO1003", key)
     assert len(attempts) == 1
-    assert response.status_code == 403, response.text
+    assert response.status_code == 504, response.text
     error = response.json()["error"]
-    assert error["code"] == "AUTHORIZATION_DENIED"
-    assert error["retryable"] is False
+    assert error["code"] == "EXECUTION_TIMEOUT"
+    assert error["retryable"] is True
     assert not any(url.endswith(("audit-events", "usage-events")) for url, _ in calls[before:])
 
     recovered = invoke(plane, "SO1003", key)
