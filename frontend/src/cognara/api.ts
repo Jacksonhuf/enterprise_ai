@@ -106,3 +106,6 @@ export function formatAPIError(error: unknown) {
     return `${error.message}（请求编号：${error.requestId}）`;
   return error instanceof Error ? error.message : "操作未完成";
 }
+export function isFailClosedStatus(error: unknown): boolean {
+  return error instanceof APIError && [401, 403, 404].includes(error.status);
+}

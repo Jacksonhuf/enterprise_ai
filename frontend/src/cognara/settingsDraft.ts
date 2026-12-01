@@ -8,6 +8,10 @@ export type SettingsMode =
   | { label: "待保存"; tone: "pending" }
   | { label: "已同步"; tone: "synced" };
 
+export function shouldClearSettingsData(error: unknown): boolean {
+  return error instanceof APIError && [401, 403, 404].includes(error.status);
+}
+
 export function settingsMode(input: {
   editable: boolean;
   loading: boolean;

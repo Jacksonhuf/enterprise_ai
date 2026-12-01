@@ -1,5 +1,11 @@
+import { APIError } from "./api";
+
 export interface GovernanceFilters { query: string; status: string; outcome: string; unit: string; range: (string | number | Date)[] | null }
 export const pagedGovernance = (section: string) => ["audit","exceptions","usage","grants"].includes(section);
+/** Clear cached governance records on auth/denial/not-found errors so revoked rows never remain visible. */
+export function shouldClearGovernanceData(error: unknown): boolean {
+  return error instanceof APIError && [401, 403, 404].includes(error.status);
+}
 export function governanceOperationSection(value: unknown) {
   const section = typeof value === "string" ? value.trim() : "";
   return section === "status" || !section ? "services" : section;

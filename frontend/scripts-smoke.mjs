@@ -189,6 +189,13 @@ async function catalogFailureStates(page,path,captureDir){
   await page.locator('#main-content').getByText('暂无可引用内容',{exact:true}).waitFor();
  });
  expectedFailureConsole=true;
+ await run('denied',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'目录访问授权已拒绝'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('目录访问授权已拒绝',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'重试加载',exact:true}).waitFor();
+  assert.equal(await main.getByText('暂无可引用内容',{exact:true}).count(),0);
+  assert.equal(await main.locator('.catalog-card').count(),0);
+ });
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'目录测试不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('目录测试不可用',{exact:true}).waitFor();
@@ -229,6 +236,15 @@ async function governanceFailureStates(page,path,section,emptyText,captureDir,is
   await page.locator('#main-content').getByText(emptyText,{exact:true}).waitFor();
  });
  expectedFailureConsole=true;
+ await run('denied',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'治理访问授权已拒绝'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('治理访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:isPaged?'重新加载列表':'刷新',exact:true});
+  await retry.waitFor();
+  assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByText(emptyText,{exact:true}).count(),0);
+  assert.equal(await main.locator('.governance-table tbody tr').count(),0);
+ });
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'治理测试不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('治理测试不可用',{exact:true}).waitFor();
@@ -273,6 +289,14 @@ async function statusFailureStates(page,path,captureDir){
   assert.equal(await main.getByText('当前是验证适配器状态；原文档解析服务未启用，不能据此判断生产服务可用。',{exact:true}).count(),0);
  });
  expectedFailureConsole=true;
+ await run('denied',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'服务状态访问授权已拒绝'}})}),async()=>{
+  const main=page.locator('#main-content');
+  await main.getByText('服务状态访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'刷新',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByText('当前没有服务状态记录',{exact:true}).count(),0);
+  assert.equal(await main.locator('.status-card').count(),0);
+ });
  await run('error',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'服务状态测试不可用'}})}),async()=>{
   const main=page.locator('#main-content');
   await main.getByText('服务状态测试不可用',{exact:true}).waitFor();
@@ -303,6 +327,23 @@ async function editorFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'应用配置访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('应用配置访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重新加载草稿',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByRole('button',{name:'保存草稿',exact:true}).count(),0);
+  assert.equal(await main.getByRole('button',{name:'检查并发布',exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'editor-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'配置测试不可用'}})})
   :route.continue();
@@ -342,6 +383,23 @@ async function detailFailureStates(page,captureDir){
  const results=[];
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'应用详情访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('应用详情访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重新加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByRole('tab',{name:'发布历史'}).count(),0);
+  assert.equal(await main.getByRole('button',{name:'编辑草稿',exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'detail-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'详情测试不可用'}})})
   :route.continue();
@@ -409,6 +467,23 @@ async function settingsFailureStates(page,captureDir){
   await navigation;
   await page.waitForLoadState('networkidle');
  }finally{release();await page.unroute(pattern);}
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'设置访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('设置访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByRole('button',{name:'保存',exact:true}).isDisabled(),true);
+  await main.getByText('无法编辑',{exact:true}).waitFor();
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'设置测试不可用'}})})
   :route.continue();
@@ -432,6 +507,26 @@ async function settingsSectionFailureStates(page,path,section,identity,title,cap
  const body={section,revision:'r1',values,mode:'validation',connections_verified:false};
  await page.setViewportSize({width:1280,height:720});
  await page.evaluate(id=>localStorage.setItem('cognara_demo_identity',id),identity);
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'设置访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByRole('heading',{name:title,level:1,exact:true}).waitFor();
+  await main.getByText('设置访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  if(section!=='tenant'){
+   assert.equal(await main.getByRole('button',{name:'保存',exact:true}).isDisabled(),true);
+   await main.getByText('无法编辑',{exact:true}).waitFor();
+  }
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,`settings-${section}-denied-1280.png`)});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'设置测试不可用'}})})
   :route.continue();
@@ -595,6 +690,125 @@ async function lifecycleNavigationStress(browser,reportPath){
   assert.equal(await prompt.isVisible(),false);
   results.push({scenario:'unsaved-settings-back-forward',round,passed:true});
  }
+ for(let round=0;round<5;round++){
+  await page.goto('http://127.0.0.1:14173/governance/access',{waitUntil:'networkidle'});
+  await page.getByRole('tab',{name:'资源授权',exact:true}).click();
+  await page.waitForURL('**/governance/access?tab=grants');
+  await page.getByRole('button',{name:'新增授权',exact:true}).click();
+  const grantDrawer=page.getByRole('dialog',{name:'新增资源授权'});
+  await grantDrawer.waitFor();
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/governance/access'&&!url.searchParams.has('tab'));
+  await grantDrawer.waitFor({state:'hidden'});
+  results.push({scenario:'governance-grant-drawer-back-to-users',round,passed:true});
+ }
+ for(let round=0;round<5;round++){
+  await page.goto('http://127.0.0.1:14173/governance/access',{waitUntil:'networkidle'});
+  await page.getByRole('tab',{name:'资源授权',exact:true}).click();
+  await page.waitForURL('**/governance/access?tab=grants');
+  await page.locator('button[aria-controls="account-panel"]').click();
+  const accountPanel=page.locator('#account-panel');
+  await accountPanel.waitFor();
+  await page.goBack();
+  await page.waitForURL(url=>url.pathname==='/governance/access'&&!url.searchParams.has('tab'));
+  await accountPanel.waitFor({state:'hidden'});
+  results.push({scenario:'account-panel-tab-back-forward',round,passed:true});
+ }
+ const editorAssetsPattern='**/api/v1/cognitive/selectors/assets*';
+ for(let round=0;round<5;round++){
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  const handler=async route=>{
+   try{
+    const resp=await route.fetch();
+    await gate;
+    return await route.fulfill({response:resp});
+   }catch(error){
+    if(/Route is already handled|Target page, context or browser has been closed|Request is already handled|aborted|closed/i.test(String(error)))return;
+    throw error;
+   }
+  };
+  await page.route(editorAssetsPattern,handler);
+  try{
+   await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment/edit',{waitUntil:'networkidle'});
+   await page.getByRole('tab',{name:'能力引用',exact:true}).click();
+   await page.getByRole('button',{name:'选择资产',exact:true}).click();
+   await page.getByRole('tab',{name:'基本信息',exact:true}).click();
+   release();
+   await page.waitForTimeout(40);
+   assert.equal(await page.locator('.t-drawer:visible').count(),0);
+   results.push({scenario:'editor-picker-slow-network-tab-switch',round,passed:true});
+  }finally{release();await page.unroute(editorAssetsPattern,handler);}
+ }
+ for(let round=0;round<5;round++){
+  await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+  await page.locator('.sidebar a.nav-link[href="/build/apps"]').click();
+  await page.waitForURL('**/build/apps');
+  await page.getByRole('button',{name:'新建应用',exact:true}).click();
+  const createDrawer=page.getByRole('dialog',{name:'创建认知应用'});
+  await createDrawer.waitFor();
+  await createDrawer.getByText('从现有应用复制',{exact:true}).click();
+  await page.setViewportSize({width:1280+round*8,height:720});
+  await page.goBack();await page.waitForURL('**/apps');
+  await page.goForward();await page.waitForURL('**/build/apps');
+  await page.locator('#main-content h1').waitFor();
+  assert.equal(await page.locator('.t-drawer:visible').count(),0);
+  results.push({scenario:'create-app-drawer-radiogroup-back-forward',round,passed:true});
+ }
+ const contextPattern='**/api/v1/cognitive/selectors/assets/*/context*';
+ for(let round=0;round<5;round++){
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  const handler=async route=>{
+   await gate;
+   try{return await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({asset_id:'chip-gap-metric',summary:'delayed'})});}
+   catch(error){if(/Route is already handled|Target page, context or browser has been closed|Request is already handled/i.test(String(error)))return;throw error;}
+  };
+  await page.route(contextPattern,handler);
+  try{
+   await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+   await page.locator('.sidebar a.nav-link[href="/assets"]').click();
+   await page.waitForURL('**/assets');
+   await page.getByRole('button',{name:'查看详情',exact:true}).first().click();
+   await page.getByRole('dialog',{name:'引用详情'}).waitFor();
+   await page.goBack();await page.waitForURL('**/apps');
+   release();
+   await page.waitForTimeout(40);
+   assert.equal(await page.locator('.t-drawer:visible').count(),0);
+   results.push({scenario:'references-asset-drawer-slow-network-back',round,passed:true});
+  }finally{release();await page.unroute(contextPattern,handler);}
+ }
+ await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'networkidle'});
+ await page.getByRole('button',{name:/^进入应用：/}).first().click();
+ await page.waitForURL('**/chat/**');
+ const stressChatUrl=page.url();
+ const stressInput=page.locator('textarea');
+ await stressInput.waitFor();
+ await stressInput.fill('SO1002需求增加到350');
+ await stressInput.press('Enter');
+ await page.getByRole('button',{name:/^查看(?:依据与来源|全部依据)/}).last().waitFor();
+ const evidencePattern='**/api/v1/cognitive/evidence/*';
+ for(let round=0;round<5;round++){
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  const handler=async route=>{
+   await gate;
+   try{return await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({execution_id:'exec-delayed',status:'succeeded'})});}
+   catch(error){if(/Route is already handled|Target page, context or browser has been closed|Request is already handled/i.test(String(error)))return;throw error;}
+  };
+  await page.route(evidencePattern,handler);
+  try{
+   await page.goto('http://127.0.0.1:14173/apps',{waitUntil:'domcontentloaded'});
+   await page.goto(stressChatUrl,{waitUntil:'networkidle'});
+   await page.getByRole('button',{name:/^查看(?:依据与来源|全部依据)/}).last().click();
+   await page.getByRole('dialog',{name:'依据与来源'}).waitFor();
+   await page.goBack();await page.waitForURL('**/apps');
+   release();
+   await page.waitForTimeout(40);
+   assert.equal(await page.locator('.t-drawer:visible').count(),0);
+   results.push({scenario:'chat-evidence-drawer-slow-network-back',round,passed:true});
+  }finally{release();await page.unroute(evidencePattern,handler);}
+ }
  await page.setViewportSize({width:1280,height:720});
  if(reportPath)await writeFile(reportPath,JSON.stringify({schema:'COGNARA_R03_LIFECYCLE_STRESS_V1',results},null,2)+'\n');
  assert.deepEqual(failures,[]);
@@ -628,6 +842,22 @@ async function chatFailureStates(page,captureDir){
   results.push({route:chatPath,state:'empty',viewport:[1280,720],passed:true});
  }finally{await page.unroute(messagePattern,emptyHandler);}
  const pattern='**/api/v1/sessions/*?include_messages=false';
+ const deniedHandler=route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'会话访问授权已拒绝'}})});
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+chatPath,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('会话访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试进入会话',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.getByLabel('继续提问',{exact:true}).isVisible(),false);
+  assert.equal(await main.locator('.message').count(),0);
+  assert.equal(await main.locator('.chat-welcome').isVisible(),false);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'chat-denied-1280.png')});}
+  results.push({route:chatPath,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'聊天测试不可用'}})});
  await page.route(pattern,handler);
  expectedFailureConsole=true;
@@ -677,6 +907,24 @@ async function modelSettingsFailureStates(page,captureDir){
   if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-models-empty-1280.png')});}
   results.push({route:path,state:'empty',viewport:[1280,720],passed:true});
  }finally{await page.unroute(pattern,emptyHandler);}
+ const deniedHandler=route=>route.request().method()==='GET'
+  ?route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'模型配置访问授权已拒绝'}})})
+  :route.continue();
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('模型配置访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.locator('.settings-model-row').count(),0);
+  assert.equal(await main.getByRole('button',{name:'测试连接',exact:true}).count(),0);
+  assert.equal(await main.getByText('当前没有可用模型',{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'settings-models-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.request().method()==='GET'
   ?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'模型测试不可用'}})})
   :route.continue();
@@ -734,6 +982,21 @@ async function releaseHistoryFailureStates(page,captureDir){
   if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'releases-empty-1280.png')});}
   results.push({route:path,state:'empty',viewport:[1280,720],passed:true});
  }finally{await page.unroute(pattern,emptyHandler);await page.unroute(detailPattern,detailHandler);}
+ const deniedHandler=route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'发布历史访问授权已拒绝'}})});
+ await page.route(pattern,deniedHandler);
+ expectedFailureConsole=true;
+ try{
+  await page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
+  const main=page.locator('#main-content');
+  await main.getByText('发布历史访问授权已拒绝',{exact:true}).waitFor();
+  const retry=main.getByRole('button',{name:'重试加载',exact:true});
+  await retry.waitFor();assert.equal(await retry.isEnabled(),true);
+  assert.equal(await main.locator('.release-table tbody tr').count(),0);
+  assert.equal(await main.getByText('尚无发布记录',{exact:true}).count(),0);
+  if(captureDir){await mkdir(captureDir,{recursive:true});await main.screenshot({path:join(captureDir,'releases-denied-1280.png')});}
+  results.push({route:path,state:'denied',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(pattern,deniedHandler);}
+ expectedFailureConsole=false;
  const handler=route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UNAVAILABLE',message:'发布历史测试不可用'}})});
  await page.route(pattern,handler);
  expectedFailureConsole=true;

@@ -27,6 +27,11 @@ __pycache__/
 !/frontend/scripts-check-keyboard-contract.mjs
 !/frontend/scripts-check-action-feedback.mjs
 !/frontend/scripts-check-announcement-policy.mjs
+!/frontend/scripts-check-r02-catalog-denied.mjs
+!/frontend/scripts-check-r02-governance-denied.mjs
+!/frontend/scripts-check-r02-settings-denied.mjs
+!/frontend/scripts-check-r02-app-chat-denied.mjs
+!/frontend/scripts-check-r03-drawer-lifecycle.mjs
 !/frontend/scripts-check-r18-figma-map.mjs
 !/frontend/r18-figma-route-map.json
 !/frontend/scripts-smoke.mjs

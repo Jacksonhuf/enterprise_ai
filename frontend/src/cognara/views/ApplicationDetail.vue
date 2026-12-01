@@ -134,7 +134,7 @@ import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
 import { Tag as TTag } from "tdesign-vue-next/es/tag";
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, prefix, formatAPIError } from "../api";
+import { api, prefix, formatAPIError, isFailClosedStatus } from "../api";
 import { assetTagLabel } from "../assetCatalogLabel";
 import { ReleaseRestore } from "../releaseRestore";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
@@ -219,6 +219,11 @@ async function load() {
   }
   catch (e) {
     if (pageController.signal.aborted || !detailRequests.isCurrent(request)) return;
+    if (isFailClosedStatus(e)) {
+      application.value = null;
+      selected.value = null;
+      restore.close();
+    }
     error.value = formatAPIError(e);
   }
 }
