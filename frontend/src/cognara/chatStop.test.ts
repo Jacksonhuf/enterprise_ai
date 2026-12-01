@@ -20,4 +20,6 @@ test("remote cancellation status never turns accepted into a claim of terminatio
   assert.match(remoteCancelNotice("NOT_SUPPORTED", true), /不能声称远端已经取消/);
   assert.match(remoteCancelNotice("UNREACHABLE"), /无法连接远端/);
   assert.equal(remoteCancelNotice("UNKNOWN"), STOP_RECEIVING_NOTICE);
+  assert.match(remoteCancelNotice("UNKNOWN", true), /远端执行状态未知，可能仍在运行。/);
+  assert.match(remoteCancelNotice("UNKNOWN", true), /后端保留了恢复凭据/);
 });
