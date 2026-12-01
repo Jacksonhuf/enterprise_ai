@@ -174,7 +174,7 @@ func TestR09DelegationKeyRotationAndRevocationOnInternalCallbacks(t *testing.T) 
 
 	p := governance.Principal{
 		TenantID: "42", UserID: "demo-engineer", Role: "engineer",
-		Scope: "east", Audience: "cognitive-business", Purpose: "DISCOVER",
+		Scope: "east", Audience: "cognitive-business", Purpose: "application_configuration",
 	}
 	delegationV1 := governance.Sign(p, keyV1)
 
@@ -202,10 +202,11 @@ func TestR09DelegationKeyRotationAndRevocationOnInternalCallbacks(t *testing.T) 
 		return decode(t, out)
 	}
 
-	introspectReq := map[string]any{"audience": "cognitive-business", "purpose": "DISCOVER"}
+	introspectReq := map[string]any{"audience": "cognitive-business", "purpose": "application_configuration"}
 	authzReq := map[string]any{
 		"action":   "asset.context.read",
 		"resource": map[string]any{"type": "ASSET", "id": "chip-gap-metric"},
+		"context":  map[string]any{"entrypoint": "APPLICATION_CONFIGURATION"},
 	}
 
 	// Both v1 (previous) and v2 (active) delegations succeed during rotation window.

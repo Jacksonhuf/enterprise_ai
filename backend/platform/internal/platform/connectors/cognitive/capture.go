@@ -9,9 +9,10 @@ import (
 
 var captureMu sync.Mutex
 
-func recordContractCapture(method, path string, request any, status int, response any) {
+func recordContractCapture(provider, method, path string, request any, status int, response any) {
+	provider = strings.TrimSpace(provider)
 	capturePath := os.Getenv("COGNARA_CONTRACT_CAPTURE")
-	if capturePath == "" || !strings.HasPrefix(path, "/internal/") {
+	if provider == "" || capturePath == "" || !strings.HasPrefix(path, "/internal/") {
 		return
 	}
 	record := map[string]any{
@@ -20,7 +21,7 @@ func recordContractCapture(method, path string, request any, status int, respons
 		"request":  request,
 		"status":   status,
 		"response": response,
-		"provider": "de-fg-api",
+		"provider": provider,
 	}
 	b, err := json.Marshal(record)
 	if err != nil {

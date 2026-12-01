@@ -15,10 +15,11 @@ import (
 )
 
 type Client struct {
-	BaseURL      string
-	ServiceToken string
-	SigningKey   []byte
-	HTTP         *http.Client
+	BaseURL                 string
+	ServiceToken            string
+	SigningKey              []byte
+	HTTP                    *http.Client
+	ContractCaptureProvider string
 }
 type RemoteError struct {
 	Status int
@@ -66,7 +67,7 @@ func (c *Client) Do(ctx context.Context, p governance.Principal, method, path st
 		_ = json.Unmarshal(data, &requestBody)
 	}
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
-		recordContractCapture(method, path, requestBody, resp.StatusCode, nil)
+		recordContractCapture(c.ContractCaptureProvider, method, path, requestBody, resp.StatusCode, nil)
 		return nil, &RemoteError{Status: resp.StatusCode}
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
@@ -76,7 +77,7 @@ func (c *Client) Do(ctx context.Context, p governance.Principal, method, path st
 	if len(b) > 1<<20 {
 		return nil, fmt.Errorf("认知服务响应超过限制")
 	}
-	recordContractCapture(method, path, requestBody, resp.StatusCode, decodeJSONBody(b))
+	recordContractCapture(c.ContractCaptureProvider, method, path, requestBody, resp.StatusCode, decodeJSONBody(b))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, &RemoteError{resp.StatusCode, string(b)}
 	}
