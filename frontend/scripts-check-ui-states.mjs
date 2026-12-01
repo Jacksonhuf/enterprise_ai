@@ -107,6 +107,14 @@ const contracts = {
     "v-if=\"error\"",
     "login-assurance",
   ],
+  "OntologyWorkbench.vue": [
+    "正在查找模型版本",
+    "正在读取本体版本",
+    "当前版本没有可展示的对象",
+    "directoryError",
+    "重试查询",
+    "role=\"status\"",
+  ],
   "References.vue": [
     "<t-loading",
     "<EmptyState",

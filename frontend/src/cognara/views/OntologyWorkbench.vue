@@ -20,7 +20,10 @@
         <label>精确版本标识（可选）<input v-model.trim="version" maxlength="64" /></label>
         <button type="button" :disabled="!domain || !model || !version" @click="openVersion">直接打开版本</button>
       </form>
-      <p v-if="directoryError" role="alert">{{ directoryError }}</p>
+      <p v-if="directoryError" role="alert">
+        {{ directoryError }}
+        <button type="button" :disabled="loading" @click="searchVersions">重试查询</button>
+      </p>
       <p v-if="loading && !directory" class="state-note" role="status">正在查找模型版本…</p>
       <section v-if="directory" class="lookup version-results" aria-label="查询结果">
         <h2>{{ directory.name }}</h2>

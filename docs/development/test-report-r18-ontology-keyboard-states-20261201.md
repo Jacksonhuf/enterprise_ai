@@ -14,7 +14,8 @@
 - 模型版本查询时显示“正在查找模型版本…”；
 - 版本页读取时显示“正在读取本体版本…”；
 - 空版本明确显示“当前版本没有可展示的对象”；
-- 错误继续显示受控消息与重试。
+- 目录错误显示受控消息和明确“重试查询”动作；
+- 版本错误继续显示受控消息与重试。
 
 ## 验证
 
@@ -24,6 +25,9 @@ node --import tsx --test src/cognara/rovingFocus.test.ts
 
 npm run check:keyboard
 OK: keyboard contract (24 Vue files)
+
+npm run check:ui-states
+OK: UI state contract (10 views + App shell, 135 anchors)
 
 npx vue-tsc --noEmit -p tsconfig.cognara.json
 PASS
