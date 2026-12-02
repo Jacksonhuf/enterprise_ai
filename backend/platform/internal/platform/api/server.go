@@ -289,15 +289,15 @@ func (s *Server) canResource(st app.State, p governance.Principal, kind, id, act
 			return false
 		}
 	}
-	if p.TenantID == "" || p.Scope == "" {
-		return false
-	}
 	if p.Purpose == "application_configuration" && p.ApplicationID != "" {
 		a, ok := st.Apps[p.ApplicationID]
 		if !ok {
 			return false
 		}
 		return s.canApplicationConfigurationResource(st, p, a, kind, id, action)
+	}
+	if p.TenantID == "" || p.Scope == "" {
+		return false
 	}
 	if p.ApplicationID == "" {
 		if !p.CanBuild() {
@@ -504,8 +504,14 @@ func (s *Server) listApps(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		if manage {
-			if !s.canManageApplication(st, p, a) {
+			canManage := s.canManageApplication(st, p, a)
+			if !canManage && p.Role != "admin" {
 				continue
+			}
+			if !canManage {
+				a.Draft = app.Config{Basic: a.Draft.Basic}
+				a.Revision = ""
+				a.Releases = nil
 			}
 		} else {
 			if !s.canUse(st, p, a) {
@@ -722,6 +728,11 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	if e = s.requireApplicationAction(p, a, applicationActionPublish); e != nil {
 		return e
 	}
+	configurationPrincipal := p
+	configurationPrincipal.ApplicationID = a.ID
+	configurationPrincipal.ReleaseID = ""
+	configurationPrincipal.TurnID = ""
+	configurationPrincipal.Purpose = "application_configuration"
 	var req struct {
 		Revision string `json:"expected_draft_revision"`
 	}
@@ -749,9 +760,8 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	refs := []map[string]any{}
-	p.Purpose = "application_configuration"
 	if len(a.Draft.CapabilityRefs.AssetRefs) > 0 {
-		raw, err := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/context", map[string]any{"asset_refs": a.Draft.CapabilityRefs.AssetRefs, "level": "SUMMARY"}, "")
+		raw, err := s.Client.Do(r.Context(), configurationPrincipal, "POST", "/internal/v1/assets/context", map[string]any{"asset_refs": a.Draft.CapabilityRefs.AssetRefs, "level": "SUMMARY"}, "")
 		if err != nil {
 			return err
 		}
@@ -782,8 +792,7 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	}
 	validationID := app.ID("mcp_validation")
 	if len(refs) > 0 {
-		p.Purpose = "application_configuration"
-		b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/references/validate", map[string]any{"references": refs, "draft_revision": a.Revision, "purpose": "APPLICATION_RELEASE"}, "")
+		b, e := s.Client.Do(r.Context(), configurationPrincipal, "POST", "/internal/v1/references/validate", map[string]any{"references": refs, "draft_revision": a.Revision, "purpose": "APPLICATION_RELEASE"}, "")
 		if e != nil {
 			return e
 		}
@@ -1287,7 +1296,7 @@ func (s *Server) InternalHandler() http.Handler {
 		scopes := []map[string]string{}
 		if allow {
 			decision = "ALLOW"
-			scopes = append(scopes, map[string]string{"resource_id": req.Resource.ID, "scope_ref": "scope-east-42"})
+			scopes = append(scopes, map[string]string{"resource_id": req.Resource.ID, "scope_ref": applicationScopeRef(p.TenantID, p.Scope)})
 		}
 		Write(w, map[string]any{"decision": decision, "decision_id": app.ID("decision"), "policy_revision": "demo-policy-v1", "scope_constraints": scopes})
 	}))

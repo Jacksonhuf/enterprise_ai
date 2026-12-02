@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
@@ -81,6 +82,56 @@ func (s *Server) canManageApplication(st app.State, p governance.Principal, a ap
 	ctx := context.Background()
 	return s.canApplicationAction(ctx, st, p, a, applicationActionEdit) ||
 		s.canApplicationAction(ctx, st, p, a, applicationActionPublish)
+}
+
+func (s *Server) canApplicationConfigurationResource(st app.State, p governance.Principal, a app.App, kind, id, action string) bool {
+	if a.TenantID != p.TenantID {
+		return false
+	}
+	referenced := false
+	switch action {
+	case "asset.context.read":
+		if kind != "ASSET" {
+			return false
+		}
+		for _, ref := range a.Draft.CapabilityRefs.AssetRefs {
+			if ref.AssetID == id {
+				referenced = true
+				break
+			}
+		}
+	case "reference.validate":
+		if kind != "ASSET" && kind != "SERVICE" {
+			return false
+		}
+		if kind == "ASSET" {
+			for _, ref := range a.Draft.CapabilityRefs.AssetRefs {
+				if ref.AssetID == id {
+					referenced = true
+					break
+				}
+			}
+		} else {
+			for _, ref := range a.Draft.CapabilityRefs.ServiceRefs {
+				if ref.ServiceID == id {
+					referenced = true
+					break
+				}
+			}
+		}
+	default:
+		return false
+	}
+	if !referenced {
+		return false
+	}
+	ctx := context.Background()
+	return s.canApplicationAction(ctx, st, p, a, applicationActionEdit) ||
+		s.canApplicationAction(ctx, st, p, a, applicationActionPublish)
+}
+
+func applicationScopeRef(tenantID, scope string) string {
+	return fmt.Sprintf("scope-%s-%s", scope, tenantID)
 }
 
 func (s *Server) requireApplicationAction(p governance.Principal, a app.App, action string) error {

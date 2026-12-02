@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,9 +38,6 @@ func formalApplicationFixture(t *testing.T) *fixture {
 			p.Groups = []string{"all-users"}
 		case "host-editor":
 		case "host-publisher":
-			// Publishing references assets/services through the existing builder
-			// capability path; application.publish remains an independent grant.
-			p.Role = "engineer"
 		case "host-viewer":
 			p.Groups = []string{"all-users"}
 		case "host-builder":
@@ -78,18 +76,22 @@ func addApplicationGrant(t *testing.T, f *fixture, subjectID, resourceID, action
 }
 
 func addApplicationGrantFor(t *testing.T, f *fixture, subjectType, subjectID, resourceID, action string) string {
+	return addApplicationGrantScoped(t, f, "42", "east", subjectType, subjectID, resourceID, action)
+}
+
+func addApplicationGrantScoped(t *testing.T, f *fixture, tenantID, scope, subjectType, subjectID, resourceID, action string) string {
 	t.Helper()
-	id := fmt.Sprintf("grant-%s-%s-%s-%s", subjectType, subjectID, resourceID, strings.TrimPrefix(action, "application."))
+	id := fmt.Sprintf("grant-%s-%s-%s-%s-%s-%s", tenantID, scope, subjectType, subjectID, resourceID, strings.TrimPrefix(action, "application."))
 	if err := f.store.Update(func(st *app.State) error {
 		st.Grants = append(st.Grants, app.Grant{
 			ID:           id,
-			TenantID:     "42",
+			TenantID:     tenantID,
 			SubjectType:  subjectType,
 			SubjectID:    subjectID,
 			ResourceType: "APPLICATION",
 			ResourceID:   resourceID,
 			Action:       action,
-			Scope:        "east",
+			Scope:        scope,
 			Active:       true,
 		})
 		return nil
@@ -97,6 +99,37 @@ func addApplicationGrantFor(t *testing.T, f *fixture, subjectType, subjectID, re
 		t.Fatal(err)
 	}
 	return id
+}
+
+func internalAuthorizationDecision(t *testing.T, f *fixture, principal governance.Principal, kind, id, action string) map[string]any {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{
+		"action": action, "resource": map[string]string{"type": kind, "id": id},
+		"context": map[string]string{"entrypoint": "APPLICATION_CONFIGURATION"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest(http.MethodPost, f.host.URL+"/internal/v1/authorization/check", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+f.server.ServiceToken)
+	req.Header.Set("X-Delegation-Token", governance.Sign(principal, f.server.SigningKey))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("authorization check status=%d", resp.StatusCode)
+	}
+	var decision map[string]any
+	if err = json.NewDecoder(resp.Body).Decode(&decision); err != nil {
+		t.Fatal(err)
+	}
+	return decision
 }
 
 func setApplicationGrantActive(t *testing.T, f *fixture, grantID string, active bool) {
@@ -241,4 +274,74 @@ func TestApplicationGrantMutationSupportsEditAndPublishActions(t *testing.T) {
 		"expected_draft_revision": saved["draft_revision"],
 	}, 403)
 	f.request("demo-admin", "POST", grantPath, grantPayload("USER", "demo-user", "APPLICATION", "channel-replenishment", "application.delete"), 400)
+}
+
+func TestFormalAdminDiscoversUngrantedApplicationsWithoutManagementAuthority(t *testing.T) {
+	f := formalApplicationFixture(t)
+	secondary := addFormalSecondaryApplication(t, f)
+	managed := decode(t, f.request("host-admin", "GET", "/api/v1/cognitive/apps?purpose=MANAGE&limit=100", nil, 200))
+	seen := map[string]bool{}
+	discovered := map[string]map[string]any{}
+	for _, raw := range managed["items"].([]any) {
+		item := raw.(map[string]any)
+		id := item["app_id"].(string)
+		seen[id] = true
+		discovered[id] = item
+	}
+	if !seen["channel-replenishment"] || !seen[secondary.ID] {
+		t.Fatalf("admin discovery missing applications: %v", seen)
+	}
+	secondaryView := discovered[secondary.ID]
+	if secondaryView["draft_revision"] != "" || secondaryView["releases"] != nil ||
+		secondaryView["draft"].(map[string]any)["model_prompt"].(map[string]any)["prompt"] != "" {
+		t.Fatalf("admin discovery exposed management configuration: %v", secondaryView)
+	}
+	f.request("host-admin", "GET", "/api/v1/cognitive/apps/"+secondary.ID, nil, 403)
+	f.request("host-admin", "PUT", "/api/v1/cognitive/apps/"+secondary.ID, applicationDraftPayload(t, f, secondary.ID), 403)
+}
+
+func TestApplicationConfigurationAndAuthorizationScopeUseExplicitGrant(t *testing.T) {
+	f := formalApplicationFixture(t)
+	if err := f.store.Update(func(st *app.State) error {
+		tenantApp := st.Apps["channel-replenishment"]
+		tenantApp.ID = "west-application"
+		tenantApp.AgentID = "agent-west"
+		tenantApp.TenantID = "43"
+		tenantApp.OwnerID = "west-publisher"
+		tenantApp.Releases = []app.Release{}
+		tenantApp.CurrentReleaseID = nil
+		st.Apps[tenantApp.ID] = tenantApp
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	addApplicationGrantScoped(t, f, "43", "west", "USER", "west-publisher", "west-application", applicationActionPublish)
+	publisher := governance.Principal{
+		TenantID: "43", UserID: "west-publisher", Role: "user", Scope: "west",
+		ApplicationID: "west-application", Audience: "cognitive-business", Purpose: "application_configuration",
+	}
+	for _, tc := range []struct{ kind, id, action string }{
+		{"APPLICATION", "west-application", applicationActionPublish},
+		{"ASSET", "inventory-policy", "asset.context.read"},
+		{"SERVICE", "replenishment-gap", "reference.validate"},
+	} {
+		decision := internalAuthorizationDecision(t, f, publisher, tc.kind, tc.id, tc.action)
+		if decision["decision"] != "ALLOW" {
+			t.Fatalf("%s %s/%s denied: %v", tc.action, tc.kind, tc.id, decision)
+		}
+		scopes := decision["scope_constraints"].([]any)
+		if len(scopes) != 1 || scopes[0].(map[string]any)["scope_ref"] != "scope-west-43" {
+			t.Fatalf("%s %s/%s scope=%v", tc.action, tc.kind, tc.id, scopes)
+		}
+	}
+	for _, tc := range []struct{ kind, id, action string }{
+		{"ASSET", "unreferenced-asset", "asset.context.read"},
+		{"SERVICE", "unreferenced-service", "reference.validate"},
+	} {
+		decision := internalAuthorizationDecision(t, f, publisher, tc.kind, tc.id, tc.action)
+		if decision["decision"] != "DENY" {
+			t.Fatalf("unreferenced %s %s should be denied: %v", tc.kind, tc.id, decision)
+		}
+	}
+	f.request("host-outsider", "GET", "/api/v1/cognitive/apps/west-application", nil, 403)
 }
