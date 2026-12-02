@@ -26,7 +26,7 @@ import { wrappedFocusIndex } from "../dialogFocus";
 import { labelNativeFormControls } from "../formLabels";
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ visible: boolean; label: string }>();
+const props = defineProps<{ visible: boolean; label: string; initialFocusSelector?: string }>();
 const emit = defineEmits<{ "update:visible": [value: boolean] }>();
 const instance = getCurrentInstance();
 const attrs = useAttrs();
@@ -65,6 +65,33 @@ function focusables() {
   });
 }
 
+function initialFocusTarget(drawer: HTMLElement | null) {
+  if (!drawer) return undefined;
+  if (props.initialFocusSelector) {
+    const preferred = drawer.querySelector<HTMLElement>(props.initialFocusSelector);
+    if (
+      preferred &&
+      !(preferred as HTMLButtonElement | HTMLInputElement).disabled &&
+      preferred.getAttribute("aria-disabled") !== "true"
+    ) {
+      return preferred;
+    }
+  }
+  return focusables()[0];
+}
+
+function applyInitialFocus(drawer: HTMLElement | null) {
+  if (!initialFocusPending || !drawer) return false;
+  const first = initialFocusTarget(drawer);
+  if (!first) return false;
+  first.focus();
+  if (document.activeElement === first || first.contains(document.activeElement)) {
+    initialFocusPending = false;
+    return true;
+  }
+  return false;
+}
+
 function enhance() {
   const drawer = findRoot();
   if (!drawer) return;
@@ -80,13 +107,7 @@ function enhance() {
     close.setAttribute("data-cognara-drawer-close", "true");
     close.tabIndex = 0;
   }
-  if (initialFocusPending) {
-    const first = focusables()[0];
-    if (first) {
-      initialFocusPending = false;
-      first.focus();
-    }
-  }
+  applyInitialFocus(drawer);
 }
 
 function scheduleEnhance() {
@@ -102,13 +123,9 @@ function focusInitial() {
   void nextTick(() => {
     void requestAnimationFrame(() => {
       if (!props.visible) return;
-      const first = focusables()[0];
-      if (first) {
-        initialFocusPending = false;
-        first.focus();
-      } else {
-        findRoot()?.focus();
-      }
+      if (applyInitialFocus(findRoot())) return;
+      // TDesign teleports asynchronously; keep pending for MutationObserver retries.
+      if (initialFocusPending) findRoot()?.focus();
     });
   });
 }
@@ -171,10 +188,18 @@ function onVisibleChange(value: boolean) {
 
 watch(
   () => props.visible,
-  async visible => {
+  visible => {
+    // Capture the opener synchronously before any child focus moves.
     if (visible) {
       initialFocusPending = true;
       previousFocus = document.activeElement as HTMLElement | null;
+    }
+  },
+);
+watch(
+  () => props.visible,
+  async visible => {
+    if (visible) {
       await nextTick();
       startListening();
       scheduleEnhance();
@@ -182,13 +207,14 @@ watch(
     } else {
       initialFocusPending = false;
       stopListening();
-      await nextTick();
       const restore = previousFocus;
+      const drawer = findRoot();
       previousFocus = null;
-      if (restore?.isConnected) {
-        requestAnimationFrame(() => {
-          if (restore.isConnected) restore.focus();
-        });
+      await nextTick();
+      // Restore immediately after unmount; deferred rAF races smoke/focus assertions.
+      // Skip restore targets that lived inside the drawer (they are unmounted).
+      if (restore?.isConnected && !drawer?.contains(restore)) {
+        restore.focus();
       }
     }
   },
