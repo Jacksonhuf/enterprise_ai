@@ -29,6 +29,8 @@
 
 `docs/06-handoffs/H03_architecture_handoff_v1.1.md`
 
+基线恢复说明、历史归档与宣讲材料索引见 `docs/README-design-baseline.md`。各目录 `archive/` 仅作追溯，不得当作当前权威。
+
 任务涉及哪个模块，应进一步阅读该模块相关的产品设计和技术参考。
 
 如文件路径因实际仓库组织有所调整，应使用项目索引中的实际路径。
