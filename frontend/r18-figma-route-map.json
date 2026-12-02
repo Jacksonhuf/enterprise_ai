@@ -124,13 +124,16 @@
     { "route": "/build/apps", "reason": "尚未获得 F2-01/CAND-05 对应 node-id" },
     { "route": "/build/apps/:appId", "reason": "尚未获得 CAND-06/CAND-07 对应 node-id" },
     { "route": "/assets", "reason": "A–E 页面归属和对应 node-id 待确认" },
+    { "route": "/assets/ontology-models", "reason": "B1 本体模型目录 node-id 待确认" },
+    { "route": "/assets/ontology-models/import", "reason": "B1 本体模型导入 node-id 待确认" },
+    { "route": "/assets/ontology-models/:domain/:model/versions/:version", "reason": "B1 本体模型版本与六页签 node-id 待确认" },
     { "route": "/services", "reason": "A–E 页面归属和对应 node-id 待确认" },
     { "route": "/governance/*", "reason": "CAND-08–17 尚未逐项绑定 node-id" },
     { "route": "/settings/*", "reason": "SETTINGS 尚未逐项绑定 node-id" },
     { "route": "/forbidden", "reason": "尚未获得拒绝态对应 node-id" }
   ],
   "coverage": {
-    "automated_spot_slugs": 50,
+    "automated_spot_slugs": 66,
     "bound_figma_nodes": 3,
     "design_signoff": "OPEN"
   }

@@ -67,6 +67,10 @@ class _MemoryStore:
     def model(self, key, lock=False):
         return self.models.get(key)
 
+    def list_versions(self, key, after, limit):
+        return sorted(version.version for version in self.versions
+                      if version.model == key and version.version > after)[:limit]
+
     def version(self, key, lock=False):
         return deepcopy(self.versions.get(key))
 
@@ -78,6 +82,16 @@ class _MemoryStore:
 
     def members(self, stored_id):
         return self.packages[stored_id][0]
+
+    def browse(self, stored_id):
+        return deepcopy(self.packages[stored_id][1])
+
+    def browse_entity(self, stored_id, iri):
+        return next((entity for entity in self.packages[stored_id][1]["entities"] if entity["iri"] == iri), None)
+
+    def browse_page(self, stored_id, after, limit):
+        entities = self.packages[stored_id][1]["entities"]
+        return sorted((entity for entity in entities if entity["iri"] > after), key=lambda entity: entity["iri"])[:limit]
 
     def annotate(self, stored_id, iri, data):
         self.entity(stored_id, iri)

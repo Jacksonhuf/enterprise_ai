@@ -402,7 +402,10 @@ const visibleGroups = computed(() => {
     groups.push(
       {
         label: "认知资产",
-        items: [{ label: "认知资产目录", path: "/assets", mark: "资" }],
+        items: [
+          { label: "认知资产目录", path: "/assets", mark: "资" },
+          { label: "本体模型", path: "/assets/ontology-models", mark: "模" },
+        ],
       },
       {
         label: "构建",

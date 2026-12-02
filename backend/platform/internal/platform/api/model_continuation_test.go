@@ -20,6 +20,8 @@ type continuationProvider struct {
 	blockInitial                   atomic.Bool
 	initialEntered, initialRelease chan struct{}
 	fail, moreTools, block         atomic.Bool
+	moreToolsLimit                 atomic.Int32
+	extraToolRounds                atomic.Int32
 	calls, explanations            atomic.Int32
 	forbidden                      atomic.Int32
 	entered, release               chan struct{}
@@ -90,6 +92,7 @@ func configureContinuationModel(t *testing.T, f *fixture) *continuationProvider 
 	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
 	t.Setenv("BOUNDED_MODEL_KEY", "bounded-protocol-only-key")
 	p := &continuationProvider{entered: make(chan struct{}, 1), release: make(chan struct{}), initialEntered: make(chan struct{}, 1), initialRelease: make(chan struct{})}
+	p.allowOriginalTools.Store(true)
 	p.fail.Store(true)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -126,7 +129,11 @@ func configureContinuationModel(t *testing.T, f *fixture) *continuationProvider 
 		}
 		finish := "stop"
 		var delta any
-		if !hasTool || p.moreTools.Load() {
+		more := p.moreTools.Load()
+		if limit := p.moreToolsLimit.Load(); hasTool && limit > 0 {
+			more = p.extraToolRounds.Add(1) <= limit
+		}
+		if !hasTool || more {
 			finish = "tool_calls"
 			quantity, callID := 350, "model-original-call"
 			if hasTool {
@@ -213,7 +220,7 @@ func TestModelContinuationResumesToolFreeAfterReopen(t *testing.T) {
 				p.fail.Store(false)
 				usage := len(f.store.Read().Usage)
 				out := decode(t, f.request("demo-user", "POST", path, map[string]any{}, 200))
-				if out["reasoning_resumed"] != true || out["tools_enabled"] != false || out["message_id"] != pending.AssistantMessageID {
+			if out["reasoning_resumed"] != true || out["tools_enabled"] != true || out["message_id"] != pending.AssistantMessageID {
 					t.Fatal(out)
 				}
 				current := f.store.Read().Sessions[id]
@@ -229,21 +236,27 @@ func TestModelContinuationResumesToolFreeAfterReopen(t *testing.T) {
 	}
 }
 
-func TestModelContinuationRejectsNewToolCallsAndBoundsAttempts(t *testing.T) {
-	f, loss, p, id, _ := continuationFixture(t, false, false)
-	p.fail.Store(false)
-	p.moreTools.Store(true)
-	path := "/api/v1/sessions/" + id + "/recover"
-	for i := 1; i <= 3; i++ {
-		f.request("demo-user", "POST", path, map[string]any{}, 503)
-		if f.store.Read().Sessions[id].PendingToolTurn.ResumeAttempts != i {
-			t.Fatal("attempt not durably consumed")
+func TestModelContinuationCanExecuteNewToolAfterRecovery(t *testing.T) {
+	for _, realDE := range []bool{false, true} {
+		for _, sqlite := range []bool{false, true} {
+			t.Run(fmt.Sprintf("de=%t/sqlite=%t", realDE, sqlite), func(t *testing.T) {
+				f, loss, p, id, _ := continuationFixture(t, realDE, sqlite)
+				p.fail.Store(false)
+				p.moreToolsLimit.Store(1)
+				path := "/api/v1/sessions/" + id + "/recover"
+				before := loss.serviceCalls.Load()
+				out := decode(t, f.request("demo-user", "POST", path, map[string]any{}, 200))
+				if out["tools_enabled"] != true || out["reasoning_resumed"] != true {
+					t.Fatal(out)
+				}
+				current := f.store.Read().Sessions[id]
+				if loss.serviceCalls.Load() != before+1 || current.PendingToolTurn != nil ||
+					current.ActiveTurnID != "" || len(current.Messages) != 2 {
+					t.Fatalf("recovered tool round did not commit once: calls=%d state=%+v",
+						loss.serviceCalls.Load(), current)
+				}
+			})
 		}
-	}
-	before := p.calls.Load()
-	f.request("demo-user", "POST", path, map[string]any{}, 409)
-	if p.calls.Load() != before || loss.serviceCalls.Load() != 1 || len(f.store.Read().Sessions[id].Messages) != 0 {
-		t.Fatal("resumed model tool call was executed or budget bypassed")
 	}
 }
 
@@ -285,8 +298,8 @@ func TestModelContinuationInvalidatedBeforeNextBusinessCall(t *testing.T) {
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "核查两个需求量"}, 503)
 	v := f.store.Read().Sessions[id]
-	if v.PendingToolTurn == nil || len(v.PendingToolTurn.Calls) != 2 || v.PendingToolTurn.Calls[1].State != "UNCERTAIN" || v.PendingToolTurn.Continuation != nil {
-		t.Fatal("old continuation survived a new uncertain execution")
+	if v.PendingToolTurn == nil || len(v.PendingToolTurn.Calls) != 2 || v.PendingToolTurn.Calls[1].State != "UNCERTAIN" || v.PendingToolTurn.Continuation == nil {
+		t.Fatal("completed model boundary was not retained for guarded recovery")
 	}
 	before := p.calls.Load()
 	f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 409)

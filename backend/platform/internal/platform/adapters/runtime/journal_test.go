@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	agenttools "github.com/Tencent/WeKnora/internal/agent/tools"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
@@ -32,13 +33,14 @@ func TestServiceJournalPrecedesDispatchAndCacheDoesNotAppend(t *testing.T) {
 	defer host.Close()
 	tool := &serviceTool{request: runtimeRequest(t), client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, authorize: func(governance.Principal, string, string, string) bool { return true }, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
 	args := json.RawMessage(`{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":350}}`)
-	if _, err := tool.Execute(context.Background(), args); err != nil {
+	ctx := agenttools.WithToolExecContext(context.Background(), &agenttools.ToolExecContext{ToolCallID: "model-tool-call-1"})
+	if _, err := tool.Execute(ctx, args); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tool.Execute(context.Background(), args); err != nil {
+	if _, err := tool.Execute(ctx, args); err != nil {
 		t.Fatal(err)
 	}
-	if calls.Load() != 1 || len(records) != 2 || records[1].State != "RESPONSE_RECEIVED" || records[0].RequestDigest != records[1].RequestDigest || records[0].ID != records[1].ID {
+	if calls.Load() != 1 || tool.receiptCalls != 1 || len(records) != 2 || records[0].ID != "model-tool-call-1" || records[1].State != "RESPONSE_RECEIVED" || records[0].RequestDigest != records[1].RequestDigest || records[0].ID != records[1].ID {
 		t.Fatalf("invalid journal: %+v", records)
 	}
 }

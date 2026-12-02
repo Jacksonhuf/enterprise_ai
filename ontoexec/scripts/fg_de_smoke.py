@@ -223,7 +223,7 @@ def main() -> int:
             sys.executable,
             "-m",
             "uvicorn",
-            "app.fg_api:app",
+            "app.compat_api:app",
             "--host",
             "127.0.0.1",
             f"--port={de_port}",

@@ -48,6 +48,15 @@ export const router = createRouter({
       path: "/settings/:section",
       component: () => import("./views/Settings.vue"),
     },
+    ...[
+      "/assets/ontology-models",
+      "/assets/ontology-models/import",
+      "/assets/ontology-models/:domain/:model/versions/:version",
+    ].map(path => ({
+      path,
+      component: () => import("./views/OntologyWorkbench.vue"),
+      meta: { build: true },
+    })),
     {
       path: "/assets",
       component: () => import("./views/References.vue"),

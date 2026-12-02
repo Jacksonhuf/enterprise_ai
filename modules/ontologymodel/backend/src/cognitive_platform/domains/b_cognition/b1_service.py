@@ -4,7 +4,8 @@ import re
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 
-from .b1_model import B1Error, Limits, Member, Model, Version, level, package
+from .b1_comparison import compare_entity_values, compare_structure
+from .b1_model import B1Error, Limits, Member, Model, Version, level, package, token
 from .b1_rdf import inspect_version, validation_levels
 
 
@@ -100,6 +101,46 @@ class B1Service:
         with self._repository.transaction() as store:
             return [row for key in dict.fromkeys(models) if (row := store.model(key)) is not None]
 
+    def discover_models(self, evidence, candidates, *, query="", after=""):
+        if (type(candidates) not in (tuple, list) or len(candidates) > 256
+                or any(type(key) is not Model or not key.valid() for key in candidates)):
+            raise B1Error("UNAVAILABLE")
+        if after and not token(after):
+            raise B1Error("INVALID_INPUT")
+        needle = _text(query, 160, optional=True).casefold()
+        allowed = []
+        for key in sorted(set(candidates), key=lambda item: (item.domain, item.model)):
+            if key.domain <= after:
+                continue
+            try:
+                self._authorize(evidence, "read", "model", (key,))
+                self._authorize(evidence, "list_versions", "model", (key,))
+            except AuthorizationDenied:
+                continue
+            allowed.append(key)
+        items = []
+        if allowed:
+            with self._repository.transaction() as store:
+                for key in allowed:
+                    row = store.model(key)
+                    if row is None or not any(needle in value.casefold() for value in (key.domain, key.model, row["label"])):
+                        continue
+                    items.append({"domain": key.domain, "model": key.model, "name": row["label"]})
+                    if len(items) == 21:
+                        break
+        return {"items": items[:20], "next_after": items[19]["domain"] if len(items) > 20 else None}
+
+    def list_versions(self, evidence, key, *, after=""):
+        self._authorize(evidence, "list_versions", "model", (key,))
+        if after and not Version(key, after).valid():
+            raise B1Error("INVALID_INPUT")
+        limit = 20
+        with self._repository.transaction() as store:
+            model = self._require(store.model(key))
+            versions = store.list_versions(key, after, limit + 1)
+        return {"name": model["label"], "versions": versions[:limit],
+                "next_after": versions[limit - 1] if len(versions) > limit else None}
+
     def import_package(self, evidence, key, members, *, targets=()):
         targets = self._selectors(targets)
         identity = self._authorize(evidence, "import", "version", (key,))
@@ -150,6 +191,49 @@ class B1Service:
         self._authorize(evidence, "read", "version", (key,))
         with self._repository.transaction() as store:
             return store.browse(self._id(store, key))
+
+    def compare_versions(self, evidence, baseline, target, *, offset=0, iri=None, action="", query="", change_type="", export_batch=False):
+        self._authorize(evidence, "read", "version", (baseline, target))
+        if baseline.model != target.model or baseline == target:
+            raise B1Error("INVALID_INPUT")
+        if type(offset) is not int or not 0 <= offset <= 100_000:
+            raise B1Error("INVALID_INPUT")
+        if action not in ("", "ADDED", "REMOVED", "CHANGED") or change_type not in ("", "ENTITY", "RELATION"):
+            raise B1Error("INVALID_INPUT")
+        query = _text(query, 160, optional=True)
+        if iri is not None:
+            if offset or action or query or change_type or export_batch:
+                raise B1Error("INVALID_INPUT")
+            iri = _iri(iri)
+        with self._repository.transaction() as store:
+            before = self._require(store.version(baseline))
+            after = self._require(store.version(target))
+            if iri is not None:
+                old = self._require(store.browse_entity(before["id"], iri))
+                new = self._require(store.browse_entity(after["id"], iri))
+                return {"iri": iri, "fields": compare_entity_values(old, new)}
+            before_graph = store.browse(before["id"])
+            after_graph = store.browse(after["id"])
+        return {"baseline_digest": before["digest"], "target_digest": after["digest"],
+                **compare_structure(before_graph, after_graph, offset=offset, action=action, query=query,
+                                    change_type=change_type, export_batch=export_batch)}
+
+    def browse_page(self, evidence, key, *, after="", limit=20):
+        self._authorize(evidence, "read", "version", (key,))
+        if after:
+            _iri(after)
+        if type(limit) is not int or not 1 <= limit <= 20:
+            raise B1Error("INVALID_INPUT")
+        with self._repository.transaction() as store:
+            version = self._require(store.version(key))
+            entities = store.browse_page(version["id"], after, limit + 1)
+            return {"digest": version["digest"], "validation": version["validation"],
+                    "entities": entities[:limit], "next_after": entities[limit - 1]["iri"] if len(entities) > limit else None}
+
+    def browse_entity(self, evidence, key, iri):
+        self._authorize(evidence, "read", "version", (key,))
+        with self._repository.transaction() as store:
+            return self._require(store.browse_entity(self._id(store, key), _iri(iri)))
 
     def read_search_index(self, evidence, key, digest, *, iri=None):
         self._authorize(evidence, "read", "version", (key,))

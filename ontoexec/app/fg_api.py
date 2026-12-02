@@ -505,9 +505,17 @@ def health(request: Request):
         scenario_database_status,
     )
     mode = "integrated" if downstream_integrated() else "rules-only"
+    compat_mode = (
+        getattr(request.app.state, "api_contract_mode", "") == "compat"
+    )
     body = {
         "status": "DEGRADED" if degraded else "UP",
-        "mode": "fg-de-only",
+        "mode": "fg-de-compat" if compat_mode else "fg-de-only",
+        "contract_surfaces": (
+            ["PUBLIC_DE_G_V1", "FG_INTERNAL_V1"]
+            if compat_mode
+            else ["FG_INTERNAL_V1"]
+        ),
         "mock": False,
         "downstream_data": "INTEGRATED" if downstream_integrated() else "RULES_ONLY",
         "fg_downstream": mode,

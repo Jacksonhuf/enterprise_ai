@@ -107,6 +107,20 @@ const contracts = {
     "v-if=\"error\"",
     "login-assurance",
   ],
+  "OntologyWorkbench.vue": [
+    "正在查找模型版本",
+    "正在读取本体版本",
+    "当前版本没有可展示的对象",
+    "directoryError",
+    "重试查询",
+    "role=\"status\"",
+    "label=\"结构列表\"",
+    "label=\"三元组拓扑\"",
+    "label=\"导入校验\"",
+    "label=\"全图概览\"",
+    "label=\"版本对比\"",
+    "label=\"跨模型引用\"",
+  ],
   "References.vue": [
     "<t-loading",
     "<EmptyState",
@@ -144,6 +158,17 @@ for (const [file, anchors] of Object.entries(contracts)) {
   }
 }
 const appShell = readFileSync(join(frontendRoot, "src", "cognara", "App.vue"), "utf8");
+const ontologyComponents = {
+  "OntologyModelSearch.vue": "正在搜索模型…",
+  "OntologyGraph.vue": "正在读取图谱…",
+  "OntologyReferences.vue": "正在读取引用…",
+  "OntologyVersionComparison.vue": "正在比较版本结构…",
+};
+for (const [file, anchor] of Object.entries(ontologyComponents)) {
+  const source = readFileSync(join(frontendRoot, "src", "cognara", "components", file), "utf8");
+  if (!source.includes(anchor) || !/role="status"/.test(source))
+    missing.push(`${file}: missing visible loading state '${anchor}'`);
+}
 const shellAnchors = [
   "语言偏好",
   "account-preferences",
@@ -174,8 +199,8 @@ if (missing.length) {
   process.exit(1);
 }
 
-const count = shellAnchors.length + Object.values(contracts).reduce(
+const count = Object.keys(ontologyComponents).length + shellAnchors.length + Object.values(contracts).reduce(
   (total, anchors) => total + anchors.length,
   0,
 );
-console.log(`OK: UI state contract (${Object.keys(contracts).length} views + App shell, ${count} anchors)`);
+console.log(`OK: UI state contract (${Object.keys(contracts).length} views + ${Object.keys(ontologyComponents).length} ontology components + App shell, ${count} anchors)`);

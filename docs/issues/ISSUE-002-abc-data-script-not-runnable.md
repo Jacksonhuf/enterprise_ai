@@ -1,5 +1,19 @@
 # ISSUE-002 · A/B/C 建库脚本无法在全新 MySQL 上导入
 
+## 当前状态（2026-12-01）
+
+**已修复。** 5 处 `--` 注释已补空格，`/NO INSERT/` 已改为合法注释。
+新增 `scripts/validate-abc-seed-sql.py` 防止回归，并在隔离 MySQL 8.4.13
+空实例中直接执行仓库 SQL：
+
+- 25 张业务表创建成功；
+- SO1001=180、SO1002=200；
+- FG_A100 40/20/20，COMP_CHIP_X1 180/220/60；
+- 不需要任何 sed 预处理。
+
+证据见
+[test-report-issue-239-seed-direct-import-20261201.md](../development/test-report-issue-239-seed-direct-import-20261201.md)。
+
 | 项 | 内容 |
 |---|---|
 | 收件人 | **A/B/C 责任人** |

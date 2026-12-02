@@ -11,17 +11,19 @@ import (
 )
 
 // Only execution operations are journaled. Catalog/context reads remain read-only.
-func (t *serviceTool) dispatchExecution(ctx context.Context, operation, kind, resourceID, path string, body any, key string) (json.RawMessage, error) {
+func (t *serviceTool) dispatchExecution(ctx context.Context, operation, kind, resourceID, path string, body any, key, toolName string) (json.RawMessage, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
-	record := app.ToolCallReceipt{ID: key, Operation: operation, IdempotencyKey: key,
-		RequestDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(data)), ResourceType: kind, ResourceID: resourceID, State: "STARTED"}
+	record := app.ToolCallReceipt{ID: key, ToolName: toolName, Operation: operation, IdempotencyKey: key,
+		RequestDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(data)), ResourceType: kind, ResourceID: resourceID,
+		RecoveryRequest: append(json.RawMessage(nil), data...), State: "STARTED"}
 	if t.recordCall != nil {
 		if err = t.recordCall(ctx, record); err != nil {
 			return nil, fmt.Errorf("tool receipt could not be persisted: %w", err)
 		}
+		t.receiptCalls++
 	}
 	raw, dispatchErr := t.client.Do(ctx, t.request.Principal, "POST", path, body, key)
 	if t.recordCall != nil {

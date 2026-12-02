@@ -2,7 +2,7 @@
 
 | 变量 | 说明 |
 |------|------|
-| `--cognitive-url` | F/G 出站 D/E 基址（`ontoexec` `app.fg_api`，典型 `http://127.0.0.1:8033`） |
+| `--cognitive-url` | F/G 出站 D/E 基址（`ontoexec` `app.compat_api`，典型 `http://127.0.0.1:8033`） |
 | `COGNARA_SERVICE_TOKEN` | 与 D/E `COGNARA_SERVICE_TOKEN` 相同的服务令牌 |
 | `DE_FG_URL` | D/E 回调 F/G 基址（须与 F/G 对外 URL 一致） |
 | `FG_CATALOG_MODE` | `bridge`（默认，经 D/E discover）或 `abc`（BE-09 A4 HTTP） |
@@ -15,7 +15,7 @@
 cd ontoexec
 export DE_FG_URL=http://127.0.0.1:8080
 export COGNARA_SERVICE_TOKEN="$(openssl rand -hex 16)"
-python -m uvicorn app.fg_api:app --host 127.0.0.1 --port 8033
+python -m uvicorn app.compat_api:app --host 127.0.0.1 --port 8033
 
 # 终端 2 — F/G
 cd backend/platform

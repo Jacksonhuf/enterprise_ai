@@ -1,7 +1,9 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
@@ -9,7 +11,8 @@ import (
 
 func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, turn string, user app.Message, assistantID string) func(context.Context, app.ToolCallReceipt) error {
 	return func(ctx context.Context, record app.ToolCallReceipt) error {
-		if record.ID == "" || record.ID != record.IdempotencyKey || !validRecoveryDigest.MatchString(record.RequestDigest) || record.ResourceID == "" ||
+		if record.ID == "" || record.ID != record.IdempotencyKey || record.ToolName == "" || !validRecoveryDigest.MatchString(record.RequestDigest) || record.ResourceID == "" ||
+			len(record.RecoveryRequest) == 0 || len(record.RecoveryRequest) > 64<<10 || !json.Valid(record.RecoveryRequest) ||
 			(record.Operation != "SERVICE_EXECUTION" || record.ResourceType != "SERVICE") && (record.Operation != "DIRECT_EXECUTION" || record.ResourceType != "ASSET") ||
 			record.State != "STARTED" && record.State != "RESPONSE_RECEIVED" && record.State != "UNCERTAIN" {
 			return fail(409, "VERSION_INCOMPATIBLE", "工具恢复凭据不完整")
@@ -61,12 +64,12 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 					return fail(409, "VERSION_INCOMPATIBLE", "工具记录不符合受理顺序")
 				}
 				pending.Calls = append(pending.Calls, record)
-				pending.Continuation = nil // Any new business dispatch invalidates the old model boundary.
-				pending.ResumeLeaseID = ""
-				pending.ResumeLeaseUntil = 0
+				// Keep the last complete model boundary. If this dispatch is
+				// interrupted, recovery may append its authoritative result
+				// after confirming the original request by idempotency key.
 			} else {
 				previous := pending.Calls[found]
-				if previous.State != "STARTED" || record.State == "STARTED" || previous.Operation != record.Operation || previous.RequestDigest != record.RequestDigest || previous.ResourceType != record.ResourceType || previous.ResourceID != record.ResourceID || previous.IdempotencyKey != record.IdempotencyKey {
+				if previous.State != "STARTED" || record.State == "STARTED" || previous.ToolName != record.ToolName || previous.Operation != record.Operation || previous.RequestDigest != record.RequestDigest || previous.ResourceType != record.ResourceType || previous.ResourceID != record.ResourceID || previous.IdempotencyKey != record.IdempotencyKey || !bytes.Equal(previous.RecoveryRequest, record.RecoveryRequest) {
 					return fail(409, "VERSION_INCOMPATIBLE", "工具调用关联或状态已变更")
 				}
 				pending.Calls[found] = record

@@ -135,18 +135,17 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                 execution_id = steps[-1].get("execution_id") or ""
             if not execution_id and result.get("execution_ids"):
                 execution_id = result["execution_ids"][-1]
-            if execution_id:
-                audit, usage = service_completion_events(
-                    auth.principal,
-                    service_id,
-                    service_execution_id,
-                    execution_id,
-                    status=payload["status"],
-                )
-                staged_events = [
-                    {"kind": "audit-events", "event": audit},
-                    {"kind": "usage-events", "event": usage},
-                ]
+            audit, usage = service_completion_events(
+                auth.principal,
+                service_id,
+                service_execution_id,
+                execution_id or None,
+                status=payload["status"],
+            )
+            staged_events = [
+                {"kind": "audit-events", "event": audit},
+                {"kind": "usage-events", "event": usage},
+            ]
             save_completed(
                 owner,
                 "SERVICE_EXECUTION",

@@ -93,6 +93,13 @@ class _Store:
         row = self.one(sql + (" FOR UPDATE" if lock else ""), (_bytes(key.domain), _bytes(key.model)))
         return {"key": key, **row} if row is not None else None
 
+    def list_versions(self, key, after, limit):
+        rows = self.all("""SELECT version_key FROM b1_version
+                           WHERE model_key = %s AND version_key > %s
+                           ORDER BY version_key LIMIT %s""",
+                        (_bytes(key.model), _bytes(after), limit))
+        return [_text(row["version_key"]) for row in rows]
+
     def version(self, key, lock=False):
         sql = """SELECT v.id, v.digest, v.validation FROM b1_version v JOIN b1_model m ON v.model_key = m.model_key
                  WHERE m.domain_key = %s AND m.model_key = %s AND v.version_key = %s"""
@@ -144,6 +151,20 @@ class _Store:
         rows = self.all(f"""SELECT e.data, a.data AS annotation, a.revision FROM b1_entity e {_CURRENT_ANNOTATION}
                             WHERE e.version_id = %s ORDER BY e.iri""", (version_id,))
         return {**json.loads(row["graph_metadata"]), "entities": [self.entity(item) for item in rows]}
+
+    def browse_page(self, version_id, after, limit):
+        predicate = " AND e.iri > %s" if after else ""
+        params = (version_id, _bytes(after), limit) if after else (version_id, limit)
+        rows = self.all(f"""SELECT e.data, a.data AS annotation, a.revision
+                            FROM b1_entity e {_CURRENT_ANNOTATION}
+                            WHERE e.version_id = %s{predicate} ORDER BY e.iri LIMIT %s""", params)
+        return [self.entity(row) for row in rows]
+
+    def browse_entity(self, version_id, iri):
+        row = self.one(f"""SELECT e.data, a.data AS annotation, a.revision
+                           FROM b1_entity e {_CURRENT_ANNOTATION}
+                           WHERE e.version_id = %s AND e.iri = %s""", (version_id, _bytes(iri)))
+        return self.entity(row) if row is not None else None
 
     def search_index(self, version_id, iri):
         query = "SELECT data FROM b1_entity WHERE version_id = %s"

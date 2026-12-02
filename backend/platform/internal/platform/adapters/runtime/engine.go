@@ -123,6 +123,89 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	}, nil
 }
 
+// ContinueRun resumes a controlled tool loop after the trusted API layer has
+// reconciled all outstanding execution receipts.
+func (e *Engine) ContinueRun(
+	ctx context.Context,
+	r Request,
+	c app.ModelContinuation,
+	query string,
+) (Result, error) {
+	messages, err := ContinuationMessages(c)
+	if err != nil {
+		return Result{}, err
+	}
+	rounds, calls, err := ContinuationBudget(c)
+	if err != nil || rounds >= 5 {
+		return Result{}, fmt.Errorf("continuation model budget exhausted")
+	}
+	model, usage, err := e.Models.clientWithUsage(r.Release.Config.ModelPrompt.ModelID)
+	if err != nil {
+		return Result{ModelUsage: ProviderUsage{Status: UsageStatusUnknown}}, err
+	}
+	registry := tools.NewToolRegistry()
+	resources := map[string]ResourceCheck{}
+	for _, resource := range c.Resources {
+		if e.Authorize == nil || !e.Authorize(r.Principal, resource.Type, resource.ID, resource.Action) {
+			return Result{}, fmt.Errorf("continuation authorization changed")
+		}
+		resources[resource.Type+":"+resource.ID+":"+resource.Action] = resource
+	}
+	tool := &serviceTool{
+		client: e.Client, request: r, authorize: e.Authorize,
+		cache: map[string]json.RawMessage{}, resources: resources,
+		recordCall: e.RecordCall,
+		last: append(json.RawMessage(nil), c.Result...), executionID: c.ExecutionID,
+		executionIDs: append([]string(nil), c.ExecutionIDs...),
+		calls: calls, receiptCalls: c.CallCount,
+	}
+	model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, check: e.CheckRun}
+	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
+		if name == tool.Name() {
+			registry.RegisterTool(tool)
+		} else if name == "cognitive_discover_assets" ||
+			name == "cognitive_get_asset_context" ||
+			name == "cognitive_execute" {
+			registry.RegisterTool(&assetTool{kind: name, run: tool})
+		}
+	}
+	cfg := &types.AgentConfig{
+		MaxIterations: 5 - rounds, MaxContextTokens: 32000,
+		AllowedTools: append([]string(nil), r.Release.Config.CapabilityRefs.ToolNames...),
+		MultiTurnEnabled: true, UseCustomSystemPrompt: true,
+		SystemPrompt: r.Release.Config.ModelPrompt.Prompt,
+	}
+	prompt := r.Release.Config.ModelPrompt.Prompt
+	engine := upstream.NewAgentEngine(cfg, model, registry, nil, nil, nil, r.Session.ID, prompt)
+	if engine == nil {
+		return Result{}, fmt.Errorf("agent continuation initialization failed")
+	}
+	state, err := engine.Continue(ctx, r.Session.ID, r.MessageID, query, messages)
+	if err != nil || state == nil || !state.IsComplete {
+		if lastModelErr := usage.LastError(); lastModelErr != nil {
+			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent continuation incomplete: %w", lastModelErr)
+		}
+		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent continuation incomplete")
+	}
+	tool.mu.Lock()
+	defer tool.mu.Unlock()
+	if tool.failure != nil || len(tool.last) == 0 || tool.executionID == "" || state.FinalAnswer == "" {
+		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent continuation has no verified result")
+	}
+	checks := make([]ResourceCheck, 0, len(tool.resources))
+	for _, resource := range tool.resources {
+		if e.Authorize == nil || !e.Authorize(r.Principal, resource.Type, resource.ID, resource.Action) {
+			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("authorization changed before continued answer")
+		}
+		checks = append(checks, resource)
+	}
+	return Result{
+		Content: state.FinalAnswer, ServiceResult: append(json.RawMessage(nil), tool.last...),
+		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
+		CheckedResources: checks, ModelUsage: usage.Snapshot(),
+	}, nil
+}
+
 type ResourceCheck = app.ResourceUse
 type serviceTool struct {
 	recordCall   func(context.Context, app.ToolCallReceipt) error
@@ -137,6 +220,7 @@ type serviceTool struct {
 	executionIDs []string
 	failure      error
 	calls        int
+	receiptCalls int
 }
 
 func (*serviceTool) Name() string { return "cognitive_call_service" }
@@ -183,10 +267,10 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 			return fail(fmt.Errorf("tool budget exceeded"))
 		}
 		t.calls++
-		id := app.ID("tool")
+		id := executionToolCallID(ctx)
 		body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": input.Arguments, "correlation_context": map[string]string{"turn_id": t.request.Principal.TurnID, "application_release_id": t.request.Release.ID, "assistant_message_id": t.request.MessageID, "tool_call_id": id}}
 		var err error
-		raw, err = t.dispatchExecution(ctx, "SERVICE_EXECUTION", "SERVICE", ref.ServiceID, "/internal/v1/service-executions", body, id)
+		raw, err = t.dispatchExecution(ctx, "SERVICE_EXECUTION", "SERVICE", ref.ServiceID, "/internal/v1/service-executions", body, id, t.Name())
 		if err != nil {
 			return fail(err)
 		}
@@ -221,4 +305,11 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 		}
 	}
 	return &types.ToolResult{Success: true, Output: string(raw)}, nil
+}
+
+func executionToolCallID(ctx context.Context) string {
+	if exec, ok := tools.ToolExecFromContext(ctx); ok && exec.ToolCallID != "" {
+		return exec.ToolCallID
+	}
+	return app.ID("tool")
 }

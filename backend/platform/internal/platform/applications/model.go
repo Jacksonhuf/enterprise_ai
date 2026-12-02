@@ -109,11 +109,13 @@ type PendingServiceTurn struct {
 // ToolCallReceipt keeps request identity, never credentials, arguments or raw results.
 type ToolCallReceipt struct {
 	ID             string `json:"tool_call_id"`
+	ToolName       string `json:"tool_name,omitempty"`
 	Operation      string `json:"operation"`
 	IdempotencyKey string `json:"idempotency_key"`
 	RequestDigest  string `json:"request_digest"`
 	ResourceType   string `json:"resource_type"`
 	ResourceID     string `json:"resource_id"`
+	RecoveryRequest json.RawMessage `json:"recovery_request,omitempty"`
 	State          string `json:"state"`
 }
 type ModelContinuation struct {

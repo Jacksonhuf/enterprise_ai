@@ -1,6 +1,12 @@
 <template>
   <section :aria-busy="loading">
-    <header class="page-header catalog-header"><div><span class="catalog-eyebrow">能力目录</span><h1>{{ isServices ? "认知服务" : "认知资产目录" }}</h1><p class="muted">在应用中引用已发布的业务能力；资产编制由业务服务负责。</p></div></header>
+    <header class="page-header catalog-header"><div><span class="catalog-eyebrow">能力目录</span><h1>{{ isServices ? "认知服务" : "认知资产目录" }}</h1><p class="muted">在应用中引用已发布的业务能力；资产编制由业务服务负责。</p></div>
+      <div v-if="!isServices" class="header-actions" role="group" aria-label="资产编制">
+        <t-button variant="outline" @click="openCreationDraft('asset')">资产登记</t-button>
+        <t-button variant="outline" @click="openCreationDraft('model')">本体模型导入</t-button>
+      </div>
+    </header>
+    <AssetCreationDraft v-if="!isServices && creationDraft" :mode="creationDraft" @close="closeCreationDraft" />
     <t-alert class="catalog-source-alert" theme="info" :message="catalogMessage" />
     <div class="catalog-toolbar">
       <div class="catalog-search"><t-input v-model="query" :aria-label="isServices ? '搜索认知服务' : '搜索认知资产'" placeholder="搜索名称与业务用途" clearable /></div>
@@ -81,6 +87,7 @@ import { Button as TButton } from "tdesign-vue-next/es/button";
 import { Input as TInput } from "tdesign-vue-next/es/input";
 import { Loading as TLoading } from "tdesign-vue-next/es/loading";
 import { TabPanel as TTabPanel } from "tdesign-vue-next/es/tabs";
+import AssetCreationDraft from "../components/AssetCreationDraft.vue";
 import ServiceContract from "../components/ServiceContract.vue";
 import { ref, computed, reactive, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute } from "vue-router";
@@ -95,6 +102,19 @@ import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import { assetContextRows, isAssetContextAbort } from "../assetContextPresentation";
 const route=useRoute(), isServices=computed(()=>route.path==="/services"), query=ref(""), selected=ref<any>(null), contractTab=ref("input"), contextDetail=ref<any>(null);
+const creationDraft = ref<"asset" | "model" | null>(null);
+let creationTrigger: HTMLElement | null = null;
+function openCreationDraft(mode: "asset" | "model") {
+  creationTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  creationDraft.value = mode;
+}
+async function closeCreationDraft() {
+  const trigger = creationTrigger;
+  creationTrigger = null;
+  creationDraft.value = null;
+  await nextTick();
+  if (trigger?.isConnected) trigger.focus();
+}
 const contextRows=computed(()=>assetContextRows(contextDetail.value));
 const catalogSource=ref("FG_VALIDATION");
 const pageController=new AbortController();
