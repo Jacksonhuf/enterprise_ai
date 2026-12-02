@@ -155,6 +155,7 @@
     </section>
     <accessible-drawer
       v-model:visible="pickerVisible"
+      initial-focus-selector=".picker-search input"
       :label="pickerKind === 'assets' ? '选择认知资产' : '选择服务版本'"
       :header="pickerKind === 'assets' ? '选择认知资产' : '选择服务版本'"
       size="640px"

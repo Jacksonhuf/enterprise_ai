@@ -1530,7 +1530,7 @@ try {
  await grantForm.locator('.t-form__item').first().locator('.t-select').click();
  await page.locator('.t-select-option').filter({hasText:/^用户$/}).click();
  await grantForm.locator('.t-form__item').nth(1).locator('.t-select').click();
- await page.locator('.t-select-option').filter({hasText:/^张敏$/}).click();
+ await page.locator('.t-select-option').filter({hasText:/^张敏 \(demo-user\)$/}).click();
  await page.getByRole('button',{name:'审阅授权',exact:true}).click();
  const grantReview=page.locator('.grant-review');await grantReview.waitFor();
  assert.match(await grantReview.innerText(),/张敏/);assert.ok((await grantReview.innerText()).includes(copiedApp.draft.basic.name));
