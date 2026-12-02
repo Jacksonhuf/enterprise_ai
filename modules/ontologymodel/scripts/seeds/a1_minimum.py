@@ -96,7 +96,8 @@ class MinimumAssetSpec:
             raise SeedError("INVALID_ASSET_SPEC") from None
         except AssetError:
             raise SeedError("INVALID_ASSET_SPEC") from None
-        if (not isinstance(self.label, str) or not self.label.strip() or len(self.label) > 160
+        if (not isinstance(self.label, str) or not self.label.strip() or self.label != self.label.strip()
+                or len(self.label) > 160
                 or not isinstance(self.ttl_path, Path)
                 or not isinstance(self.ttl_sha256, str)
                 or re.fullmatch(r"[a-f0-9]{64}", self.ttl_sha256) is None):
