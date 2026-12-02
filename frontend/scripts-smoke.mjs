@@ -256,7 +256,14 @@ async function assertBasicA11y(page,label){
     else if(tab.getAttribute('aria-selected')==='true'&&panel.getAttribute('aria-labelledby')!==tab.id)failures.push('Selected tab must label its controlled tabpanel');
    }
   }
-  const ids=new Map();for(const el of document.querySelectorAll('[id]')){const id=el.id;if(!id)continue;ids.set(id,(ids.get(id)||0)+1);}
+  // Ignore decorative SVG internal IDs (TDesign icon paths reuse close/stroke1).
+  // Still flag duplicate IDs on non-SVG elements that participate in page structure.
+  const ids=new Map();
+  for(const el of document.querySelectorAll('[id]')){
+   const id=el.id;if(!id)continue;
+   if(el.closest('svg'))continue;
+   ids.set(id,(ids.get(id)||0)+1);
+  }
   for(const [id,count] of ids)if(count>1)failures.push('Duplicate id '+id+' ('+count+')');
   return failures;
  });
@@ -1561,6 +1568,7 @@ try {
   assert.ok(await assetPicker.locator('.selector-item').count()>0);
   await page.keyboard.press('Escape');await assetPicker.waitFor({state:'hidden'});
   await assetSelect.and(page.locator(':focus')).waitFor();
+  expectedFailureConsole=true;
   const deniedAssets=async route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'无权发现认知资产'}})});
   await page.route('**/api/v1/cognitive/selectors/assets*',deniedAssets);
   await assetSelect.click();
@@ -1576,6 +1584,7 @@ try {
   await pickerRetry.waitFor();
   assert.equal(await page.locator('.t-drawer:visible').count(),0);
   await page.unroute('**/api/v1/cognitive/selectors/assets*',unavailableAssets);
+  expectedFailureConsole=false;
   await pickerRetry.click();
   const assetPickerRecovered=page.getByRole('dialog',{name:'选择认知资产'});
   await assetPickerRecovered.waitFor();
@@ -1649,7 +1658,8 @@ try {
   await page.getByText('本机最近使用 · 进入时重新鉴权',{exact:true}).waitFor();
   await applicationViewTabs.nth(0).click();
  await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment/edit');await page.waitForLoadState('networkidle');
- const overviewToggle=page.getByRole('button',{name:'分 Tab 查看',exact:true});
+ const overviewToggle=page.locator('button.config-view-toggle');
+ assert.equal(await overviewToggle.innerText(),'分 Tab 查看');
  assert.equal(await overviewToggle.getAttribute('aria-pressed'),'true');
  assert.equal(await page.getByRole('tablist',{name:'应用配置分组'}).count(),0);
  const editorPanel=page.locator('#editor-config-panel');

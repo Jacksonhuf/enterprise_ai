@@ -416,9 +416,18 @@ const route = useRoute(),
   selected = ref<string[]>([]),
   assets = ref<Asset[]>([]),
   services = ref<Service[]>([]);
+const pickerOpener = ref<HTMLElement | null>(null);
 const visibleConfigGroups = computed(() => showAllConfig.value
   ? configGroups
   : configGroups.filter(group => group.id === tab.value));
+watch(pickerVisible, (open) => {
+  if (open) return;
+  const restore = pickerOpener.value;
+  pickerOpener.value = null;
+  void nextTick(() => {
+    if (restore?.isConnected) restore.focus();
+  });
+});
 function focusConfigHeading(event: MouseEvent, groupId: (typeof configGroups)[number]["id"]) {
   activeConfigGroup.value = groupId;
   const link = event.currentTarget as HTMLAnchorElement;
@@ -633,19 +642,27 @@ async function openServices() {
 }
 async function openPicker(kind: PickerKind) {
   if (pickerLoading.value) return;
+  // Capture before the async catalog load; Enter activation can blur the opener.
+  const opener =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
   pickerKind.value = kind;
   pickerQuery.value = "";
   pickerError.value = "";
   pickerDenied.value = false;
-  // Load-first so slow-network tab switches can cancel before a drawer mounts (R03).
-  // Snapshot selection only after the catalog finishes so mid-request tag removals
-  // are not silently restored when the drawer confirms.
-  const loaded = await loadPickerCatalog({ openOnSuccess: true });
-  if (loaded) {
-    announcePolite(
-      kind === "assets" ? "认知资产目录已加载" : "服务版本目录已加载",
-    );
-  }
+  // Load-first so slow-network section/tab switches can cancel before a drawer
+  // mounts (R03). Open only after pickerLoading clears so the search input is
+  // enabled for AccessibleDrawer initial focus.
+  const loaded = await loadPickerCatalog();
+  if (!loaded) return;
+  snapshotPickerSelection(kind);
+  pickerOpener.value = opener;
+  pickerVisible.value = true;
+  await focusPickerSearch();
+  announcePolite(
+    kind === "assets" ? "认知资产目录已加载" : "服务版本目录已加载",
+  );
 }
 function snapshotPickerSelection(kind: PickerKind) {
   selected.value =
@@ -653,7 +670,7 @@ function snapshotPickerSelection(kind: PickerKind) {
       ? config.value.capability_refs.asset_refs.map((x) => x.asset_id)
       : config.value.capability_refs.service_refs.map(serviceKey);
 }
-async function loadPickerCatalog(options: { openOnSuccess?: boolean } = {}) {
+async function loadPickerCatalog() {
   const kind = pickerKind.value;
   const request = pickerRequests.begin();
   if (request === null) return false;
@@ -695,10 +712,6 @@ async function loadPickerCatalog(options: { openOnSuccess?: boolean } = {}) {
         return false;
       services.value = rows;
     }
-    if (options.openOnSuccess) {
-      snapshotPickerSelection(kind);
-      pickerVisible.value = true;
-    }
     return true;
   } catch (e) {
     if (
@@ -730,8 +743,15 @@ function retryPickerOpen() {
   void openPicker(pickerKind.value);
 }
 async function focusPickerSearch() {
-  await nextTick();
-  pickerSearchHost.value?.querySelector("input")?.focus();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await nextTick();
+    const input = pickerSearchHost.value?.querySelector("input");
+    if (input && !input.disabled) {
+      input.focus();
+      if (document.activeElement === input) return;
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  }
 }
 function clearPickerSearch() {
   if (!pickerQuery.value.trim()) {
