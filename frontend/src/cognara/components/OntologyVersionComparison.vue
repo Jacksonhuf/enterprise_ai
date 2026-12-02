@@ -187,7 +187,10 @@ function more() {
 }
 function objectLink(iri: string, action: Action) {
   const { domain, model, version: baseline } = props.versionKey;
-  return { path: ontologyVersionPath(domain, model, action === "REMOVED" ? baseline : comparedVersion.value), query: { iri } };
+  return {
+    path: ontologyVersionPath(domain, model, action === "REMOVED" ? baseline : comparedVersion.value),
+    query: { iri, fromBaseline: baseline, fromCompare: comparedVersion.value, ...comparisonFilterQuery(submittedFilters.value) },
+  };
 }
 async function load(offset: number) {
   if (loading.value) return;

@@ -7,6 +7,7 @@
         <p v-if="!isDirectory && !isImport" class="iri">{{ key.domain }} / {{ key.model }} / {{ key.version }}</p>
       </div>
       <router-link v-if="isDirectory" :to="ontologyRoot + '/import'">导入本体模型</router-link>
+      <router-link v-if="comparisonReturn" :to="comparisonReturn">返回原版本对比</router-link>
     </header>
 
     <asset-creation-draft v-if="isImport" mode="model" inline />
@@ -127,6 +128,7 @@ import AccessibleTabs from "../components/AccessibleTabs.vue";
 import AssetCreationDraft from "../components/AssetCreationDraft.vue";
 import OntologyModelSearch from "../components/OntologyModelSearch.vue";
 import OntologyGraph from "../components/OntologyGraph.vue";
+import { comparisonReturnLocation } from "../ontologyComparisonLinks";
 import OntologyVersionComparison from "../components/OntologyVersionComparison.vue";
 import OntologyReferences from "../components/OntologyReferences.vue";
 import { entityName, ontologyFocus, ontologyRoot, ontologyVersionPath, type OntologyEntity } from "../ontologyVersion";
@@ -143,6 +145,7 @@ const router = useRouter();
 const isDirectory = route.path === ontologyRoot;
 const isImport = route.path === ontologyRoot + "/import";
 const key = { domain: String(route.params.domain ?? ""), model: String(route.params.model ?? ""), version: String(route.params.version ?? "") };
+const comparisonReturn = computed(() => comparisonReturnLocation(key, route.query));
 const domain = ref("");
 const model = ref("");
 const version = ref("");

@@ -1,3 +1,5 @@
+import { ontologyVersionPath, parseOntologyVersion, type OntologyVersionKey } from "./ontologyVersion";
+
 export type ComparisonFilters = {
   action: "" | "ADDED" | "REMOVED" | "CHANGED";
   change_type: "" | "ENTITY" | "RELATION";
@@ -21,4 +23,17 @@ export function comparisonFilterQuery(filters: ComparisonFilters): Record<string
   if (filters.change_type) params.changeType = filters.change_type;
   if (filters.query) params.q = filters.query;
   return params;
+}
+
+export function comparisonReturnLocation(current: OntologyVersionKey, params: Record<string, unknown>) {
+  const { fromBaseline, fromCompare, iri } = params;
+  if (typeof iri !== "string" || !iri || iri.length > 1024 ||
+      typeof fromBaseline !== "string" || typeof fromCompare !== "string" ||
+      fromBaseline === fromCompare || ![fromBaseline, fromCompare].includes(current.version)) return null;
+  const prefix = current.domain + "/" + current.model + "/";
+  if (!parseOntologyVersion(prefix + fromBaseline) || !parseOntologyVersion(prefix + fromCompare)) return null;
+  return {
+    path: ontologyVersionPath(current.domain, current.model, fromBaseline),
+    query: { compare: fromCompare, ...comparisonFilterQuery(parseComparisonFilters(params)) },
+  };
 }
