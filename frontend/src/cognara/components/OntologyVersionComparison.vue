@@ -61,19 +61,24 @@
                 <p v-if="detailLoading" role="status">正在读取字段值</p>
                 <p v-if="detailError" role="alert">{{ detailError }}</p>
                 <button v-if="detailError" type="button" @click="loadDetails(item.iri)">重试读取字段值</button>
-                <section v-for="entry in detailFields" :key="entry.field">
+                <label v-if="hasCompleteMarkers" class="changed-values-toggle">
+                  <input v-model="onlyChangedValues" type="checkbox" />
+                  只看增减值
+                </label>
+                <p v-if="onlyChangedValues && hasTruncatedFields">截短字段仍显示可用预览。</p>
+                <section v-for="entry in displayedFields" :key="entry.field">
                   <h3>{{ fields[entry.field] || entry.field }}</h3>
                   <div class="field-values">
                     <div v-for="side in sides" :key="side.key" class="field-value">
                       <strong>{{ side.label }}</strong>
-                      <ul v-if="entry[side.key].values.length">
-                        <li v-for="(value, index) in entry[side.key].values" :key="index">
-                          <span v-if="entry[side.key].changed_indices?.includes(index)" class="value-marker"
+                      <ul v-if="entry[side.key].rows.length">
+                        <li v-for="row in entry[side.key].rows" :key="row.index">
+                          <span v-if="row.changed" class="value-marker"
                             :class="side.key === 'before' ? 'value-removed' : 'value-added'">{{ side.key === "before" ? "移除值" : "新增值" }}</span>
-                          {{ value || "空字符串" }}
+                          {{ row.value || "空字符串" }}
                         </li>
                       </ul>
-                      <p v-else>无值</p>
+                      <p v-else>{{ entry[side.key].values.length ? "无增减值" : "无值" }}</p>
                       <p v-if="entry[side.key].truncated">仅显示部分内容，共 {{ entry[side.key].total }} 项。</p>
                     </div>
                   </div>
@@ -104,6 +109,7 @@ import { useRoute, useRouter } from "vue-router";
 import { api, APIError, prefix } from "../api";
 import OntologyComparisonVersionPicker from "./OntologyComparisonVersionPicker.vue";
 import { comparisonFilterQuery, parseComparisonFilters, type ComparisonFilters } from "../ontologyComparisonLinks";
+import { fieldValueRows, type FieldValuePreview } from "../ontologyFieldValues";
 import { collectComparisonExport, comparisonExportLimit } from "../ontologyComparisonExport";
 import { ontologyVersionPath, parseOntologyVersion, type OntologyVersionKey } from "../ontologyVersion";
 
@@ -118,8 +124,7 @@ type Result = {
   next_offset: number | null;
   matched_count: number;
 };
-type Preview = { values: string[]; total: number; truncated: boolean; changed_indices?: number[] };
-type FieldDetail = { field: string; before: Preview; after: Preview };
+type FieldDetail = { field: string; before: FieldValuePreview; after: FieldValuePreview };
 const sides = [{ key: "before", label: "基准值" }, { key: "after", label: "对比值" }] as const;
 const props = defineProps<{ versionKey: OntologyVersionKey; initialTarget?: string }>();
 const router = useRouter();
@@ -149,6 +154,16 @@ const exportError = ref("");
 const request = new AbortController();
 const detailIri = ref("");
 const detailFields = ref<FieldDetail[]>([]);
+const onlyChangedValues = ref(false);
+const hasCompleteMarkers = computed(() => detailFields.value.some(entry =>
+  entry.before.changed_indices !== undefined && entry.after.changed_indices !== undefined,
+));
+const hasTruncatedFields = computed(() => detailFields.value.some(entry => entry.before.truncated || entry.after.truncated));
+const displayedFields = computed(() => detailFields.value.map(entry => ({
+  field: entry.field,
+  before: { ...entry.before, rows: fieldValueRows(entry.before, onlyChangedValues.value) },
+  after: { ...entry.after, rows: fieldValueRows(entry.after, onlyChangedValues.value) },
+})));
 const detailLoading = ref(false);
 const detailError = ref("");
 let detailRequest: AbortController | null = null;
@@ -243,6 +258,7 @@ function closeDetails() {
   detailRequest = null;
   detailIri.value = "";
   detailFields.value = [];
+  onlyChangedValues.value = false;
   detailLoading.value = false;
   detailError.value = "";
 }
@@ -321,6 +337,7 @@ input, select, button { min-width: 0; max-width: 100%; padding: 7px; border: 1px
 .changes strong { margin-right: 8px; }
 .object-versions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 4px; }
 .field-details { margin-top: 8px; }
+.changed-values-toggle { display: inline-flex; align-items: center; gap: 6px; }
 .field-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .field-value { padding: 8px; background: #f5f8fc; }
 .value-marker { margin-right: 6px; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
