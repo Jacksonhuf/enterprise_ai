@@ -74,6 +74,8 @@ const contracts = {
     "clearPickerSearch",
     "retryPickerCatalog",
     "retryPickerOpen",
+    "snapshotPickerSelection",
+    ':closable="!state.busy && !pickerLoading"',
     "清除能力筛选",
     "重新加载目录",
     "pickerEmptyState",

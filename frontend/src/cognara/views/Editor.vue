@@ -100,7 +100,7 @@
               <t-tag
                 v-for="a in config.capability_refs.asset_refs"
                 :key="a.asset_id"
-                :closable="!state.busy"
+                :closable="!state.busy && !pickerLoading"
                 @close="
                   config.capability_refs.asset_refs =
                     config.capability_refs.asset_refs.filter(
@@ -119,7 +119,7 @@
               <t-tag
                 v-for="s in config.capability_refs.service_refs"
                 :key="serviceKey(s)"
-                :closable="!state.busy"
+                :closable="!state.busy && !pickerLoading"
                 @close="config.capability_refs.service_refs = config.capability_refs.service_refs.filter(x => serviceKey(x) !== serviceKey(s))"
                 >{{ services.find(x => x.service_id === s.service_id && x.service_version === s.version)?.name || s.service_id }} · {{ s.version }}</t-tag
               ><t-button variant="outline" :loading="pickerLoading && pickerKind === 'services'" @click="openServices"
@@ -636,17 +636,21 @@ async function openPicker(kind: PickerKind) {
   pickerQuery.value = "";
   pickerError.value = "";
   pickerDenied.value = false;
-  selected.value =
-    kind === "assets"
-      ? config.value.capability_refs.asset_refs.map((x) => x.asset_id)
-      : config.value.capability_refs.service_refs.map(serviceKey);
   // Load-first so slow-network tab switches can cancel before a drawer mounts (R03).
+  // Snapshot selection only after the catalog finishes so mid-request tag removals
+  // are not silently restored when the drawer confirms.
   const loaded = await loadPickerCatalog({ openOnSuccess: true });
   if (loaded) {
     announcePolite(
       kind === "assets" ? "认知资产目录已加载" : "服务版本目录已加载",
     );
   }
+}
+function snapshotPickerSelection(kind: PickerKind) {
+  selected.value =
+    kind === "assets"
+      ? config.value.capability_refs.asset_refs.map((x) => x.asset_id)
+      : config.value.capability_refs.service_refs.map(serviceKey);
 }
 async function loadPickerCatalog(options: { openOnSuccess?: boolean } = {}) {
   const kind = pickerKind.value;
@@ -690,7 +694,10 @@ async function loadPickerCatalog(options: { openOnSuccess?: boolean } = {}) {
         return false;
       services.value = rows;
     }
-    if (options.openOnSuccess) pickerVisible.value = true;
+    if (options.openOnSuccess) {
+      snapshotPickerSelection(kind);
+      pickerVisible.value = true;
+    }
     return true;
   } catch (e) {
     if (
