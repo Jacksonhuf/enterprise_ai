@@ -72,7 +72,13 @@
           </template>
           <template v-else>
             <span>对象属性投影</span>
-            <p>{{ item.source }} → {{ item.predicate }} → {{ item.target }}</p>
+            <p>
+              <router-link :to="objectLink(item.source, item.action)" :aria-label="'查看来源对象 ' + item.source">{{ item.source }}</router-link>
+              →
+              <router-link :to="objectLink(item.predicate, item.action)" :aria-label="'查看关系属性 ' + item.predicate">{{ item.predicate }}</router-link>
+              →
+              {{ item.target }}
+            </p>
           </template>
         </li>
       </ul>
