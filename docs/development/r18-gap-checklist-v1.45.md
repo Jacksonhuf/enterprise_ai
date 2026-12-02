@@ -1,14 +1,15 @@
 # R18缺口清单（当前v1.45）
 
-> 当前抽页源：`frontend/r18-baselines/manifest.json`。50个抽页都已有本地Chromium
-> spot/pixel基线，不等于Figma最终人工签收或生产UAT。
+> 当前抽页源：`frontend/r18-baselines/manifest.json`。矩阵v1.51新增16个B1本体
+> 工作台抽页，总计66个，均使用本地Chromium spot/pixel基线；新增页使用页面级Mock
+> API，不等于真实A/B组件、Figma最终人工签收或生产UAT。
 
 ## 汇总
 
 | 维度 | 当前 | 仍缺 |
 |---|---:|---|
-| Chromium烟测 | 50/50 | 真实环境复测 |
-| PNG/manifest/pixel门禁 | 50/50 | 最终视觉差异签收 |
+| Chromium烟测 | 66/66 | 真实环境复测 |
+| PNG/manifest/pixel门禁 | 66/66 | 最终视觉差异签收 |
 | Figma绑定节点 | 3 | 其余页面node-id/人工签收 |
 | Figma字段核对 | 17/17 matched | 产品/设计最终签字 |
 | 空/错/加载契约 | 9页面+App壳 | 逐页截图矩阵 |
@@ -16,7 +17,7 @@
 | 真实身份导航 | Demo | SSO后复测 |
 | R18整项 | 未关闭 | R02字段签字+联合UAT |
 
-## 50个抽页
+## 66个抽页
 
 ### 登录与应用
 
@@ -44,6 +45,14 @@
 | slug | 路径/状态 | 仍开放 |
 |---|---|---|
 | `assets-engineer` / `assets-narrow` | `/assets` | R17真实能力范围 |
+| `ontology-directory` / `ontology-directory-narrow` | 本体模型目录 | 真实B1组件、Figma、读屏 |
+| `ontology-import` / `ontology-import-narrow` | 本体模型导入 | 真实B1导入、Figma、读屏 |
+| `ontology-version-structure` / `ontology-version-structure-narrow` | 结构列表 | 真实B1版本、Figma、读屏 |
+| `ontology-version-topology` / `ontology-version-topology-narrow` | 三元组拓扑 | 真实B1版本、Figma、读屏 |
+| `ontology-version-validation` / `ontology-version-validation-narrow` | 导入校验 | 真实B1校验、Figma、读屏 |
+| `ontology-version-graph` / `ontology-version-graph-narrow` | 全图概览 | 真实B1图谱、Figma、读屏 |
+| `ontology-version-comparison` / `ontology-version-comparison-narrow` | 版本对比 | 真实B1对比、Figma、读屏 |
+| `ontology-version-references` / `ontology-version-references-narrow` | 跨模型引用 | 真实B1引用、Figma、读屏 |
 | `services-engineer` / `services-narrow` | `/services`宽/窄 | 真实采样、Figma |
 | `settings-models` / `settings-models-narrow` | 模型只读 | R16/R17真实模型 |
 | `settings-profile` / `settings-profile-narrow` | 个人资料宽/窄 | 真实身份 |

@@ -89,6 +89,11 @@ if (!/@keydown="moveEntityFocus"/.test(ontologyWorkbench) ||
     !/nextRovingIndex/.test(ontologyWorkbench) ||
     !/role="status"/.test(ontologyWorkbench))
   issues.push("OntologyWorkbench.vue: object roving focus or visible loading status is missing");
+if (!/ontology-version-structure/.test(browserSmoke) ||
+    !/ontology-version-references/.test(browserSmoke) ||
+    !/press\('ArrowDown'\)/.test(browserSmoke) ||
+    !/getByRole\('tab',\{name:spot\.ontologyTab/.test(browserSmoke))
+  issues.push("scripts-smoke.mjs: ontology route/tab/keyboard matrix is missing");
 
 if (issues.length) {
   for (const issue of issues) console.error(issue);

@@ -114,6 +114,12 @@ const contracts = {
     "directoryError",
     "重试查询",
     "role=\"status\"",
+    "label=\"结构列表\"",
+    "label=\"三元组拓扑\"",
+    "label=\"导入校验\"",
+    "label=\"全图概览\"",
+    "label=\"版本对比\"",
+    "label=\"跨模型引用\"",
   ],
   "References.vue": [
     "<t-loading",

@@ -81,6 +81,9 @@ __pycache__/
 !/backend/platform/internal/
 /backend/platform/internal/*
 !/backend/platform/internal/platform/
+!/backend/platform/internal/agent/
+/backend/platform/internal/agent/*
+!/backend/platform/internal/agent/continue.go
 
 *.local.json
 .venv-integration/

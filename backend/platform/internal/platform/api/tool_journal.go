@@ -67,8 +67,6 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 				// Keep the last complete model boundary. If this dispatch is
 				// interrupted, recovery may append its authoritative result
 				// after confirming the original request by idempotency key.
-				pending.ResumeLeaseID = ""
-				pending.ResumeLeaseUntil = 0
 			} else {
 				previous := pending.Calls[found]
 				if previous.State != "STARTED" || record.State == "STARTED" || previous.ToolName != record.ToolName || previous.Operation != record.Operation || previous.RequestDigest != record.RequestDigest || previous.ResourceType != record.ResourceType || previous.ResourceID != record.ResourceID || previous.IdempotencyKey != record.IdempotencyKey || !bytes.Equal(previous.RecoveryRequest, record.RecoveryRequest) {
