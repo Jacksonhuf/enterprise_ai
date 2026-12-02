@@ -35,6 +35,8 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 | 测试脚本 | `代码相关/联调harness/`（`ask.py` / `run_56.py` / `run_design.py` / `ui_check.mjs`） |
 | 前端截图证据 | `代码相关/联调harness/ui_shots/` |
 
+| [`VERIFY-284-plan-20261202.md`](VERIFY-284-plan-20261202.md) | —（#284 验收记录） | D/E | 已验收 | PLAN 多步编排 7 题实测 |
+
 ## 约定
 
 - 每条 issue 都给：现象、复现命令、影响、期望，以及归属模块
