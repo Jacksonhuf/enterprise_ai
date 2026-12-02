@@ -548,6 +548,7 @@ onUpdated(() => {
   void nextTick(labelEditorControls);
 });
 function cancelPicker() {
+  const wasVisible = pickerVisible.value;
   pickerRequests.invalidate();
   pickerController?.abort();
   pickerController = null;
@@ -555,6 +556,9 @@ function cancelPicker() {
   pickerVisible.value = false;
   pickerDenied.value = false;
   pickerError.value = "";
+  // Failed open keeps pickerOpener for retry restore; clear it when canceling
+  // without an open drawer so tab/section jumps do not revive a stale target.
+  if (!wasVisible) pickerOpener.value = null;
 }
 watch(tab, cancelPicker);
 watch(activeConfigGroup, cancelPicker);
@@ -640,13 +644,21 @@ async function openAssets() {
 async function openServices() {
   await openPicker("services");
 }
-async function openPicker(kind: PickerKind) {
+async function openPicker(
+  kind: PickerKind,
+  options: { preserveOpener?: boolean } = {},
+) {
   if (pickerLoading.value) return;
   // Capture before the async catalog load; Enter activation can blur the opener.
-  const opener =
-    document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+  // Retry must keep the original 选择资产/选择服务版本 button — the inline
+  // 「重试加载」control unmounts when pickerError clears and must not become
+  // the Esc restore target.
+  if (!options.preserveOpener) {
+    pickerOpener.value =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+  }
   pickerKind.value = kind;
   pickerQuery.value = "";
   pickerError.value = "";
@@ -657,7 +669,9 @@ async function openPicker(kind: PickerKind) {
   const loaded = await loadPickerCatalog();
   if (!loaded) return;
   snapshotPickerSelection(kind);
-  pickerOpener.value = opener;
+  // Re-focus the stable opener before mounting so AccessibleDrawer captures it
+  // (retry clears the ephemeral 重试加载 control and can leave focus on body).
+  pickerOpener.value?.focus?.({ preventScroll: true });
   pickerVisible.value = true;
   await focusPickerSearch();
   announcePolite(
@@ -740,7 +754,7 @@ function retryPickerCatalog() {
 }
 function retryPickerOpen() {
   if (pickerLoading.value) return;
-  void openPicker(pickerKind.value);
+  void openPicker(pickerKind.value, { preserveOpener: true });
 }
 async function focusPickerSearch() {
   for (let attempt = 0; attempt < 8; attempt++) {
