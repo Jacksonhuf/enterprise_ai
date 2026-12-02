@@ -108,8 +108,8 @@ for (const [label, source, anchors] of [
     [
       "isFailClosedStatus",
       "formatAPIError(e)",
-      "assets.value=[];",
-      "services.value=[];",
+      "classifyPickerFailure",
+      "pickerDenied",
     ],
   ],
   [
@@ -128,6 +128,10 @@ for (const [label, source, anchors] of [
     }
   }
 }
+if (!/assets\.value\s*=\s*\[\]/.test(editorView) || !/services\.value\s*=\s*\[\]/.test(editorView)) {
+  failures.push("Editor.vue must clear assets/services lists on picker fail-closed denial");
+}
+
 
 if (failures.length) {
   console.error("R02 app/chat denied completion gate failed:");
