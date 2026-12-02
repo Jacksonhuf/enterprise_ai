@@ -35,7 +35,7 @@
         :aria-pressed="showAllConfig"
         aria-controls="editor-config-panel"
         @click="showAllConfig = !showAllConfig"
-      >同页查看四组配置</t-button>
+      >{{ showAllConfig ? "分 Tab 查看" : "同页查看四组配置" }}</t-button>
     </div>
     <nav v-if="showAllConfig" class="config-section-nav" aria-label="同页配置分组">
       <a
@@ -402,7 +402,7 @@ const modelOptions = ref([
 const route = useRoute(),
   router = useRouter(),
   tab = ref("basic"),
-  showAllConfig = ref(false),
+  showAllConfig = ref(true),
   activeConfigGroup = ref<(typeof configGroups)[number]["id"]>("basic"),
   publishVisible = ref(false),
   releaseNote = ref(""),
@@ -548,6 +548,7 @@ function cancelPicker() {
   pickerError.value = "";
 }
 watch(tab, cancelPicker);
+watch(activeConfigGroup, cancelPicker);
 watch(showAllConfig, (enabled) => {
   cancelPicker();
   if (enabled) activeConfigGroup.value = tab.value as (typeof configGroups)[number]["id"];
@@ -919,6 +920,7 @@ function confirmPicker() {
     justify-content:flex-start;
   }
   .editor-actions .t-button { flex:1 1 140px; }
+  .config-view-controls { margin-top:14px; }
   .config-section-heading { padding:17px; }
   .form-panel :deep(.t-form) { padding:20px 16px 24px; }
   .config-section-nav { gap:6px 12px; }
@@ -927,5 +929,14 @@ function confirmPicker() {
   .picker-count { align-self:flex-start; }
   .picker-body { min-height:220px; }
   .picker-empty { margin-inline:0; }
+}
+@media (max-width:390px) {
+  .editor-actions .t-button { flex:1 1 100%; }
+  .config-section-heading { padding:14px; }
+  .form-panel :deep(.t-form) { padding:16px 12px 20px; }
+  .config-section-nav { gap:4px 10px; }
+  .config-section-nav a { min-height:32px; display:inline-flex; align-items:center; }
+  .config-boundary { padding:14px 12px; }
+  .capability-options { padding:10px; }
 }
 </style>

@@ -66,6 +66,7 @@ checkAnchors("Editor.vue", editorView, [
   "let pickerController: AbortController | null = null;",
   "function cancelPicker()",
   "watch(tab, cancelPicker);",
+  "watch(activeConfigGroup, cancelPicker);",
   "pickerController?.abort();",
   "publishVisible.value = false;",
 ]);
