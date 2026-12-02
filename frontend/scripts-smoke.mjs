@@ -23,6 +23,187 @@ const r18CaptureDir=process.env.COGNARA_R18_CAPTURE;
 const r18Manifest=[];
 const r18IdentityValues=new Set(['demo-user','demo-engineer','demo-admin']);
 let expectedFailureConsole=false;
+const ontologyFixture={
+ key:{domain:'supply',model:'ontology',version:'1.1'},
+ entities:[
+  {iri:'urn:cognara:supply:Order',kinds:['CLASS'],labels:[['客户订单']],comments:[['客户下达的订单。']],domains:[],ranges:[],superclasses:[],restrictions:[],external_placeholder:false,annotation:{name:'客户订单',description:'客户下达的订单。'}},
+  {iri:'urn:cognara:supply:Customer',kinds:['CLASS'],labels:[['客户']],comments:[],domains:[],ranges:[],superclasses:[],restrictions:[],external_placeholder:false,annotation:{name:'客户'}},
+  {iri:'urn:cognara:supply:orders',kinds:['OBJECT_PROPERTY'],labels:[['下达订单']],comments:[[]],domains:['urn:cognara:supply:Customer'],ranges:['urn:cognara:supply:Order'],superclasses:[],restrictions:[],external_placeholder:false,annotation:{name:'下达订单'}},
+ ]};
+function jsonResponse(route,status,body){return route.fulfill({status,contentType:'application/json',headers:{'Cache-Control':'no-store'},body:JSON.stringify(body)});}
+async function installOntologyMocks(page){
+ const calls=[];
+ const pattern='**/api/v1/cognitive/authoring/**';
+ const handler=async route=>{
+  const request=route.request(),url=new URL(request.url()),id=url.pathname.split('/').pop();
+  calls.push({method:request.method(),path:url.pathname});
+  if(request.method()!=='POST')return jsonResponse(route,405,{error:{code:'METHOD_NOT_ALLOWED'}});
+  const body=request.postDataJSON?.()??{};
+  if(id==='model-discovery')return jsonResponse(route,200,{items:[{name:'供应链本体',domain:'supply',model:'ontology'}],next_after:null});
+  if(id==='model-versions')return jsonResponse(route,200,{name:'供应链本体',versions:['1.0','1.1'],next_after:null});
+  if(id==='version-browser'){
+   if(body.iri){
+    const entity=ontologyFixture.entities.find(item=>item.iri===body.iri);
+    return entity?jsonResponse(route,200,{entity}):jsonResponse(route,404,{error:{code:'NOT_FOUND'}});
+   }
+   return jsonResponse(route,200,{digest:'sha256:2222222222222222222222222222222222222222222222222222222222222222',entities:ontologyFixture.entities,next_after:null,validation:[{stage:1,status:'PASSED'},{stage:2,status:'PASSED'},{stage:3,status:'PASSED'},{stage:4,status:'PASSED'}]});
+  }
+  if(id==='version-graph')return jsonResponse(route,200,{nodes:[{iri:ontologyFixture.entities[0].iri,name:'客户订单',external:false},{iri:ontologyFixture.entities[1].iri,name:'客户',external:false}],edges:[{source:ontologyFixture.entities[1].iri,predicate:ontologyFixture.entities[2].iri,target:ontologyFixture.entities[0].iri,kind:'PROJECTION'}],total_classes:2,matched_classes:2,matched_edges:1});
+  if(id==='version-comparison'){
+   if(body.iri)return jsonResponse(route,200,{fields:[{field:'comments',before:{values:['候选版本说明'],total:1,truncated:false},after:{values:['已确认版本说明'],total:1,truncated:false}}]});
+   return jsonResponse(route,200,{baseline_digest:'sha256:1111111111111111111111111111111111111111111111111111111111111111',target_digest:'sha256:2222222222222222222222222222222222222222222222222222222222222222',totals:{ADDED:0,REMOVED:0,CHANGED:1},items:[{type:'ENTITY',action:'CHANGED',iri:ontologyFixture.entities[0].iri,fields:['comments']}],next_offset:null,matched_count:1});
+  }
+  if(id==='version-references')return jsonResponse(route,200,{items:[{source:{domain:'supply',model:'ontology',version:'1.1'},target:{domain:'customer',model:'master-data',version:'2.0'},source_iri:'urn:cognara:supply:Order',relation_iri:'urn:cognara:supply:placedBy',target_iri:'urn:cognara:customer:Account',status:'RESOLVED'}],truncated:false});
+  if(id==='model-imports')return jsonResponse(route,200,{domain:body.domain,model:body.model,version:body.version,created:true,digest:'sha256:2222222222222222222222222222222222222222222222222222222222222222',validation:[{stage:1,status:'PASSED'},{stage:2,status:'PASSED'},{stage:3,status:'PASSED'},{stage:4,status:'PASSED'}],technical_status:'CANDIDATE'});
+  return jsonResponse(route,404,{error:{code:'NOT_FOUND'}});
+ };
+ await page.route(pattern,handler);
+ return {calls,pattern,handler};
+}
+async function closeOntologyMocks(page,mock){
+ if(mock)await page.unroute(mock.pattern,mock.handler);
+}
+async function ontologyFailureStates(page,captureDir){
+ const results=[];
+ const directory='/assets/ontology-models';
+ const version='/assets/ontology-models/supply/ontology/versions/1.1';
+ const discoveryPattern='**/api/v1/cognitive/authoring/model-discovery';
+ const browserPattern='**/api/v1/cognitive/authoring/version-browser';
+ await page.setViewportSize({width:1280,height:720});
+ await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-engineer'));
+ const capture=async name=>{
+  if(!captureDir)return;
+  await mkdir(captureDir,{recursive:true});
+  await page.locator('#main-content').screenshot({path:join(captureDir,name+'-1280.png')});
+ };
+
+ let releaseDiscovery;
+ const discoveryGate=new Promise(resolve=>{releaseDiscovery=resolve});
+ const discoveryLoading=async route=>{await discoveryGate;return jsonResponse(route,200,{items:[{name:'供应链本体',domain:'supply',model:'ontology'}],next_after:null});};
+ await page.route(discoveryPattern,discoveryLoading);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+directory,{waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'搜索模型',exact:true}).click();
+  await page.getByText('正在搜索模型…',{exact:true}).waitFor();
+  await capture('ontology-directory-loading');
+  results.push({route:directory,state:'loading',viewport:[1280,720],passed:true});
+  releaseDiscovery();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{releaseDiscovery();await page.unroute(discoveryPattern,discoveryLoading);}
+
+ const discoveryError=async route=>jsonResponse(route,403,{error:{code:'AUTHORIZATION_DENIED'}});
+ await page.route(discoveryPattern,discoveryError);
+ try{
+  expectedFailureConsole=true;
+  await page.goto('http://127.0.0.1:14173'+directory);
+  await page.getByRole('button',{name:'搜索模型',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:'当前无法搜索模型'}).waitFor();
+  await capture('ontology-directory-error');
+  results.push({route:directory,state:'error-retryable',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(discoveryPattern,discoveryError);}
+ const discoveryRecovered=await installOntologyMocks(page);
+ try{
+  await page.getByRole('button',{name:'重试搜索',exact:true}).click();
+  await page.getByRole('button',{name:'供应链本体',exact:true}).waitFor();
+  results.push({route:directory,state:'retry-recovered',viewport:[1280,720],passed:true});
+ }finally{await closeOntologyMocks(page,discoveryRecovered);}
+
+ let releaseVersion;
+ const versionGate=new Promise(resolve=>{releaseVersion=resolve});
+ const versionLoading=async route=>{await versionGate;return jsonResponse(route,200,{digest:'sha256:2222222222222222222222222222222222222222222222222222222222222222',entities:ontologyFixture.entities,next_after:null,validation:[{stage:1,status:'PASSED'},{stage:2,status:'PASSED'},{stage:3,status:'PASSED'},{stage:4,status:'PASSED'}]});};
+ await page.route(browserPattern,versionLoading);
+ try{
+  const navigation=page.goto('http://127.0.0.1:14173'+version,{waitUntil:'domcontentloaded'});
+  await page.getByText('正在读取本体版本…',{exact:true}).waitFor();
+  await capture('ontology-version-loading');
+  results.push({route:version,state:'loading',viewport:[1280,720],passed:true});
+  releaseVersion();
+  await navigation;
+  await page.waitForLoadState('networkidle');
+ }finally{releaseVersion();await page.unroute(browserPattern,versionLoading);}
+
+ const versionDenied=async route=>jsonResponse(route,403,{error:{code:'AUTHORIZATION_DENIED'}});
+ await page.route(browserPattern,versionDenied);
+ try{
+  expectedFailureConsole=true;
+  await page.goto('http://127.0.0.1:14173'+version);
+  await page.getByRole('alert').filter({hasText:'无法读取该版本'}).waitFor();
+  await capture('ontology-version-denied');
+  results.push({route:version,state:'denied-retryable',viewport:[1280,720],passed:true});
+ }finally{await page.unroute(browserPattern,versionDenied);}
+ const versionRecovered=await installOntologyMocks(page);
+ try{
+  await page.getByRole('button',{name:'重试',exact:true}).click();
+  await page.getByRole('heading',{name:'客户订单',exact:true}).waitFor();
+  results.push({route:version,state:'retry-recovered',viewport:[1280,720],passed:true});
+ }finally{await closeOntologyMocks(page,versionRecovered);}
+
+ const importMock=await installOntologyMocks(page);
+ try{
+  await page.goto('http://127.0.0.1:14173/assets/ontology-models/import');
+  await page.getByText('1. 模型与版本',{exact:true}).waitFor();
+  await capture('ontology-import-ready');
+  results.push({route:'/assets/ontology-models/import',state:'ready',viewport:[1280,720],passed:true});
+ }finally{await closeOntologyMocks(page,importMock);}
+ await page.waitForTimeout(250);
+ expectedFailureConsole=false;
+ return results;
+}
+async function exerciseOntologySpot(page,spot){
+ if(spot.ontologyKind==='directory'){
+  await page.getByLabel('模型名称、业务域或标识').fill('供应链');
+  await page.getByRole('button',{name:'搜索模型',exact:true}).click();
+  await page.getByRole('button',{name:'供应链本体',exact:true}).waitFor();
+  await page.getByRole('button',{name:'供应链本体',exact:true}).click();
+  await page.locator('section[aria-label="查询结果"]').getByRole('link',{name:'1.1',exact:true}).waitFor();
+  return;
+ }
+ if(spot.ontologyKind==='import'){
+  await page.getByRole('heading',{name:'导入本体模型',level:1}).waitFor();
+  assert.equal(await page.getByText('1. 模型与版本',{exact:true}).count(),1);
+  return;
+ }
+ if(spot.ontologyTab==='版本对比'){
+  await page.getByText('新增 0 项，移除 0 项，变更 1 项。',{exact:false}).waitFor();
+  return;
+ }
+ await page.locator('.entity-list button').first().waitFor();
+ const entities=page.locator('.entity-list button');
+ assert.ok(await entities.count()>=2);
+ await entities.first().focus();
+ await page.keyboard.press('ArrowDown');
+ assert.equal(await entities.nth(1).evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Home');
+ assert.equal(await entities.first().evaluate(el=>el===document.activeElement),true);
+ const tab=page.getByRole('tab',{name:spot.ontologyTab,exact:true});
+ if(spot.ontologyTab!=='结构列表'){
+  await tab.click();
+ }else{
+  await entities.first().click();
+ }
+ if(spot.ontologyTab==='三元组拓扑'){
+  await page.getByRole('button',{name:'下达订单',exact:true}).click();
+  await page.getByText('rdfs:domain →',{exact:false}).waitFor();
+ }else if(spot.ontologyTab==='导入校验'){
+  await page.getByText('第 1 级',{exact:false}).waitFor();
+ }else if(spot.ontologyTab==='全图概览'){
+  await page.getByRole('region',{name:'本体全图画布'}).waitFor();
+  await page.getByText('当前显示 2 个类、1 条关系。',{exact:false}).waitFor();
+ }else if(spot.ontologyTab==='跨模型引用'){
+  const references=page.locator('.reference-panel');
+  await references.getByRole('combobox',{name:'引用方向'}).selectOption('incoming');
+  await references.getByRole('textbox',{name:'其他模型的精确版本'}).fill('supply/ontology/1.0');
+  await references.getByRole('textbox',{name:'当前版本的目标 IRI'}).fill('urn:cognara:supply:Order');
+  await references.getByRole('button',{name:'查询引用',exact:true}).click();
+  await references.getByRole('alert').waitFor();
+  await references.getByRole('combobox',{name:'引用方向'}).selectOption('outgoing');
+  await references.getByRole('textbox',{name:/其他模型的精确版本/}).fill('');
+  await references.getByRole('textbox',{name:/当前版本的来源 IRI/}).fill('urn:cognara:supply:Order');
+  await references.getByRole('button',{name:'查询引用',exact:true}).click();
+  await references.getByRole('link',{name:/打开 customer\/master-data\/2.0 的对象/}).waitFor();
+ }
+}
 function r18ExpectedIdentity(spot){
  const identity=spot.publicLogin?null:spot.identity;
  if(spot.publicLogin&&identity)throw new Error('R18 public spot must not declare an identity: '+spot.slug);
@@ -1232,7 +1413,7 @@ async function assertR18Spot(page,spot){
  const [w,h]=spot.viewport||[1280,720];
  const identity=r18ExpectedIdentity(spot);
  await page.setViewportSize({width:w,height:h});
- let captureTarget;
+ let captureTarget,ontologyMock;
  if(spot.publicLogin){
   await page.evaluate(()=>localStorage.removeItem('cognara_demo_identity'));
   await page.goto('http://127.0.0.1:14173/login');await page.waitForLoadState('networkidle');
@@ -1244,6 +1425,7 @@ async function assertR18Spot(page,spot){
     localStorage.removeItem('cognara_demo_identity');
     localStorage.setItem('cognara_demo_identity',id);
   },identity);
+  if(spot.ontologyKind)ontologyMock=await installOntologyMocks(page);
   await page.goto('http://127.0.0.1:14173'+spot.path);await page.waitForLoadState('networkidle');
   if(spot.publishReview){
   await page.locator('h1, .wk-empty-state__title').first().waitFor();
@@ -1269,6 +1451,7 @@ async function assertR18Spot(page,spot){
   await page.locator('h1, .wk-empty-state__title').first().waitFor();
   assert.ok(await page.locator('.app-shell').isVisible());await page.getByRole('button',{name:'账户菜单'}).waitFor();
   const shellText=await page.locator('.app-shell').innerText();assert.doesNotMatch(shellText,/schema\s*[0-9]|R20\b|架构编号/i);
+  if(spot.ontologyKind)await exerciseOntologySpot(page,spot);
   captureTarget=page.locator('.app-shell');
   }
  }
@@ -1276,8 +1459,9 @@ async function assertR18Spot(page,spot){
   await mkdir(r18CaptureDir,{recursive:true});
   const file=join(r18CaptureDir,spot.slug+'.png');
   await captureTarget.screenshot({path:file});
-  r18Manifest.push({slug:spot.slug,path:spot.path,viewport:[w,h],identity,forbidden:!!spot.forbidden,publicLogin:!!spot.publicLogin,chatEntry:!!spot.chatEntry,publishReview:!!spot.publishReview,sessionSidebar:!!spot.sessionSidebar,file:spot.slug+'.png'});
+  r18Manifest.push({slug:spot.slug,path:spot.path,viewport:[w,h],identity,forbidden:!!spot.forbidden,publicLogin:!!spot.publicLogin,chatEntry:!!spot.chatEntry,publishReview:!!spot.publishReview,sessionSidebar:!!spot.sessionSidebar,ontologyKind:spot.ontologyKind||null,ontologyTab:spot.ontologyTab||null,file:spot.slug+'.png'});
  }
+ await closeOntologyMocks(page,ontologyMock);
  if(w<640&&await page.locator('.governance-table-scroll').count()){
   const tableScroll=page.locator('.governance-table-scroll');
   assert.equal(await tableScroll.getAttribute('role'),'region');
@@ -1607,7 +1791,7 @@ try {
  await grantForm.locator('.t-form__item').first().locator('.t-select').click();
  await page.locator('.t-select-option').filter({hasText:/^用户$/}).click();
  await grantForm.locator('.t-form__item').nth(1).locator('.t-select').click();
- await page.locator('.t-select-option').filter({hasText:/^张敏$/}).click();
+ await page.locator('.t-select-option').filter({hasText:/^张敏/}).click();
  await page.getByRole('button',{name:'审阅授权',exact:true}).click();
  const grantReview=page.locator('.grant-review');await grantReview.waitFor();
  assert.match(await grantReview.innerText(),/张敏/);assert.ok((await grantReview.innerText()).includes(copiedApp.draft.basic.name));
@@ -1779,6 +1963,22 @@ try {
   {slug:'login-public',path:'/login',publicLogin:true},
   {slug:'build-apps-engineer',path:'/build/apps',identity:'demo-engineer'},
   {slug:'assets-engineer',path:'/assets',identity:'demo-engineer'},
+  {slug:'ontology-directory',path:'/assets/ontology-models',identity:'demo-engineer',ontologyKind:'directory'},
+  {slug:'ontology-directory-narrow',path:'/assets/ontology-models',viewport:[390,844],identity:'demo-engineer',ontologyKind:'directory'},
+  {slug:'ontology-import',path:'/assets/ontology-models/import',identity:'demo-engineer',ontologyKind:'import'},
+  {slug:'ontology-import-narrow',path:'/assets/ontology-models/import',viewport:[390,844],identity:'demo-engineer',ontologyKind:'import'},
+  {slug:'ontology-version-structure',path:'/assets/ontology-models/supply/ontology/versions/1.1',identity:'demo-engineer',ontologyKind:'version',ontologyTab:'结构列表'},
+  {slug:'ontology-version-structure-narrow',path:'/assets/ontology-models/supply/ontology/versions/1.1',viewport:[390,844],identity:'demo-engineer',ontologyKind:'version',ontologyTab:'结构列表'},
+  {slug:'ontology-version-topology',path:'/assets/ontology-models/supply/ontology/versions/1.1',identity:'demo-engineer',ontologyKind:'version',ontologyTab:'三元组拓扑'},
+  {slug:'ontology-version-topology-narrow',path:'/assets/ontology-models/supply/ontology/versions/1.1',viewport:[390,844],identity:'demo-engineer',ontologyKind:'version',ontologyTab:'三元组拓扑'},
+  {slug:'ontology-version-validation',path:'/assets/ontology-models/supply/ontology/versions/1.1',identity:'demo-engineer',ontologyKind:'version',ontologyTab:'导入校验'},
+  {slug:'ontology-version-validation-narrow',path:'/assets/ontology-models/supply/ontology/versions/1.1',viewport:[390,844],identity:'demo-engineer',ontologyKind:'version',ontologyTab:'导入校验'},
+  {slug:'ontology-version-graph',path:'/assets/ontology-models/supply/ontology/versions/1.1',identity:'demo-engineer',ontologyKind:'version',ontologyTab:'全图概览'},
+  {slug:'ontology-version-graph-narrow',path:'/assets/ontology-models/supply/ontology/versions/1.1',viewport:[390,844],identity:'demo-engineer',ontologyKind:'version',ontologyTab:'全图概览'},
+  {slug:'ontology-version-comparison',path:'/assets/ontology-models/supply/ontology/versions/1.1?compare=1.0',identity:'demo-engineer',ontologyKind:'version',ontologyTab:'版本对比'},
+  {slug:'ontology-version-comparison-narrow',path:'/assets/ontology-models/supply/ontology/versions/1.1?compare=1.0',viewport:[390,844],identity:'demo-engineer',ontologyKind:'version',ontologyTab:'版本对比'},
+  {slug:'ontology-version-references',path:'/assets/ontology-models/supply/ontology/versions/1.1',identity:'demo-engineer',ontologyKind:'version',ontologyTab:'跨模型引用'},
+  {slug:'ontology-version-references-narrow',path:'/assets/ontology-models/supply/ontology/versions/1.1',viewport:[390,844],identity:'demo-engineer',ontologyKind:'version',ontologyTab:'跨模型引用'},
   {slug:'settings-tenant',path:'/settings/tenant',identity:'demo-admin'},
   {slug:'settings-profile',path:'/settings/profile',identity:'demo-user'},
   {slug:'settings-general',path:'/settings/general',identity:'demo-user'},
@@ -1832,6 +2032,7 @@ try {
  r02StateResults.push(...await applicationsFailureStates(page,'/build/apps',process.env.COGNARA_R02_STATE_CAPTURE,'demo-engineer','build-apps'));
  r02StateResults.push(...await catalogFailureStates(page,'/services',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await catalogFailureStates(page,'/assets',process.env.COGNARA_R02_STATE_CAPTURE));
+ r02StateResults.push(...await ontologyFailureStates(page,process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=grants','grants','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=users','users','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));
  r02StateResults.push(...await governanceFailureStates(page,'/governance/access?tab=groups','groups','没有匹配记录',process.env.COGNARA_R02_STATE_CAPTURE,false));

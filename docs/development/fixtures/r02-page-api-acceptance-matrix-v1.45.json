@@ -1,9 +1,9 @@
 {
-  "matrix_status": "R02_PAGE_API_ACCEPTANCE_MATRIX_V150",
+  "matrix_status": "R02_PAGE_API_ACCEPTANCE_MATRIX_V151",
   "gap_registry_link": "r02-page-api-open-gap-registry-v1.52.json",
   "supersedes_note": "Expands section-4 scope matrix with routes, views, R18 slugs, and explicit gaps; does not claim R02/R18 closeout.",
   "design_entry_count": 17,
-  "r18_spot_count_expected": 50,
+  "r18_spot_count_expected": 66,
   "entries": [
     {
       "design_id": "PAGE-001",
@@ -232,6 +232,80 @@
       "routes": ["/governance/operations?tab=audit"],
       "views": ["frontend/src/cognara/views/Governance.vue"],
       "r18_slugs": ["governance-ops-audit", "governance-ops-audit-narrow"]
+    },
+    {
+      "design_id": "B1-WORKBENCH-DIRECTORY",
+      "label": "B1 本体模型目录与授权检索（A/B 对接补充映射）",
+      "routes": ["/assets/ontology-models"],
+      "views": [
+        "frontend/src/cognara/views/OntologyWorkbench.vue",
+        "frontend/src/cognara/components/OntologyModelSearch.vue"
+      ],
+      "r18_slugs": ["ontology-directory", "ontology-directory-narrow"],
+      "primary_apis": [
+        "POST /api/v1/cognitive/authoring/model-discovery",
+        "POST /api/v1/cognitive/authoring/model-versions"
+      ],
+      "link_mode": "page_scoped_mock_api",
+      "api_evidence": [
+        "TestABCAuthoringForwardsOntologyContracts",
+        "Chromium ontology directory search/version/retry"
+      ],
+      "gaps": ["REAL_AB_COMPONENT", "FIGMA_SIGNOFF", "SCREEN_READER_ACCEPTANCE"]
+    },
+    {
+      "design_id": "B1-WORKBENCH-IMPORT",
+      "label": "B1 本体模型导入（A/B 对接补充映射）",
+      "routes": ["/assets/ontology-models/import"],
+      "views": [
+        "frontend/src/cognara/views/OntologyWorkbench.vue",
+        "frontend/src/cognara/components/AssetCreationDraft.vue"
+      ],
+      "r18_slugs": ["ontology-import", "ontology-import-narrow"],
+      "primary_apis": ["POST /api/v1/cognitive/authoring/model-imports"],
+      "link_mode": "page_scoped_mock_api",
+      "api_evidence": [
+        "TestABCAuthoringForwardsOntologyContracts",
+        "Chromium ontology import validation"
+      ],
+      "gaps": ["REAL_AB_COMPONENT", "FIGMA_SIGNOFF", "SCREEN_READER_ACCEPTANCE"]
+    },
+    {
+      "design_id": "B1-WORKBENCH-VERSION",
+      "label": "B1 本体版本结构、拓扑、校验、图谱、对比与引用（A/B 对接补充映射）",
+      "routes": ["/assets/ontology-models/:domain/:model/versions/:version"],
+      "views": [
+        "frontend/src/cognara/views/OntologyWorkbench.vue",
+        "frontend/src/cognara/components/OntologyGraph.vue",
+        "frontend/src/cognara/components/OntologyVersionComparison.vue",
+        "frontend/src/cognara/components/OntologyReferences.vue"
+      ],
+      "r18_slugs": [
+        "ontology-version-structure",
+        "ontology-version-structure-narrow",
+        "ontology-version-topology",
+        "ontology-version-topology-narrow",
+        "ontology-version-validation",
+        "ontology-version-validation-narrow",
+        "ontology-version-graph",
+        "ontology-version-graph-narrow",
+        "ontology-version-comparison",
+        "ontology-version-comparison-narrow",
+        "ontology-version-references",
+        "ontology-version-references-narrow"
+      ],
+      "primary_apis": [
+        "POST /api/v1/cognitive/authoring/version-browser",
+        "POST /api/v1/cognitive/authoring/version-graph",
+        "POST /api/v1/cognitive/authoring/version-comparison",
+        "POST /api/v1/cognitive/authoring/version-references"
+      ],
+      "link_mode": "page_scoped_mock_api",
+      "api_evidence": [
+        "TestABCAuthoringForwardsOntologyContracts",
+        "Chromium six-tab ontology version matrix with roving focus"
+      ],
+      "gaps": ["REAL_AB_COMPONENT", "FIGMA_SIGNOFF", "SCREEN_READER_ACCEPTANCE"]
     }
   ],
   "r18_global_gaps": [
@@ -244,7 +318,7 @@
   "r18_spot_automation": {
     "chromium_smoke": true,
     "pixel_baseline_ci": true,
-    "spot_count": 50,
+    "spot_count": 66,
     "manifest_sync_script": "scripts/validate-r18-spot-manifest-sync.py"
   }
 }

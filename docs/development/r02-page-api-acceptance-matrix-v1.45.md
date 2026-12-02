@@ -1,17 +1,17 @@
-# R02：页面 / API 验收矩阵（当前 v1.45）
+# R02：页面 / API 验收矩阵（v1.45 夹具，矩阵修订 v1.51）
 
 > 口径：17个F/G设计条目逐条挂路由、源码、R18抽页、主要API与缺口；不表示R02/R18
-> 已关闭。机器源为 `fixtures/r02-page-api-acceptance-matrix-v1.45.json`，当前R18
-> manifest为50个抽页。
+> 已关闭。另登记3个B1本体工作台A/B对接补充映射。机器源为
+> `fixtures/r02-page-api-acceptance-matrix-v1.45.json`，当前R18 manifest为66个抽页。
 
 ## 当前状态
 
 | 指标 | 当前值 | 说明 |
 |---|---:|---|
 | 设计条目 | 17/17 | 已登记路由、视图和R18抽页 |
-| 主要API登记 | 24个唯一API | 逐项匹配 Go `server.go` 注册路由 |
-| R18抽页 | 50/50 | 与 `frontend/r18-baselines/manifest.json`一致 |
-| 本地Chromium/pixel基线 | 50/50 | 仅本地/合成身份；不代表生产 |
+| 主要API登记 | 31个唯一API | 逐项匹配 Go `server.go` 注册路由 |
+| R18抽页 | 66/66 | 与 `frontend/r18-baselines/manifest.json`一致 |
+| 本地Chromium/pixel基线 | 66/66 | 仅本地/Mock；不代表真实A/B组件或生产 |
 | 真实身份/A–E | 0/17 | R09–R12阻塞 |
 | Figma逐字段核对 | 17/17 matched | 见field checklist v1.55 |
 | Figma最终人工签收 | 0/17 | 全局阻塞 |
@@ -50,7 +50,16 @@
   `settings-tenant`、`assets-engineer` 及窄屏；
 - 公共登录/拒绝态：`login-public`、`forbidden-user` 及窄屏；
 - 运维Drawer审计：`governance-ops-audit`及窄屏；
-- 服务目录：`services-engineer`与`services-narrow`均已存在。
+- 服务目录：`services-engineer`与`services-narrow`均已存在；
+- **B1-WORKBENCH-DIRECTORY**：`ontology-directory`与`ontology-directory-narrow`，
+  F/G只经Go BFF访问B1授权发现和版本目录；
+- **B1-WORKBENCH-IMPORT**：`ontology-import`与`ontology-import-narrow`，
+  页面不越过Go BFF直连A/B；
+- **B1-WORKBENCH-VERSION**：`ontology-version-structure|topology|validation|graph|comparison|references`
+  及各自窄屏；覆盖六页签、对象roving focus、加载/拒绝/重试和成功Mock数据。
+
+上述B1条目是前端集成矩阵，不增加原有17个F/G产品设计条目，也不把页面级Mock记为
+真实A/B组件验收。真实B1接口、身份权限和生产证据仍归R09–R12/R22。
 
 ## 权限边界
 

@@ -49,5 +49,21 @@
   "governance-ops-audit-narrow": 0.029,
   "governance-grants-narrow": 0.021,
   "apps-narrow": 0.021,
-  "governance-ops-exceptions-narrow": 0.021
+  "governance-ops-exceptions-narrow": 0.021,
+  "ontology-directory": 0.02,
+  "ontology-directory-narrow": 0.06,
+  "ontology-import": 0.02,
+  "ontology-import-narrow": 0.06,
+  "ontology-version-structure": 0.02,
+  "ontology-version-structure-narrow": 0.06,
+  "ontology-version-topology": 0.02,
+  "ontology-version-topology-narrow": 0.06,
+  "ontology-version-validation": 0.02,
+  "ontology-version-validation-narrow": 0.06,
+  "ontology-version-graph": 0.02,
+  "ontology-version-graph-narrow": 0.06,
+  "ontology-version-comparison": 0.02,
+  "ontology-version-comparison-narrow": 0.06,
+  "ontology-version-references": 0.02,
+  "ontology-version-references-narrow": 0.06
 }

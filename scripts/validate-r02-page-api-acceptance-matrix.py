@@ -13,6 +13,7 @@ SERVER = ROOT / "backend/platform/internal/platform/api/server.go"
 API_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH) (/[^\s]+)$")
 REGISTERED_RE = re.compile(r'(?:add|HandleFunc)\("(GET|POST|PUT|DELETE|PATCH) (/[^"]+)"')
 ROUTE_RE = re.compile(r'^[ \t]*(?:\{[ \t]*)?path:[ \t]*"(/[^"]*)"', re.MULTILINE)
+ROUTE_STRING_RE = re.compile(r'^[ \t]*"(/[^"]+)",?[ \t]*$', re.MULTILINE)
 
 
 def path_segments(path: str) -> list[str]:
@@ -49,12 +50,16 @@ def main() -> None:
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V145",
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V149",
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V150",
+        "R02_PAGE_API_ACCEPTANCE_MATRIX_V151",
     ):
-        raise SystemExit("matrix_status must be V143, V145, V149, or V150")
-    if matrix.get("matrix_status") == "R02_PAGE_API_ACCEPTANCE_MATRIX_V150":
+        raise SystemExit("matrix_status must be V143, V145, V149, V150, or V151")
+    if matrix.get("matrix_status") in (
+        "R02_PAGE_API_ACCEPTANCE_MATRIX_V150",
+        "R02_PAGE_API_ACCEPTANCE_MATRIX_V151",
+    ):
         link = matrix.get("gap_registry_link", "")
         if not link or not (FX / link).is_file():
-            raise SystemExit("V150 matrix requires valid gap_registry_link fixture")
+            raise SystemExit("V150/V151 matrix requires valid gap_registry_link fixture")
     entries = matrix.get("entries", [])
     expected = int(matrix.get("design_entry_count", 17))
     if len(entries) != expected:
@@ -70,7 +75,7 @@ def main() -> None:
     if len(manifest_slugs) != expected_spots:
         raise SystemExit(f"manifest spot count {len(manifest_slugs)} != {expected_spots}")
     router_text = ROUTER.read_text(encoding="utf-8")
-    patterns = set(ROUTE_RE.findall(router_text))
+    patterns = set(ROUTE_RE.findall(router_text)) | set(ROUTE_STRING_RE.findall(router_text))
     if not patterns:
         raise SystemExit("no registered routes parsed from router.ts")
     registered_apis = [
@@ -120,6 +125,7 @@ def main() -> None:
         primary_apis.extend(extra.get("primary_apis", []))
     for block in matrix.get("supplementary_r18_mappings", []):
         all_matrix_slugs.update(block.get("r18_slugs", []))
+        primary_apis.extend(block.get("primary_apis", []))
     uncovered = manifest_slugs - all_matrix_slugs
     if uncovered:
         raise SystemExit(f"R18 slugs not mapped to any design entry: {sorted(uncovered)}")

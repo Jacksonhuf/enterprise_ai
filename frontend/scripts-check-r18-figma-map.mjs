@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL(".", import.meta.url));
 const source = readFileSync(join(root, "r18-figma-route-map.json"), "utf8");
 const routerSource = readFileSync(join(root, "src/cognara/router.ts"), "utf8");
+const declaredRoutes = new Set([
+  ...[...routerSource.matchAll(/\bpath:\s*"([^"]+)"/g)].map(match => match[1]),
+  ...[...routerSource.matchAll(/^\s*"(\/[^"]+)",?\s*$/gm)].map(match => match[1]),
+]);
 const spotManifest = JSON.parse(
   readFileSync(join(root, "r18-baselines", "manifest.json"), "utf8"),
 );
@@ -105,7 +109,7 @@ for (const pending of map.unmapped_routes) {
   assert.match(pending.reason, /node-id|待确认/);
   if (!pending.route.includes("*")) {
     assert.equal(
-      routerSource.includes(`path: "${pending.route}"`),
+      declaredRoutes.has(pending.route),
       true,
       `mapped route is not declared by router.ts: ${pending.route}`,
     );
