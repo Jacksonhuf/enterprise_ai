@@ -35,14 +35,15 @@
         :aria-pressed="showAllConfig"
         aria-controls="editor-config-panel"
         @click="showAllConfig = !showAllConfig"
-      >同页查看四组配置</t-button>
+      >{{ showAllConfig ? "分 Tab 查看" : "同页查看四组配置" }}</t-button>
     </div>
     <nav v-if="showAllConfig" class="config-section-nav" aria-label="同页配置分组">
       <a
         v-for="group in configGroups"
         :key="group.id"
         :href="'#config-heading-' + group.id"
-        @click.prevent="focusConfigHeading"
+        :aria-current="activeConfigGroup === group.id ? 'location' : undefined"
+        @click.prevent="focusConfigHeading($event, group.id)"
       >{{ group.heading }}</a>
     </nav>
     <t-alert v-if="state.conflict" theme="warning" message="当前草稿或发布已被修改。输入仍保留，请重新加载后核对。" />
@@ -78,13 +79,28 @@
             theme="info"
             message="验证模式不调用模型；选择已配置模型后使用原有Agent引擎，业务数值仍由受控服务计算。" /></template
         ><template v-if="group.id === 'refs'"
+          ><t-alert
+            v-if="pickerError && !pickerVisible"
+            :theme="pickerDenied ? 'warning' : 'error'"
+            :message="pickerSurfaceMessage"
+          >
+            <template v-if="!pickerDenied" #operation>
+              <t-button
+                size="small"
+                variant="text"
+                :loading="pickerLoading"
+                :disabled="pickerLoading"
+                @click="retryPickerOpen"
+              >重试加载</t-button>
+            </template>
+          </t-alert>
           ><t-form-item label="认知资产"
             ><div class="reference-box">
               <p v-if="!config.capability_refs.asset_refs.length" class="reference-empty">尚未选择认知资产</p>
               <t-tag
                 v-for="a in config.capability_refs.asset_refs"
                 :key="a.asset_id"
-                :closable="!state.busy"
+                :closable="!state.busy && !pickerLoading"
                 @close="
                   config.capability_refs.asset_refs =
                     config.capability_refs.asset_refs.filter(
@@ -93,7 +109,7 @@
                 "
                 >{{ assetTag(a.asset_id) }}</t-tag><t-button
                 variant="outline"
-                :loading="pickerLoading" @click="openAssets"
+                :loading="pickerLoading && pickerKind === 'assets'" @click="openAssets"
                 >选择资产</t-button
               >
             </div></t-form-item
@@ -103,10 +119,10 @@
               <t-tag
                 v-for="s in config.capability_refs.service_refs"
                 :key="serviceKey(s)"
-                :closable="!state.busy"
+                :closable="!state.busy && !pickerLoading"
                 @close="config.capability_refs.service_refs = config.capability_refs.service_refs.filter(x => serviceKey(x) !== serviceKey(s))"
                 >{{ services.find(x => x.service_id === s.service_id && x.service_version === s.version)?.name || s.service_id }} · {{ s.version }}</t-tag
-              ><t-button variant="outline" :loading="pickerLoading" @click="openServices"
+              ><t-button variant="outline" :loading="pickerLoading && pickerKind === 'services'" @click="openServices"
                 >选择服务版本</t-button
               >
             </div></t-form-item
@@ -170,7 +186,7 @@
       role="dialog"
       aria-modal="true"
       :aria-label="pickerKind === 'assets' ? '选择认知资产' : '选择服务版本'"
-      :confirm-btn="{content:'确认选择',disabled:state.busy}"
+      :confirm-btn="{content:'确认选择',disabled:state.busy || pickerLoading || pickerDenied}"
       :close-on-esc-keydown="!state.busy"
       @confirm="confirmPicker"
       ><div class="picker-toolbar">
@@ -178,6 +194,7 @@
           <t-input
             v-model="pickerQuery"
             class="picker-search"
+            :disabled="pickerDenied"
             :aria-label="`筛选${pickerKind === 'assets' ? '认知资产' : '服务版本'}`"
             placeholder="搜索名称与用途"
             clearable
@@ -185,41 +202,62 @@
         </div>
         <span class="picker-count">已选 {{ selected.length }} 项</span>
       </div>
-      <div class="selector-items">
-        <label v-for="x in pickerRows" :key="x.id" class="selector-item"
-          ><t-checkbox
-            :checked="selected.includes(x.id)"
-            @change="
-              (v: boolean) => togglePicker(x.id, v)
-            "
-          />
-          <div>
-            <strong>{{ x.name }}</strong>
-            <p class="muted">{{ x.description }}</p>
-          </div></label
-        >
-      </div>
-      <div
-        v-if="!pickerLoading && !pickerRows.length"
-        class="picker-empty"
-        role="status"
+      <t-alert
+        v-if="pickerError && !pickerDenied"
+        theme="error"
+        :message="pickerError"
       >
-        <strong>{{ pickerQuery.trim() ? "没有匹配的可选项" : "暂无可选内容" }}</strong>
-        <p>
-          {{
-            pickerQuery.trim()
-              ? "清除筛选条件后可恢复当前有权发现的完整目录。"
-              : "当前目录没有返回可引用的内容，请稍后刷新重试。"
-          }}
-        </p>
-        <button
-          v-if="pickerQuery.trim()"
-          type="button"
-          @click="clearPickerSearch"
+        <template #operation>
+          <t-button
+            size="small"
+            variant="text"
+            :loading="pickerLoading"
+            :disabled="pickerLoading"
+            @click="retryPickerCatalog"
+          >重试加载</t-button>
+        </template>
+      </t-alert>
+      <t-loading :loading="pickerLoading" text="正在加载可选项" class="picker-body">
+        <div
+          class="selector-items"
+          :aria-busy="pickerLoading"
         >
-          清除能力筛选
-        </button>
-      </div>
+          <label v-for="x in pickerRows" :key="x.id" class="selector-item"
+            ><t-checkbox
+              :checked="selected.includes(x.id)"
+              :disabled="pickerLoading"
+              @change="
+                (v: boolean) => togglePicker(x.id, v)
+              "
+            />
+            <div>
+              <strong>{{ x.name }}</strong>
+              <p class="muted">{{ x.description }}</p>
+            </div></label
+          >
+        </div>
+        <EmptyState
+          v-if="pickerEmptyState"
+          compact
+          class="picker-empty"
+          role="status"
+          :title="pickerEmptyState.title"
+          :description="pickerEmptyState.description"
+        >
+          <t-button
+            v-if="pickerEmptyState.action === 'clear-filter'"
+            variant="outline"
+            @click="clearPickerSearch"
+          >清除能力筛选</t-button>
+          <t-button
+            v-else-if="pickerEmptyState.action === 'retry'"
+            variant="outline"
+            :loading="pickerLoading"
+            :disabled="pickerLoading"
+            @click="retryPickerCatalog"
+          >重新加载目录</t-button>
+        </EmptyState>
+      </t-loading>
       <t-alert
         theme="info"
         :message="pickerKind === 'assets' ? assetPickerHint : '仅展示当前有权发现的内部开放服务；运行时仍重新鉴权。'" /></accessible-drawer
@@ -333,11 +371,18 @@ import { loadAllOptions } from "../applicationOptions";
 import { serviceKey, toggleServiceVersion, resolveServiceSelection } from "../capabilitySelection";
 import { assetCatalogMeta, assetTagLabel } from "../assetCatalogLabel";
 import { api, prefix, formatAPIError, isFailClosedStatus } from "../api";
+import {
+  classifyPickerFailure,
+  filterPickerRows,
+  pickerEmptyPresentation,
+  type PickerKind,
+} from "../editorPicker";
 import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
 import AccessibleTabs from "../components/AccessibleTabs.vue";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import AccessibleDialog from "../components/AccessibleDialog.vue";
+import EmptyState from "@/components/EmptyState.vue";
 import { labelNativeFormControls } from "../formLabels";
 import { UnsavedChangesPrompt } from "../unsavedChangesPrompt";
 import type { Config, Asset, Service } from "../types";
@@ -357,21 +402,34 @@ const modelOptions = ref([
 const route = useRoute(),
   router = useRouter(),
   tab = ref("basic"),
-  showAllConfig = ref(false),
+  showAllConfig = ref(true),
+  activeConfigGroup = ref<(typeof configGroups)[number]["id"]>("basic"),
   publishVisible = ref(false),
   releaseNote = ref(""),
   pickerVisible = ref(false),
   pickerLoading = ref(false),
-  pickerKind = ref("assets"),
+  pickerDenied = ref(false),
+  pickerError = ref(""),
+  pickerKind = ref<PickerKind>("assets"),
   pickerQuery = ref(""),
   pickerSearchHost = ref<HTMLElement | null>(null),
   selected = ref<string[]>([]),
   assets = ref<Asset[]>([]),
   services = ref<Service[]>([]);
+const pickerOpener = ref<HTMLElement | null>(null);
 const visibleConfigGroups = computed(() => showAllConfig.value
   ? configGroups
   : configGroups.filter(group => group.id === tab.value));
-function focusConfigHeading(event: MouseEvent) {
+watch(pickerVisible, (open) => {
+  if (open) return;
+  const restore = pickerOpener.value;
+  pickerOpener.value = null;
+  void nextTick(() => {
+    if (restore?.isConnected) restore.focus();
+  });
+});
+function focusConfigHeading(event: MouseEvent, groupId: (typeof configGroups)[number]["id"]) {
+  activeConfigGroup.value = groupId;
   const link = event.currentTarget as HTMLAnchorElement;
   const heading = document.getElementById(link.hash.slice(1));
   heading?.focus({ preventScroll: true });
@@ -417,6 +475,7 @@ const assetPickerHint = computed(() => {
   return "仅展示当前有权发现的资产；运行时仍重新鉴权。";
 });
 const pickerRows = computed(() => {
+  if (pickerDenied.value) return [];
   const rows = pickerKind.value === "assets"
     ? assets.value.map(a => ({id:a.asset_id,name:a.name,description:assetCatalogMeta(a)||a.summary}))
     : services.value.map(s => ({id:serviceKey({service_id:s.service_id,version:s.service_version}),name:s.name,description:s.service_version + " · 内部应用渠道"}));
@@ -424,7 +483,26 @@ const pickerRows = computed(() => {
     ? config.value.capability_refs.asset_refs.map(ref => ({id:ref.asset_id,name:ref.asset_id,description:"已有引用 · 未在可发现目录返回；发布时仍需检查"}))
     : config.value.capability_refs.service_refs.map(ref => ({id:serviceKey(ref),name:ref.service_id,description:ref.version + " · 已有引用；发布时仍需检查"}));
   const known = new Set(rows.map(row=>row.id));
-  return [...rows,...existing.filter(row=>!known.has(row.id))].filter(row => (row.name + row.description).toLowerCase().includes(pickerQuery.value.toLowerCase()));
+  return filterPickerRows(
+    [...rows, ...existing.filter((row) => !known.has(row.id))],
+    pickerQuery.value,
+  );
+});
+const pickerEmptyState = computed(() =>
+  pickerEmptyPresentation({
+    loading: pickerLoading.value,
+    denied: pickerDenied.value,
+    error: pickerVisible.value ? pickerError.value : "",
+    query: pickerQuery.value,
+    rowCount: pickerRows.value.length,
+  }),
+);
+const pickerSurfaceMessage = computed(() => {
+  if (!pickerError.value) return "";
+  if (pickerDenied.value) {
+    return `能力目录不可用：${pickerError.value}`;
+  }
+  return `能力目录加载失败：${pickerError.value}`;
 });
 function togglePicker(id:string, checked:boolean) {
   selected.value = pickerKind.value === "services"
@@ -470,14 +548,24 @@ onUpdated(() => {
   void nextTick(labelEditorControls);
 });
 function cancelPicker() {
+  const wasVisible = pickerVisible.value;
   pickerRequests.invalidate();
   pickerController?.abort();
   pickerController = null;
   pickerLoading.value = false;
   pickerVisible.value = false;
+  pickerDenied.value = false;
+  pickerError.value = "";
+  // Failed open keeps pickerOpener for retry restore; clear it when canceling
+  // without an open drawer so tab/section jumps do not revive a stale target.
+  if (!wasVisible) pickerOpener.value = null;
 }
 watch(tab, cancelPicker);
-watch(showAllConfig, cancelPicker);
+watch(activeConfigGroup, cancelPicker);
+watch(showAllConfig, (enabled) => {
+  cancelPicker();
+  if (enabled) activeConfigGroup.value = tab.value as (typeof configGroups)[number]["id"];
+});
 onBeforeUnmount(()=>{
   window.removeEventListener("beforeunload", warnBeforeUnload);
   unsavedPrompt.settle(false);
@@ -493,6 +581,7 @@ watch(
   () => [
     error.value,
     modelError.value,
+    pickerError.value,
     state.conflict ? "当前草稿或发布已被修改，请重新加载后核对" : "",
   ],
   values => {
@@ -550,64 +639,133 @@ async function loadOptions<T>(kind:string, key:(value:T)=>string, signal:AbortSi
   }, key);
 }
 async function openAssets() {
-  if (pickerLoading.value) return;
-  const request=pickerRequests.begin();
-  if(request===null)return;
-  pickerController?.abort();
-  const controller=new AbortController();
-  pickerController=controller;
-  pickerLoading.value=true; error.value="";
-  try {
-    const rows=await loadOptions<Asset>("assets", asset=>asset.asset_id, controller.signal);
-    if(pageController.signal.aborted||controller.signal.aborted||!pickerRequests.isCurrent(request))return;
-    assets.value = rows;
-    pickerKind.value = "assets"; pickerQuery.value = "";
-    selected.value = config.value.capability_refs.asset_refs.map(x=>x.asset_id);
-    pickerVisible.value = true;
-  } catch (e) {
-    if(pageController.signal.aborted||controller.signal.aborted||!pickerRequests.isCurrent(request))return;
-    if(isFailClosedStatus(e)){
-      assets.value=[];
-      pickerVisible.value=false;
-    }
-    error.value=formatAPIError(e);
-  }
-  finally {
-    if(pickerController===controller)pickerController=null;
-    if(pickerRequests.isCurrent(request))pickerLoading.value=false;
-  }
+  await openPicker("assets");
 }
 async function openServices() {
+  await openPicker("services");
+}
+async function openPicker(
+  kind: PickerKind,
+  options: { preserveOpener?: boolean } = {},
+) {
   if (pickerLoading.value) return;
-  const request=pickerRequests.begin();
-  if(request===null)return;
-  pickerController?.abort();
-  const controller=new AbortController();
-  pickerController=controller;
-  pickerLoading.value=true; error.value="";
-  try {
-    const rows=await loadOptions<Service>("services", service=>serviceKey({service_id:service.service_id,version:service.service_version}), controller.signal);
-    if(pageController.signal.aborted||controller.signal.aborted||!pickerRequests.isCurrent(request))return;
-    services.value = rows;
-    pickerKind.value = "services"; pickerQuery.value = "";
-    selected.value = config.value.capability_refs.service_refs.map(serviceKey);
-    pickerVisible.value = true;
-  } catch (e) {
-    if(pageController.signal.aborted||controller.signal.aborted||!pickerRequests.isCurrent(request))return;
-    if(isFailClosedStatus(e)){
-      services.value=[];
-      pickerVisible.value=false;
-    }
-    error.value=formatAPIError(e);
+  // Capture before the async catalog load; Enter activation can blur the opener.
+  // Retry must keep the original 选择资产/选择服务版本 button — the inline
+  // 「重试加载」control unmounts when pickerError clears and must not become
+  // the Esc restore target.
+  if (!options.preserveOpener) {
+    pickerOpener.value =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
   }
-  finally {
-    if(pickerController===controller)pickerController=null;
-    if(pickerRequests.isCurrent(request))pickerLoading.value=false;
+  pickerKind.value = kind;
+  pickerQuery.value = "";
+  pickerError.value = "";
+  pickerDenied.value = false;
+  // Load-first so slow-network section/tab switches can cancel before a drawer
+  // mounts (R03). Open only after pickerLoading clears so the search input is
+  // enabled for AccessibleDrawer initial focus.
+  const loaded = await loadPickerCatalog();
+  if (!loaded) return;
+  snapshotPickerSelection(kind);
+  // Re-focus the stable opener before mounting so AccessibleDrawer captures it
+  // (retry clears the ephemeral 重试加载 control and can leave focus on body).
+  pickerOpener.value?.focus?.({ preventScroll: true });
+  pickerVisible.value = true;
+  await focusPickerSearch();
+  announcePolite(
+    kind === "assets" ? "认知资产目录已加载" : "服务版本目录已加载",
+  );
+}
+function snapshotPickerSelection(kind: PickerKind) {
+  selected.value =
+    kind === "assets"
+      ? config.value.capability_refs.asset_refs.map((x) => x.asset_id)
+      : config.value.capability_refs.service_refs.map(serviceKey);
+}
+async function loadPickerCatalog() {
+  const kind = pickerKind.value;
+  const request = pickerRequests.begin();
+  if (request === null) return false;
+  pickerController?.abort();
+  const controller = new AbortController();
+  pickerController = controller;
+  pickerLoading.value = true;
+  pickerError.value = "";
+  pickerDenied.value = false;
+  try {
+    if (kind === "assets") {
+      const rows = await loadOptions<Asset>(
+        "assets",
+        (asset) => asset.asset_id,
+        controller.signal,
+      );
+      if (
+        pageController.signal.aborted ||
+        controller.signal.aborted ||
+        !pickerRequests.isCurrent(request)
+      )
+        return false;
+      assets.value = rows;
+    } else {
+      const rows = await loadOptions<Service>(
+        "services",
+        (service) =>
+          serviceKey({
+            service_id: service.service_id,
+            version: service.service_version,
+          }),
+        controller.signal,
+      );
+      if (
+        pageController.signal.aborted ||
+        controller.signal.aborted ||
+        !pickerRequests.isCurrent(request)
+      )
+        return false;
+      services.value = rows;
+    }
+    return true;
+  } catch (e) {
+    if (
+      pageController.signal.aborted ||
+      controller.signal.aborted ||
+      !pickerRequests.isCurrent(request)
+    )
+      return false;
+    const classified = classifyPickerFailure(e);
+    pickerDenied.value = classified.denied;
+    pickerError.value = classified.message;
+    if (classified.denied) {
+      if (kind === "assets") assets.value = [];
+      else services.value = [];
+      pickerVisible.value = false;
+    }
+    return false;
+  } finally {
+    if (pickerController === controller) pickerController = null;
+    if (pickerRequests.isCurrent(request)) pickerLoading.value = false;
   }
 }
+function retryPickerCatalog() {
+  if (pickerLoading.value) return;
+  void loadPickerCatalog();
+}
+function retryPickerOpen() {
+  if (pickerLoading.value) return;
+  void openPicker(pickerKind.value, { preserveOpener: true });
+}
 async function focusPickerSearch() {
-  await nextTick();
-  pickerSearchHost.value?.querySelector("input")?.focus();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await nextTick();
+    const input = pickerSearchHost.value?.querySelector("input");
+    if (input && !input.disabled) {
+      input.focus();
+      if (document.activeElement === input) return;
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  }
 }
 function clearPickerSearch() {
   if (!pickerQuery.value.trim()) {
@@ -619,12 +777,21 @@ function clearPickerSearch() {
   announcePolite("能力筛选条件已清除");
 }
 function confirmPicker() {
-  if(state.busy)return;
+  if (state.busy || pickerLoading.value || pickerDenied.value) return;
   try {
-    if (pickerKind.value === "assets") config.value.capability_refs.asset_refs=selected.value.map(asset_id=>({asset_id}));
-    else config.value.capability_refs.service_refs=resolveServiceSelection(selected.value,serviceReferences.value);
-    pickerVisible.value=false;
-  } catch (e) { error.value=(e as Error).message; }
+    if (pickerKind.value === "assets")
+      config.value.capability_refs.asset_refs = selected.value.map(
+        (asset_id) => ({ asset_id }),
+      );
+    else
+      config.value.capability_refs.service_refs = resolveServiceSelection(
+        selected.value,
+        serviceReferences.value,
+      );
+    pickerVisible.value = false;
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
 }
 </script>
 
@@ -741,36 +908,12 @@ function confirmPicker() {
 }
 .picker-empty {
   margin-top:18px;
-  padding:28px 16px;
   border:1px dashed #d9dfea;
   border-radius:10px;
-  color:#7a8494;
-  font-size:12px;
-  text-align:center;
+  background:#fafbfe;
 }
-.picker-empty strong,
-.picker-empty p { display:block; }
-.picker-empty strong {
-  color:var(--app-text-primary);
-  font-size:13px;
-}
-.picker-empty p {
-  margin-top:7px;
-  line-height:1.65;
-}
-.picker-empty button {
-  margin-top:13px;
-  padding:6px 11px;
-  border:1px solid #d7dfef;
-  border-radius:7px;
-  background:#fff;
-  color:#3154c7;
-  font-size:11px;
-  font-weight:600;
-}
-.picker-empty button:hover {
-  border-color:#b8c6eb;
-  background:#f7f9ff;
+.picker-body {
+  min-height:160px;
 }
 .publish-check-summary {
   margin:16px 0 20px;
@@ -811,9 +954,23 @@ function confirmPicker() {
     justify-content:flex-start;
   }
   .editor-actions .t-button { flex:1 1 140px; }
+  .config-view-controls { margin-top:14px; }
   .config-section-heading { padding:17px; }
   .form-panel :deep(.t-form) { padding:20px 16px 24px; }
+  .config-section-nav { gap:6px 12px; }
+  .config-section-nav a { font-size:13px; }
   .picker-toolbar { align-items:stretch; flex-direction:column; }
   .picker-count { align-self:flex-start; }
+  .picker-body { min-height:220px; }
+  .picker-empty { margin-inline:0; }
+}
+@media (max-width:390px) {
+  .editor-actions .t-button { flex:1 1 100%; }
+  .config-section-heading { padding:14px; }
+  .form-panel :deep(.t-form) { padding:16px 12px 20px; }
+  .config-section-nav { gap:4px 10px; }
+  .config-section-nav a { min-height:32px; display:inline-flex; align-items:center; }
+  .config-boundary { padding:14px 12px; }
+  .capability-options { padding:10px; }
 }
 </style>

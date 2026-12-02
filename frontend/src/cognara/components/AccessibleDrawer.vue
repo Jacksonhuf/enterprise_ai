@@ -69,9 +69,27 @@ function initialFocusTarget(drawer: HTMLElement | null) {
   if (!drawer) return undefined;
   if (props.initialFocusSelector) {
     const preferred = drawer.querySelector<HTMLElement>(props.initialFocusSelector);
-    if (preferred) return preferred;
+    if (
+      preferred &&
+      !(preferred as HTMLButtonElement | HTMLInputElement).disabled &&
+      preferred.getAttribute("aria-disabled") !== "true"
+    ) {
+      return preferred;
+    }
   }
   return focusables()[0];
+}
+
+function applyInitialFocus(drawer: HTMLElement | null) {
+  if (!initialFocusPending || !drawer) return false;
+  const first = initialFocusTarget(drawer);
+  if (!first) return false;
+  first.focus();
+  if (document.activeElement === first || first.contains(document.activeElement)) {
+    initialFocusPending = false;
+    return true;
+  }
+  return false;
 }
 
 function enhance() {
@@ -89,13 +107,7 @@ function enhance() {
     close.setAttribute("data-cognara-drawer-close", "true");
     close.tabIndex = 0;
   }
-  if (initialFocusPending) {
-    const first = initialFocusTarget(drawer);
-    if (first) {
-      initialFocusPending = false;
-      first.focus();
-    }
-  }
+  applyInitialFocus(drawer);
 }
 
 function scheduleEnhance() {
@@ -111,13 +123,9 @@ function focusInitial() {
   void nextTick(() => {
     void requestAnimationFrame(() => {
       if (!props.visible) return;
-      const first = initialFocusTarget(findRoot());
-      if (first) {
-        initialFocusPending = false;
-        first.focus();
-      } else {
-        findRoot()?.focus();
-      }
+      if (applyInitialFocus(findRoot())) return;
+      // TDesign teleports asynchronously; keep pending for MutationObserver retries.
+      if (initialFocusPending) findRoot()?.focus();
     });
   });
 }
@@ -180,10 +188,18 @@ function onVisibleChange(value: boolean) {
 
 watch(
   () => props.visible,
-  async visible => {
+  visible => {
+    // Capture the opener synchronously before any child focus moves.
     if (visible) {
       initialFocusPending = true;
       previousFocus = document.activeElement as HTMLElement | null;
+    }
+  },
+);
+watch(
+  () => props.visible,
+  async visible => {
+    if (visible) {
       await nextTick();
       startListening();
       scheduleEnhance();
@@ -192,11 +208,12 @@ watch(
       initialFocusPending = false;
       stopListening();
       const restore = previousFocus;
+      const drawer = findRoot();
       previousFocus = null;
       await nextTick();
-      // Restore immediately after the drawer unmounts. Deferring to rAF races
-      // Playwright/smoke assertions that run as soon as the drawer is hidden.
-      if (restore?.isConnected) {
+      // Restore immediately after unmount; deferred rAF races smoke/focus assertions.
+      // Skip restore targets that lived inside the drawer (they are unmounted).
+      if (restore?.isConnected && !drawer?.contains(restore)) {
         restore.focus();
       }
     }

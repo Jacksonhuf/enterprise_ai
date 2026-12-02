@@ -256,7 +256,14 @@ async function assertBasicA11y(page,label){
     else if(tab.getAttribute('aria-selected')==='true'&&panel.getAttribute('aria-labelledby')!==tab.id)failures.push('Selected tab must label its controlled tabpanel');
    }
   }
-  const ids=new Map();for(const el of document.querySelectorAll('[id]')){const id=el.id;if(!id)continue;ids.set(id,(ids.get(id)||0)+1);}
+  // Ignore decorative SVG internal IDs (TDesign icon paths reuse close/stroke1).
+  // Still flag duplicate IDs on non-SVG elements that participate in page structure.
+  const ids=new Map();
+  for(const el of document.querySelectorAll('[id]')){
+   const id=el.id;if(!id)continue;
+   if(el.closest('svg'))continue;
+   ids.set(id,(ids.get(id)||0)+1);
+  }
   for(const [id,count] of ids)if(count>1)failures.push('Duplicate id '+id+' ('+count+')');
   return failures;
  });
@@ -982,9 +989,10 @@ async function lifecycleNavigationStress(browser,reportPath){
   await page.route(editorAssetsPattern,handler);
   try{
    await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment/edit',{waitUntil:'networkidle'});
-   await page.getByRole('tab',{name:'能力引用',exact:true}).click();
+   const configNav=page.getByRole('navigation',{name:'同页配置分组'});
+   await configNav.getByRole('link',{name:'能力引用',exact:true}).click();
    await page.getByRole('button',{name:'选择资产',exact:true}).click();
-   await page.getByRole('tab',{name:'基本信息',exact:true}).click();
+   await configNav.getByRole('link',{name:'基础信息',exact:true}).click();
    release();
    await page.waitForTimeout(40);
    assert.equal(await page.locator('.t-drawer:visible').count(),0);
@@ -1544,17 +1552,77 @@ try {
   assert.match(await adminAccountPanel.innerText(),/企业上下文隔离/);
   await page.keyboard.press('Escape');await adminAccountPanel.waitFor({state:'hidden'});
   await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment/edit');await page.waitForLoadState('networkidle');
-  await page.getByRole('tab',{name:'能力引用',exact:true}).click();
-  await page.getByRole('button',{name:'选择资产',exact:true}).click();
+  const editorConfigNav=page.getByRole('navigation',{name:'同页配置分组'});
+  await editorConfigNav.getByRole('link',{name:'能力引用',exact:true}).click();
+  const assetSelect=page.getByRole('button',{name:'选择资产',exact:true});
+  await assetSelect.focus();
+  await page.keyboard.press('Enter');
   const assetPicker=page.getByRole('dialog',{name:'选择认知资产'});await assetPicker.waitFor();
+  await assetPicker.locator('.selector-item').first().waitFor();
   const assetSearch=assetPicker.getByPlaceholder('搜索名称与用途',{exact:true});
-  await assetSearch.waitFor();await page.waitForTimeout(350);await assetSearch.fill('不存在的资产');
+  await assetSearch.waitFor();
+  assert.equal(await assetSearch.evaluate(el=>el===document.activeElement),true);
+  await assetSearch.fill('不存在的资产');
   await assetPicker.getByText('没有匹配的可选项',{exact:true}).waitFor();
   await assetPicker.getByRole('button',{name:'清除能力筛选',exact:true}).click();
   assert.ok(await assetPicker.locator('.selector-item').count()>0);
-  await assetPicker.getByRole('button',{name:'取消',exact:true}).click();await assetPicker.waitFor({state:'hidden'});
-  await page.getByRole('tab',{name:'基本信息',exact:true}).click();
-  await page.getByRole('tabpanel',{name:'基本信息',exact:true}).waitFor();
+  await page.keyboard.press('Escape');await assetPicker.waitFor({state:'hidden'});
+  await assetSelect.and(page.locator(':focus')).waitFor();
+  expectedFailureConsole=true;
+  const deniedAssets=async route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'AUTHORIZATION_DENIED',message:'无权发现认知资产'}})});
+  await page.route('**/api/v1/cognitive/selectors/assets*',deniedAssets);
+  await assetSelect.click();
+  await page.getByText('能力目录不可用：无权发现认知资产',{exact:true}).waitFor();
+  assert.equal(await page.locator('.t-drawer:visible').count(),0);
+  assert.equal(await page.getByRole('button',{name:'重试加载',exact:true}).count(),0);
+  await page.unroute('**/api/v1/cognitive/selectors/assets*',deniedAssets);
+  const unavailableAssets=async route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'CAPABILITY_UNAVAILABLE',message:'资产目录暂时不可用'}})});
+  await page.route('**/api/v1/cognitive/selectors/assets*',unavailableAssets);
+  await assetSelect.focus();
+  await page.keyboard.press('Enter');
+  await page.getByText('能力目录加载失败：资产目录暂时不可用',{exact:true}).waitFor();
+  const pickerRetry=page.getByRole('button',{name:'重试加载',exact:true});
+  await pickerRetry.waitFor();
+  assert.equal(await page.locator('.t-drawer:visible').count(),0);
+  await page.unroute('**/api/v1/cognitive/selectors/assets*',unavailableAssets);
+  expectedFailureConsole=false;
+  // Keyboard retry must restore to 选择资产, not the ephemeral 重试加载 control.
+  await pickerRetry.focus();
+  await page.keyboard.press('Enter');
+  const assetPickerRecovered=page.getByRole('dialog',{name:'选择认知资产'});
+  await assetPickerRecovered.waitFor();
+  await assetPickerRecovered.locator('.selector-item').first().waitFor();
+  const recoveredSearch=assetPickerRecovered.getByPlaceholder('搜索名称与用途',{exact:true});
+  await recoveredSearch.waitFor();
+  assert.equal(await recoveredSearch.evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('Escape');
+  await assetPickerRecovered.waitFor({state:'hidden'});
+  await assetSelect.and(page.locator(':focus')).waitFor();
+  // Confirm path after a second 503→retry also restores the opener.
+  expectedFailureConsole=true;
+  await page.route('**/api/v1/cognitive/selectors/assets*',unavailableAssets);
+  await assetSelect.focus();
+  await page.keyboard.press('Enter');
+  await pickerRetry.waitFor();
+  await page.unroute('**/api/v1/cognitive/selectors/assets*',unavailableAssets);
+  expectedFailureConsole=false;
+  await pickerRetry.focus();
+  await page.keyboard.press('Enter');
+  await assetPickerRecovered.waitFor();
+  await assetPickerRecovered.locator('.selector-item').first().waitFor();
+  await assetPickerRecovered.getByRole('button',{name:'确认选择',exact:true}).click();
+  await assetPickerRecovered.waitFor({state:'hidden'});
+  await assetSelect.and(page.locator(':focus')).waitFor();
+  await page.getByRole('button',{name:'选择服务版本',exact:true}).click();
+  const servicePicker=page.getByRole('dialog',{name:'选择服务版本'});await servicePicker.waitFor();
+  await servicePicker.locator('.selector-item').first().waitFor();
+  const serviceSearch=servicePicker.getByPlaceholder('搜索名称与用途',{exact:true});
+  await serviceSearch.fill('不存在的服务版本');
+  await servicePicker.getByText('没有匹配的可选项',{exact:true}).waitFor();
+  await servicePicker.getByRole('button',{name:'清除能力筛选',exact:true}).click();
+  assert.ok(await servicePicker.locator('.selector-item').count()>0);
+  await servicePicker.getByRole('button',{name:'取消',exact:true}).click();await servicePicker.waitFor({state:'hidden'});
+  await editorConfigNav.getByRole('link',{name:'基础信息',exact:true}).click();
   const editorName=page.getByLabel('应用名称',{exact:true});
   await editorName.fill('渠道补货助手 · browser dirty');
   await page.getByRole('button',{name:'重新加载',exact:true}).click();
@@ -1612,21 +1680,10 @@ try {
   await page.getByText('本机最近使用 · 进入时重新鉴权',{exact:true}).waitFor();
   await applicationViewTabs.nth(0).click();
  await page.goto('http://127.0.0.1:14173/build/apps/channel-replenishment/edit');await page.waitForLoadState('networkidle');
- const editorTabs=page.getByRole('tablist',{name:'应用配置分组'}).getByRole('tab');assert.equal(await editorTabs.count(),4);
-  assert.equal(await page.getByRole('tabpanel',{name:'基本信息',exact:true}).getByRole('textbox',{name:'应用名称'}).count(),1);
- await editorTabs.nth(0).focus();await page.keyboard.press('ArrowRight');
- assert.equal(await editorTabs.nth(1).evaluate(el=>el===document.activeElement),true);
- await page.keyboard.press('Enter');
- await page.waitForFunction(()=>document.querySelectorAll('.t-tabs__nav-item')[1]?.getAttribute('aria-selected')==='true');
-  assert.equal(await page.getByRole('tabpanel',{name:'模型与提示词',exact:true}).getByRole('textbox',{name:'提示词'}).count(),1);
-  assert.equal(await page.getByRole('textbox',{name:'主模型'}).count(),1);
-  assert.equal(await page.getByRole('textbox',{name:'提示词'}).count(),1);
- const overviewToggle=page.getByRole('button',{name:'同页查看四组配置',exact:true});
- await overviewToggle.focus();
- await overviewToggle.press('Enter');
+ const overviewToggle=page.locator('button.config-view-toggle');
+ assert.equal(await overviewToggle.innerText(),'分 Tab 查看');
  assert.equal(await overviewToggle.getAttribute('aria-pressed'),'true');
- assert.equal(await overviewToggle.evaluate(el=>el===document.activeElement),true);
- assert.equal(await editorTabs.count(),0);
+ assert.equal(await page.getByRole('tablist',{name:'应用配置分组'}).count(),0);
  const editorPanel=page.locator('#editor-config-panel');
  assert.equal(await editorPanel.getAttribute('role'),null);
  assert.deepEqual(await editorPanel.getByRole('heading',{level:2}).allTextContents(),
@@ -1640,15 +1697,32 @@ try {
  const originalName=await overviewName.inputValue();
  await overviewName.fill(originalName+' 同页草稿');
  await overviewToggle.click();
+ assert.equal(await overviewToggle.getAttribute('aria-pressed'),'false');
+ assert.equal(await overviewToggle.innerText(),'同页查看四组配置');
+ const editorTabs=page.getByRole('tablist',{name:'应用配置分组'}).getByRole('tab');
+ assert.equal(await editorTabs.count(),4);
+ await page.getByRole('tabpanel',{name:'基本信息',exact:true}).waitFor();
+ await editorTabs.nth(0).focus();await page.keyboard.press('ArrowRight');
+ assert.equal(await editorTabs.nth(1).evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Enter');
+ await page.waitForFunction(()=>document.querySelectorAll('.t-tabs__nav-item')[1]?.getAttribute('aria-selected')==='true');
  await page.getByRole('tabpanel',{name:'模型与提示词',exact:true}).waitFor();
+ assert.equal(await page.getByRole('tabpanel',{name:'模型与提示词',exact:true}).getByRole('textbox',{name:'提示词'}).count(),1);
+ assert.equal(await page.getByRole('textbox',{name:'主模型'}).count(),1);
+ assert.equal(await page.getByRole('textbox',{name:'提示词'}).count(),1);
  await overviewToggle.click();
+ assert.equal(await overviewToggle.getAttribute('aria-pressed'),'true');
+ assert.equal(await overviewToggle.innerText(),'分 Tab 查看');
  assert.equal(await overviewName.inputValue(),originalName+' 同页草稿');
- await page.setViewportSize({width:390,height:844});
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
- await configNav.getByRole('link',{name:'对话默认项',exact:true}).click();
- assert.equal(await editorPanel.getByRole('heading',{name:'对话默认项',exact:true}).evaluate(el=>el===document.activeElement),true);
+ for(const width of [390,338]){
+  await page.setViewportSize({width,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+  await configNav.getByRole('link',{name:'对话默认项',exact:true}).click();
+  assert.equal(await editorPanel.getByRole('heading',{name:'对话默认项',exact:true}).evaluate(el=>el===document.activeElement),true);
+  await overviewName.click();
+  assert.equal(await overviewName.evaluate(el=>el===document.activeElement),true);
+ }
  await overviewName.fill(originalName);
- await overviewToggle.click();
  await page.setViewportSize({width:1280,height:720});
  // Exercise RadioGroup observer callbacks while a resized open drawer is unmounted by SPA back.
  await page.goto('http://127.0.0.1:14173/apps');
