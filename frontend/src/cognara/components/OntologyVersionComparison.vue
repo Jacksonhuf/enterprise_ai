@@ -44,7 +44,14 @@
         <li v-for="(item, i) in result.items" :key="i">
           <strong>{{ actions[item.action] }}</strong>
           <template v-if="item.type === 'ENTITY'">
-            <router-link :to="objectLink(item.iri, item.action)">{{ item.iri }}</router-link>
+            <template v-if="item.action === 'CHANGED'">
+              <span>{{ item.iri }}</span>
+              <div class="object-versions">
+                <router-link :to="objectLink(item.iri, versionKey.version)" :aria-label="'查看基准版本对象 ' + item.iri">查看基准版本</router-link>
+                <router-link :to="objectLink(item.iri, comparedVersion)" :aria-label="'查看对比版本对象 ' + item.iri">查看对比版本</router-link>
+              </div>
+            </template>
+            <router-link v-else :to="objectLink(item.iri, changeVersion(item.action))">{{ item.iri }}</router-link>
             <template v-if="item.fields.length">
               <p>变更字段 {{ item.fields.map(field => fields[field] || field).join("、") }}</p>
               <button type="button" :aria-expanded="detailIri === item.iri" :disabled="loading || exporting" @click="toggleDetails(item.iri)">
@@ -73,9 +80,9 @@
           <template v-else>
             <span>对象属性投影</span>
             <p>
-              <router-link :to="objectLink(item.source, item.action)" :aria-label="'查看来源对象 ' + item.source">{{ item.source }}</router-link>
+              <router-link :to="objectLink(item.source, changeVersion(item.action))" :aria-label="'查看来源对象 ' + item.source">{{ item.source }}</router-link>
               →
-              <router-link :to="objectLink(item.predicate, item.action)" :aria-label="'查看关系属性 ' + item.predicate">{{ item.predicate }}</router-link>
+              <router-link :to="objectLink(item.predicate, changeVersion(item.action))" :aria-label="'查看关系属性 ' + item.predicate">{{ item.predicate }}</router-link>
               →
               {{ item.target }}
             </p>
@@ -191,10 +198,13 @@ function more() {
   const offset = result.value?.next_offset;
   if (!detailLoading.value && !exporting.value && offset != null) void load(offset);
 }
-function objectLink(iri: string, action: Action) {
+function changeVersion(action: Action) {
+  return action === "REMOVED" ? props.versionKey.version : comparedVersion.value;
+}
+function objectLink(iri: string, version: string) {
   const { domain, model, version: baseline } = props.versionKey;
   return {
-    path: ontologyVersionPath(domain, model, action === "REMOVED" ? baseline : comparedVersion.value),
+    path: ontologyVersionPath(domain, model, version),
     query: { iri, fromBaseline: baseline, fromCompare: comparedVersion.value, ...comparisonFilterQuery(submittedFilters.value) },
   };
 }
@@ -305,6 +315,7 @@ input, select, button { min-width: 0; max-width: 100%; padding: 7px; border: 1px
 .changes { padding-left: 20px; }
 .changes li { padding: 8px 4px; }
 .changes strong { margin-right: 8px; }
+.object-versions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 4px; }
 .field-details { margin-top: 8px; }
 .field-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .field-value { padding: 8px; background: #f5f8fc; }
