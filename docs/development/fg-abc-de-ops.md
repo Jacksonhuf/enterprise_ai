@@ -27,10 +27,12 @@ go run ./cmd/cognara-dev --demo --port 8080 --cognitive-url=http://127.0.0.1:803
 
 ```sh
 export FG_CATALOG_MODE=abc
-export ABC_BASE_URL=http://127.0.0.1:8050   # cognitive_platform main
+export ABC_BASE_URL=http://127.0.0.1:8050   # 本机验证；部署时指向已装配身份验证的可信 A/B 宿主
 ```
 
-ABC 不可用时会自动回退到 D/E discover。界面通过 `GET /api/v1/cognitive/runtime-status` 的 `catalog_source` 展示当前来源。
+在 `abc` 模式下，F/G 先校验当前浏览器身份及构建角色，再把同一 Bearer 凭据转交配置的 A4 源站。A/B 宿主通过 `TrustedHttpRuntime.a4_evidence` 独立核验签发方、受众、租户和权限，并据此构造 A4 请求证据。部署时使用受保护的连接，A4 源站应同时具备必要的撤权能力。
+
+`abc` 模式使用 A4 权威目录，拒绝、游标过期和上游不可用分别投影为现有错误信封。失败时需重试 A4。验证环境如需 D/E 目录，显式设置 `FG_CATALOG_MODE=bridge`。两种来源的游标分别处理。界面通过 `GET /api/v1/cognitive/runtime-status` 的 `catalog_source` 展示当前配置。
 
 资产详情上下文（References 抽屉）：
 
