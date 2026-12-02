@@ -275,8 +275,29 @@ func isA4AssetID(id string) bool {
 }
 
 func (s *Server) canResource(st app.State, p governance.Principal, kind, id, action string) bool {
+	if kind == "APPLICATION" {
+		a, ok := st.Apps[id]
+		if !ok || a.TenantID != p.TenantID {
+			return false
+		}
+		switch action {
+		case applicationActionUse:
+			return s.canUse(st, p, a)
+		case applicationActionEdit, applicationActionPublish:
+			return s.canApplicationAction(context.Background(), st, p, a, action)
+		default:
+			return false
+		}
+	}
 	if p.TenantID == "" || p.Scope == "" {
 		return false
+	}
+	if p.Purpose == "application_configuration" && p.ApplicationID != "" {
+		a, ok := st.Apps[p.ApplicationID]
+		if !ok {
+			return false
+		}
+		return s.canApplicationConfigurationResource(st, p, a, kind, id, action)
 	}
 	if p.ApplicationID == "" {
 		if !p.CanBuild() {
@@ -348,8 +369,8 @@ func (s *Server) getAppFromState(st app.State, p governance.Principal, id string
 		return a, fail(404, "ASSET_UNAVAILABLE", "应用不存在或不可访问")
 	}
 	if build {
-		if err := s.requireBuild(p); err != nil {
-			return a, err
+		if !s.canManageApplication(st, p, a) {
+			return a, fail(403, "AUTHORIZATION_DENIED", "当前账户没有应用管理权限")
 		}
 	} else if !s.canUse(st, p, a) {
 		return a, fail(403, "AUTHORIZATION_DENIED", "当前账户没有应用使用权")
@@ -476,19 +497,20 @@ func page[T any](items []T, r *http.Request) (map[string]any, error) {
 func (s *Server) listApps(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
 	manage := r.URL.Query().Get("purpose") == "MANAGE"
-	if manage {
-		if e := s.requireBuild(p); e != nil {
-			return e
-		}
-	}
 	st := s.Store.ReadOperational()
 	items := []app.App{}
 	for _, a := range st.Apps {
 		if a.TenantID != p.TenantID {
 			continue
 		}
-		if !manage && !s.canUse(st, p, a) {
-			continue
+		if manage {
+			if !s.canManageApplication(st, p, a) {
+				continue
+			}
+		} else {
+			if !s.canUse(st, p, a) {
+				continue
+			}
 		}
 		if !manage {
 			rel, _ := app.Current(a)
@@ -560,6 +582,15 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) error {
 	}
 	if req.ExpectedTemplateRevision != nil && (req.Mode != "TEMPLATE" || strings.TrimSpace(*req.ExpectedTemplateRevision) == "") {
 		return fail(400, "INVALID_REQUEST", "模板版本仅用于从已有应用复制，且不能为空")
+	}
+	if req.Mode == "TEMPLATE" {
+		source, e := s.getApp(p, req.TemplateID, true)
+		if e != nil {
+			return e
+		}
+		if e = s.requireApplicationAction(p, source, applicationActionEdit); e != nil {
+			return e
+		}
 	}
 	cfg := blankApplicationConfig(req.Name, req.Description)
 	template := ""
@@ -638,7 +669,11 @@ func validateConfig(c app.Config) error {
 }
 func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
-	if _, e := s.getApp(p, r.PathValue("app_id"), true); e != nil {
+	a, e := s.getApp(p, r.PathValue("app_id"), true)
+	if e != nil {
+		return e
+	}
+	if e = s.requireApplicationAction(p, a, applicationActionEdit); e != nil {
 		return e
 	}
 	var req struct {
@@ -659,7 +694,7 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	var out app.App
-	e := s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
+	e = s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
 		a := st.Apps[r.PathValue("app_id")]
 		if a.Revision != req.Expected {
 			return fail(409, "VERSION_INCOMPATIBLE", "草稿已被更新，请刷新后比较")
@@ -682,6 +717,9 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
 	a, e := s.getApp(p, r.PathValue("app_id"), true)
 	if e != nil {
+		return e
+	}
+	if e = s.requireApplicationAction(p, a, applicationActionPublish); e != nil {
 		return e
 	}
 	var req struct {
@@ -776,7 +814,11 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 }
 func (s *Server) release(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
-	if _, e := s.getApp(p, r.PathValue("app_id"), true); e != nil {
+	a, e := s.getApp(p, r.PathValue("app_id"), true)
+	if e != nil {
+		return e
+	}
+	if e = s.requireApplicationAction(p, a, applicationActionPublish); e != nil {
 		return e
 	}
 	var req struct {
@@ -796,7 +838,7 @@ func (s *Server) release(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	var out app.Release
-	e := s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
+	e = s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
 		a := st.Apps[r.PathValue("app_id")]
 		c, ok := st.Checks[req.CheckID]
 		if !ok || c.AppID != a.ID || c.UserID != p.UserID || c.Revision != a.Revision || req.Revision != a.Revision || time.Now().After(c.ExpiresAt) {
