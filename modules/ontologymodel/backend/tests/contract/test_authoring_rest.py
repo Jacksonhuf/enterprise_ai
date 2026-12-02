@@ -256,8 +256,8 @@ def test_version_comparison_reports_structure_and_requires_both_version_grants()
     detail_query = {**query, "iri": "urn:orders:Order"}
     detail = client.post(path, json=detail_query, headers=HEADERS).json()
     assert detail == {"iri": "urn:orders:Order", "fields": [{
-        "field": "labels", "before": {"values": [], "total": 0, "truncated": False},
-        "after": {"values": ["New label"], "total": 1, "truncated": False},
+        "field": "labels", "before": {"values": [], "total": 0, "truncated": False, "changed_indices": []},
+        "after": {"values": ["New label"], "total": 1, "truncated": False, "changed_indices": [0]},
     }]}
     assert client.post(path, json={**detail_query, "offset": 30}, headers=HEADERS).status_code == 422
     assert client.post(path, json={**detail_query, "iri": "urn:orders:Legacy"}, headers=HEADERS).status_code == 404
@@ -276,6 +276,7 @@ def test_version_comparison_field_preview_is_bounded():
     detail, = compare_entity_values(baseline, revised)
     assert detail["before"] == {"values": ["原说明 · zh"], "total": 1, "truncated": False}
     assert detail["after"]["total"] == 16 and detail["after"]["truncated"] is True
+    assert all("changed_indices" not in detail[side] for side in ("before", "after"))
     assert len(detail["after"]["values"]) == 12
     assert detail["after"]["values"][0] == ("a" * 512) + "…"
 
@@ -300,3 +301,12 @@ def test_version_comparison_filters_before_paging():
     assert exported["items"] == first["items"] + second["items"]
     assert exported["matched_count"] == 35 and exported["next_offset"] is None
     assert client.post(path, json={**query, "export_batch": True}).status_code == 401
+
+def test_field_markers_compare_raw_language_values_and_preserve_duplicates():
+    from cognitive_platform.domains.b_cognition.b1_comparison import compare_entity_values
+
+    previous = {"labels": [["unchanged", "", ""], ["name", "zh", ""], ["name", "zh", ""]]}
+    current = {"labels": [["name", "en", ""], ["unchanged", "", ""], ["name", "zh", ""]]}
+    detail, = compare_entity_values(previous, current)
+    assert detail["before"]["changed_indices"] == [2]
+    assert detail["after"]["changed_indices"] == [0]

@@ -67,7 +67,11 @@
                     <div v-for="side in sides" :key="side.key" class="field-value">
                       <strong>{{ side.label }}</strong>
                       <ul v-if="entry[side.key].values.length">
-                        <li v-for="(value, index) in entry[side.key].values" :key="index">{{ value || "空字符串" }}</li>
+                        <li v-for="(value, index) in entry[side.key].values" :key="index">
+                          <span v-if="entry[side.key].changed_indices?.includes(index)" class="value-marker"
+                            :class="side.key === 'before' ? 'value-removed' : 'value-added'">{{ side.key === "before" ? "移除值" : "新增值" }}</span>
+                          {{ value || "空字符串" }}
+                        </li>
                       </ul>
                       <p v-else>无值</p>
                       <p v-if="entry[side.key].truncated">仅显示部分内容，共 {{ entry[side.key].total }} 项。</p>
@@ -114,7 +118,7 @@ type Result = {
   next_offset: number | null;
   matched_count: number;
 };
-type Preview = { values: string[]; total: number; truncated: boolean };
+type Preview = { values: string[]; total: number; truncated: boolean; changed_indices?: number[] };
 type FieldDetail = { field: string; before: Preview; after: Preview };
 const sides = [{ key: "before", label: "基准值" }, { key: "after", label: "对比值" }] as const;
 const props = defineProps<{ versionKey: OntologyVersionKey; initialTarget?: string }>();
@@ -319,5 +323,8 @@ input, select, button { min-width: 0; max-width: 100%; padding: 7px; border: 1px
 .field-details { margin-top: 8px; }
 .field-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .field-value { padding: 8px; background: #f5f8fc; }
+.value-marker { margin-right: 6px; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.value-removed { background: #fdebec; color: #892a36; }
+.value-added { background: #e4f4ea; color: #145d36; }
 @media (max-width: 600px) { .field-values { grid-template-columns: minmax(0, 1fr); } }
 </style>

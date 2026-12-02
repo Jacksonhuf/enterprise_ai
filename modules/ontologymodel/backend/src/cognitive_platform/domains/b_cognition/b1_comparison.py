@@ -1,5 +1,7 @@
 """Compare the indexed TTL declarations of two exact B1 versions."""
 
+from collections import Counter
+
 _FIELDS = ("kinds", "labels", "comments", "domains", "ranges", "superclasses",
            "restrictions", "modeling_status", "external_placeholder")
 _PAGE_SIZE = 30
@@ -12,8 +14,11 @@ def changed_fields(before, after):
     return [field for field in _FIELDS if before.get(field) != after.get(field)]
 
 
-def _preview(value):
-    values = value if isinstance(value, list) else [] if value is None else [value]
+def _values(value):
+    return value if isinstance(value, list) else [] if value is None else [value]
+
+
+def _preview(values):
     lines = []
     shortened = len(values) > _PREVIEW_ITEMS
     for item in values[:_PREVIEW_ITEMS]:
@@ -30,9 +35,32 @@ def _preview(value):
     return {"values": lines, "total": len(values), "truncated": shortened}
 
 
+def _value_key(value):
+    return tuple(value) if isinstance(value, (list, tuple)) else value
+
+
+def _changed_indices(values, other):
+    remaining = Counter(map(_value_key, other))
+    result = []
+    for index, value in enumerate(values):
+        key = _value_key(value)
+        if remaining[key]:
+            remaining[key] -= 1
+        else:
+            result.append(index)
+    return result
+
+
 def compare_entity_values(before, after):
-    return [{"field": field, "before": _preview(before.get(field)), "after": _preview(after.get(field))}
-            for field in changed_fields(before, after)]
+    result = []
+    for field in changed_fields(before, after):
+        old_values, new_values = _values(before.get(field)), _values(after.get(field))
+        old, new = _preview(old_values), _preview(new_values)
+        if not old["truncated"] and not new["truncated"]:
+            old["changed_indices"] = _changed_indices(old_values, new_values)
+            new["changed_indices"] = _changed_indices(new_values, old_values)
+        result.append({"field": field, "before": old, "after": new})
+    return result
 
 
 def compare_structure(before, after, *, offset, action="", query="", change_type="", export_batch=False):
