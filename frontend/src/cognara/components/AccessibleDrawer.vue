@@ -26,7 +26,7 @@ import { wrappedFocusIndex } from "../dialogFocus";
 import { labelNativeFormControls } from "../formLabels";
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ visible: boolean; label: string }>();
+const props = defineProps<{ visible: boolean; label: string; initialFocusSelector?: string }>();
 const emit = defineEmits<{ "update:visible": [value: boolean] }>();
 const instance = getCurrentInstance();
 const attrs = useAttrs();
@@ -65,6 +65,15 @@ function focusables() {
   });
 }
 
+function initialFocusTarget(drawer: HTMLElement | null) {
+  if (!drawer) return undefined;
+  if (props.initialFocusSelector) {
+    const preferred = drawer.querySelector<HTMLElement>(props.initialFocusSelector);
+    if (preferred) return preferred;
+  }
+  return focusables()[0];
+}
+
 function enhance() {
   const drawer = findRoot();
   if (!drawer) return;
@@ -81,7 +90,7 @@ function enhance() {
     close.tabIndex = 0;
   }
   if (initialFocusPending) {
-    const first = focusables()[0];
+    const first = initialFocusTarget(drawer);
     if (first) {
       initialFocusPending = false;
       first.focus();
@@ -102,7 +111,7 @@ function focusInitial() {
   void nextTick(() => {
     void requestAnimationFrame(() => {
       if (!props.visible) return;
-      const first = focusables()[0];
+      const first = initialFocusTarget(findRoot());
       if (first) {
         initialFocusPending = false;
         first.focus();
@@ -182,13 +191,12 @@ watch(
     } else {
       initialFocusPending = false;
       stopListening();
-      await nextTick();
       const restore = previousFocus;
       previousFocus = null;
+      await nextTick();
+      // Restore immediately after unmount; deferred rAF races smoke/focus assertions.
       if (restore?.isConnected) {
-        requestAnimationFrame(() => {
-          if (restore.isConnected) restore.focus();
-        });
+        restore.focus();
       }
     }
   },

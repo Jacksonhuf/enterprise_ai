@@ -68,10 +68,18 @@ const contracts = {
     "modelError",
     "state.conflict",
     "pickerLoading",
+    "pickerDenied",
+    "pickerError",
     "pickerSearchHost",
     "clearPickerSearch",
+    "retryPickerCatalog",
+    "retryPickerOpen",
     "清除能力筛选",
-    "暂无可选内容",
+    "重新加载目录",
+    "pickerEmptyState",
+    "pickerSurfaceMessage",
+    "showAllConfig",
+    "同页查看四组配置",
     "unsavedPrompt",
     "重新加载未保存草稿？",
     "离开未保存草稿？",
@@ -156,6 +164,14 @@ for (const [file, anchors] of Object.entries(contracts)) {
   for (const anchor of anchors) {
     if (!source.includes(anchor)) missing.push(`${file}: missing state '${anchor}'`);
   }
+}
+const editorPickerHelper = readFileSync(
+  join(frontendRoot, "src", "cognara", "editorPicker.ts"),
+  "utf8",
+);
+for (const anchor of ["无权发现可选项", "暂无可选内容", "没有匹配的可选项", "重新加载后再试"]) {
+  // Denied/empty copy lives with the helper so fail-closed never looks like catalog empty.
+  if (!editorPickerHelper.includes(anchor)) missing.push(`editorPicker.ts: missing state '${anchor}'`);
 }
 const appShell = readFileSync(join(frontendRoot, "src", "cognara", "App.vue"), "utf8");
 const ontologyComponents = {
