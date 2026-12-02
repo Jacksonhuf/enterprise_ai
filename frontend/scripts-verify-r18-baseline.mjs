@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Compare R18 spot captures against committed PNG baselines (pixel gate, v1.05). */
+/** Compare R18 spot captures against committed PNG baselines (pixel gate, v1.06). */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
