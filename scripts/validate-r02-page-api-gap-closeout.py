@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate R02 matrix gap closeout registry against acceptance matrix (v1.49)."""
+"""Validate R02 matrix gap closeout registry against acceptance matrix (v1.51)."""
 import json
 import sys
 from pathlib import Path
@@ -46,8 +46,9 @@ def main() -> None:
     if matrix.get("matrix_status") not in (
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V149",
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V150",
+        "R02_PAGE_API_ACCEPTANCE_MATRIX_V151",
     ):
-        raise SystemExit("matrix must be V149 or V150")
+        raise SystemExit("matrix must be V149, V150, or V151")
     print(f"OK: R02 gap closeout ({len(doc.get('items', []))} items)")
     print(f"Validated {path}")
 

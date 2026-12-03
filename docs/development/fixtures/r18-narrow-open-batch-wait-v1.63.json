@@ -12,6 +12,6 @@
     "governance-usage-narrow"
   ],
   "expected_batch_count": 5,
-  "remaining_open_after_batch": 12,
-  "notes": "open narrow 首批等待决；不写入 headroom defer rollup"
+  "remaining_open_after_batch": 24,
+  "notes": "open narrow 首批等待决；不写入 headroom defer rollup；清单新增项保持开放"
 }

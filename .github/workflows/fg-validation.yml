@@ -57,6 +57,8 @@ jobs:
       COGNARA_POSTGRES_DSN: postgres://cognara_test:validation-only-password@127.0.0.1:5432/cognara_validation?sslmode=disable
       COGNARA_REQUIRE_POSTGRES_TESTS: '1'
       COGNARA_REQUIRE_FG_DE_TESTS: '1'
+      COGNARA_REHEARSAL_CACHE_DIR: /tmp/cognara-rehearsal-cache-${{ github.run_id }}
+      PYTHONPATH: ${{ github.workspace }}/scripts/rehearsal_cache
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -182,6 +184,7 @@ jobs:
       - run: python scripts/validate-fg-de-contract-coverage.py /tmp/cognara-contract.jsonl
       - run: python scripts/validate-fg-contract-freeze.py
       - run: python scripts/validate-abc-seed-sql.py
+      - run: python -m pip install -q -r modules/ontologymodel/requirements.txt
       - run: >-
           PYTHONPATH=modules/ontologymodel:modules/ontologymodel/backend/src
           python -m pytest -q modules/ontologymodel/backend/tests/contract/test_abc_composition.py

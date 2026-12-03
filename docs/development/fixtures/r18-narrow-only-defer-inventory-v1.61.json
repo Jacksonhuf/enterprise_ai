@@ -8,8 +8,8 @@
     "build-apps-narrow"
   ],
   "deferred_non_narrow_slugs": ["publish-review"],
-  "expected_manifest_narrow_count": 20,
-  "expected_open_narrow_without_defer_count": 17,
+  "expected_manifest_narrow_count": 32,
+  "expected_open_narrow_without_defer_count": 29,
   "open_narrow_without_defer_slugs": [
     "app-detail-build-narrow",
     "apps-narrow",
@@ -17,6 +17,8 @@
     "build-releases-narrow",
     "chat-user-narrow",
     "editor-channel-narrow",
+    "governance-access-clients-narrow",
+    "governance-access-users-narrow",
     "governance-audit-narrow",
     "governance-grants-narrow",
     "governance-ops-audit-narrow",
@@ -24,10 +26,20 @@
     "governance-ops-settings-narrow",
     "governance-usage-narrow",
     "login-public-narrow",
+    "ontology-directory-narrow",
+    "ontology-import-narrow",
+    "ontology-version-comparison-narrow",
+    "ontology-version-graph-narrow",
+    "ontology-version-references-narrow",
+    "ontology-version-structure-narrow",
+    "ontology-version-topology-narrow",
+    "ontology-version-validation-narrow",
     "publish-review-narrow",
     "session-sidebar-narrow",
+    "settings-general-narrow",
     "settings-models-narrow",
+    "settings-profile-narrow",
     "settings-tenant-narrow"
   ],
-  "notes": "headroom defer rollup 中 *-narrow 与 manifest 剩余 narrow 盘点"
+  "notes": "headroom defer rollup 中 *-narrow 与 manifest 剩余 narrow 盘点；包含 12 个尚未进入批次等待的 ontology/access/settings 窄屏"
 }

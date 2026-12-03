@@ -14,6 +14,6 @@
     "governance-ops-settings-narrow"
   ],
   "expected_batch_count": 6,
-  "remaining_open_after_batch": 6,
-  "notes": "open narrow 第二批；与 v1.63 批次不重叠"
+  "remaining_open_after_batch": 18,
+  "notes": "open narrow 第二批；与 v1.63 批次不重叠；清单新增项保持开放"
 }

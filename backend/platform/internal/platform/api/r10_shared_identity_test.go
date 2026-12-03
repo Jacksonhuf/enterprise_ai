@@ -264,13 +264,13 @@ func TestR10SharedIdentityDynamicGroupsDirectoryAndLogout(t *testing.T) {
 	// 4. Logout revokes active JWT, revokes pre-logout service delegations, and writes audit event.
 	delegationBeforeLogout := governance.Sign(governance.Principal{
 		TenantID: "42", UserID: "corp-alice", Role: "user", Scope: "east",
-		ApplicationID: "channel-replenishment", Audience: "cognitive-business", Purpose: "EXECUTE",
-		Groups: []string{"supply-east"},
+		ApplicationID: "channel-replenishment", ReleaseID: "release-r10-1", TurnID: "turn-r10-1",
+		Audience: "cognitive-business", Purpose: "application_turn", Groups: []string{"supply-east"},
 	}, f.server.SigningKey)
 
 	callIntrospect := func(delegation string) map[string]any {
 		t.Helper()
-		raw, _ := json.Marshal(map[string]any{"audience": "cognitive-business", "purpose": "EXECUTE"})
+		raw, _ := json.Marshal(map[string]any{"audience": "cognitive-business", "purpose": "application_turn"})
 		req, _ := http.NewRequest("POST", f.host.URL+"/internal/v1/identity/introspect", bytes.NewReader(raw))
 		req.Header.Set("Authorization", "Bearer "+f.server.ServiceToken)
 		req.Header.Set("X-Delegation-Token", delegation)

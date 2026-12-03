@@ -32,22 +32,28 @@ const (
 // FormalPlatformConfig holds validated production configuration for wiring the
 // F/G cognitive platform inside the upstream WeKnora host DI container.
 type FormalPlatformConfig struct {
-	Enabled            bool
-	StoreDriver        string
-	StorePath          string
-	MySQLDSN           string
-	PostgresDSN        string
-	CognitiveURL       string
-	ServiceToken       string
-	SigningKey         []byte
-	ModelConfigPath    string
-	PlatformURL        string
-	PeerDeliveryURL    string
-	CatalogMode        string
-	ABCBaseURL         string
-	DefaultScope       string
-	InternalListenAddr string
-	StartOutboxWorker  bool
+	Enabled                      bool
+	StoreDriver                  string
+	StorePath                    string
+	MySQLDSN                     string
+	PostgresDSN                  string
+	CognitiveURL                 string
+	ServiceToken                 string
+	SigningKey                   []byte
+	PreviousSigningKeys          [][]byte
+	ModelConfigPath              string
+	PlatformURL                  string
+	PeerDeliveryURL              string
+	CatalogMode                  string
+	ABCBaseURL                   string
+	DefaultScope                 string
+	InternalListenAddr           string
+	StartOutboxWorker            bool
+	IdentityDirURL               string
+	IdentityDirToken             string
+	IdentityDirAllowInsecureHTTP bool
+	AuthProviderName             string
+	SSOLoginURL                  string
 }
 
 // HostBrowserIdentityResolver translates the verified upstream WeKnora request
@@ -133,9 +139,31 @@ func parseFormalPlatformConfig(getenv func(string) string) (FormalPlatformConfig
 		DefaultScope:       strings.TrimSpace(getenv("COGNARA_DEFAULT_SCOPE")),
 		InternalListenAddr: strings.TrimSpace(getenv("COGNARA_INTERNAL_LISTEN_ADDR")),
 		StartOutboxWorker:  true,
+		IdentityDirURL:     strings.TrimSpace(getenv("COGNARA_IDENTITY_DIR_URL")),
+		IdentityDirToken:   strings.TrimSpace(getenv("COGNARA_IDENTITY_DIR_TOKEN")),
+		AuthProviderName:   strings.TrimSpace(getenv("COGNARA_AUTH_PROVIDER_NAME")),
+		SSOLoginURL:        strings.TrimSpace(getenv("COGNARA_SSO_LOGIN_URL")),
 	}
 	if cfg.DefaultScope == "" {
 		cfg.DefaultScope = defaultFormalScope
+	}
+	if rawPrevKeys := strings.TrimSpace(getenv("COGNARA_PREVIOUS_SIGNING_KEYS")); rawPrevKeys != "" {
+		parts := strings.Split(rawPrevKeys, ",")
+		cfg.PreviousSigningKeys = make([][]byte, 0, len(parts))
+		for _, part := range parts {
+			trimmed := strings.TrimSpace(part)
+			if trimmed == "" {
+				return FormalPlatformConfig{}, errors.New("COGNARA_PREVIOUS_SIGNING_KEYS contains an empty key entry")
+			}
+			cfg.PreviousSigningKeys = append(cfg.PreviousSigningKeys, []byte(trimmed))
+		}
+	}
+	if rawAllowHTTP := strings.TrimSpace(getenv("COGNARA_IDENTITY_DIR_ALLOW_INSECURE_HTTP")); rawAllowHTTP != "" {
+		allowHTTP, err := parseStrictBool(rawAllowHTTP)
+		if err != nil {
+			return FormalPlatformConfig{}, fmt.Errorf("invalid COGNARA_IDENTITY_DIR_ALLOW_INSECURE_HTTP %q: %w", rawAllowHTTP, err)
+		}
+		cfg.IdentityDirAllowInsecureHTTP = allowHTTP
 	}
 	if rawOutbox := strings.TrimSpace(getenv("COGNARA_OUTBOX_DELIVERY")); rawOutbox != "" {
 		outboxEnabled, err := parseStrictBool(rawOutbox)
@@ -192,6 +220,26 @@ func (c FormalPlatformConfig) Validate() error {
 	if len(c.SigningKey) < minFormalSigningKeyBytes {
 		return fmt.Errorf("COGNARA_SIGNING_KEY must be at least %d bytes", minFormalSigningKeyBytes)
 	}
+	for i, prev := range c.PreviousSigningKeys {
+		if len(prev) < minFormalSigningKeyBytes {
+			return fmt.Errorf("COGNARA_PREVIOUS_SIGNING_KEYS[%d] must be at least %d bytes", i, minFormalSigningKeyBytes)
+		}
+	}
+	if c.IdentityDirURL != "" {
+		if _, err := governance.NewHTTPIdentityDirectory(governance.HTTPDirectoryConfig{
+			BaseURL:           c.IdentityDirURL,
+			BearerToken:       c.IdentityDirToken,
+			AllowInsecureHTTP: c.IdentityDirAllowInsecureHTTP,
+		}); err != nil {
+			return fmt.Errorf("invalid COGNARA_IDENTITY_DIR_URL: %w", err)
+		}
+	}
+	if c.SSOLoginURL != "" {
+		ssoURL, err := url.Parse(c.SSOLoginURL)
+		if err != nil || ssoURL == nil || (ssoURL.Scheme != "http" && ssoURL.Scheme != "https") || ssoURL.Host == "" {
+			return errors.New("COGNARA_SSO_LOGIN_URL must be a valid http(s) URL")
+		}
+	}
 	return nil
 }
 
@@ -239,13 +287,21 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 		Models      interfaces.ModelService           `optional:"true"`
 		Auth        interfaces.UserService            `optional:"true"`
 		Cleaner     interfaces.ResourceCleaner        `optional:"true"`
+		TenantMembers interfaces.TenantMemberRepository `optional:"true"`
+		Users         interfaces.UserRepository         `optional:"true"`
 	}
 	return container.Provide(func(params provideParams) (*host.ApplicationSessions, error) {
 		var tools *hostMCP
 		if params.MCP != nil && params.MCPPolicies != nil && params.MCPManager != nil {
 			tools = &hostMCP{services: params.MCP, policies: params.MCPPolicies, connect: params.MCPManager.GetOrCreateClient}
 		}
-		sessions, cleanup, err := buildFormalPlatformRuntimeWithAuth(cfg, params.Auth, params.Models, tools)
+		directory, err := resolveFormalIdentityDirectory(cfg, params.TenantMembers, params.Users)
+		if err != nil {
+			return nil, err
+		}
+		sessions, cleanup, err := buildFormalPlatformRuntimeWithAuth(
+			cfg, params.Auth, params.Models, tools, directory,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -256,11 +312,39 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 	})
 }
 
-func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSessions, types.CleanupFunc, error) {
-	return buildFormalPlatformRuntimeWithAuth(cfg, nil, nil, nil)
+func resolveFormalIdentityDirectory(
+	cfg FormalPlatformConfig,
+	members interfaces.TenantMemberRepository,
+	users interfaces.UserRepository,
+) (governance.IdentityDirectory, error) {
+	if cfg.IdentityDirURL != "" {
+		return governance.NewHTTPIdentityDirectory(governance.HTTPDirectoryConfig{
+			BaseURL:           cfg.IdentityDirURL,
+			BearerToken:       cfg.IdentityDirToken,
+			AllowInsecureHTTP: cfg.IdentityDirAllowInsecureHTTP,
+		})
+	}
+	if members != nil && users != nil {
+		return NewHostIdentityDirectory(members, users, cfg.DefaultScope)
+	}
+	return nil, nil
 }
 
-func buildFormalPlatformRuntimeWithAuth(cfg FormalPlatformConfig, auth interfaces.UserService, hostModels interfaces.ModelService, tools *hostMCP) (*host.ApplicationSessions, types.CleanupFunc, error) {
+func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSessions, types.CleanupFunc, error) {
+	directory, err := resolveFormalIdentityDirectory(cfg, nil, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	return buildFormalPlatformRuntimeWithAuth(cfg, nil, nil, nil, directory)
+}
+
+func buildFormalPlatformRuntimeWithAuth(
+	cfg FormalPlatformConfig,
+	auth interfaces.UserService,
+	hostModels interfaces.ModelService,
+	tools *hostMCP,
+	directory governance.IdentityDirectory,
+) (*host.ApplicationSessions, types.CleanupFunc, error) {
 	store, err := openFormalStore(cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open formal cognara store: %w", err)
@@ -275,18 +359,32 @@ func buildFormalPlatformRuntimeWithAuth(cfg FormalPlatformConfig, auth interface
 		ServiceToken: cfg.ServiceToken,
 		SigningKey:   cfg.SigningKey,
 	}
+	providerName := strings.TrimSpace(cfg.AuthProviderName)
+	if providerName == "" {
+		if named, ok := directory.(interface{ SourceName() string }); ok && strings.TrimSpace(named.SourceName()) != "" {
+			providerName = named.SourceName()
+		} else if cfg.IdentityDirURL != "" {
+			providerName = "企业共享身份目录"
+		} else {
+			providerName = "WeKnora 企业账号"
+		}
+	}
 	server := &Server{
 		AllowDemoIdentities:    false,
 		ResolveBrowserIdentity: HostBrowserIdentityResolver(cfg.DefaultScope),
 		HostAuth:               auth,
 		hostMCP:                tools,
 		HostModels:             hostModels,
+		IdentityDirectory:      directory,
 		RevocationChecker:      governance.NewRevocationList(),
+		AuthProviderName:       providerName,
+		AuthLoginURL:           cfg.SSOLoginURL,
 		Models:                 models,
 		Store:                  store,
 		Client:                 client,
 		ServiceToken:           cfg.ServiceToken,
 		SigningKey:             cfg.SigningKey,
+		PreviousSigningKeys:    cfg.PreviousSigningKeys,
 		PlatformURL:            cfg.PlatformURL,
 		PeerDeliveryURL:        cfg.PeerDeliveryURL,
 		CatalogMode:            cfg.CatalogMode,
