@@ -37,8 +37,9 @@ def main() -> None:
     if matrix.get("matrix_status") not in (
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V149",
         "R02_PAGE_API_ACCEPTANCE_MATRIX_V150",
+        "R02_PAGE_API_ACCEPTANCE_MATRIX_V151",
     ):
-        raise SystemExit("matrix must be V149 or V150")
+        raise SystemExit("matrix must be V149, V150, or V151")
     figma_status = figma.get("checklist_status")
     if figma_status not in (
         "R02_FIGMA_FIELD_CHECKLIST_V150",

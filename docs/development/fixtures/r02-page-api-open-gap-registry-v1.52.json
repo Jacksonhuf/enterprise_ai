@@ -1,7 +1,7 @@
 {
   "registry_status": "R02_OPEN_GAP_REGISTRY_V152",
   "matrix_fixture": "r02-page-api-acceptance-matrix-v1.45.json",
-  "matrix_status_required": "R02_PAGE_API_ACCEPTANCE_MATRIX_V150",
+  "matrix_status_required": "R02_PAGE_API_ACCEPTANCE_MATRIX_V151",
   "closeout_fixture": "r02-page-api-gap-closeout-v1.49.json",
   "engineering_closeout_count": 4,
   "global_gaps_expected": [
