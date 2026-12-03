@@ -35,12 +35,22 @@ type Engine struct {
 	RecordContinuation func(context.Context, *app.ModelContinuation) error
 	RecordCall         func(context.Context, app.ToolCallReceipt) error
 	Models             *Registry
+	ResolveHostModel   func(context.Context, string) (chat.Chat, error)
 	Client             *cognitive.Client
 	Authorize          func(governance.Principal, string, string, string) bool
 }
 
+// resolveModel keeps file-configured models on the existing metered client.
+func (e *Engine) resolveModel(ctx context.Context, id string) (chat.Chat, *usageAccumulator, error) {
+	if _, found := e.Models.lookupConfig(id); found || e.ResolveHostModel == nil {
+		return e.Models.clientWithUsage(id)
+	}
+	model, err := e.ResolveHostModel(ctx, id)
+	return model, &usageAccumulator{}, err
+}
+
 func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
-	model, usage, err := e.Models.clientWithUsage(r.Release.Config.ModelPrompt.ModelID)
+	model, usage, err := e.resolveModel(ctx, r.Release.Config.ModelPrompt.ModelID)
 	if err != nil {
 		return Result{ModelUsage: ProviderUsage{Status: UsageStatusUnknown}}, err
 	}
@@ -139,7 +149,7 @@ func (e *Engine) ContinueRun(
 	if err != nil || rounds >= 5 {
 		return Result{}, fmt.Errorf("continuation model budget exhausted")
 	}
-	model, usage, err := e.Models.clientWithUsage(r.Release.Config.ModelPrompt.ModelID)
+	model, usage, err := e.resolveModel(ctx, r.Release.Config.ModelPrompt.ModelID)
 	if err != nil {
 		return Result{ModelUsage: ProviderUsage{Status: UsageStatusUnknown}}, err
 	}
@@ -155,9 +165,9 @@ func (e *Engine) ContinueRun(
 		client: e.Client, request: r, authorize: e.Authorize,
 		cache: map[string]json.RawMessage{}, resources: resources,
 		recordCall: e.RecordCall,
-		last: append(json.RawMessage(nil), c.Result...), executionID: c.ExecutionID,
+		last:       append(json.RawMessage(nil), c.Result...), executionID: c.ExecutionID,
 		executionIDs: append([]string(nil), c.ExecutionIDs...),
-		calls: calls, receiptCalls: c.CallCount,
+		calls:        calls, receiptCalls: c.CallCount,
 	}
 	model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, check: e.CheckRun}
 	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
@@ -171,7 +181,7 @@ func (e *Engine) ContinueRun(
 	}
 	cfg := &types.AgentConfig{
 		MaxIterations: 5 - rounds, MaxContextTokens: 32000,
-		AllowedTools: append([]string(nil), r.Release.Config.CapabilityRefs.ToolNames...),
+		AllowedTools:     append([]string(nil), r.Release.Config.CapabilityRefs.ToolNames...),
 		MultiTurnEnabled: true, UseCustomSystemPrompt: true,
 		SystemPrompt: r.Release.Config.ModelPrompt.Prompt,
 	}

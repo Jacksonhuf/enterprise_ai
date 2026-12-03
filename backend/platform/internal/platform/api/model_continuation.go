@@ -9,10 +9,10 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/models/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
-	"github.com/Tencent/WeKnora/internal/models/chat"
 )
 
 func continuationSession(session app.Session, c app.ModelContinuation) app.Session {
@@ -128,7 +128,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}
 	defer s.releaseModelResumeLease(p, session.ID, pending.TurnID, leaseID)
 	engine := &agentruntime.Engine{
-		Models: s.Models, Client: s.Client, Authorize: s.CanResource,
+		Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, Authorize: s.CanResource,
 		RecordCall: s.toolCallRecorder(
 			p, session, pending.TurnID, pending.UserMessage, pending.AssistantMessageID,
 		),
@@ -164,7 +164,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1,
 		Result: result.ServiceResult, ExecutionID: result.ExecutionID,
 		ExecutionIDs: append([]string(nil), result.ExecutionIDs...),
-		Resources: append([]app.ResourceUse(nil), result.CheckedResources...),
+		Resources:    append([]app.ResourceUse(nil), result.CheckedResources...),
 	}
 	prepared, err := s.owned(p, session.ID)
 	if err != nil {

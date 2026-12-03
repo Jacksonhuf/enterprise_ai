@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { createPinia, setActivePinia } from "pinia";
-import { AUTH_TOKEN_KEY, DEMO_IDENTITY_KEY, credential } from "./api";
+import { AUTH_TOKEN_KEY, DEMO_IDENTITY_KEY, api, credential, setAuthToken } from "./api";
 import {
   RECENT_APPLICATIONS_KEY,
   readRecentApplications,
@@ -164,4 +164,35 @@ test("UI sources do not treat hardcoded demo lists as real identities", () => {
   assert.match(loginSource, /auth\.authMode === 'shared_sso'/);
   assert.match(loginSource, /auth\.authMode === 'demo'/);
   assert.doesNotMatch(governanceSource, /"demo-user"|"demo-engineer"|"demo-admin"|"all-users"/);
+});
+
+test("host requests share one refresh and an abandoned refresh cannot restore a signed-out account", async (t) => {
+  const { auth } = setupStores();
+  setAuthToken("expired", "rotate-me");
+  let refreshCount = 0;
+  let finishRefresh: (response: Response) => void = () => {};
+  t.mock.method(globalThis, "fetch", async (path: string, init: RequestInit) => {
+    if (path.endsWith("/auth/refresh")) {
+      refreshCount++;
+      return new Promise<Response>(resolve => { finishRefresh = resolve; });
+    }
+    const token = new Headers(init.headers).get("Authorization");
+    return token === "Bearer renewed" ? jsonResp({ ok: true }) : jsonResp({}, 401);
+  });
+
+  const first = api("/api/v1/cognitive/me");
+  const second = api("/api/v1/cognitive/runtime-status");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(refreshCount, 1);
+  finishRefresh(jsonResp({ access_token: "renewed", refresh_token: "rotated" }));
+  assert.deepEqual(await Promise.all([first, second]), [{ ok: true }, { ok: true }]);
+
+  setAuthToken("expired-again", "rotate-again");
+  const abandoned = assert.rejects(api("/api/v1/cognitive/me"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(refreshCount, 2);
+  auth.logout();
+  finishRefresh(jsonResp({ access_token: "stale", refresh_token: "stale-refresh" }));
+  await abandoned;
+  assert.equal(credential(), "");
 });

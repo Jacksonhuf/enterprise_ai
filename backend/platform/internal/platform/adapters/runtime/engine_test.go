@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
+	"github.com/Tencent/WeKnora/internal/models/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
@@ -106,6 +108,22 @@ func TestReusedEngineCallsControlledService(t *testing.T) {
 	}
 	if models.List()[1].Status != "VERIFIED" {
 		t.Fatal("connection test not recorded")
+	}
+
+	request := runtimeRequest(t)
+	request.Release.Config.ModelPrompt.ModelID = "weknora:fixture-chat"
+	engine.Models = nil
+	engine.ResolveHostModel = func(_ context.Context, id string) (chat.Chat, error) {
+		if id != "weknora:fixture-chat" {
+			t.Fatalf("expected the model ID from the release, got %q", id)
+		}
+		return models.Client("fixture-model")
+	}
+	calls.Store(0)
+	serviceCalls.Store(0)
+	out, e = engine.Run(context.Background(), request)
+	if e != nil || calls.Load() != 2 || serviceCalls.Load() != 1 || out.ExecutionID != "execution-test" {
+		t.Fatalf("host model did not complete the controlled loop: %+v, %v", out, e)
 	}
 }
 

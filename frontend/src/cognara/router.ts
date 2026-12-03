@@ -5,6 +5,7 @@ export const router = createRouter({
   routes: [
     {
       path: "/login",
+      alias: "/register",
       component: () => import("./views/Login.vue"),
       meta: { public: true },
     },

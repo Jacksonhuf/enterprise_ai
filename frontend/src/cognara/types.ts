@@ -67,6 +67,7 @@ export interface Principal {
 export type AuthModeKind = "shared_sso" | "demo" | "unconfigured";
 export interface AuthModeInfo {
   auth_mode: AuthModeKind;
+  host_login_enabled?: boolean;
   demo_identities_enabled: boolean;
   provider_name: string;
   sso_login_url: string;

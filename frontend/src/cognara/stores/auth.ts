@@ -4,12 +4,14 @@ import {
   api,
   prefix,
   credential,
+  credentialVersion,
   formatAPIError,
   setAuthToken,
   setDemoIdentity,
   clearCredentials,
   fetchAuthMode,
   logoutRemote,
+  hasHostSession,
 } from "../api";
 import { supportedTimeZone } from "../dateTime";
 import { clearRecentApplications } from "../recentApplications";
@@ -21,6 +23,8 @@ import {
 } from "../runtimeStatusPresentation";
 export const useCognaraAuth = defineStore("cognara-auth", () => {
   const user = ref<Principal | null>(null);
+  const hostModelsEnabled = ref(false);
+  const hostLoginEnabled = ref(false);
   const modelsConfigured = ref(false);
   const runtimeMode = ref("");
   const catalogSource = ref("");
@@ -53,6 +57,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
   function clearState() {
     user.value = null;
     modelsConfigured.value = false;
+    hostModelsEnabled.value = false;
     runtimeMode.value = "";
     catalogSource.value = "";
     density.value = "comfortable";
@@ -61,8 +66,8 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     preferencesError.value = "";
     preferenceRequest++;
   }
-  function active(version: number, identity: string) {
-    return generation === version && credential() === identity;
+  function active(version: number, identity: number) {
+    return generation === version && credentialVersion() === identity;
   }
   async function loadAuthMode() {
     const request = ++authModeRequest;
@@ -71,6 +76,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
       const info = await fetchAuthMode();
       if (request !== authModeRequest) return info;
       authMode.value = info.auth_mode;
+      hostLoginEnabled.value = info.host_login_enabled === true;
       demoIdentitiesEnabled.value = info.demo_identities_enabled;
       authProviderName.value = info.provider_name;
       ssoLoginUrl.value = info.sso_login_url;
@@ -79,6 +85,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     } catch (e) {
       if (request === authModeRequest) {
         authMode.value = "unconfigured";
+        hostLoginEnabled.value = false;
         demoIdentitiesEnabled.value = false;
         authProviderName.value = "";
         ssoLoginUrl.value = "";
@@ -89,7 +96,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     }
   }
   async function load() {
-    const version = ++generation, identity = credential();
+    const version = ++generation, identity = credentialVersion();
     clearState();
     const latest = await api<Principal>(prefix + "/me");
     if (!active(version, identity)) throw new Error("账户已变化，请重新登录");
@@ -97,15 +104,24 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     if (!active(version, identity)) throw new Error("账户已变化，请重新登录");
     // Publish both results together; partial initialization must not enable navigation.
     user.value = latest;
-    modelsConfigured.value = runtime.models_configured === true;
-    runtimeMode.value = typeof runtime.mode === "string" ? runtime.mode : "";
-    catalogSource.value =
-      typeof runtime.catalog_source === "string" ? runtime.catalog_source : "";
+    applyRuntime(runtime);
     await refreshPreferences();
     if (!active(version, identity)) throw new Error("账户已变化，请重新登录");
   }
+  function applyRuntime(runtime: Record<string, unknown>) {
+    modelsConfigured.value = runtime.models_configured === true;
+    hostModelsEnabled.value = runtime.host_models_enabled === true;
+    runtimeMode.value = typeof runtime.mode === "string" ? runtime.mode : "";
+    catalogSource.value =
+      typeof runtime.catalog_source === "string" ? runtime.catalog_source : "";
+  }
+  async function refreshRuntime() {
+    const version = generation, identity = credentialVersion();
+    const runtime = await api(prefix + "/runtime-status");
+    if (active(version, identity)) applyRuntime(runtime);
+  }
   async function refreshPreferences() {
-    const current = user.value, version = generation, identity = credential(), request = ++preferenceRequest;
+    const current = user.value, version = generation, identity = credentialVersion(), request = ++preferenceRequest;
     if (!current) return;
     const isCurrent = () => active(version, identity) && request === preferenceRequest && user.value?.actor_user_id === current.actor_user_id && user.value?.tenant_id === current.tenant_id;
     try {
@@ -122,7 +138,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     }
   }
   async function refreshProfile() {
-    const current = user.value, version = generation, identity = credential();
+    const current = user.value, version = generation, identity = credentialVersion();
     if (!current) return;
     const latest = await api<Principal>(prefix + "/me");
     if (active(version, identity) && latest.actor_user_id === current.actor_user_id && latest.tenant_id === current.tenant_id && user.value?.actor_user_id === current.actor_user_id && user.value?.tenant_id === current.tenant_id)
@@ -130,22 +146,22 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
   }
   async function login(id: string) {
     setDemoIdentity(id);
-    const pending = load(), version = generation;
+    const pending = load(), version = generation, identity = credentialVersion();
     try { await pending; }
     catch (e) {
       // A failure from an earlier login must not log out the newer account.
-      if (active(version, id)) logout();
+      if (active(version, identity)) logout();
       throw e;
     }
   }
-  async function loginWithToken(rawToken: string) {
+  async function loginWithToken(rawToken: string, refreshToken = "") {
     const token = rawToken.trim();
     if (!token) throw new Error("请输入企业身份令牌");
-    setAuthToken(token);
-    const pending = load(), version = generation;
+    setAuthToken(token, refreshToken);
+    const pending = load(), version = generation, identity = credentialVersion();
     try { await pending; }
     catch (e) {
-      if (active(version, token)) logout();
+      if (active(version, identity)) logout();
       throw e;
     }
   }
@@ -156,13 +172,15 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     clearState();
   }
   async function signOut() {
-    const token = credential();
+    const token = credential(), hostSession = hasHostSession();
     logout();
-    if (token) await logoutRemote(token);
+    if (token) await logoutRemote(token, hostSession);
   }
   return {
     user,
     modelsConfigured,
+    hostModelsEnabled,
+    hostLoginEnabled,
     runtimeMode,
     catalogSource,
     environmentNotice,
@@ -183,6 +201,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     loadAuthMode,
     load,
     refreshPreferences,
+    refreshRuntime,
     refreshProfile,
     login,
     loginWithToken,

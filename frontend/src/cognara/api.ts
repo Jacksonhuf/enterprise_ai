@@ -1,6 +1,9 @@
 import type { AuthModeInfo } from "./types";
 
 export const AUTH_TOKEN_KEY = "cognara_auth_token";
+const HOST_REFRESH_KEY = "cognara_host_refresh_token";
+let credentialEpoch = 0;
+export const credentialVersion = () => credentialEpoch;
 export const DEMO_IDENTITY_KEY = "cognara_demo_identity";
 
 export class APIError extends Error {
@@ -56,18 +59,24 @@ export const credential = () =>
   readStorage("local", DEMO_IDENTITY_KEY) ||
   "";
 
-export function setAuthToken(token: string) {
+export function setAuthToken(token: string, refreshToken = "") {
+  credentialEpoch++;
+  writeStorage("session", HOST_REFRESH_KEY, refreshToken || null);
   const cleaned = token.trim();
   writeStorage("local", DEMO_IDENTITY_KEY, null);
   writeStorage("session", AUTH_TOKEN_KEY, cleaned || null);
 }
 
 export function setDemoIdentity(id: string) {
+  credentialEpoch++;
+  writeStorage("session", HOST_REFRESH_KEY, null);
   writeStorage("session", AUTH_TOKEN_KEY, null);
   writeStorage("local", DEMO_IDENTITY_KEY, id);
 }
 
 export function clearCredentials() {
+  credentialEpoch++;
+  writeStorage("session", HOST_REFRESH_KEY, null);
   writeStorage("session", AUTH_TOKEN_KEY, null);
   writeStorage("local", DEMO_IDENTITY_KEY, null);
 }
@@ -96,6 +105,7 @@ export async function fetchAuthMode(): Promise<AuthModeInfo> {
       : "";
   return {
     auth_mode: mode,
+    ...(data.host_login_enabled === true && mode === "shared_sso" ? { host_login_enabled: true } : {}),
     demo_identities_enabled:
       mode === "demo" && data.demo_identities_enabled === true,
     provider_name:
@@ -104,10 +114,10 @@ export async function fetchAuthMode(): Promise<AuthModeInfo> {
   };
 }
 
-export async function logoutRemote(token: string): Promise<void> {
+export async function logoutRemote(token: string, hostSession = false): Promise<void> {
   if (!token.trim()) return;
   try {
-    await fetch(prefix + "/logout", {
+    const response = await fetch(prefix + "/logout", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -116,22 +126,83 @@ export async function logoutRemote(token: string): Promise<void> {
       body: "{}",
       signal: AbortSignal.timeout(5000),
     });
+    if (hostSession && response.status === 401) {
+      await hostAuthRequest("logout", {}, token);
+    }
   } catch {
     // Best-effort remote revocation; local credentials are already cleared.
   }
 }
-export async function api<T = any>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
-  const response = await fetch(path, {
+type HostSession = { token: string; refresh_token: string };
+export const hasHostSession = () => Boolean(readStorage("session", HOST_REFRESH_KEY));
+
+export async function hostAuthRequest<T>(operation: string, body?: unknown, accessToken = ""): Promise<T> {
+  const response = await fetch("/api/v1/auth/" + operation, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: "Bearer " + accessToken } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new APIError(response.status, "HOST_AUTH_FAILED", response.status === 429 ? "请求过于频繁，请稍后重试" : "账号请求未完成，请检查输入或联系管理员");
+  return response.json();
+}
+
+let refreshing: { epoch: number; promise: Promise<boolean> } | undefined;
+async function refreshHostSession(epoch: number, access: string): Promise<boolean> {
+  if (epoch !== credentialEpoch) return false;
+  if (access !== credential()) return true;
+  const refresh = readStorage("session", HOST_REFRESH_KEY);
+  if (!access || !refresh) return false;
+  if (refreshing?.epoch === epoch) return refreshing.promise;
+  const promise = (async () => {
+    try {
+      const data = await hostAuthRequest<{access_token: string; refresh_token: string}>("refresh", { refreshToken: refresh });
+      if (epoch !== credentialEpoch || !data.access_token || !data.refresh_token) return false;
+      writeStorage("session", AUTH_TOKEN_KEY, data.access_token);
+      writeStorage("session", HOST_REFRESH_KEY, data.refresh_token);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  refreshing = { epoch, promise };
+  try { return await promise; }
+  finally { if (refreshing?.promise === promise) refreshing = undefined; }
+}
+
+export async function switchHostTenant(tenantID: number) {
+  const epoch = credentialEpoch;
+  const access = credential();
+  if (!access || !hasHostSession()) throw new Error("请重新登录");
+  if (refreshing?.epoch === epoch) await refreshing.promise;
+  if (epoch !== credentialEpoch) throw new Error("账户已变化，请重试");
+  const session = await hostAuthRequest<HostSession>("switch-tenant", {
+    tenant_id: tenantID, refresh_token: readStorage("session", HOST_REFRESH_KEY),
+  }, credential());
+  if (epoch !== credentialEpoch || !session.token || !session.refresh_token) throw new Error("切换工作区未完成");
+  setAuthToken(session.token, session.refresh_token);
+}
+
+async function requestWithSession(path: string, init: RequestInit = {}): Promise<Response> {
+  const access = credential(), epoch = credentialEpoch;
+  const send = (token: string) => fetch(path, {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${credential()}`,
+      Authorization: `Bearer ${token}`,
       ...init.headers,
     },
   });
+  let response = await send(access);
+  if (response.status === 401 && path.startsWith("/api/v1/") && !init.headers && !init.signal?.aborted &&
+      await refreshHostSession(epoch, access) && epoch === credentialEpoch) {
+    response = await send(credential());
+  }
+  return response;
+}
+
+export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await requestWithSession(path, init);
   const data = await response.json();
   if (!response.ok)
     throw new APIError(
@@ -154,17 +225,9 @@ export async function sendTurn(
   onEvent: (type: string, data: any) => void,
   signal?: AbortSignal,
 ) {
-  const response = await fetch(
+  const response = await requestWithSession(
     `/api/v1/agent-chat/${encodeURIComponent(sessionId)}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${credential()}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ query }),
-      signal,
-    },
+    { method: "POST", body: JSON.stringify({ query }), signal },
   );
   if (!response.ok) {
     const e = await response.json();
