@@ -108,6 +108,7 @@ func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 	payload := map[string]any{
 		"mode": "validation", "agent_engine": "weknora-react", "models_configured": enabled,
 		"host_knowledge_enabled": s.HostAuth != nil,
+		"host_mcp_enabled":       s.hostMCP != nil,
 		"host_models_enabled":    s.HostModels != nil,
 		"outbox_pending":         app.CountPendingOutbox(st),
 		"catalog_source":         s.effectiveCatalogSource(),

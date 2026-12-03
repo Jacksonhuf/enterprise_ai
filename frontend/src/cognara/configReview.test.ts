@@ -25,3 +25,12 @@ test("Config comparison includes removals, model changes and multiline prompts w
   assert.equal(modelLabel("business",[{id:"business",name:"企业模型"}]),"企业模型");
   assert.equal(modelLabel("unknown",[]),"unknown");
 });
+
+test("Publish review shows added and removed MCP tool bindings", () => {
+  const before = config(), after = config();
+  before.capability_refs.mcp_tools = [{ service_id: "inventory", tool_name: "lookup" }];
+  after.capability_refs.mcp_tools = [{ service_id: "billing", tool_name: "read_invoice" }];
+  assert.deepEqual(compareConfig(before, after), [
+    { label: "MCP 工具", before: "inventory · lookup", after: "billing · read_invoice" },
+  ]);
+});

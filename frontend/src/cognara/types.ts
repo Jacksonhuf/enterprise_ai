@@ -1,3 +1,4 @@
+export type MCPToolRef = { service_id: string; tool_name: string };
 export interface Config {
   basic: { name: string; description: string };
   model_prompt: { model_id: string; prompt: string };
@@ -5,6 +6,7 @@ export interface Config {
     asset_refs: { asset_id: string }[];
     service_refs: { service_id: string; version: string }[];
     tool_names: string[];
+    mcp_tools?: MCPToolRef[];
   };
   conversation_defaults: { welcome: string; suggested_questions: string[] };
 }

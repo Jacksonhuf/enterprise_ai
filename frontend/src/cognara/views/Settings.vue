@@ -75,6 +75,9 @@
             class="spaced"
             theme="info"
             message="测试成功表示模型响应有效；应用仍须选择该模型并重新发布。" /></template
+        ><template v-else-if="section === 'mcp' && auth.hostMCPEnabled">
+          <HostMCPSettings />
+          </template
         ><template v-else
           ><h2>{{ title }}</h2>
           <p class="muted">沿用已有组件组织配置，真实提供方尚未接入。</p>
@@ -122,6 +125,7 @@ import { api, prefix, formatAPIError } from "../api";
 import { SettingsDraft, settingsMode as settingsModeState, shouldClearSettingsData } from "../settingsDraft";
 import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite, clearAnnouncements } from "../liveAnnouncements";
+import HostMCPSettings from "../components/HostMCPSettings.vue";
 import HostModelSettings from "../components/HostModelSettings.vue";
 import AccessibleDialog from "../components/AccessibleDialog.vue";
 import EmptyState from "@/components/EmptyState.vue";
