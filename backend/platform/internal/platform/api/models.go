@@ -107,9 +107,10 @@ func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 	st := s.Store.ReadOperational()
 	payload := map[string]any{
 		"mode": "validation", "agent_engine": "weknora-react", "models_configured": enabled,
-		"host_models_enabled": s.HostModels != nil,
-		"outbox_pending":      app.CountPendingOutbox(st),
-		"catalog_source":      s.effectiveCatalogSource(),
+		"host_knowledge_enabled": s.HostAuth != nil,
+		"host_models_enabled":    s.HostModels != nil,
+		"outbox_pending":         app.CountPendingOutbox(st),
+		"catalog_source":         s.effectiveCatalogSource(),
 	}
 	if s.Client != nil && strings.TrimSpace(s.Client.BaseURL) != "" {
 		payload["cognitive_url"] = s.Client.BaseURL

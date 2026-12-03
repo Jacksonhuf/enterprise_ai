@@ -23,6 +23,7 @@ import {
 } from "../runtimeStatusPresentation";
 export const useCognaraAuth = defineStore("cognara-auth", () => {
   const user = ref<Principal | null>(null);
+  const hostKnowledgeEnabled = ref(false);
   const hostModelsEnabled = ref(false);
   const hostLoginEnabled = ref(false);
   const modelsConfigured = ref(false);
@@ -58,6 +59,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     user.value = null;
     modelsConfigured.value = false;
     hostModelsEnabled.value = false;
+    hostKnowledgeEnabled.value = false;
     runtimeMode.value = "";
     catalogSource.value = "";
     density.value = "comfortable";
@@ -111,6 +113,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
   function applyRuntime(runtime: Record<string, unknown>) {
     modelsConfigured.value = runtime.models_configured === true;
     hostModelsEnabled.value = runtime.host_models_enabled === true;
+    hostKnowledgeEnabled.value = runtime.host_knowledge_enabled === true;
     runtimeMode.value = typeof runtime.mode === "string" ? runtime.mode : "";
     catalogSource.value =
       typeof runtime.catalog_source === "string" ? runtime.catalog_source : "";
@@ -180,6 +183,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
     user,
     modelsConfigured,
     hostModelsEnabled,
+    hostKnowledgeEnabled,
     hostLoginEnabled,
     runtimeMode,
     catalogSource,

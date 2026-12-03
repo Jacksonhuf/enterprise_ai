@@ -400,6 +400,7 @@ const tenantDisplayName = computed(() => {
 });
 const visibleGroups = computed(() => {
   const groups = [{ label: "应用", items: [{ label: "应用", path: "/apps", mark: "应" }] }];
+  if (auth.hostKnowledgeEnabled) groups[0].items.push({ label: "文档知识库", path: "/knowledge", mark: "文" });
   if (auth.canBuild)
     groups.push(
       {

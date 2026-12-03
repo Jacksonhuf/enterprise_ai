@@ -188,7 +188,7 @@ async function requestWithSession(path: string, init: RequestInit = {}): Promise
   const send = (token: string) => fetch(path, {
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       Authorization: `Bearer ${token}`,
       ...init.headers,
     },
