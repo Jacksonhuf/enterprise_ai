@@ -46,7 +46,7 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 - 新增条目时同步更新本索引与 GitHub Issue 链接
 
 | [`ISSUE-013-cost-master-data-gap.md`](ISSUE-013-cost-master-data-gap.md) | [#373](https://github.com/Jacksonhuf/enterprise_ai/issues/373) | D/E | 待补数据 | 成本主数据缺失（加班费率/物料单价） |
-| [`ISSUE-014-a1-asset-seeding.md`](ISSUE-014-a1-asset-seeding.md) | [#374](https://github.com/Jacksonhuf/enterprise_ai/issues/374) | A/B/C | 待做 | A1 资产登记缺失，A4 目录恒为空 |
+| [`ISSUE-014-a1-asset-seeding.md`](ISSUE-014-a1-asset-seeding.md) | [#374](https://github.com/Jacksonhuf/enterprise_ai/issues/374) | A/B/C | 代码已交付，待真库验收 | A1 资产登记缺失，A4 目录恒为空 |
 
 ## 每日进展
 

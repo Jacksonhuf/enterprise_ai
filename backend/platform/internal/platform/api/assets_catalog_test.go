@@ -9,6 +9,10 @@ import (
 
 func TestAssetSelectorABCCatalogMode(t *testing.T) {
 	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer demo-engineer" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
 		fmt.Fprint(w, `{"items":[{"asset_id":"abc-only","kind":"B1_MODEL","name":"ABC目录资产","status":"EFFECTIVE","lifecycle_revision":1}],"next_after":null}`)
 	}))
 	defer a4.Close()
@@ -25,26 +29,29 @@ func TestAssetSelectorABCCatalogMode(t *testing.T) {
 	}
 }
 
-func TestAssetSelectorABCFallsBackToDE(t *testing.T) {
-	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte(`{"error":{"code":"UNAVAILABLE"}}`))
-	}))
-	defer a4.Close()
-	f := setup(t)
-	f.server.CatalogMode = "abc"
-	f.server.ABCBaseURL = a4.URL
-	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 200))
-	if out["catalog_source"] != "DE_BRIDGE" {
-		t.Fatal(out)
-	}
-	if len(out["items"].([]any)) < 1 {
-		t.Fatal(out)
+func TestAssetSelectorABCDoesNotFallBackToDE(t *testing.T) {
+	for _, status := range []int{401, 403, 404, 409, 503} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(status)
+			}))
+			defer a4.Close()
+			f := setup(t)
+			f.server.CatalogMode = "abc"
+			f.server.ABCBaseURL = a4.URL
+			f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, status)
+			f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context", nil, status)
+			f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?cursor=de:1", nil, 400)
+		})
 	}
 }
 
 func TestAssetSelectorABCContext(t *testing.T) {
 	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer demo-engineer" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
 		if r.URL.Path != "/api/a4/assets/abc-only/context" {
 			t.Fatal(r.URL.Path)
 		}

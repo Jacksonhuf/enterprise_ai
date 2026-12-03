@@ -15,15 +15,25 @@ import (
 
 // Client performs read-only BE-09 A4 catalog HTTP calls from F/G server-side only.
 type Client struct {
-	BaseURL string
-	HTTP    *http.Client
+	BaseURL       string
+	Authorization string
+	HTTP          *http.Client
 }
 
 func (c *Client) httpClient() *http.Client {
+	client := http.Client{Timeout: 8 * time.Second}
 	if c.HTTP != nil {
-		return c.HTTP
+		client = *c.HTTP
 	}
-	return &http.Client{Timeout: 8 * time.Second}
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &client
+}
+
+func (c *Client) setHeaders(req *http.Request) {
+	req.Header.Set("Accept", "application/json")
+	if c.Authorization != "" {
+		req.Header.Set("Authorization", c.Authorization)
+	}
 }
 
 // Discover maps GET /api/a4/assets into F/G selector item rows.
@@ -51,7 +61,7 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("Accept", "application/json")
+	c.setHeaders(req)
 	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return nil, "", err
@@ -64,7 +74,7 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 	if len(body) > 1<<20 {
 		return nil, "", fmt.Errorf("ABC response too large")
 	}
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode != http.StatusOK {
 		var errBody struct {
 			Error struct {
 				Code string `json:"code"`
@@ -121,7 +131,7 @@ func (c *Client) GetContext(ctx context.Context, assetID, level string) (map[str
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Accept", "application/json")
+	c.setHeaders(req)
 	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return nil, err
@@ -134,7 +144,7 @@ func (c *Client) GetContext(ctx context.Context, assetID, level string) (map[str
 	if len(body) > 1<<20 {
 		return nil, fmt.Errorf("ABC response too large")
 	}
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode != http.StatusOK {
 		var errBody struct {
 			Error struct {
 				Code string `json:"code"`
@@ -184,15 +194,15 @@ func MapDiscoverItem(a4 map[string]any) map[string]any {
 	name, _ := a4["name"].(string)
 	version := formatVersion(a4)
 	return map[string]any{
-		"asset_id":             id,
-		"asset_type":           MapKindToAssetType(kind),
-		"name":                 name,
-		"summary":              joinDomains(a4),
-		"effective_version":    version,
-		"lifecycle_revision":   a4["lifecycle_revision"],
-		"data_source":          "ABC_A4",
-		"kind":                 kind,
-		"status":               a4["status"],
+		"asset_id":           id,
+		"asset_type":         MapKindToAssetType(kind),
+		"name":               name,
+		"summary":            joinDomains(a4),
+		"effective_version":  version,
+		"lifecycle_revision": a4["lifecycle_revision"],
+		"data_source":        "ABC_A4",
+		"kind":               kind,
+		"status":             a4["status"],
 	}
 }
 

@@ -69,3 +69,16 @@ GET /api/a4/assets/{id}/context?level=STANDARD → 200，含摘要与版本
 ## 6. 备注
 
 如果资产登记依赖 B1 包导入（TTL），请一并说明：TTL 文件路径、包摘要校验方式、审核步骤。
+
+## 7. 代码交付状态（2026-12-03）
+
+已新增受控最小种子工具
+[`scripts/seeds/a1_minimum.py`](../../modules/ontologymodel/scripts/seeds/a1_minimum.py)及操作说明
+[`docs/development/A1_minimum_asset_seed.md`](../../modules/ontologymodel/docs/development/A1_minimum_asset_seed.md)：
+
+- `--check` 只读检查固定 TTL、B1 模型/包/审核、A1 绑定和 A6 状态；
+- `--apply` 必须显式确认目标库并提供外部审批证据引用；
+- 所有写入经 B1/A1/A6 公共领域服务，重复执行幂等，状态冲突失败关闭；
+- 自动化测试验证 A4 能发现资产并读取含版本与包摘要的 `STANDARD` 上下文。
+
+当前未在联调环境的 `Ontology_Demo_Database` 执行真实写入，也未完成真实 MySQL、宿主 A4 装配和生产 UAT 验收；相关结论不得标记为 `PASSED`。

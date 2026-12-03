@@ -55,7 +55,7 @@ func (s *Server) effectiveCatalogSource() string {
 	return ResolveCatalogSource(s.catalogMode(), url)
 }
 
-// deCatalogSource is the label when asset rows come from D/E discover (including abc-mode fallback).
+// deCatalogSource is the label when asset rows come from D/E discover.
 func (s *Server) deCatalogSource() string {
 	url := ""
 	if s.Client != nil {

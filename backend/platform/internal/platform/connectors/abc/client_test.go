@@ -20,11 +20,11 @@ func TestDiscoverMapsA4Items(t *testing.T) {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"items": []map[string]any{{
-				"asset_id": "supply-chain-model",
-				"kind":     "B1_MODEL",
-				"name":     "供应链本体",
-				"status":   "EFFECTIVE",
-				"domains":  []string{"supply"},
+				"asset_id":           "supply-chain-model",
+				"kind":               "B1_MODEL",
+				"name":               "供应链本体",
+				"status":             "EFFECTIVE",
+				"domains":            []string{"supply"},
 				"lifecycle_revision": int64(9007199254740993),
 			}},
 			"next_after": "supply-chain-model",
@@ -50,7 +50,7 @@ func TestGetContextMapsExecution(t *testing.T) {
 			"level": "EXECUTION_CONTEXT",
 			"asset": map[string]any{"asset_id": "m1", "version": map[string]any{"package_version": "1.0.0"}},
 			"execution": map[string]any{
-				"status": "COMPATIBLE",
+				"status":     "COMPATIBLE",
 				"references": []map[string]any{{"dependency": "be08.query", "evidence_id": "ev-1"}},
 			},
 		})
@@ -93,7 +93,6 @@ func TestDiscoverSearchesAssetIDAndKeepsCursor(t *testing.T) {
 		})
 	}
 }
-
 
 func TestDiscoverRequiresA4CursorType(t *testing.T) {
 	for _, tc := range []struct {
@@ -197,4 +196,25 @@ func TestGetContextRejectsOversizedOrTrailingJSON(t *testing.T) {
 			t.Fatal("expected trailing JSON token error")
 		}
 	})
+}
+
+func TestDiscoverDoesNotForwardBearerThroughRedirects(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("A4 redirect target must not be contacted")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer fixture-caller" {
+			t.Error("configured A4 origin did not receive caller credentials")
+		}
+		http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
+	}))
+	defer a4.Close()
+	client := &abc.Client{BaseURL: a4.URL, Authorization: "Bearer fixture-caller"}
+	_, _, err := client.Discover(context.Background(), "", "", "", 20)
+	remote, ok := err.(*abc.RemoteError)
+	if !ok || remote.Status != http.StatusTemporaryRedirect {
+		t.Fatalf("expected redirect rejection, got %v", err)
+	}
 }
