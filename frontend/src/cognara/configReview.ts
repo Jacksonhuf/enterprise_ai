@@ -9,11 +9,12 @@ const fields: [string, (c: Config) => string][] = [
     ["认知资产", c => lines(c.capability_refs.asset_refs.map(x => x.asset_id))],
     ["认知服务版本", c => lines(c.capability_refs.service_refs.map(x => `${x.service_id} · ${x.version}`))],
     ["受控能力", c => lines(c.capability_refs.tool_names)],
+    ["MCP 工具", c => lines((c.capability_refs.mcp_tools || []).map(tool => `${tool.service_id} · ${tool.tool_name}`))],
     ["欢迎语", c => c.conversation_defaults.welcome],
     ["示例问题", c => c.conversation_defaults.suggested_questions.join("\n")],
   ];
 
-export function configEntries(config:Config) { return fields.map(([label,read])=>({label,value:read(config)})); }
+export function configEntries(config:Config) { return fields.map(([label,read])=>({label,value:read(config)})).filter(row => row.label !== "MCP 工具" || row.value); }
 export function compareConfig(before:Config,after:Config):ConfigDifference[] {
   return fields.map(([label,read])=>({label,before:read(before),after:read(after)})).filter(row=>row.before!==row.after);
 }

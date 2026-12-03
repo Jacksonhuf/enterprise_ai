@@ -47,6 +47,7 @@ func (s *Server) authMode(w http.ResponseWriter, _ *http.Request) {
 
 	Write(w, map[string]any{
 		"auth_mode":               mode,
+		"host_login_enabled":      mode == "shared_sso" && s.HostAuth != nil,
 		"demo_identities_enabled": demoEnabled,
 		"provider_name":           providerName,
 		"sso_login_url":           ssoLoginURL,

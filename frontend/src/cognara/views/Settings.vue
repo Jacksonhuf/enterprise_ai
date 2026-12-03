@@ -23,9 +23,9 @@
       <div class="panel">
         <header class="settings-section-intro">
           <div>
-            <span>{{ editable ? "可编辑配置" : "服务端配置" }}</span>
+            <span>{{ (editable || (auth.hostModelsEnabled && section === "models")) ? "可编辑配置" : "服务端配置" }}</span>
             <h2>{{ title }}</h2>
-            <p>{{ editable ? "修改后保存会创建新版本；服务器冲突时保留当前输入并要求重新核对。" : "本页只展示当前验证环境支持的状态，不会启用未接入的真实服务。" }}</p>
+            <p>{{ editable ? "修改后保存会创建新版本；服务器冲突时保留当前输入并要求重新核对。" : auth.hostModelsEnabled && section === "models" ? "当前工作区模型可用于应用配置和对话。" : "本页展示当前环境支持的配置状态。" }}</p>
           </div>
           <span class="settings-mode" :class="settingsMode.tone">{{ settingsMode.label }}</span>
         </header>
@@ -46,8 +46,10 @@
         ><template v-else-if="['models', 'model-catalog'].includes(section)"
           ><h2>模型配置</h2>
           <p class="muted">
-            模型由服务端配置，密钥通过环境变量引用，不返回浏览器。
+            {{ auth.hostModelsEnabled ? "可配置当前工作区模型，并写入或轮换凭证。" : "模型由服务端配置，密钥通过环境变量引用，不返回浏览器。" }}
           </p>
+          <HostModelSettings v-if="auth.hostModelsEnabled && auth.isAdmin && section === 'models'"
+            :models="hostModelOptions" @changed="reloadHostModels" />
           <div v-for="m in models" :key="m.id" class="settings-model-row">
             <span class="model-mark" aria-hidden="true">模</span>
             <div class="model-copy">
@@ -73,6 +75,9 @@
             class="spaced"
             theme="info"
             message="测试成功表示模型响应有效；应用仍须选择该模型并重新发布。" /></template
+        ><template v-else-if="section === 'mcp' && auth.hostMCPEnabled">
+          <HostMCPSettings />
+          </template
         ><template v-else
           ><h2>{{ title }}</h2>
           <p class="muted">沿用已有组件组织配置，真实提供方尚未接入。</p>
@@ -120,6 +125,8 @@ import { api, prefix, formatAPIError } from "../api";
 import { SettingsDraft, settingsMode as settingsModeState, shouldClearSettingsData } from "../settingsDraft";
 import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite, clearAnnouncements } from "../liveAnnouncements";
+import HostMCPSettings from "../components/HostMCPSettings.vue";
+import HostModelSettings from "../components/HostModelSettings.vue";
 import AccessibleDialog from "../components/AccessibleDialog.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import { UnsavedChangesPrompt } from "../unsavedChangesPrompt";
@@ -128,6 +135,9 @@ import { labelNativeFormControls } from "../formLabels";
 import { useCognaraAuth } from "../stores/auth";
 const models = ref<any[]>([]),
   testing = ref("");
+const hostModelOptions = computed(() => models.value
+  .filter(model => model.id.startsWith("weknora:"))
+  .map(model => ({ id: model.id.slice("weknora:".length), name: model.name })));
 const pageController=new AbortController();
 const initialRequests=new RequestGeneration();
 const testRequests=new RequestGeneration();
@@ -221,6 +231,10 @@ const canRetryLoad = computed(() =>
   !form.loading &&
   (Boolean(error.value) || (Boolean(form.error) && !form.loaded)),
 );
+async function reloadHostModels() {
+  await loadPage();
+  await auth.refreshRuntime().catch(() => undefined);
+}
 async function loadPage() {
   error.value = "";
   if (editable.value) {
@@ -351,7 +365,7 @@ async function testModel(id: string) {
     if(!testRequests.isCurrent(request))return;
     const loaded=await api(prefix+"/models",{signal:controller.signal});
     if(!testRequests.isCurrent(request))return;
-    models.value = loaded.items;
+    models.value = loaded.items.map((model: {id: string; status: string}) => model.id === id ? { ...model, status: "VERIFIED" } : model);
     if(!pageController.signal.aborted){
       const message="模型连接测试通过";
       MessagePlugin.success(message);

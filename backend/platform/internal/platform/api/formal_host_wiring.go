@@ -14,6 +14,7 @@ import (
 
 	"go.uber.org/dig"
 
+	"github.com/Tencent/WeKnora/internal/mcp"
 	"github.com/Tencent/WeKnora/internal/platform/adapters/host"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
@@ -232,11 +233,19 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 	}
 	type provideParams struct {
 		dig.In
-		Auth    interfaces.UserService     `optional:"true"`
-		Cleaner interfaces.ResourceCleaner `optional:"true"`
+		MCP         interfaces.MCPServiceService      `optional:"true"`
+		MCPPolicies interfaces.MCPToolApprovalService `optional:"true"`
+		MCPManager  *mcp.MCPManager                   `optional:"true"`
+		Models      interfaces.ModelService           `optional:"true"`
+		Auth        interfaces.UserService            `optional:"true"`
+		Cleaner     interfaces.ResourceCleaner        `optional:"true"`
 	}
 	return container.Provide(func(params provideParams) (*host.ApplicationSessions, error) {
-		sessions, cleanup, err := buildFormalPlatformRuntimeWithAuth(cfg, params.Auth)
+		var tools *hostMCP
+		if params.MCP != nil && params.MCPPolicies != nil && params.MCPManager != nil {
+			tools = &hostMCP{services: params.MCP, policies: params.MCPPolicies, connect: params.MCPManager.GetOrCreateClient}
+		}
+		sessions, cleanup, err := buildFormalPlatformRuntimeWithAuth(cfg, params.Auth, params.Models, tools)
 		if err != nil {
 			return nil, err
 		}
@@ -248,10 +257,10 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 }
 
 func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSessions, types.CleanupFunc, error) {
-	return buildFormalPlatformRuntimeWithAuth(cfg, nil)
+	return buildFormalPlatformRuntimeWithAuth(cfg, nil, nil, nil)
 }
 
-func buildFormalPlatformRuntimeWithAuth(cfg FormalPlatformConfig, auth interfaces.UserService) (*host.ApplicationSessions, types.CleanupFunc, error) {
+func buildFormalPlatformRuntimeWithAuth(cfg FormalPlatformConfig, auth interfaces.UserService, hostModels interfaces.ModelService, tools *hostMCP) (*host.ApplicationSessions, types.CleanupFunc, error) {
 	store, err := openFormalStore(cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open formal cognara store: %w", err)
@@ -270,6 +279,8 @@ func buildFormalPlatformRuntimeWithAuth(cfg FormalPlatformConfig, auth interface
 		AllowDemoIdentities:    false,
 		ResolveBrowserIdentity: HostBrowserIdentityResolver(cfg.DefaultScope),
 		HostAuth:               auth,
+		hostMCP:                tools,
+		HostModels:             hostModels,
 		RevocationChecker:      governance.NewRevocationList(),
 		Models:                 models,
 		Store:                  store,

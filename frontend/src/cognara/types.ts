@@ -1,3 +1,4 @@
+export type MCPToolRef = { service_id: string; tool_name: string };
 export interface Config {
   basic: { name: string; description: string };
   model_prompt: { model_id: string; prompt: string };
@@ -5,6 +6,7 @@ export interface Config {
     asset_refs: { asset_id: string }[];
     service_refs: { service_id: string; version: string }[];
     tool_names: string[];
+    mcp_tools?: MCPToolRef[];
   };
   conversation_defaults: { welcome: string; suggested_questions: string[] };
 }
@@ -67,6 +69,7 @@ export interface Principal {
 export type AuthModeKind = "shared_sso" | "demo" | "unconfigured";
 export interface AuthModeInfo {
   auth_mode: AuthModeKind;
+  host_login_enabled?: boolean;
   demo_identities_enabled: boolean;
   provider_name: string;
   sso_login_url: string;

@@ -126,7 +126,10 @@
                 >选择服务版本</t-button
               >
             </div></t-form-item
-          ><t-form-item label="受控能力"
+          ><t-form-item v-if="preferences.hostMCPEnabled" label="MCP 工具">
+            <MCPToolPicker :model-value="config.capability_refs.mcp_tools || []"
+              :disabled="state.busy" @update:model-value="config.capability_refs.mcp_tools = $event" />
+          </t-form-item><t-form-item label="受控能力"
             ><div class="capability-options"><t-checkbox-group
               v-model="config.capability_refs.tool_names"
               :options="[
@@ -291,7 +294,7 @@
           <span>能力引用</span
           ><strong
             >{{ config.capability_refs.asset_refs.length }}项资产 /
-            {{ config.capability_refs.service_refs.length }}项服务</strong
+            {{ config.capability_refs.service_refs.length }}项服务<span v-if="config.capability_refs.mcp_tools?.length"> / {{ config.capability_refs.mcp_tools.length }}项工具</span></strong
           >
         </div>
         <div>
@@ -349,6 +352,7 @@
 </template>
 <script setup lang="ts">
 import { formatDateTime } from "../dateTime";
+import MCPToolPicker from "../components/MCPToolPicker.vue";
 import { useCognaraAuth } from "../stores/auth";
 const preferences = useCognaraAuth();
 import { Alert as TAlert } from "tdesign-vue-next/es/alert";
