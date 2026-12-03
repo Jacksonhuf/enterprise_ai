@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -37,7 +38,18 @@ type ServiceRef struct {
 	ServiceID string `json:"service_id"`
 	Version   string `json:"version"`
 }
+type MCPToolRef struct {
+	ServiceID string `json:"service_id"`
+	ToolName  string `json:"tool_name"`
+}
+
+func (r MCPToolRef) Valid() bool {
+	return strings.TrimSpace(r.ServiceID) == r.ServiceID && len(r.ServiceID) > 0 && len(r.ServiceID) <= 64 &&
+		strings.TrimSpace(r.ToolName) == r.ToolName && len(r.ToolName) > 0 && len(r.ToolName) <= 128
+}
+
 type CapabilityRefs struct {
+	MCPTools    []MCPToolRef `json:"mcp_tools,omitempty"`
 	AssetRefs   []AssetRef   `json:"asset_refs"`
 	ServiceRefs []ServiceRef `json:"service_refs"`
 	ToolNames   []string     `json:"tool_names"`
@@ -108,15 +120,15 @@ type PendingServiceTurn struct {
 
 // ToolCallReceipt keeps request identity, never credentials, arguments or raw results.
 type ToolCallReceipt struct {
-	ID             string `json:"tool_call_id"`
-	ToolName       string `json:"tool_name,omitempty"`
-	Operation      string `json:"operation"`
-	IdempotencyKey string `json:"idempotency_key"`
-	RequestDigest  string `json:"request_digest"`
-	ResourceType   string `json:"resource_type"`
-	ResourceID     string `json:"resource_id"`
+	ID              string          `json:"tool_call_id"`
+	ToolName        string          `json:"tool_name,omitempty"`
+	Operation       string          `json:"operation"`
+	IdempotencyKey  string          `json:"idempotency_key"`
+	RequestDigest   string          `json:"request_digest"`
+	ResourceType    string          `json:"resource_type"`
+	ResourceID      string          `json:"resource_id"`
 	RecoveryRequest json.RawMessage `json:"recovery_request,omitempty"`
-	State          string `json:"state"`
+	State           string          `json:"state"`
 }
 type ModelContinuation struct {
 	Version      int             `json:"version"`
@@ -340,7 +352,7 @@ func (s *Store) updateContext(ctx context.Context, fn func(*State) error, operat
 	return nil
 }
 func (s *Store) seed() {
-	cfg := Config{Basic: Basic{"渠道补货助手", "核对订单需求变化、库存及物料原始缺口，并提供可核查依据。"}, ModelPrompt: ModelPrompt{"validation-only", "先核对业务时点，仅使用授权服务。数据不足明确说明，所有结论附依据，不承诺交期。"}, CapabilityRefs: CapabilityRefs{[]AssetRef{{"inventory-policy"}, {"chip-gap-metric"}}, []ServiceRef{{"replenishment-gap", "v1.1"}}, []string{"cognitive_call_service", "cognitive_get_asset_context"}}, ConversationDefaults: ConversationDefaults{"我可以协助核对订单需求变化和补货缺口。", []string{"SO1002需求增加到350后，有多少物料缺口？", "查看本次计算的来源与限制"}}}
+	cfg := Config{Basic: Basic{"渠道补货助手", "核对订单需求变化、库存及物料原始缺口，并提供可核查依据。"}, ModelPrompt: ModelPrompt{"validation-only", "先核对业务时点，仅使用授权服务。数据不足明确说明，所有结论附依据，不承诺交期。"}, CapabilityRefs: CapabilityRefs{AssetRefs: []AssetRef{{"inventory-policy"}, {"chip-gap-metric"}}, ServiceRefs: []ServiceRef{{"replenishment-gap", "v1.1"}}, ToolNames: []string{"cognitive_call_service", "cognitive_get_asset_context"}}, ConversationDefaults: ConversationDefaults{"我可以协助核对订单需求变化和补货缺口。", []string{"SO1002需求增加到350后，有多少物料缺口？", "查看本次计算的来源与限制"}}}
 	rel := Release{"release-seed-1", "channel-replenishment", cfg, "初始验证场景", Now(), "demo-admin"}
 	rid := rel.ID
 	s.state.Apps["channel-replenishment"] = App{"channel-replenishment", "agent-validation", "42", "demo-engineer", cfg, "draft-1", &rid, []Release{rel}, Now()}

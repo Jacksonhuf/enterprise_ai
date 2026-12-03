@@ -11,6 +11,7 @@
         <span class="badge traceable">结果可追溯</span>
       </div>
     </header>
+    <PublishedMCPTools v-if="preferences.hostMCPEnabled && !initialLoading && !loadError" :app-id="String(route.params.appId)" />
     <t-alert v-if="loadError" theme="error" aria-live="off" :message="loadError" />
     <t-button
       v-if="loadError"
@@ -288,6 +289,7 @@
 </template>
 <script setup lang="ts">
 import { formatDateTime } from "../dateTime";
+import PublishedMCPTools from "../components/PublishedMCPTools.vue";
 import { useCognaraAuth } from "../stores/auth";
 const preferences = useCognaraAuth();
 import { Alert as TAlert } from "tdesign-vue-next/es/alert";

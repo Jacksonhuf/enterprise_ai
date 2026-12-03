@@ -5,10 +5,12 @@ export const router = createRouter({
   routes: [
     {
       path: "/login",
+      alias: "/register",
       component: () => import("./views/Login.vue"),
       meta: { public: true },
     },
     { path: "/", redirect: "/apps" },
+    { path: "/knowledge", component: () => import("./views/Knowledge.vue"), meta: { hostKnowledge: true } },
     { path: "/apps", component: () => import("./views/Applications.vue") },
     {
       path: "/apps/:appId/chat/:sessionId",
@@ -81,6 +83,7 @@ router.beforeEach(async (to) => {
       return "/login";
     }
   }
+  if (to.meta.hostKnowledge && !auth.hostKnowledgeEnabled) return "/forbidden";
   if ((to.meta.admin && !auth.isAdmin) || (to.meta.build && !auth.canBuild))
     return "/forbidden";
   if (

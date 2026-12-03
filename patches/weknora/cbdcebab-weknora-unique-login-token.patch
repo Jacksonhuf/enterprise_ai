@@ -1,0 +1,18 @@
+--- a/backend/platform/internal/application/service/user.go
++++ b/backend/platform/internal/application/service/user.go
+@@ -1167,6 +1167,7 @@
+ 		"exp":       time.Now().Add(24 * time.Hour).Unix(),
+ 		"iat":       time.Now().Unix(),
+ 		"type":      "access",
++		"jti":       uuid.NewString(),
+ 	}
+ 
+ 	accessTokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, accessClaims)
+@@ -1181,6 +1182,7 @@
+ 		"exp":     time.Now().Add(7 * 24 * time.Hour).Unix(),
+ 		"iat":     time.Now().Unix(),
+ 		"type":    "refresh",
++		"jti":     uuid.NewString(),
+ 	}
+ 
+ 	refreshTokenObj := jwt.NewWithClaims(jwt.SigningMethodHS256, refreshClaims)

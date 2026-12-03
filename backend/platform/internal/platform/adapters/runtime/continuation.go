@@ -209,7 +209,7 @@ func (e *Engine) ExplainContinuation(ctx context.Context, modelID string, c app.
 	if err != nil {
 		return "", err
 	}
-	model, err := e.Models.Client(modelID)
+	model, _, err := e.resolveModel(ctx, modelID)
 	if err != nil {
 		return "", err
 	}

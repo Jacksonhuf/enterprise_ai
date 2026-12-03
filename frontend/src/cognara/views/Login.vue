@@ -30,6 +30,27 @@
           rel="noopener noreferrer"
           >前往企业单点登录（SSO）</a
         >
+        <form v-if="auth.hostLoginEnabled" class="host-login" @submit.prevent="submitHostLogin">
+          <label>邮箱 <input v-model.trim="email" type="email" autocomplete="email" required /></label>
+          <label v-if="hostAction !== 'login'">姓名 <input v-model.trim="username" autocomplete="name" required /></label>
+          <label>密码 <input v-model="password" type="password" :autocomplete="hostAction === 'login' ? 'current-password' : 'new-password'" required /></label>
+          <label v-if="hostAction === 'invite'">邀请令牌 <input v-model.trim="invite" type="password" autocomplete="off" required /></label>
+          <t-button type="submit" block theme="primary" :loading="loading" :disabled="loading">
+            {{ hostAction === "login" ? "登录" : "注册并登录" }}
+          </t-button>
+          <div class="host-login-actions">
+            <button v-if="hostAction !== 'login'" type="button" :disabled="loading" @click="selectHostAction('login')">返回登录</button>
+            <button v-if="registrationMode === 'self_serve' && hostAction !== 'register'" type="button" :disabled="loading" @click="selectHostAction('register')">个人注册</button>
+            <button v-if="['self_serve', 'invite_register'].includes(registrationMode) && hostAction !== 'invite'" type="button" :disabled="loading" @click="selectHostAction('invite')">接受邀请</button>
+          </div>
+        </form>
+        <details v-if="auth.hostLoginEnabled">
+          <summary>使用共享身份令牌</summary>
+          <label class="field-label" for="host-shared-token">共享身份令牌（Bearer JWT）</label>
+          <input id="host-shared-token" v-model="sharedToken" type="password" autocomplete="off" class="shared-token-input" @keydown.enter.prevent="loginWithSharedToken" />
+          <t-button :disabled="loading || !sharedToken.trim()" @click="loginWithSharedToken">使用共享身份登录</t-button>
+        </details>
+        <template v-else>
         <label class="field-label" for="shared-identity-token">共享身份令牌（Bearer JWT）</label>
         <input
           id="shared-identity-token"
@@ -40,7 +61,6 @@
           placeholder="粘贴企业身份源签发的访问令牌"
           @keydown.enter.prevent="loginWithSharedToken"
         />
-        <t-alert v-if="error" theme="error" aria-live="off" :message="error" />
         <t-button
           block
           theme="primary"
@@ -49,6 +69,8 @@
           @click="loginWithSharedToken"
           >使用共享身份登录</t-button
         >
+        </template>
+        <t-alert v-if="error" theme="error" aria-live="off" :message="error" />
         <div class="login-assurance">
           <span>共享身份源</span><span>按租户与用户组授权</span><span>退出即撤销</span>
         </div>
@@ -117,18 +139,58 @@ import { Button as TButton } from "tdesign-vue-next/es/button";
 import { Input as TInput } from "tdesign-vue-next/es/input";
 import { Select as TSelect } from "tdesign-vue-next/es/select";
 import { ref, computed, onBeforeUnmount, onMounted, nextTick, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import { hostAuthRequest, credentialVersion } from "../api";
 import Brand from "../components/Brand.vue";
 import { useCognaraAuth } from "../stores/auth";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
 const auth = useCognaraAuth(),
   router = useRouter(),
+  route = useRoute(),
   identity = ref("demo-user"),
   sharedToken = ref(""),
   loginCard = ref<HTMLElement | null>(null),
   checkingMode = ref(true),
   loading = ref(false),
   error = ref("");
+const email = ref(""), username = ref(""), password = ref(""), invite = ref("");
+const registrationMode = ref("");
+const hostAction = ref<"login" | "register" | "invite">("login");
+function selectHostAction(action: typeof hostAction.value) {
+  hostAction.value = action;
+  password.value = "";
+  invite.value = "";
+  error.value = "";
+}
+async function submitHostLogin() {
+  if (loading.value || !auth.hostLoginEnabled) return;
+  const epoch = credentialVersion();
+  const credentials = { email: email.value, password: password.value };
+  loading.value = true;
+  error.value = "";
+  try {
+    if (hostAction.value === "register") {
+      await hostAuthRequest("register", { ...credentials, username: username.value });
+    }
+    if (!pageActive || epoch !== credentialVersion()) return;
+    const session = hostAction.value === "invite"
+      ? await hostAuthRequest<{token: string; refresh_token: string}>("register-by-invite", { ...credentials, username: username.value, token: invite.value })
+      : await hostAuthRequest<{token: string; refresh_token: string}>("login", credentials);
+    if (!pageActive || epoch !== credentialVersion()) return;
+    if (!session.token || !session.refresh_token) throw new Error("登录会话无效");
+    await auth.loginWithToken(session.token, session.refresh_token);
+    if (pageActive) await router.push("/apps");
+  } catch (e) {
+    if (pageActive) {
+      error.value = (e as Error).message;
+      announceAssertive(error.value);
+    }
+  } finally {
+    if (pageActive) loading.value = false;
+    password.value = "";
+    invite.value = "";
+  }
+}
 const identities = [
   { label: "张敏 · 普通业务用户", value: "demo-user", mark: "业", description: "使用已发布且获授权的应用，查看会话与证据。" },
   { label: "应用开发者", value: "demo-engineer", mark: "构", description: "配置应用草稿、引用能力并执行发布前检查。" },
@@ -153,6 +215,10 @@ async function checkMode() {
   error.value = "";
   try {
     await auth.loadAuthMode();
+    if (auth.hostLoginEnabled) {
+      const config = await hostAuthRequest<{ registration_mode: string }>("config").catch(() => null);
+      registrationMode.value = config?.registration_mode || "";
+    }
   } catch (e) {
     if (pageActive) {
       error.value = (e as Error).message || "无法获取身份认证模式";
@@ -169,7 +235,14 @@ watch(() => auth.authMode, async (mode) => {
   if (mode === "demo" && pageActive) await syncDemoSelectLabel();
 });
 onMounted(async () => {
+  const inviteToken = route.path === "/register" && typeof route.query.token === "string" ? route.query.token : "";
+  if (inviteToken) await router.replace("/login");
   await checkMode();
+  if (pageActive && auth.hostLoginEnabled && inviteToken &&
+      ["self_serve", "invite_register"].includes(registrationMode.value)) {
+    selectHostAction("invite");
+    invite.value = inviteToken;
+  }
 });
 onBeforeUnmount(() => { pageActive = false; });
 async function login() {
@@ -333,6 +406,10 @@ async function loginWithSharedToken() {
   color:#6d7788;
   font-size:10px;
 }
+.host-login { display: grid; gap: 12px; margin: 12px 0; }
+.host-login label { display: grid; gap: 4px; }
+.host-login input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #aab5c4; border-radius: 6px; }
+.host-login-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .login-footnote { text-align:center; }
 @media (max-width:520px) {
   .login-page { padding:20px 14px; }

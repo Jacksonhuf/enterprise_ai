@@ -201,6 +201,7 @@
             </div>
             <router-link @click="closeAccount(false)" to="/settings/general">调整</router-link>
           </section>
+          <HostWorkspaceSwitch v-if="auth.user && hasHostSession()" :tenant-id="auth.user.tenant_id" />
           <nav class="account-links" aria-label="账户设置">
             <router-link @click="closeAccount(false)" to="/settings/profile">
               <span>个人资料</span>
@@ -240,12 +241,13 @@
   </div>
 </template>
 <script setup lang="ts">
+import HostWorkspaceSwitch from "./components/HostWorkspaceSwitch.vue";
 import { Input as TInput } from "tdesign-vue-next/es/input";
 import { computed, ref, watch, reactive, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Brand from "./components/Brand.vue";
 import { useCognaraAuth } from "./stores/auth";
-import { api, post, put, prefix, formatAPIError } from "./api";
+import { api, post, put, prefix, formatAPIError, hasHostSession } from "./api";
 import { SessionRename } from "./sessionRename";
 import { PagedCollection } from "./pagedCollection";
 import { sessionHistoryVersion } from "./sessionHistory";
@@ -398,6 +400,7 @@ const tenantDisplayName = computed(() => {
 });
 const visibleGroups = computed(() => {
   const groups = [{ label: "应用", items: [{ label: "应用", path: "/apps", mark: "应" }] }];
+  if (auth.hostKnowledgeEnabled) groups[0].items.push({ label: "知识库", path: "/knowledge", mark: "文" });
   if (auth.canBuild)
     groups.push(
       {

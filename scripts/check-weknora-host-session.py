@@ -314,7 +314,7 @@ def check_formal_env_application_routes(
     owner: str,
     other: str,
 ) -> str:
-    status, auth_mode = request(base, "GET", "/api/v1/cognitive/auth-mode", token=owner)
+    status, auth_mode = request(base, "GET", "/api/v1/cognitive/auth-mode")
     if (
         status != 200
         or auth_mode.get("auth_mode") != "shared_sso"
@@ -414,16 +414,22 @@ def check_formal_env_application_routes(
         if status != expected:
             raise RuntimeError(f"formal-env app tenant isolation returned HTTP {status}, want {expected}")
 
-    # Logout revokes subject delegation tokens via wired RevocationChecker.
-    status, logout_resp = request(base, "POST", "/api/v1/cognitive/logout", {}, owner)
-    if status != 200 or logout_resp.get("logged_out") is not True or logout_resp.get("revoked") is not True:
-        raise RuntimeError(f"formal-env logout returned HTTP {status}: {logout_resp}")
-
     unknown_id = "session_" + "f" * 24
     status, _ = request(base, "GET", f"/api/v1/sessions/{unknown_id}", token=owner)
     if status != 404:
         raise RuntimeError(f"formal-env unknown cognitive session returned HTTP {status}, want 404")
     check_native_only_session_guards(base, owner, unknown_id)
+    # Logout revokes subject delegation tokens via wired RevocationChecker.
+    status, logout_resp = request(base, "POST", "/api/v1/cognitive/logout", {}, owner)
+    if status != 200 or logout_resp.get("logged_out") is not True or logout_resp.get("revoked") is not True:
+        raise RuntimeError(f"formal-env logout returned HTTP {status}: {logout_resp}")
+
+    status, _ = request(base, "GET", "/api/v1/cognitive/me", token=owner)
+    if status != 401:
+        raise RuntimeError(f"logged-out WeKnora token returned HTTP {status}, want 401")
+    status, _ = request(base, "GET", "/api/v1/cognitive/me", token=other)
+    if status != 200:
+        raise RuntimeError(f"other WeKnora session returned HTTP {status}, want 200")
     return app_id
 
 
@@ -492,12 +498,17 @@ def main() -> int:
                 password,
             )
             application_session_id = ""
+            logged_out_token = ""
             if args.fg_fixture:
                 application_session_id = check_configured_application_routes(base, owner_token, other_token)
             elif args.formal_env:
                 application_session_id = check_formal_env_application_routes(
                     base, internal_base, service_token, owner_token, other_token
                 )
+                logged_out_token = owner_token
+                owner_token = login(base, f"r15-owner-{marker}@example.com", password)
+                if owner_token == logged_out_token:
+                    raise RuntimeError("a new WeKnora login reused the revoked token")
             else:
                 check_unconfigured_application_routes(base, owner_token)
             status, body = request(
@@ -574,6 +585,10 @@ def main() -> int:
             process, base = start_server(
                 binary, port, database, temp / "server-2.log", args.fg_fixture, formal_env
             )
+            if logged_out_token:
+                status, _ = request(base, "GET", "/api/v1/cognitive/me", token=logged_out_token)
+                if status != 401:
+                    raise RuntimeError(f"logged-out token after restart returned HTTP {status}, want 401")
             owner_token = login(
                 base,
                 f"r15-owner-{marker}@example.com",
@@ -665,6 +680,7 @@ def main() -> int:
         print("OK: injected F/G session ownership, SSE, and restart persistence passed")
     if args.formal_env:
         print("OK: real cmd/server COGNARA_FORMAL_ENABLED=true wiring, /cognitive/*, internal callback, and SQLite restart passed")
+        print("OK: F/G logout revokes WeKnora login across restart; other tenant and new login remain active")
     return 0
 
 

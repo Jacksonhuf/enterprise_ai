@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"errors"
+	"github.com/Tencent/WeKnora/internal/models/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/types"
 	"net/http"
 	"strconv"
 	"strings"
@@ -15,7 +17,11 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) error {
 	if e := s.requireBuild(Principal(r)); e != nil {
 		return e
 	}
-	Write(w, map[string]any{"items": s.Models.List()})
+	items, err := s.modelOptions(r.Context(), Principal(r))
+	if err != nil {
+		return fail(503, "CAPABILITY_UNAVAILABLE", "模型目录暂不可用")
+	}
+	Write(w, map[string]any{"items": items})
 	return nil
 }
 func (s *Server) testModel(w http.ResponseWriter, r *http.Request) error {
@@ -24,6 +30,25 @@ func (s *Server) testModel(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	id := r.PathValue("id")
+	if strings.HasPrefix(id, hostModelPrefix) {
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		model, err := s.modelClient(ctx, p, id)
+		if err == nil {
+			var response *types.ChatResponse
+			response, err = model.Chat(ctx, []chat.Message{{Role: "user", Content: "Reply with OK."}}, &chat.ChatOptions{})
+			if err == nil && (response == nil || strings.TrimSpace(response.Content) == "") {
+				err = errors.New("empty model response")
+			}
+		}
+		if err != nil {
+			s.event(p, "model.connection.test", id, "failed", "")
+			return mapModelProbeFailure(w, agentruntime.ModelProbeResult{}, agentruntime.ClassifyModelError(ctx, err))
+		}
+		s.event(p, "model.connection.test", id, "success", "")
+		Write(w, map[string]any{"status": "VERIFIED", "usage": agentruntime.ProviderUsage{Status: agentruntime.UsageStatusUnknown}})
+		return nil
+	}
 	probe, err := s.Models.TestWithResult(r.Context(), id)
 	if err != nil {
 		s.event(p, "model.connection.test", id, "failed", "")
@@ -74,11 +99,19 @@ func mapChatModelFailure(w http.ResponseWriter, ctx context.Context, err error) 
 }
 func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 	enabled := s.configuredModels()
+	if models, err := s.modelOptions(r.Context(), Principal(r)); err == nil {
+		for _, model := range models {
+			enabled = enabled || model.Configured
+		}
+	}
 	st := s.Store.ReadOperational()
 	payload := map[string]any{
 		"mode": "validation", "agent_engine": "weknora-react", "models_configured": enabled,
-		"outbox_pending": app.CountPendingOutbox(st),
-		"catalog_source": s.effectiveCatalogSource(),
+		"host_knowledge_enabled": s.HostAuth != nil,
+		"host_mcp_enabled":       s.hostMCP != nil,
+		"host_models_enabled":    s.HostModels != nil,
+		"outbox_pending":         app.CountPendingOutbox(st),
+		"catalog_source":         s.effectiveCatalogSource(),
 	}
 	if s.Client != nil && strings.TrimSpace(s.Client.BaseURL) != "" {
 		payload["cognitive_url"] = s.Client.BaseURL

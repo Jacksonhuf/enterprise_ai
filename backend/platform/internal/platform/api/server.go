@@ -6,11 +6,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/Tencent/WeKnora/internal/models/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"github.com/Tencent/WeKnora/internal/types"
 	"io"
 	"net/http"
 	"sort"
@@ -61,6 +63,7 @@ func Principal(r *http.Request) governance.Principal {
 
 type Handler func(http.ResponseWriter, *http.Request) error
 type Server struct {
+	hostMCP *hostMCP
 	// AllowDemoIdentities must only be enabled by explicit development hosts or fixtures.
 	// The zero value rejects browser credentials without a host identity resolver.
 	AllowDemoIdentities bool
@@ -76,6 +79,14 @@ type Server struct {
 	PreviousSigningKeys [][]byte
 	// RevocationChecker optionally verifies that delegations have not been revoked before introspect/authorization.
 	RevocationChecker governance.RevocationChecker
+	HostModels        interface {
+		ListModels(context.Context) ([]*types.Model, error)
+		GetModelByID(context.Context, string) (*types.Model, error)
+		GetChatModel(context.Context, string) (chat.Chat, error)
+	}
+	HostAuth interface {
+		Logout(context.Context, string) error
+	}
 	// IdentityDirectory optionally supplies tenant-scoped users, groups, and roles from a shared identity source.
 	IdentityDirectory governance.IdentityDirectory
 	// AuthProviderName and AuthLoginURL describe the shared SSO login entry for GET /api/v1/cognitive/auth-mode.
@@ -370,6 +381,8 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/v1/cognitive/auth-mode", s.authMode)
 	add("POST /api/v1/cognitive/logout", s.logout)
 	add("GET /api/v1/cognitive/models", s.models)
+	add("GET /api/v1/cognitive/apps/{app_id}/mcp-tools", s.publishedMCPTools)
+	add("POST /api/v1/cognitive/apps/{app_id}/mcp-tools/call", s.callPublishedMCPTool)
 	add("POST /api/v1/cognitive/models/{id}/test", s.testModel)
 	add("GET /api/v1/cognitive/runtime-status", s.runtimeStatus)
 	add("GET /api/v1/cognitive/me", s.me)
@@ -585,6 +598,16 @@ func validateConfig(c app.Config) error {
 		}
 		services[ref.ServiceID] = true
 	}
+	if len(c.CapabilityRefs.MCPTools) > 8 {
+		return fail(400, "INVALID_REQUEST", "单个应用最多可配置八个 MCP 工具")
+	}
+	seenMCP := map[app.MCPToolRef]bool{}
+	for _, ref := range c.CapabilityRefs.MCPTools {
+		if !ref.Valid() || seenMCP[ref] {
+			return fail(400, "INVALID_REQUEST", "MCP 工具引用无效或重复")
+		}
+		seenMCP[ref] = true
+	}
 	allowed := map[string]bool{"cognitive_discover_assets": true, "cognitive_get_asset_context": true, "cognitive_execute": true, "cognitive_call_service": true}
 	for _, n := range c.CapabilityRefs.ToolNames {
 		if !allowed[n] {
@@ -654,8 +677,17 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	if a.Draft.ModelPrompt.ModelID != "validation-only" {
-		if _, err := s.Models.Client(a.Draft.ModelPrompt.ModelID); err != nil {
+		if _, err := s.modelClient(r.Context(), p, a.Draft.ModelPrompt.ModelID); err != nil {
 			return fail(409, "REFERENCE_NOT_READY", "模型配置或凭据不可用")
+		}
+	}
+	if len(a.Draft.CapabilityRefs.MCPTools) > 0 {
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		for _, tool := range a.Draft.CapabilityRefs.MCPTools {
+			if _, _, err := s.openMCPTool(ctx, p, tool); err != nil {
+				return err
+			}
 		}
 	}
 	refs := []map[string]any{}
@@ -687,31 +719,35 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	for _, x := range a.Draft.CapabilityRefs.ServiceRefs {
 		refs = append(refs, map[string]any{"kind": "SERVICE", "id": x.ServiceID, "version": x.Version})
 	}
-	if len(refs) == 0 {
-		return fail(400, "REFERENCE_NOT_READY", "至少选择一个资产或服务")
+	if len(refs) == 0 && len(a.Draft.CapabilityRefs.MCPTools) == 0 {
+		return fail(400, "REFERENCE_NOT_READY", "至少选择一个资产、服务或工具")
 	}
-	p.Purpose = "application_configuration"
-	b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/references/validate", map[string]any{"references": refs, "draft_revision": a.Revision, "purpose": "APPLICATION_RELEASE"}, "")
-	if e != nil {
-		return e
-	}
-	var v struct {
-		Status string `json:"status"`
-		ID     string `json:"validation_id"`
-	}
-	if json.Unmarshal(b, &v) != nil || v.Status != "PASS" {
-		Write(w, map[string]any{"status": "BLOCKED", "issues": []string{"引用版本或权限检查未通过"}})
-		return nil
+	validationID := app.ID("mcp_validation")
+	if len(refs) > 0 {
+		p.Purpose = "application_configuration"
+		b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/references/validate", map[string]any{"references": refs, "draft_revision": a.Revision, "purpose": "APPLICATION_RELEASE"}, "")
+		if e != nil {
+			return e
+		}
+		var v struct {
+			Status string `json:"status"`
+			ID     string `json:"validation_id"`
+		}
+		if json.Unmarshal(b, &v) != nil || v.Status != "PASS" {
+			Write(w, map[string]any{"status": "BLOCKED", "issues": []string{"引用版本或权限检查未通过"}})
+			return nil
+		}
+		validationID = v.ID
 	}
 	until := time.Now().Add(5 * time.Minute)
-	if check, ok, e := s.Store.TryRecordReleaseCheckV3(r.Context(), p.TenantID, a.ID, p.UserID, a.Revision, v.ID, until); ok {
+	if check, ok, e := s.Store.TryRecordReleaseCheckV3(r.Context(), p.TenantID, a.ID, p.UserID, a.Revision, validationID, until); ok {
 		if e = applicationStoreError(e, "草稿已更新", "应用不存在或不可访问"); e != nil {
 			return e
 		}
 		Write(w, map[string]any{"check_id": check.ID, "draft_revision": check.Revision, "valid_until": check.ExpiresAt, "status": "PASS", "issues": []string{}})
 		return nil
 	}
-	check := app.Check{ID: app.ID("check"), AppID: a.ID, Revision: a.Revision, UserID: p.UserID, ExpiresAt: until, ValidationID: v.ID}
+	check := app.Check{ID: app.ID("check"), AppID: a.ID, Revision: a.Revision, UserID: p.UserID, ExpiresAt: until, ValidationID: validationID}
 	if e = s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error { st.Checks[check.ID] = check; return nil }); e != nil {
 		return e
 	}
