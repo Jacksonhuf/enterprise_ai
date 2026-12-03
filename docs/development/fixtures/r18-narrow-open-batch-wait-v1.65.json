@@ -13,7 +13,7 @@
     "settings-tenant-narrow"
   ],
   "expected_batch_count": 5,
-  "remaining_open_after_batch": 1,
+  "remaining_open_after_batch": 13,
   "batch_closeout_except_publish_review_narrow": true,
-  "notes": "open narrow 第三批收尾；仅 publish-review-narrow 仍开"
+  "notes": "open narrow 第三批完成 16 项批次登记；另 12 个新增窄屏和 publish-review-narrow 仍开放"
 }

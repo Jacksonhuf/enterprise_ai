@@ -10,6 +10,20 @@
   "publish_review_narrow_fixture": "r18-publish-review-narrow-wait-decision-v1.62.json",
   "publish_review_narrow_closeout_fixture": "r18-publish-review-narrow-closeout-v1.66.json",
   "expected_batched_open_count": 16,
-  "expected_remaining_open_slugs": ["publish-review-narrow"],
-  "notes": "narrow 三批覆盖 16/17 open；余 publish-review-narrow 走专用等待决"
+  "expected_remaining_open_slugs": [
+    "governance-access-clients-narrow",
+    "governance-access-users-narrow",
+    "ontology-directory-narrow",
+    "ontology-import-narrow",
+    "ontology-version-comparison-narrow",
+    "ontology-version-graph-narrow",
+    "ontology-version-references-narrow",
+    "ontology-version-structure-narrow",
+    "ontology-version-topology-narrow",
+    "ontology-version-validation-narrow",
+    "publish-review-narrow",
+    "settings-general-narrow",
+    "settings-profile-narrow"
+  ],
+  "notes": "narrow 三批覆盖 16/29 open；13 项仍开放，其中 publish-review-narrow 继续使用专用等待决"
 }

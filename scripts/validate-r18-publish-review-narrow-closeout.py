@@ -33,8 +33,15 @@ def main() -> None:
         raise SystemExit("resolution_unchanged must be true")
     if doc.get("slug") != wait.get("slug"):
         raise SystemExit("slug mismatch")
-    if not doc.get("only_remaining_open_narrow"):
-        raise SystemExit("only_remaining_open_narrow must be true")
+    only_remaining = doc.get("only_remaining_open_narrow")
+    other_open = doc.get("other_open_narrow_slugs")
+    if type(only_remaining) is not bool or type(other_open) is not list or not all(isinstance(item, str) for item in other_open):
+        raise SystemExit("other_open_narrow_slugs must be a string list")
+    if only_remaining == bool(other_open):
+        raise SystemExit("only_remaining_open_narrow conflicts with other_open_narrow_slugs")
+    inventory = json.loads((FX / doc["narrow_inventory_fixture"]).read_text())
+    if set(other_open) - set(inventory.get("open_narrow_without_defer_slugs", [])):
+        raise SystemExit("other_open_narrow_slugs must be present in inventory")
     print("OK: publish-review-narrow closeout (wait decision unchanged)")
     print(f"Validated {path}")
 

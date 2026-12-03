@@ -3,9 +3,24 @@
   "not_production": true,
   "prior_wait_fixture": "r18-publish-review-narrow-wait-decision-v1.62.json",
   "narrow_batch_closeout_fixture": "r18-narrow-open-batch-closeout-v1.66.json",
+  "narrow_inventory_fixture": "r18-narrow-only-defer-inventory-v1.61.json",
   "resolution": "WAIT_ON_PUBLISH_REVIEW_PARENT_DEFER",
   "resolution_unchanged": true,
   "slug": "publish-review-narrow",
-  "only_remaining_open_narrow": true,
-  "notes": "收口登记：窄屏仍跟随 publish-review defer；不并入 batch defer"
+  "only_remaining_open_narrow": false,
+  "other_open_narrow_slugs": [
+    "governance-access-clients-narrow",
+    "governance-access-users-narrow",
+    "ontology-directory-narrow",
+    "ontology-import-narrow",
+    "ontology-version-comparison-narrow",
+    "ontology-version-graph-narrow",
+    "ontology-version-references-narrow",
+    "ontology-version-structure-narrow",
+    "ontology-version-topology-narrow",
+    "ontology-version-validation-narrow",
+    "settings-general-narrow",
+    "settings-profile-narrow"
+  ],
+  "notes": "收口登记：publish-review-narrow 仍跟随 publish-review defer；其他 12 个新增窄屏仍开放"
 }
