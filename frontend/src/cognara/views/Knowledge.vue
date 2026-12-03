@@ -1,16 +1,21 @@
 <template>
   <section>
     <header class="page-header">
-      <h1>文档知识库</h1>
+      <h1>知识库</h1>
       <button type="button" :disabled="listing" @click="loadLibraries">重新加载</button>
     </header>
     <p v-if="listing" role="status">正在读取知识库…</p>
     <p v-if="catalogError" role="alert">{{ catalogError }}</p>
     <details v-if="auth.canBuild" class="panel">
-      <summary>新建文档知识库</summary>
+      <summary>新建知识库</summary>
       <form class="knowledge-form" @submit.prevent="createLibrary">
         <label for="knowledge-name">知识库名称</label>
         <input id="knowledge-name" v-model.trim="name" maxlength="100" required />
+        <label for="knowledge-type">知识库类型</label>
+        <select id="knowledge-type" v-model="libraryType">
+          <option value="document">文档知识库</option>
+          <option value="faq">FAQ 知识库</option>
+        </select>
         <label for="knowledge-embedding">向量模型</label>
         <select id="knowledge-embedding" v-model="embeddingID" required>
           <option value="" disabled>请选择 WeKnora 向量模型</option>
@@ -24,16 +29,18 @@
         <p v-if="createError" role="alert">{{ createError }}</p>
       </form>
     </details>
-    <p v-if="!listing && !catalogError && !libraries.length" role="status">当前工作区没有文档知识库。</p>
+    <p v-if="!listing && !catalogError && !libraries.length" role="status">当前工作区没有知识库。</p>
     <template v-if="libraries.length">
       <label for="knowledge-library">当前知识库</label>
       <select id="knowledge-library" v-model="libraryID">
-        <option v-for="library in libraries" :key="library.id" :value="library.id">{{ library.name }}</option>
+        <option v-for="library in libraries" :key="library.id" :value="library.id">{{ library.name }}{{ library.type === "faq" ? " · FAQ" : "" }}</option>
       </select>
-      <div v-if="selectedLibrary" class="knowledge-grid">
+      <KnowledgeFAQ v-if="selectedLibrary?.type === 'faq'" :key="libraryID" :library-id="libraryID"
+        :can-edit="Boolean(canEdit)" @inaccessible="removeInaccessibleLibrary" />
+      <div v-else-if="selectedLibrary" class="knowledge-grid">
         <section class="panel" aria-labelledby="knowledge-files-heading">
           <h2 id="knowledge-files-heading">文档</h2>
-          <form v-if="canUpload" class="knowledge-form" @submit.prevent="upload">
+          <form v-if="canEdit" class="knowledge-form" @submit.prevent="upload">
             <label for="knowledge-file">添加文档</label>
             <input id="knowledge-file" :key="libraryID" type="file" required @change="selectFile" />
             <button type="submit" :disabled="uploading || !file">上传文档</button>
@@ -78,6 +85,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import KnowledgeFAQ from "../components/KnowledgeFAQ.vue";
 import { api, formatAPIError, isFailClosedStatus } from "../api";
 import { useCognaraAuth } from "../stores/auth";
 
@@ -89,6 +97,7 @@ const auth = useCognaraAuth();
 const collection = "/api/v1/knowledge-bases";
 const libraries = ref<Library[]>([]), embeddingModels = ref<Model[]>([]);
 const libraryID = ref(""), name = ref(""), embeddingID = ref("");
+const libraryType = ref<"document" | "faq">("document");
 const catalogError = ref(""), modelsError = ref(""), createError = ref("");
 const listing = ref(false), creating = ref(false);
 const documents = ref<Document[]>([]), file = ref<File | null>(null);
@@ -100,7 +109,7 @@ const query = ref(""), results = ref<Hit[] | null>(null), searchError = ref(""),
 const lifetime = new AbortController();
 let selection = new AbortController();
 const selectedLibrary = computed(() => libraries.value.find(item => item.id === libraryID.value));
-const canUpload = computed(() => {
+const canEdit = computed(() => {
   const library = selectedLibrary.value;
   return library && String(library.tenant_id) === auth.user?.tenant_id &&
     (auth.isAdmin || (auth.canBuild && library.creator_id === auth.user?.actor_user_id));
@@ -116,7 +125,7 @@ async function loadLibraries() {
   listing.value = true;
   try {
     const { data } = await api<{ data: Library[] }>(collection, { signal: lifetime.signal });
-    libraries.value = data.filter(item => item.type === "document" && !item.is_temporary);
+    libraries.value = data.filter(item => (item.type === "document" || item.type === "faq") && !item.is_temporary);
     if (!libraries.value.some(item => item.id === libraryID.value)) libraryID.value = libraries.value[0]?.id || "";
   } catch (error) {
     if (lifetime.signal.aborted) return;
@@ -136,7 +145,11 @@ async function createLibrary() {
   createError.value = "";
   try {
     const { data } = await post<{ data: Library }>(collection, {
-      name: name.value, type: "document", embedding_model_id: embeddingID.value,
+      name: name.value, type: libraryType.value, embedding_model_id: embeddingID.value,
+      ...(libraryType.value === "faq" ? {
+        faq_config: { index_mode: "question_answer", question_index_mode: "combined" },
+        indexing_strategy: { vector_enabled: true, keyword_enabled: false, wiki_enabled: false, graph_enabled: false },
+      } : {}),
     }, lifetime.signal);
     libraries.value = [...libraries.value, data];
     libraryID.value = data.id;
@@ -156,7 +169,7 @@ function removeInaccessibleLibrary(error: unknown) {
 }
 
 async function loadDocuments(nextPage = page.value) {
-  if (!libraryID.value || reading.value) return;
+  if (selectedLibrary.value?.type !== "document" || reading.value) return;
   const { signal } = selection;
   reading.value = true;
   documentsError.value = "";
@@ -183,7 +196,7 @@ function selectFile(event: Event) {
 
 async function upload(event: Event) {
   const selectedFile = file.value;
-  if (uploading.value || !selectedFile || !canUpload.value) return;
+  if (uploading.value || !selectedFile || !canEdit.value) return;
   const form = event.currentTarget as HTMLFormElement;
   const { signal } = selection;
   const data = new FormData();
