@@ -76,6 +76,9 @@ type Server struct {
 	PreviousSigningKeys [][]byte
 	// RevocationChecker optionally verifies that delegations have not been revoked before introspect/authorization.
 	RevocationChecker governance.RevocationChecker
+	HostAuth          interface {
+		Logout(context.Context, string) error
+	}
 	// IdentityDirectory optionally supplies tenant-scoped users, groups, and roles from a shared identity source.
 	IdentityDirectory governance.IdentityDirectory
 	// AuthProviderName and AuthLoginURL describe the shared SSO login entry for GET /api/v1/cognitive/auth-mode.

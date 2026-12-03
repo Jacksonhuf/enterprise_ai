@@ -232,10 +232,11 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 	}
 	type provideParams struct {
 		dig.In
+		Auth    interfaces.UserService     `optional:"true"`
 		Cleaner interfaces.ResourceCleaner `optional:"true"`
 	}
 	return container.Provide(func(params provideParams) (*host.ApplicationSessions, error) {
-		sessions, cleanup, err := buildFormalPlatformRuntime(cfg)
+		sessions, cleanup, err := buildFormalPlatformRuntimeWithAuth(cfg, params.Auth)
 		if err != nil {
 			return nil, err
 		}
@@ -247,6 +248,10 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 }
 
 func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSessions, types.CleanupFunc, error) {
+	return buildFormalPlatformRuntimeWithAuth(cfg, nil)
+}
+
+func buildFormalPlatformRuntimeWithAuth(cfg FormalPlatformConfig, auth interfaces.UserService) (*host.ApplicationSessions, types.CleanupFunc, error) {
 	store, err := openFormalStore(cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open formal cognara store: %w", err)
@@ -264,6 +269,8 @@ func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSess
 	server := &Server{
 		AllowDemoIdentities:    false,
 		ResolveBrowserIdentity: HostBrowserIdentityResolver(cfg.DefaultScope),
+		HostAuth:               auth,
+		RevocationChecker:      governance.NewRevocationList(),
 		Models:                 models,
 		Store:                  store,
 		Client:                 client,
