@@ -55,6 +55,19 @@ func (s *Server) authMode(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
+	if s.HostAuth != nil {
+		values := r.Header.Values("Authorization")
+		if len(values) != 1 {
+			return fail(401, "AUTHENTICATION_REQUIRED", "请先登录")
+		}
+		scheme, token, ok := strings.Cut(values[0], " ")
+		if !ok || !strings.EqualFold(scheme, "Bearer") || token == "" {
+			return fail(401, "AUTHENTICATION_REQUIRED", "请先登录")
+		}
+		if err := s.HostAuth.Logout(r.Context(), token); err != nil {
+			return fail(503, "CAPABILITY_UNAVAILABLE", "宿主会话撤销暂不可用")
+		}
+	}
 	revoked := false
 	if revoker, ok := s.RevocationChecker.(governance.TokenRevoker); ok && revoker != nil {
 		now := time.Now().UTC()
