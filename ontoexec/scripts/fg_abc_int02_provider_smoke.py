@@ -21,7 +21,7 @@ from pathlib import Path
 
 import httpx
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 ROOT = Path(__file__).resolve().parents[2]
 ONTOEXEC = ROOT / "ontoexec"
@@ -51,8 +51,12 @@ def _start_real_a4_server(port: int) -> tuple[uvicorn.Server, threading.Thread, 
     app = FastAPI(title="INT-02 Offline A4 Router")
     app.include_router(router)
 
-    def trusted_request() -> A4Request:
-        return A4Request(providers.a4, scene.security.first)
+    def trusted_request(request: Request) -> A4Request | None:
+        evidence = {
+            "Bearer demo-engineer": scene.security.first,
+            "Bearer demo-admin": scene.security.hidden,
+        }.get(request.headers.get("Authorization"))
+        return A4Request(providers.a4, evidence) if evidence is not None else None
 
     app.dependency_overrides[a4_request] = trusted_request
 
@@ -133,7 +137,7 @@ def main() -> int:
                 if (
                     httpx.get(f"http://127.0.0.1:{fg_port}/health", timeout=1).status_code == 200
                     and httpx.get(f"http://127.0.0.1:{de_port}/healthz", timeout=1).status_code == 200
-                    and httpx.get(f"http://127.0.0.1:{a4_port}/api/a4/assets", timeout=1).status_code == 200
+                    and httpx.get(f"http://127.0.0.1:{a4_port}/api/a4/assets", headers={"Authorization": "Bearer demo-engineer"}, timeout=1).status_code == 200
                 ):
                     break
             except httpx.HTTPError:
@@ -194,6 +198,7 @@ def main() -> int:
 
         direct_missing = httpx.get(
             f"http://127.0.0.1:{a4_port}/api/a4/assets/nonexistent-asset/context",
+            headers=headers,
             params={"level": "SUMMARY"},
             timeout=10,
         )
@@ -210,6 +215,23 @@ def main() -> int:
         if missing.status_code not in (403, 404):
             print("expected fail-closed 403/404 for unknown asset", missing.status_code, missing.text, file=sys.stderr)
             return 1
+
+        denied_headers = {"Authorization": "Bearer demo-admin"}
+        selector_url = f"http://127.0.0.1:{fg_port}/api/v1/cognitive/selectors/assets"
+        hidden = httpx.get(selector_url, headers=denied_headers, timeout=10)
+        hidden.raise_for_status()
+        if hidden.json().get("catalog_source") != "ABC_A4" or hidden.json().get("items") != []:
+            raise ValueError("A4 must hide unauthorized assets from the other verified caller")
+        private_context = httpx.get(f"{selector_url}/{KEY.asset_id}/context", headers=denied_headers, timeout=10)
+        if private_context.status_code != 404:
+            raise ValueError("A4 must hide unauthorized context")
+        scene.security.denied.add(("first", "a4.discover"))
+        try:
+            revoked = httpx.get(selector_url, headers=headers, timeout=10)
+            if revoked.status_code != 404:
+                raise ValueError("revoked A4 discovery must fail closed")
+        finally:
+            scene.security.denied.discard(("first", "a4.discover"))
 
         svcs = httpx.get(
             f"http://127.0.0.1:{fg_port}/api/v1/cognitive/selectors/services?query=补货&limit=1",

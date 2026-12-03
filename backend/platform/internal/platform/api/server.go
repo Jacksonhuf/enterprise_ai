@@ -9,7 +9,6 @@ import (
 	"github.com/Tencent/WeKnora/internal/models/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -984,19 +983,14 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 		return fail(400, "INVALID_REQUEST", "分页游标无效")
 	}
 	abcMode := s.catalogMode() == "abc"
-	if !fromDE && abcMode && s.abcBaseURL() != "" {
-		items, next, err := (&abc.Client{BaseURL: s.abcBaseURL()}).Discover(r.Context(), query, domain, a4Cursor, limit)
-		if err == nil {
-			items = filterAssetTypes(items, body["asset_types"])
-			if next != "" {
-				next = a4CursorPrefix + next
-			}
-			Write(w, map[string]any{"items": items, "next_cursor": nullableCursor(next), "catalog_source": "ABC_A4"})
-			return nil
+	if abcMode {
+		if cursor != "" && !fromA4 {
+			return fail(400, "INVALID_REQUEST", "分页游标不属于 A4 目录")
 		}
+		return s.discoverA4(w, r, query, domain, a4Cursor, limit, body["asset_types"])
 	}
 	if fromA4 {
-		return fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录暂不可用，请重试加载")
+		return fail(400, "INVALID_REQUEST", "分页游标不属于当前资产目录")
 	}
 	if fromDE {
 		body["cursor"] = deCursor
@@ -1010,7 +1004,7 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if next, ok := payload["next_cursor"].(string); ok && next != "" && (abcMode || fromDE) {
+	if next, ok := payload["next_cursor"].(string); ok && next != "" && fromDE {
 		payload["next_cursor"] = deCursorPrefix + next
 	}
 	Write(w, payload)
@@ -1035,12 +1029,8 @@ func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) er
 	default:
 		return fail(400, "INVALID_REQUEST", "不支持的上下文级别")
 	}
-	if s.catalogMode() == "abc" && s.abcBaseURL() != "" {
-		payload, err := (&abc.Client{BaseURL: s.abcBaseURL()}).GetContext(r.Context(), assetID, level)
-		if err == nil {
-			Write(w, payload)
-			return nil
-		}
+	if s.catalogMode() == "abc" {
+		return s.readA4Context(w, r, assetID, level)
 	}
 	p.Purpose = "application_configuration"
 	raw, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/context", map[string]any{

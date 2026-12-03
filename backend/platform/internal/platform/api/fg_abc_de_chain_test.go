@@ -140,15 +140,11 @@ func TestFGABCAssetPagesStayWithTheirCatalog(t *testing.T) {
 
 	offline.Store(true)
 	f.request("demo-engineer", "GET", discover+"&cursor=a4:asset-1", nil, 503)
-	fallback := decode(t, f.request("demo-engineer", "GET", discover, nil, 200))
-	if fallback["next_cursor"] != "de:1" || fallback["catalog_source"] == "ABC_A4" {
-		t.Fatal(fallback)
-	}
+	f.request("demo-engineer", "GET", discover, nil, 503)
 	offline.Store(false)
 	before := requests.Load()
-	last := decode(t, f.request("demo-engineer", "GET", discover+"&cursor=de:1", nil, 200))
-	if last["next_cursor"] != nil || last["catalog_source"] != fallback["catalog_source"] ||
-		len(last["items"].([]any)) != 1 || requests.Load() != before {
-		t.Fatal(last)
+	f.request("demo-engineer", "GET", discover+"&cursor=de:1", nil, 400)
+	if requests.Load() != before {
+		t.Fatal("foreign cursor contacted A4")
 	}
 }
