@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,7 +53,13 @@ def main() -> None:
     steps = chain.get("steps", [])
     if len(steps) < 4:
         raise SystemExit("chain requires at least 4 steps")
-    with tempfile.TemporaryDirectory(prefix="cognara-rehearsal-cache-") as cache_dir:
+    configured_cache = os.environ.get("COGNARA_REHEARSAL_CACHE_DIR")
+    cache_context = (
+        nullcontext(configured_cache)
+        if configured_cache
+        else tempfile.TemporaryDirectory(prefix="cognara-rehearsal-cache-")
+    )
+    with cache_context as cache_dir:
         env = os.environ.copy()
         cache_module = ROOT / "scripts" / "rehearsal_cache"
         env["PYTHONPATH"] = os.pathsep.join(
@@ -60,7 +67,7 @@ def main() -> None:
             for value in (str(cache_module), env.get("PYTHONPATH", ""))
             if value
         )
-        env["COGNARA_REHEARSAL_CACHE_DIR"] = cache_dir
+        env["COGNARA_REHEARSAL_CACHE_DIR"] = str(cache_dir)
         for step in steps:
             script = step.get("script", "")
             fixture = step.get("fixture", "")
