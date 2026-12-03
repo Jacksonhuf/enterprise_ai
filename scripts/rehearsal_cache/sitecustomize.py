@@ -5,10 +5,26 @@ import json
 import os
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 
-def _validator_command(args) -> list[str] | None:
+@lru_cache(maxsize=None)
+def _rehearsal_validators(cwd: str) -> frozenset[str]:
+    fixture = (
+        Path(cwd)
+        / "docs"
+        / "development"
+        / "fixtures"
+        / "runbook-rehearsal-chain-orchestration-v1.81.json"
+    )
+    if not fixture.is_file():
+        return frozenset()
+    chain = json.loads(fixture.read_text(encoding="utf-8"))
+    return frozenset(step.get("script", "") for step in chain.get("steps", []))
+
+
+def _validator_command(args, cwd: str) -> list[str] | None:
     if isinstance(args, (str, bytes)) or not args:
         return None
     command: list[str] = []
@@ -16,9 +32,8 @@ def _validator_command(args) -> list[str] | None:
         if isinstance(item, os.PathLike):
             item = os.fspath(item)
         command.append(str(item))
-    if not any(Path(item).name.startswith("validate-") for item in command[1:]):
-        return None
-    if not any(item.endswith(".py") for item in command[1:]):
+    script = next((item for item in command[1:] if item.endswith(".py")), "")
+    if Path(script).name not in _rehearsal_validators(cwd):
         return None
     return command
 
@@ -37,10 +52,10 @@ if _cache_root:
     _original_run = subprocess.run
 
     def _cached_run(args, *pargs, **kwargs):
-        command = _validator_command(args)
+        cwd = os.fspath(kwargs.get("cwd") or os.getcwd())
+        command = _validator_command(args, cwd)
         if command is None or kwargs.get("shell"):
             return _original_run(args, *pargs, **kwargs)
-        cwd = os.fspath(kwargs.get("cwd") or os.getcwd())
         marker = Path(_cache_root) / f"{_cache_key(command, cwd)}.ok"
         if marker.is_file():
             print(f"SKIP: unchanged rehearsal result ({Path(command[-1]).name})")

@@ -57,7 +57,7 @@ jobs:
       COGNARA_POSTGRES_DSN: postgres://cognara_test:validation-only-password@127.0.0.1:5432/cognara_validation?sslmode=disable
       COGNARA_REQUIRE_POSTGRES_TESTS: '1'
       COGNARA_REQUIRE_FG_DE_TESTS: '1'
-      COGNARA_REHEARSAL_CACHE_DIR: /tmp/cognara-rehearsal-cache
+      COGNARA_REHEARSAL_CACHE_DIR: /tmp/cognara-rehearsal-cache-${{ github.run_id }}
       PYTHONPATH: ${{ github.workspace }}/scripts/rehearsal_cache
     steps:
       - uses: actions/checkout@v4
