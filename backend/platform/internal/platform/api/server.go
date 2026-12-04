@@ -262,13 +262,17 @@ func (s *Server) CanResource(p governance.Principal, kind, id, action string) bo
 	return s.canResource(s.Store.ReadOperational(), p, kind, id, action)
 }
 func (s *Server) canResource(st app.State, p governance.Principal, kind, id, action string) bool {
-	if p.TenantID != "42" || p.Scope != "east" {
+	if p.TenantID == "" || p.Scope == "" {
 		return false
 	}
 	if p.ApplicationID == "" {
 		if !p.CanBuild() {
 			return false
 		}
+		// These two F/G validation assets are global synthetic fixtures, not
+		// tenant-owned records. Any authenticated builder may discover them;
+		// application execution and all tenant-owned resources still require
+		// explicit tenant-scoped grants below.
 		switch kind {
 		case "ASSET":
 			return (id == "inventory-policy" || id == "chip-gap-metric") && (action == "asset.discover" || action == "asset.context.read" || action == "reference.validate")
