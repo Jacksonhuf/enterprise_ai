@@ -2118,9 +2118,7 @@
                 }
               },
               "required": [
-                "application_id",
-                "application_release_id",
-                "turn_id"
+                "application_id"
               ]
             }
           },

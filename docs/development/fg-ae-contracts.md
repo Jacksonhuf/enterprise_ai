@@ -63,7 +63,7 @@ C1实现可暂留Go宿主以复用知识库与RAG，业务资源身份仍由C1�
 
 事件接收、运行状态和公共配置使用服务身份，不能因为无在线用户而伪造真人。回调G时，委托放X-Delegation-Token，不能当作G登录Bearer；G检查委托原受众、用途与调用服务。
 
-V0.3收紧：直接执行必须提供preconditions.context_receipt；在线应用运行身份必须显式绑定application_id、application_release_id和turn_id。V0.2调用方需同步更新，不能仅替换文档而保持旧载荷。
+V0.3收紧：直接执行必须提供preconditions.context_receipt；在线应用运行请求须在既有correlation/前置字段中显式绑定application_id、application_release_id和turn_id。身份introspect中的release/turn仅在存在时投影，不能用空字符串占位；应用配置、证据读取及当前直接执行兼容Profile可没有这两个字段，不能把缺失值伪装成已绑定。V0.2调用方需同步更新，不能仅替换文档而保持旧载荷。
 
 线协议tenant_id使用十进制字符串，并校验uint64范围。其他ID分别使用app_id、asset_id、resource_id、service_id、session_id、release_id、execution_id，不能互换。时间采用UTC RFC3339；D/E/D3运行时间、完成事件和验证服务初始化均固定`+00:00`，不随服务器本地时区变化。精确Decimal采用字符串并携带类型/单位；禁止NaN与Infinity。
 

@@ -42,6 +42,10 @@ closed rather than falling back to the legacy scenario catalog.
   `c2_runtime_slot` and `c2_runtime_config`.
 - `ONTOP_DB_PASSWORD`: Ontop-only read account secret, never placed in the
   manifest.
+- `deployment/preprod/cognara-ontop-loopback-firewall.sh`: idempotent IPv4/IPv6
+  reject rules for non-loopback traffic to port 18730.
+- `deployment/preprod/cognara-abc-ontop.service.d/loopback-only.conf`: runs the
+  firewall gate before Ontop starts.
 
 The general A/B/C account remains read-only. The C2 runtime account exists
 because query execution takes the guarded runtime-slot transaction and may
@@ -57,6 +61,9 @@ persist a dependency invalidation.
   SQL, SPARQL, URL, identity or version cannot expand authority.
 - Ontop binding mismatch, inactive config, dependency drift and unavailable
   audit fail closed.
+- Ontop 5.5.0 has no bind-address CLI option, so the host firewall denies
+  non-loopback traffic to 18730 before the endpoint starts. Both IPv4 and IPv6
+  are covered; the endpoint remains unavailable from the public interface.
 - The existing `FG_CATALOG_MODE=bridge` production instance stays unchanged
   until formal identity, TLS and multi-tenant sign-off complete.
 

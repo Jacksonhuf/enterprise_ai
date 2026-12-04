@@ -73,6 +73,34 @@ preprod-audit.b12c25f47d0001b48604b213fc178fcdee467c76d475a1d4f6394f473135cb1f
 Windows 本机全量 discovery 曾出现共享临时目录状态污染；上述对应专项均使用独立
 `--basetemp` 复跑通过。完整 Linux CI 仍是合并门禁，Windows 运行不能替代。
 
+## 双租户、撤权、故障与证据回读
+
+隔离 stage 使用三个预置租户完成同一请求矩阵：
+
+| 场景 | 实际结果 |
+|---|---|
+| tenant 1 可见资产，tenant 2 不可见，tenant 3 可见 | A4 目录均 HTTP 200；可见资产数分别为 1、0、1 |
+| tenant 3 `EXECUTION_CONTEXT` | HTTP 200，`execution.status=COMPATIBLE` |
+| tenant 3 真实执行 | HTTP 200，`SUCCESS`，返回唯一 COUNT 行，执行 `exe_a47d7b4719bf49f6a7ef6fd57c412856` |
+| tenant 2 使用同一资产/ConfigRef 执行 | HTTP 403，未进入 C2 |
+| tenant 2 读取 tenant 3 证据 | HTTP 403 |
+| tenant 3 直接 Bearer 撤权 | 下一次 A4 请求以 HTTP 503 失败关闭，未继续返回目录 |
+| Ontop 停止后执行 | HTTP 503，错误码 `CAPABILITY_UNAVAILABLE` |
+| Ontop 恢复后 A4 readiness | `/readyz` 恢复 200，故障请求未伪造成成功 |
+
+故障恢复轮的真实成功执行是
+`exe_a22af671c9454bb68f10299a0292c56e`；正常执行和故障后恢复均为 1 行、值为
+`4`。证据读取接口在成功执行后返回 HTTP 200；执行 ID 本身仍作为证据关联键。
+跨租户证据读取返回 403。
+
+复跑入口为
+`python deployment/preprod/accept_c2_execution.py --exercise-fault`。脚本临时写入
+的 `codex-c2-*` access token 在 `finally` 中删除，实测残留数为 0。
+
+Ontop 5.5.0 没有 bind-address 参数，会监听通配地址。部署增加幂等 IPv4/IPv6
+宿主防火墙规则拒绝非回环的 18730 流量，并在 Ontop systemd 启动前执行；实测
+回环 `ASK` 返回 200，公网访问不可达。
+
 ## 受影响接口与兼容方式
 
 - A/B/C 新增回环 C2 查询口

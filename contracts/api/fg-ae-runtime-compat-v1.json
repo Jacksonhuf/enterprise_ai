@@ -5,7 +5,7 @@
   "formal_contract": {
     "path": "contracts/api/fg-ae-v0.3.json",
     "version": "0.3.0",
-    "canonical_sha256": "e2ca99ef2af88eb0a13eeaf1dbb49032ed90f6572becca8123bc696a355dcd00"
+    "canonical_sha256": "4fed434b5a37c6f88e855d4f6de7d542b17fb35fb566f82c703ea2fb9afcb051"
   },
   "error_schema": "ErrorEnvelope",
   "open_items": [
