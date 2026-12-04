@@ -52,7 +52,11 @@ def compose_api(
     target.include_router(abc_val_router)
 
     def trusted_a4(request: Request) -> A4Request | None:
-        evidence = runtime.a4_evidence(request)
+        try:
+            evidence = runtime.a4_evidence(request)
+        except Exception:
+            # Preserve A4's unavailable response without exposing authority diagnostics.
+            return None
         return None if evidence is None else A4Request(providers.a4, evidence)
 
     target.dependency_overrides[a4_request] = trusted_a4
