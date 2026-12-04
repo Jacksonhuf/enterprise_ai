@@ -13,17 +13,15 @@ import (
 )
 
 // Persist only an already verified final answer. Intermediate reasoning cannot be resumed from this record.
-func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal, session app.Session, turn string, answer app.Message, disableTitle bool) error {
+func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal, session app.Session, turn string, user, answer app.Message, disableTitle bool) error {
 	return s.applySessionMutation(ctx, func(st *app.State) error {
 		v, ok := st.Sessions[session.ID]
-		if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.AppID != p.ApplicationID || v.ActiveTurnID != turn || v.PendingToolTurn == nil {
+		if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.AppID != p.ApplicationID || v.ActiveTurnID != turn ||
+			v.PendingServiceTurn != nil || (v.PendingToolTurn == nil && answer.ExecutionID != "") {
 			return fail(409, "VERSION_INCOMPATIBLE", "模型轮次状态已变更")
 		}
 		if err := requireChatLease(v, session); err != nil {
 			return err
-		}
-		if v.PendingToolTurn.PreparedAnswer != nil {
-			return fail(409, "VERSION_INCOMPATIBLE", "模型答案已准备完成")
 		}
 		if session.PendingToolTurn != nil && !reflect.DeepEqual(v.PendingToolTurn, session.PendingToolTurn) {
 			return fail(409, "VERSION_INCOMPATIBLE", "模型恢复上下文已变更")
@@ -31,7 +29,18 @@ func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal,
 		if session.PendingToolTurn != nil && session.PendingToolTurn.ResumeLeaseID != "" && session.PendingToolTurn.ResumeLeaseUntil <= time.Now().UnixMilli() {
 			return fail(409, "VERSION_INCOMPATIBLE", "恢复租约已到期，不能提交旧答案")
 		}
-		pending := *v.PendingToolTurn
+		pending := app.PendingToolTurn{}
+		if v.PendingToolTurn != nil {
+			if v.PendingToolTurn.PreparedAnswer != nil {
+				return fail(409, "VERSION_INCOMPATIBLE", "模型答案已准备完成")
+			}
+			pending = *v.PendingToolTurn
+		} else {
+			pending = app.PendingToolTurn{
+				TurnID: turn, ReleaseID: p.ReleaseID, AssistantMessageID: answer.ID,
+				UserMessage: user, ReadOnlyEvidence: true,
+			}
+		}
 		pending.PreparedAnswer = &answer
 		pending.Continuation = nil
 		pending.ResumeLeaseID = ""
@@ -58,14 +67,29 @@ func validatePreparedModelAnswer(session app.Session) error {
 	if pending == nil || session.PendingServiceTurn != nil || pending.TurnID == "" || pending.TurnID != session.ActiveTurnID ||
 		pending.ReleaseID == "" || pending.AssistantMessageID == "" || pending.UserMessage.ID == "" ||
 		pending.UserMessage.Role != "user" || pending.UserMessage.SessionID != session.ID ||
-		!pending.UserMessage.Completed || len(pending.Calls) == 0 || len(pending.Calls) > 8 || pending.PreparedAnswer == nil {
+		!pending.UserMessage.Completed || len(pending.Calls) > 8 || pending.PreparedAnswer == nil {
 		return bad()
 	}
 	answer := pending.PreparedAnswer
 	if answer.ID != pending.AssistantMessageID || answer.ID == pending.UserMessage.ID || answer.SessionID != session.ID ||
 		answer.ReleaseID != pending.ReleaseID || answer.TurnID != pending.TurnID || answer.Role != "assistant" ||
 		!answer.Completed || answer.AuthorizationProfile != 1 || answer.ContentRedacted || strings.TrimSpace(answer.Content) == "" ||
-		answer.ExecutionID == "" || len(answer.Resources) == 0 {
+		len(answer.Resources) == 0 {
+		return bad()
+	}
+	if pending.ReadOnlyEvidence {
+		if len(pending.Calls) != 0 || answer.ExecutionID != "" || len(answer.ExecutionIDs) != 0 || len(answer.Result) != 0 {
+			return bad()
+		}
+		for _, resource := range answer.Resources {
+			if resource.ID == "" || resource.Type != "ASSET" ||
+				resource.Action != "asset.context.read" && resource.Action != "asset.discover" {
+				return bad()
+			}
+		}
+		return nil
+	}
+	if len(pending.Calls) == 0 || answer.ExecutionID == "" {
 		return bad()
 	}
 	if len(answer.ExecutionIDs) == 0 {

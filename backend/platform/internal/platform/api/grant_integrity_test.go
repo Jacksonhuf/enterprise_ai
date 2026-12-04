@@ -68,6 +68,21 @@ func TestExistingActiveGrantReusedWithoutAudit(t *testing.T) {
 		t.Fatal("no-op grant created rows or audit")
 	}
 }
+
+func TestA4AssetContextGrantAccepted(t *testing.T) {
+	f := setup(t)
+	body := grantPayload(
+		"APPLICATION",
+		"channel-replenishment",
+		"ASSET",
+		"62c8b0ca15f840aca61cc627fd7fc2f6",
+		"asset.context.read",
+	)
+	grant := decode(t, f.request("demo-admin", "POST", grantPath, body, 200))
+	if grant["resource_id"] != "62c8b0ca15f840aca61cc627fd7fc2f6" {
+		t.Fatal("A4 asset grant was not persisted")
+	}
+}
 func assertConcurrentGrant(t *testing.T, f *fixture, hosts []string) {
 	t.Helper()
 	f.request("demo-admin", "DELETE", grantPath+"/grant-app", nil, 200)

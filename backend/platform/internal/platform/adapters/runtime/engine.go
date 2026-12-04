@@ -112,7 +112,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	if tool.failure != nil {
 		return Result{ModelUsage: usage.Snapshot()}, tool.failure
 	}
-	if len(tool.last) == 0 || tool.executionID == "" {
+	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") {
 		return Result{Content: "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。", ModelUsage: usage.Snapshot()}, nil
 	}
 	if state.FinalAnswer == "" {

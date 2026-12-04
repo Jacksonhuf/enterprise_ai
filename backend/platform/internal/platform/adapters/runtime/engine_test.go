@@ -248,3 +248,49 @@ func TestModelAnswerWithoutVerifiedExecutionRejected(t *testing.T) {
 		t.Fatalf("unsupported model conclusion accepted: %+v %v", result, err)
 	}
 }
+
+func TestContextOnlyToolCanProduceVerifiedAnswer(t *testing.T) {
+	t.Setenv("COGNARA_TEST_MODEL_KEY", "local-protocol-fixture-key")
+	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
+	modelHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		hasResult := false
+		for _, message := range req.Messages {
+			hasResult = hasResult || message["role"] == "tool"
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if !hasResult {
+			fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"context-call\",\"type\":\"function\",\"function\":{\"name\":\"cognitive_get_asset_context\",\"arguments\":\"{\\\"asset_id\\\":\\\"inventory-policy\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n")
+			return
+		}
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"资产为渠道库存管理制度。\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer modelHost.Close()
+	models, err := New([]ModelConfig{{ID: "fixture-model", Name: "fixture", Model: "fixture", BaseURL: modelHost.URL + "/v1", APIKeyEnv: "COGNARA_TEST_MODEL_KEY", HTTP: modelHost.Client()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contextHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/v1/assets/context" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"items":[{"asset_id":"inventory-policy","resolved_version":"v1"}],"context_receipt":"opaque"}`)
+	}))
+	defer contextHost.Close()
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "inventory-policy"}}
+	request.Release.Config.CapabilityRefs.ToolNames = []string{"cognitive_get_asset_context"}
+	engine := &Engine{
+		Models:    models,
+		Client:    &cognitive.Client{BaseURL: contextHost.URL, ServiceToken: "fixture", SigningKey: []byte("fixture-key")},
+		Authorize: func(governance.Principal, string, string, string) bool { return true },
+	}
+	result, err := engine.Run(context.Background(), request)
+	if err != nil || !strings.Contains(result.Content, "渠道库存管理制度") || result.ExecutionID != "" || len(result.CheckedResources) != 1 {
+		t.Fatalf("context-only answer rejected: %+v %v", result, err)
+	}
+}
