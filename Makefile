@@ -89,8 +89,9 @@ check-host-session-live-fg: bootstrap
 check-host-formal-live: bootstrap
 	mkdir -p backend/platform/.devdata
 	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/r15-weknora-server ./cmd/server
+	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/r15-cognara-migrate-revocations ./cmd/cognara-migrate-revocations
 	python3 scripts/check-weknora-host-session.py backend/platform/.devdata/r15-weknora-server
-	python3 scripts/check-weknora-host-session.py --formal-env backend/platform/.devdata/r15-weknora-server
+	python3 scripts/check-weknora-host-session.py --formal-env --revocation-migrator backend/platform/.devdata/r15-cognara-migrate-revocations backend/platform/.devdata/r15-weknora-server
 
 .PHONY: check-r14-hard-exit check-r19-dual-process
 check-r14-hard-exit: bootstrap
@@ -105,7 +106,7 @@ dev-ui: bootstrap
 	cd frontend && npm ci && npm run dev
 
 check: bootstrap check-de
-	cd backend/platform && GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications
+	cd backend/platform && GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-revocations
 	cd frontend && npm run test:cognara && npx vue-tsc --noEmit -p tsconfig.cognara.json && npm run build
 
 .PHONY: check-postgres check-mysql-outbox-e2e build-dev verify-runtime verify-postgres rehearse-mysql-pitr rehearse-prometheus-scrape rehearse-alertmanager-notification
@@ -119,7 +120,7 @@ outbox-mysql-dev-smoke: bootstrap
 	python3 scripts/outbox_mysql_dev_smoke.py
 check-postgres: bootstrap
 	@test -n "$${COGNARA_TEST_POSTGRES_DSN}" || (echo 'Set a dedicated COGNARA_TEST_POSTGRES_DSN' >&2; exit 1)
-	cd backend/platform && COGNARA_REQUIRE_POSTGRES_TESTS=1 GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications
+	cd backend/platform && COGNARA_REQUIRE_POSTGRES_TESTS=1 GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-revocations
 
 build-dev: bootstrap
 	mkdir -p backend/platform/.devdata

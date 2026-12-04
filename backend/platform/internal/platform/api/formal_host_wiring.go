@@ -369,6 +369,11 @@ func buildFormalPlatformRuntimeWithAuth(
 			providerName = "WeKnora 企业账号"
 		}
 	}
+	revocations, revErr := openFormalRevocationChecker(context.Background(), store)
+	if revErr != nil {
+		_ = store.Close()
+		return nil, nil, revErr
+	}
 	server := &Server{
 		AllowDemoIdentities:    false,
 		ResolveBrowserIdentity: HostBrowserIdentityResolver(cfg.DefaultScope),
@@ -376,7 +381,7 @@ func buildFormalPlatformRuntimeWithAuth(
 		hostMCP:                tools,
 		HostModels:             hostModels,
 		IdentityDirectory:      directory,
-		RevocationChecker:      governance.NewRevocationList(),
+		RevocationChecker:      revocations,
 		AuthProviderName:       providerName,
 		AuthLoginURL:           cfg.SSOLoginURL,
 		Models:                 models,
@@ -445,4 +450,11 @@ func buildFormalPlatformRuntimeWithAuth(
 	}
 
 	return &host.ApplicationSessions{Handler: handler}, cleanup, nil
+}
+
+func openFormalRevocationChecker(ctx context.Context, store *app.Store) (governance.RevocationChecker, error) {
+	if db, dialect := store.SQLDB(); db != nil && dialect != "" {
+		return governance.NewSQLRevocationStore(ctx, db, dialect)
+	}
+	return governance.NewRevocationList(), nil
 }

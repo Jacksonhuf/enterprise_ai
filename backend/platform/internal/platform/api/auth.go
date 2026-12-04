@@ -70,23 +70,36 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	revoked := false
-	if revoker, ok := s.RevocationChecker.(governance.TokenRevoker); ok && revoker != nil {
-		now := time.Now().UTC()
-		if s.Now != nil {
-			now = s.Now().UTC()
+	now := time.Now().UTC()
+	if s.Now != nil {
+		now = s.Now().UTC()
+	}
+	cutoff := now
+	if p.IssuedAt > 0 {
+		if iat := time.Unix(p.IssuedAt, 0).UTC(); iat.After(cutoff) {
+			cutoff = iat
 		}
+	}
+	var exp time.Time
+	if p.Expires > 0 {
+		exp = time.Unix(p.Expires, 0).UTC()
+	}
+
+	if persistent, ok := s.RevocationChecker.(governance.PersistentTokenRevoker); ok && persistent != nil {
 		if strings.TrimSpace(p.TokenID) != "" {
-			var exp time.Time
-			if p.Expires > 0 {
-				exp = time.Unix(p.Expires, 0).UTC()
+			if err := persistent.RevokeTokenContext(r.Context(), p.TokenID, exp); err != nil {
+				s.event(p, "identity.logout", p.UserID, "failed", "")
+				return fail(503, "CAPABILITY_UNAVAILABLE", "令牌撤销状态暂不可用")
 			}
-			revoker.RevokeToken(p.TokenID, exp)
 		}
-		cutoff := now
-		if p.IssuedAt > 0 {
-			if iat := time.Unix(p.IssuedAt, 0).UTC(); iat.After(cutoff) {
-				cutoff = iat
-			}
+		if err := persistent.RevokeSubjectBeforeContext(r.Context(), p.TenantID, p.UserID, cutoff); err != nil {
+			s.event(p, "identity.logout", p.UserID, "failed", "")
+			return fail(503, "CAPABILITY_UNAVAILABLE", "令牌撤销状态暂不可用")
+		}
+		revoked = true
+	} else if revoker, ok := s.RevocationChecker.(governance.TokenRevoker); ok && revoker != nil {
+		if strings.TrimSpace(p.TokenID) != "" {
+			revoker.RevokeToken(p.TokenID, exp)
 		}
 		revoker.RevokeSubjectBefore(p.TenantID, p.UserID, cutoff)
 		revoked = true

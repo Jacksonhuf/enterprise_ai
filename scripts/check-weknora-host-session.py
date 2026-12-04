@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
+import hmac
 import json
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -260,7 +264,33 @@ def check_configured_application_routes(base: str, owner: str, other: str) -> st
     return session_id
 
 
-def check_formal_env_fail_closed_startup(binary: Path, temp: Path) -> None:
+def run_revocation_migrator(
+    migrator: Path | None,
+    sqlite_path: Path,
+    mode: str,
+) -> subprocess.CompletedProcess[str]:
+    if migrator is not None:
+        cmd = [str(migrator), "--driver", "sqlite", "--sqlite-path", str(sqlite_path), mode]
+    else:
+        cmd = [
+            "go",
+            "run",
+            "-tags=nomsgpack",
+            "./cmd/cognara-migrate-revocations",
+            "--driver",
+            "sqlite",
+            "--sqlite-path",
+            str(sqlite_path),
+            mode,
+        ]
+    return subprocess.run(cmd, cwd=PLATFORM, capture_output=True, text=True, timeout=60)
+
+
+def check_formal_env_fail_closed_startup(
+    binary: Path,
+    temp: Path,
+    migrator: Path | None,
+) -> None:
     env = {
         **os.environ,
         "DB_DRIVER": "sqlite",
@@ -306,15 +336,92 @@ def check_formal_env_fail_closed_startup(binary: Path, temp: Path) -> None:
     if proc2.returncode == 0:
         raise RuntimeError("formal host unexpectedly started with insecure http COGNARA_IDENTITY_DIR_URL")
 
+    # Valid formal config against an unmigrated SQLite DB must fail closed AND must not run DDL.
+    unmigrated_db = temp / "unmigrated-fg.sqlite"
+    unmigrated_env = {
+        **env,
+        "COGNARA_STORE_PATH": str(unmigrated_db),
+        "COGNARA_SIGNING_KEY": "r15-formal-env-signing-key-32bytes",
+    }
+    proc3 = subprocess.run(
+        [str(binary)],
+        cwd=PLATFORM,
+        env=unmigrated_env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    if proc3.returncode == 0:
+        raise RuntimeError("formal host unexpectedly started against unmigrated revocation schema")
+    if unmigrated_db.exists():
+        with sqlite3.connect(str(unmigrated_db)) as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='cognara_fg_revocations'"
+            ).fetchone()
+            if row and row[0] != 0:
+                raise RuntimeError("formal host startup unexpectedly auto-created cognara_fg_revocations")
+    check_unmigrated = run_revocation_migrator(migrator, unmigrated_db, "--check")
+    if check_unmigrated.returncode == 0:
+        raise RuntimeError("cognara-migrate-revocations --check unexpectedly passed on unmigrated DB")
+
+
+def sign_delegation_token(
+    tenant_id: str,
+    user_id: str,
+    role: str,
+    scope: str,
+    app_id: str,
+    signing_key: str,
+) -> str:
+    now = int(time.time()) - 2
+    payload = {
+        "tenant_id": tenant_id,
+        "actor_user_id": user_id,
+        "name": "R15 Owner",
+        "role": role,
+        "scope": scope,
+        "application_id": app_id,
+        "audience": "cognitive-business",
+        "purpose": "execution",
+        "iat": now,
+        "expires": now + 300,
+    }
+    encoded = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    ).rstrip(b"=").decode("ascii")
+    sig = base64.urlsafe_b64encode(
+        hmac.new(signing_key.encode("utf-8"), encoded.encode("utf-8"), hashlib.sha256).digest()
+    ).rstrip(b"=").decode("ascii")
+    return f"{encoded}.{sig}"
+
+
+def introspect_delegation(internal_base: str, service_token: str, delegation: str) -> bool:
+    req = urllib.request.Request(
+        f"{internal_base}/internal/v1/identity/introspect",
+        data=json.dumps({"audience": "cognitive-business", "purpose": "execution"}).encode("utf-8"),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {service_token}",
+            "X-Delegation-Token": delegation,
+            "Content-Type": "application/json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        if resp.status != 200:
+            raise RuntimeError(f"introspect returned HTTP {resp.status}")
+        body = json.loads(resp.read().decode("utf-8"))
+        return bool(body.get("active"))
+
 
 def check_formal_env_application_routes(
     base: str,
     internal_base: str,
     service_token: str,
+    prev_signing_key: str,
     owner: str,
     other: str,
-) -> str:
-    status, auth_mode = request(base, "GET", "/api/v1/cognitive/auth-mode")
+) -> tuple[str, str]:
+    status, auth_mode = request(base, "GET", "/api/v1/cognitive/auth-mode", token=owner)
     if (
         status != 200
         or auth_mode.get("auth_mode") != "shared_sso"
@@ -419,10 +526,27 @@ def check_formal_env_application_routes(
     if status != 404:
         raise RuntimeError(f"formal-env unknown cognitive session returned HTTP {status}, want 404")
     check_native_only_session_guards(base, owner, unknown_id)
+
+    # R09+R10+R15: delegation signed with COGNARA_PREVIOUS_SIGNING_KEYS is active
+    # before logout, immediately revoked by POST /api/v1/cognitive/logout, and
+    # remains revoked after server restart (verified on server-2 via shared SQL).
+    delegation = sign_delegation_token(
+        str(me["tenant_id"]),
+        owner_user_id,
+        "admin",
+        "east",
+        app_id,
+        prev_signing_key,
+    )
+    if not introspect_delegation(internal_base, service_token, delegation):
+        raise RuntimeError("formal-env previous-key delegation was not active before logout")
+
     # Logout revokes subject delegation tokens via wired RevocationChecker.
     status, logout_resp = request(base, "POST", "/api/v1/cognitive/logout", {}, owner)
     if status != 200 or logout_resp.get("logged_out") is not True or logout_resp.get("revoked") is not True:
         raise RuntimeError(f"formal-env logout returned HTTP {status}: {logout_resp}")
+    if introspect_delegation(internal_base, service_token, delegation):
+        raise RuntimeError("formal-env delegation remained active immediately after logout")
 
     status, _ = request(base, "GET", "/api/v1/cognitive/me", token=owner)
     if status != 401:
@@ -430,7 +554,7 @@ def check_formal_env_application_routes(
     status, _ = request(base, "GET", "/api/v1/cognitive/me", token=other)
     if status != 200:
         raise RuntimeError(f"other WeKnora session returned HTTP {status}, want 200")
-    return app_id
+    return app_id, delegation
 
 
 def check_application_messages(base: str, owner: str, session_id: str) -> None:
@@ -447,12 +571,19 @@ def main() -> int:
                         help="run a cmd/server Go test binary with the isolated F/G provider")
     parser.add_argument("--formal-env", action="store_true",
                         help="run the real cmd/server binary with COGNARA_FORMAL_ENABLED=true")
+    parser.add_argument("--revocation-migrator", default="",
+                        help="optional built cognara-migrate-revocations binary for --formal-env")
     args = parser.parse_args()
     if args.fg_fixture and args.formal_env:
         raise SystemExit("--fg-fixture and --formal-env are mutually exclusive")
     binary = Path(args.server).resolve()
     if not binary.is_file():
         raise SystemExit(f"server binary does not exist: {binary}")
+    migrator: Path | None = None
+    if args.revocation_migrator:
+        migrator = Path(args.revocation_migrator).resolve()
+        if not migrator.is_file():
+            raise SystemExit(f"revocation migrator binary does not exist: {migrator}")
 
     marker = uuid.uuid4().hex[:8]
     password = "R15Strong!234"
@@ -468,13 +599,26 @@ def main() -> int:
             internal_base = ""
             service_token = "r15-formal-env-service-token"
             if args.formal_env:
-                check_formal_env_fail_closed_startup(binary, temp)
+                check_formal_env_fail_closed_startup(binary, temp, migrator)
+                fg_db = temp / "fg-formal.sqlite"
+                apply_res = run_revocation_migrator(migrator, fg_db, "--apply")
+                if apply_res.returncode != 0:
+                    raise RuntimeError(
+                        f"explicit revocation migration failed (rc={apply_res.returncode}): "
+                        f"{apply_res.stdout} {apply_res.stderr}"
+                    )
+                check_res = run_revocation_migrator(migrator, fg_db, "--check")
+                if check_res.returncode != 0:
+                    raise RuntimeError(
+                        f"revocation schema --check failed after --apply (rc={check_res.returncode}): "
+                        f"{check_res.stdout} {check_res.stderr}"
+                    )
                 internal_port = free_port()
                 internal_base = f"http://127.0.0.1:{internal_port}"
                 formal_env = {
                     "COGNARA_FORMAL_ENABLED": "true",
                     "COGNARA_STORE_DRIVER": "sqlite",
-                    "COGNARA_STORE_PATH": str(temp / "fg-formal.sqlite"),
+                    "COGNARA_STORE_PATH": str(fg_db),
                     "COGNARA_COGNITIVE_URL": "http://127.0.0.1:18081",
                     "COGNARA_SERVICE_TOKEN": service_token,
                     "COGNARA_SIGNING_KEY": "r15-formal-env-signing-key-32bytes",
@@ -499,11 +643,17 @@ def main() -> int:
             )
             application_session_id = ""
             logged_out_token = ""
+            revoked_delegation = ""
             if args.fg_fixture:
                 application_session_id = check_configured_application_routes(base, owner_token, other_token)
             elif args.formal_env:
-                application_session_id = check_formal_env_application_routes(
-                    base, internal_base, service_token, owner_token, other_token
+                application_session_id, revoked_delegation = check_formal_env_application_routes(
+                    base,
+                    internal_base,
+                    service_token,
+                    formal_env["COGNARA_PREVIOUS_SIGNING_KEYS"],
+                    owner_token,
+                    other_token,
                 )
                 logged_out_token = owner_token
                 owner_token = login(base, f"r15-owner-{marker}@example.com", password)
@@ -607,6 +757,10 @@ def main() -> int:
                 if status != 200 or restored_id != application_session_id:
                     raise RuntimeError(
                         f"formal-env F/G application did not survive restart: HTTP {status} {fg_restored}"
+                    )
+                if introspect_delegation(internal_base, service_token, revoked_delegation):
+                    raise RuntimeError(
+                        "formal-env revoked delegation became active again after cmd/server restart"
                     )
             status, body = request(
                 base,
