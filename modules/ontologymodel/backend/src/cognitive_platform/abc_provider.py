@@ -6,15 +6,17 @@ from typing import Protocol
 
 from mysql.connector.abstracts import MySQLConnectionAbstract
 
+from cognitive_platform.domains.a_assets import a5_mysql
 from cognitive_platform.domains.a_assets.a123_mysql import MySQLRepository as AssetRepository
 from cognitive_platform.domains.a_assets.a123_service import AssetService, ResponsibilityDirectory
 from cognitive_platform.domains.a_assets.a123_sources import ProfessionalSources
 from cognitive_platform.domains.a_assets.a4_model import (
-    A4Reader, ContextLevel, ContextQuery, DiscoverQuery, DiscoveryScope, ExactReference, View,
+    A4Reader, ContextLevel, ContextQuery, DiscoverQuery, DiscoveryScope, ExactReference, ExecutionReferences, View,
 )
 from cognitive_platform.domains.a_assets.a4_mysql import MySQLProjection
 from cognitive_platform.domains.a_assets.a4_search import SearchSources
 from cognitive_platform.domains.a_assets.a4_service import A4Service
+from cognitive_platform.domains.a_assets.a5_associations import AssociationService
 from cognitive_platform.domains.a_assets.a5_mysql import MySQLRepository as MappingRepository
 from cognitive_platform.domains.a_assets.a5_service import A5Service, StructureReader
 from cognitive_platform.domains.a_assets.a6_model import AssetVersion, ConsumerDependency
@@ -62,6 +64,7 @@ class AbcConnections:
     b1: Connect
     c1: Connect
     c2: Connect
+    a5_associations: Connect | None = None
 
 
 class B2Reviews(Protocol):
@@ -174,6 +177,7 @@ def build_abc_providers(
     b2: B2Dependencies | None = None,
     b3: B3Dependencies | None = None,
     responsibility_directory: ResponsibilityDirectory | None = None,
+    execution_references: ExecutionReferences | None = None,
 ) -> AbcProviders:
     """Build read/query services without opening any of the supplied connections."""
     if not isinstance(connections, AbcConnections):
@@ -181,6 +185,8 @@ def build_abc_providers(
     for name in ("a123", "a4", "a5", "a6", "b1", "c1", "c2"):
         if not callable(getattr(connections, name)):
             raise TypeError(f"connections.{name} must be callable")
+    if connections.a5_associations is not None and not callable(connections.a5_associations):
+        raise TypeError("connections.a5_associations must be callable")
     for name, provider, method in (
         ("identity_provider", identity_provider, "authenticate"),
         ("policy_provider", policy_provider, "grant"),
@@ -200,6 +206,9 @@ def build_abc_providers(
         raise ValueError("cursor_key must be at least 32 bytes")
     if version_compatibility is not None:
         _require_method("version_compatibility", version_compatibility, "check")
+    if execution_references is not None:
+        _require_method("execution_references", execution_references, "read")
+        _require_method("version_compatibility", version_compatibility, "proof_ref")
     if annotation_verifier is not None:
         _require_method("annotation_verifier", annotation_verifier, "effective_revision")
     if responsibility_directory is not None:
@@ -226,7 +235,8 @@ def build_abc_providers(
     semantic = B1Search(b1, annotation_verifier=annotation_verifier)
     b1_approval = B1LifecycleAdapter(b1, reviewer_verifier=reviewer_verifier)
     c1 = C1Service(C1Repository(connections.c1), **providers)
-    a5 = A5Service(MappingRepository(connections.a5), b1=b1, c1=c1, structure=structure_reader, **providers)
+    mappings = MappingRepository(connections.a5)
+    a5 = A5Service(mappings, b1=b1, c1=c1, structure=structure_reader, **providers)
     b2_service = B2Service(B2Repository(b2.connect), access=access, semantic=semantic) if b2 else None
     references = ReferenceReader(b1=b1, semantic=semantic, b2=b2_service, c1=c1)
     b3_service = B3Service(B3Repository(b3.connect), access=access, references=references) if b3 else None
@@ -249,13 +259,19 @@ def build_abc_providers(
         assets, effective, references, resource_effectivity=b3.resource_effectivity if b3 else None,
         compatibility=b3.reference_compatibility if b3 else None,
     )
+    ordinary_repository = mappings
+    if connections.a5_associations is not None:
+        ordinary_repository = a5_mysql.MySQLRepository(connections.a5_associations)
+    ordinary = AssociationService(ordinary_repository, access=access, effective_versions=effective, semantic=semantic)
     search = SearchSources(
         b1=semantic, b2=b2_service, b3=b3_service, effective_versions=effective, access=access, formal=formal,
+        ordinary=ordinary,
     )
     a4 = A4Service(
         assets, lifecycle, b1, approvals, access=access, discovery_scope=discovery_scope,
         search_sources=search, projection=MySQLProjection(connections.a4), identity_provider=identity_provider,
         cursor_key=cursor_key, b2=b2_service, b3=b3_service, formal_references=formal,
+        associations=search, execution_references=execution_references, compatibility=version_compatibility,
     )
     dependencies = PublicDependencies(a5=a5, b1=b1, c1=c1, a6=lifecycle, approvals=b1_approval,
                                       readiness=resource_readiness)

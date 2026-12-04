@@ -22,4 +22,10 @@
 
 公开集合面向消费，仅供已有的授权读取和查询方法。A4 入口复用 `A4Request`。默认 Router 在缺少受信请求装配时返回 503，已装配业务拒绝转 404。`/health` 为探活。C2 正式供给采用同进程 `QueryProvider`。
 
-B2.4/2.5、图/文档运行查询、A5 关联投影与 A4 BE-08 执行引用不在本工厂首轮装配中。需要额外证明的专业引用或能力按原契约关闭。D3 关联和 G2 审计沿用 [BE-10](BE-10_c2_runtime_provider_contract.md#L20)，[BE-08 Reader](BE-08_abc_integration_version_consumption_contract.md) 限其固定场景。
+标准装配通过现有 A5 关联服务和 A4 读取投影提供普通关联。边和目标仍经 A4 及 A5 授权和精确版本复核。受信宿主提供候选范围和请求证据。缺少必需权威时按现有契约关闭。
+
+宿主可通过 `AbcConnections(..., a5_associations=connect_a5_associations_readonly)` 注入普通关联专用的惰性 MySQL 连接工厂。连接指向同一 A5 元数据库，只需读取 `a5_ordinary_association` 的 `association_id`、`source_asset_id`、`association_json`、`withdrawn_at` 列。显式注入时，普通关联始终使用专用连接；连接故障按现有契约关闭投影。省略该工厂时，沿用 `connections.a5` 的只读事务。Mapping 和 C2 的原有依赖仍使用 `connections.a5`。
+
+宿主可选传入已有 `execution_references: ExecutionReferences`。启用时同一 `version_compatibility` 端口须同时提供 `check` 和 `proof_ref`，后者确认正式依赖与资产版本的精确证明。装配只校验接口形状。执行引用的提供方负责通过正式读接口验证当前依赖并按请求证据授权，A4 按 BE-09 独立复核引用和证明。有证明时沿用 `COMPATIBLE`，缺证据或依赖已失效时返回 `NOT_READY`。消费者继续独立校验执行权限及实际数据范围。
+
+B2.4/2.5、图/文档运行查询仍超出本工厂范围。D3 关联和 G2 审计沿用 [BE-10](BE-10_c2_runtime_provider_contract.md#L20)，[BE-08 Reader](BE-08_abc_integration_version_consumption_contract.md) 限其固定场景。
