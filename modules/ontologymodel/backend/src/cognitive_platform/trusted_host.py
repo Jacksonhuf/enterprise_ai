@@ -1,0 +1,206 @@
+"""Explicit standalone host for the trusted A/B/C HTTP facade.
+
+The default ``cognitive_platform.main:app`` remains a fail-closed development
+entry point. Production hosts opt in through this module and provide an
+adapter that owns identity verification, policy decisions, database
+connections, and readiness checks.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+import importlib
+import os
+import re
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from cognitive_platform.abc_provider import AbcProviders
+from cognitive_platform.composition import (
+    TrustedHttpRuntime,
+    compose_api,
+    compose_route_inventory,
+)
+
+
+_ADAPTER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$")
+_ENVIRONMENTS = frozenset({"test", "preprod", "production"})
+
+
+class TrustedHostConfigurationError(ValueError):
+    """Raised when the standalone host cannot establish a trusted assembly."""
+
+
+@dataclass(frozen=True, repr=False)
+class TrustedHostSettings:
+    """Deployment settings required before a trusted adapter is invoked.
+
+    The issuer, audience, and JWKS URL describe the identity trust boundary.
+    Adapters may use them to verify tokens locally or to corroborate a
+    separately configured introspection endpoint. Secrets remain in the
+    adapter's environment and are not stored on this object.
+    """
+
+    adapter: str
+    environment: str
+    issuer: str
+    audience: str
+    jwks_url: str
+    mysql_database: str
+    identity_mode: str = "jwks"
+
+    @classmethod
+    def from_env(cls, environ: dict[str, str] | None = None) -> "TrustedHostSettings":
+        values = os.environ if environ is None else environ
+        settings = cls(
+            adapter=values.get("TRUSTED_HOST_ADAPTER", "").strip(),
+            environment=values.get("TRUSTED_HOST_ENV", "").strip().lower(),
+            issuer=values.get("TRUSTED_HOST_ISSUER", "").strip(),
+            audience=values.get("TRUSTED_HOST_AUDIENCE", "").strip(),
+            jwks_url=values.get("TRUSTED_HOST_JWKS_URL", "").strip(),
+            mysql_database=values.get("MYSQL_DATABASE", "").strip(),
+            identity_mode=values.get("TRUSTED_HOST_IDENTITY_MODE", "jwks").strip().lower(),
+        )
+        settings.validate()
+        return settings
+
+    def validate(self) -> None:
+        if _ADAPTER.fullmatch(self.adapter) is None:
+            raise TrustedHostConfigurationError(
+                "TRUSTED_HOST_ADAPTER must use the form module:callable"
+            )
+        if self.environment not in _ENVIRONMENTS:
+            raise TrustedHostConfigurationError(
+                "TRUSTED_HOST_ENV must be test, preprod, or production"
+            )
+        if not self.mysql_database:
+            raise TrustedHostConfigurationError("MYSQL_DATABASE is required")
+        if self.identity_mode not in {"jwks", "weknora-local"}:
+            raise TrustedHostConfigurationError(
+                "TRUSTED_HOST_IDENTITY_MODE must be jwks or weknora-local"
+            )
+        if self.environment == "test":
+            return
+        if not self.issuer or not self.audience:
+            raise TrustedHostConfigurationError(
+                "TRUSTED_HOST_ISSUER and TRUSTED_HOST_AUDIENCE are required outside test"
+            )
+        if self.identity_mode == "jwks" and not self.jwks_url.startswith("https://"):
+            raise TrustedHostConfigurationError(
+                "TRUSTED_HOST_JWKS_URL must be HTTPS outside test"
+            )
+
+
+def _always_ready() -> None:
+    return None
+
+
+@dataclass(frozen=True, repr=False)
+class TrustedHostBindings:
+    """Concrete providers and request authority supplied by a deployment adapter."""
+
+    providers: AbcProviders
+    runtime: TrustedHttpRuntime
+    readiness: Callable[[], None] = field(default=_always_ready, repr=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.providers, AbcProviders):
+            raise TypeError("providers must be AbcProviders")
+        if not isinstance(self.runtime, TrustedHttpRuntime):
+            raise TypeError("runtime must be TrustedHttpRuntime")
+        if not callable(self.readiness):
+            raise TypeError("readiness must be callable")
+
+
+def _load_adapter(settings: TrustedHostSettings) -> TrustedHostBindings:
+    module_name, separator, attribute = settings.adapter.partition(":")
+    if not separator:
+        raise TrustedHostConfigurationError("trusted host adapter is not configured")
+    try:
+        factory = getattr(importlib.import_module(module_name), attribute)
+    except (ImportError, AttributeError):
+        raise TrustedHostConfigurationError("trusted host adapter could not be loaded") from None
+    if not callable(factory):
+        raise TrustedHostConfigurationError("trusted host adapter must be callable")
+    try:
+        bindings = factory(settings)
+    except Exception:
+        raise TrustedHostConfigurationError("trusted host adapter initialization failed") from None
+    if not isinstance(bindings, TrustedHostBindings):
+        raise TrustedHostConfigurationError(
+            "trusted host adapter must return TrustedHostBindings"
+        )
+    return bindings
+
+
+def _ready(readiness: Callable[[], None]) -> bool:
+    try:
+        readiness()
+    except Exception:
+        return False
+    return True
+
+
+def create_app(
+    *,
+    settings: TrustedHostSettings | None = None,
+    adapter_factory: Callable[[TrustedHostSettings], TrustedHostBindings] | None = None,
+) -> FastAPI:
+    """Create the standalone trusted host.
+
+    ``adapter_factory`` is intended for host integration tests. Normal
+    deployments select an adapter with ``TRUSTED_HOST_ADAPTER``.
+    """
+
+    resolved = settings or TrustedHostSettings.from_env()
+    resolved.validate()
+    bindings = (
+        adapter_factory(resolved)
+        if adapter_factory is not None
+        else _load_adapter(resolved)
+    )
+    if not isinstance(bindings, TrustedHostBindings):
+        raise TrustedHostConfigurationError(
+            "adapter must return TrustedHostBindings"
+        )
+
+    original = bindings.runtime
+
+    def gated_evidence(request: Request) -> object | None:
+        if not _ready(bindings.readiness):
+            return None
+        return original.a4_evidence(request)
+
+    def gated_verify_bearer(token: str) -> object:
+        bindings.readiness()
+        return original.verify_bearer(token)
+
+    runtime = TrustedHttpRuntime(
+        a4_evidence=gated_evidence,
+        verify_bearer=gated_verify_bearer,
+        workbench=original.workbench,
+        model_scope=original.model_scope,
+    )
+    app = compose_api(bindings.providers, runtime)
+    app.state.trusted_host_environment = resolved.environment
+    app.state.trusted_host_audience = resolved.audience
+    app.state.trusted_host_routes = compose_route_inventory(app)
+
+    @app.get("/readyz")
+    def readiness() -> JSONResponse:
+        ready = _ready(bindings.readiness)
+        return JSONResponse(
+            {"status": "ready" if ready else "unavailable"},
+            status_code=200 if ready else 503,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    return app
+
+
+def app_from_env() -> FastAPI:
+    """Uvicorn factory used by the standalone production deployment."""
+
+    return create_app()
