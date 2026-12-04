@@ -1,0 +1,164 @@
+"""Fail-closed tests for the one-asset pre-production C2 runtime."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from cognitive_platform.domains.c_resources.c2_model import ConfigRef, Query, QueryRequest
+from cognitive_platform.preprod_c2 import (
+    PreprodC2ConfigurationError,
+    PreprodC2Manifest,
+    PreprodC2Ports,
+)
+from cognitive_platform.shared.security_context import (
+    CallMode,
+    Principal,
+    PrincipalKind,
+    SecurityContext,
+)
+
+
+ASSET = "a" * 32
+MAPPING = "fixture-mapping"
+SUBJECT = "urn:fixture:customer-order/1"
+DEPENDENCY = "d" * 64
+
+
+def config(revision: int = 1, digest_char: str = "1") -> ConfigRef:
+    return ConfigRef.model_validate(
+        {
+            "key": {"asset_id": ASSET, "mapping_id": MAPPING},
+            "revision": revision,
+            "digest": digest_char * 64,
+        }
+    )
+
+
+def manifest_payload(tmp_path):
+    ref = config()
+    return {
+        "asset_id": ASSET,
+        "mapping_id": MAPPING,
+        "query_id": "fixture-query",
+        "config": ref.model_dump(mode="json"),
+        "binding": {
+            "config": ref.model_dump(mode="json"),
+            "validation_ref": "fixture-validation",
+            "instance_ref": "fixture-ontop",
+            "ontop_version": "5.5.0",
+            "readonly_identity_ref": "fixture-readonly",
+            "scope_proof_ref": "fixture-scope",
+        },
+        "endpoint": "http://127.0.0.1:18730/sparql",
+        "connection": {
+            "source_id": "fixture-source",
+            "source_revision": 1,
+            "host": "127.0.0.1",
+            "port": 3306,
+            "credential_ref": "fixture-readonly",
+        },
+        "dependency_revision": DEPENDENCY,
+        "scope": {
+            "tenant_id": "3",
+            "users": ["3/fixture-user"],
+            "applications": ["3/fixture-app"],
+            "subject_iris": [SUBJECT],
+        },
+        "audit_file": str(tmp_path / "audit.jsonl"),
+        "class_iri": "urn:fixture:CustomerOrder",
+    }
+
+
+def write_manifest(tmp_path, payload) -> object:
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return PreprodC2Manifest.load(path)
+
+
+def context(user: str = "3/fixture-user", application: str = "3/fixture-app") -> SecurityContext:
+    return SecurityContext(
+        CallMode.DELEGATED,
+        Principal(PrincipalKind.USER, user),
+        Principal(PrincipalKind.APPLICATION, application),
+        "fixture",
+    )
+
+
+def request(
+    *,
+    ref: ConfigRef | None = None,
+    object_item: str = "customer-order",
+    field_item: str | None = None,
+    subject: str | None = SUBJECT,
+) -> QueryRequest:
+    return QueryRequest(
+        config=ref or config(),
+        call_id="fixture-query-call",
+        query=Query(
+            object_item=object_item,
+            field_item=field_item,
+            subject=subject,
+            operation="COUNT",
+        ),
+    )
+
+
+def test_manifest_rejects_binding_to_a_different_config(tmp_path) -> None:
+    payload = manifest_payload(tmp_path)
+    payload["binding"]["config"] = config(2, "2").model_dump(mode="json")
+
+    with pytest.raises(PreprodC2ConfigurationError):
+        write_manifest(tmp_path, payload)
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://10.0.0.1:18730/sparql",
+        "http://127.0.0.1:18730/query",
+    ],
+)
+def test_manifest_rejects_non_loopback_plaintext_or_wrong_endpoint(
+    tmp_path, endpoint: str
+) -> None:
+    payload = manifest_payload(tmp_path)
+    payload["endpoint"] = endpoint
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(PreprodC2ConfigurationError):
+        PreprodC2Manifest.load(path)
+
+
+def test_manifest_accepts_remote_https_ontop_endpoint(tmp_path) -> None:
+    payload = manifest_payload(tmp_path)
+    payload["endpoint"] = "https://ontop.example/sparql"
+    manifest = write_manifest(tmp_path, payload)
+
+    assert manifest.endpoint == "https://ontop.example/sparql"
+
+
+def test_scope_accepts_only_exact_user_application_config_and_subject(tmp_path) -> None:
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest_payload(tmp_path)), encoding="utf-8")
+    ports = PreprodC2Ports(manifest_path, lambda: pytest.fail("unexpected database access"))
+
+    assert ports.resolve_scope(object(), context(), request()) is not None
+    assert ports.resolve_scope(object(), context(user="4/foreign"), request()) is None
+    assert ports.resolve_scope(
+        object(), context(application="3/foreign-app"), request()
+    ) is None
+    assert ports.resolve_scope(object(), context(), request(ref=config(2, "2"))) is None
+    assert ports.resolve_scope(
+        object(),
+        context(),
+        request(subject="urn:fixture:customer-order/2"),
+    ) is None
+    assert ports.resolve_scope(
+        object(), context(), request(object_item="foreign-object")
+    ) is None
+    assert ports.resolve_scope(
+        object(), context(), request(field_item="related")
+    ) is None

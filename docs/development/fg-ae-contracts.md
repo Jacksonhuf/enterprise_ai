@@ -17,7 +17,7 @@ V0.3｜2026-11-15｜工程协作草案，替代V0.2作为当前接入设计
 | 内部API | 沿用13个核心操作，补充5个按能力开关启用的提案，共18个；详细Schema见配套OpenAPI |
 | 浏览器API | 复用已有聊天等路由；平台应用管理、选择器和证据代理为新增提案，不与18个内部操作混算 |
 | 首期运行 | 同租户、已验证在线用户；后台Agent、跨租户、IM、Embed分别验证后再启用 |
-| 执行子集 | 直接执行只形式化BASIC_METRIC与BASIC_RULE；其他能力在专业载荷与数据范围协议完成前拒绝 |
+| 执行子集 | 直接执行形式化RELATIONAL_SEMANTIC_QUERY、BASIC_METRIC与BASIC_RULE；关系语义查询只接受A/B/C `ConfigRef`与受控QueryRequest，其他能力在专业载荷与数据范围协议完成前拒绝 |
 
 不新增全局BFF、第二套会话平台或按A—G拆出的七个微服务。G1/G2/G4目前是Go进程内模块；跨后端才产生网络调用。
 
@@ -167,7 +167,7 @@ E服务非空SUCCESS输出必须在返回前通过不可变服务定义的output
 服务定义提交时还会用Draft7 check_schema校验input_schema与output_schema本身；
 非法Schema返回INVALID_REQUEST且不写入服务目录，避免运行期才出现未受控SchemaError。
 
-FGX-06直接执行的当前兼容Profile要求capability为BASIC_METRIC/BASIC_RULE，target或asset_ref恰有一个且asset_id为1—128字符，payload为对象，幂等键1—256字符；可选preconditions、execution_options和关联字段须符合已知类型/长度/边界，未知字段拒绝。为了兼容现行Go，preconditions/correlation_context仍可省略，payload.rule_ref和asset_ref别名暂保留；这些差异不构成正式Schema冻结。
+FGX-06直接执行的当前兼容Profile要求capability为RELATIONAL_SEMANTIC_QUERY/BASIC_METRIC/BASIC_RULE，target或asset_ref恰有一个且asset_id为1—128字符，payload为对象，幂等键1—256字符；可选preconditions、execution_options和关联字段须符合已知类型/长度/边界，未知字段拒绝。关系语义查询必须携带A/B/C签发的精确`ConfigRef`和受控查询形状，不接受自由SQL/SPARQL。为了兼容现行Go，preconditions/correlation_context仍可省略，payload.rule_ref和asset_ref别名暂保留；这些差异不构成正式Schema冻结。
 
 直接执行`execution_options.max_rows`在进入D前规范化为envelope的`limit`，原请求
 摘要不变；`max_rows`与`limit`同时出现时返回INVALID_REQUEST，避免两个行数口径

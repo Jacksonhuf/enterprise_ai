@@ -1617,7 +1617,7 @@
             }
           }
         ],
-        "description": "Proposed minimal profile. Other three capability types deliberately rejected until domain schemas are specified. Not a deployed API."
+        "description": "Proposed minimal profile. Relational semantic queries accept only an A/B/C-issued ConfigRef and controlled query IR; graph and document capabilities remain rejected until their domain schemas and data-scope contracts are specified. Not a deployed production API."
       },
       "ToolExecutionArguments": {
         "type": "object",
@@ -1693,7 +1693,7 @@
             }
           }
         ],
-        "description": "Proposed minimal profile. Other three capability types deliberately rejected until domain schemas are specified. Not a deployed API."
+        "description": "Proposed minimal profile. Relational semantic queries accept only an A/B/C-issued ConfigRef and controlled query IR; graph and document capabilities remain rejected until their domain schemas and data-scope contracts are specified. Not a deployed production API."
       },
       "Dependency": {
         "type": "object",
