@@ -6,7 +6,6 @@ existing F/G validation catalogue remains unchanged.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from typing import Any
@@ -15,6 +14,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from .errors import DeError
+from .fg_json_store import loads_json
 
 
 MAX_A4_RESPONSE_BYTES = 1024 * 1024
@@ -109,7 +109,7 @@ class A4AssetResolver:
             )
             raise DeError(code, message)
         try:
-            body = json.loads(response.content)
+            body = loads_json(response.content.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             raise DeError(
                 "CAPABILITY_UNAVAILABLE", "A4 asset context response is invalid"
