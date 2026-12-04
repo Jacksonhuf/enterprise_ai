@@ -140,7 +140,13 @@ import { Input as TInput } from "tdesign-vue-next/es/input";
 import { Select as TSelect } from "tdesign-vue-next/es/select";
 import { ref, computed, onBeforeUnmount, onMounted, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { hostAuthRequest, credentialVersion } from "../api";
+import {
+  APIError,
+  credentialVersion,
+  formatAPIError,
+  hostAuthRecoveryAction,
+  hostAuthRequest,
+} from "../api";
 import Brand from "../components/Brand.vue";
 import { useCognaraAuth } from "../stores/auth";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
@@ -181,8 +187,12 @@ async function submitHostLogin() {
     await auth.loginWithToken(session.token, session.refresh_token);
     if (pageActive) await router.push("/apps");
   } catch (e) {
+    if (e instanceof APIError && hostAuthRecoveryAction(e) === "login") {
+      hostAction.value = "login";
+      password.value = "";
+    }
     if (pageActive) {
-      error.value = (e as Error).message;
+      error.value = formatAPIError(e);
       announceAssertive(error.value);
     }
   } finally {
