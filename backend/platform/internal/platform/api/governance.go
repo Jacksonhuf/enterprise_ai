@@ -306,7 +306,7 @@ func (s *Server) createGrant(w http.ResponseWriter, r *http.Request) error {
 			}
 		} else {
 			resource, ok := st.Apps[req.ResourceID]
-			valid = ok && resource.TenantID == p.TenantID && req.ResourceType == "APPLICATION" && req.Action == "application.use"
+			valid = ok && resource.TenantID == p.TenantID && req.ResourceType == "APPLICATION" && applicationGrantActionSupported(req.Action)
 		}
 		if !valid {
 			return fail(400, "INVALID_REQUEST", "资源或操作不在当前支持的授权集合内")

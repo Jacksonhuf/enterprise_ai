@@ -98,3 +98,40 @@ func TestInternalCallbacksRejectEmptyKeyDelegationButAllowServiceOnlyEvents(t *t
 		t.Fatal("event deduplication changed")
 	}
 }
+
+func TestConfigurationDelegationOmitsAbsentReleaseAndTurn(t *testing.T) {
+	f := setup(t)
+	p, _ := governance.DemoIdentity("demo-engineer")
+	p.ApplicationID = "channel-replenishment"
+	p.Audience = "cognitive-business"
+	p.Purpose = "application_configuration"
+	delegation := governance.Sign(p, f.server.SigningKey)
+	raw, _ := json.Marshal(map[string]any{
+		"audience": p.Audience,
+		"purpose":  p.Purpose,
+	})
+	req, _ := http.NewRequest(http.MethodPost, f.host.URL+"/internal/v1/identity/introspect", bytes.NewReader(raw))
+	req.Header.Set("Authorization", "Bearer "+f.server.ServiceToken)
+	req.Header.Set("X-Delegation-Token", delegation)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("introspect status=%d body=%s", resp.StatusCode, body)
+	}
+	out := decode(t, body)
+	principal, ok := out["principal_context"].(map[string]any)
+	if out["active"] != true || !ok || principal["application_id"] != p.ApplicationID {
+		t.Fatalf("configuration delegation rejected: %s", body)
+	}
+	if _, exists := principal["application_release_id"]; exists {
+		t.Fatal("absent release ID was emitted as an empty string")
+	}
+	if _, exists := principal["turn_id"]; exists {
+		t.Fatal("absent turn ID was emitted as an empty string")
+	}
+}

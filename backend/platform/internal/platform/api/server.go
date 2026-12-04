@@ -275,6 +275,27 @@ func isA4AssetID(id string) bool {
 }
 
 func (s *Server) canResource(st app.State, p governance.Principal, kind, id, action string) bool {
+	if kind == "APPLICATION" {
+		a, ok := st.Apps[id]
+		if !ok || a.TenantID != p.TenantID {
+			return false
+		}
+		switch action {
+		case applicationActionUse:
+			return s.canUse(st, p, a)
+		case applicationActionEdit, applicationActionPublish:
+			return s.canApplicationAction(context.Background(), st, p, a, action)
+		default:
+			return false
+		}
+	}
+	if p.Purpose == "application_configuration" && p.ApplicationID != "" {
+		a, ok := st.Apps[p.ApplicationID]
+		if !ok {
+			return false
+		}
+		return s.canApplicationConfigurationResource(st, p, a, kind, id, action)
+	}
 	if p.TenantID == "" || p.Scope == "" {
 		return false
 	}
@@ -348,8 +369,8 @@ func (s *Server) getAppFromState(st app.State, p governance.Principal, id string
 		return a, fail(404, "ASSET_UNAVAILABLE", "应用不存在或不可访问")
 	}
 	if build {
-		if err := s.requireBuild(p); err != nil {
-			return a, err
+		if !s.canManageApplication(st, p, a) {
+			return a, fail(403, "AUTHORIZATION_DENIED", "当前账户没有应用管理权限")
 		}
 	} else if !s.canUse(st, p, a) {
 		return a, fail(403, "AUTHORIZATION_DENIED", "当前账户没有应用使用权")
@@ -476,19 +497,26 @@ func page[T any](items []T, r *http.Request) (map[string]any, error) {
 func (s *Server) listApps(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
 	manage := r.URL.Query().Get("purpose") == "MANAGE"
-	if manage {
-		if e := s.requireBuild(p); e != nil {
-			return e
-		}
-	}
 	st := s.Store.ReadOperational()
 	items := []app.App{}
 	for _, a := range st.Apps {
 		if a.TenantID != p.TenantID {
 			continue
 		}
-		if !manage && !s.canUse(st, p, a) {
-			continue
+		if manage {
+			canManage := s.canManageApplication(st, p, a)
+			if !canManage && p.Role != "admin" {
+				continue
+			}
+			if !canManage {
+				a.Draft = app.Config{Basic: a.Draft.Basic}
+				a.Revision = ""
+				a.Releases = nil
+			}
+		} else {
+			if !s.canUse(st, p, a) {
+				continue
+			}
 		}
 		if !manage {
 			rel, _ := app.Current(a)
@@ -560,6 +588,15 @@ func (s *Server) createApp(w http.ResponseWriter, r *http.Request) error {
 	}
 	if req.ExpectedTemplateRevision != nil && (req.Mode != "TEMPLATE" || strings.TrimSpace(*req.ExpectedTemplateRevision) == "") {
 		return fail(400, "INVALID_REQUEST", "模板版本仅用于从已有应用复制，且不能为空")
+	}
+	if req.Mode == "TEMPLATE" {
+		source, e := s.getApp(p, req.TemplateID, true)
+		if e != nil {
+			return e
+		}
+		if e = s.requireApplicationAction(p, source, applicationActionEdit); e != nil {
+			return e
+		}
 	}
 	cfg := blankApplicationConfig(req.Name, req.Description)
 	template := ""
@@ -638,7 +675,11 @@ func validateConfig(c app.Config) error {
 }
 func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
-	if _, e := s.getApp(p, r.PathValue("app_id"), true); e != nil {
+	a, e := s.getApp(p, r.PathValue("app_id"), true)
+	if e != nil {
+		return e
+	}
+	if e = s.requireApplicationAction(p, a, applicationActionEdit); e != nil {
 		return e
 	}
 	var req struct {
@@ -659,7 +700,7 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	var out app.App
-	e := s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
+	e = s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
 		a := st.Apps[r.PathValue("app_id")]
 		if a.Revision != req.Expected {
 			return fail(409, "VERSION_INCOMPATIBLE", "草稿已被更新，请刷新后比较")
@@ -684,6 +725,14 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
+	if e = s.requireApplicationAction(p, a, applicationActionPublish); e != nil {
+		return e
+	}
+	configurationPrincipal := p
+	configurationPrincipal.ApplicationID = a.ID
+	configurationPrincipal.ReleaseID = ""
+	configurationPrincipal.TurnID = ""
+	configurationPrincipal.Purpose = "application_configuration"
 	var req struct {
 		Revision string `json:"expected_draft_revision"`
 	}
@@ -711,9 +760,8 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	refs := []map[string]any{}
-	p.Purpose = "application_configuration"
 	if len(a.Draft.CapabilityRefs.AssetRefs) > 0 {
-		raw, err := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/context", map[string]any{"asset_refs": a.Draft.CapabilityRefs.AssetRefs, "level": "SUMMARY"}, "")
+		raw, err := s.Client.Do(r.Context(), configurationPrincipal, "POST", "/internal/v1/assets/context", map[string]any{"asset_refs": a.Draft.CapabilityRefs.AssetRefs, "level": "SUMMARY"}, "")
 		if err != nil {
 			return err
 		}
@@ -744,8 +792,7 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	}
 	validationID := app.ID("mcp_validation")
 	if len(refs) > 0 {
-		p.Purpose = "application_configuration"
-		b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/references/validate", map[string]any{"references": refs, "draft_revision": a.Revision, "purpose": "APPLICATION_RELEASE"}, "")
+		b, e := s.Client.Do(r.Context(), configurationPrincipal, "POST", "/internal/v1/references/validate", map[string]any{"references": refs, "draft_revision": a.Revision, "purpose": "APPLICATION_RELEASE"}, "")
 		if e != nil {
 			return e
 		}
@@ -776,7 +823,11 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 }
 func (s *Server) release(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
-	if _, e := s.getApp(p, r.PathValue("app_id"), true); e != nil {
+	a, e := s.getApp(p, r.PathValue("app_id"), true)
+	if e != nil {
+		return e
+	}
+	if e = s.requireApplicationAction(p, a, applicationActionPublish); e != nil {
 		return e
 	}
 	var req struct {
@@ -796,7 +847,7 @@ func (s *Server) release(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	var out app.Release
-	e := s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
+	e = s.Store.UpdateOperationalContext(r.Context(), func(st *app.State) error {
 		a := st.Apps[r.PathValue("app_id")]
 		c, ok := st.Checks[req.CheckID]
 		if !ok || c.AppID != a.ID || c.UserID != p.UserID || c.Revision != a.Revision || req.Revision != a.Revision || time.Now().After(c.ExpiresAt) {
@@ -1220,8 +1271,12 @@ func (s *Server) InternalHandler() http.Handler {
 		ctx := map[string]any{"tenant_id": p.TenantID, "actor_user_id": p.UserID, "client": client, "mode": mode, "delegation_id": app.ID("delegation"), "audience": p.Audience, "expires_at": time.Unix(p.Expires, 0).UTC().Format(time.RFC3339)}
 		if p.ApplicationID != "" {
 			ctx["application_id"] = p.ApplicationID
-			ctx["application_release_id"] = p.ReleaseID
-			ctx["turn_id"] = p.TurnID
+			if p.ReleaseID != "" {
+				ctx["application_release_id"] = p.ReleaseID
+			}
+			if p.TurnID != "" {
+				ctx["turn_id"] = p.TurnID
+			}
 		}
 		Write(w, map[string]any{"active": true, "principal_context": ctx})
 	}))
@@ -1245,7 +1300,7 @@ func (s *Server) InternalHandler() http.Handler {
 		scopes := []map[string]string{}
 		if allow {
 			decision = "ALLOW"
-			scopes = append(scopes, map[string]string{"resource_id": req.Resource.ID, "scope_ref": "scope-east-42"})
+			scopes = append(scopes, map[string]string{"resource_id": req.Resource.ID, "scope_ref": applicationScopeRef(p.TenantID, p.Scope)})
 		}
 		Write(w, map[string]any{"decision": decision, "decision_id": app.ID("decision"), "policy_revision": "demo-policy-v1", "scope_constraints": scopes})
 	}))
