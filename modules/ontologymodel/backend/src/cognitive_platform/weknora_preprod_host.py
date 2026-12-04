@@ -55,6 +55,8 @@ class WeKnoraPreprodConfig:
     mysql_password: str = field(repr=False)
     weknora_database: Path
     weknora_jwt_secret: bytes = field(repr=False)
+    governance_service_token: str = field(repr=False)
+    governance_signing_key: bytes = field(repr=False)
     policy_file: Path
     approval_file: Path
     issuer: str
@@ -73,6 +75,12 @@ class WeKnoraPreprodConfig:
         secret = weknora_env.get("JWT_SECRET", "")
         if not secret:
             raise WeKnoraPreprodConfigurationError("WeKnora JWT secret is unavailable")
+        service_token = weknora_env.get("COGNARA_SERVICE_TOKEN", "")
+        signing_key = weknora_env.get("COGNARA_SIGNING_KEY", "")
+        if not service_token or not signing_key:
+            raise WeKnoraPreprodConfigurationError(
+                "F/G service token or signing key is unavailable"
+            )
         return cls(
             mysql_host=_required_env("MYSQL_HOST"),
             mysql_port=int(_required_env("MYSQL_PORT")),
@@ -83,6 +91,8 @@ class WeKnoraPreprodConfig:
                 _required_env("WEKNORA_DB_PATH", "/opt/cognara/weknora.db")
             ),
             weknora_jwt_secret=secret.encode(),
+            governance_service_token=service_token,
+            governance_signing_key=signing_key.encode(),
             policy_file=Path(_required_env("ABC_PREPROD_POLICY_FILE")),
             approval_file=Path(_required_env("ABC_PREPROD_APPROVAL_FILE")),
             issuer=settings.issuer,
@@ -181,7 +191,16 @@ class WeKnoraAuthority:
 
     def request_evidence(self, request) -> WeKnoraEvidence | None:
         values = request.headers.getlist("authorization")
-        if len(values) != 1 or not values[0].startswith("Bearer "):
+        if len(values) != 1:
+            return None
+        delegation = request.headers.get("x-delegation-token", "")
+        if delegation:
+            if not hmac.compare_digest(
+                values[0], "Bearer " + self._config.governance_service_token
+            ):
+                return None
+            return self._delegation_evidence(delegation)
+        if not values[0].startswith("Bearer "):
             return None
         token = values[0].removeprefix("Bearer ")
         try:
@@ -198,6 +217,49 @@ class WeKnoraAuthority:
             None,
             f"weknora-preprod:{tenant}",
         )
+        return WeKnoraEvidence(token, tenant, user, context)
+
+    def _delegation_evidence(self, token: str) -> WeKnoraEvidence | None:
+        try:
+            encoded, encoded_signature = token.split(".")
+            signature = _b64url(encoded_signature)
+            expected = hmac.new(
+                self._config.governance_signing_key, encoded.encode(), "sha256"
+            ).digest()
+            if not hmac.compare_digest(expected, signature):
+                return None
+            claims = json.loads(_b64url(encoded))
+        except (ValueError, TypeError, json.JSONDecodeError):
+            return None
+        if (
+            type(claims) is not dict
+            or not isinstance(claims.get("expires"), int)
+            or claims["expires"] <= int(datetime.now(UTC).timestamp())
+            or claims.get("audience") != self._config.audience
+            or not isinstance(claims.get("tenant_id"), str)
+            or not claims["tenant_id"].strip()
+            or not isinstance(claims.get("actor_user_id"), str)
+            or not claims["actor_user_id"].strip()
+        ):
+            return None
+        tenant, user = claims["tenant_id"], claims["actor_user_id"]
+        application = claims.get("application_id")
+        if application:
+            if not isinstance(application, str):
+                return None
+            context = SecurityContext(
+                CallMode.DELEGATED,
+                Principal(PrincipalKind.USER, f"{tenant}/{user}"),
+                Principal(PrincipalKind.APPLICATION, f"{tenant}/{application}"),
+                f"g1-preprod:{tenant}",
+            )
+        else:
+            context = SecurityContext(
+                CallMode.DIRECT,
+                Principal(PrincipalKind.USER, f"{tenant}/{user}"),
+                None,
+                f"g1-preprod:{tenant}",
+            )
         return WeKnoraEvidence(token, tenant, user, context)
 
     def authenticate(self, evidence: object) -> SecurityContext | None:

@@ -20,6 +20,8 @@ from cognitive_platform.weknora_preprod_host import (
 ASSET = "a" * 32
 OWNER = "real-user"
 SECRET = b"fixture-secret"
+SERVICE_TOKEN = "fixture-service-token"
+SIGNING_KEY = b"fixture-signing-key"
 
 
 def encode(value: bytes) -> str:
@@ -55,10 +57,16 @@ class Headers:
         assert name == "authorization"
         return self._values
 
+    def get(self, name, default=""):
+        if name == "x-delegation-token":
+            return self._delegation
+        return default
+
 
 class Request:
-    def __init__(self, values):
+    def __init__(self, values, delegation=""):
         self.headers = Headers(values)
+        self.headers._delegation = delegation
 
 
 @pytest.fixture
@@ -89,17 +97,19 @@ def config(tmp_path) -> WeKnoraPreprodConfig:
     approval = tmp_path / "approval.json"
     approval.write_text("{}", encoding="utf-8")
     return WeKnoraPreprodConfig(
-        "127.0.0.1",
-        3306,
-        "fixture-db",
-        "fixture-user",
-        "fixture-password",
-        auth_db,
-        SECRET,
-        policy,
-        approval,
-        "weknora",
-        "cognitive-business",
+        mysql_host="127.0.0.1",
+        mysql_port=3306,
+        mysql_database="fixture-db",
+        mysql_user="fixture-user",
+        mysql_password="fixture-password",
+        weknora_database=auth_db,
+        weknora_jwt_secret=SECRET,
+        governance_service_token=SERVICE_TOKEN,
+        governance_signing_key=SIGNING_KEY,
+        policy_file=policy,
+        approval_file=approval,
+        issuer="weknora",
+        audience="cognitive-business",
     )
 
 
@@ -140,6 +150,53 @@ def test_missing_or_duplicate_authorization_is_rejected(config) -> None:
     authority = WeKnoraAuthority(config)
     assert authority.request_evidence(Request([])) is None
     assert authority.request_evidence(Request(["Bearer one", "Bearer two"])) is None
+
+
+def delegation_token(**changes) -> str:
+    payload = {
+        "tenant_id": "3",
+        "actor_user_id": OWNER,
+        "application_id": "application-1",
+        "audience": "cognitive-business",
+        "purpose": "application_configuration",
+        "expires": int((datetime.now(UTC) + timedelta(minutes=5)).timestamp()),
+    }
+    payload.update(changes)
+    encoded = encode(json.dumps(payload, separators=(",", ":")).encode())
+    import hashlib
+    import hmac
+
+    signature = hmac.new(SIGNING_KEY, encoded.encode(), hashlib.sha256).digest()
+    return f"{encoded}.{encode(signature)}"
+
+
+def test_fg_delegation_creates_dual_identity_evidence(config) -> None:
+    authority = WeKnoraAuthority(config)
+    evidence = authority.request_evidence(
+        Request(
+            [f"Bearer {SERVICE_TOKEN}"],
+            delegation=delegation_token(),
+        )
+    )
+    assert evidence is not None
+    assert evidence.context.user.subject == f"3/{OWNER}"
+    assert evidence.context.client.subject == "3/application-1"
+    assert evidence.context.mode.value == "delegated"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        delegation_token(expires=1),
+        delegation_token(audience="wrong"),
+        delegation_token(actor_user_id=""),
+    ],
+)
+def test_invalid_fg_delegation_is_rejected(config, value) -> None:
+    evidence = WeKnoraAuthority(config).request_evidence(
+        Request([f"Bearer {SERVICE_TOKEN}"], delegation=value)
+    )
+    assert evidence is None
 
 
 def test_explicit_policy_allows_only_configured_subject_and_asset(config) -> None:
