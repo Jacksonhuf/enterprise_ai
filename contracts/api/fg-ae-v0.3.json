@@ -2278,7 +2278,10 @@
               "service.discover",
               "reference.validate",
               "execution.cancel",
-              "service_execution.read"
+              "service_execution.read",
+              "application.use",
+              "application.edit",
+              "application.publish"
             ]
           },
           "resource": {
