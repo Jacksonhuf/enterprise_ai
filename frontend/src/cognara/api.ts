@@ -136,6 +136,87 @@ export async function logoutRemote(token: string, hostSession = false): Promise<
 type HostSession = { token: string; refresh_token: string };
 export const hasHostSession = () => Boolean(readStorage("session", HOST_REFRESH_KEY));
 
+type HostAuthFailureBody = {
+  error?: {
+    code?: number | string;
+    message?: string;
+  } | string;
+  message?: string;
+  request_id?: string;
+};
+
+function hostAuthFailure(status: number, data: HostAuthFailureBody | null): APIError {
+  const nested = data?.error;
+  const serverCode = typeof nested === "object" ? String(nested?.code ?? "") : "";
+  const serverMessage = (
+    typeof nested === "string" ? nested : nested?.message || data?.message || ""
+  ).trim();
+  const normalized = serverMessage.toLowerCase();
+  const requestId = safeRequestID(data?.request_id);
+  if (
+    serverCode === "2500" ||
+    normalized.includes("user with this email already exists")
+  ) {
+    return new APIError(
+      status,
+      "ACCOUNT_EMAIL_EXISTS",
+      "该邮箱已注册。请返回登录；如忘记密码，请联系管理员重置。",
+      requestId,
+    );
+  }
+  if (
+    serverCode === "2501" ||
+    normalized.includes("user with this username already exists")
+  ) {
+    return new APIError(
+      status,
+      "ACCOUNT_USERNAME_EXISTS",
+      "该姓名已被使用，请换一个姓名。",
+      requestId,
+    );
+  }
+  if (normalized.includes("public registration is disabled")) {
+    return new APIError(
+      status,
+      "REGISTRATION_DISABLED",
+      "当前环境未开放个人注册，请联系管理员或使用邀请注册。",
+      requestId,
+    );
+  }
+  if (status === 401) {
+    return new APIError(status, "INVALID_CREDENTIALS", "邮箱或密码不正确。", requestId);
+  }
+  if (status === 429) {
+    return new APIError(status, "RATE_LIMITED", "请求过于频繁，请稍后重试。", requestId);
+  }
+  if (status >= 500) {
+    return new APIError(
+      status,
+      "HOST_AUTH_UNAVAILABLE",
+      "账号服务暂时不可用，请稍后重试。",
+      requestId,
+    );
+  }
+  if (status === 400 || status === 403) {
+    return new APIError(
+      status,
+      "HOST_AUTH_REJECTED",
+      "账号信息未通过校验，请检查姓名、邮箱和密码。",
+      requestId,
+    );
+  }
+  return new APIError(
+    status,
+    "HOST_AUTH_FAILED",
+    "账号请求未完成，请稍后重试或联系管理员。",
+    requestId,
+  );
+}
+
+export function hostAuthRecoveryAction(error: unknown): "login" | "" {
+  return error instanceof APIError && error.code === "ACCOUNT_EMAIL_EXISTS" ? "login" : "";
+}
+
 export async function hostAuthRequest<T>(operation: string, body?: unknown, accessToken = ""): Promise<T> {
   const response = await fetch("/api/v1/auth/" + operation, {
     method: body === undefined ? "GET" : "POST",
@@ -143,8 +224,14 @@ export async function hostAuthRequest<T>(operation: string, body?: unknown, acce
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw new APIError(response.status, "HOST_AUTH_FAILED", response.status === 429 ? "请求过于频繁，请稍后重试" : "账号请求未完成，请检查输入或联系管理员");
-  return response.json();
+  let data: HostAuthFailureBody | null = null;
+  try {
+    data = await response.json();
+  } catch {
+    if (response.ok) throw new APIError(response.status, "INVALID_RESPONSE", "账号服务返回了无效响应。");
+  }
+  if (!response.ok) throw hostAuthFailure(response.status, data);
+  return data as T;
 }
 
 let refreshing: { epoch: number; promise: Promise<boolean> } | undefined;

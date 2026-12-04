@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { api, APIError, sendTurn } from "./api";
+import {
+  api,
+  APIError,
+  hostAuthRecoveryAction,
+  hostAuthRequest,
+  sendTurn,
+} from "./api";
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
   value: { getItem: () => "demo-user" },
@@ -110,6 +116,95 @@ test("Request tracing preserves safe IDs and rejects unsafe response identifiers
   }
   assert.equal(second.requestId, undefined);
   assert.equal(formatAPIError(second), "服务不可用");
+});
+
+test("Host registration distinguishes duplicate email and switches back to login", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: { code: 1000, message: "user with this email already exists" },
+        }),
+        { status: 400 },
+      ),
+  );
+  let failure: any;
+  try {
+    await hostAuthRequest("register", {
+      email: "existing@example.com",
+      username: "Existing",
+      password: "not-a-secret",
+    });
+  } catch (error) {
+    failure = error;
+  }
+  assert.equal(failure instanceof APIError, true);
+  assert.equal(failure.status, 400);
+  assert.equal(failure.code, "ACCOUNT_EMAIL_EXISTS");
+  assert.match(failure.message, /已注册/);
+  assert.equal(hostAuthRecoveryAction(failure), "login");
+});
+
+test("Host registration reports duplicate usernames without leaving registration", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: { code: 1000, message: "user with this username already exists" },
+        }),
+        { status: 400 },
+      ),
+  );
+  let failure: any;
+  try {
+    await hostAuthRequest("register", {});
+  } catch (error) {
+    failure = error;
+  }
+  assert.equal(failure.code, "ACCOUNT_USERNAME_EXISTS");
+  assert.equal(hostAuthRecoveryAction(failure), "");
+});
+
+test("Host login and upstream failures use actionable non-secret messages", async (t) => {
+  let status = 401;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: {
+            code: 1001,
+            message: status === 401 ? "Login failed" : "database password leaked",
+          },
+          request_id: status === 503 ? "request_retry123" : undefined,
+        }),
+        { status },
+      ),
+  );
+  await assert.rejects(
+    () => hostAuthRequest("login", {}),
+    (error: any) =>
+      error instanceof APIError &&
+      error.code === "INVALID_CREDENTIALS" &&
+      error.message === "邮箱或密码不正确。",
+  );
+  status = 503;
+  await assert.rejects(
+    () => hostAuthRequest("login", {}),
+    (error: any) =>
+      error instanceof APIError &&
+      error.code === "HOST_AUTH_UNAVAILABLE" &&
+      error.requestId === "request_retry123" &&
+      !error.message.includes("password"),
+  );
 });
 
 test("isFailClosedStatus matches only 401/403/404 APIError instances", async () => {
