@@ -145,6 +145,7 @@ type PendingToolTurn struct {
 	Continuation       *ModelContinuation `json:"continuation,omitempty"`
 	ResumeAttempts     int                `json:"resume_attempts,omitempty"`
 	PreparedAnswer     *Message           `json:"prepared_answer,omitempty"`
+	ReadOnlyEvidence   bool               `json:"read_only_evidence,omitempty"`
 	DisableTitle       bool               `json:"disable_title,omitempty"`
 	TurnID             string             `json:"turn_id"`
 	ReleaseID          string             `json:"application_release_id"`

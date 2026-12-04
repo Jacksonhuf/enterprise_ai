@@ -182,3 +182,63 @@ func TestMetricOnlyAgentEvidenceAndRevocation(t *testing.T) {
 		t.Fatal("denied metric output was persisted")
 	}
 }
+
+func TestContextOnlyAgentAnswerPersists(t *testing.T) {
+	f := setup(t)
+	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
+	t.Setenv("COGNARA_CONTEXT_MODEL_KEY", "local-context-fixture")
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		hasTool := false
+		for _, m := range req.Messages {
+			hasTool = hasTool || m["role"] == "tool"
+		}
+		delta := map[string]any{"content": "资产为库存管理制度，版本 v1。"}
+		finish := "stop"
+		if !hasTool {
+			finish = "tool_calls"
+			delta = map[string]any{"tool_calls": []any{map[string]any{
+				"index": 0, "id": "context-provider-call", "type": "function",
+				"function": map[string]string{"name": "cognitive_get_asset_context", "arguments": `{"asset_id":"inventory-policy"}`},
+			}}}
+		}
+		raw, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", raw)
+	}))
+	defer provider.Close()
+	models, err := agentruntime.New([]agentruntime.ModelConfig{{
+		ID: "context-model", Name: "上下文模型协议夹具", BaseURL: provider.URL + "/v1", Model: "fixture",
+		APIKeyEnv: "COGNARA_CONTEXT_MODEL_KEY", HTTP: provider.Client(),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.server.Models = models
+	f.store.Update(func(st *app.State) error {
+		a := st.Apps["channel-replenishment"]
+		rel, _ := app.Current(a)
+		rel.ID = "context-model-release"
+		rel.Config.ModelPrompt.ModelID = "context-model"
+		rel.Config.CapabilityRefs.ToolNames = []string{"cognitive_get_asset_context"}
+		rel.Config.CapabilityRefs.ServiceRefs = nil
+		a.Releases = append(a.Releases, rel)
+		a.CurrentReleaseID = &rel.ID
+		st.Apps[a.ID] = a
+		return nil
+	})
+	id := f.session()
+	out := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "读取库存制度上下文"}, 200)
+	if !strings.Contains(string(out), "库存管理制度") {
+		t.Fatalf("context answer missing: %s", out)
+	}
+	session := f.store.Read().Sessions[id]
+	if len(session.Messages) != 2 || session.Messages[1].ExecutionID != "" ||
+		len(session.Messages[1].Resources) != 1 || session.Messages[1].Resources[0].Action != "asset.context.read" ||
+		session.PendingToolTurn != nil || session.ActiveTurnID != "" {
+		t.Fatalf("context-only turn was not persisted safely: %+v", session)
+	}
+}

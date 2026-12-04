@@ -1,0 +1,208 @@
+"""Resolve cognitive assets through the trusted A/B/C A4 host.
+
+The resolver is opt-in. When ``DE_A4_MODE`` is absent or ``legacy`` the
+existing F/G validation catalogue remains unchanged.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from typing import Any
+from urllib.parse import quote, urlsplit
+
+import httpx
+
+from .errors import DeError
+from .fg_json_store import loads_json
+
+
+MAX_A4_RESPONSE_BYTES = 1024 * 1024
+ASSET_ID = re.compile(r"^[a-f0-9]{32}$")
+_LEVELS = frozenset({"SUMMARY", "STANDARD", "EXECUTION_CONTEXT"})
+
+
+def _mode() -> str:
+    mode = os.getenv("DE_A4_MODE", "legacy").strip().lower()
+    if mode not in ("legacy", "abc"):
+        raise RuntimeError("DE_A4_MODE must be legacy or abc")
+    return mode
+
+
+def _base_url() -> str:
+    raw = os.getenv("DE_A4_URL", "").strip()
+    parsed = urlsplit(raw)
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise RuntimeError(
+            "DE_A4_URL must be an HTTP(S) base URL without userinfo, query or fragment"
+        )
+    return raw.rstrip("/")
+
+
+def validate_config() -> None:
+    if _mode() == "abc":
+        _base_url()
+        timeout = os.getenv("DE_A4_TIMEOUT_SECONDS", "8")
+        try:
+            value = float(timeout)
+        except ValueError as error:
+            raise RuntimeError("DE_A4_TIMEOUT_SECONDS must be numeric") from error
+        if not 0.1 <= value <= 30:
+            raise RuntimeError("DE_A4_TIMEOUT_SECONDS must be between 0.1 and 30")
+
+
+def configured() -> "A4AssetResolver | None":
+    return A4AssetResolver.from_env() if _mode() == "abc" else None
+
+
+class A4AssetResolver:
+    def __init__(self, base_url: str, timeout: float = 8.0):
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+
+    @classmethod
+    def from_env(cls) -> "A4AssetResolver":
+        validate_config()
+        return cls(_base_url(), float(os.getenv("DE_A4_TIMEOUT_SECONDS", "8")))
+
+    def _context(self, auth, asset_id: str, level: str) -> dict[str, Any]:
+        if not ASSET_ID.fullmatch(asset_id) or level not in _LEVELS:
+            raise DeError("INVALID_REQUEST", "A4 asset or context level is invalid")
+        url = (
+            f"{self.base_url}/api/a4/assets/{quote(asset_id, safe='')}/context"
+        )
+        try:
+            response = httpx.get(
+                url,
+                params={"level": level, "view": "CONSUMER"},
+                headers=auth.headers,
+                timeout=self.timeout,
+            )
+        except httpx.TimeoutException as error:
+            raise DeError(
+                "CAPABILITY_UNAVAILABLE", "A4 asset context timed out"
+            ) from error
+        except httpx.HTTPError as error:
+            raise DeError(
+                "CAPABILITY_UNAVAILABLE", "A4 asset context is unreachable"
+            ) from error
+        if len(response.content) > MAX_A4_RESPONSE_BYTES:
+            raise DeError("CAPABILITY_UNAVAILABLE", "A4 asset context is too large")
+        if response.status_code != 200:
+            mapping = {
+                400: ("INVALID_REQUEST", "A4 asset request is invalid"),
+                401: ("AUTHENTICATION_REQUIRED", "A4 credential is invalid"),
+                403: ("AUTHORIZATION_DENIED", "A4 asset access is denied"),
+                404: ("ASSET_UNAVAILABLE", "A4 asset is unavailable"),
+                409: ("VERSION_INCOMPATIBLE", "A4 asset version is incompatible"),
+            }
+            code, message = mapping.get(
+                response.status_code,
+                ("CAPABILITY_UNAVAILABLE", "A4 asset context is unavailable"),
+            )
+            raise DeError(code, message)
+        try:
+            body = loads_json(response.content.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise DeError(
+                "CAPABILITY_UNAVAILABLE", "A4 asset context response is invalid"
+            ) from error
+        if type(body) is not dict:
+            raise DeError(
+                "CAPABILITY_UNAVAILABLE", "A4 asset context response is invalid"
+            )
+        self._validate(body, asset_id, level)
+        return body
+
+    @staticmethod
+    def _validate(body: dict[str, Any], asset_id: str, level: str) -> None:
+        asset = body.get("asset")
+        version = asset.get("version") if type(asset) is dict else None
+        professional = body.get("professional", {})
+        if (
+            body.get("level") != level
+            or type(asset) is not dict
+            or asset.get("asset_id") != asset_id
+            or asset.get("status") != "EFFECTIVE"
+            or type(version) is not dict
+            or type(professional) not in (dict, type(None))
+        ):
+            raise DeError(
+                "CAPABILITY_UNAVAILABLE", "A4 asset context response is invalid"
+            )
+        resolved = version.get("package_version") or version.get("professional_version")
+        if not isinstance(resolved, str) or not 1 <= len(resolved) <= 128:
+            raise DeError(
+                "CAPABILITY_UNAVAILABLE", "A4 asset version is unavailable"
+            )
+
+    def context(
+        self, auth, asset_id: str, level: str
+    ) -> tuple[dict[str, Any], str]:
+        body = self._context(auth, asset_id, level)
+        asset = body["asset"]
+        version = asset["version"]
+        resolved = version.get("package_version") or version["professional_version"]
+        professional = dict(body.get("professional") or {})
+        professional["asset_name"] = asset.get("name")
+        professional["professional_ref"] = asset.get("professional_ref")
+        professional["activation_revision"] = version.get("activation_revision")
+        execution = body.get("execution") or {}
+        readiness = (
+            "READY"
+            if isinstance(execution, dict) and execution.get("status") == "COMPATIBLE"
+            else "NOT_READY"
+        )
+        return (
+            {
+                "asset_id": asset_id,
+                "resolved_version": resolved,
+                "professional_content": professional,
+                "execution_readiness": readiness,
+                "usage_constraints": [
+                    "A/B/C context is read-only; release and execution permission are checked separately."
+                ],
+                "related_refs": [],
+            },
+            resolved,
+        )
+
+    def validate_asset_reference(self, auth, reference: dict[str, Any]) -> str:
+        asset_id = reference.get("id")
+        version = reference.get("version")
+        if not isinstance(asset_id, str) or not ASSET_ID.fullmatch(asset_id):
+            return "VERSION_INCOMPATIBLE"
+        try:
+            body = self._context(auth, asset_id, "STANDARD")
+        except DeError as error:
+            return {
+                "AUTHORIZATION_DENIED": "DENIED",
+                "ASSET_UNAVAILABLE": "NOT_READY",
+                "VERSION_INCOMPATIBLE": "VERSION_INCOMPATIBLE",
+                "AUTHENTICATION_REQUIRED": "DENIED",
+                "CAPABILITY_UNAVAILABLE": "UNAVAILABLE",
+            }.get(error.code, "UNAVAILABLE")
+        asset = body["asset"]
+        resolved = asset["version"].get("package_version") or asset["version"][
+            "professional_version"
+        ]
+        if version != resolved:
+            return "VERSION_INCOMPATIBLE"
+        contract_revision = reference.get("contract_revision")
+        digest = (body.get("professional") or {}).get("package_digest")
+        activation = asset["version"].get("activation_revision")
+        if contract_revision is not None and contract_revision not in {
+            digest,
+            str(activation),
+            f"r{activation}",
+            f"activation:{activation}",
+        }:
+            return "VERSION_INCOMPATIBLE"
+        return "VALID"

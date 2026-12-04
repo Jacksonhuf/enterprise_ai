@@ -18,7 +18,7 @@ from fastapi import Body, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from . import d, e, resolver, scenario, store
+from . import asset_resolver, d, e, resolver, scenario, store
 from .config import DATA_DIR, boolean_env, startup_bootstrap_enabled
 from .errors import DeError
 from .fg_context import authorization
@@ -100,6 +100,7 @@ def _validate_startup_config() -> None:
     downstream = os.getenv("DE_FG_DOWNSTREAM", "rules").strip().lower()
     if downstream not in ("rules", "integrated"):
         raise RuntimeError("DE_FG_DOWNSTREAM must be rules or integrated")
+    asset_resolver.validate_config()
     for name in (
         "DE_STARTUP_BOOTSTRAP",
         "DE_FG_ASYNC_TASKS",
@@ -649,16 +650,23 @@ def _assets_context_request(request: Request, body: dict):
     refs, level = body["asset_refs"], body["level"]
     items = []
     versions: dict[str, str] = {}
+    a4 = asset_resolver.configured()
     for ref in refs:
         asset_id = ref["asset_id"]
         auth.check("ASSET", str(asset_id), "asset.context.read")
         try:
-            items.append(asset_context_items(str(asset_id), level))
+            if a4 is not None and asset_resolver.ASSET_ID.fullmatch(str(asset_id)):
+                item, resolved_version = a4.context(auth, str(asset_id), level)
+                items.append(item)
+            else:
+                item = asset_context_items(str(asset_id), level)
+                items.append(item)
+                resolved_version = item["resolved_version"]
         except DeError:
             raise
         except Exception as err:
             raise DeError("ASSET_UNAVAILABLE", "Asset not in F/G catalog") from err
-        versions[str(asset_id)] = "v1"
+        versions[str(asset_id)] = resolved_version
     receipt = issue_context_receipt(auth.principal, versions, level)
     return {"items": items, "context_receipt": receipt}
 
@@ -684,7 +692,11 @@ def _references_validate_request(request: Request, body: dict):
         "ReferenceValidationRequest",
     )
     return validate_references(
-        auth, body.get("references") or [], body.get("draft_revision") or "", body.get("purpose") or ""
+        auth,
+        body.get("references") or [],
+        body.get("draft_revision") or "",
+        body.get("purpose") or "",
+        resolver=asset_resolver.configured(),
     )
 
 
