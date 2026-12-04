@@ -1271,8 +1271,12 @@ func (s *Server) InternalHandler() http.Handler {
 		ctx := map[string]any{"tenant_id": p.TenantID, "actor_user_id": p.UserID, "client": client, "mode": mode, "delegation_id": app.ID("delegation"), "audience": p.Audience, "expires_at": time.Unix(p.Expires, 0).UTC().Format(time.RFC3339)}
 		if p.ApplicationID != "" {
 			ctx["application_id"] = p.ApplicationID
-			ctx["application_release_id"] = p.ReleaseID
-			ctx["turn_id"] = p.TurnID
+			if p.ReleaseID != "" {
+				ctx["application_release_id"] = p.ReleaseID
+			}
+			if p.TurnID != "" {
+				ctx["turn_id"] = p.TurnID
+			}
 		}
 		Write(w, map[string]any{"active": true, "principal_context": ctx})
 	}))
