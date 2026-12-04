@@ -7,6 +7,9 @@
 | `DE_FG_URL` | D/E 回调 F/G 基址（须与 F/G 对外 URL 一致） |
 | `FG_CATALOG_MODE` | `bridge`（默认，经 D/E discover）或 `abc`（BE-09 A4 HTTP） |
 | `ABC_BASE_URL` | 认知平台 HTTP 根（仅服务端；例如 `http://127.0.0.1:8050`） |
+| `DE_A4_MODE` | D/E 资产上下文来源：`legacy`（默认）或 `abc` |
+| `DE_A4_URL` | `DE_A4_MODE=abc` 时的可信 A4 服务端基址 |
+| `DE_A4_TIMEOUT_SECONDS` | A4 上下文读取超时，默认 8 秒，上限 30 秒 |
 
 ## 本地双进程
 
@@ -33,6 +36,26 @@ export ABC_BASE_URL=http://127.0.0.1:8050   # 本机验证；部署时指向已�
 在 `abc` 模式下，F/G 先校验当前浏览器身份及构建角色，再把同一 Bearer 凭据转交配置的 A4 源站。A/B 宿主通过 `TrustedHttpRuntime.a4_evidence` 独立核验签发方、受众、租户和权限，并据此构造 A4 请求证据。部署时使用受保护的连接，A4 源站应同时具备必要的撤权能力。
 
 `abc` 模式使用 A4 权威目录，拒绝、游标过期和上游不可用分别投影为现有错误信封。失败时需重试 A4。验证环境如需 D/E 目录，显式设置 `FG_CATALOG_MODE=bridge`。两种来源的游标分别处理。界面通过 `GET /api/v1/cognitive/runtime-status` 的 `catalog_source` 展示当前配置。
+
+## D/E A4 上下文与发布引用
+
+D/E 默认继续使用原 F/G 验证目录。需要验证 A4 稳定资产时，显式配置：
+
+```sh
+DE_A4_MODE=abc
+DE_A4_URL=http://127.0.0.1:18082
+```
+
+`POST /internal/v1/assets/context` 会把“服务凭据 + F/G 委托令牌”原样传给 A4，不使用客户端自报身份。成功响应投影为冻结的 `AssetContextResponse`，`resolved_version` 使用 A4 返回的实际包版本，不再固定为 `v1`。
+
+`POST /internal/v1/references/validate` 对 32 位 A4 稳定资产 ID 重新读取 A4 `STANDARD` 上下文，并核对：
+
+- 资产状态必须为 `EFFECTIVE`；
+- 引用版本必须等于 A4 当前包版本；
+- 可选 `contract_revision` 为包摘要或激活修订时，必须精确匹配；
+- A4 拒绝、不可用或响应不完整时不得返回 `VALID`。
+
+保留旧 F/G 场景资产、服务引用和 `DE_A4_MODE=legacy` 回归。A4 不可用时失败关闭，不回退旧目录。
 
 资产详情上下文（References 抽屉）：
 

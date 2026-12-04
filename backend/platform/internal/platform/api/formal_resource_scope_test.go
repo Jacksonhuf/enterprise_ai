@@ -32,6 +32,27 @@ func TestBuilderCatalogPolicyUsesAuthenticatedTenant(t *testing.T) {
 	}
 }
 
+func TestBuilderCatalogPolicyAllowsA4StableAssets(t *testing.T) {
+	server := &Server{}
+	builder := governance.Principal{
+		TenantID: "3",
+		UserID:   "real-builder",
+		Role:     "engineer",
+		Scope:    "east",
+	}
+	for _, action := range []string{"asset.discover", "asset.context.read", "reference.validate"} {
+		if !server.canResource(applications.State{}, builder, "ASSET", "62c8b0ca15f840aca61cc627fd7fc2f6", action) {
+			t.Fatalf("authenticated builder denied A4 asset action %s", action)
+		}
+	}
+	if server.canResource(applications.State{}, builder, "ASSET", "62C8B0CA15F840ACA61CC627FD7FC2F6", "asset.context.read") {
+		t.Fatal("non-canonical A4 asset ID must be rejected")
+	}
+	if server.canResource(applications.State{}, governance.Principal{TenantID: "3", UserID: "user", Role: "user", Scope: "east"}, "ASSET", "62c8b0ca15f840aca61cc627fd7fc2f6", "asset.context.read") {
+		t.Fatal("ordinary users must not receive builder A4 actions")
+	}
+}
+
 func TestCatalogPolicyStillDeniesUsersAndIncompletePrincipals(t *testing.T) {
 	server := &Server{}
 	for _, tc := range []struct {

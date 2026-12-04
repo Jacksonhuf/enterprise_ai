@@ -261,6 +261,19 @@ func (s *Server) canUseContext(ctx context.Context, st app.State, p governance.P
 func (s *Server) CanResource(p governance.Principal, kind, id, action string) bool {
 	return s.canResource(s.Store.ReadOperational(), p, kind, id, action)
 }
+
+func isA4AssetID(id string) bool {
+	if len(id) != 32 {
+		return false
+	}
+	for _, char := range id {
+		if (char < '0' || char > '9') && (char < 'a' || char > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) canResource(st app.State, p governance.Principal, kind, id, action string) bool {
 	if p.TenantID == "" || p.Scope == "" {
 		return false
@@ -275,7 +288,11 @@ func (s *Server) canResource(st app.State, p governance.Principal, kind, id, act
 		// explicit tenant-scoped grants below.
 		switch kind {
 		case "ASSET":
-			return (id == "inventory-policy" || id == "chip-gap-metric") && (action == "asset.discover" || action == "asset.context.read" || action == "reference.validate")
+			allowedAction := action == "asset.discover" || action == "asset.context.read" || action == "reference.validate"
+			// A4 owns the stable asset identity and tenant/scope decision. G1
+			// permits the builder action; the A4 response still has to authorize
+			// the exact asset and return it for the caller's tenant.
+			return allowedAction && (id == "inventory-policy" || id == "chip-gap-metric" || isA4AssetID(id))
 		case "SERVICE":
 			return id == "replenishment-gap" && (action == "service.discover" || action == "reference.validate")
 		}

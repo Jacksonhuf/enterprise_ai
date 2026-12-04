@@ -1004,7 +1004,13 @@ def validate_execution_context_receipt(
         )
 
 
-def validate_references(auth, refs: list[dict[str, Any]], revision: str, purpose: str) -> dict[str, Any]:
+def validate_references(
+    auth,
+    refs: list[dict[str, Any]],
+    revision: str,
+    purpose: str,
+    resolver=None,
+) -> dict[str, Any]:
     request = {
         "references": refs,
         "draft_revision": revision,
@@ -1018,22 +1024,33 @@ def validate_references(auth, refs: list[dict[str, Any]], revision: str, purpose
     status = "PASS"
     items: list[dict[str, Any]] = []
     fg_assets = {a["asset_id"]: a["effective_version"] for a in FG_ASSET_CATALOG}
-    published = {
-        (s["service_id"], s["version"])
-        for s in e.catalog()
-        if s.get("status") == "PUBLISHED"
-    }
+    published = (
+        {
+            (s["service_id"], s["version"])
+            for s in e.catalog()
+            if s.get("status") == "PUBLISHED"
+        }
+        if any(ref.get("kind") == "SERVICE" for ref in refs)
+        else set()
+    )
     for ref in refs:
         kind = ref.get("kind")
         rid = ref.get("id")
         version = ref.get("version")
-        valid = False
-        if kind == "ASSET" and rid in fg_assets and version == fg_assets[rid]:
-            valid = True
-        if kind == "SERVICE" and (rid, version) in published:
-            valid = True
-        st = "VALID" if valid else "VERSION_INCOMPATIBLE"
-        if not valid:
+        if (
+            kind == "ASSET"
+            and resolver is not None
+            and isinstance(rid, str)
+            and len(rid) == 32
+        ):
+            st = resolver.validate_asset_reference(auth, ref)
+        elif kind == "ASSET" and rid in fg_assets and version == fg_assets[rid]:
+            st = "VALID"
+        elif kind == "SERVICE" and (rid, version) in published:
+            st = "VALID"
+        else:
+            st = "VERSION_INCOMPATIBLE"
+        if st != "VALID":
             status = "BLOCKED"
         try:
             auth.check(kind or "ASSET", rid or "", "reference.validate")
