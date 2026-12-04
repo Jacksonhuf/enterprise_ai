@@ -55,6 +55,36 @@ configuration. It must not trust tenant, user, scopes, or candidate asset IDs
 from client headers. All A4 authorization remains inside the existing A/B/C
 services and fails closed on an unavailable dependency.
 
+## Temporary WeKnora Identity Adapter
+
+`cognitive_platform.weknora_preprod_host:build_bindings` is an explicitly
+temporary pre-production adapter. It:
+
+- verifies the current WeKnora HS256 access token;
+- requires the token row to remain active in WeKnora's SQLite auth database;
+- derives tenant and user only from verified token claims;
+- uses an exact, file-backed grant catalogue rather than an implicit allow-all
+  policy;
+- accepts only an asset whose A1, B1 and A6 records agree; and
+- does not claim OIDC issuer/audience/JWKS compliance.
+
+Use it only by setting `TRUSTED_HOST_IDENTITY_MODE=weknora-local`. This mode
+still requires an issuer name and audience label, but it cannot replace the
+formal IdP or revocation contract. Moving to the formal adapter must remove
+this mode from the deployed environment rather than silently retaining it in
+production.
+
+The temporary adapter additionally requires:
+
+| Variable | Meaning |
+|---|---|
+| `ABC_APP_USER` | Read-only application account |
+| `ABC_APP_PASSWORD` | Read-only application password |
+| `WEKNORA_ENV_FILE` | Root-owned WeKnora environment file containing `JWT_SECRET` |
+| `WEKNORA_DB_PATH` | WeKnora SQLite database used for durable token revocation |
+| `ABC_PREPROD_POLICY_FILE` | Exact per-principal A4/B1 grant catalogue |
+| `ABC_PREPROD_APPROVAL_FILE` | Approved Seed evidence used for B1 review verification |
+
 ## Health
 
 - `GET /health` is process liveness.

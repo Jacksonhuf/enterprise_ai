@@ -49,6 +49,7 @@ class TrustedHostSettings:
     audience: str
     jwks_url: str
     mysql_database: str
+    identity_mode: str = "jwks"
 
     @classmethod
     def from_env(cls, environ: dict[str, str] | None = None) -> "TrustedHostSettings":
@@ -60,6 +61,7 @@ class TrustedHostSettings:
             audience=values.get("TRUSTED_HOST_AUDIENCE", "").strip(),
             jwks_url=values.get("TRUSTED_HOST_JWKS_URL", "").strip(),
             mysql_database=values.get("MYSQL_DATABASE", "").strip(),
+            identity_mode=values.get("TRUSTED_HOST_IDENTITY_MODE", "jwks").strip().lower(),
         )
         settings.validate()
         return settings
@@ -75,13 +77,17 @@ class TrustedHostSettings:
             )
         if not self.mysql_database:
             raise TrustedHostConfigurationError("MYSQL_DATABASE is required")
+        if self.identity_mode not in {"jwks", "weknora-local"}:
+            raise TrustedHostConfigurationError(
+                "TRUSTED_HOST_IDENTITY_MODE must be jwks or weknora-local"
+            )
         if self.environment == "test":
             return
         if not self.issuer or not self.audience:
             raise TrustedHostConfigurationError(
                 "TRUSTED_HOST_ISSUER and TRUSTED_HOST_AUDIENCE are required outside test"
             )
-        if not self.jwks_url.startswith("https://"):
+        if self.identity_mode == "jwks" and not self.jwks_url.startswith("https://"):
             raise TrustedHostConfigurationError(
                 "TRUSTED_HOST_JWKS_URL must be HTTPS outside test"
             )

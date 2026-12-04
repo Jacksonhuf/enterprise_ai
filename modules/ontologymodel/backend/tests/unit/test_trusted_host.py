@@ -102,6 +102,19 @@ def test_complete_preprod_settings_are_accepted() -> None:
     value.validate()
 
 
+def test_local_identity_mode_does_not_require_jwks_but_still_requires_issuer_and_audience() -> None:
+    value = settings(
+        environment="preprod",
+        identity_mode="weknora-local",
+        issuer="weknora",
+        audience="cognitive-business",
+        jwks_url="",
+    )
+    value.validate()
+    with pytest.raises(TrustedHostConfigurationError, match="TRUSTED_HOST_AUDIENCE"):
+        replace(value, audience="").validate()
+
+
 def test_standalone_host_mounts_a4_and_does_not_expose_configuration() -> None:
     scene = OfflineScene()
     value = settings(

@@ -1,0 +1,164 @@
+"""Security tests for the temporary WeKnora pre-production adapter."""
+
+from datetime import UTC, datetime, timedelta
+import base64
+import json
+from pathlib import Path
+import sqlite3
+
+import pytest
+
+from cognitive_platform.domains.g_governance.access_control import AccessRequest
+from cognitive_platform.shared.security_context import Principal, PrincipalKind
+from cognitive_platform.weknora_preprod_host import (
+    ExplicitGrantPolicy,
+    WeKnoraAuthority,
+    WeKnoraPreprodConfig,
+)
+
+
+ASSET = "a" * 32
+OWNER = "real-user"
+SECRET = b"fixture-secret"
+
+
+def encode(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).decode().rstrip("=")
+
+
+def token(claims: dict, secret: bytes = SECRET) -> str:
+    header = encode(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
+    payload = encode(json.dumps(claims).encode())
+    import hashlib
+    import hmac
+
+    signature = hmac.new(secret, f"{header}.{payload}".encode(), hashlib.sha256).digest()
+    return f"{header}.{payload}.{encode(signature)}"
+
+
+def claims(**changes) -> dict:
+    value = {
+        "type": "access",
+        "tenant_id": 3,
+        "user_id": OWNER,
+        "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp()),
+    }
+    value.update(changes)
+    return value
+
+
+class Headers:
+    def __init__(self, values):
+        self._values = values
+
+    def getlist(self, name):
+        assert name == "authorization"
+        return self._values
+
+
+class Request:
+    def __init__(self, values):
+        self.headers = Headers(values)
+
+
+@pytest.fixture
+def config(tmp_path) -> WeKnoraPreprodConfig:
+    auth_db = tmp_path / "weknora.db"
+    with sqlite3.connect(auth_db) as connection:
+        connection.execute(
+            """CREATE TABLE auth_tokens (
+                 token TEXT NOT NULL, token_type TEXT NOT NULL, is_revoked INTEGER NOT NULL
+               )"""
+        )
+    policy = tmp_path / "policy.json"
+    policy.write_text(
+        json.dumps(
+            {
+                "principals": {
+                    f"3/{OWNER}": {
+                        "assets": [ASSET],
+                        "models": [
+                            {"domain": "abc-val", "model": "supply-chain", "version": "1.1.0"}
+                        ],
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    approval = tmp_path / "approval.json"
+    approval.write_text("{}", encoding="utf-8")
+    return WeKnoraPreprodConfig(
+        "127.0.0.1",
+        3306,
+        "fixture-db",
+        "fixture-user",
+        "fixture-password",
+        auth_db,
+        SECRET,
+        policy,
+        approval,
+        "weknora",
+        "cognitive-business",
+    )
+
+
+def register_token(config: WeKnoraPreprodConfig, value: str, revoked: int = 0) -> None:
+    with sqlite3.connect(config.weknora_database) as connection:
+        connection.execute(
+            "INSERT INTO auth_tokens(token, token_type, is_revoked) VALUES (?, 'access_token', ?)",
+            (value, revoked),
+        )
+
+
+def test_valid_weknora_token_becomes_opaque_request_evidence(config) -> None:
+    value = token(claims())
+    register_token(config, value)
+    authority = WeKnoraAuthority(config)
+    evidence = authority.request_evidence(Request([f"Bearer {value}"]))
+    assert evidence is not None
+    assert evidence.tenant == "3"
+    assert evidence.user == OWNER
+    assert evidence.context.user == Principal(PrincipalKind.USER, f"3/{OWNER}")
+
+
+@pytest.mark.parametrize(
+    ("value", "revoked"),
+    [
+        (token(claims(), secret=b"wrong-secret"), 0),
+        (token(claims(exp=1)), 0),
+        (token(claims(type="refresh")), 0),
+        (token(claims()), 1),
+    ],
+)
+def test_invalid_expired_wrong_type_or_revoked_tokens_are_rejected(config, value, revoked) -> None:
+    register_token(config, value, revoked)
+    assert WeKnoraAuthority(config).request_evidence(Request([f"Bearer {value}"])) is None
+
+
+def test_missing_or_duplicate_authorization_is_rejected(config) -> None:
+    authority = WeKnoraAuthority(config)
+    assert authority.request_evidence(Request([])) is None
+    assert authority.request_evidence(Request(["Bearer one", "Bearer two"])) is None
+
+
+def test_explicit_policy_allows_only_configured_subject_and_asset(config) -> None:
+    policy = ExplicitGrantPolicy(config.policy_file)
+    principal = Principal(PrincipalKind.USER, f"3/{OWNER}")
+    allowed = policy.grant(
+        principal,
+        AccessRequest("a4.discover", "a4.catalog", frozenset({"a4/catalog/consumer"})),
+    )
+    assert allowed is not None
+    assert policy.grant(
+        principal,
+        AccessRequest("a4.discover", "a4.catalog", frozenset({f"a1/asset/{ASSET}"})),
+    ) is not None
+    assert policy.grant(
+        principal,
+        AccessRequest("a4.discover", "a4.catalog", frozenset({f"a1/asset/{'b' * 32}"})),
+    ) is None
+    assert policy.grant(
+        Principal(PrincipalKind.USER, "4/foreign"),
+        AccessRequest("a4.discover", "a4.catalog", frozenset({"a4/catalog/consumer"})),
+    ) is None
