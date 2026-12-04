@@ -24,6 +24,20 @@ class _Handler(BaseHTTPRequestHandler):
         )
         if self.path == "/c2/v1/semantic-query":
             mode = body.get("query_ir", {}).get("mode")
+            if mode == "echo_auth":
+                self._write(
+                    200,
+                    {
+                        "rows": [{
+                            "authorization": self.headers.get("Authorization", ""),
+                            "delegation": self.headers.get("X-Delegation-Token", ""),
+                        }],
+                        "row_count": 1,
+                        "columns": [{"name": "authorization", "data_type": "STRING"}],
+                        "meta": {"duration_ms": 1},
+                    },
+                )
+                return
             if mode == "timeout_504":
                 self._write(504, {"error": "private timeout"})
                 return
@@ -339,6 +353,42 @@ class HTTPAdapterTCPTests(unittest.TestCase):
                 "evidence_ref": "evd_columns_normalize",
             }
         )
+
+    def test_d2_dispatch_forwards_trusted_delegation_headers_to_c2(self):
+        from types import SimpleNamespace
+        from app import d2, resolver
+        from app.fg_context import authorization
+
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        auth = SimpleNamespace(headers={
+            "Authorization": "Bearer fg-service-token",
+            "X-Delegation-Token": "signed-delegation",
+            "X-Request-ID": "request-auth-forward",
+        })
+        token = authorization.set(auth)
+        try:
+            resolved = {
+                "envelope": {
+                    "task_id": "task-auth-forward",
+                    "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+                    "target": {"asset_id": "62c8b0ca15f840aca61cc627fd7fc2f6"},
+                    "payload": {"query_ir": {"mode": "echo_auth"}},
+                    "correlation_context": {"request_id": "req-auth-forward"},
+                    "principal_context": {"tenant_id": "3", "actor_user_id": "u1"},
+                },
+                "obligations": [],
+                "limit": 10,
+            }
+            with patch.object(resolver, "c2", return_value=adapter), patch.dict(
+                os.environ, {"DE_FG_DOWNSTREAM": "integrated"}
+            ):
+                result = d2.dispatch(resolved)
+        finally:
+            authorization.reset(token)
+
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertEqual(result["data"]["rows"][0]["authorization"], "Bearer fg-service-token")
+        self.assertEqual(result["data"]["rows"][0]["delegation"], "signed-delegation")
 
     def test_task_result_contract_accepts_execution_timeout(self):
         from app import contracts

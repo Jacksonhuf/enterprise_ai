@@ -300,7 +300,7 @@ func (s *Server) createGrant(w http.ResponseWriter, r *http.Request) error {
 			case "ASSET":
 				valid = (req.ResourceID == "chip-gap-metric" && (req.Action == "execution.invoke" || req.Action == "asset.context.read")) ||
 					(req.ResourceID == "inventory-policy" && req.Action == "asset.context.read") ||
-					(isA4AssetID(req.ResourceID) && req.Action == "asset.context.read")
+					(isA4AssetID(req.ResourceID) && (req.Action == "asset.context.read" || req.Action == "execution.invoke"))
 			default:
 				valid = false
 			}

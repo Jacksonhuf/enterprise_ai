@@ -29,6 +29,7 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     cap = env["capability_type"]
     payload = env.get("payload") or {}
     from .fg_context import authorization
+    auth = authorization.get()
     if authorization.get() is not None:
         from .fg_support import guard_capability
         guard_capability(cap, payload)
@@ -37,6 +38,15 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
         "limit": resolved["limit"],
         "obligations": resolved.get("obligations"),
         "principal": env.get("principal_context") or {},
+        "auth_headers": (
+            {
+                key: auth.headers[key]
+                for key in ("Authorization", "X-Delegation-Token", "X-Request-ID")
+                if isinstance(auth.headers.get(key), str) and auth.headers[key]
+            }
+            if auth is not None and isinstance(getattr(auth, "headers", None), dict)
+            else {}
+        ),
         "request_id": (
             correlation.get("request_id")
             if isinstance(correlation, dict)

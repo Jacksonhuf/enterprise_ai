@@ -63,8 +63,29 @@ def _c_asset(env: dict, ctx: dict) -> str:
     asset_id = env["target"]["asset_id"]
     asset = assets.get(asset_id)
     if not asset:
-        raise DeError("ASSET_UNAVAILABLE", f"资产不存在：{asset_id}",
-                      detail={"asset_id": asset_id, "known": sorted(assets)})
+        from . import asset_resolver
+        from .fg_context import authorization
+
+        resolver = asset_resolver.configured()
+        auth = authorization.get()
+        if resolver is None or auth is None:
+            raise DeError("ASSET_UNAVAILABLE", f"资产不存在：{asset_id}",
+                          detail={"asset_id": asset_id, "known": sorted(assets)})
+        item, version = resolver.context(auth, asset_id, "EXECUTION_CONTEXT")
+        if item.get("execution_readiness") != "READY":
+            raise DeError(
+                "ASSET_UNAVAILABLE",
+                "A4 资产尚未提供可执行的正式配置",
+                detail={"asset_id": asset_id, "execution_readiness": item.get("execution_readiness")},
+            )
+        asset = {
+            "id": asset_id,
+            "version": version,
+            "status": "EFFECTIVE",
+            "kind": "B1",
+            "name": (item.get("professional_content") or {}).get("asset_name"),
+            "execution_readiness": "READY",
+        }
     if asset.get("status") != "EFFECTIVE":
         raise DeError("ASSET_UNAVAILABLE", f"资产状态为 {asset.get('status')}",
                       detail={"asset_id": asset_id, "asset_status": asset.get("status")})

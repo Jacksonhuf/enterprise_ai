@@ -7,6 +7,7 @@ import pytest
 
 from backend.tests.fixtures.int02_provider import OfflineScene
 from cognitive_platform.composition import TrustedHttpRuntime
+from cognitive_platform.domains.c_resources.c2_model import Query, QueryRequest
 from cognitive_platform.trusted_host import (
     TrustedHostBindings,
     TrustedHostConfigurationError,
@@ -171,6 +172,44 @@ def test_missing_bearer_is_rejected_by_the_trusted_host() -> None:
     app = create_app(settings=settings(), adapter_factory=lambda _: bindings(scene))
     with TestClient(app) as client:
         assert_error(client.get(CATALOG), 503, "UNAVAILABLE")
+
+
+def test_trusted_c2_query_uses_delegated_evidence_and_returns_rows() -> None:
+    scene = OfflineScene()
+    app = create_app(settings=settings(), adapter_factory=lambda _: bindings(scene))
+    request = QueryRequest(
+        config=scene.status.ref,
+        call_id="trusted-c2-route",
+        query=Query(object_item="order", operation="COUNT"),
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/c2/v1/semantic-query",
+            json={"query_ir": request.model_dump(mode="json")},
+            headers={"Authorization": "Bearer direct"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["row_count"] == 1
+    assert response.json()["rows"][0]["count"] == "1"
+    assert response.json()["meta"]["scope_ref"].startswith("offline.")
+
+
+def test_trusted_c2_query_fails_closed_without_evidence() -> None:
+    scene = OfflineScene()
+    app = create_app(settings=settings(), adapter_factory=lambda _: bindings(scene))
+    request = QueryRequest(
+        config=scene.status.ref,
+        call_id="trusted-c2-denied",
+        query=Query(object_item="order", operation="COUNT"),
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/c2/v1/semantic-query",
+            json={"query_ir": request.model_dump(mode="json")},
+        )
+
+    assert_error(response, 403, "AUTHORIZATION_DENIED")
 
 
 def test_adapter_must_return_the_explicit_binding_type() -> None:

@@ -18,6 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from cognitive_platform.abc_provider import AbcProviders
+from cognitive_platform.c2_http import mount_c2_http
 from cognitive_platform.composition import (
     TrustedHttpRuntime,
     compose_api,
@@ -184,6 +185,7 @@ def create_app(
         model_scope=original.model_scope,
     )
     app = compose_api(bindings.providers, runtime)
+    mount_c2_http(app, bindings.providers, runtime)
     app.state.trusted_host_environment = resolved.environment
     app.state.trusted_host_audience = resolved.audience
     app.state.trusted_host_routes = compose_route_inventory(app)
