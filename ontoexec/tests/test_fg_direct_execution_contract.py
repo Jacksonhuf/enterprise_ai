@@ -18,6 +18,7 @@ from app import config, fg_api, fg_idempotency, fg_in_flight
 from app.fg_contract_validation import contract_validator
 from app.errors import DeError
 from app.fg_support import issue_context_receipt
+from app.fg_support import EXECUTION_REQUEST_COMPAT
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,6 +100,26 @@ class DirectExecutionContractTests(unittest.TestCase):
         self.completion_data.stop()
         self.data.stop()
         self.temporary.cleanup()
+
+    def test_relational_semantic_query_is_a_direct_execution_capability(self):
+        EXECUTION_REQUEST_COMPAT.validate({
+            "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+            "target": {"asset_id": "62c8b0ca15f840aca61cc627fd7fc2f6"},
+            "payload": {
+                "query_ir": {
+                    "config": {
+                        "key": {
+                            "asset_id": "62c8b0ca15f840aca61cc627fd7fc2f6",
+                            "mapping_id": "abc-val-chain",
+                        },
+                        "revision": 1,
+                        "digest": "a" * 64,
+                    },
+                    "call_id": "call-direct-relational",
+                    "query": {"object_item": "customer-order", "operation": "COUNT"},
+                }
+            },
+        })
 
     def test_invalid_profile_is_rejected_before_authorization_and_dispatch(self):
         invalid = []

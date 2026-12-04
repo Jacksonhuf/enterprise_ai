@@ -88,7 +88,14 @@
         "properties": {
           "payload": {
             "description": "entity 与 entity_type 等价，二选一",
-            "anyOf": [ { "required": ["entity"] }, { "required": ["entity_type"] } ]
+            "anyOf": [
+              { "required": ["entity"] },
+              { "required": ["entity_type"] },
+              {
+                "required": ["query_ir"],
+                "properties": { "query_ir": { "type": "object" } }
+              }
+            ]
           }
         }
       }

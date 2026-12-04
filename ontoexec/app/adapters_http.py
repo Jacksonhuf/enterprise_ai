@@ -41,6 +41,10 @@ class HttpC2Adapter:
 
     def execute(self, payload: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         ir = payload.get("query_ir") or payload
+        headers = {
+            "X-Request-ID": _request_id(ctx),
+            **(ctx.get("auth_headers") if isinstance(ctx.get("auth_headers"), dict) else {}),
+        }
         body = {
             "query_ir": ir,
             "limit": ctx.get("limit", 100),
@@ -52,7 +56,7 @@ class HttpC2Adapter:
                 f"{self.base}/c2/v1/semantic-query",
                 json=body,
                 timeout=self.timeout,
-                headers={"X-Request-ID": _request_id(ctx)},
+                headers=headers,
             )
         except httpx.TimeoutException as e:
             raise DeError(

@@ -19,6 +19,8 @@ from cognitive_platform.weknora_preprod_host import (
 
 ASSET = "a" * 32
 OWNER = "real-user"
+MAPPING = "fixture-mapping"
+DEPENDENCY = "d" * 64
 SECRET = b"fixture-secret"
 SERVICE_TOKEN = "fixture-service-token"
 SIGNING_KEY = b"fixture-signing-key"
@@ -82,6 +84,14 @@ def config(tmp_path) -> WeKnoraPreprodConfig:
     policy.write_text(
         json.dumps(
             {
+                "c2": {
+                    "asset_id": ASSET,
+                    "mapping_id": MAPPING,
+                    "query_id": "fixture-query",
+                    "source_id": "fixture-source",
+                    "resource_ids": ["fixture-resource"],
+                    "dependency_revision": DEPENDENCY,
+                },
                 "principals": {
                     f"3/{OWNER}": {
                         "assets": [ASSET],
@@ -218,4 +228,23 @@ def test_explicit_policy_allows_only_configured_subject_and_asset(config) -> Non
     assert policy.grant(
         Principal(PrincipalKind.USER, "4/foreign"),
         AccessRequest("a4.discover", "a4.catalog", frozenset({"a4/catalog/consumer"})),
+    ) is None
+
+
+def test_explicit_policy_binds_c2_runtime_and_execution_dependency(config) -> None:
+    policy = ExplicitGrantPolicy(config.policy_file)
+    principal = Principal(PrincipalKind.USER, f"3/{OWNER}")
+    scopes = frozenset({f"a1/asset/{ASSET}", f"a5/mapping/{MAPPING}"})
+    assert policy.grant(principal, AccessRequest("c2.read", "c2.runtime", scopes)) is not None
+    assert policy.grant(principal, AccessRequest("c2.query", "c2.runtime", scopes)) is not None
+    execution_scopes = frozenset({
+        f"a1/asset/{ASSET}",
+        f"a4/dependency/be08.query/fixture-query/{DEPENDENCY}",
+    })
+    assert policy.grant(
+        principal, AccessRequest("a4.execution.references", "a4.asset", execution_scopes)
+    ) is not None
+    assert policy.grant(
+        principal,
+        AccessRequest("c2.query", "c2.runtime", scopes | {"a5/mapping/other"}),
     ) is None

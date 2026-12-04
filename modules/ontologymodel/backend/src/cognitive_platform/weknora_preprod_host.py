@@ -32,6 +32,7 @@ from cognitive_platform.domains.a_assets.a6_service import (
 )
 from cognitive_platform.domains.c_resources.c2_model import Limits
 from cognitive_platform.domains.g_governance.access_control import AccessRequest, Grant
+from cognitive_platform.preprod_c2 import PreprodC2Ports
 from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import (
     CallMode,
@@ -296,6 +297,7 @@ class ExplicitGrantPolicy:
         self._path = path
         self._loaded = None
         self._mtime = None
+        self._c2 = None
 
     def _load(self) -> dict[str, dict[tuple[str, str], frozenset[str]]]:
         try:
@@ -305,6 +307,20 @@ class ExplicitGrantPolicy:
             raw = json.loads(self._path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             raise AuthorizationDenied() from None
+        c2 = raw.get("c2") if type(raw) is dict else None
+        if c2 is not None and (
+            type(c2) is not dict
+            or not all(isinstance(c2.get(name), str) and c2[name].strip()
+                       for name in ("asset_id", "mapping_id", "query_id", "source_id", "dependency_revision"))
+            or re.fullmatch(r"[a-f0-9]{32}", c2["asset_id"]) is None
+            or type(c2.get("resource_ids")) is not list
+            or not 1 <= len(c2["resource_ids"]) <= 32
+            or not all(isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", value)
+                       for value in c2["resource_ids"])
+            or re.fullmatch(r"[a-f0-9]{64}", c2["dependency_revision"]) is None
+        ):
+            raise AuthorizationDenied()
+        self._c2 = c2
         principals = raw.get("principals") if type(raw) is dict else None
         if type(principals) is not dict:
             raise AuthorizationDenied()
@@ -328,6 +344,7 @@ class ExplicitGrantPolicy:
                     ("a4.discover", "a4.catalog"),
                     ("a4.context.summary", "a4.asset"),
                     ("a4.context.standard", "a4.asset"),
+                    ("a4.context.execution_context", "a4.asset"),
                     ("a4.projection.read", "a4.asset"),
                     ("a4.associations.read", "a4.asset"),
                     ("a4.owner.read", "a4.asset"),
@@ -346,6 +363,23 @@ class ExplicitGrantPolicy:
                 version_scope = f"{model_scope}/version/{model['version']}"
                 by_target[("b1.read", "b1.model")] = frozenset((model_scope,))
                 by_target[("b1.read", "b1.version")] = frozenset((version_scope,))
+            if c2 is not None and c2["asset_id"] in assets:
+                asset_scope = f"a1/asset/{c2['asset_id']}"
+                mapping_scope = f"a5/mapping/{c2['mapping_id']}"
+                source_scope = f"c1/source/{c2['source_id']}"
+                resource_scopes = frozenset(f"c1/resource/{value}" for value in c2["resource_ids"])
+                dependency_scope = (
+                    f"a4/dependency/be08.query/{c2['query_id']}/{c2['dependency_revision']}"
+                )
+                c2_scopes = frozenset((asset_scope, mapping_scope))
+                by_target[("c2.read", "c2.runtime")] = c2_scopes
+                by_target[("c2.query", "c2.runtime")] = c2_scopes
+                by_target[("c1.read", "c1.metadata")] = frozenset((source_scope,)) | resource_scopes
+                by_target[("a5.read", "a5.mapping")] = frozenset((mapping_scope,)) | resource_scopes
+                by_target[("a5.derive", "a5.mapping")] = frozenset((mapping_scope,)) | resource_scopes
+                by_target[("a4.execution.references", "a4.asset")] = frozenset(
+                    (asset_scope, dependency_scope)
+                )
             grants[subject] = by_target
         self._loaded, self._mtime = grants, modified
         return grants
@@ -473,6 +507,21 @@ def _connect(config: WeKnoraPreprodConfig):
     )
 
 
+def _connect_c2(config: WeKnoraPreprodConfig):
+    user = os.getenv("ABC_C2_MYSQL_USER", "").strip() or config.mysql_user
+    password = os.getenv("ABC_C2_MYSQL_PASSWORD", "") or config.mysql_password
+    return mysql.connector.connect(
+        host=config.mysql_host,
+        port=config.mysql_port,
+        database=config.mysql_database,
+        user=user,
+        password=password,
+        connection_timeout=5,
+        read_timeout=10,
+        write_timeout=10,
+    )
+
+
 def _readiness(config: WeKnoraPreprodConfig, connect):
     required = frozenset(
         {
@@ -514,25 +563,42 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     def connect():
         return _connect(config)
 
+    c2_manifest = os.getenv("ABC_C2_MANIFEST_FILE", "").strip()
+    c2_ports = PreprodC2Ports(Path(c2_manifest), connect) if c2_manifest else None
+    optional = c2_ports or dependencies
+
     providers = build_abc_providers(
-        connections=AbcConnections(*(connect,) * 7),
+        connections=AbcConnections(
+            connect, connect, connect, connect, connect, connect,
+            lambda: _connect_c2(config),
+        ),
         identity_provider=authority,
         policy_provider=policy,
         discovery_scope=MySQLAssetIds(connect, authority),
         reviewer_verifier=MySQLReviewEvidence(connect, config.approval_file),
-        structure_reader=dependencies,
-        resource_readiness=dependencies,
-        deployment_resolver=dependencies,
+        structure_reader=optional,
+        resource_readiness=optional,
+        deployment_resolver=c2_ports.deployment_resolver if c2_ports is not None else dependencies,
         confirmation_authority=dependencies,
-        scope_authority=dependencies,
-        audit_port=dependencies,
+        scope_authority=c2_ports.scope_authority if c2_ports is not None else dependencies,
+        audit_port=optional,
         c2_limits=Limits(timeout=5, rows=100, response_bytes=1_000_000, max_offset=10_000, scope_iris=100),
+        version_compatibility=c2_ports,
+        execution_references=c2_ports.execution_references if c2_ports is not None else None,
     )
+    if c2_ports is not None:
+        c2_ports.bind(providers)
+
+    def readiness():
+        _readiness(config, connect)
+        if c2_ports is not None:
+            c2_ports.ready()
+
     return TrustedHostBindings(
         providers=providers,
         runtime=TrustedHttpRuntime(
             a4_evidence=authority.request_evidence,
             verify_bearer=authority.verify_bearer,
         ),
-        readiness=lambda: _readiness(config, connect),
+        readiness=readiness,
     )

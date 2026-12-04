@@ -1490,6 +1490,18 @@
         ],
         "additionalProperties": false
       },
+      "RelationalPayload": {
+        "type": "object",
+        "properties": {
+          "query_ir": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "query_ir"
+        ],
+        "additionalProperties": false
+      },
       "RulePayload": {
         "type": "object",
         "properties": {
@@ -1508,6 +1520,7 @@
           "capability_type": {
             "type": "string",
             "enum": [
+              "RELATIONAL_SEMANTIC_QUERY",
               "BASIC_METRIC",
               "BASIC_RULE"
             ]
@@ -1559,6 +1572,22 @@
             "if": {
               "properties": {
                 "capability_type": {
+                  "const": "RELATIONAL_SEMANTIC_QUERY"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "$ref": "#/components/schemas/RelationalPayload"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "capability_type": {
                   "const": "BASIC_METRIC"
                 }
               }
@@ -1588,7 +1617,7 @@
             }
           }
         ],
-        "description": "Proposed minimal profile. Other three capability types deliberately rejected until domain schemas are specified. Not a deployed API."
+        "description": "Proposed minimal profile. Relational semantic queries accept only an A/B/C-issued ConfigRef and controlled query IR; graph and document capabilities remain rejected until their domain schemas and data-scope contracts are specified. Not a deployed production API."
       },
       "ToolExecutionArguments": {
         "type": "object",
@@ -1596,6 +1625,7 @@
           "capability_type": {
             "type": "string",
             "enum": [
+              "RELATIONAL_SEMANTIC_QUERY",
               "BASIC_METRIC",
               "BASIC_RULE"
             ]
@@ -1618,6 +1648,22 @@
             "if": {
               "properties": {
                 "capability_type": {
+                  "const": "RELATIONAL_SEMANTIC_QUERY"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "$ref": "#/components/schemas/RelationalPayload"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "capability_type": {
                   "const": "BASIC_METRIC"
                 }
               }
@@ -1647,7 +1693,7 @@
             }
           }
         ],
-        "description": "Proposed minimal profile. Other three capability types deliberately rejected until domain schemas are specified. Not a deployed API."
+        "description": "Proposed minimal profile. Relational semantic queries accept only an A/B/C-issued ConfigRef and controlled query IR; graph and document capabilities remain rejected until their domain schemas and data-scope contracts are specified. Not a deployed production API."
       },
       "Dependency": {
         "type": "object",
@@ -2072,9 +2118,7 @@
                 }
               },
               "required": [
-                "application_id",
-                "application_release_id",
-                "turn_id"
+                "application_id"
               ]
             }
           },
@@ -2234,7 +2278,10 @@
               "service.discover",
               "reference.validate",
               "execution.cancel",
-              "service_execution.read"
+              "service_execution.read",
+              "application.use",
+              "application.edit",
+              "application.publish"
             ]
           },
           "resource": {

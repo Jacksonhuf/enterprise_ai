@@ -284,7 +284,7 @@ EXECUTION_REQUEST_COMPAT = Draft7Validator({
     "properties": {
         "capability_type": {
             "type": "string",
-            "enum": ["BASIC_METRIC", "BASIC_RULE"],
+            "enum": ["RELATIONAL_SEMANTIC_QUERY", "BASIC_METRIC", "BASIC_RULE"],
         },
         "target": {
             "type": "object",
