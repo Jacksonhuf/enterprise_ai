@@ -266,3 +266,29 @@ def list_evidence_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict
             "result_digest": payload.get("result_digest"),
         })
     return out
+
+def verify_evidence(evidence_id: str) -> dict[str, Any] | None:
+    """校验证据的 result_digest 是否与已存结果一致（防篡改/防错记）。"""
+    evidence = get_evidence(evidence_id)
+    if evidence is None:
+        return None
+    from .d3 import _digest
+
+    task = get_task(evidence.get("task_id") or "")
+    result = (task or {}).get("result")
+    if isinstance(result, str):
+        try:
+            result = json.loads(result)
+        except ValueError:
+            result = None
+    data = result.get("data") if isinstance(result, dict) else None
+    expected = evidence.get("result_digest")
+    actual = _digest(data) if data is not None else None
+    return {
+        "evidence_id": evidence_id,
+        "execution_id": evidence.get("execution_id"),
+        "task_id": evidence.get("task_id"),
+        "result_digest": expected,
+        "recomputed_digest": actual,
+        "matches": expected is not None and expected == actual,
+    }

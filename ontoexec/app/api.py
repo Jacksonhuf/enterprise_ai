@@ -526,6 +526,15 @@ def evidence_by_plan_step(plan_step_key: str = "", limit: int = 50) -> dict[str,
     return {"plan_step_key": plan_step_key, "count": len(items), "items": items}
 
 
+@app.get("/d/v1/evidence/{evidence_id}/verify")
+def verify_evidence(evidence_id: str) -> dict[str, Any]:
+    """校验证据摘要与结果是否一致。"""
+    out = store.verify_evidence(evidence_id)
+    if out is None:
+        raise DeError("ASSET_UNAVAILABLE", "证据不存在", detail={"evidence_id": evidence_id})
+    return out
+
+
 @app.get("/d/v1/evidence/{evidence_id}")
 def d_evidence(evidence_id: str) -> dict[str, Any]:
     ev = store.get_evidence(evidence_id)
