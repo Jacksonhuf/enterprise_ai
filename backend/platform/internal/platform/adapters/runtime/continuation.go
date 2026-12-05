@@ -187,7 +187,7 @@ func ContinuationMessages(c app.ModelContinuation) ([]chat.Message, error) {
 				return bad()
 			}
 			switch call.Function.Name {
-			case "cognitive_call_service", "cognitive_execute", "cognitive_get_asset_context", "cognitive_discover_assets":
+			case "cognitive_call_service", "cognitive_execute", "cognitive_execute_relational", "cognitive_get_asset_context", "cognitive_discover_assets":
 			default:
 				return bad()
 			}

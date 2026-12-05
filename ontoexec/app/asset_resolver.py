@@ -19,6 +19,8 @@ from .fg_json_store import loads_json
 
 MAX_A4_RESPONSE_BYTES = 1024 * 1024
 ASSET_ID = re.compile(r"^[a-f0-9]{32}$")
+TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
+DIGEST = re.compile(r"^[a-f0-9]{64}$")
 _LEVELS = frozenset({"SUMMARY", "STANDARD", "EXECUTION_CONTEXT"})
 
 
@@ -160,19 +162,48 @@ class A4AssetResolver:
             if isinstance(execution, dict) and execution.get("status") == "COMPATIBLE"
             else "NOT_READY"
         )
-        return (
-            {
-                "asset_id": asset_id,
-                "resolved_version": resolved,
-                "professional_content": professional,
-                "execution_readiness": readiness,
-                "usage_constraints": [
-                    "A/B/C context is read-only; release and execution permission are checked separately."
-                ],
-                "related_refs": [],
-            },
-            resolved,
-        )
+        item = {
+            "asset_id": asset_id,
+            "resolved_version": resolved,
+            "professional_content": professional,
+            "execution_readiness": readiness,
+            "usage_constraints": [
+                "A/B/C context is read-only; release and execution permission are checked separately."
+            ],
+            "related_refs": [],
+        }
+        config_ref = self._execution_config_ref(execution, asset_id)
+        if config_ref is not None:
+            item["execution"] = {"config_ref": config_ref}
+        return item, resolved
+
+    @staticmethod
+    def _execution_config_ref(execution: Any, asset_id: str) -> dict[str, Any] | None:
+        if not isinstance(execution, dict) or not isinstance(execution.get("references"), dict):
+            return None
+        value = execution["references"].get("config_ref")
+        if value is None:
+            return None
+        if not isinstance(value, dict):
+            raise DeError("CAPABILITY_UNAVAILABLE", "A4 execution configuration is invalid")
+        mapping_id = value.get("mapping_id")
+        revision = value.get("revision")
+        digest = value.get("digest")
+        if (
+            value.get("asset_id") != asset_id
+            or not isinstance(mapping_id, str)
+            or TOKEN.fullmatch(mapping_id) is None
+            or type(revision) is not int
+            or not 1 <= revision < 2**63
+            or not isinstance(digest, str)
+            or DIGEST.fullmatch(digest) is None
+        ):
+            raise DeError("CAPABILITY_UNAVAILABLE", "A4 execution configuration is invalid")
+        return {
+            "key": {"asset_id": asset_id, "mapping_id": mapping_id},
+            "revision": revision,
+            "digest": digest,
+        }
 
     def validate_asset_reference(self, auth, reference: dict[str, Any]) -> str:
         asset_id = reference.get("id")

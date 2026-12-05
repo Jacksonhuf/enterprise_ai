@@ -79,7 +79,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
 		if name == tool.Name() {
 			registry.RegisterTool(tool)
-		} else if name == "cognitive_discover_assets" || name == "cognitive_get_asset_context" || name == "cognitive_execute" {
+		} else if name == "cognitive_discover_assets" || name == "cognitive_get_asset_context" || name == "cognitive_execute" || name == "cognitive_execute_relational" {
 			registry.RegisterTool(&assetTool{kind: name, run: tool})
 		}
 	}
@@ -175,7 +175,7 @@ func (e *Engine) ContinueRun(
 			registry.RegisterTool(tool)
 		} else if name == "cognitive_discover_assets" ||
 			name == "cognitive_get_asset_context" ||
-			name == "cognitive_execute" {
+			name == "cognitive_execute" || name == "cognitive_execute_relational" {
 			registry.RegisterTool(&assetTool{kind: name, run: tool})
 		}
 	}

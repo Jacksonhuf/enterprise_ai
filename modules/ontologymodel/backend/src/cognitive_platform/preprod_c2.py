@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 import json
@@ -23,6 +23,7 @@ from cognitive_platform.be08_c2 import C2CountQueries
 from cognitive_platform.be08_integration import CompatibilityApproval, ExactCompatibility
 from cognitive_platform.domains.a_assets.a5_model import RelationStructure, Resource
 from cognitive_platform.domains.a_assets.a6_model import AssetVersion, CompatibilityProof, ConsumerDependency
+from cognitive_platform.domains.a_assets.a4_model import ExecutionConfigRef
 from cognitive_platform.domains.c_resources.c2_dependencies import ConnectionRef
 from cognitive_platform.domains.c_resources.c2_model import (
     AuditEvent,
@@ -290,7 +291,16 @@ class PreprodC2Ports:
     def read_execution_references(self, evidence, version: AssetVersion):
         if self._queries is None:
             return None
-        return ExecutionEvidenceReferences(self._queries, None).read(evidence, version)
+        candidate = ExecutionEvidenceReferences(self._queries, None).read(evidence, version)
+        if candidate is None or candidate.version.asset_id != self.manifest.asset_id:
+            return candidate
+        config_ref = ExecutionConfigRef(
+            asset_id=self.manifest.config.key.asset_id,
+            mapping_id=self.manifest.config.key.mapping_id,
+            revision=self.manifest.config.revision,
+            digest=self.manifest.config.digest,
+        )
+        return replace(candidate, config_ref=config_ref)
 
     def proof_ref(self, evidence, dependency: ConsumerDependency, version: AssetVersion):
         if self._compatibility is None:

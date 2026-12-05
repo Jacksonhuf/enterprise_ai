@@ -36,6 +36,7 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     correlation = env.get("correlation_context") or {}
     ctx = {
         "limit": resolved["limit"],
+        "timeout_ms": resolved.get("timeout_ms", 5000),
         "obligations": resolved.get("obligations"),
         "principal": env.get("principal_context") or {},
         "auth_headers": (

@@ -570,8 +570,16 @@ class A4Service:
                 "a4.execution.evidence", "a4.asset", scope, dependency_scope, f"be08/evidence/{call_id}",
             ):
                 call_id = None
+            config_ref = None
+            if candidate.config_ref is not None:
+                config_ref = {
+                    "asset_id": candidate.config_ref.asset_id,
+                    "mapping_id": candidate.config_ref.mapping_id,
+                    "revision": candidate.config_ref.revision,
+                    "digest": candidate.config_ref.digest,
+                }
             return {"dependency": {"resource": dep.resource, "object_id": dep.object_id, "revision": dep.revision},
-                    "compatibility_ref": proof, "evidence_id": call_id}
+                    "compatibility_ref": proof, "evidence_id": call_id, "config_ref": config_ref}
         except Exception:
             return None
 

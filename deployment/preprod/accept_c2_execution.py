@@ -283,7 +283,7 @@ def main() -> int:
                     "query": {"object_item": "customer-order", "operation": "COUNT"},
                 }
             },
-            "execution_options": {"limit": 10, "timeout_ms": 5000},
+            "execution_options": {"limit": 10, "timeout_ms": 12000},
         }
         execution_headers = {
             **service_headers,
@@ -330,6 +330,7 @@ def main() -> int:
         summary["evidence"]["primary"] = {
             "status": status,
             "evidence_id": evidence.get("evidence_id"),
+            "execution_id": evidence.get("execution_id"),
         }
 
         foreign_headers = {

@@ -665,7 +665,7 @@ func validateConfig(c app.Config) error {
 		}
 		seenMCP[ref] = true
 	}
-	allowed := map[string]bool{"cognitive_discover_assets": true, "cognitive_get_asset_context": true, "cognitive_execute": true, "cognitive_call_service": true}
+	allowed := map[string]bool{"cognitive_discover_assets": true, "cognitive_get_asset_context": true, "cognitive_execute": true, "cognitive_execute_relational": true, "cognitive_call_service": true}
 	for _, n := range c.CapabilityRefs.ToolNames {
 		if !allowed[n] {
 			return fail(400, "INVALID_REQUEST", "应用只能使用已登记的受控工具")
