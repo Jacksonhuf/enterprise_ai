@@ -313,7 +313,16 @@ def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
     order = scope.get("order") or {}
     item = order.get("itemId")
     requested = (inputs.get("requested_date") or order.get("requestedDate")
-                 or order.get("requested_date") or "2026-04-12")
+                 or order.get("requested_date") or inputs.get("required_date")
+                 or inputs.get("period_start"))
+    # 没有任何真实日期依据时不再硬编码 2026-04-12；标"待定"并在 basis 里说明
+    date_basis = ("INPUT_REQUESTED" if inputs.get("requested_date")
+                  else "ORDER_REQUESTED" if (order.get("requestedDate") or order.get("requested_date"))
+                  else "INPUT_REQUIRED" if inputs.get("required_date")
+                  else "INPUT_PERIOD_START" if inputs.get("period_start")
+                  else "UNKNOWN")
+    requested = requested or "待定"
+    data["date_basis"] = date_basis
     try:
         order_qty = float(order.get("quantity") or 0)
         if inputs.get("new_qty") not in (None, ""):
@@ -372,6 +381,7 @@ def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
             data["load"] = load
             data["confidence_basis"] = {"model": "calc010", "inputs": inputs,
                                         "adjustments": scored["detail"].get("adjustments")}
+            data["date_basis"] = date_basis
         commitment = {"date": date, "type": kind, "confidence": value, "risk": risk}
 
     options = [

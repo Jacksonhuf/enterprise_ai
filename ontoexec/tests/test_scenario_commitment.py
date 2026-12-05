@@ -62,3 +62,22 @@ def test_commitment_reports_load_basis():
     load = {x["work_center"]: x for x in data["load"]}
     assert load["WC_SMT_01"]["hours"] == pytest.approx(13.55, abs=0.01)
     assert load["WC_SMT_01"]["daily_capacity"] == pytest.approx(14.4, abs=0.01)
+
+def test_material_delay_uses_required_date():
+    """C 场景：没有订单，承诺日取 required_date（参考 04-05）。"""
+    out = _invoke("svc.scenario.material-delay",
+                  {"item_id": "COMP_CHIP_X1", "required_date": "2026-04-05"})
+    assert out["status"] == "SUCCESS"
+    data = out["data"]
+    assert data["commitment"]["date"] == "2026-04-05"
+    assert data["date_basis"] == "INPUT_REQUIRED"
+
+
+def test_capacity_bottleneck_does_not_invent_date():
+    """D 场景：没有日期依据时不给假日期，标待定。"""
+    out = _invoke("svc.scenario.capacity-bottleneck",
+                  {"work_center": "WC_SMT_01", "load_hours": 18.1})
+    assert out["status"] == "SUCCESS"
+    data = out["data"]
+    assert data["commitment"]["date"] == "待定"
+    assert data["date_basis"] == "UNKNOWN"
