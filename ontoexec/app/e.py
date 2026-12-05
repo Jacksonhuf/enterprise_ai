@@ -161,9 +161,9 @@ def _as_scope(data: dict[str, Any]) -> dict[str, Any]:
 
 def _inv_available(item_id: str) -> float:
     """读取指定物料在 PLANT1 的可用量；无库存行按 0 参与生产展开。"""
-    from .adapters import MockC2Adapter
+    from .adapters import internal_c2
 
-    rows = MockC2Adapter().execute({"entity_type": "Inventory", "filters": [
+    rows = internal_c2().execute({"entity_type": "Inventory", "filters": [
         {"property": "itemId", "operator": "eq", "value": item_id},
         {"property": "plantId", "operator": "eq", "value": "PLANT1"}]}, {})["rows"]
     if not rows:
@@ -178,8 +178,8 @@ def _inv_available(item_id: str) -> float:
 
 def _bom_gaps(item_id: str, produce_qty: float) -> list[dict[str, Any]]:
     """按 BOM 单层展开子件缺口：需求先扣成品可用，再展开单位用量和损耗。"""
-    from .adapters import MockC2Adapter
-    c2 = MockC2Adapter()
+    from .adapters import internal_c2
+    c2 = internal_c2()
     try:
         headers = c2.execute({"entity_type": "BOMHeader", "filters": [
             {"property": "parentItemId", "operator": "eq", "value": item_id}]}, {})["rows"]
@@ -207,10 +207,10 @@ def _inbound_eta(item_ids: list[str]) -> str | None:
     """返回存在缺口的子件中最晚的非取消到货日期。"""
     if not item_ids:
         return None
-    from .adapters import MockC2Adapter
+    from .adapters import internal_c2
 
     try:
-        rows = MockC2Adapter().execute({"entity_type": "Inbound", "filters": [
+        rows = internal_c2().execute({"entity_type": "Inbound", "filters": [
             {"property": "itemId", "operator": "in", "value": item_ids}]}, {})["rows"]
     except DeError:
         return None

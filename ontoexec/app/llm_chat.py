@@ -418,7 +418,7 @@ def _normalize_task(intent: dict[str, Any], question: str) -> dict[str, Any]:
 
 
 def _orders() -> list[dict[str, Any]]:
-    from .adapters import MockC2Adapter
+    from .adapters import MockC2Adapter  # 演示侧（F 替身）允许直接用 mock
     try:
         return MockC2Adapter().execute({"entity_type": "CustomerOrder",
                                         "filters": []}, {})["rows"][:10]

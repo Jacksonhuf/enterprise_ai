@@ -23,6 +23,26 @@ _audit_lock = threading.RLock()
 
 
 # ---------------------------------------------------------------- C2（模拟）
+def internal_c2() -> "MockC2Adapter":
+    """指标/规则/场景内部取数用的 C2。
+
+    只允许 mock 模式；正式模式（DE_C2_MODE=http）必须走真实 C2/映射，
+    绝不允许悄悄回退到 Mock —— 否则正式环境会拿着演示数据出结论。
+    """
+    from .errors import DeError
+    from .resolver import _mode
+
+    if _mode("DE_C2_MODE") != "mock":
+        raise DeError(
+            "EXECUTION_ERROR",
+            "正式模式禁止 Mock 回退：该能力需要真实 C2 映射（A5/C2），当前实现仅供 mock 模式",
+            stage="D2",
+            detail={"mode": _mode("DE_C2_MODE"),
+                    "hint": "接入真实 C2 或在联调环境使用 DE_C2_MODE=mock"},
+        )
+    return MockC2Adapter()
+
+
 class MockC2Adapter:
     adapter_id = "c2"
     version = "mock-1.0.0"
@@ -157,7 +177,7 @@ class MetricAdapter:
         if metric_ref in capabilities_ext.EXT_METRICS:
             return capabilities_ext.compute_metric(metric_ref, args)
         if metric_ref == "metric.inventory.available":
-            rows = MockC2Adapter().execute({"entity_type": "Inventory", "filters": [
+            rows = internal_c2().execute({"entity_type": "Inventory", "filters": [
                 {"property": "itemId", "operator": "eq", "value": args.get("item")},
                 {"property": "plantId", "operator": "eq", "value": args.get("plant")},
             ]}, ctx)["rows"]
@@ -173,7 +193,7 @@ class MetricAdapter:
                                                "inTransit": r.get("inTransit"),
                                                "reserved": r.get("reserved")}, "rows": rows}
         if metric_ref == "metric.wc.daily_capacity":
-            rows = MockC2Adapter().execute({"entity_type": "WorkCenter", "filters": [
+            rows = internal_c2().execute({"entity_type": "WorkCenter", "filters": [
                 {"property": "workCenterId", "operator": "eq", "value": args.get("workCenter")},
             ]}, ctx)["rows"]
             if not rows:
@@ -183,7 +203,7 @@ class MetricAdapter:
             cap = float(r.get("standardCapacityPerDay") or 0) * float(r.get("efficiencyFactor") or 1)
             return {"value": round(cap, 2), "detail": {"formula": "std×eff"}, "rows": rows}
         # earliest_completion
-        rows = MockC2Adapter().execute({"entity_type": "ProductionOrder", "filters": [
+        rows = internal_c2().execute({"entity_type": "ProductionOrder", "filters": [
             {"property": "orderId", "operator": "eq", "value": args.get("order")},
         ]}, ctx)["rows"]
         if not rows:

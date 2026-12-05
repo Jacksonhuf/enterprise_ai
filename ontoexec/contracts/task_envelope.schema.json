@@ -5,9 +5,20 @@
   "description": "D 的唯一入口契约。F / 外部 Agent 提交任务时必须符合本结构。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["task_id", "capability_type", "target", "payload", "correlation_context", "principal_context"],
+  "required": [
+    "task_id",
+    "capability_type",
+    "target",
+    "payload",
+    "correlation_context",
+    "principal_context"
+  ],
   "properties": {
-    "task_id": { "type": "string", "minLength": 8, "maxLength": 64 },
+    "task_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 64
+    },
     "capability_type": {
       "type": "string",
       "enum": [
@@ -21,13 +32,24 @@
     "target": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["asset_id"],
+      "required": [
+        "asset_id"
+      ],
       "properties": {
-        "asset_id": { "type": "string" },
-        "asset_version": { "type": "string" },
+        "asset_id": {
+          "type": "string"
+        },
+        "asset_version": {
+          "type": "string"
+        },
         "asset_kind": {
           "type": "string",
-          "enum": ["B1", "B2", "B3", "C1"],
+          "enum": [
+            "B1",
+            "B2",
+            "B3",
+            "C1"
+          ],
           "description": "资产类型。缺省由 A4 判定；显式给出时 D1 据此选 Handler"
         }
       }
@@ -38,11 +60,31 @@
       "additionalProperties": true,
       "not": {
         "anyOf": [
-          { "required": ["sql"] },
-          { "required": ["cypher"] },
-          { "required": ["sparql"] },
-          { "required": ["script"] },
-          { "required": ["python"] }
+          {
+            "required": [
+              "sql"
+            ]
+          },
+          {
+            "required": [
+              "cypher"
+            ]
+          },
+          {
+            "required": [
+              "sparql"
+            ]
+          },
+          {
+            "required": [
+              "script"
+            ]
+          },
+          {
+            "required": [
+              "python"
+            ]
+          }
         ]
       }
     },
@@ -50,50 +92,154 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "limit": { "type": "integer", "minimum": 1, "default": 100, "description": "上限由 D1 判定（超限返回 RESOURCE_LIMIT_EXCEEDED）" },
-        "timeout_ms": { "type": "integer", "minimum": 100, "default": 5000 },
-        "dry_run": { "type": "boolean", "default": false },
-        "consistent_read": { "type": "boolean", "default": true },
-        "shadow_of": { "type": "string", "description": "双跑：同任务对比另一个版本" }
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 100,
+          "description": "上限由 D1 判定（超限返回 RESOURCE_LIMIT_EXCEEDED）"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "default": 5000
+        },
+        "dry_run": {
+          "type": "boolean",
+          "default": false
+        },
+        "consistent_read": {
+          "type": "boolean",
+          "default": true
+        },
+        "shadow_of": {
+          "type": "string",
+          "description": "双跑：同任务对比另一个版本"
+        }
       }
     },
     "correlation_context": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["request_id"],
+      "required": [
+        "request_id"
+      ],
       "properties": {
-        "request_id": { "type": "string" },
-        "session_id": { "type": "string" },
-        "turn_id": { "type": "string" },
-        "application_id": { "type": "string" }
+        "request_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "turn_id": {
+          "type": "string"
+        },
+        "application_id": {
+          "type": "string"
+        }
       }
     },
     "principal_context": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["user_id"],
+      "required": [
+        "user_id"
+      ],
       "properties": {
-        "user_id": { "type": "string" },
-        "roles": { "type": "array", "items": { "type": "string" } },
-        "scope": { "type": "object" },
-        "application_id": { "type": "string" },
-        "client_type": { "type": "string", "enum": ["USER", "AGENT", "SYSTEM"] }
+        "user_id": {
+          "type": "string"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scope": {
+          "type": "object"
+        },
+        "application_id": {
+          "type": "string"
+        },
+        "client_type": {
+          "type": "string",
+          "enum": [
+            "USER",
+            "AGENT",
+            "SYSTEM"
+          ]
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan_id"
+      ],
+      "properties": {
+        "plan_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step_id"
+      ],
+      "properties": {
+        "step_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     }
   },
   "allOf": [
     {
-      "if": { "properties": { "capability_type": { "const": "RELATIONAL_SEMANTIC_QUERY" } } },
+      "if": {
+        "properties": {
+          "capability_type": {
+            "const": "RELATIONAL_SEMANTIC_QUERY"
+          }
+        }
+      },
       "then": {
         "properties": {
           "payload": {
             "description": "entity 与 entity_type 等价，二选一",
             "anyOf": [
-              { "required": ["entity"] },
-              { "required": ["entity_type"] },
               {
-                "required": ["query_ir"],
-                "properties": { "query_ir": { "type": "object" } }
+                "required": [
+                  "entity"
+                ]
+              },
+              {
+                "required": [
+                  "entity_type"
+                ]
+              },
+              {
+                "required": [
+                  "query_ir"
+                ],
+                "properties": {
+                  "query_ir": {
+                    "type": "object"
+                  }
+                }
               }
             ]
           }
@@ -101,20 +247,89 @@
       }
     },
     {
-      "if": { "properties": { "capability_type": { "const": "GRAPH_QUERY" } } },
-      "then": { "properties": { "payload": { "required": ["start", "relations", "depth"],
-        "properties": { "start": { "type": "object" }, "relations": { "type": "array" },
-                        "depth": { "type": "integer", "minimum": 1, "maximum": 5 } } } } }
+      "if": {
+        "properties": {
+          "capability_type": {
+            "const": "GRAPH_QUERY"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "start",
+              "relations",
+              "depth"
+            ],
+            "properties": {
+              "start": {
+                "type": "object"
+              },
+              "relations": {
+                "type": "array"
+              },
+              "depth": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
+            }
+          }
+        }
+      }
     },
     {
-      "if": { "properties": { "capability_type": { "const": "BASIC_METRIC" } } },
-      "then": { "properties": { "payload": { "required": ["metric_ref"],
-        "properties": { "metric_ref": { "type": "string", "pattern": "^metric\\." } } } } }
+      "if": {
+        "properties": {
+          "capability_type": {
+            "const": "BASIC_METRIC"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "metric_ref"
+            ],
+            "properties": {
+              "metric_ref": {
+                "type": "string",
+                "pattern": "^metric\\."
+              }
+            }
+          }
+        }
+      }
     },
     {
-      "if": { "properties": { "capability_type": { "const": "BASIC_RULE" } } },
-      "then": { "properties": { "payload": { "required": ["rule_ref", "inputs"],
-        "properties": { "rule_ref": { "type": "string", "pattern": "^rule\\." }, "inputs": { "type": "object" } } } } }
+      "if": {
+        "properties": {
+          "capability_type": {
+            "const": "BASIC_RULE"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "rule_ref",
+              "inputs"
+            ],
+            "properties": {
+              "rule_ref": {
+                "type": "string",
+                "pattern": "^rule\\."
+              },
+              "inputs": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }
