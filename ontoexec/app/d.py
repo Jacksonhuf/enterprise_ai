@@ -75,6 +75,8 @@ def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
             "asset_version": resolved["asset"]["version"],
             "duration_ms": duration,
             "degraded": bool(outcome.get("degraded")),
+            "plan_step_key": ((env.get("correlation_context") or {}).get("plan_step_key")
+                              if isinstance(env.get("correlation_context"), dict) else None),
         },
         "evidence_ref": ref["evidence_id"],
     }
