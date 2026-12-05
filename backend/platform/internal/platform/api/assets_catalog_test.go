@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
 )
 
 func TestAssetSelectorABCCatalogMode(t *testing.T) {
@@ -76,6 +78,28 @@ func TestAssetSelectorContextFallsBackDE(t *testing.T) {
 	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=EXECUTION_CONTEXT", nil, 200))
 	if len(out["items"].([]any)) != 1 {
 		t.Fatal(out)
+	}
+}
+
+func TestToolOnlyReleaseSupportsRuntimeA4Discovery(t *testing.T) {
+	f := setup(t)
+	const application = "channel-replenishment"
+	if err := f.store.UpdateOperational(func(st *app.State) error {
+		a := st.Apps[application]
+		a.Draft.CapabilityRefs = app.CapabilityRefs{
+			ToolNames: []string{"cognitive_discover_assets", "cognitive_execute_relational"},
+		}
+		st.Apps[application] = a
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	revision := f.store.ReadOperational().Apps[application].Revision
+	out := decode(t, f.request("demo-engineer", "POST", "/api/v1/cognitive/apps/"+application+"/release-checks", map[string]any{
+		"expected_draft_revision": revision,
+	}, 200))
+	if out["status"] != "PASS" || out["check_id"] == nil {
+		t.Fatalf("tool-only release check failed: %v", out)
 	}
 }
 

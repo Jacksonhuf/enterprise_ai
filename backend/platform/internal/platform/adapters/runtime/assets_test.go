@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"net/http"
@@ -49,6 +50,93 @@ func TestAssetDiscoveryRestrictsReleaseAndContextHidesReceipt(t *testing.T) {
 	}
 	if calls.Load() != count {
 		t.Fatal("forbidden input reached backend")
+	}
+}
+
+func TestA4RuntimeDiscoveryAndContextBypassLegacyCatalog(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	var calls atomic.Int32
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Header.Get("Authorization") != "Bearer service-token" ||
+			r.Header.Get("X-Delegation-Token") != "delegation" {
+			t.Error("A4 request did not carry service delegation")
+		}
+		switch r.URL.Path {
+		case "/api/a4/assets":
+			if r.URL.Query().Get("query") != "仓库风险" ||
+				r.URL.Query().Get("clues") != `["仓库","风险"]` {
+				t.Errorf("unexpected discovery query: %s", r.URL)
+			}
+			fmt.Fprintf(w, `{"items":[{"asset_id":%q,"kind":"B2_METRIC","name":"仓库风险指标","domains":["supply"],"status":"EFFECTIVE","lifecycle_revision":7,"score":110,"match_kind":"DIRECT","exact_reference":{"version":"1.0.0"},"matches":[{"score":110,"evidence":[{"clue":"仓库","match":"EXACT"}]}]}],"next_cursor":"1.next","status":"MATCHES","ambiguous":true,"completeness":"COMPLETE","evidence_completeness":"COMPLETE"}`, asset)
+		case "/api/a4/assets/" + asset + "/context":
+			if r.URL.Query().Get("level") != "STANDARD" || r.URL.Query().Get("view") != "CONSUMER" {
+				t.Errorf("unexpected context query: %s", r.URL)
+			}
+			fmt.Fprintf(w, `{"level":"STANDARD","asset":{"asset_id":%q,"version":{"package_version":"1.0.0","activation_revision":7}},"professional":{"model_label":"仓库风险指标","definition":"只统计已确认风险"},"associations":{"visibility":"VISIBLE_ONLY","items":[]},"exact_reference":{"version":"1.0.0","digest":"%s"}}`, asset, strings.Repeat("b", 64))
+		default:
+			t.Errorf("unexpected A4 path: %s", r.URL.Path)
+		}
+	}))
+	defer a4.Close()
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = nil
+	run := &serviceTool{
+		a4:      &abc.Client{BaseURL: a4.URL, Authorization: "Bearer service-token", Delegation: "delegation"},
+		request: request, resources: map[string]ResourceCheck{},
+		authorize: func(_ governance.Principal, kind, id, action string) bool {
+			return kind == "ASSET" && id == asset &&
+				(action == "asset.discover" || action == "asset.context.read")
+		},
+	}
+	discover := &assetTool{kind: "cognitive_discover_assets", run: run}
+	out, err := discover.Execute(context.Background(), json.RawMessage(
+		`{"query":"仓库风险","clues":["仓库","风险"],"limit":10}`,
+	))
+	if err != nil || !strings.Contains(out.Output, `"ambiguous":true`) ||
+		!strings.Contains(out.Output, `"catalog_source":"ABC_A4"`) ||
+		!strings.Contains(out.Output, `"asset_type":"METRIC"`) ||
+		!strings.Contains(out.Output, `"match_kind":"DIRECT"`) {
+		t.Fatalf("A4 discovery semantics missing: %v %+v", err, out)
+	}
+	contextTool := &assetTool{kind: "cognitive_get_asset_context", run: run}
+	out, err = contextTool.Execute(context.Background(), json.RawMessage(
+		fmt.Sprintf(`{"asset_id":%q,"level":"STANDARD"}`, asset),
+	))
+	if err != nil || !strings.Contains(out.Output, `"definition":"只统计已确认风险"`) ||
+		!strings.Contains(out.Output, `"professional_content"`) ||
+		!strings.Contains(out.Output, `"associations"`) {
+		t.Fatalf("A4 context projection missing: %v %+v", err, out)
+	}
+	if calls.Load() != 2 || len(run.resources) != 2 {
+		t.Fatalf("unexpected A4 calls/resources: %d %v", calls.Load(), run.resources)
+	}
+}
+
+func TestA4RuntimeFailureDoesNotFallBackToDE(t *testing.T) {
+	var deCalls atomic.Int32
+	de := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		deCalls.Add(1)
+		fmt.Fprint(w, `{"items":[]}`)
+	}))
+	defer de.Close()
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		fmt.Fprint(w, `{"error":{"code":"UNAVAILABLE"}}`)
+	}))
+	defer a4.Close()
+	run := &serviceTool{
+		client:  &cognitive.Client{BaseURL: de.URL, ServiceToken: "service", SigningKey: []byte("signing-key")},
+		a4:      &abc.Client{BaseURL: a4.URL},
+		request: runtimeRequest(t), resources: map[string]ResourceCheck{},
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+	}
+	tool := &assetTool{kind: "cognitive_discover_assets", run: run}
+	if _, err := tool.Execute(context.Background(), json.RawMessage(`{"query":"orders"}`)); err == nil {
+		t.Fatal("A4 outage unexpectedly succeeded")
+	}
+	if deCalls.Load() != 0 || run.failure == nil {
+		t.Fatal("A4 mode silently fell back to the D/E bridge")
 	}
 }
 func TestContextRevocationBeforeOutputIsDenied(t *testing.T) {

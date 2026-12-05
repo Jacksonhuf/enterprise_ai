@@ -9,6 +9,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/agent/tools"
 	"github.com/Tencent/WeKnora/internal/models/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -37,6 +38,7 @@ type Engine struct {
 	Models             *Registry
 	ResolveHostModel   func(context.Context, string) (chat.Chat, error)
 	Client             *cognitive.Client
+	ABC                *abc.Client
 	Authorize          func(governance.Principal, string, string, string) bool
 }
 
@@ -55,7 +57,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		return Result{ModelUsage: ProviderUsage{Status: UsageStatusUnknown}}, err
 	}
 	registry := tools.NewToolRegistry()
-	tool := &serviceTool{client: e.Client, request: r, authorize: e.Authorize, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: e.RecordCall}
+	tool := &serviceTool{client: e.Client, a4: e.ABC, request: r, authorize: e.Authorize, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: e.RecordCall}
 	historyStart := max(0, len(r.Session.Messages)-20)
 	safeHistory := true
 	for _, message := range r.Session.Messages[historyStart:] {
@@ -162,7 +164,7 @@ func (e *Engine) ContinueRun(
 		resources[resource.Type+":"+resource.ID+":"+resource.Action] = resource
 	}
 	tool := &serviceTool{
-		client: e.Client, request: r, authorize: e.Authorize,
+		client: e.Client, a4: e.ABC, request: r, authorize: e.Authorize,
 		cache: map[string]json.RawMessage{}, resources: resources,
 		recordCall: e.RecordCall,
 		last:       append(json.RawMessage(nil), c.Result...), executionID: c.ExecutionID,
@@ -222,6 +224,7 @@ type serviceTool struct {
 	resources    map[string]ResourceCheck
 	mu           sync.Mutex
 	client       *cognitive.Client
+	a4           *abc.Client
 	request      Request
 	authorize    func(governance.Principal, string, string, string) bool
 	cache        map[string]json.RawMessage

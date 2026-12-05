@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
+	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
 func (s *Server) a4SelectorClient(r *http.Request) (*abc.Client, error) {
@@ -19,6 +20,28 @@ func (s *Server) a4SelectorClient(r *http.Request) (*abc.Client, error) {
 		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录未连接")
 	}
 	return &abc.Client{BaseURL: base, Authorization: headers[0]}, nil
+}
+
+func (s *Server) runtimeA4Client(p governance.Principal) (*abc.Client, error) {
+	if s.catalogMode() != "abc" {
+		return nil, nil
+	}
+	base := s.abcBaseURL()
+	if base == "" {
+		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录未连接")
+	}
+	if strings.TrimSpace(s.ServiceToken) == "" || len(s.SigningKey) == 0 {
+		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "A4 服务委托凭据不可用")
+	}
+	delegation := governance.Sign(p, s.SigningKey)
+	if delegation == "" {
+		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "A4 服务委托凭据不可用")
+	}
+	return &abc.Client{
+		BaseURL:       base,
+		Authorization: "Bearer " + s.ServiceToken,
+		Delegation:    delegation,
+	}, nil
 }
 
 func a4SelectorError(err error) error {
