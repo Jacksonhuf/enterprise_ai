@@ -59,3 +59,21 @@ def test_graph_api_accepts_composed_payload():
     out = api.graph_export({"evidence_ids": [], "data": COMPOSED, "title": "t"})
     assert out["stats"]["decisions"] == 1
     assert out["graph_id"].startswith("deg_")
+
+def test_graph_api_supports_plan_step_key():
+    key = f"step_{uuid.uuid4().hex[:8]}"
+    for i in range(2):
+        env = {
+            "task_id": f"tsk_plan_{uuid.uuid4().hex[:8]}",
+            "capability_type": "BASIC_RULE",
+            "target": {"asset_id": "asset:supplychain.finished_item"},
+            "payload": {"rule_ref": "rule.moq.min_batch", "inputs": {"qty": 120 + i, "min_batch": 100}},
+            "correlation_context": {"request_id": "req_plan", "plan_step_key": key},
+            "principal_context": {"user_id": "u_manager", "roles": ["manager"]},
+        }
+        result, status = d.handle(env)
+        assert status == 200 and result["status"] == "SUCCESS"
+
+    out = api.graph_export({"plan_step_key": key})
+    assert out["stats"]["evidence"] == 2
+    assert len(out["nodes"]) >= 1
