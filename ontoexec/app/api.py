@@ -347,6 +347,40 @@ def d_assets() -> dict[str, Any]:
     return {"assets": list(data.values())}
 
 
+@app.get("/health/diagnostics")
+def health_diagnostics() -> dict[str, Any]:
+    """联调用：把当前模式、资产来源、Mock 是否被允许一次说清。"""
+    import os as _os
+
+    from . import asset_resolver, c2_inproc, e as e_mod, resolver
+
+    c2_mode = _os.getenv("DE_C2_MODE", "mock").strip().lower()
+    a4_mode = _os.getenv("DE_A4_MODE", "legacy").strip().lower()
+    try:
+        assets = __import__("json").loads((__import__("pathlib").Path(
+            __import__("app.config", fromlist=["DATA_DIR"]).DATA_DIR) / "assets.json").read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        assets = {}
+    a4_name, a4_error = None, None
+    try:
+        resolver_obj = asset_resolver.configured()
+        a4_name = type(resolver_obj).__name__ if resolver_obj is not None else None
+    except Exception as exc:  # noqa: BLE001 配置不全也要能出诊断
+        a4_error = f"{type(exc).__name__}: {exc}"
+    return {
+        "modes": {"c2": c2_mode, "g1": _os.getenv("DE_G1_MODE", "mock").strip().lower(),
+                  "a4": a4_mode},
+        "c2_mock_allowed": c2_mode == "mock",
+        "c2_inproc_configured": c2_inproc.configured() is not None,
+        "a4_resolver": a4_name,
+        "a4_config_error": a4_error,
+        "asset_source": "A4_EXECUTION_CONTEXT" if a4_mode == "abc" else "local assets.json",
+        "local_assets": len(assets),
+        "services": len(store.list_services() or []),
+        "evidence_retain_days": _os.getenv("DE_EVIDENCE_RETAIN_DAYS", "30"),
+    }
+
+
 @app.get("/d/v1/errors")
 def d_errors() -> dict[str, Any]:
     from .errors import CODES
