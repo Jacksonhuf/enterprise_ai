@@ -10,7 +10,6 @@ from hashlib import sha256
 from typing import Any, Iterable
 
 from . import store
-from .fg_json_store import loads_json
 
 ITEM_CN = {
     "COMP_CHIP_X1": "芯片", "COMP_BOARD_A": "主板", "COMP_CASE_A": "外壳",
@@ -26,8 +25,10 @@ def _task_result(evidence: dict[str, Any]) -> dict[str, Any]:
     task = store.get_task(evidence.get("task_id") or "") or {}
     result = task.get("result")
     if isinstance(result, str):
+        import json
+
         try:
-            result = loads_json(result)
+            result = json.loads(result)
         except ValueError:
             result = None
     return result if isinstance(result, dict) else {}
@@ -165,6 +166,17 @@ def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
         _edge(edges, seen, "demand", decision_id, "承诺对象")
         _node(nodes, "rule:atp", "业务规则", "ATP 承诺规则：可用量 + 最早完工 ≤ 客户需求日")
         _edge(edges, seen, "rule:atp", decision_id, "判定依据")
+        # Explorer 的因果链按“出边”遍历，补一组决策 → 依据 的关系
+        for gap in (composed.get("gaps") or []):
+            item = str(gap.get("item") or "")
+            if item:
+                _edge(edges, seen, decision_id, f"mat:{item}", "依据 · 缺口")
+        for wc in (composed.get("load") or []):
+            wid = str(wc.get("work_center") or "")
+            if wid:
+                _edge(edges, seen, decision_id, f"wc:{wid}", "依据 · 负荷")
+        _edge(edges, seen, decision_id, "rule:atp", "依据 · 规则")
+        _edge(edges, seen, decision_id, "demand", "针对订单")
 
     graph = {
         "graph_id": "deg_" + sha256("|".join(ids).encode("utf-8")).hexdigest()[:12],

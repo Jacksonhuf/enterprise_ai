@@ -63,8 +63,15 @@ JSON Schema：`ontoexec/contracts/business_graph.schema.json`（服务端每次�
 导出的 JSON 可直接作为 Semantica Explorer 的图文件：
 
 ```bash
+# 直接用官方入口（因果链可能为空，见下）
 python -m semantica.explorer --graph business_graph.json --port 8765
+
+# 推荐：用 D/E 的启动器，进程内修复邻接表
+python ontoexec/tools/serve_semantica.py --graph business_graph.json --port 8765
 ```
+
+启动器只在本进程内给 `ContextGraph.load_from_file` 打补丁（加载后重建邻接表），不改上游代码；
+决策节点已带“依据”出边，Explorer 的“因果链”页签可以正常展示。
 
 已知限制：Semantica 以文件加载时邻接表未重建，决策“因果链”页签会为空（PROV 谱系页正常）；
 console 内置的关系图/谱系视图不受影响。

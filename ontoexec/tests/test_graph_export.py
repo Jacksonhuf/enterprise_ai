@@ -77,3 +77,13 @@ def test_graph_api_supports_plan_step_key():
     out = api.graph_export({"plan_step_key": key})
     assert out["stats"]["evidence"] == 2
     assert len(out["nodes"]) >= 1
+
+def test_decision_has_outgoing_evidence_edges():
+    """Semantica Explorer 的因果链按出边遍历，决策必须能指向依据。"""
+    graph = graph_export.export([], data=COMPOSED, title="t")
+    decision_ids = [n["id"] for n in graph["nodes"] if n["type"] == "decision"]
+    assert decision_ids
+    did = decision_ids[0]
+    out_edges = [e for e in graph["edges"] if e["source_id"] == did]
+    assert out_edges, "决策节点缺少出边，Explorer 因果链会为空"
+    assert any(e["type"].startswith("依据") for e in out_edges)
