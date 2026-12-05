@@ -10,6 +10,7 @@ from hashlib import sha256
 from typing import Any, Iterable
 
 from . import store
+from .fg_json_store import loads_json
 
 ITEM_CN = {
     "COMP_CHIP_X1": "芯片", "COMP_BOARD_A": "主板", "COMP_CASE_A": "外壳",
@@ -25,10 +26,8 @@ def _task_result(evidence: dict[str, Any]) -> dict[str, Any]:
     task = store.get_task(evidence.get("task_id") or "") or {}
     result = task.get("result")
     if isinstance(result, str):
-        import json
-
         try:
-            result = json.loads(result)
+            result = loads_json(result)
         except ValueError:
             result = None
     return result if isinstance(result, dict) else {}
