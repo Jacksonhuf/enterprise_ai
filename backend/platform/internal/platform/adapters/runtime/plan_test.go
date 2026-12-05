@@ -260,6 +260,29 @@ func TestFourStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.
 	}
 }
 
+func TestTaskToolRejectsAuthorityBearingPayload(t *testing.T) {
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "asset-rule"}}
+	run := &serviceTool{
+		request:   request,
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+		resources: map[string]ResourceCheck{},
+	}
+	tool := &taskTool{run: run}
+	for _, args := range []string{
+		`{"capability_type":"BASIC_RULE","asset_id":"asset-rule","payload":{"tenant_id":"43"}}`,
+		`{"capability_type":"BASIC_RULE","asset_id":"asset-rule","payload":{"nested":{"config_ref":"injected"}}}`,
+		`{"capability_type":"RELATIONAL_SEMANTIC_QUERY","asset_id":"asset-rule","payload":{}}`,
+	} {
+		if _, err := tool.Execute(context.Background(), json.RawMessage(args)); err == nil {
+			t.Fatalf("authority-bearing or unsupported task accepted: %s", args)
+		}
+	}
+	if run.calls != 0 {
+		t.Fatal("invalid structured task consumed execution budget")
+	}
+}
+
 func TestPlanOnlyContinuationSurvivesCheckpoint(t *testing.T) {
 	request := runtimeRequest(t)
 	plan, err := app.BuildPlanRevision(

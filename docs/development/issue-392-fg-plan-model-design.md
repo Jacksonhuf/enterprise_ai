@@ -1,6 +1,6 @@
 # F/G Multi-step Plan Model Design
 
-Status: Draft for Issue #392  
+Status: Implemented in PR #398; acceptance tracked by Issue #392
 Owner: F/G  
 Execution boundary: F/G plans and orchestrates; D/E executes one logical step.
 
@@ -221,6 +221,17 @@ Revision rules:
 - Exceeding `max_revisions` stops the turn with `REFERENCE_NOT_READY` or
   `PARTIAL`; it must not silently continue.
 
+Implementation:
+
+- `ExecutionPlan.revisions` stores immutable snapshots of superseded revisions.
+- A revision is rejected while a step is `RUNNING` or `UNCERTAIN`; those
+  receipts must be reconciled first.
+- Successful terminal steps with an unchanged definition keep their
+  `step_id` and result/evidence references. New or changed steps receive a new
+  `step_id`.
+- Failed, skipped, uncertain, and superseded non-terminal steps are not copied
+  into the new revision.
+
 ## 7. Tool protocol
 
 Add a plan checkpoint tool:
@@ -331,6 +342,18 @@ F/G may expose a plan-evidence read endpoint backed by its own step/evidence
 references. It proxies each authoritative D/E evidence record; it does not
 invent or duplicate D3 evidence.
 
+Implemented read-only endpoint:
+
+```text
+GET /api/v1/sessions/{session_id}/plans/{plan_id}/evidence
+```
+
+The response contains compact steps across the current and superseded
+revisions, execution/evidence references, result digests, revision history,
+and `complete`/`missing_evidence` summary fields. Superseded non-terminal
+steps are omitted; superseded terminal evidence is retained. The endpoint is
+tenant/owner scoped and fails closed for cross-tenant access.
+
 ## 11. Security invariants
 
 - Plan and step fields are tenant/owner/release scoped.
@@ -348,6 +371,7 @@ F/G session state stores the plan checkpoint. Optional client API:
 
 ```text
 GET /api/v1/sessions/{session_id}/plans/{plan_id}
+GET /api/v1/sessions/{session_id}/plans/{plan_id}/evidence
 ```
 
 Response omits credentials and raw internal model reasoning. It exposes:
@@ -412,3 +436,21 @@ This design supports implementation in separate PRs:
 
 D/E must continue to reject plans or instructions that attempt to execute
 more than one business step in a single TaskEnvelope.
+
+## 17. Implementation status
+
+Implemented in PR #398:
+
+- bounded plan state, step DAG, budgets and append-only revision history;
+- `cognitive_update_plan`, server-bound plan/step/tool correlation and
+  execution-after-outcome revision;
+- recovery, `UNCERTAIN` protection, cancellation and cross-tenant plan reads;
+- plan-level evidence aggregation with digest/reference completeness checks;
+- `cognitive_execute_task` for structured `BASIC_METRIC`, `BASIC_RULE`,
+  `GRAPH_QUERY` and `DOCUMENT_RETRIEVAL` single-step envelopes;
+- focused four-step runtime acceptance across relational query, metric, graph
+  and rule capabilities, including four execution/evidence references and
+  digest verification.
+
+Production/pre-production joint acceptance still requires the deployed A/B/C,
+D/E and C2/Ontop environment from the Issue acceptance matrix.

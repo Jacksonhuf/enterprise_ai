@@ -143,6 +143,28 @@ func TestPlanEvidenceAggregatesAcrossRevisions(t *testing.T) {
 	}
 }
 
+func TestSessionPlanCloneAndRelationalEquality(t *testing.T) {
+	plan, err := BuildPlanRevision(nil, planFixtureDraft(), "42", "user", "app", "release", "turn", "sha256:query")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := map[string]Session{
+		"session": {ID: "session", TenantID: "42", AppID: "app", OwnerID: "user", ActivePlan: plan},
+	}
+	cloned := cloneSessionMap(sessions)
+	if !sessionsRelationalEqual(sessions["session"], cloned["session"]) {
+		t.Fatal("unchanged plan compares unequal")
+	}
+	clonedPlan := cloned["session"].ActivePlan
+	clonedPlan.Steps[0].Status = PlanStepRunning
+	if sessions["session"].ActivePlan.Steps[0].Status == PlanStepRunning {
+		t.Fatal("clone shares mutable plan state")
+	}
+	if sessionsRelationalEqual(sessions["session"], cloned["session"]) {
+		t.Fatal("plan-only mutation was not detected for relational persistence")
+	}
+}
+
 func TestPlanUncertainAndCancellationStates(t *testing.T) {
 	plan, err := BuildPlanRevision(nil, planFixtureDraft(), "42", "user", "app", "release", "turn", "sha256:query")
 	if err != nil {

@@ -127,7 +127,7 @@ func planSessionSource(root []byte) (SessionMigrationPlan, error) {
 		if json.Unmarshal(raw, &row) != nil || row == nil || json.Unmarshal(raw, &s) != nil {
 			return result, errors.New("MySQL session plan session invalid")
 		}
-		if !canonicalFields(row, []string{"session_id", "app_id", "tenant_id", "owner_id", "title", "created_at", "updated_at", "revision", "title_customized", "messages"}) ||
+		if !canonicalFields(row, []string{"session_id", "app_id", "tenant_id", "owner_id", "title", "created_at", "updated_at", "revision", "title_customized", "active_plan", "messages"}) ||
 			key != s.ID || !applicationPlanID(s.ID, 512) || !applicationPlanID(s.TenantID, 64) || !applicationPlanID(s.AppID, 512) || !applicationPlanID(s.OwnerID, 512) || strings.TrimSpace(s.Title) == "" {
 			return result, errors.New("MySQL session plan invalid session identity")
 		}
