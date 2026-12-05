@@ -93,3 +93,23 @@ export DE_A4_MODE=abc DE_A4_URL=http://127.0.0.1:8001 DE_ABC_SERVICE_TOKEN=test-
 | 宿主缺 `ExecutionReferences` | A4 永远 NOT_READY | 宿主装配（等 A/B/C 给端口清单/preprod 宿主） |
 | 远端 8033 是旧构建 | 无 inproc C2 / 诊断端点 / 负荷承诺 | 部署窗口 |
 | 成本主数据缺失 | 加班/替代/延期金额算不出 | #373 |
+
+## 8. 2026-12-05 尝试补齐 ExecutionReferences（未成功，记录踩点）
+
+目标：让 A4 `EXECUTION_CONTEXT` 从 `NOT_READY` 变 `COMPATIBLE`。
+
+做法（测试宿主 `ABC_EXEC_REFS=1`）：
+
+1. 复用 `scripts.seeds.c2_minimum` 的真实装配（`SeedSecurity`、`StructureProofs`、`build_services`）拿到带 ACTIVE 配置的 `C2Service`
+2. `C2CountQueries` + `ExecutionEvidenceReferences` 作为 `execution_references`
+3. `ExactCompatibility` + 自建 registry（用 `describe_context_snapshot` 判等）作为 `version_compatibility`
+4. `Deployments(endpoint, binding)` 并 `bind(config, connection)` 解决 `ONTOP_BINDING_UNAVAILABLE`
+
+结果：仍 `UNAVAILABLE` / `NOT_READY`。已确认的两个拦路点：
+
+- A4 会用**宿主自己的 evidence**（`{"test-host": True}`）去调 C2 状态；`c2_minimum` 的 `SeedSecurity` 只认自己的 evidence，
+  需要加"状态提供者"包装把 evidence 换成种子身份（已加，仍不够）
+- A4 对 `asset_id` 入口做 `asset_key` 校验后还有候选集/访问校验，测试宿主与种子宿主的身份/策略混用会触发 `AuthorizationDenied`
+
+结论：**不建议继续在测试宿主上拼装**，容易变成"自造宿主"。
+正解是 A/B/C 提供最小端口清单或直接给参考宿主（preprod 宿主），我们照抄装配。
