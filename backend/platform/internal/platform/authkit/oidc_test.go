@@ -193,6 +193,11 @@ func TestOIDCLoginRefreshLogoutAndReplayProtection(t *testing.T) {
 	}
 
 	_, state, startCookies := start(t, "/apps/orders")
+	nonceCookie := findCookie(startCookies, nonceCookieName)
+	pkceCookie := findCookie(startCookies, pkceCookieName)
+	if nonceCookie == nil || pkceCookie == nil || !nonceCookie.HttpOnly || !pkceCookie.HttpOnly {
+		t.Fatal("state or PKCE cookies are missing or not HttpOnly")
+	}
 	login := callback(t, "good", state, startCookies)
 	if login.Code != http.StatusSeeOther || login.Header().Get("Location") != "/apps/orders" {
 		t.Fatalf("callback status=%d location=%s body=%s", login.Code, login.Header().Get("Location"), login.Body.String())
