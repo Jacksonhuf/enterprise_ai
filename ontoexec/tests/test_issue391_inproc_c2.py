@@ -4,13 +4,16 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from types import SimpleNamespace
+import unittest
 
 import pytest
 
-pytest.importorskip(
-    "cognitive_platform.domains.c_resources.c2_model",
-    reason="进程内 C2 需要 A/B/C 的 c2_model（在 A/B/C 运行环境执行）",
-)
+try:
+    import cognitive_platform.domains.c_resources.c2_model  # noqa: F401
+except ImportError as exc:
+    raise unittest.SkipTest(
+        "进程内 C2 需要 A/B/C 的 c2_model（在 A/B/C 运行环境执行）"
+    ) from exc
 
 from app import c2_inproc, d, resolver  # noqa: E402
 
