@@ -388,6 +388,15 @@ def d_errors() -> dict[str, Any]:
                        for c, (m, r) in CODES.items()]}
 
 
+@app.get("/d/v1/tasks")
+def tasks_by_plan_step(plan_step_key: str = "", limit: int = 50) -> dict[str, Any]:
+    """按 plan_step_key 列出任务，供恢复/续跑判断。"""
+    if not plan_step_key or len(plan_step_key) > 128:
+        raise DeError("INVALID_REQUEST", "plan_step_key 必填且不超过 128 字符")
+    items = store.list_tasks_by_plan_step(plan_step_key, limit)
+    return {"plan_step_key": plan_step_key, "count": len(items), "items": items}
+
+
 @app.get("/d/v1/tasks/{task_id}")
 def d_task_status(task_id: str) -> dict[str, Any]:
     t = store.get_task(task_id)

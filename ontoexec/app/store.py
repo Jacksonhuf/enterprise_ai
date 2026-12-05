@@ -292,3 +292,33 @@ def verify_evidence(evidence_id: str) -> dict[str, Any] | None:
         "recomputed_digest": actual,
         "matches": expected is not None and expected == actual,
     }
+
+def list_tasks_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict[str, Any]]:
+    """按 plan_step_key 列出已提交任务（恢复/续跑时判断哪些步骤已执行）。"""
+    limit = max(1, min(int(limit), 200))
+    with transaction() as c:
+        rows = c.execute(
+            """SELECT task_id, execution_id, status, created_at, envelope, error
+                 FROM de_task
+                WHERE json_extract(envelope, '$.correlation_context.plan_step_key') = ?
+                ORDER BY created_at DESC LIMIT ?""",
+            (plan_step_key, limit),
+        ).fetchall()
+    out = []
+    for row in rows:
+        envelope = row["envelope"]
+        if isinstance(envelope, str):
+            try:
+                envelope = json.loads(envelope)
+            except ValueError:
+                envelope = {}
+        out.append({
+            "task_id": row["task_id"],
+            "execution_id": row["execution_id"],
+            "status": row["status"],
+            "created_at": row["created_at"],
+            "capability": (envelope or {}).get("capability_type"),
+            "asset_id": ((envelope or {}).get("target") or {}).get("asset_id"),
+            "error": row["error"],
+        })
+    return out
