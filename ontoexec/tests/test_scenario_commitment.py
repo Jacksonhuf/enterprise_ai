@@ -30,7 +30,8 @@ def test_qty_increase_gaps_and_standard_commitment():
     }
     assert data["commitment"]["type"] == "标准"
     assert data["commitment"]["date"] == "2026-04-07"
-    assert 0 <= data["commitment"]["confidence"] <= 100
+    # 与参考引擎一致：无缺口 67、加班 61（DE_CONFIDENCE_MODEL=reference）
+    assert data["commitment"]["confidence"] == 67
 
 
 def test_rush_insert_gaps_and_overtime_commitment():
@@ -48,6 +49,7 @@ def test_rush_insert_gaps_and_overtime_commitment():
     # 需产 460 时 SMT 负荷 18.1h 超日产能 14.4h → 加班，承诺日 +1
     assert data["commitment"]["type"] == "加班"
     assert data["commitment"]["date"] == "2026-04-08"
+    assert data["commitment"]["confidence"] == 61
 
 
 def test_commitment_reports_load_basis():

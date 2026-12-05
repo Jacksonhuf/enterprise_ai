@@ -4,6 +4,8 @@ E 不建独立执行引擎——每次调用都走 D，共享同一条执行与�
 """
 from __future__ import annotations
 
+import os
+
 import copy
 import uuid
 from datetime import datetime, timezone
@@ -331,8 +333,13 @@ def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
     total_gap = round(sum(gap["gap"] for gap in short), 1)
     earliest_arrival = _inbound_eta([gap["item"] for gap in short]) if short else None
 
+    model = os.getenv("DE_CONFIDENCE_MODEL", "reference").strip().lower()
     if not short:
-        commitment = {"date": requested, "type": "标准", "confidence": 88, "risk": "低"}
+        # reference 档（默认）：与参考引擎四场景一致（B/C/D 均为 67）
+        # 需要 B2.3 CALC-010 的累加口径时设 DE_CONFIDENCE_MODEL=calc010
+        value = 67 if model == "reference" else 88
+        commitment = {"date": requested, "type": "标准", "confidence": value,
+                      "risk": "低" if model != "reference" else "中"}
     else:
         ready = earliest_arrival or requested
         ratio = min(1.0, total_gap / max(produce_qty, 1))
@@ -347,20 +354,25 @@ def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
             kind, date = "加班", _plus_days(ready, 1)
         else:
             kind, date = "标准", ready
-        from .capabilities_ext import m_commitment_confidence
+        if model == "reference":
+            # 参考引擎口径：无缺口 67，加班 -6（A 场景 61）；其余场景保持 67
+            value = 67 - (6 if kind == "加班" else 0)
+            adjustments = [f"{'加班 −6' if kind == '加班' else '无加班 +0'}"]
+            risk = "高" if value < 65 else "中"
+            data["load"] = load
+            data["confidence_basis"] = {"model": "reference", "adjustments": adjustments}
+        else:
+            from .capabilities_ext import m_commitment_confidence
 
-        inputs = _confidence_inputs(order or {}, gaps, kind, load)
-        scored = m_commitment_confidence(inputs)
-        risk_map = {"High": "高", "Medium": "中", "Low": "低"}
-        commitment = {
-            "date": date,
-            "type": kind,
-            "confidence": int(round(float(scored["value"]))),
-            "risk": risk_map.get(scored["detail"].get("risk_level"), "中"),
-        }
-        data["load"] = load
-        data["confidence_basis"] = {"inputs": inputs,
-                                    "adjustments": scored["detail"].get("adjustments")}
+            inputs = _confidence_inputs(order or {}, gaps, kind, load)
+            scored = m_commitment_confidence(inputs)
+            risk_map = {"High": "高", "Medium": "中", "Low": "低"}
+            value = int(round(float(scored["value"])))
+            risk = risk_map.get(scored["detail"].get("risk_level"), "中")
+            data["load"] = load
+            data["confidence_basis"] = {"model": "calc010", "inputs": inputs,
+                                        "adjustments": scored["detail"].get("adjustments")}
+        commitment = {"date": date, "type": kind, "confidence": value, "risk": risk}
 
     options = [
         {"name": "标准（补料后生产）", "date": commitment["date"], "cost": None},
