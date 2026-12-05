@@ -41,6 +41,27 @@ def _f(v: Any, default: float = 0.0) -> float:
 
 
 # ---------------------------------------------------------------- 指标
+def m_projected_otd_rate(args: dict[str, Any]) -> dict[str, Any]:
+    """预计准时交付率：forecast_end ≤ requested_date 的工单占比。
+
+    注意：这是**预测口径**（用生产工单预计完工日），不是实际交付；演示库没有
+    actual_delivery_date，实际 OTD 需要业务系统补交付实绩。
+    """
+    rows = _rows(
+        """SELECT co.order_id, co.requested_date, po.forecast_end
+             FROM customer_orders co JOIN production_orders po ON po.order_id = co.order_id"""
+    )
+    pairs = [(r.get("requested_date"), r.get("forecast_end")) for r in rows]
+    usable = [(req, fe) for req, fe in pairs if _day(req) and _day(fe)]
+    if not usable:
+        return {"value": None, "detail": {"reason": "NO_ROW", "rows": len(rows),
+                                          "hint": "缺少可比较的 requested_date / forecast_end"}}
+    on_time = sum(1 for req, fe in usable if _day(fe) <= _day(req))
+    return {"value": round(on_time / len(usable), 4), "detail": {
+        "on_time": on_time, "total": len(usable), "scope": "预计口径",
+        "formula": "count(forecast_end ≤ requested_date) / count(*)"}}
+
+
 def m_operation_duration(args: dict[str, Any]) -> dict[str, Any]:
     """CALC-002 工序实际占用时间 = 准备 + 单件加工×数量 + 排队 + 搬运。"""
     op_id = args.get("opId")
@@ -382,6 +403,10 @@ EXT_METRICS: dict[str, dict[str, Any]] = {
         "fn": m_supplier_delivery_score, "calc": "CALC-009",
         "formula": "0.5×onTime + 0.3×quality + 0.2×(1 − min(delay/10,1))",
         "args": ["supplier"], "label": "供应商交付绩效"},
+    "metric.order.projected_otd_rate": {
+        "fn": m_projected_otd_rate, "calc": "DERIVED-OTD",
+        "formula": "count(forecast_end ≤ requested_date) / count(*)",
+        "args": [], "label": "预计准时交付率（预测口径）"},
     "metric.commitment.confidence": {
         "fn": m_commitment_confidence, "calc": "CALC-010",
         "formula": "85 ± 调整项，夹在 [40, 98]",
