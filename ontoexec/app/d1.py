@@ -87,6 +87,7 @@ def _c_asset(env: dict, ctx: dict) -> str:
             "status": "EFFECTIVE",
             "kind": "B1",
             "name": (item.get("professional_content") or {}).get("asset_name"),
+            "digest": (item.get("professional") or {}).get("package_digest"),
             "execution_readiness": "READY",
         }
     else:

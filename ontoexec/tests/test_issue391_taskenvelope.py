@@ -49,6 +49,7 @@ def test_plan_and_step_are_recorded_in_evidence():
     assert ev["step_ref"] == {"step_id": "step_a", "index": 1}
     for key in ("provider", "config_ref", "query_digest", "asset"):
         assert ev.get(key), f"evidence 缺少 {key}"
+    assert "digest" in ev["asset"], "asset 应包含 digest 键（A4 模式有值，本地资产为 null）"
 
 
 def test_plan_step_key_is_echoed_in_evidence():
