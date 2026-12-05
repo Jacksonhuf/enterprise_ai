@@ -147,6 +147,119 @@ func TestServiceToolCorrelatesPlanStepInDEEnvelope(t *testing.T) {
 	}
 }
 
+func TestFourStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.T) {
+	request := runtimeRequest(t)
+	assets := []string{"asset-order", "asset-fg", "asset-graph", "asset-rule"}
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{
+		{AssetID: assets[0]}, {AssetID: assets[1]}, {AssetID: assets[2]}, {AssetID: assets[3]},
+	}
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/internal/v1/assets/context":
+			var body struct {
+				AssetRefs []struct {
+					AssetID string `json:"asset_id"`
+				} `json:"asset_refs"`
+			}
+			if json.NewDecoder(r.Body).Decode(&body) != nil || len(body.AssetRefs) != 1 {
+				t.Error("invalid context request")
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"context_receipt":"receipt-%s","items":[{"asset_id":%q,"resolved_version":"1.0.0","execution_readiness":"READY","execution":{"config_ref":{"config_id":"cfg-1"}}}]}`, body.AssetRefs[0].AssetID, body.AssetRefs[0].AssetID)
+		case "/internal/v1/executions":
+			var body struct {
+				CapabilityType string `json:"capability_type"`
+				Target         struct {
+					AssetID string `json:"asset_id"`
+				} `json:"target"`
+			}
+			if json.NewDecoder(r.Body).Decode(&body) != nil || body.CapabilityType == "" ||
+				body.Target.AssetID == "" {
+				t.Error("invalid execution request")
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"execution_id":"execution-%s","status":"SUCCESS","result":{"value":1,"row_count":1}}`, body.CapabilityType)
+		default:
+			t.Errorf("unexpected request path: %s", r.URL.Path)
+		}
+	}))
+	defer host.Close()
+	var saved *app.ExecutionPlan
+	run := &serviceTool{
+		request: request,
+		client: &cognitive.Client{
+			BaseURL: host.URL, ServiceToken: "fixture", SigningKey: []byte("fixture-key"),
+		},
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+		savePlan: func(_ context.Context, draft app.PlanRevisionDraft) (*app.ExecutionPlan, error) {
+			next, err := app.BuildPlanRevision(
+				saved, draft, request.Principal.TenantID, request.Principal.UserID,
+				request.Release.AppID, request.Release.ID, request.Principal.TurnID,
+				"sha256:query",
+			)
+			if err == nil {
+				saved = app.CloneExecutionPlan(next)
+			}
+			return next, err
+		},
+		savePlanState: func(_ context.Context, next *app.ExecutionPlan) error {
+			saved = app.CloneExecutionPlan(next)
+			return nil
+		},
+		cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{},
+	}
+	if _, err := (&planTool{run: run}).Execute(context.Background(), json.RawMessage(`{
+		"expected_revision":0,
+		"reason":"four-step acceptance",
+		"steps":[
+			{"key":"query","title":"查订单","capability_type":"RELATIONAL_SEMANTIC_QUERY","asset_id":"asset-order"},
+			{"key":"metric","title":"预计准时率","capability_type":"BASIC_METRIC","asset_id":"asset-fg","depends_on":["query"]},
+			{"key":"graph","title":"订单链路","capability_type":"GRAPH_QUERY","asset_id":"asset-graph","depends_on":["metric"]},
+			{"key":"rule","title":"履约风险","capability_type":"BASIC_RULE","asset_id":"asset-rule","depends_on":["graph"]}
+		]
+	}`)); err != nil {
+		t.Fatal(err)
+	}
+	run.plan = app.CloneExecutionPlan(saved)
+	steps := []struct {
+		tool *assetTool
+		task *taskTool
+		args string
+	}{
+		{tool: &assetTool{kind: "cognitive_execute_relational", run: run}, args: `{"asset_id":"asset-order","object_item":"CustomerOrder","operation":"LIST","limit":10,"plan_step_key":"query"}`},
+		{task: &taskTool{run: run}, args: `{"capability_type":"BASIC_METRIC","asset_id":"asset-fg","payload":{"metric_ref":"metric.order.projected_otd_rate","inputs":{}},"plan_step_key":"metric"}`},
+		{task: &taskTool{run: run}, args: `{"capability_type":"GRAPH_QUERY","asset_id":"asset-graph","payload":{"start":{"entity":"CustomerOrder","id":"SO1002"},"relations":["triggers"],"depth":2},"plan_step_key":"graph"}`},
+		{task: &taskTool{run: run}, args: `{"capability_type":"BASIC_RULE","asset_id":"asset-rule","payload":{"rule_ref":"rule.atp.can_commit","inputs":{"qty":350}},"plan_step_key":"rule"}`},
+	}
+	for _, step := range steps {
+		var err error
+		if step.tool != nil {
+			_, err = step.tool.Execute(context.Background(), json.RawMessage(step.args))
+		} else {
+			_, err = step.task.Execute(context.Background(), json.RawMessage(step.args))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	run.mu.Lock()
+	run.plan = app.CloneExecutionPlan(saved)
+	run.mu.Unlock()
+	aggregate := app.AggregatePlanEvidence(saved)
+	if saved == nil || saved.Status != app.PlanStatusCompleted || len(saved.Steps) != 4 ||
+		!aggregate.Complete || len(aggregate.Steps) != 4 || len(aggregate.MissingEvidence) != 0 {
+		t.Fatalf("four-step plan did not close: plan=%+v evidence=%+v", saved, aggregate)
+	}
+	for _, step := range saved.Steps {
+		if step.Status != app.PlanStepSucceeded || step.ExecutionID == "" ||
+			step.EvidenceRef == "" || step.ResultDigest == "" {
+			t.Fatalf("step evidence incomplete: %+v", step)
+		}
+	}
+}
+
 func TestPlanOnlyContinuationSurvivesCheckpoint(t *testing.T) {
 	request := runtimeRequest(t)
 	plan, err := app.BuildPlanRevision(

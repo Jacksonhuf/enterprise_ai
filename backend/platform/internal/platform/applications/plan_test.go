@@ -77,6 +77,72 @@ func TestPlanRevisionRejectsStaleOrCrossScopeUpdates(t *testing.T) {
 	}
 }
 
+func TestPlanRevisionPreservesCompletedStepsAndHistory(t *testing.T) {
+	plan, err := BuildPlanRevision(nil, planFixtureDraft(), "42", "user", "app", "release", "turn", "sha256:query")
+	if err != nil {
+		t.Fatal(err)
+	}
+	completedID := plan.Steps[0].ID
+	plan.Steps[0].Status = PlanStepSucceeded
+	plan.Steps[0].ExecutionID = "execution-discover"
+	plan.Steps[0].EvidenceRef = "evidence-discover"
+	plan.Steps[0].ResultDigest = "sha256:result"
+	RecomputePlanStatus(plan)
+
+	revision := planFixtureDraft()
+	revision.ExpectedRevision = 1
+	revision.Reason = "QUERY_EMPTY"
+	revision.Steps = append(revision.Steps, PlanStepDraft{
+		Key: "fallback", Title: "补充分析", CapabilityType: "BASIC_RULE",
+		DependsOn: []string{"metric"},
+	})
+	revised, err := BuildPlanRevision(plan, revision, "42", "user", "app", "release", "turn", "sha256:query")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revised.Revision != 2 || len(revised.Revisions) != 1 || revised.Revisions[0].Revision != 1 ||
+		revised.Revisions[0].Reason != "initial" || revised.Steps[0].ID != completedID ||
+		revised.Steps[0].Status != PlanStepSucceeded ||
+		revised.Steps[0].ExecutionID != "execution-discover" ||
+		revised.Steps[0].ResultDigest != "sha256:result" {
+		t.Fatalf("completed step was not preserved: %+v", revised)
+	}
+	if revised.Steps[1].ID == plan.Steps[1].ID {
+		t.Fatal("changed/replaced pending step kept its old step_id")
+	}
+}
+
+func TestPlanEvidenceAggregatesAcrossRevisions(t *testing.T) {
+	plan, err := BuildPlanRevision(nil, planFixtureDraft(), "42", "user", "app", "release", "turn", "sha256:query")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.Steps[0].Status = PlanStepSucceeded
+	plan.Steps[0].ExecutionID = "execution-discover"
+	plan.Steps[0].EvidenceRef = "evidence-discover"
+	plan.Steps[0].ResultDigest = "sha256:discover"
+	RecomputePlanStatus(plan)
+	revision := planFixtureDraft()
+	revision.ExpectedRevision = 1
+	revision.Reason = "QUERY_EMPTY"
+	revised, err := BuildPlanRevision(plan, revision, "42", "user", "app", "release", "turn", "sha256:query")
+	if err != nil {
+		t.Fatal(err)
+	}
+	revised.Steps[1].Status = PlanStepSucceeded
+	revised.Steps[1].ExecutionID = "execution-query"
+	revised.Steps[1].EvidenceRef = "evidence-query"
+	revised.Steps[1].ResultDigest = "sha256:query"
+	RecomputePlanStatus(revised)
+	evidence := AggregatePlanEvidence(revised)
+	if evidence.PlanID != revised.ID || evidence.PlanRevision != 2 ||
+		len(evidence.Steps) < 2 || evidence.Steps[0].ExecutionID != "execution-discover" ||
+		evidence.Steps[1].ExecutionID != "execution-query" ||
+		len(evidence.MissingEvidence) != 0 {
+		t.Fatalf("unexpected aggregate: %+v", evidence)
+	}
+}
+
 func TestPlanUncertainAndCancellationStates(t *testing.T) {
 	plan, err := BuildPlanRevision(nil, planFixtureDraft(), "42", "user", "app", "release", "turn", "sha256:query")
 	if err != nil {

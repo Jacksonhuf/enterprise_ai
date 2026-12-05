@@ -36,9 +36,9 @@ func TestPlanToolCreatesTurnBoundPlanAndReadOnlyEvidence(t *testing.T) {
 					"name": "cognitive_update_plan",
 					"arguments": `{"expected_revision":0,"reason":"initial bounded analysis","steps":[` +
 						`{"key":"discover","title":"发现订单资产","capability_type":"ASSET_DISCOVERY"},` +
-						`{"key":"context","title":"读取订单上下文","capability_type":"ASSET_CONTEXT","depends_on":["discover"]},` +
-						`{"key":"orders","title":"查询订单","capability_type":"RELATIONAL_SEMANTIC_QUERY","depends_on":["context"]},` +
-						`{"key":"metric","title":"计算准时率","capability_type":"BASIC_METRIC","depends_on":["orders"]}]}`,
+						`{"key":"orders","title":"查询订单","capability_type":"RELATIONAL_SEMANTIC_QUERY","depends_on":["discover"]},` +
+						`{"key":"graph","title":"查询订单链路","capability_type":"GRAPH_QUERY","depends_on":["orders"]},` +
+						`{"key":"rule","title":"判断履约风险","capability_type":"BASIC_RULE","depends_on":["graph"]}]}`,
 				},
 			}}}
 		} else {
@@ -69,7 +69,7 @@ func TestPlanToolCreatesTurnBoundPlanAndReadOnlyEvidence(t *testing.T) {
 			ToolNames: []string{
 				"cognitive_update_plan", "cognitive_discover_assets",
 				"cognitive_get_asset_context", "cognitive_execute_relational",
-				"cognitive_execute",
+				"cognitive_execute", "cognitive_execute_task",
 			},
 		}
 		a.Releases = append(a.Releases, release)
@@ -103,7 +103,18 @@ func TestPlanToolCreatesTurnBoundPlanAndReadOnlyEvidence(t *testing.T) {
 		steps[1].(map[string]any)["status"] != app.PlanStepPending {
 		t.Fatalf("plan dependency statuses are wrong: %v", steps)
 	}
+	evidence := decode(t, f.request(
+		"demo-user", "GET",
+		"/api/v1/sessions/"+sessionID+"/plans/"+planID+"/evidence",
+		nil, 200,
+	))
+	evidenceSteps := evidence["steps"].([]any)
+	if evidence["plan_id"] != planID || evidence["plan_revision"].(float64) != 1 ||
+		evidence["complete"] != false || len(evidenceSteps) != 4 {
+		t.Fatalf("unexpected plan evidence aggregate: %v", evidence)
+	}
 	f.request("demo-outsider", "GET", "/api/v1/sessions/"+sessionID+"/plans/"+planID, nil, 404)
+	f.request("demo-outsider", "GET", "/api/v1/sessions/"+sessionID+"/plans/"+planID+"/evidence", nil, 404)
 }
 
 func TestRecoveryMarksStartedPlanStepUncertain(t *testing.T) {

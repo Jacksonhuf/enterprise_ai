@@ -29,7 +29,9 @@ func planCapabilityEnabled(release app.Release, capability string) bool {
 	case "RELATIONAL_SEMANTIC_QUERY":
 		return enabled["cognitive_execute_relational"]
 	case "BASIC_METRIC":
-		return enabled["cognitive_execute"]
+		return enabled["cognitive_execute"] || enabled["cognitive_execute_task"]
+	case "BASIC_RULE", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL":
+		return enabled["cognitive_execute_task"]
 	case "SERVICE_EXECUTION":
 		return enabled["cognitive_call_service"]
 	default:
@@ -100,7 +102,6 @@ func (s *Server) planRevisionRecorder(
 			if err != nil {
 				return fail(400, "INVALID_REQUEST", "计划修订无效")
 			}
-			next.Status = app.PlanStatusReady
 			v.ActivePlan = next
 			v.UpdatedAt = app.Now()
 			st.Sessions[v.ID] = v
@@ -169,5 +170,21 @@ func (s *Server) plan(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	Write(w, map[string]any{"plan": app.CloneExecutionPlan(plan)})
+	return nil
+}
+
+func (s *Server) planEvidence(w http.ResponseWriter, r *http.Request) error {
+	p := Principal(r)
+	session, _, err := s.ownedWithState(r.Context(), p, r.PathValue("session_id"))
+	if err != nil {
+		return err
+	}
+	plan := session.ActivePlan
+	if plan == nil || plan.ID != r.PathValue("plan_id") ||
+		plan.TenantID != p.TenantID || plan.OwnerID != p.UserID {
+		return fail(404, "ASSET_UNAVAILABLE", "计划不存在或不可访问")
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	Write(w, app.AggregatePlanEvidence(plan))
 	return nil
 }

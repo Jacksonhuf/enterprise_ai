@@ -95,6 +95,8 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 			registry.RegisterTool(&planTool{run: tool})
 		} else if name == "cognitive_discover_assets" || name == "cognitive_get_asset_context" || name == "cognitive_execute" || name == "cognitive_execute_relational" {
 			registry.RegisterTool(&assetTool{kind: name, run: tool})
+		} else if name == "cognitive_execute_task" {
+			registry.RegisterTool(&taskTool{run: tool})
 		}
 	}
 	cfg := &types.AgentConfig{MaxIterations: 5, MaxContextTokens: 32000, AllowedTools: append([]string(nil), r.Release.Config.CapabilityRefs.ToolNames...), MultiTurnEnabled: true, UseCustomSystemPrompt: true, SystemPrompt: r.Release.Config.ModelPrompt.Prompt}
@@ -206,6 +208,8 @@ func (e *Engine) ContinueRun(
 			name == "cognitive_get_asset_context" ||
 			name == "cognitive_execute" || name == "cognitive_execute_relational" {
 			registry.RegisterTool(&assetTool{kind: name, run: tool})
+		} else if name == "cognitive_execute_task" {
+			registry.RegisterTool(&taskTool{run: tool})
 		}
 	}
 	cfg := &types.AgentConfig{

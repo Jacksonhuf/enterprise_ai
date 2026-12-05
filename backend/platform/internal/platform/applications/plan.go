@@ -1,6 +1,7 @@
 package applications
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -88,22 +89,36 @@ type PlanStep struct {
 }
 
 type ExecutionPlan struct {
-	Version        int        `json:"version"`
-	ID             string     `json:"plan_id"`
-	Revision       int        `json:"revision"`
-	TenantID       string     `json:"tenant_id"`
-	OwnerID        string     `json:"owner_id"`
-	ApplicationID  string     `json:"application_id"`
-	ReleaseID      string     `json:"application_release_id"`
-	TurnID         string     `json:"turn_id"`
-	QueryDigest    string     `json:"query_digest"`
-	Status         string     `json:"status"`
-	RevisionReason string     `json:"revision_reason,omitempty"`
-	Steps          []PlanStep `json:"steps"`
-	Budget         PlanBudget `json:"budget"`
-	Usage          PlanUsage  `json:"usage"`
-	CreatedAt      string     `json:"created_at"`
-	UpdatedAt      string     `json:"updated_at"`
+	Version        int                  `json:"version"`
+	ID             string               `json:"plan_id"`
+	Revision       int                  `json:"revision"`
+	TenantID       string               `json:"tenant_id"`
+	OwnerID        string               `json:"owner_id"`
+	ApplicationID  string               `json:"application_id"`
+	ReleaseID      string               `json:"application_release_id"`
+	TurnID         string               `json:"turn_id"`
+	QueryDigest    string               `json:"query_digest"`
+	Status         string               `json:"status"`
+	RevisionReason string               `json:"revision_reason,omitempty"`
+	Steps          []PlanStep           `json:"steps"`
+	Budget         PlanBudget           `json:"budget"`
+	Usage          PlanUsage            `json:"usage"`
+	CreatedAt      string               `json:"created_at"`
+	UpdatedAt      string               `json:"updated_at"`
+	Revisions      []PlanRevisionRecord `json:"revisions,omitempty"`
+}
+
+// PlanRevisionRecord preserves the immutable checkpoint of a superseded
+// revision. It intentionally excludes nested history to avoid recursive plan
+// growth.
+type PlanRevisionRecord struct {
+	Revision  int        `json:"revision"`
+	Reason    string     `json:"revision_reason,omitempty"`
+	Status    string     `json:"status"`
+	Steps     []PlanStep `json:"steps"`
+	Usage     PlanUsage  `json:"usage"`
+	CreatedAt string     `json:"created_at"`
+	UpdatedAt string     `json:"updated_at"`
 }
 
 type PlanStepDraft struct {
@@ -299,6 +314,105 @@ func RecomputePlanStatus(plan *ExecutionPlan) {
 	}
 }
 
+type PlanEvidenceStep struct {
+	Revision       int    `json:"revision"`
+	StepID         string `json:"step_id"`
+	Key            string `json:"key"`
+	Title          string `json:"title"`
+	CapabilityType string `json:"capability_type"`
+	AssetID        string `json:"asset_id,omitempty"`
+	Status         string `json:"status"`
+	ExecutionID    string `json:"execution_id,omitempty"`
+	EvidenceRef    string `json:"evidence_ref,omitempty"`
+	ResultDigest   string `json:"result_digest,omitempty"`
+	ResultSummary  string `json:"result_summary,omitempty"`
+	ErrorCode      string `json:"error_code,omitempty"`
+}
+
+type PlanEvidenceAggregate struct {
+	PlanID          string               `json:"plan_id"`
+	PlanRevision    int                  `json:"plan_revision"`
+	Status          string               `json:"status"`
+	Steps           []PlanEvidenceStep   `json:"steps"`
+	Revisions       []PlanRevisionRecord `json:"revisions,omitempty"`
+	Complete        bool                 `json:"complete"`
+	MissingEvidence []string             `json:"missing_evidence,omitempty"`
+}
+
+// AggregatePlanEvidence returns the compact, owner-visible evidence chain for
+// every executed step across revisions. It deduplicates unchanged completed
+// steps by step_id while preserving superseded steps that were replaced.
+func AggregatePlanEvidence(plan *ExecutionPlan) PlanEvidenceAggregate {
+	aggregate := PlanEvidenceAggregate{}
+	if plan == nil {
+		return aggregate
+	}
+	aggregate.PlanID = plan.ID
+	aggregate.PlanRevision = plan.Revision
+	aggregate.Status = plan.Status
+	aggregate.Revisions = append([]PlanRevisionRecord(nil), plan.Revisions...)
+	byID := map[string]PlanEvidenceStep{}
+	order := []string{}
+	add := func(revision int, step PlanStep) {
+		entry, exists := byID[step.ID]
+		if !exists {
+			order = append(order, step.ID)
+		}
+		entry = PlanEvidenceStep{
+			Revision: revision, StepID: step.ID, Key: step.Key, Title: step.Title,
+			CapabilityType: step.CapabilityType, AssetID: step.AssetID,
+			Status: step.Status, ExecutionID: step.ExecutionID,
+			EvidenceRef: step.EvidenceRef, ResultDigest: step.ResultDigest,
+			ResultSummary: step.ResultSummary, ErrorCode: step.ErrorCode,
+		}
+		byID[step.ID] = entry
+	}
+	for _, record := range plan.Revisions {
+		for _, step := range record.Steps {
+			if !PlanStepTerminal(step.Status) {
+				continue
+			}
+			add(record.Revision, step)
+		}
+	}
+	for _, step := range plan.Steps {
+		add(plan.Revision, step)
+	}
+	aggregate.Steps = make([]PlanEvidenceStep, 0, len(order))
+	for _, id := range order {
+		aggregate.Steps = append(aggregate.Steps, byID[id])
+	}
+	terminal := true
+	for _, step := range aggregate.Steps {
+		if !PlanStepTerminal(step.Status) {
+			terminal = false
+		}
+		if !PlanStepSuccessful(step.Status) {
+			continue
+		}
+		if step.ResultDigest == "" {
+			aggregate.MissingEvidence = append(aggregate.MissingEvidence, step.StepID+":result_digest")
+			continue
+		}
+		if planCapabilityRequiresReceipt(step.CapabilityType) &&
+			(step.ExecutionID == "" || step.EvidenceRef == "") {
+			aggregate.MissingEvidence = append(aggregate.MissingEvidence, step.StepID+":execution_evidence")
+		}
+	}
+	aggregate.Complete = terminal && len(aggregate.MissingEvidence) == 0
+	return aggregate
+}
+
+func planCapabilityRequiresReceipt(capability string) bool {
+	switch capability {
+	case "RELATIONAL_SEMANTIC_QUERY", "BASIC_METRIC", "BASIC_RULE", "GRAPH_QUERY",
+		"DOCUMENT_RETRIEVAL", "SERVICE_EXECUTION":
+		return true
+	default:
+		return false
+	}
+}
+
 func CancelPlan(plan *ExecutionPlan) {
 	if plan == nil || plan.Status == PlanStatusCompleted || plan.Status == PlanStatusFailed ||
 		plan.Status == PlanStatusCanceled {
@@ -407,6 +521,18 @@ func forbiddenPlanInput(raw json.RawMessage) bool {
 	return inspect(value)
 }
 
+// ContainsForbiddenPlanInput reports whether a structured payload tries to
+// supply execution authority owned by the server.
+func ContainsForbiddenPlanInput(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	if !json.Valid(raw) {
+		return true
+	}
+	return forbiddenPlanInput(raw)
+}
+
 func BuildPlanRevision(
 	existing *ExecutionPlan,
 	draft PlanRevisionDraft,
@@ -435,21 +561,41 @@ func BuildPlanRevision(
 			return nil, fmt.Errorf("plan revision is stale or cross-scope")
 		}
 		for _, step := range existing.Steps {
-			if step.Status != PlanStepPending && step.Status != PlanStepReady {
-				return nil, fmt.Errorf("plan cannot be revised after step execution starts")
+			if step.Status == PlanStepRunning || step.Status == PlanStepUncertain {
+				return nil, fmt.Errorf("plan cannot be revised before running steps are reconciled")
 			}
 		}
 		if existing.Revision >= existing.Budget.MaxRevisions {
 			return nil, fmt.Errorf("plan revision budget exhausted")
 		}
-		existing = CloneExecutionPlan(existing)
-		existing.Revision++
-		existing.RevisionReason = draft.Reason
-		existing.Usage.Revisions++
-		existing.UpdatedAt = now
+		next := CloneExecutionPlan(existing)
+		next.Revisions = append(next.Revisions, snapshotPlanRevision(existing))
+		next.Revision++
+		next.RevisionReason = draft.Reason
+		next.Usage.Revisions++
+		next.UpdatedAt = now
+		existing = next
+	}
+	previous := map[string]PlanStep{}
+	if existing.Revision > 1 {
+		for _, record := range existing.Revisions {
+			if record.Revision != existing.Revision-1 {
+				continue
+			}
+			for _, step := range record.Steps {
+				previous[step.Key] = step
+			}
+			break
+		}
 	}
 	existing.Steps = make([]PlanStep, 0, len(draft.Steps))
 	for _, step := range draft.Steps {
+		preserved, ok := previous[step.Key]
+		if ok && PlanStepTerminal(preserved.Status) && PlanStepSuccessful(preserved.Status) &&
+			planStepDefinitionMatchesDraft(preserved, step) {
+			existing.Steps = append(existing.Steps, clonePlanStep(preserved))
+			continue
+		}
 		status := PlanStepPending
 		if len(step.DependsOn) == 0 {
 			status = PlanStepReady
@@ -463,5 +609,46 @@ func BuildPlanRevision(
 			Status:        status,
 		})
 	}
+	RecomputePlanStatus(existing)
 	return existing, nil
+}
+
+func snapshotPlanRevision(plan *ExecutionPlan) PlanRevisionRecord {
+	steps := make([]PlanStep, len(plan.Steps))
+	for index, step := range plan.Steps {
+		steps[index] = clonePlanStep(step)
+	}
+	return PlanRevisionRecord{
+		Revision: plan.Revision, Reason: plan.RevisionReason, Status: plan.Status,
+		Steps: steps, Usage: plan.Usage, CreatedAt: plan.CreatedAt, UpdatedAt: plan.UpdatedAt,
+	}
+}
+
+func clonePlanStep(step PlanStep) PlanStep {
+	step.DependsOn = append([]string(nil), step.DependsOn...)
+	step.InputRefs = append([]string(nil), step.InputRefs...)
+	step.LogicalInputs = append(json.RawMessage(nil), step.LogicalInputs...)
+	return step
+}
+
+func planStepDefinitionMatchesDraft(step PlanStep, draft PlanStepDraft) bool {
+	if step.Key != draft.Key || step.Title != draft.Title ||
+		step.CapabilityType != draft.CapabilityType || step.AssetID != draft.AssetID ||
+		!equalStrings(step.DependsOn, draft.DependsOn) ||
+		!equalStrings(step.InputRefs, draft.InputRefs) {
+		return false
+	}
+	return bytes.Equal(step.LogicalInputs, draft.LogicalInputs)
+}
+
+func equalStrings(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for index := range left {
+		if left[index] != right[index] {
+			return false
+		}
+	}
+	return true
 }

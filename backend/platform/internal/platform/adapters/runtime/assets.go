@@ -405,10 +405,14 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 	}
 }
 func (t *assetTool) context(ctx context.Context, id, level string) (json.RawMessage, error) {
+	return t.run.assetContext(ctx, id, level)
+}
+
+func (t *serviceTool) assetContext(ctx context.Context, id, level string) (json.RawMessage, error) {
 	if strings.TrimSpace(id) == "" {
 		return nil, fmt.Errorf("asset required")
 	}
-	return t.run.client.Do(ctx, t.run.request.Principal, http.MethodPost, "/internal/v1/assets/context", map[string]any{"asset_refs": []app.AssetRef{{AssetID: id}}, "level": level}, "")
+	return t.client.Do(ctx, t.request.Principal, http.MethodPost, "/internal/v1/assets/context", map[string]any{"asset_refs": []app.AssetRef{{AssetID: id}}, "level": level}, "")
 }
 
 func (t *assetTool) record(id, action string) {
