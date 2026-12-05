@@ -16,7 +16,7 @@ _cache: dict[str, Any] = {}
 
 def _mode(name: str) -> str:
     mode = os.getenv(name, "mock").strip().lower()
-    if mode not in ("mock", "http"):
+    if mode not in ("mock", "http", "inproc"):
         raise RuntimeError(f"{name} must be mock or http")
     return mode
 
@@ -43,12 +43,16 @@ def _http_url(name: str) -> str:
 def validate_config() -> None:
     if _mode("DE_C2_MODE") == "http":
         _http_url("DE_C2_URL")
+    # inproc 的 providers 由宿主在 create_app 时注入，启动阶段不强制存在
     if _mode("DE_G1_MODE") == "http":
         _http_url("DE_G1_URL")
 
 
 def c2() -> Any:
     mode = _mode("DE_C2_MODE")
+    if mode == "inproc":
+        from .c2_inproc import InProcC2Adapter
+        return _cache.setdefault("c2:inproc", InProcC2Adapter())
     if mode == "http":
         url = _http_url("DE_C2_URL")
         key = f"c2:{url}"

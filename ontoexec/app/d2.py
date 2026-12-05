@@ -24,6 +24,12 @@ VERSIONS = {
 }
 
 
+def _inproc_evidence(resolved: dict[str, Any]) -> Any | None:
+    """正式进程内 C2 使用的受信 evidence；由宿主注入，不允许来自客户端。"""
+    from . import c2_inproc
+    return c2_inproc.evidence_var.get()
+
+
 def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     env = resolved["envelope"]
     cap = env["capability_type"]
@@ -53,6 +59,9 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
             if isinstance(correlation, dict)
             else None
         ),
+        "asset": resolved.get("asset") or {},
+        "call_id": f"{env.get('task_id')}:d2:1",
+        "evidence": _inproc_evidence(resolved),
     }
     payload, skipped = apply_obligations(payload, resolved.get("obligations") or [])
 
@@ -71,7 +80,8 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
                 col["name"] if isinstance(col, dict) and isinstance(col.get("name"), str) else col
                 for col in out["columns"]
             ]
-            data = {"rows": out["rows"], "row_count": out["row_count"], "columns": columns}
+            data = {"rows": out["rows"], "row_count": out["row_count"], "columns": columns,
+                    "c2": out.get("c2")}
 
         elif cap == "GRAPH_QUERY":
             out = GRAPH.execute(payload, ctx)
@@ -140,7 +150,7 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     else:
         status = "SUCCESS"
     return {"status": status, "data": data, "steps": [step], "rules_applied": rules,
-            "degraded": truncated}
+            "degraded": truncated, "c2": data.get("c2") if isinstance(data, dict) else None}
 
 
 

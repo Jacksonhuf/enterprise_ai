@@ -141,6 +141,7 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
                       "principal": env.get("principal_context") or {},
                       "obligations": resolved.get("obligations") or [],
                   })},
+        "c2": (outcome.get("c2") or None),
         "upstream": _upstream_block(env, outcome),
     }
     store.save_evidence(evidence_id, execution_id, evidence, evidence["executed_at"])

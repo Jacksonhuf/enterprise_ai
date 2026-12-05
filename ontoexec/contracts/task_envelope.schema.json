@@ -240,6 +240,20 @@
                     "type": "object"
                   }
                 }
+              },
+              {
+                "required": [
+                  "object_item"
+                ],
+                "properties": {
+                  "object_item": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "field_item": {
+                    "type": "string"
+                  }
+                }
               }
             ]
           }
