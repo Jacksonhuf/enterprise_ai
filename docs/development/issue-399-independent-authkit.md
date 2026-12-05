@@ -61,7 +61,7 @@ AuthKit is disabled unless `COGNARA_AUTHKIT_ENABLED=true`.
 | `COGNARA_AUTHKIT_CLIENT_ID` | yes | OIDC client ID and default audience |
 | `COGNARA_AUTHKIT_CLIENT_SECRET` | provider-dependent | OIDC client secret |
 | `COGNARA_AUTHKIT_REDIRECT_URL` | yes | Exact registered callback URL |
-| `COGNARA_AUTHKIT_POST_LOGIN_URL` | no | Same-origin path, default `/apps` |
+| `COGNARA_AUTHKIT_POST_LOGIN_URL` | no | Same-origin path, default `/auth/oidc/complete` |
 | `COGNARA_AUTHKIT_ERROR_REDIRECT_URL` | no | Same-origin path, default `/login` |
 | `COGNARA_AUTHKIT_PROVIDER_NAME` | no | Login-page provider display name |
 | `COGNARA_AUTHKIT_SCOPES` | no | Space/comma separated scopes |

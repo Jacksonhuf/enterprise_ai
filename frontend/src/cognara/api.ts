@@ -74,6 +74,11 @@ export function setDemoIdentity(id: string) {
   writeStorage("local", DEMO_IDENTITY_KEY, id);
 }
 
+export function clearDemoIdentity() {
+  credentialEpoch++;
+  writeStorage("local", DEMO_IDENTITY_KEY, null);
+}
+
 export function clearCredentials() {
   credentialEpoch++;
   writeStorage("session", HOST_REFRESH_KEY, null);

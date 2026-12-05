@@ -49,7 +49,8 @@ const jsonResp = (data: unknown, status = 200) =>
   });
 
 test("loadAuthMode reflects shared_sso, demo, and fail-closed unconfigured modes", async (t) => {
-  const { auth } = setupStores();
+  const { auth, local } = setupStores();
+  local.setItem(DEMO_IDENTITY_KEY, "demo-user");
 
   t.mock.method(globalThis, "fetch", async () =>
     jsonResp({
@@ -66,6 +67,7 @@ test("loadAuthMode reflects shared_sso, demo, and fail-closed unconfigured modes
   assert.equal(sso.sso_login_url, "");
   assert.equal(auth.authMode, "shared_sso");
   assert.equal(auth.demoIdentitiesEnabled, false);
+  assert.equal(local.getItem(DEMO_IDENTITY_KEY), null);
 
   t.mock.method(globalThis, "fetch", async () =>
     jsonResp({ error: { message: "服务不可用" } }, 503),
@@ -203,10 +205,15 @@ test("signOut clears an HttpOnly AuthKit cookie session even without a bearer to
 test("UI sources do not treat hardcoded demo lists as real identities", () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const loginSource = readFileSync(join(here, "views", "Login.vue"), "utf8");
+  const callbackSource = readFileSync(join(here, "views", "AuthCallback.vue"), "utf8");
+  const routerSource = readFileSync(join(here, "router.ts"), "utf8");
   const governanceSource = readFileSync(join(here, "views", "Governance.vue"), "utf8");
 
   assert.match(loginSource, /auth\.authMode\s*===\s*["']shared_sso["']/);
   assert.match(loginSource, /auth\.authMode\s*===\s*["']demo["']/);
+  assert.match(callbackSource, /loadAuthMode/);
+  assert.match(routerSource, /\/auth\/oidc\/complete/);
+  assert.doesNotMatch(callbackSource, /cognara_demo_identity|demo-user|demo-admin/);
   assert.doesNotMatch(governanceSource, /"demo-user"|"demo-engineer"|"demo-admin"|"all-users"/);
 });
 

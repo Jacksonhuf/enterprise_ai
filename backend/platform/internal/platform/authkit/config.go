@@ -55,7 +55,7 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		PostLoginURL:      "/apps",
+		PostLoginURL:      "/auth/oidc/complete",
 		ErrorRedirectURL:  "/login",
 		ProviderName:      "企业 OIDC",
 		Scopes:            []string{"openid", "profile", "email"},
