@@ -1594,9 +1594,26 @@ async function sendChat() {
   if (briefBox) {
     const rows = [['做了什么', brief.did], ['用了哪些数据', brief.data], ['依据', brief.basis],
                   ['结论', brief.conclusion], ['怎么复核', brief.check]].filter(x => x[1]);
-    briefBox.innerHTML = rows.length
+    let html = rows.length
       ? `<div class="note">${rows.map(([k, v]) => `<div style="margin-bottom:6px"><b style="color:#cfe3f2">${esc(k)}</b><div>${esc(v)}</div></div>`).join('')}</div>`
       : '<div class="empty">这次没有额外说明</div>';
+
+    // 场景服务带承诺/缺口/方案时，单独给业务看
+    const data = (d.result || {}).data || {};
+    if (data && data.commitment) {
+      const cm = data.commitment;
+      const gaps = (data.gaps || []).filter(g => Number(g.gap) > 0).slice(0, 4);
+      const opts = (data.options || []).map(o => o.name).filter(Boolean);
+      html += `
+        <div class="note" style="margin-top:10px;border-top:1px solid #22334a;padding-top:8px">
+          <div style="margin-bottom:6px"><b style="color:#cfe3f2">交付承诺</b>
+            <div>${esc(cm.date || '—')} · ${esc(cm.type || '—')} · 把握 ${esc(String(cm.confidence ?? '—'))}% · 风险 ${esc(cm.risk || '—')}</div>
+          </div>
+          ${gaps.length ? `<div style="margin-bottom:6px"><b style="color:#cfe3f2">缺料</b><div>${gaps.map(g => `${esc(g.item)} 缺 ${esc(String(g.gap))}`).join('；')}</div></div>` : ''}
+          ${opts.length ? `<div><b style="color:#cfe3f2">可选方案</b><div>${esc(opts.join(' / '))}</div></div>` : ''}
+        </div>`;
+    }
+    briefBox.innerHTML = html;
   }
   $('#chatPath').innerHTML = `
     <div class="kv">
