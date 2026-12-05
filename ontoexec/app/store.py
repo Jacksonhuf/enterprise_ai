@@ -1,8 +1,6 @@
 """平台库：任务、执行、证据、服务、发布。表前缀 de_，不与 A/B/C 混。"""
 from __future__ import annotations
 
-import json
-
 from contextlib import contextmanager
 import sqlite3
 from pathlib import Path
@@ -254,7 +252,7 @@ def list_evidence_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict
         ).fetchall()
     out = []
     for row in rows:
-        payload = json.loads(row["payload"]) if isinstance(row["payload"], str) else (row["payload"] or {})
+        payload = loads_json(row["payload"]) if isinstance(row["payload"], str) else (row["payload"] or {})
         asset = payload.get("asset") or {}
         out.append({
             "evidence_id": row["evidence_id"],
@@ -278,7 +276,7 @@ def verify_evidence(evidence_id: str) -> dict[str, Any] | None:
     result = (task or {}).get("result")
     if isinstance(result, str):
         try:
-            result = json.loads(result)
+            result = loads_json(result)
         except ValueError:
             result = None
     data = result.get("data") if isinstance(result, dict) else None
@@ -309,7 +307,7 @@ def list_tasks_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict[st
         envelope = row["envelope"]
         if isinstance(envelope, str):
             try:
-                envelope = json.loads(envelope)
+                envelope = loads_json(envelope)
             except ValueError:
                 envelope = {}
         out.append({

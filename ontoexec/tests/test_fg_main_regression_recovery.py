@@ -213,6 +213,16 @@ class CommitmentBasisRecoveryTests(unittest.TestCase):
             patch.object(e_mod, "_inv_available", return_value=50.0),
             patch.object(e_mod, "_bom_gaps", return_value=[gap]) as bom,
             patch.object(e_mod, "_inbound_eta", return_value="2026-04-12"),
+            patch.object(
+                e_mod,
+                "_routing_load",
+                return_value=[{
+                    "work_center": "WC_SMT_01",
+                    "hours": 12.0,
+                    "daily_capacity": 8.0,
+                    "overtime_capacity": 2.0,
+                }],
+            ),
         ):
             e_mod._synthesize_commitment(scope, {"new_qty": "250"}, data)
 
