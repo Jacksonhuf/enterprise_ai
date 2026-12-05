@@ -1,4 +1,4 @@
-﻿"""E：定义 / 目录 / 发布 / 调用。
+"""E：定义 / 目录 / 发布 / 调用。
 
 E 不建独立执行引擎——每次调用都走 D，共享同一条执行与取证链。
 """
@@ -222,6 +222,54 @@ def _inbound_eta(item_ids: list[str]) -> str | None:
     return dates[-1] if dates else None
 
 
+def _routing_load(item_id: str, qty: float) -> list[dict[str, Any]]:
+    """按标准工艺路线算各工作中心的负荷与产能（用于判定标准/加班）。"""
+    from .adapters import internal_c2
+    c2 = internal_c2()
+    try:
+        routings = c2.execute({"entity_type": "Routing", "filters": [
+            {"property": "itemId", "operator": "eq", "value": item_id}]}, {})["rows"]
+        standard = [r for r in routings if str(r.get("type")) == "Standard"] or routings
+        if not standard:
+            return []
+        ops = c2.execute({"entity_type": "RoutingOperation", "filters": [
+            {"property": "routingId", "operator": "in",
+             "value": [r.get("routingId") for r in standard]}]}, {})["rows"]
+        centers = c2.execute({"entity_type": "WorkCenter", "filters": []}, {})["rows"]
+    except Exception:  # noqa: BLE001
+        return []
+
+    cap = {}
+    for w in centers:
+        daily = float(w.get("standardCapacityPerDay") or 0) * float(w.get("efficiencyFactor") or 1)
+        cap[w.get("workCenterId")] = {
+            "daily": daily,
+            "overtime": float(w.get("overtimeCapacityPerDay") or 0),
+        }
+
+    load: dict[str, float] = {}
+    for op in ops:
+        wc = op.get("workCenterId")
+        hours = float(op.get("setupHours") or 0) + float(op.get("processHoursPerUnit") or 0) * qty
+        load[wc] = load.get(wc, 0.0) + hours
+    out = []
+    for wc, hours_total in load.items():
+        c = cap.get(wc, {"daily": 0.0, "overtime": 0.0})
+        out.append({"work_center": wc, "hours": round(hours_total, 2),
+                    "daily_capacity": round(c["daily"], 2),
+                    "overtime_capacity": round(c["overtime"], 2)})
+    return out
+
+
+def _plus_days(date_text: str, days: int) -> str:
+    """日期加天数；格式异常时原样返回，避免影响承诺输出。"""
+    from datetime import date, timedelta
+    try:
+        return (date.fromisoformat(str(date_text)[:10]) + timedelta(days=days)).isoformat()
+    except Exception:  # noqa: BLE001
+        return date_text
+
+
 def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
                            data: dict[str, Any]) -> None:
     """给场景服务补充承诺结论、缺口明细和候选方案。"""
@@ -251,14 +299,26 @@ def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
     if not short:
         commitment = {"date": requested, "type": "标准", "confidence": 88, "risk": "低"}
     else:
-        date = earliest_arrival or requested
+        ready = earliest_arrival or requested
         ratio = min(1.0, total_gap / max(produce_qty, 1))
+        # 用标准工艺路线的负荷判定方案：超日产能走加班、超加班能力走等料
+        load = _routing_load(item, produce_qty) if item else []
+        overloaded = [x for x in load if x["hours"] > x["daily_capacity"]]
+        beyond_overtime = [x for x in overloaded
+                           if x["hours"] > x["daily_capacity"] + x["overtime_capacity"]]
+        if beyond_overtime:
+            kind, date = "等料", ready
+        elif overloaded:
+            kind, date = "加班", _plus_days(ready, 1)
+        else:
+            kind, date = "标准", ready
         commitment = {
             "date": date,
-            "type": "加班" if earliest_arrival and date <= requested else "等料",
-            "confidence": int(round(72 - 20 * ratio)),
+            "type": kind,
+            "confidence": int(round(72 - 20 * ratio - 5 * len(overloaded))),
             "risk": "高" if ratio > 0.25 else ("中" if ratio > 0.08 else "低"),
         }
+        data["load"] = load
 
     options = [
         {"name": "标准（补料后生产）", "date": commitment["date"], "cost": None},

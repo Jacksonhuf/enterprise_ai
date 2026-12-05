@@ -35,6 +35,7 @@ UP_ENTITY_TABLE: dict[str, str] = {
     "BOMHeader": "bom_headers",
     "Inbound": "inventory_inbound",
     "Routing": "routings",
+    "RoutingOperation": "routing_operations",
     "ATPCommitment": "atp_commitments",
     "PurchaseOrder": "purchase_orders",
     "Document": "document",   # 本地补充：上游包不含文档语料
@@ -115,6 +116,11 @@ UP_PROPERTY_COLUMN: dict[str, dict[str, str]] = {
         "bomItemId": "bom_item_id", "bomId": "bom_id", "childItemId": "child_item_id",
         "level": "level", "quantityPer": "quantity_per", "scrapFactor": "scrap_factor",
         "phantom": "phantom_flag", "purchaseOrMake": "purchase_or_make",
+    },
+    "RoutingOperation": {
+        "routingOpId": "routing_op_id", "routingId": "routing_id",
+        "opSequence": "op_sequence", "workCenterId": "wc_id",
+        "setupHours": "standard_setup_hours", "processHoursPerUnit": "standard_process_hours",
     },
     "Routing": {
         "routingId": "routing_id", "itemId": "item_id", "version": "routing_version",
