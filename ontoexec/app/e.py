@@ -270,6 +270,41 @@ def _plus_days(date_text: str, days: int) -> str:
         return date_text
 
 
+def _confidence_inputs(order: dict[str, Any], gaps: list[dict[str, Any]], kind: str,
+                      load: list[dict[str, Any]]) -> dict[str, Any]:
+    """按 B2.3 CALC-010 的口径准备输入：缺料、加班、VIP、单一来源、准时率、瓶颈压力。"""
+    from .capabilities_ext import _rows
+
+    items = [g.get("item") for g in gaps if g.get("item")]
+    single_source = False
+    on_time = None
+    if items:
+        marks = ",".join("?" for _ in items)
+        rows = _rows(
+            f"""SELECT s.single_source_flag, s.on_time_rate
+                  FROM item_suppliers i JOIN suppliers s ON s.supplier_id = i.supplier_id
+                 WHERE i.item_id IN ({marks}) AND i.is_primary = 1""",
+            tuple(items),
+        )
+        single_source = any(int(r.get("single_source_flag") or 0) == 1 for r in rows)
+        rates = [float(r["on_time_rate"]) for r in rows if r.get("on_time_rate") is not None]
+        on_time = min(rates) if rates else None
+    pressure = None
+    if load:
+        ratios = [x["hours"] / x["daily_capacity"] for x in load if x.get("daily_capacity")]
+        pressure = max(ratios) if ratios else None
+    customer = str(order.get("customerId") or "")
+    return {
+        "shortages": bool(gaps),
+        "includeOvertime": kind == "加班",
+        "usesAlternative": False,
+        "priorityLevel": "VIP" if customer.startswith("CUST_VIP") else order.get("priority"),
+        "singleSource": single_source,
+        "onTimeRate": on_time,
+        "bottleneckPressure": pressure,
+    }
+
+
 def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
                            data: dict[str, Any]) -> None:
     """给场景服务补充承诺结论、缺口明细和候选方案。"""
@@ -312,13 +347,20 @@ def _synthesize_commitment(scope: dict[str, Any], inputs: dict[str, Any],
             kind, date = "加班", _plus_days(ready, 1)
         else:
             kind, date = "标准", ready
+        from .capabilities_ext import m_commitment_confidence
+
+        inputs = _confidence_inputs(order or {}, gaps, kind, load)
+        scored = m_commitment_confidence(inputs)
+        risk_map = {"High": "高", "Medium": "中", "Low": "低"}
         commitment = {
             "date": date,
             "type": kind,
-            "confidence": int(round(72 - 20 * ratio - 5 * len(overloaded))),
-            "risk": "高" if ratio > 0.25 else ("中" if ratio > 0.08 else "低"),
+            "confidence": int(round(float(scored["value"]))),
+            "risk": risk_map.get(scored["detail"].get("risk_level"), "中"),
         }
         data["load"] = load
+        data["confidence_basis"] = {"inputs": inputs,
+                                    "adjustments": scored["detail"].get("adjustments")}
 
     options = [
         {"name": "标准（补料后生产）", "date": commitment["date"], "cost": None},
