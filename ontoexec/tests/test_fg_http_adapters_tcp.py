@@ -199,6 +199,15 @@ class HTTPAdapterTCPTests(unittest.TestCase):
         self.assertTrue(result.exception.retryable)
         self.assertNotIn(self.base, json.dumps(result.exception.to_dict()))
 
+    def test_c2_request_timeout_extends_beyond_adapter_default(self):
+        adapter = HttpC2Adapter(self.base, timeout=0.05)
+        result = adapter.execute(
+            {"query_ir": {"delay": True}},
+            {"timeout_ms": 1000},
+        )
+
+        self.assertEqual(result["row_count"], 1)
+
     def test_c2_http_timeout_and_server_errors_over_real_tcp(self):
         adapter = HttpC2Adapter(self.base, timeout=1)
         with self.assertRaises(DeError) as timeout:
@@ -353,6 +362,27 @@ class HTTPAdapterTCPTests(unittest.TestCase):
                 "evidence_ref": "evd_columns_normalize",
             }
         )
+
+    def test_d2_dispatch_applies_request_timeout_to_tcp_c2(self):
+        from app import d2, resolver
+
+        adapter = HttpC2Adapter(self.base, timeout=0.05)
+        resolved = {
+            "envelope": {
+                "task_id": "task-timeout-forwarding",
+                "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+                "target": {"asset_id": "asset:supplychain.customer_order"},
+                "payload": {"query_ir": {"delay": True}},
+            },
+            "obligations": [],
+            "limit": 10,
+            "timeout_ms": 1000,
+        }
+        with patch.object(resolver, "c2", return_value=adapter):
+            result = d2.dispatch(resolved)
+
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertEqual(result["data"]["row_count"], 1)
 
     def test_d2_dispatch_forwards_trusted_delegation_headers_to_c2(self):
         from types import SimpleNamespace

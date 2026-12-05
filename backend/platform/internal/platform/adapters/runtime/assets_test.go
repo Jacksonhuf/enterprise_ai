@@ -79,3 +79,73 @@ func TestNotReadyMetricNeverExecutes(t *testing.T) {
 		t.Fatal("not-ready context executed")
 	}
 }
+
+func TestRelationalAssetExecutesOnlyBoundQueryIR(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	configDigest := strings.Repeat("b", 64)
+	var executions atomic.Int32
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/internal/v1/assets/context":
+			fmt.Fprintf(w, `{"items":[{"asset_id":%q,"resolved_version":"1.1.0","execution_readiness":"READY","execution":{"config_ref":{"key":{"asset_id":%q,"mapping_id":"orders"},"revision":1,"digest":%q}}}],"context_receipt":"opaque"}`, asset, asset, configDigest)
+		case "/internal/v1/executions":
+			executions.Add(1)
+			var body struct {
+				Capability string `json:"capability_type"`
+				Target     struct {
+					ID string `json:"asset_id"`
+				} `json:"target"`
+				ExecutionOptions struct {
+					TimeoutMS int `json:"timeout_ms"`
+				} `json:"execution_options"`
+				Payload struct {
+					QueryIR struct {
+						Config map[string]any `json:"config"`
+						CallID string         `json:"call_id"`
+						Query  map[string]any `json:"query"`
+					} `json:"query_ir"`
+				} `json:"payload"`
+			}
+			if json.NewDecoder(r.Body).Decode(&body) != nil || body.Capability != "RELATIONAL_SEMANTIC_QUERY" ||
+				body.Target.ID != asset || body.Payload.QueryIR.CallID == "" ||
+				body.Payload.QueryIR.Config["digest"] != configDigest ||
+				body.Payload.QueryIR.Query["object_item"] != "customer-order" ||
+				body.Payload.QueryIR.Query["operation"] != "COUNT" ||
+				body.ExecutionOptions.TimeoutMS != relationalExecutionTimeoutMS {
+				t.Error("relational request was not bound to the selected asset and ConfigRef")
+			}
+			fmt.Fprint(w, `{"execution_id":"execution-relational","status":"SUCCESS","result":{"rows":[{"count":"4"}],"row_count":1}}`)
+		default:
+			t.Errorf("unexpected request path %s", r.URL.Path)
+		}
+	}))
+	defer host.Close()
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: asset}}
+	run := &serviceTool{
+		client:  &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		request: request, resources: map[string]ResourceCheck{},
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+	}
+	tool := &assetTool{kind: "cognitive_execute_relational", run: run}
+	out, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(
+		`{"asset_id":%q,"object_item":"customer-order","operation":"COUNT"}`, asset,
+	)))
+	if err != nil || executions.Load() != 1 || !strings.Contains(out.Output, `"execution_id":"execution-relational"`) {
+		t.Fatalf("relational execution failed: %v %+v", err, out)
+	}
+	if run.executionID != "execution-relational" ||
+		run.resources["ASSET:"+asset+":execution.invoke"].Action != "execution.invoke" {
+		t.Fatal("relational execution was not recorded")
+	}
+	var saved struct {
+		Status string `json:"status"`
+		Steps  []struct {
+			ID string `json:"execution_id"`
+		} `json:"step_executions"`
+	}
+	if json.Unmarshal(run.last, &saved) != nil || saved.Status != "SUCCESS" ||
+		len(saved.Steps) != 1 || saved.Steps[0].ID != "execution-relational" {
+		t.Fatalf("relational recovery evidence was not normalized: %s", run.last)
+	}
+}

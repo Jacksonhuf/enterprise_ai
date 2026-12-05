@@ -217,10 +217,26 @@ class DirectAssociations(Protocol):
 
 
 @dataclass(frozen=True)
+class ExecutionConfigRef:
+    asset_id: str
+    mapping_id: str
+    revision: int
+    digest: str
+
+    def __post_init__(self):
+        if (not asset_key(self.asset_id) or not token(self.mapping_id)
+                or type(self.revision) is not int or not 1 <= self.revision < 2**63
+                or type(self.digest) is not str
+                or re.fullmatch(r"[a-f0-9]{64}", self.digest) is None):
+            raise A4Error("INVALID_REQUEST")
+
+
+@dataclass(frozen=True)
 class ExecutionCandidate:
     version: AssetVersion
     dependency: ConsumerDependency
     evidence_id: str | None = None
+    config_ref: ExecutionConfigRef | None = None
 
 
 class ExecutionReferences(Protocol):

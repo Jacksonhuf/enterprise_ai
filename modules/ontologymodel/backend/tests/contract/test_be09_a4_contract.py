@@ -15,7 +15,8 @@ from cognitive_platform.domains.a_assets.a123_model import (
 )
 from cognitive_platform.domains.a_assets.a123_service import AssetService
 from cognitive_platform.domains.a_assets.a4_model import (
-    A4Error, AssociationKind, ContextLevel, DirectAssociation, DiscoverQuery, ExecutionCandidate, Status, View,
+    A4Error, AssociationKind, ContextLevel, DirectAssociation, DiscoverQuery, ExecutionCandidate,
+    ExecutionConfigRef, Status, View,
 )
 from cognitive_platform.domains.a_assets.a4_rest import A4Request, a4_request
 from cognitive_platform.domains.a_assets.a4_service import A4Service
@@ -265,12 +266,25 @@ def test_execution_only_references_trusted_compatible_dependency(boundary):
     assert result["status"] == "COMPATIBLE"
     assert result["references"] == {"dependency": {"resource": DEP.resource, "object_id": DEP.object_id,
                                                   "revision": DEP.revision},
-                                    "compatibility_ref": "proof-1", "evidence_id": CALL}
+                                    "compatibility_ref": "proof-1", "evidence_id": CALL, "config_ref": None}
     boundary.references.execute.assert_not_called()
     boundary.registry.execute.assert_not_called()
     boundary.blocked.add((APP, "a4.execution.evidence", f"be08/evidence/{CALL}"))
     second = boundary.service.get_context(DELEGATED, ROOT, level=EXECUTION)["execution"]
     assert second["status"] == "COMPATIBLE" and second["references"]["evidence_id"] is None
+    boundary.references.read.return_value = ExecutionCandidate(
+        boundary.events[ROOT].version,
+        DEP,
+        CALL,
+        ExecutionConfigRef(ROOT, "orders-count", 1, "c" * 64),
+    )
+    bound = boundary.service.get_context(DELEGATED, ROOT, level=EXECUTION)["execution"]
+    assert bound["references"]["config_ref"] == {
+        "asset_id": ROOT,
+        "mapping_id": "orders-count",
+        "revision": 1,
+        "digest": "c" * 64,
+    }
 
 
 def test_evidence_revocation_keeps_compatible_reference_and_crops_call_id(boundary):
