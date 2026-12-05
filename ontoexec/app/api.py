@@ -526,6 +526,31 @@ def d_task(envelope: dict[str, Any] = Body(...)) -> Any:
     return result
 
 
+@app.post("/d/v1/graph")
+def graph_export(payload: dict[str, Any]) -> dict[str, Any]:
+    """把证据（可选组合结果）导出为业务图谱。"""
+    from . import graph_export as exporter
+
+    ids = payload.get("evidence_ids") or []
+    if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids):
+        raise DeError("INVALID_REQUEST", "evidence_ids 必须是字符串数组")
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else None
+    title = payload.get("title") if isinstance(payload.get("title"), str) else None
+    return exporter.export(ids, data=data, title=title)
+
+
+@app.get("/d/v1/evidence/{evidence_id}/graph")
+def evidence_graph(evidence_id: str) -> dict[str, Any]:
+    """单份证据所属任务的业务图谱。"""
+    from . import graph_export as exporter
+
+    ev = store.get_evidence(evidence_id)
+    if ev is None:
+        raise DeError("ASSET_UNAVAILABLE", "证据不存在", detail={"evidence_id": evidence_id})
+    ids = store.evidence_ids_for_task(ev.get("task_id") or "") or [evidence_id]
+    return exporter.export(ids)
+
+
 @app.get("/d/v1/evidence")
 def evidence_by_plan_step(plan_step_key: str = "", limit: int = 50) -> dict[str, Any]:
     """按 plan_step_key 列证据，供 F/G 对账与 G2 审计。"""

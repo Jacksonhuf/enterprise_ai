@@ -166,6 +166,17 @@ PAGE = r"""<!DOCTYPE html>
   .verbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
   .badgeok{color:#8fe6cf;border:1px solid #2a6b5c;background:#123027;border-radius:20px;padding:1px 8px}
   .badgewarn{color:#e6c06a;border:1px solid #6b5a22;background:#2a2413;border-radius:20px;padding:1px 8px}
+
+  /* ---- 关系图谱浮层 ---- */
+  .graphoverlay{position:fixed;inset:0;background:#0b1220;z-index:80;display:flex;flex-direction:column}
+  .ghead{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);background:#101a24}
+  .ghead b{font-size:15px}
+  .gbody{flex:1;display:grid;grid-template-columns:1fr 280px;gap:0;overflow:hidden;background:#0b1220}
+  .gcanvas{overflow:auto;padding:12px 18px}
+  .gdetail{border-left:1px solid var(--line);padding:14px;background:#0f1720;font-size:12.5px;color:var(--ink2);overflow:auto}
+  .gnode{cursor:pointer}
+  .gnode:hover rect{stroke:#5aa9e6}
+  .glegend{display:flex;gap:11px;font-size:11.5px;color:var(--muted);padding:6px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -1471,10 +1482,104 @@ async function showChain(res, refs){
     <div class="verbar"><span>数据时点 ${esc(asOf)}</span><span>规则：ATP 承诺 / BOM 展开</span>
       <span id="chainVerify">复核中…</span><span>步骤 ${layers.length}</span>
       <span>凭据编号 ${esc(refs[0]||'—')}</span></div>
-    <div style="margin-top:7px"><button class="copybtn" onclick="__showRaw()">查看技术明细</button></div>
+    <div style="margin-top:7px"><button class="copybtn" onclick="__openGraph()">看关系图</button>
+      <button class="copybtn" onclick="__showRaw()">查看技术明细</button></div>
     <div id="chainRaw" style="display:none"></div>
   </div>`;
   __verifyChain(refs);
+}
+
+
+async function __openGraph(){
+  const ctx = __chainCtx || {};
+  const res = await api('/d/v1/graph', {evidence_ids: ctx.refs || [],
+                                        data: ((ctx.res || {}).data) || null,
+                                        title: ctx.title || '这条结论'});
+  if (res.status !== 200) { alert('生成关系图失败：' + res.status); return; }
+  __drawGraph(res.data);
+}
+window.__graphData = null;
+function __downloadGraph(){
+  const g = window.__graphData; if (!g) return;
+  const blob = new Blob([JSON.stringify(g, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (g.graph_id || 'business_graph') + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function __drawGraph(g){
+  window.__graphData = g;
+  const order = ['订单与需求','成品','业务对象','物料','工作中心','业务规则','decision'];
+  const label = {'订单与需求':'需求层','成品':'成品层','业务对象':'业务对象','物料':'物料层',
+                 '工作中心':'产能层','业务规则':'规则层','decision':'结论'};
+  const rows = {};
+  order.forEach(k => rows[k] = []);
+  (g.nodes || []).forEach(n => {
+    const k = order.includes(n.type) ? n.type : '业务对象';
+    (rows[k] = rows[k] || []).push(n);
+  });
+  (g.edges || []).forEach(e => {
+    if (!e.type || e.type === '自环占位') return;
+  });
+  const W = 188, H = 56, GAPX = 20, GAPY = 24, PAD = 28, LBL = 78;
+  const maxRow = Math.max(1, ...Object.values(rows).map(r => r.length));
+  const svgW = LBL + PAD * 2 + maxRow * (W + GAPX);
+  const usedRows = order.filter(k => (rows[k] || []).length);
+  const svgH = PAD * 2 + usedRows.length * (H + GAPY);
+  const pos = {};
+  let y = PAD;
+  let svg = `<svg id="gsvg" width="${svgW}" height="${svgH}" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="ga" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#3d5568"/></marker>
+    <marker id="gb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#5aa9e6"/></marker></defs>`;
+  usedRows.forEach(k => {
+    svg += `<text x="12" y="${y + H/2 + 4}" fill="#6b7d8f" font-size="11">${esc(label[k] || k)}</text>`;
+    const list = rows[k] || [];
+    list.forEach((n, i) => {
+      const x = LBL + PAD + i * (W + GAPX);
+      pos[n.id] = {x, y, w:W, h:H, n};
+      const fill = n.type === 'decision' ? '#173026' : '#16212b';
+      const stroke = n.type === 'decision' ? '#2f6b52' : '#22303d';
+      const parts = String(n.content || '').split(' · ');
+      const line1 = (parts[0] || '').slice(0, 20);
+      const line2 = parts.slice(1).join(' · ').slice(0, 24);
+      svg += `<g class="gnode" data-id="${esc(n.id)}" onclick="__graphPick('${esc(n.id)}')">
+        <rect x="${x}" y="${y}" width="${W}" height="${H}" rx="9" fill="${fill}" stroke="${stroke}"/>
+        <text x="${x+10}" y="${y+19}" fill="#e8eef4" font-size="11.5" font-weight="700">${esc(line1)}</text>
+        <text x="${x+10}" y="${y+34}" fill="#9fb0c0" font-size="10">${esc(line2)}</text>
+        <text x="${x+10}" y="${y+47}" fill="#6b7d8f" font-size="9.5">${esc(n.type)}</text></g>`;
+    });
+    y += H + GAPY;
+  });
+  (g.edges || []).forEach(e => {
+    const a = pos[e.source_id], b = pos[e.target_id];
+    if (!a || !b) return;
+    const toDecision = b.n.type === 'decision';
+    const x1 = a.x + a.w/2, y1 = a.y + a.h, x2 = b.x + b.w/2, y2 = b.y;
+    svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${toDecision ? '#5aa9e6' : '#3d5568'}"
+      stroke-width="${toDecision ? 1.8 : 1.2}" opacity="${toDecision ? 0.95 : 0.35}" marker-end="url(#${toDecision ? 'gb' : 'ga'})"/>`;
+  });
+  svg += '</svg>';
+  const ov = document.createElement('div');
+  ov.className = 'graphoverlay';
+  ov.innerHTML = `<div class="ghead"><b>关系图谱 · 分层</b>
+      <span class="small">${(g.stats||{}).nodes||0} 个对象 · ${(g.stats||{}).edges||0} 条关系</span>
+      <span style="flex:1"></span>
+      <button class="copybtn" onclick="__downloadGraph()">下载图谱 JSON</button>
+      <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+    <div class="gbody"><div class="gcanvas">${svg}</div><div class="gdetail" id="gdetail">点任意节点看它代表什么。</div></div>
+    <div class="glegend"><span>蓝色：指向结论的依据链</span><span>灰色：其它业务关系</span>
+      <span>分层：需求 › 成品 › 物料 › 产能 › 规则 › 结论</span></div>`;
+  document.body.appendChild(ov);
+}
+function __graphPick(id){
+  const g = window.__graphData || {};
+  const n = (g.nodes || []).find(x => x.id === id);
+  const el = document.getElementById('gdetail');
+  if (!n || !el) return;
+  el.innerHTML = `<div style="font-weight:700;color:#e8eef4;margin-bottom:6px">${esc(n.content || id)}</div>
+    <div class="small">类型：${esc(n.type)}</div>
+    <div class="kv" style="margin-top:8px">${Object.entries(n.properties || {}).map(([k,v]) =>
+      `<div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div>`).join('')}</div>`;
 }
 
 function copyText(t) {

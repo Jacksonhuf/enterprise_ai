@@ -320,3 +320,13 @@ def list_tasks_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict[st
             "error": row["error"],
         })
     return out
+
+def evidence_ids_for_task(task_id: str) -> list[str]:
+    """同一任务产生的全部证据（按时间顺序）。"""
+    with transaction() as c:
+        rows = c.execute(
+            "SELECT evidence_id FROM de_evidence WHERE execution_id IN "
+            "(SELECT execution_id FROM de_task WHERE task_id=?) ORDER BY created_at",
+            (task_id,),
+        ).fetchall()
+    return [r["evidence_id"] for r in rows]
