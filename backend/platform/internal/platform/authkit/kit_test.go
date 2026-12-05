@@ -209,3 +209,24 @@ func TestClaimMappingRejectsUnlistedTenantAndNormalizesRole(t *testing.T) {
 		t.Fatalf("unlisted tenant accepted: %v", err)
 	}
 }
+
+func TestTenantBoundaryAndIssuerSubjectIdentity(t *testing.T) {
+	kit := testKit(t)
+	first, err := kit.store.FindOrProvision(context.Background(), Identity{
+		Issuer: "https://idp-one.example", Subject: "same-subject",
+		TenantID: "42", Role: "user", Scope: "east",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := kit.store.FindOrProvision(context.Background(), Identity{
+		Issuer: "https://idp-two.example", Subject: "same-subject",
+		TenantID: "43", Role: "user", Scope: "west",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID == second.ID || first.TenantID != "42" || second.TenantID != "43" {
+		t.Fatalf("issuer/subject or tenant boundary collapsed: %+v %+v", first, second)
+	}
+}
