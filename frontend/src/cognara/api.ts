@@ -74,6 +74,11 @@ export function setDemoIdentity(id: string) {
   writeStorage("local", DEMO_IDENTITY_KEY, id);
 }
 
+export function clearDemoIdentity() {
+  credentialEpoch++;
+  writeStorage("local", DEMO_IDENTITY_KEY, null);
+}
+
 export function clearCredentials() {
   credentialEpoch++;
   writeStorage("session", HOST_REFRESH_KEY, null);
@@ -100,7 +105,10 @@ export async function fetchAuthMode(): Promise<AuthModeInfo> {
       : "unconfigured";
   const safeUrl =
     typeof data.sso_login_url === "string" &&
-    /^https?:\/\//i.test(data.sso_login_url.trim())
+    (/^https?:\/\//i.test(data.sso_login_url.trim()) ||
+      (data.sso_login_url.trim().startsWith("/") &&
+        !data.sso_login_url.trim().startsWith("//") &&
+        !data.sso_login_url.trim().includes("\\")))
       ? data.sso_login_url.trim()
       : "";
   return {
@@ -115,10 +123,21 @@ export async function fetchAuthMode(): Promise<AuthModeInfo> {
 }
 
 export async function logoutRemote(token: string, hostSession = false): Promise<void> {
-  if (!token.trim()) return;
+  const authKitLogout = fetch("/api/v1/authkit/logout", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  if (!token.trim()) {
+    await authKitLogout;
+    return;
+  }
   try {
     const response = await fetch(prefix + "/logout", {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
@@ -132,6 +151,7 @@ export async function logoutRemote(token: string, hostSession = false): Promise<
   } catch {
     // Best-effort remote revocation; local credentials are already cleared.
   }
+  await authKitLogout;
 }
 type HostSession = { token: string; refresh_token: string };
 export const hasHostSession = () => Boolean(readStorage("session", HOST_REFRESH_KEY));
@@ -234,6 +254,7 @@ export async function hostAuthRequest<T>(operation: string, body?: unknown, acce
 }
 
 let refreshing: { epoch: number; promise: Promise<boolean> } | undefined;
+let refreshingCookie: Promise<boolean> | undefined;
 async function refreshHostSession(epoch: number, access: string): Promise<boolean> {
   if (epoch !== credentialEpoch) return false;
   if (access !== credential()) return true;
@@ -256,6 +277,29 @@ async function refreshHostSession(epoch: number, access: string): Promise<boolea
   finally { if (refreshing?.promise === promise) refreshing = undefined; }
 }
 
+async function refreshCookieSession(): Promise<boolean> {
+  if (refreshingCookie) return refreshingCookie;
+  refreshingCookie = (async () => {
+    try {
+      const response = await fetch("/api/v1/authkit/refresh", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(5000),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  })();
+  try {
+    return await refreshingCookie;
+  } finally {
+    refreshingCookie = undefined;
+  }
+}
+
 export async function switchHostTenant(tenantID: number) {
   const epoch = credentialEpoch;
   const access = credential();
@@ -275,14 +319,17 @@ async function requestWithSession(path: string, init: RequestInit = {}): Promise
     ...init,
     headers: {
       ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
   });
   let response = await send(access);
-  if (response.status === 401 && path.startsWith("/api/v1/") && !init.headers && !init.signal?.aborted &&
-      await refreshHostSession(epoch, access) && epoch === credentialEpoch) {
-    response = await send(credential());
+  if (response.status === 401 && path.startsWith("/api/v1/") && !init.headers && !init.signal?.aborted) {
+    if (access && await refreshHostSession(epoch, access) && epoch === credentialEpoch) {
+      response = await send(credential());
+    } else if (!access && await refreshCookieSession()) {
+      response = await send("");
+    }
   }
   return response;
 }

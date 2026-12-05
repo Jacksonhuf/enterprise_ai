@@ -14,6 +14,10 @@ func safeAuthLoginURL(raw string) string {
 	if trimmed == "" {
 		return ""
 	}
+	if strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "//") &&
+		!strings.ContainsAny(trimmed, "\r\n") {
+		return trimmed
+	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil || parsed.Host == "" {
 		return ""
@@ -56,6 +60,11 @@ func (s *Server) authMode(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
+	if s.AuthKit != nil {
+		if err := s.AuthKit.Logout(r.Context(), w, r); err != nil {
+			return fail(503, "CAPABILITY_UNAVAILABLE", "独立身份会话撤销暂不可用")
+		}
+	}
 	if s.HostAuth != nil {
 		values := r.Header.Values("Authorization")
 		if len(values) != 1 {

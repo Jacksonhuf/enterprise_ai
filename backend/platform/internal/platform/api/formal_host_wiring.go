@@ -18,6 +18,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/adapters/host"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/authkit"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -281,12 +282,12 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 	}
 	type provideParams struct {
 		dig.In
-		MCP         interfaces.MCPServiceService      `optional:"true"`
-		MCPPolicies interfaces.MCPToolApprovalService `optional:"true"`
-		MCPManager  *mcp.MCPManager                   `optional:"true"`
-		Models      interfaces.ModelService           `optional:"true"`
-		Auth        interfaces.UserService            `optional:"true"`
-		Cleaner     interfaces.ResourceCleaner        `optional:"true"`
+		MCP           interfaces.MCPServiceService      `optional:"true"`
+		MCPPolicies   interfaces.MCPToolApprovalService `optional:"true"`
+		MCPManager    *mcp.MCPManager                   `optional:"true"`
+		Models        interfaces.ModelService           `optional:"true"`
+		Auth          interfaces.UserService            `optional:"true"`
+		Cleaner       interfaces.ResourceCleaner        `optional:"true"`
 		TenantMembers interfaces.TenantMemberRepository `optional:"true"`
 		Users         interfaces.UserRepository         `optional:"true"`
 	}
@@ -359,9 +360,21 @@ func buildFormalPlatformRuntimeWithAuth(
 		ServiceToken: cfg.ServiceToken,
 		SigningKey:   cfg.SigningKey,
 	}
+	authKitConfig, err := authkit.ConfigFromEnv(os.Getenv)
+	if err != nil {
+		_ = store.Close()
+		return nil, nil, fmt.Errorf("configure standalone authkit: %w", err)
+	}
+	authKit, err := authkit.New(context.Background(), authKitConfig)
+	if err != nil {
+		_ = store.Close()
+		return nil, nil, fmt.Errorf("initialize standalone authkit: %w", err)
+	}
 	providerName := strings.TrimSpace(cfg.AuthProviderName)
 	if providerName == "" {
-		if named, ok := directory.(interface{ SourceName() string }); ok && strings.TrimSpace(named.SourceName()) != "" {
+		if authKit != nil {
+			providerName = authKit.ProviderName()
+		} else if named, ok := directory.(interface{ SourceName() string }); ok && strings.TrimSpace(named.SourceName()) != "" {
 			providerName = named.SourceName()
 		} else if cfg.IdentityDirURL != "" {
 			providerName = "企业共享身份目录"
@@ -374,16 +387,27 @@ func buildFormalPlatformRuntimeWithAuth(
 		_ = store.Close()
 		return nil, nil, revErr
 	}
+	identityResolver := HostBrowserIdentityResolver(cfg.DefaultScope)
+	authLoginURL := cfg.SSOLoginURL
+	var hostAuth interfaces.UserService = auth
+	identityDirectory := directory
+	if authKit != nil {
+		identityResolver = AuthKitIdentityResolver(authKit)
+		authLoginURL = authKit.LoginURL()
+		hostAuth = nil
+		identityDirectory = nil
+	}
 	server := &Server{
 		AllowDemoIdentities:    false,
-		ResolveBrowserIdentity: HostBrowserIdentityResolver(cfg.DefaultScope),
-		HostAuth:               auth,
+		ResolveBrowserIdentity: identityResolver,
+		AuthKit:                authKit,
+		HostAuth:               hostAuth,
 		hostMCP:                tools,
 		HostModels:             hostModels,
-		IdentityDirectory:      directory,
+		IdentityDirectory:      identityDirectory,
 		RevocationChecker:      revocations,
 		AuthProviderName:       providerName,
-		AuthLoginURL:           cfg.SSOLoginURL,
+		AuthLoginURL:           authLoginURL,
 		Models:                 models,
 		Store:                  store,
 		Client:                 client,

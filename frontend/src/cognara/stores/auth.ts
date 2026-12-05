@@ -8,6 +8,7 @@ import {
   formatAPIError,
   setAuthToken,
   setDemoIdentity,
+  clearDemoIdentity,
   clearCredentials,
   fetchAuthMode,
   logoutRemote,
@@ -85,6 +86,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
       authProviderName.value = info.provider_name;
       ssoLoginUrl.value = info.sso_login_url;
       authModeLoaded.value = true;
+      if (info.auth_mode !== "demo") clearDemoIdentity();
       return info;
     } catch (e) {
       if (request === authModeRequest) {
@@ -180,7 +182,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
   async function signOut() {
     const token = credential(), hostSession = hasHostSession();
     logout();
-    if (token) await logoutRemote(token, hostSession);
+    await logoutRemote(token, hostSession);
   }
   return {
     user,

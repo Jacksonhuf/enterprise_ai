@@ -9,6 +9,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/models/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/authkit"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -69,11 +70,14 @@ type Server struct {
 	// ResolveBrowserIdentity is provided by the host and verifies the current user and tenant membership.
 	// If configured, it is authoritative even when it rejects a request.
 	ResolveBrowserIdentity func(*http.Request) (governance.Principal, error)
-	Models                 *agentruntime.Registry
-	Store                  *app.Store
-	Client                 *cognitive.Client
-	ServiceToken           string
-	SigningKey             []byte
+	// AuthKit is an optional standalone OIDC/JWT provider with no dependency on
+	// the hosting application's user or tenant services.
+	AuthKit      *authkit.Kit
+	Models       *agentruntime.Registry
+	Store        *app.Store
+	Client       *cognitive.Client
+	ServiceToken string
+	SigningKey   []byte
 	// PreviousSigningKeys holds retired delegation signing keys accepted during key rotation.
 	PreviousSigningKeys [][]byte
 	// RevocationChecker optionally verifies that delegations have not been revoked before introspect/authorization.
@@ -420,6 +424,9 @@ func (s *Server) Handler() http.Handler {
 		Write(w, map[string]any{"status": "UP", "mode": "validation", "model_execution": s.configuredModels()})
 	})
 	m.HandleFunc("GET /api/v1/cognitive/auth-mode", s.authMode)
+	if s.AuthKit != nil {
+		m.Handle("/api/v1/authkit/", s.AuthKit.Handler())
+	}
 	add("POST /api/v1/cognitive/logout", s.logout)
 	add("GET /api/v1/cognitive/models", s.models)
 	add("GET /api/v1/cognitive/apps/{app_id}/mcp-tools", s.publishedMCPTools)
