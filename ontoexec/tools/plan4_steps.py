@@ -15,6 +15,7 @@ import uuid
 import httpx
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8033"
+VERIFY = "--verify" in sys.argv
 PLAN = f"plan_{uuid.uuid4().hex[:8]}"
 PRINCIPAL = {"user_id": "u_manager", "roles": ["manager"]}
 
@@ -76,6 +77,10 @@ def run_step(index: int, step: dict) -> dict:
             "asset": ev.get("asset"),
             "result_digest": (ev.get("result_digest") or "")[:18] + "…",
         }
+    integrity = None
+    if VERIFY and body.get("evidence_ref"):
+        check = httpx.get(f"{BASE}/d/v1/evidence/{body['evidence_ref']}/verify", timeout=20).json()
+        integrity = check.get("matches")
     data = body.get("data") or {}
     return {
         "step": step["step"],
@@ -86,6 +91,7 @@ def run_step(index: int, step: dict) -> dict:
         "execution_id": body.get("execution_id"),
         "evidence_ref": body.get("evidence_ref"),
         "evidence": evidence,
+        "integrity": integrity,
         "error": (body.get("error") or {}).get("code"),
     }
 
@@ -120,6 +126,9 @@ def main() -> int:
     print(f"\n全部 SUCCESS: {ok}")
     print(f"证据回显步骤: {keys}")
     print(f"步骤数: {len(keys)}，与执行数一致: {len(keys) == len(results)}")
+    if VERIFY:
+        checks = [r["integrity"] for r in results]
+        print(f"证据摘要校验: {checks}（全部 True: {all(x is True for x in checks)}）")
 
     out = {"plan": PLAN, "ok": ok, "steps": results}
     path = "plan4_steps_result.json"
