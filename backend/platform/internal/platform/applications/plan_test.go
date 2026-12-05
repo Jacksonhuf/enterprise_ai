@@ -112,6 +112,36 @@ func TestPlanRevisionPreservesCompletedStepsAndHistory(t *testing.T) {
 	}
 }
 
+func TestPlanRevisionInvalidatesDependentsWhenUpstreamChanges(t *testing.T) {
+	plan, err := BuildPlanRevision(nil, planFixtureDraft(), "42", "user", "app", "release", "turn", "sha256:query")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index := range plan.Steps {
+		plan.Steps[index].Status = PlanStepSucceeded
+		plan.Steps[index].ExecutionID = "execution-" + plan.Steps[index].Key
+		plan.Steps[index].EvidenceRef = "evidence-" + plan.Steps[index].Key
+		plan.Steps[index].ResultDigest = "sha256:" + plan.Steps[index].Key
+	}
+	RecomputePlanStatus(plan)
+	revision := planFixtureDraft()
+	revision.ExpectedRevision = 1
+	revision.Reason = "DISCOVERY_CHANGED"
+	revision.Steps[0].Title = "重新发现"
+	revised, err := BuildPlanRevision(plan, revision, "42", "user", "app", "release", "turn", "sha256:query")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index := range revised.Steps {
+		if revised.Steps[index].ID == plan.Steps[index].ID {
+			t.Fatalf("changed upstream or dependent step kept old result: %+v", revised.Steps)
+		}
+		if revised.Steps[index].Status != PlanStepReady && revised.Steps[index].Status != PlanStepPending {
+			t.Fatalf("replanned step retained stale terminal state: %+v", revised.Steps[index])
+		}
+	}
+}
+
 func TestPlanEvidenceAggregatesAcrossRevisions(t *testing.T) {
 	plan, err := BuildPlanRevision(nil, planFixtureDraft(), "42", "user", "app", "release", "turn", "sha256:query")
 	if err != nil {

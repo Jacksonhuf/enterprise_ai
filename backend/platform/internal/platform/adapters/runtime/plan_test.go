@@ -272,6 +272,7 @@ func TestTaskToolRejectsAuthorityBearingPayload(t *testing.T) {
 	for _, args := range []string{
 		`{"capability_type":"BASIC_RULE","asset_id":"asset-rule","payload":{"tenant_id":"43"}}`,
 		`{"capability_type":"BASIC_RULE","asset_id":"asset-rule","payload":{"nested":{"config_ref":"injected"}}}`,
+		`{"capability_type":"BASIC_RULE","asset_id":"asset-rule","payload":{"scope_ref":"injected"}}`,
 		`{"capability_type":"RELATIONAL_SEMANTIC_QUERY","asset_id":"asset-rule","payload":{}}`,
 	} {
 		if _, err := tool.Execute(context.Background(), json.RawMessage(args)); err == nil {

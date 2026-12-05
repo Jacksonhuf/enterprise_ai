@@ -49,8 +49,11 @@ var planCapabilities = map[string]bool{
 var forbiddenPlanInputKeys = map[string]bool{
 	"sql": true, "sparql": true, "cypher": true, "script": true, "url": true,
 	"token": true, "authorization": true, "password": true, "secret": true,
-	"config_ref": true, "mapping_id": true, "version": true,
-	"tenant_id": true, "principal": true, "scope": true, "idempotency_key": true,
+	"config": true, "config_ref": true, "mapping": true, "mapping_id": true,
+	"version": true, "asset_version": true, "release_id": true,
+	"application_release_id": true, "tenant": true, "tenant_id": true,
+	"principal": true, "principal_id": true, "actor_user_id": true, "user_id": true,
+	"scope": true, "scope_ref": true, "idempotency": true, "idempotency_key": true,
 }
 
 type PlanBudget struct {
@@ -588,11 +591,38 @@ func BuildPlanRevision(
 			break
 		}
 	}
-	existing.Steps = make([]PlanStep, 0, len(draft.Steps))
+	candidates := map[string]PlanStep{}
 	for _, step := range draft.Steps {
 		preserved, ok := previous[step.Key]
 		if ok && PlanStepTerminal(preserved.Status) && PlanStepSuccessful(preserved.Status) &&
 			planStepDefinitionMatchesDraft(preserved, step) {
+			candidates[step.Key] = preserved
+		}
+	}
+	preservable := map[string]PlanStep{}
+	changed := true
+	for changed {
+		changed = false
+		for key, candidate := range candidates {
+			if _, ok := preservable[key]; ok {
+				continue
+			}
+			dependenciesSafe := true
+			for _, dependency := range candidate.DependsOn {
+				if _, ok := preservable[dependency]; !ok {
+					dependenciesSafe = false
+					break
+				}
+			}
+			if dependenciesSafe {
+				preservable[key] = candidate
+				changed = true
+			}
+		}
+	}
+	existing.Steps = make([]PlanStep, 0, len(draft.Steps))
+	for _, step := range draft.Steps {
+		if preserved, ok := preservable[step.Key]; ok {
 			existing.Steps = append(existing.Steps, clonePlanStep(preserved))
 			continue
 		}
