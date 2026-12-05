@@ -177,6 +177,14 @@ PAGE = r"""<!DOCTYPE html>
   .gnode{cursor:pointer}
   .gnode:hover rect{stroke:#5aa9e6}
   .glegend{display:flex;gap:11px;font-size:11.5px;color:var(--muted);padding:6px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+
+  .provlane{background:var(--panel2);border:1px solid var(--line);border-left:3px solid #58a6ff;border-radius:10px;padding:9px 12px;margin-bottom:9px}
+  .provlane.agent{border-left-color:#f0c674}.provlane.activity{border-left-color:#58a6ff}.provlane.entity{border-left-color:#3fb950}
+  .provlane h4{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+  .provrow{display:flex;gap:8px;flex-wrap:wrap}
+  .provblk{background:#16212b;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11.5px;min-width:130px}
+  .provblk b{display:block;font-size:12px;color:#e8eef4}
+  .provblk span{color:var(--muted);font-size:10.5px}
 </style>
 </head>
 <body>
@@ -1483,6 +1491,7 @@ async function showChain(res, refs){
       <span id="chainVerify">复核中…</span><span>步骤 ${layers.length}</span>
       <span>凭据编号 ${esc(refs[0]||'—')}</span></div>
     <div style="margin-top:7px"><button class="copybtn" onclick="__openGraph()">看关系图</button>
+      <button class="copybtn" onclick="__openProv()">看谱系</button>
       <button class="copybtn" onclick="__showRaw()">查看技术明细</button></div>
     <div id="chainRaw" style="display:none"></div>
   </div>`;
@@ -1564,11 +1573,12 @@ function __drawGraph(g){
   ov.innerHTML = `<div class="ghead"><b>关系图谱 · 分层</b>
       <span class="small">${(g.stats||{}).nodes||0} 个对象 · ${(g.stats||{}).edges||0} 条关系</span>
       <span style="flex:1"></span>
-      <button class="copybtn" onclick="__downloadGraph()">下载图谱 JSON</button>
+      <button class="copybtn" onclick="__downloadGraph()">下载图谱 JSON（Semantica 可用）</button>
       <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
     <div class="gbody"><div class="gcanvas">${svg}</div><div class="gdetail" id="gdetail">点任意节点看它代表什么。</div></div>
     <div class="glegend"><span>蓝色：指向结论的依据链</span><span>灰色：其它业务关系</span>
-      <span>分层：需求 › 成品 › 物料 › 产能 › 规则 › 结论</span></div>`;
+      <span>分层：需求 › 成品 › 物料 › 产能 › 规则 › 结论</span>
+      <span>打开方式：python -m semantica.explorer --graph 下载的文件 --port 8765</span></div>`;
   document.body.appendChild(ov);
 }
 function __graphPick(id){
@@ -1580,6 +1590,34 @@ function __graphPick(id){
     <div class="small">类型：${esc(n.type)}</div>
     <div class="kv" style="margin-top:8px">${Object.entries(n.properties || {}).map(([k,v]) =>
       `<div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div>`).join('')}</div>`;
+}
+
+
+function __provLanes(res){
+  const data=(res&&res.data)||{}; const gb=data.gaps_basis||{};
+  const entity=[];
+  if(gb.base_qty!=null) entity.push({t:'订单与成品',m:`目标 ${gb.base_qty} 台 · 现货 ${gb.fg_available ?? '—'} 台`});
+  if((data.gaps||[]).length) entity.push({t:'物料与库存',m:`${(data.gaps||[]).length} 类缺口 · 合计 ${gb.total_gap ?? '—'}`});
+  if((data.load||[]).length) entity.push({t:'供应与产能',m:`${(data.load||[]).length} 个工作中心负荷`});
+  if(data.commitment) entity.push({t:'规则与结论',m:`${data.commitment.date} · ${data.commitment.type} · ${data.commitment.confidence}%`});
+  const acts=[{t:'执行任务',m:'校验 → 取数 → 计算'},{t:'缺口计算',m:'BOM 展开'},{t:'到料核算',m:'在途预计'},{t:'承诺判定',m:'ATP 规则'}];
+  return {agent:[{t:'业务人员',m:'发起提问'},{t:'D/E 执行服务',m:'校验/计算/出证据'},{t:'G1 授权',m:'租户/范围/角色'}], acts, entity};
+}
+function __openProv(){
+  const ctx=__chainCtx||{}; const lanes=__provLanes(ctx.res||{});
+  const blk=x=>`<div class="provblk"><b>${esc(x.t)}</b><span>${esc(x.m)}</span></div>`;
+  const ov=document.createElement('div');
+  ov.className='graphoverlay';
+  ov.innerHTML=`<div class="ghead"><b>PROV-O 谱系 · 按类型分层</b>
+      <span class="small">谁参与 / 做了什么 / 用了什么数据</span><span style="flex:1"></span>
+      <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+    <div style="padding:14px 18px;overflow:auto">
+      <div class="provlane agent"><h4>Agent · 谁参与</h4><div class="provrow">${lanes.agent.map(blk).join('')}</div></div>
+      <div class="provlane activity"><h4>Activity · 做了什么（按顺序）</h4><div class="provrow">${lanes.acts.map(blk).join('')}</div></div>
+      <div class="provlane entity"><h4>Entity · 用了什么数据</h4><div class="provrow">${lanes.entity.map(blk).join('')}</div></div>
+      <div class="note" style="margin-top:8px">默认只看三层；需要更细的每一步，可点某层展开（P2 接 Semantica 后可逐条下钻）。</div>
+    </div>`;
+  document.body.appendChild(ov);
 }
 
 function copyText(t) {
