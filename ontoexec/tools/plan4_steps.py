@@ -14,7 +14,8 @@ import uuid
 
 import httpx
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8033"
+_args = [a for a in sys.argv[1:] if not a.startswith("--")]
+BASE = _args[0] if _args else "http://127.0.0.1:8033"
 VERIFY = "--verify" in sys.argv
 PLAN = f"plan_{uuid.uuid4().hex[:8]}"
 PRINCIPAL = {"user_id": "u_manager", "roles": ["manager"]}
