@@ -23,7 +23,11 @@ def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
     # F/G integration must authorize before replay, including after revocation.
     from .fg_context import authorization
     if authorization.get() is not None:
-        d1.validate(env)
+        try:
+            d1.validate(env)
+        except DeError as e:
+            # 受信路径的前置校验同样要按契约返回失败，而不是把异常抛给调用方
+            return _failed(env, e, int((time.perf_counter() - started) * 1000)), _http_status(e)
 
     # 幂等：同 task_id 直接回放；但内容不同必须报冲突，不能静默丢弃新请求
     if task_id:

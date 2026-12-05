@@ -136,6 +136,11 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "data_snapshot": _snapshot(asset),
         "result_digest": _digest(outcome.get("data")),
         "obligations_applied": resolved.get("obligations") or [],
+        "scope": {"policy_id": resolved.get("policy_id"),
+                  "digest": _digest({
+                      "principal": env.get("principal_context") or {},
+                      "obligations": resolved.get("obligations") or [],
+                  })},
         "upstream": _upstream_block(env, outcome),
     }
     store.save_evidence(evidence_id, execution_id, evidence, evidence["executed_at"])

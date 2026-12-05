@@ -59,24 +59,27 @@ def _c_capability(env: dict, ctx: dict) -> str:
 
 
 def _c_asset(env: dict, ctx: dict) -> str:
-    assets = _assets()
-    asset_id = env["target"]["asset_id"]
-    asset = assets.get(asset_id)
-    if not asset:
-        from . import asset_resolver
-        from .fg_context import authorization
+    from . import asset_resolver
+    from .fg_context import authorization
 
-        resolver = asset_resolver.configured()
+    asset_id = env["target"]["asset_id"]
+    a4_resolver = asset_resolver.configured()
+
+    # 正式模式（DE_A4_MODE=abc）：每次执行都从 A4 读 EXECUTION_CONTEXT，
+    # 不允许用本地 assets.json 静默兜底（否则正式环境会拿演示资产出结论）。
+    if a4_resolver is not None:
         auth = authorization.get()
-        if resolver is None or auth is None:
-            raise DeError("ASSET_UNAVAILABLE", f"资产不存在：{asset_id}",
-                          detail={"asset_id": asset_id, "known": sorted(assets)})
-        item, version = resolver.context(auth, asset_id, "EXECUTION_CONTEXT")
+        if auth is None:
+            raise DeError("ASSET_UNAVAILABLE",
+                          "A4 模式缺少受信请求上下文，拒绝使用本地资产兜底",
+                          detail={"asset_id": asset_id, "mode": "abc"})
+        item, version = a4_resolver.context(auth, asset_id, "EXECUTION_CONTEXT")
         if item.get("execution_readiness") != "READY":
             raise DeError(
                 "ASSET_UNAVAILABLE",
                 "A4 资产尚未提供可执行的正式配置",
-                detail={"asset_id": asset_id, "execution_readiness": item.get("execution_readiness")},
+                detail={"asset_id": asset_id,
+                        "execution_readiness": item.get("execution_readiness")},
             )
         asset = {
             "id": asset_id,
@@ -86,6 +89,13 @@ def _c_asset(env: dict, ctx: dict) -> str:
             "name": (item.get("professional_content") or {}).get("asset_name"),
             "execution_readiness": "READY",
         }
+    else:
+        assets = _assets()
+        asset = assets.get(asset_id)
+        if not asset:
+            raise DeError("ASSET_UNAVAILABLE", f"资产不存在：{asset_id}",
+                          detail={"asset_id": asset_id, "known": sorted(assets)})
+
     if asset.get("status") != "EFFECTIVE":
         raise DeError("ASSET_UNAVAILABLE", f"资产状态为 {asset.get('status')}",
                       detail={"asset_id": asset_id, "asset_status": asset.get("status")})
