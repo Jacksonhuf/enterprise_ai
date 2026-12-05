@@ -49,6 +49,7 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 					return fail(409, "VERSION_INCOMPATIBLE", "工具轮次关联已变更")
 				}
 			}
+			pending.ReadOnlyEvidence = false
 			found := -1
 			for i, previous := range pending.Calls {
 				if previous.ID == record.ID {

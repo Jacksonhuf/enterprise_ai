@@ -31,7 +31,7 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 	if m.tool.failure != nil {
 		return fmt.Errorf("controlled tool or model checkpoint failed: %w", m.tool.failure)
 	}
-	if len(m.tool.last) == 0 || m.tool.executionID == "" {
+	if (len(m.tool.last) == 0 || m.tool.executionID == "") && m.tool.plan == nil {
 		return nil
 	}
 	if m.save == nil {
@@ -44,7 +44,7 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 	c := &app.ModelContinuation{
 		Version: 1, Messages: raw, Result: append(json.RawMessage(nil), m.tool.last...),
 		ExecutionID: m.tool.executionID, ExecutionIDs: append([]string(nil), m.tool.executionIDs...),
-		CallCount: m.tool.receiptCalls,
+		CallCount: m.tool.receiptCalls, Plan: app.CloneExecutionPlan(m.tool.plan),
 	}
 	for _, r := range m.tool.resources {
 		c.Resources = append(c.Resources, r)
@@ -78,6 +78,9 @@ func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
 		}
 	}
 	if len(ids) == 0 {
+		if c.Plan != nil {
+			return nil, nil
+		}
 		return nil, fmt.Errorf("continuation has no execution tool call")
 	}
 	return ids, nil
@@ -107,6 +110,9 @@ func ValidateContinuationReceipts(c app.ModelContinuation, calls []app.ToolCallR
 	ids, err := ContinuationExecutionCallIDs(c)
 	if err != nil || c.CallCount != len(ids) || len(calls) != len(ids) {
 		return fmt.Errorf("continuation execution calls do not match receipts")
+	}
+	if len(ids) == 0 {
+		return nil
 	}
 	resources := map[app.ResourceUse]bool{}
 	for _, resource := range c.Resources {
@@ -153,7 +159,13 @@ func (m *continuationModel) GetModelName() string { return m.inner.GetModelName(
 // ContinuationMessages accepts only complete, plain-text tool transcripts. No reasoning artifacts are stored.
 func ContinuationMessages(c app.ModelContinuation) ([]chat.Message, error) {
 	bad := func() ([]chat.Message, error) { return nil, fmt.Errorf("unsupported or incomplete continuation") }
-	if c.Version != 1 || c.CallCount < 1 || c.CallCount > 8 || len(c.Messages) == 0 || len(c.Messages) > 2<<20 || c.ExecutionID == "" || len(c.Resources) == 0 {
+	planOnly := c.Plan != nil
+	if c.Version != 1 || c.CallCount < 0 || c.CallCount > 8 || len(c.Messages) == 0 || len(c.Messages) > 2<<20 ||
+		(!planOnly && (c.CallCount < 1 || c.ExecutionID == "" || len(c.Resources) == 0)) {
+		return bad()
+	}
+	if planOnly && (c.Plan.ID == "" || c.Plan.Revision < 1 || c.Plan.TurnID == "" ||
+		c.Plan.TenantID == "" || c.Plan.OwnerID == "" || c.Plan.ApplicationID == "" || c.Plan.ReleaseID == "") {
 		return bad()
 	}
 	for _, executionID := range c.ExecutionIDs {
@@ -187,7 +199,7 @@ func ContinuationMessages(c app.ModelContinuation) ([]chat.Message, error) {
 				return bad()
 			}
 			switch call.Function.Name {
-			case "cognitive_call_service", "cognitive_execute", "cognitive_execute_relational", "cognitive_get_asset_context", "cognitive_discover_assets":
+			case "cognitive_call_service", "cognitive_execute", "cognitive_execute_relational", "cognitive_get_asset_context", "cognitive_discover_assets", "cognitive_update_plan":
 			default:
 				return bad()
 			}

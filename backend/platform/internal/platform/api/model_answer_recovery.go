@@ -74,12 +74,22 @@ func validatePreparedModelAnswer(session app.Session) error {
 	if answer.ID != pending.AssistantMessageID || answer.ID == pending.UserMessage.ID || answer.SessionID != session.ID ||
 		answer.ReleaseID != pending.ReleaseID || answer.TurnID != pending.TurnID || answer.Role != "assistant" ||
 		!answer.Completed || answer.AuthorizationProfile != 1 || answer.ContentRedacted || strings.TrimSpace(answer.Content) == "" ||
-		len(answer.Resources) == 0 {
+		(len(answer.Resources) == 0 && answer.PlanID == "") {
 		return bad()
+	}
+	if answer.PlanID != "" {
+		if plan := session.ActivePlan; plan == nil || plan.ID != answer.PlanID ||
+			plan.Revision != answer.PlanRevision || plan.TurnID != pending.TurnID ||
+			plan.TenantID != session.TenantID || plan.OwnerID != session.OwnerID {
+			return bad()
+		}
 	}
 	if pending.ReadOnlyEvidence {
 		if len(pending.Calls) != 0 || answer.ExecutionID != "" || len(answer.ExecutionIDs) != 0 || len(answer.Result) != 0 {
 			return bad()
+		}
+		if len(answer.Resources) == 0 {
+			return nil
 		}
 		for _, resource := range answer.Resources {
 			if resource.ID == "" || resource.Type != "ASSET" ||

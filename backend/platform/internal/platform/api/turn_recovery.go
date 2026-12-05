@@ -157,6 +157,10 @@ func (s *Server) completeServiceTurn(ctx context.Context, p governance.Principal
 			v.Revision = app.ID("revision")
 		}
 		v.Messages = append(v.Messages, user, answer)
+		if v.ActivePlan != nil && v.ActivePlan.TurnID == turn {
+			app.RecomputePlanStatus(v.ActivePlan)
+			v.ActivePlan.UpdatedAt = app.Now()
+		}
 		v.ActiveTurnID = ""
 		v.RunLeaseID = ""
 		v.RunLeaseUntil = 0

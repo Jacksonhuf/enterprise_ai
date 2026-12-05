@@ -28,6 +28,8 @@ type Result struct {
 	ServiceResult    json.RawMessage
 	ExecutionID      string
 	ExecutionIDs     []string
+	PlanID           string
+	PlanRevision     int
 	CheckedResources []ResourceCheck
 	ModelUsage       ProviderUsage
 }
@@ -39,6 +41,9 @@ type Engine struct {
 	ResolveHostModel   func(context.Context, string) (chat.Chat, error)
 	Client             *cognitive.Client
 	ABC                *abc.Client
+	Plan               *app.ExecutionPlan
+	RecordPlan         func(context.Context, app.PlanRevisionDraft) (*app.ExecutionPlan, error)
+	SavePlanState      func(context.Context, *app.ExecutionPlan) error
 	Authorize          func(governance.Principal, string, string, string) bool
 }
 
@@ -57,7 +62,12 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		return Result{ModelUsage: ProviderUsage{Status: UsageStatusUnknown}}, err
 	}
 	registry := tools.NewToolRegistry()
-	tool := &serviceTool{client: e.Client, a4: e.ABC, request: r, authorize: e.Authorize, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: e.RecordCall}
+	tool := &serviceTool{
+		client: e.Client, a4: e.ABC, plan: app.CloneExecutionPlan(e.Plan),
+		savePlan: e.RecordPlan, savePlanState: e.SavePlanState, request: r, authorize: e.Authorize,
+		cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{},
+		recordCall: e.RecordCall,
+	}
 	historyStart := max(0, len(r.Session.Messages)-20)
 	safeHistory := true
 	for _, message := range r.Session.Messages[historyStart:] {
@@ -81,6 +91,8 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
 		if name == tool.Name() {
 			registry.RegisterTool(tool)
+		} else if name == "cognitive_update_plan" {
+			registry.RegisterTool(&planTool{run: tool})
 		} else if name == "cognitive_discover_assets" || name == "cognitive_get_asset_context" || name == "cognitive_execute" || name == "cognitive_execute_relational" {
 			registry.RegisterTool(&assetTool{kind: name, run: tool})
 		}
@@ -114,7 +126,11 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	if tool.failure != nil {
 		return Result{ModelUsage: usage.Snapshot()}, tool.failure
 	}
-	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") {
+	planID, planRevision := "", 0
+	if tool.plan != nil {
+		planID, planRevision = tool.plan.ID, tool.plan.Revision
+	}
+	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") && planID == "" {
 		return Result{Content: "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。", ModelUsage: usage.Snapshot()}, nil
 	}
 	if state.FinalAnswer == "" {
@@ -130,6 +146,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	return Result{
 		Content: state.FinalAnswer, ServiceResult: tool.last,
 		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
+		PlanID: planID, PlanRevision: planRevision,
 		CheckedResources: checks,
 		ModelUsage:       usage.Snapshot(),
 	}, nil
@@ -165,7 +182,15 @@ func (e *Engine) ContinueRun(
 	}
 	tool := &serviceTool{
 		client: e.Client, a4: e.ABC, request: r, authorize: e.Authorize,
-		cache: map[string]json.RawMessage{}, resources: resources,
+		plan: func() *app.ExecutionPlan {
+			if c.Plan != nil {
+				return app.CloneExecutionPlan(c.Plan)
+			}
+			return app.CloneExecutionPlan(e.Plan)
+		}(),
+		savePlan:      e.RecordPlan,
+		savePlanState: e.SavePlanState,
+		cache:         map[string]json.RawMessage{}, resources: resources,
 		recordCall: e.RecordCall,
 		last:       append(json.RawMessage(nil), c.Result...), executionID: c.ExecutionID,
 		executionIDs: append([]string(nil), c.ExecutionIDs...),
@@ -175,6 +200,8 @@ func (e *Engine) ContinueRun(
 	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
 		if name == tool.Name() {
 			registry.RegisterTool(tool)
+		} else if name == "cognitive_update_plan" {
+			registry.RegisterTool(&planTool{run: tool})
 		} else if name == "cognitive_discover_assets" ||
 			name == "cognitive_get_asset_context" ||
 			name == "cognitive_execute" || name == "cognitive_execute_relational" {
@@ -201,7 +228,11 @@ func (e *Engine) ContinueRun(
 	}
 	tool.mu.Lock()
 	defer tool.mu.Unlock()
-	if tool.failure != nil || len(tool.last) == 0 || tool.executionID == "" || state.FinalAnswer == "" {
+	planID, planRevision := "", 0
+	if tool.plan != nil {
+		planID, planRevision = tool.plan.ID, tool.plan.Revision
+	}
+	if tool.failure != nil || (len(tool.last) == 0 || tool.executionID == "") && planID == "" || state.FinalAnswer == "" {
 		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent continuation has no verified result")
 	}
 	checks := make([]ResourceCheck, 0, len(tool.resources))
@@ -214,26 +245,30 @@ func (e *Engine) ContinueRun(
 	return Result{
 		Content: state.FinalAnswer, ServiceResult: append(json.RawMessage(nil), tool.last...),
 		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
+		PlanID: planID, PlanRevision: planRevision,
 		CheckedResources: checks, ModelUsage: usage.Snapshot(),
 	}, nil
 }
 
 type ResourceCheck = app.ResourceUse
 type serviceTool struct {
-	recordCall   func(context.Context, app.ToolCallReceipt) error
-	resources    map[string]ResourceCheck
-	mu           sync.Mutex
-	client       *cognitive.Client
-	a4           *abc.Client
-	request      Request
-	authorize    func(governance.Principal, string, string, string) bool
-	cache        map[string]json.RawMessage
-	last         json.RawMessage
-	executionID  string
-	executionIDs []string
-	failure      error
-	calls        int
-	receiptCalls int
+	recordCall    func(context.Context, app.ToolCallReceipt) error
+	resources     map[string]ResourceCheck
+	mu            sync.Mutex
+	client        *cognitive.Client
+	a4            *abc.Client
+	request       Request
+	authorize     func(governance.Principal, string, string, string) bool
+	cache         map[string]json.RawMessage
+	last          json.RawMessage
+	executionID   string
+	executionIDs  []string
+	plan          *app.ExecutionPlan
+	savePlan      func(context.Context, app.PlanRevisionDraft) (*app.ExecutionPlan, error)
+	savePlanState func(context.Context, *app.ExecutionPlan) error
+	failure       error
+	calls         int
+	receiptCalls  int
 }
 
 func (*serviceTool) Name() string { return "cognitive_call_service" }
@@ -241,26 +276,32 @@ func (*serviceTool) Description() string {
 	return "调用当前发布显式引用并获得授权的认知服务。补货缺口分析输入order_id和target_quantity。返回权威结果与证据关联。"
 }
 func (*serviceTool) Parameters() json.RawMessage {
-	return json.RawMessage(`{"type":"object","required":["service_id","arguments"],"additionalProperties":false,"properties":{"service_id":{"type":"string"},"arguments":{"type":"object","additionalProperties":false,"required":["order_id","target_quantity"],"properties":{"order_id":{"type":"string"},"target_quantity":{"type":"integer","minimum":1,"maximum":100000}}}}}`)
+	return json.RawMessage(`{"type":"object","required":["service_id","arguments"],"additionalProperties":false,"properties":{"service_id":{"type":"string"},"plan_step_key":{"type":"string","maxLength":64},"arguments":{"type":"object","additionalProperties":false,"required":["order_id","target_quantity"],"properties":{"order_id":{"type":"string"},"target_quantity":{"type":"integer","minimum":1,"maximum":100000}}}}}`)
 }
 func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.failure != nil {
-		return nil, fmt.Errorf("原工具调用未成功，禁止继续派发")
-	}
 	fail := func(err error) (*types.ToolResult, error) {
+		t.mu.Lock()
 		t.failure = err
+		t.mu.Unlock()
 		return nil, fmt.Errorf("认知服务调用失败；未生成业务结论")
 	}
+	t.mu.Lock()
+	failure := t.failure
+	t.mu.Unlock()
+	if failure != nil {
+		return nil, fmt.Errorf("原工具调用未成功，禁止继续派发")
+	}
 	var input struct {
-		ServiceID string `json:"service_id"`
-		Arguments struct {
+		ServiceID   string `json:"service_id"`
+		PlanStepKey string `json:"plan_step_key"`
+		Arguments   struct {
 			Order    string `json:"order_id"`
 			Quantity int    `json:"target_quantity"`
 		} `json:"arguments"`
 	}
-	if err := strictDecode(args, &input); err != nil || input.Arguments.Order == "" || input.Arguments.Quantity < 1 || input.Arguments.Quantity > 100000 {
+	if err := strictDecode(args, &input); err != nil || input.Arguments.Order == "" ||
+		input.Arguments.Quantity < 1 || input.Arguments.Quantity > 100000 ||
+		len(input.PlanStepKey) > 64 {
 		return fail(fmt.Errorf("invalid tool arguments"))
 	}
 	var ref app.ServiceRef
@@ -274,20 +315,32 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 	}
 	canonical, _ := json.Marshal(input)
 	digest := fmt.Sprintf("%x", sha256.Sum256(canonical))
+	t.mu.Lock()
 	raw := t.cache[digest]
+	id := executionToolCallID(ctx)
 	if raw == nil {
 		if t.calls >= 8 {
+			t.mu.Unlock()
 			return fail(fmt.Errorf("tool budget exceeded"))
 		}
 		t.calls++
-		id := executionToolCallID(ctx)
+	}
+	t.mu.Unlock()
+	stepID, err := t.beginPlanStep(ctx, input.PlanStepKey, "SERVICE_EXECUTION", "")
+	if err != nil {
+		return fail(err)
+	}
+	if raw == nil {
 		body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": input.Arguments, "correlation_context": map[string]string{"turn_id": t.request.Principal.TurnID, "application_release_id": t.request.Release.ID, "assistant_message_id": t.request.MessageID, "tool_call_id": id}}
-		var err error
+		t.addPlanCorrelation(body, stepID, input.PlanStepKey)
 		raw, err = t.dispatchExecution(ctx, "SERVICE_EXECUTION", "SERVICE", ref.ServiceID, "/internal/v1/service-executions", body, id, t.Name())
 		if err != nil {
+			t.finishPlanDispatchError(ctx, input.PlanStepKey, err)
 			return fail(err)
 		}
+		t.mu.Lock()
 		t.cache[digest] = raw
+		t.mu.Unlock()
 	}
 	var out struct {
 		Status string `json:"status"`
@@ -296,13 +349,22 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 		} `json:"step_executions"`
 	}
 	if json.Unmarshal(raw, &out) != nil || out.Status != "SUCCESS" || len(out.Steps) == 0 {
+		_ = t.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 		return fail(fmt.Errorf("service did not return verified success"))
 	}
 	if !t.authorize(t.request.Principal, "SERVICE", ref.ServiceID, "service.invoke") {
+		_ = t.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
 		return fail(fmt.Errorf("service authorization revoked"))
 	}
-	t.resources["SERVICE:"+ref.ServiceID+":service.invoke"] = ResourceCheck{"SERVICE", ref.ServiceID, "service.invoke"}
+	t.mu.Lock()
+	if t.resources == nil {
+		t.resources = map[string]ResourceCheck{}
+	}
+	t.resources["SERVICE:"+ref.ServiceID+":service.invoke"] = ResourceCheck{
+		Type: "SERVICE", ID: ref.ServiceID, Action: "service.invoke",
+	}
 	t.last = append(json.RawMessage(nil), raw...)
+	t.mu.Unlock()
 	stepIDs := make([]string, 0, len(out.Steps))
 	for _, step := range out.Steps {
 		if step.ID != "" && !slices.Contains(stepIDs, step.ID) {
@@ -310,12 +372,23 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 		}
 	}
 	if len(stepIDs) > 0 {
+		t.mu.Lock()
 		t.executionID = stepIDs[0]
+		t.mu.Unlock()
 	}
+	t.mu.Lock()
 	for _, executionID := range stepIDs {
 		if !slices.Contains(t.executionIDs, executionID) {
 			t.executionIDs = append(t.executionIDs, executionID)
 		}
+	}
+	t.mu.Unlock()
+	executionID := ""
+	if len(stepIDs) > 0 {
+		executionID = stepIDs[0]
+	}
+	if err := t.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepSucceeded, executionID, executionID, "", resultDigest(raw), "", ""); err != nil {
+		return fail(err)
 	}
 	return &types.ToolResult{Success: true, Output: string(raw)}, nil
 }

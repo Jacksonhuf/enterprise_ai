@@ -101,6 +101,8 @@ type Message struct {
 	TurnID               string          `json:"turn_id,omitempty"`
 	ExecutionID          string          `json:"execution_id,omitempty"`
 	ExecutionIDs         []string        `json:"execution_ids,omitempty"`
+	PlanID               string          `json:"plan_id,omitempty"`
+	PlanRevision         int             `json:"plan_revision,omitempty"`
 	Result               json.RawMessage `json:"result,omitempty"`
 	Completed            bool            `json:"is_completed"`
 }
@@ -138,6 +140,7 @@ type ModelContinuation struct {
 	ExecutionIDs []string        `json:"execution_ids,omitempty"`
 	Resources    []ResourceUse   `json:"resources"`
 	CallCount    int             `json:"call_count"`
+	Plan         *ExecutionPlan  `json:"plan,omitempty"`
 }
 type PendingToolTurn struct {
 	ResumeLeaseID      string             `json:"resume_lease_id,omitempty"`
@@ -168,6 +171,7 @@ type Session struct {
 	OwnerID            string              `json:"owner_id"`
 	Title              string              `json:"title"`
 	ActiveTurnID       string              `json:"active_turn_id,omitempty"`
+	ActivePlan         *ExecutionPlan      `json:"active_plan,omitempty"`
 	Messages           []Message           `json:"messages"`
 }
 type Check struct {
