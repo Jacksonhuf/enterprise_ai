@@ -117,3 +117,70 @@ def test_a4_mode_without_trusted_context_is_rejected(monkeypatch):
     assert result["status"] == "FAILED"
     assert (result.get("error") or {}).get("code") in (
         "ASSET_UNAVAILABLE", "INVALID_REQUEST")
+
+def test_g1_denies_unknown_role(monkeypatch):
+    """G1 mock 对没有角色的人应拒绝，而不是放行。"""
+    monkeypatch.setenv("DE_C2_MODE", "mock")
+    monkeypatch.setenv("DE_G1_MODE", "mock")
+    resolver.reset()
+
+    result, status = d.handle(_env(principal_context={"user_id": "nobody", "roles": []}))
+    assert result["status"] == "FAILED"
+    assert (result.get("error") or {}).get("code") == "AUTHORIZATION_DENIED"
+
+
+def test_a4_http_500_fails_closed(monkeypatch, dead_http):
+    """A4 返回 500 时不得回退本地资产。"""
+    monkeypatch.setenv("DE_C2_MODE", "mock")
+    monkeypatch.setenv("DE_G1_MODE", "mock")
+    monkeypatch.setenv("DE_A4_MODE", "abc")
+    monkeypatch.setenv("DE_A4_URL", dead_http)
+    monkeypatch.setenv("DE_ABC_SERVICE_TOKEN", "test-token")
+    resolver.reset()
+
+    from types import SimpleNamespace
+
+    from app import fg_context
+
+    token = fg_context.authorization.set(SimpleNamespace(headers={"Authorization": "Bearer x"}))
+    try:
+        result, status = d.handle(_env(target={"asset_id": "a" * 32},
+                                       capability_type="BASIC_RULE",
+                                       payload={"rule_ref": "rule.moq.min_batch",
+                                                "inputs": {"qty": 120, "min_batch": 100}}))
+    finally:
+        fg_context.authorization.reset(token)
+
+    assert result["status"] == "FAILED"
+    assert result["data"] is None
+    assert (result.get("error") or {}).get("code") in (
+        "CAPABILITY_UNAVAILABLE", "ASSET_UNAVAILABLE", "EXECUTION_ERROR")
+
+
+def test_idempotency_conflict_on_changed_payload(monkeypatch):
+    """同 task_id 换内容必须 409，而不是覆盖原任务。"""
+    monkeypatch.setenv("DE_C2_MODE", "mock")
+    monkeypatch.setenv("DE_G1_MODE", "mock")
+    resolver.reset()
+
+    env = _env(capability_type="BASIC_RULE",
+               payload={"rule_ref": "rule.moq.min_batch", "inputs": {"qty": 120, "min_batch": 100}})
+    first, _ = d.handle(env)
+    assert first["status"] == "SUCCESS"
+
+    changed = dict(env)
+    changed["payload"] = {"rule_ref": "rule.moq.min_batch", "inputs": {"qty": 999, "min_batch": 100}}
+    second, status = d.handle(changed)
+    assert status == 409
+    assert (second.get("error") or {}).get("code") == "IDEMPOTENCY_CONFLICT"
+
+
+def test_plan_step_key_rejects_bad_characters(monkeypatch):
+    monkeypatch.setenv("DE_C2_MODE", "mock")
+    monkeypatch.setenv("DE_G1_MODE", "mock")
+    resolver.reset()
+
+    result, status = d.handle(_env(correlation_context={"request_id": "r",
+                                                        "plan_step_key": "bad key with spaces"}))
+    assert status >= 400
+    assert (result.get("error") or {}).get("code") == "INVALID_REQUEST"
