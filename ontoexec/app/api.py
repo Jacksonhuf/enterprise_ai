@@ -517,6 +517,15 @@ def d_task(envelope: dict[str, Any] = Body(...)) -> Any:
     return result
 
 
+@app.get("/d/v1/evidence")
+def evidence_by_plan_step(plan_step_key: str = "", limit: int = 50) -> dict[str, Any]:
+    """按 plan_step_key 列证据，供 F/G 对账与 G2 审计。"""
+    if not plan_step_key or len(plan_step_key) > 128:
+        raise DeError("INVALID_REQUEST", "plan_step_key 必填且不超过 128 字符")
+    items = store.list_evidence_by_plan_step(plan_step_key, limit)
+    return {"plan_step_key": plan_step_key, "count": len(items), "items": items}
+
+
 @app.get("/d/v1/evidence/{evidence_id}")
 def d_evidence(evidence_id: str) -> dict[str, Any]:
     ev = store.get_evidence(evidence_id)

@@ -1,6 +1,8 @@
 """平台库：任务、执行、证据、服务、发布。表前缀 de_，不与 A/B/C 混。"""
 from __future__ import annotations
 
+import json
+
 from contextlib import contextmanager
 import sqlite3
 from pathlib import Path
@@ -239,3 +241,28 @@ def purge_test_services() -> int:
         cur = c.execute("DELETE FROM de_service WHERE service_id LIKE 'svc.test.%'")
         return cur.rowcount or 0
 
+def list_evidence_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict[str, Any]]:
+    """按 F/G 的 plan_step_key 列出证据（联调对账用）。"""
+    limit = max(1, min(int(limit), 200))
+    with transaction() as c:
+        rows = c.execute(
+            """SELECT evidence_id, execution_id, payload, created_at
+                 FROM de_evidence
+                WHERE json_extract(payload, '$.plan_step_key') = ?
+                ORDER BY created_at DESC LIMIT ?""",
+            (plan_step_key, limit),
+        ).fetchall()
+    out = []
+    for row in rows:
+        payload = json.loads(row["payload"]) if isinstance(row["payload"], str) else (row["payload"] or {})
+        asset = payload.get("asset") or {}
+        out.append({
+            "evidence_id": row["evidence_id"],
+            "execution_id": row["execution_id"],
+            "created_at": row["created_at"],
+            "asset": asset,
+            "capability": (payload.get("capability") or {}).get("type"),
+            "provider": payload.get("provider"),
+            "result_digest": payload.get("result_digest"),
+        })
+    return out
