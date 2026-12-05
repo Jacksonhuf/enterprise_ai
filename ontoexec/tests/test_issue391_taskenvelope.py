@@ -51,6 +51,15 @@ def test_plan_and_step_are_recorded_in_evidence():
         assert ev.get(key), f"evidence 缺少 {key}"
 
 
+def test_plan_step_key_is_echoed_in_evidence():
+    env = _env(correlation_context={"request_id": "req_391", "plan_step_key": "step_a:dc1"})
+    result, status = d.handle(env)
+    assert status == 200 and result["status"] == "SUCCESS"
+    from app import store
+    ev = store.get_evidence(result["evidence_ref"])
+    assert ev["plan_step_key"] == "step_a:dc1"
+
+
 def test_unknown_envelope_field_is_rejected():
     result, status = d.handle(_env(unexpected_field=1))
     assert status >= 400

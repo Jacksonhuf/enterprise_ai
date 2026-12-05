@@ -126,6 +126,8 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "config_ref": asset.get("runtime_config_version"),
         "query_digest": _digest(env.get("payload")),
         "plan_ref": env.get("plan"),
+        "plan_step_key": (env.get("correlation_context") or {}).get("plan_step_key")
+        if isinstance(env.get("correlation_context"), dict) else None,
         "step_ref": env.get("step"),
         "mapping_version": asset.get("mapping_version"),
         "runtime_config_version": asset.get("runtime_config_version"),
