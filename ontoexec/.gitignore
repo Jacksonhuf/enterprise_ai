@@ -41,3 +41,4 @@ desktop.ini
 *.fg_smoke_data
 .fg_smoke_abc_data/
 .fg_smoke_abc_data*/
+tools/plan4_steps_result.json
