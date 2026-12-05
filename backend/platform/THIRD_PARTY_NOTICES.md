@@ -60,6 +60,21 @@ Windows installers place them next to the installed executable.
 - Copyright: 2019 Yusuke Inuzuka. Modifications by WeKnora: none.
 - Source: [upstream repository](https://github.com/yuin/goldmark/tree/v1.8.2).
 
+## AuthKit OIDC dependencies
+
+- `github.com/coreos/go-oidc/v3` version `v3.12.0`, Apache-2.0. Used for OIDC
+  discovery, ID Token verification, nonce handling and JWKS-backed signatures.
+  Source: <https://github.com/coreos/go-oidc/tree/v3.12.0>.
+- `golang.org/x/oauth2` version `v0.36.0`, BSD-3-Clause. Used for the OAuth 2.0
+  authorization-code exchange. Copyright 2009 The Go Authors. Source:
+  <https://cs.opensource.google/go/x/oauth2/+/v0.36.0>.
+- `github.com/go-jose/go-jose/v4` version `v4.1.4`, Apache-2.0. Transitive JOSE
+  implementation used by the OIDC verifier. Source:
+  <https://github.com/go-jose/go-jose/tree/v4.1.4>.
+- `github.com/golang-jwt/jwt/v5` version `v5.3.1`, MIT. Existing backend
+  dependency used for application Access JWT signing and verification. Source:
+  <https://github.com/golang-jwt/jwt/tree/v5.3.1>.
+
 ## Build-only component
 
 The Windows installer template in `cmd/desktop/build/windows/installer/project.nsi`

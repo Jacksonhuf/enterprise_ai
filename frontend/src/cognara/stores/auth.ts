@@ -180,7 +180,7 @@ export const useCognaraAuth = defineStore("cognara-auth", () => {
   async function signOut() {
     const token = credential(), hostSession = hasHostSession();
     logout();
-    if (token) await logoutRemote(token, hostSession);
+    await logoutRemote(token, hostSession);
   }
   return {
     user,

@@ -248,6 +248,16 @@ onMounted(async () => {
   const inviteToken = route.path === "/register" && typeof route.query.token === "string" ? route.query.token : "";
   if (inviteToken) await router.replace("/login");
   await checkMode();
+  const callbackError = typeof route.query.auth_error === "string" ? route.query.auth_error : "";
+  if (pageActive && callbackError) {
+    error.value =
+      callbackError === "IDENTITY_PROVIDER_UNAVAILABLE"
+        ? "身份提供方暂时不可用，请稍后重试。"
+        : callbackError === "IDENTITY_NOT_ALLOWED"
+          ? "当前身份未获准登录本系统。"
+          : "单点登录未完成，请重新登录。";
+    announceAssertive(error.value);
+  }
   if (pageActive && auth.hostLoginEnabled && inviteToken &&
       ["self_serve", "invite_register"].includes(registrationMode.value)) {
     selectHostAction("invite");
