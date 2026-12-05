@@ -388,6 +388,15 @@ def d_errors() -> dict[str, Any]:
                        for c, (m, r) in CODES.items()]}
 
 
+@app.get("/d/v1/tasks")
+def tasks_by_plan_step(plan_step_key: str = "", limit: int = 50) -> dict[str, Any]:
+    """按 plan_step_key 列出任务，供恢复/续跑判断。"""
+    if not plan_step_key or len(plan_step_key) > 128:
+        raise DeError("INVALID_REQUEST", "plan_step_key 必填且不超过 128 字符")
+    items = store.list_tasks_by_plan_step(plan_step_key, limit)
+    return {"plan_step_key": plan_step_key, "count": len(items), "items": items}
+
+
 @app.get("/d/v1/tasks/{task_id}")
 def d_task_status(task_id: str) -> dict[str, Any]:
     t = store.get_task(task_id)
@@ -517,6 +526,38 @@ def d_task(envelope: dict[str, Any] = Body(...)) -> Any:
     return result
 
 
+@app.post("/d/v1/graph")
+def graph_export(payload: dict[str, Any]) -> dict[str, Any]:
+    """把证据（可选组合结果）导出为业务图谱。"""
+    from . import contracts, graph_export as exporter
+
+    ids = payload.get("evidence_ids") or []
+    if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids):
+        raise DeError("INVALID_REQUEST", "evidence_ids 必须是字符串数组")
+    plan_step_key = payload.get("plan_step_key")
+    if plan_step_key:
+        if not isinstance(plan_step_key, str) or len(plan_step_key) > 128:
+            raise DeError("INVALID_REQUEST", "plan_step_key 不合法")
+        ids = [item["evidence_id"] for item in store.list_evidence_by_plan_step(plan_step_key, 200)]
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else None
+    title = payload.get("title") if isinstance(payload.get("title"), str) else None
+    graph = exporter.export(ids, data=data, title=title)
+    contracts.validate("business_graph.schema.json", graph, stage="D3")
+    return graph
+
+
+@app.get("/d/v1/evidence/{evidence_id}/graph")
+def evidence_graph(evidence_id: str) -> dict[str, Any]:
+    """单份证据所属任务的业务图谱。"""
+    from . import graph_export as exporter
+
+    ev = store.get_evidence(evidence_id)
+    if ev is None:
+        raise DeError("ASSET_UNAVAILABLE", "证据不存在", detail={"evidence_id": evidence_id})
+    ids = store.evidence_ids_for_task(ev.get("task_id") or "") or [evidence_id]
+    return exporter.export(ids)
+
+
 @app.get("/d/v1/evidence")
 def evidence_by_plan_step(plan_step_key: str = "", limit: int = 50) -> dict[str, Any]:
     """按 plan_step_key 列证据，供 F/G 对账与 G2 审计。"""
@@ -524,6 +565,15 @@ def evidence_by_plan_step(plan_step_key: str = "", limit: int = 50) -> dict[str,
         raise DeError("INVALID_REQUEST", "plan_step_key 必填且不超过 128 字符")
     items = store.list_evidence_by_plan_step(plan_step_key, limit)
     return {"plan_step_key": plan_step_key, "count": len(items), "items": items}
+
+
+@app.get("/d/v1/evidence/{evidence_id}/verify")
+def verify_evidence(evidence_id: str) -> dict[str, Any]:
+    """校验证据摘要与结果是否一致。"""
+    out = store.verify_evidence(evidence_id)
+    if out is None:
+        raise DeError("ASSET_UNAVAILABLE", "证据不存在", detail={"evidence_id": evidence_id})
+    return out
 
 
 @app.get("/d/v1/evidence/{evidence_id}")

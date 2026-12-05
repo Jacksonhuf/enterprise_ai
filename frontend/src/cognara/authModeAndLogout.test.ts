@@ -49,7 +49,8 @@ const jsonResp = (data: unknown, status = 200) =>
   });
 
 test("loadAuthMode reflects shared_sso, demo, and fail-closed unconfigured modes", async (t) => {
-  const { auth } = setupStores();
+  const { auth, local } = setupStores();
+  local.setItem(DEMO_IDENTITY_KEY, "demo-user");
 
   t.mock.method(globalThis, "fetch", async () =>
     jsonResp({
@@ -66,6 +67,7 @@ test("loadAuthMode reflects shared_sso, demo, and fail-closed unconfigured modes
   assert.equal(sso.sso_login_url, "");
   assert.equal(auth.authMode, "shared_sso");
   assert.equal(auth.demoIdentitiesEnabled, false);
+  assert.equal(local.getItem(DEMO_IDENTITY_KEY), null);
 
   t.mock.method(globalThis, "fetch", async () =>
     jsonResp({ error: { message: "服务不可用" } }, 503),
@@ -74,6 +76,20 @@ test("loadAuthMode reflects shared_sso, demo, and fail-closed unconfigured modes
   assert.equal(auth.authMode, "unconfigured");
   assert.equal(auth.demoIdentitiesEnabled, false);
   assert.ok(auth.authModeError);
+});
+
+test("AuthKit may expose a same-origin relative SSO start URL", async (t) => {
+  const { auth } = setupStores();
+  t.mock.method(globalThis, "fetch", async () =>
+    jsonResp({
+      auth_mode: "shared_sso",
+      provider_name: "独立 OIDC",
+      sso_login_url: "/api/v1/authkit/oidc/start",
+    }),
+  );
+  const info = await auth.loadAuthMode();
+  assert.equal(info.sso_login_url, "/api/v1/authkit/oidc/start");
+  assert.equal(auth.ssoLoginUrl, "/api/v1/authkit/oidc/start");
 });
 
 test("loginWithToken stores bearer JWT in sessionStorage only and clears stale demo identity", async (t) => {
@@ -130,10 +146,11 @@ test("signOut revokes token remotely and wipes session token, demo identity, rec
   auth.modelsConfigured = true;
 
   let logoutCalled = false;
+  let authKitLogoutCalled = false;
   let logoutAuthHeader = "";
   let logoutMethod = "";
   t.mock.method(globalThis, "fetch", async (path: any, init?: RequestInit) => {
-    if (String(path).endsWith("/logout")) {
+    if (String(path) === "/api/v1/cognitive/logout") {
       logoutCalled = true;
       logoutMethod = init?.method || "";
       logoutAuthHeader = (init?.headers as Record<string, string>)?.Authorization || "";
@@ -142,11 +159,16 @@ test("signOut revokes token remotely and wipes session token, demo identity, rec
       assert.equal(auth.user, null);
       return jsonResp({ logged_out: true, revoked: true });
     }
+    if (String(path) === "/api/v1/authkit/logout") {
+      authKitLogoutCalled = true;
+      return jsonResp({ logged_out: true });
+    }
     return jsonResp({});
   });
 
   await auth.signOut();
   assert.equal(logoutCalled, true);
+  assert.equal(authKitLogoutCalled, true);
   assert.equal(logoutMethod, "POST");
   assert.equal(logoutAuthHeader, "Bearer jwt-active-token");
   assert.equal(session.getItem(AUTH_TOKEN_KEY), null);
@@ -156,13 +178,42 @@ test("signOut revokes token remotely and wipes session token, demo identity, rec
   assert.equal(auth.modelsConfigured, false);
 });
 
+test("signOut clears an HttpOnly AuthKit cookie session even without a bearer token", async (t) => {
+  const { auth } = setupStores();
+  auth.user = {
+    tenant_id: "42",
+    actor_user_id: "oidc-user",
+    name: "OIDC User",
+    role: "user",
+    scope: "east",
+  };
+  let logoutInit: RequestInit | undefined;
+  t.mock.method(globalThis, "fetch", async (path: any, init?: RequestInit) => {
+    if (String(path) === "/api/v1/authkit/logout") {
+      logoutInit = init;
+      return jsonResp({ logged_out: true });
+    }
+    return jsonResp({});
+  });
+  await auth.signOut();
+  assert.equal(logoutInit?.method, "POST");
+  assert.equal(logoutInit?.credentials, "same-origin");
+  assert.equal(new Headers(logoutInit?.headers).get("Authorization"), null);
+  assert.equal(auth.user, null);
+});
+
 test("UI sources do not treat hardcoded demo lists as real identities", () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const loginSource = readFileSync(join(here, "views", "Login.vue"), "utf8");
+  const callbackSource = readFileSync(join(here, "views", "AuthCallback.vue"), "utf8");
+  const routerSource = readFileSync(join(here, "router.ts"), "utf8");
   const governanceSource = readFileSync(join(here, "views", "Governance.vue"), "utf8");
 
-  assert.match(loginSource, /auth\.authMode === 'shared_sso'/);
-  assert.match(loginSource, /auth\.authMode === 'demo'/);
+  assert.match(loginSource, /auth\.authMode\s*===\s*["']shared_sso["']/);
+  assert.match(loginSource, /auth\.authMode\s*===\s*["']demo["']/);
+  assert.match(callbackSource, /loadAuthMode/);
+  assert.match(routerSource, /\/auth\/oidc\/complete/);
+  assert.doesNotMatch(callbackSource, /cognara_demo_identity|demo-user|demo-admin/);
   assert.doesNotMatch(governanceSource, /"demo-user"|"demo-engineer"|"demo-admin"|"all-users"/);
 });
 
@@ -195,4 +246,23 @@ test("host requests share one refresh and an abandoned refresh cannot restore a 
   finishRefresh(jsonResp({ access_token: "stale", refresh_token: "stale-refresh" }));
   await abandoned;
   assert.equal(credential(), "");
+});
+
+test("cookie sessions refresh once and replay the request without exposing a bearer token", async (t) => {
+  setupStores();
+  let refreshCount = 0;
+  let apiCount = 0;
+  t.mock.method(globalThis, "fetch", async (path: string, init: RequestInit) => {
+    if (path === "/api/v1/authkit/refresh") {
+      refreshCount++;
+      return jsonResp({ refreshed: true });
+    }
+    apiCount++;
+    const authHeader = new Headers(init.headers).get("Authorization");
+    assert.equal(authHeader, null);
+    return apiCount === 1 ? jsonResp({}, 401) : jsonResp({ ok: true });
+  });
+  assert.deepEqual(await api("/api/v1/cognitive/me"), { ok: true });
+  assert.equal(refreshCount, 1);
+  assert.equal(apiCount, 2);
 });

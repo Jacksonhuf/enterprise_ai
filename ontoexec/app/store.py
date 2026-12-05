@@ -1,8 +1,6 @@
 """平台库：任务、执行、证据、服务、发布。表前缀 de_，不与 A/B/C 混。"""
 from __future__ import annotations
 
-import json
-
 from contextlib import contextmanager
 import sqlite3
 from pathlib import Path
@@ -254,7 +252,7 @@ def list_evidence_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict
         ).fetchall()
     out = []
     for row in rows:
-        payload = json.loads(row["payload"]) if isinstance(row["payload"], str) else (row["payload"] or {})
+        payload = loads_json(row["payload"]) if isinstance(row["payload"], str) else (row["payload"] or {})
         asset = payload.get("asset") or {}
         out.append({
             "evidence_id": row["evidence_id"],
@@ -266,3 +264,69 @@ def list_evidence_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict
             "result_digest": payload.get("result_digest"),
         })
     return out
+
+def verify_evidence(evidence_id: str) -> dict[str, Any] | None:
+    """校验证据的 result_digest 是否与已存结果一致（防篡改/防错记）。"""
+    evidence = get_evidence(evidence_id)
+    if evidence is None:
+        return None
+    from .d3 import _digest
+
+    task = get_task(evidence.get("task_id") or "")
+    result = (task or {}).get("result")
+    if isinstance(result, str):
+        try:
+            result = loads_json(result)
+        except ValueError:
+            result = None
+    data = result.get("data") if isinstance(result, dict) else None
+    expected = evidence.get("result_digest")
+    actual = _digest(data) if data is not None else None
+    return {
+        "evidence_id": evidence_id,
+        "execution_id": evidence.get("execution_id"),
+        "task_id": evidence.get("task_id"),
+        "result_digest": expected,
+        "recomputed_digest": actual,
+        "matches": expected is not None and expected == actual,
+    }
+
+def list_tasks_by_plan_step(plan_step_key: str, limit: int = 50) -> list[dict[str, Any]]:
+    """按 plan_step_key 列出已提交任务（恢复/续跑时判断哪些步骤已执行）。"""
+    limit = max(1, min(int(limit), 200))
+    with transaction() as c:
+        rows = c.execute(
+            """SELECT task_id, execution_id, status, created_at, envelope, error
+                 FROM de_task
+                WHERE json_extract(envelope, '$.correlation_context.plan_step_key') = ?
+                ORDER BY created_at DESC LIMIT ?""",
+            (plan_step_key, limit),
+        ).fetchall()
+    out = []
+    for row in rows:
+        envelope = row["envelope"]
+        if isinstance(envelope, str):
+            try:
+                envelope = loads_json(envelope)
+            except ValueError:
+                envelope = {}
+        out.append({
+            "task_id": row["task_id"],
+            "execution_id": row["execution_id"],
+            "status": row["status"],
+            "created_at": row["created_at"],
+            "capability": (envelope or {}).get("capability_type"),
+            "asset_id": ((envelope or {}).get("target") or {}).get("asset_id"),
+            "error": row["error"],
+        })
+    return out
+
+def evidence_ids_for_task(task_id: str) -> list[str]:
+    """同一任务产生的全部证据（按时间顺序）。"""
+    with transaction() as c:
+        rows = c.execute(
+            "SELECT evidence_id FROM de_evidence WHERE execution_id IN "
+            "(SELECT execution_id FROM de_task WHERE task_id=?) ORDER BY created_at",
+            (task_id,),
+        ).fetchall()
+    return [r["evidence_id"] for r in rows]

@@ -82,6 +82,11 @@ func TestR10AuthModeEndpoint(t *testing.T) {
 	if got["sso_login_url"] != "https://sso.corp.example/login" {
 		t.Fatalf("expected safe https sso_login_url, got %v", got)
 	}
+	f.server.AuthLoginURL = "/api/v1/authkit/oidc/start"
+	got = getMode()
+	if got["sso_login_url"] != "/api/v1/authkit/oidc/start" {
+		t.Fatalf("expected same-origin AuthKit login URL, got %v", got)
+	}
 }
 
 func TestR10SharedIdentityDynamicGroupsDirectoryAndLogout(t *testing.T) {

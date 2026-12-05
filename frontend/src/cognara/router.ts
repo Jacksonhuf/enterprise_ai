@@ -9,6 +9,11 @@ export const router = createRouter({
       component: () => import("./views/Login.vue"),
       meta: { public: true },
     },
+    {
+      path: "/auth/oidc/complete",
+      component: () => import("./views/AuthCallback.vue"),
+      meta: { public: true },
+    },
     { path: "/", redirect: "/apps" },
     { path: "/knowledge", component: () => import("./views/Knowledge.vue"), meta: { hostKnowledge: true } },
     { path: "/apps", component: () => import("./views/Applications.vue") },

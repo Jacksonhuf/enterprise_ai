@@ -1,0 +1,178 @@
+"""把 D/E 证据导出成业务图谱（节点=业务对象，边=业务关系）。
+
+供 console 的分层关系图使用，也可导出 JSON 交给 Semantica Explorer 打开。
+不改变执行链路，只读。
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from hashlib import sha256
+from typing import Any, Iterable
+
+from . import store
+
+ITEM_CN = {
+    "COMP_CHIP_X1": "芯片", "COMP_BOARD_A": "主板", "COMP_CASE_A": "外壳",
+    "COMP_TESTKIT": "测试工装", "COMP_PANEL_C": "面板", "COMP_CHIP_X1_ALT": "替代芯片",
+}
+WC_CN = {
+    "WC_SMT_01": "SMT-01 贴片", "WC_ASM_01": "组装线-01", "WC_TEST_01": "测试线-01",
+    "WC_PACK_01": "包装线-01", "WC_MANUAL_01": "手工替代线",
+}
+
+
+def _task_result(evidence: dict[str, Any]) -> dict[str, Any]:
+    task = store.get_task(evidence.get("task_id") or "") or {}
+    result = task.get("result")
+    if isinstance(result, str):
+        import json
+
+        try:
+            result = json.loads(result)
+        except ValueError:
+            result = None
+    return result if isinstance(result, dict) else {}
+
+
+def _node(nodes: dict[str, dict], node_id: str, node_type: str, content: str, **props: Any) -> None:
+    if node_id in nodes:
+        return
+    nodes[node_id] = {
+        "id": node_id, "type": node_type, "content": content,
+        "properties": {k: v for k, v in props.items() if v is not None},
+    }
+
+
+def _edge(edges: list[dict], seen: set[tuple], source: str, target: str, rel: str, weight: float = 1.0) -> None:
+    key = (source, target, rel)
+    if key in seen:
+        return
+    seen.add(key)
+    edges.append({"source_id": source, "target_id": target, "type": rel, "weight": weight})
+
+
+def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
+           title: str | None = None) -> dict[str, Any]:
+    """按证据集合构建业务图谱。"""
+    ids = [str(x) for x in evidence_ids if x][:20]
+    nodes: dict[str, dict] = {}
+    edges: list[dict] = []
+    seen: set[tuple] = set()
+    refs: list[dict] = []
+    decisions = 0
+
+    for eid in ids:
+        ev = store.get_evidence(eid)
+        if not ev:
+            continue
+        refs.append({"evidence_id": eid, "task_id": ev.get("task_id"),
+                     "asset": (ev.get("asset") or {}).get("id"),
+                     "capability": (ev.get("capability") or {}).get("type")})
+        result = _task_result(ev)
+        rdata = result.get("data") or {}
+        asset = ev.get("asset") or {}
+        asset_id = str(asset.get("id") or "unknown")
+        asset_name = asset_id.split(".")[-1] if asset_id else "业务对象"
+        _node(nodes, f"asset:{asset_id}", "业务对象",
+              f"{asset_name} · 版本 {asset.get('version') or '—'}", kind=asset.get("kind"))
+
+        decision_id = f"decision:{ev.get('task_id') or eid}"
+        for rule in ev.get("rules_applied") or []:
+            rid = str((rule or {}).get("id") or "rule")
+            _node(nodes, f"rule:{rid}", "业务规则", f"规则 {rid.split('.')[-1]}")
+            _edge(edges, seen, f"rule:{rid}", f"asset:{asset_id}", "判定依据")
+
+        gb = rdata.get("gaps_basis") or {}
+        if gb.get("base_qty") is not None:
+            _node(nodes, "demand", "订单与需求", f"目标 {gb['base_qty']} 台")
+            _edge(edges, seen, "demand", f"asset:{asset_id}", "需求")
+
+        for gap in (rdata.get("gaps") or []):
+            item = str(gap.get("item") or "")
+            if not item:
+                continue
+            label = ITEM_CN.get(item, item)
+            _node(nodes, f"mat:{item}", "物料",
+                  f"{label} · 需求 {gap.get('required')} · 可用 {gap.get('available')} · 缺口 {gap.get('gap')}")
+            _edge(edges, seen, f"asset:{asset_id}", f"mat:{item}", "BOM 用量")
+            if (rdata.get("commitment") or {}).get("date"):
+                _edge(edges, seen, f"mat:{item}", decision_id, "缺口影响")
+
+        for wc in (rdata.get("load") or []):
+            wid = str(wc.get("work_center") or "")
+            if not wid:
+                continue
+            _node(nodes, f"wc:{wid}", "工作中心",
+                  f"{WC_CN.get(wid, wid)} · 负荷 {wc.get('hours')}h / 日产能 {wc.get('daily_capacity')}h")
+            _edge(edges, seen, f"wc:{wid}", decision_id, "负荷影响")
+
+        commitment = rdata.get("commitment") or {}
+        if commitment.get("date"):
+            decisions += 1
+            conf = commitment.get("confidence")
+            _node(
+                nodes, decision_id, "decision",
+                f"承诺 {commitment.get('date')} · {commitment.get('type')} · 把握 {conf}% · 风险 {commitment.get('risk')}",
+                category="交付承诺",
+                scenario=str((result.get("service") or {}).get("service_id") or "交付承诺"),
+                reasoning=f"缺口合计 {(gb.get('total_gap') if gb else None)}；最早到料 {gb.get('earliest_arrival') if gb else None}；规则 ATP；方案 {commitment.get('type')}",
+                outcome=f"{commitment.get('date')} {commitment.get('type')}，把握 {conf}%",
+                confidence=(float(conf) / 100.0) if conf is not None else 0.0,
+                timestamp=datetime.now(timezone.utc).isoformat(),
+            )
+            _edge(edges, seen, "demand", decision_id, "承诺对象")
+            for rule in ev.get("rules_applied") or []:
+                rid = str((rule or {}).get("id") or "rule")
+                _edge(edges, seen, f"rule:{rid}", decision_id, "判定依据")
+
+    # 组合结果（E 场景服务）补充：需求/缺口/产能/决策
+    composed = data or {}
+    gb2 = composed.get("gaps_basis") or {}
+    decision_id = "decision:answer"
+    if gb2.get("base_qty") is not None:
+        _node(nodes, "demand", "订单与需求", f"目标 {gb2['base_qty']} 台")
+    if gb2.get("fg_available") is not None:
+        _node(nodes, "fg", "成品", f"现货可用 {gb2['fg_available']} 台 · 需投产 {gb2.get('produce_qty')} 台")
+        _edge(edges, seen, "demand", "fg", "需求")
+    for gap in (composed.get("gaps") or []):
+        item = str(gap.get("item") or "")
+        if not item:
+            continue
+        label = ITEM_CN.get(item, item)
+        _node(nodes, f"mat:{item}", "物料",
+              f"{label} · 需求 {gap.get('required')} · 可用 {gap.get('available')} · 缺口 {gap.get('gap')}")
+        _edge(edges, seen, "fg", f"mat:{item}", "BOM 用量")
+        _edge(edges, seen, f"mat:{item}", decision_id, "缺口影响")
+    for wc in (composed.get("load") or []):
+        wid = str(wc.get("work_center") or "")
+        if not wid:
+            continue
+        _node(nodes, f"wc:{wid}", "工作中心",
+              f"{WC_CN.get(wid, wid)} · 负荷 {wc.get('hours')}h / 日产能 {wc.get('daily_capacity')}h")
+        _edge(edges, seen, f"wc:{wid}", decision_id, "负荷影响")
+    commitment = composed.get("commitment") or {}
+    if commitment.get("date"):
+        conf = commitment.get("confidence")
+        _node(
+            nodes, decision_id, "decision",
+            f"承诺 {commitment.get('date')} · {commitment.get('type')} · 把握 {conf}% · 风险 {commitment.get('risk')}",
+            category="交付承诺",
+            scenario=title or "交付承诺",
+            reasoning=f"缺口合计 {gb2.get('total_gap')}；最早到料 {gb2.get('earliest_arrival')}；按 ATP 规则判定",
+            outcome=f"{commitment.get('date')} {commitment.get('type')}，把握 {conf}%",
+            confidence=(float(conf) / 100.0) if conf is not None else 0.0,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        )
+        _edge(edges, seen, "demand", decision_id, "承诺对象")
+        _node(nodes, "rule:atp", "业务规则", "ATP 承诺规则：可用量 + 最早完工 ≤ 客户需求日")
+        _edge(edges, seen, "rule:atp", decision_id, "判定依据")
+
+    graph = {
+        "graph_id": "deg_" + sha256("|".join(ids).encode("utf-8")).hexdigest()[:12],
+        "nodes": list(nodes.values()),
+        "edges": [e for e in edges if e["source_id"] != e["target_id"]],
+        "refs": refs,
+        "stats": {"nodes": len(nodes), "edges": len(edges), "evidence": len(refs),
+                  "decisions": sum(1 for n in nodes.values() if n["type"] == "decision")},
+    }
+    return graph

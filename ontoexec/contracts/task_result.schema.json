@@ -141,6 +141,12 @@
         },
         "degraded": {
           "type": "boolean"
+        },
+        "plan_step_key": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },

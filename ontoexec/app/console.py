@@ -150,6 +150,41 @@ PAGE = r"""<!DOCTYPE html>
   .empty{color:var(--dim);font-size:12.5px}
   .note{color:var(--muted);font-size:11.5px;margin-top:8px;line-height:1.6}
   .warnbox{background:#2a2413;border:1px solid #4a3f1d;border-radius:9px;padding:10px 12px;    color:#e8dcbc;font-size:12px;margin-bottom:12px}
+
+  /* ---- 业务证据链（P0） ---- */
+  .chainflow{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 10px}
+  .cfstep{font-size:11.5px;border:1px solid var(--line);border-radius:20px;padding:1px 8px;color:var(--muted);background:var(--panel2)}
+  .cfstep.on{color:#bfe3ff;border-color:#2e6c8f;background:#17324a}
+  .cfarrow{color:var(--dim);font-size:12px;align-self:center}
+  .layer{display:grid;grid-template-columns:24px 1fr;gap:9px;margin-bottom:7px}
+  .layer .ln{width:22px;height:22px;border-radius:50%;background:#17324a;border:1px solid #2e6c8f;color:#bfe3ff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+  .layer .lc{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+  .layer .lt{font-weight:700;font-size:12.8px}
+  .layer .lf{font-size:12.3px;color:var(--ink2);margin-top:1px}
+  .layer .lw{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .layer.concl .lc{border-color:#2f6b52;background:#12291f}
+  .verbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+  .badgeok{color:#8fe6cf;border:1px solid #2a6b5c;background:#123027;border-radius:20px;padding:1px 8px}
+  .badgewarn{color:#e6c06a;border:1px solid #6b5a22;background:#2a2413;border-radius:20px;padding:1px 8px}
+
+  /* ---- 关系图谱浮层 ---- */
+  .graphoverlay{position:fixed;inset:0;background:#0b1220;z-index:80;display:flex;flex-direction:column}
+  .ghead{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);background:#101a24}
+  .ghead b{font-size:15px}
+  .gbody{flex:1;display:grid;grid-template-columns:1fr 280px;gap:0;overflow:hidden;background:#0b1220}
+  .gcanvas{overflow:auto;padding:12px 18px}
+  .gdetail{border-left:1px solid var(--line);padding:14px;background:#0f1720;font-size:12.5px;color:var(--ink2);overflow:auto}
+  .gnode{cursor:pointer}
+  .gnode:hover rect{stroke:#5aa9e6}
+  .glegend{display:flex;gap:11px;font-size:11.5px;color:var(--muted);padding:6px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+
+  .provlane{background:var(--panel2);border:1px solid var(--line);border-left:3px solid #58a6ff;border-radius:10px;padding:9px 12px;margin-bottom:9px}
+  .provlane.agent{border-left-color:#f0c674}.provlane.activity{border-left-color:#58a6ff}.provlane.entity{border-left-color:#3fb950}
+  .provlane h4{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+  .provrow{display:flex;gap:8px;flex-wrap:wrap}
+  .provblk{background:#16212b;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11.5px;min-width:130px}
+  .provblk b{display:block;font-size:12px;color:#e8eef4}
+  .provblk span{color:var(--muted);font-size:10.5px}
 </style>
 </head>
 <body>
@@ -421,7 +456,7 @@ PAGE = r"""<!DOCTYPE html>
           <div id="chatBrief"><div class="empty">问一句就有</div></div>
         </div>
         <div class="card">
-          <h3>依据 / 凭据<span class="hint">点回答下面的「看看依据」，或粘贴凭据号查</span></h3>
+          <h3>依据 / 凭据<span class="hint">回答后自动展开业务链条；也可粘贴凭据号查</span></h3>
           <div style="display:flex;gap:6px;margin-bottom:8px">
             <input id="evSearch" placeholder="粘贴凭据号，或输入关键词" style="flex:1">
             <button id="btnEvSearch" onclick="searchEvidence()">查</button>
@@ -1356,6 +1391,235 @@ async function humanEvidence(ref, box, opts) {
     </div>`;
 }
 
+
+const ITEM_CN = {'COMP_CHIP_X1':'芯片','COMP_BOARD_A':'主板','COMP_CASE_A':'外壳','COMP_TESTKIT':'测试工装',
+                 'COMP_PANEL_C':'面板','COMP_CHIP_X1_ALT':'替代芯片'};
+const WC_CN = {'WC_SMT_01':'SMT-01 贴片','WC_ASM_01':'组装线-01','WC_TEST_01':'测试线-01',
+               'WC_PACK_01':'包装线-01','WC_MANUAL_01':'手工替代线'};
+function itemCn(x){ return ITEM_CN[x] || zhAsset(x) || x; }
+
+function chainLayers(res){
+  const data = (res && res.data) || {};
+  const gb = data.gaps_basis || {};
+  const L = [];
+  if (gb.base_qty != null) L.push({t:'订单与需求', f:[`目标 ${gb.base_qty} 台`], w:'按你这次给的数量重算'});
+  if (gb.fg_available != null) L.push({t:'成品可用', f:[`现货可用 ${gb.fg_available} 台`], w:`还需要投产 ${gb.produce_qty != null ? gb.produce_qty : '—'} 台`});
+  const gaps = (data.gaps || []).filter(g => Number(g.gap) > 0);
+  if (gaps.length) L.push({t:'物料缺口（按 BOM 展开）', f:gaps.slice(0,5).map(g => `${itemCn(g.item)} ${g.gap}`),
+                           w:`合计缺口 ${gb.total_gap != null ? gb.total_gap : '—'}，按单位用量与损耗折算`});
+  if (gb.earliest_arrival) L.push({t:'到料时间', f:[`最早 ${gb.earliest_arrival} 到`], w:'按在途预计到货日，早于需求日才可承诺'});
+  const inp = (data.confidence_basis || {}).inputs || {};
+  if (inp.singleSource != null || inp.onTimeRate != null) {
+    const f = [];
+    if (inp.singleSource != null) f.push(`单一来源：${inp.singleSource ? '是' : '否'}`);
+    if (inp.onTimeRate != null) f.push(`供应商准时率 ${(Number(inp.onTimeRate)*100).toFixed(0)}%`);
+    L.push({t:'供应风险', f, w:'单一来源、准时率偏低会降低把握'});
+  }
+  const load = data.load || [];
+  if (load.length) {
+    const top = load.slice().sort((a,b) => (b.hours/b.daily_capacity) - (a.hours/a.daily_capacity))[0];
+    L.push({t:'产能', f:[`${WC_CN[top.work_center] || zhAsset(top.work_center) || top.work_center} 负荷 ${top.hours} 小时 / 日产能 ${top.daily_capacity} 小时`],
+            w: top.hours > top.daily_capacity ? '超过日产能，需要加班' : '未超日产能，按标准排产'});
+  }
+  if (data.commitment) {
+    L.push({t:'业务规则', f:['ATP 承诺规则：可用量 + 最早完工 ≤ 客户需求日'], w:'先扣现货，再按 BOM 展开；满足才给承诺日'});
+    const cm = data.commitment;
+    L.push({t:'结论', concl:true,
+            f:[`${cm.date || '待定'} · ${cm.type || '—'} · 把握 ${cm.confidence != null ? cm.confidence + '%' : '—'} · 风险 ${cm.risk || '—'}`],
+            w:'这就是回答里给你的交付结论'});
+  }
+  return L;
+}
+
+let __chainCtx = null;
+function __chainBack(){ const box = $('#chatEvidence'); if (box) box.innerHTML = '<div class="empty">还没有选中证据</div>'; }
+async function __showRaw(){
+  const raw = $('#chainRaw'); if (!raw) return;
+  if (raw.style.display !== 'none') { raw.style.display = 'none'; return; }
+  if (__chainCtx && __chainCtx.refs && __chainCtx.refs.length) {
+    const parts = [];
+    for (const ref of __chainCtx.refs) {
+      const r = await api('/d/v1/evidence/' + encodeURIComponent(ref));
+      parts.push(`<div class="small" style="margin:6px 0 2px">${esc(ref)}</div><pre>${esc(JSON.stringify(r.data || {}, null, 2))}</pre>`);
+    }
+    raw.innerHTML = parts.join('');
+  }
+  raw.style.display = 'block';
+}
+async function __verifyChain(refs){
+  let ok = 0;
+  for (const ref of refs) {
+    const r = await api('/d/v1/evidence/' + encodeURIComponent(ref) + '/verify');
+    if (r.status === 200 && r.data && r.data.matches) ok++;
+  }
+  const el = $('#chainVerify');
+  if (el) el.innerHTML = `<span class="${ok === refs.length ? 'badgeok' : 'badgewarn'}">复核 ${ok}/${refs.length} 一致</span>`;
+}
+
+async function showChain(res, refs){
+  const box = $('#chatEvidence'); if (!box) return;
+  const layers = chainLayers(res);
+  __chainCtx = { res, refs };
+  const flow = ['需求','成品','物料','到料','供应','产能','规则','结论'];
+  let asOf = '未提供';
+  if (refs.length) {
+    const first = await api('/d/v1/evidence/' + encodeURIComponent(refs[0]));
+    asOf = String(((first.data || {}).data_snapshot || {}).as_of || '未提供').replace('T',' ').slice(0,16);
+  }
+  if (!layers.length) {
+    box.innerHTML = `<div class="evcard">
+      <div class="evhead"><span class="evbadge">依据</span><b>这次用了 ${refs.length} 份凭据</b>
+      <button class="copybtn" onclick="__chainBack()">← 返回</button></div>
+      <div class="evsum">点任一份可以看这一步查了什么、用了哪份资料。</div>
+      ${refs.map((ref, i) => `<div class="step" onclick="loadEvidence('${esc(ref)}','#chatEvidence')">
+        <span class="idx">${i+1}</span><span class="cap"><code style="font-size:11px">${esc(ref)}</code>
+        <div class="small">点开看这一步</div></span><span class="ms">看依据 →</span></div>`).join('')}
+      <div class="verbar"><span>数据时点 ${esc(asOf)}</span><span>凭据编号 ${esc(refs[0]||'—')}</span></div>
+    </div>`;
+    return;
+  }
+  box.innerHTML = `<div class="evcard">
+    <div class="evhead"><span class="evbadge">依据</span><b>这条回答是怎么来的</b>
+      <button class="copybtn" onclick="__chainBack()">← 返回</button>
+      <button class="copybtn" onclick="copyText('${esc(refs[0]||'')}')">复制编号</button></div>
+    <div class="chainflow">${flow.map((x,i) => `<span class="cfstep ${i < layers.length ? 'on' : ''}">${x}</span>` + (i < flow.length-1 ? '<span class="cfarrow">›</span>' : '')).join('')}</div>
+    ${layers.map((l,i) => `<div class="layer ${l.concl ? 'concl' : ''}">
+      <div class="ln">${i+1}</div><div class="lc"><div class="lt">${esc(l.t)}</div>
+      ${(l.f||[]).map(x => `<div class="lf">${esc(x)}</div>`).join('')}
+      ${l.w ? `<div class="lw">为什么：${esc(l.w)}</div>` : ''}</div></div>`).join('')}
+    <div class="verbar"><span>数据时点 ${esc(asOf)}</span><span>规则：ATP 承诺 / BOM 展开</span>
+      <span id="chainVerify">复核中…</span><span>步骤 ${layers.length}</span>
+      <span>凭据编号 ${esc(refs[0]||'—')}</span></div>
+    <div style="margin-top:7px"><button class="copybtn" onclick="__openGraph()">看关系图</button>
+      <button class="copybtn" onclick="__openProv()">看谱系</button>
+      <button class="copybtn" onclick="__showRaw()">查看技术明细</button></div>
+    <div id="chainRaw" style="display:none"></div>
+  </div>`;
+  __verifyChain(refs);
+}
+
+
+async function __openGraph(){
+  const ctx = __chainCtx || {};
+  const res = await api('/d/v1/graph', {evidence_ids: ctx.refs || [],
+                                        data: ((ctx.res || {}).data) || null,
+                                        title: ctx.title || '这条结论'});
+  if (res.status !== 200) { alert('生成关系图失败：' + res.status); return; }
+  __drawGraph(res.data);
+}
+window.__graphData = null;
+function __downloadGraph(){
+  const g = window.__graphData; if (!g) return;
+  const blob = new Blob([JSON.stringify(g, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (g.graph_id || 'business_graph') + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function __drawGraph(g){
+  window.__graphData = g;
+  const order = ['订单与需求','成品','业务对象','物料','工作中心','业务规则','decision'];
+  const label = {'订单与需求':'需求层','成品':'成品层','业务对象':'业务对象','物料':'物料层',
+                 '工作中心':'产能层','业务规则':'规则层','decision':'结论'};
+  const rows = {};
+  order.forEach(k => rows[k] = []);
+  (g.nodes || []).forEach(n => {
+    const k = order.includes(n.type) ? n.type : '业务对象';
+    (rows[k] = rows[k] || []).push(n);
+  });
+  (g.edges || []).forEach(e => {
+    if (!e.type || e.type === '自环占位') return;
+  });
+  const W = 188, H = 56, GAPX = 20, GAPY = 24, PAD = 28, LBL = 78;
+  const maxRow = Math.max(1, ...Object.values(rows).map(r => r.length));
+  const svgW = LBL + PAD * 2 + maxRow * (W + GAPX);
+  const usedRows = order.filter(k => (rows[k] || []).length);
+  const svgH = PAD * 2 + usedRows.length * (H + GAPY);
+  const pos = {};
+  let y = PAD;
+  let svg = `<svg id="gsvg" width="${svgW}" height="${svgH}" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="ga" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#3d5568"/></marker>
+    <marker id="gb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#5aa9e6"/></marker></defs>`;
+  usedRows.forEach(k => {
+    svg += `<text x="12" y="${y + H/2 + 4}" fill="#6b7d8f" font-size="11">${esc(label[k] || k)}</text>`;
+    const list = rows[k] || [];
+    list.forEach((n, i) => {
+      const x = LBL + PAD + i * (W + GAPX);
+      pos[n.id] = {x, y, w:W, h:H, n};
+      const fill = n.type === 'decision' ? '#173026' : '#16212b';
+      const stroke = n.type === 'decision' ? '#2f6b52' : '#22303d';
+      const parts = String(n.content || '').split(' · ');
+      const line1 = (parts[0] || '').slice(0, 20);
+      const line2 = parts.slice(1).join(' · ').slice(0, 24);
+      svg += `<g class="gnode" data-id="${esc(n.id)}" onclick="__graphPick('${esc(n.id)}')">
+        <rect x="${x}" y="${y}" width="${W}" height="${H}" rx="9" fill="${fill}" stroke="${stroke}"/>
+        <text x="${x+10}" y="${y+19}" fill="#e8eef4" font-size="11.5" font-weight="700">${esc(line1)}</text>
+        <text x="${x+10}" y="${y+34}" fill="#9fb0c0" font-size="10">${esc(line2)}</text>
+        <text x="${x+10}" y="${y+47}" fill="#6b7d8f" font-size="9.5">${esc(n.type)}</text></g>`;
+    });
+    y += H + GAPY;
+  });
+  (g.edges || []).forEach(e => {
+    const a = pos[e.source_id], b = pos[e.target_id];
+    if (!a || !b) return;
+    const toDecision = b.n.type === 'decision';
+    const x1 = a.x + a.w/2, y1 = a.y + a.h, x2 = b.x + b.w/2, y2 = b.y;
+    svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${toDecision ? '#5aa9e6' : '#3d5568'}"
+      stroke-width="${toDecision ? 1.8 : 1.2}" opacity="${toDecision ? 0.95 : 0.35}" marker-end="url(#${toDecision ? 'gb' : 'ga'})"/>`;
+  });
+  svg += '</svg>';
+  const ov = document.createElement('div');
+  ov.className = 'graphoverlay';
+  ov.innerHTML = `<div class="ghead"><b>关系图谱 · 分层</b>
+      <span class="small">${(g.stats||{}).nodes||0} 个对象 · ${(g.stats||{}).edges||0} 条关系</span>
+      <span style="flex:1"></span>
+      <button class="copybtn" onclick="__downloadGraph()">下载图谱 JSON（Semantica 可用）</button>
+      <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+    <div class="gbody"><div class="gcanvas">${svg}</div><div class="gdetail" id="gdetail">点任意节点看它代表什么。</div></div>
+    <div class="glegend"><span>蓝色：指向结论的依据链</span><span>灰色：其它业务关系</span>
+      <span>分层：需求 › 成品 › 物料 › 产能 › 规则 › 结论</span>
+      <span>打开方式：python -m semantica.explorer --graph 下载的文件 --port 8765</span></div>`;
+  document.body.appendChild(ov);
+}
+function __graphPick(id){
+  const g = window.__graphData || {};
+  const n = (g.nodes || []).find(x => x.id === id);
+  const el = document.getElementById('gdetail');
+  if (!n || !el) return;
+  el.innerHTML = `<div style="font-weight:700;color:#e8eef4;margin-bottom:6px">${esc(n.content || id)}</div>
+    <div class="small">类型：${esc(n.type)}</div>
+    <div class="kv" style="margin-top:8px">${Object.entries(n.properties || {}).map(([k,v]) =>
+      `<div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div>`).join('')}</div>`;
+}
+
+
+function __provLanes(res){
+  const data=(res&&res.data)||{}; const gb=data.gaps_basis||{};
+  const entity=[];
+  if(gb.base_qty!=null) entity.push({t:'订单与成品',m:`目标 ${gb.base_qty} 台 · 现货 ${gb.fg_available ?? '—'} 台`});
+  if((data.gaps||[]).length) entity.push({t:'物料与库存',m:`${(data.gaps||[]).length} 类缺口 · 合计 ${gb.total_gap ?? '—'}`});
+  if((data.load||[]).length) entity.push({t:'供应与产能',m:`${(data.load||[]).length} 个工作中心负荷`});
+  if(data.commitment) entity.push({t:'规则与结论',m:`${data.commitment.date} · ${data.commitment.type} · ${data.commitment.confidence}%`});
+  const acts=[{t:'执行任务',m:'校验 → 取数 → 计算'},{t:'缺口计算',m:'BOM 展开'},{t:'到料核算',m:'在途预计'},{t:'承诺判定',m:'ATP 规则'}];
+  return {agent:[{t:'业务人员',m:'发起提问'},{t:'D/E 执行服务',m:'校验/计算/出证据'},{t:'G1 授权',m:'租户/范围/角色'}], acts, entity};
+}
+function __openProv(){
+  const ctx=__chainCtx||{}; const lanes=__provLanes(ctx.res||{});
+  const blk=x=>`<div class="provblk"><b>${esc(x.t)}</b><span>${esc(x.m)}</span></div>`;
+  const ov=document.createElement('div');
+  ov.className='graphoverlay';
+  ov.innerHTML=`<div class="ghead"><b>PROV-O 谱系 · 按类型分层</b>
+      <span class="small">谁参与 / 做了什么 / 用了什么数据</span><span style="flex:1"></span>
+      <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+    <div style="padding:14px 18px;overflow:auto">
+      <div class="provlane agent"><h4>Agent · 谁参与</h4><div class="provrow">${lanes.agent.map(blk).join('')}</div></div>
+      <div class="provlane activity"><h4>Activity · 做了什么（按顺序）</h4><div class="provrow">${lanes.acts.map(blk).join('')}</div></div>
+      <div class="provlane entity"><h4>Entity · 用了什么数据</h4><div class="provrow">${lanes.entity.map(blk).join('')}</div></div>
+      <div class="note" style="margin-top:8px">默认只看三层；需要更细的每一步，可点某层展开（P2 接 Semantica 后可逐条下钻）。</div>
+    </div>`;
+  document.body.appendChild(ov);
+}
+
 function copyText(t) {
   if (!t) return;
   navigator.clipboard?.writeText(t);
@@ -1585,7 +1849,7 @@ async function sendChat() {
   // 气泡只留回答本身：状态/时点/凭据号/按钮全部移到右侧面板
   const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
   if (refs.length) {
-    await showChatEvidence(refs[0]);
+    await showChain(d.result || {}, refs);
   }
   const res = d.result || {};
   const steps = res.steps || [];
@@ -1614,6 +1878,9 @@ async function sendChat() {
         </div>`;
     }
     briefBox.innerHTML = html;
+    if (briefBox.closest('.card')) {
+      briefBox.closest('.card').style.display = ((d.result || {}).data || {}).commitment ? 'none' : '';
+    }
   }
   $('#chatPath').innerHTML = `
     <div class="kv">
@@ -1621,19 +1888,7 @@ async function sendChat() {
       <div class="k">涉及的订单</div><div class="v">${esc((d.understood || {}).order_id || '没有指定')}</div>
       <div class="k">处理方式</div><div class="v">${d.path === 'E' ? '按固定流程一步一步算' : d.path === 'PLAN' ? '拆成多步查询后对比汇总' : '直接查数/算数'}</div>
       <div class="k">一共几步</div><div class="v">${steps.length || 1} 步</div>
-    </div>
-    <div class="note" style="margin-top:8px">本次凭据</div>
-    ${(() => {
-      const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
-      const perStep = (res.steps || []).map(x => x.id);
-      return refs.map((ref, i) => `
-        <div class="step" onclick="loadEvidence('${esc(ref)}','#chatPath')">
-          <span class="idx">${i + 1}</span>
-          <span class="cap"><code style="font-size:11px">${esc(ref)}</code>
-            <div class="small">点开可以核对这次是怎么算的</div></span>
-          <span class="ms">看证据 →</span></div>`).join('')
-        || '<div class="empty">这次没有产生证据</div>';
-    })()}`;
+    </div>`;
 }
 /* ---------- 目录 ---------- */
 async function loadCatalog() {
