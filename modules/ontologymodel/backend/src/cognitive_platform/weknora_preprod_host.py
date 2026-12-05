@@ -127,6 +127,12 @@ def _b64url(value: str) -> bytes:
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 
 
+def _a4_cursor_key(signing_key: bytes) -> bytes:
+    if type(signing_key) is not bytes or len(signing_key) < 16:
+        raise WeKnoraPreprodConfigurationError("A4 cursor signing key is unavailable")
+    return sha256(b"A4 discovery cursor\0" + signing_key).digest()
+
+
 @dataclass(frozen=True, repr=False)
 class WeKnoraEvidence:
     token: str = field(repr=False)
@@ -583,6 +589,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         scope_authority=c2_ports.scope_authority if c2_ports is not None else dependencies,
         audit_port=optional,
         c2_limits=Limits(timeout=5, rows=100, response_bytes=1_000_000, max_offset=10_000, scope_iris=100),
+        cursor_key=_a4_cursor_key(config.governance_signing_key),
         version_compatibility=c2_ports,
         execution_references=c2_ports.execution_references if c2_ports is not None else None,
     )

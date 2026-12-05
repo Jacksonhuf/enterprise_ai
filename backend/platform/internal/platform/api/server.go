@@ -787,7 +787,7 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	for _, x := range a.Draft.CapabilityRefs.ServiceRefs {
 		refs = append(refs, map[string]any{"kind": "SERVICE", "id": x.ServiceID, "version": x.Version})
 	}
-	if len(refs) == 0 && len(a.Draft.CapabilityRefs.MCPTools) == 0 {
+	if len(refs) == 0 && len(a.Draft.CapabilityRefs.MCPTools) == 0 && len(a.Draft.CapabilityRefs.ToolNames) == 0 {
 		return fail(400, "REFERENCE_NOT_READY", "至少选择一个资产、服务或工具")
 	}
 	validationID := app.ID("mcp_validation")

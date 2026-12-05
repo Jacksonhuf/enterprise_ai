@@ -17,7 +17,33 @@ import (
 type Client struct {
 	BaseURL       string
 	Authorization string
+	Delegation    string
+	RequestID     string
 	HTTP          *http.Client
+}
+
+type DiscoverOptions struct {
+	Query          string
+	Domain         string
+	Kind           string
+	After          string
+	Cursor         string
+	Clues          []string
+	Expanded       []string
+	PreferKinds    []string
+	UnitKind       string
+	IncludeRelated *bool
+	Limit          int
+}
+
+type DiscoverPage struct {
+	Items                []map[string]any
+	NextAfter            string
+	NextCursor           string
+	Status               string
+	Ambiguous            bool
+	Completeness         string
+	EvidenceCompleteness string
 }
 
 func (c *Client) httpClient() *http.Client {
@@ -33,6 +59,12 @@ func (c *Client) setHeaders(req *http.Request) {
 	req.Header.Set("Accept", "application/json")
 	if c.Authorization != "" {
 		req.Header.Set("Authorization", c.Authorization)
+	}
+	if c.Delegation != "" {
+		req.Header.Set("X-Delegation-Token", c.Delegation)
+	}
+	if c.RequestID != "" {
+		req.Header.Set("X-Request-ID", c.RequestID)
 	}
 }
 
@@ -114,6 +146,117 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 	return items, parsed.NextAfter, nil
 }
 
+// DiscoverCatalog exposes the complete A4 discovery contract to trusted F/G
+// runtime tools, including search evidence, ambiguity, and opaque cursors.
+func (c *Client) DiscoverCatalog(ctx context.Context, options DiscoverOptions) (DiscoverPage, error) {
+	if strings.TrimSpace(c.BaseURL) == "" {
+		return DiscoverPage{}, fmt.Errorf("ABC_BASE_URL unset")
+	}
+	limit := options.Limit
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 20 {
+		limit = 20
+	}
+	q := url.Values{}
+	q.Set("view", "CONSUMER")
+	q.Set("limit", strconv.Itoa(limit))
+	for key, value := range map[string]string{
+		"query":     options.Query,
+		"domain":    options.Domain,
+		"kind":      options.Kind,
+		"after":     options.After,
+		"cursor":    options.Cursor,
+		"unit_kind": options.UnitKind,
+	} {
+		if strings.TrimSpace(value) != "" {
+			q.Set(key, value)
+		}
+	}
+	for key, values := range map[string][]string{
+		"clues":        options.Clues,
+		"expanded":     options.Expanded,
+		"prefer_kinds": options.PreferKinds,
+	} {
+		if len(values) > 0 {
+			encoded, err := json.Marshal(values)
+			if err != nil {
+				return DiscoverPage{}, err
+			}
+			q.Set(key, string(encoded))
+		}
+	}
+	if options.IncludeRelated != nil {
+		q.Set("include_related", strconv.FormatBool(*options.IncludeRelated))
+	}
+	endpoint := strings.TrimRight(c.BaseURL, "/") + "/api/a4/assets?" + q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return DiscoverPage{}, err
+	}
+	c.setHeaders(req)
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return DiscoverPage{}, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
+	if err != nil {
+		return DiscoverPage{}, err
+	}
+	if len(body) > 1<<20 {
+		return DiscoverPage{}, fmt.Errorf("ABC response too large")
+	}
+	if resp.StatusCode != http.StatusOK {
+		var errBody struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(body, &errBody)
+		code := errBody.Error.Code
+		if code == "" {
+			code = "UNAVAILABLE"
+		}
+		return DiscoverPage{}, &RemoteError{Status: resp.StatusCode, Code: code}
+	}
+	var parsed struct {
+		Items                []map[string]any `json:"items"`
+		NextAfter            string           `json:"next_after"`
+		NextCursor           string           `json:"next_cursor"`
+		Status               string           `json:"status"`
+		Ambiguous            bool             `json:"ambiguous"`
+		Completeness         string           `json:"completeness"`
+		EvidenceCompleteness string           `json:"evidence_completeness"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(&parsed); err != nil {
+		return DiscoverPage{}, err
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return DiscoverPage{}, fmt.Errorf("ABC response must contain a single JSON value")
+	}
+	items := make([]map[string]any, 0, len(parsed.Items))
+	for _, raw := range parsed.Items {
+		items = append(items, MapDiscoverItem(raw))
+	}
+	status := parsed.Status
+	if status == "" {
+		if len(items) == 0 {
+			status = "NO_MATCH"
+		} else {
+			status = "MATCHES"
+		}
+	}
+	return DiscoverPage{
+		Items: items, NextAfter: parsed.NextAfter, NextCursor: parsed.NextCursor,
+		Status: status, Ambiguous: parsed.Ambiguous,
+		Completeness: parsed.Completeness, EvidenceCompleteness: parsed.EvidenceCompleteness,
+	}, nil
+}
+
 // GetContext reads GET /api/a4/assets/{asset_id}/context for selector detail / release hints.
 func (c *Client) GetContext(ctx context.Context, assetID, level string) (map[string]any, error) {
 	if strings.TrimSpace(c.BaseURL) == "" || strings.TrimSpace(assetID) == "" {
@@ -181,8 +324,12 @@ func MapKindToAssetType(kind string) string {
 	switch kind {
 	case "B1_MODEL":
 		return "KNOWLEDGE"
-	case "METRIC", "RULE":
-		return strings.ToUpper(kind)
+	case "B2_METRIC", "METRIC":
+		return "METRIC"
+	case "B2_RULE", "RULE":
+		return "RULE"
+	case "B31_EXPERIENCE", "B32_METHOD", "B33_JUDGMENT", "B34_DECISION", "B35_ACTION":
+		return "METHOD"
 	default:
 		return "KNOWLEDGE"
 	}
@@ -193,7 +340,7 @@ func MapDiscoverItem(a4 map[string]any) map[string]any {
 	kind, _ := a4["kind"].(string)
 	name, _ := a4["name"].(string)
 	version := formatVersion(a4)
-	return map[string]any{
+	item := map[string]any{
 		"asset_id":           id,
 		"asset_type":         MapKindToAssetType(kind),
 		"name":               name,
@@ -204,6 +351,16 @@ func MapDiscoverItem(a4 map[string]any) map[string]any {
 		"kind":               kind,
 		"status":             a4["status"],
 	}
+	for _, key := range []string{
+		"categories", "technical_types", "tags", "professional_name",
+		"professional_domain", "score", "type_preferred", "matches",
+		"associations", "matches_truncated", "match_kind", "exact_reference",
+	} {
+		if value, ok := a4[key]; ok {
+			item[key] = value
+		}
+	}
+	return item
 }
 
 func formatVersion(a4 map[string]any) string {
@@ -280,6 +437,9 @@ func MapContextResponse(a4 map[string]any) map[string]any {
 	} else {
 		out["execution_readiness"] = "NOT_READY"
 	}
+	if associations, ok := a4["associations"].(map[string]any); ok {
+		out["associations"] = associations
+	}
 	if ver, ok := asset["version"].(map[string]any); ok {
 		if pv, ok := ver["package_version"].(string); ok {
 			out["resolved_version"] = pv
@@ -293,6 +453,15 @@ func MapContextResponse(a4 map[string]any) map[string]any {
 
 func MapContextItem(assetID string, a4 map[string]any) map[string]any {
 	item := map[string]any{"asset_id": assetID, "level": a4["level"], "data_source": "ABC_A4"}
+	if professional, ok := a4["professional"].(map[string]any); ok {
+		item["professional_content"] = professional
+	}
+	if associations, ok := a4["associations"].(map[string]any); ok {
+		item["associations"] = associations
+	}
+	if exact, ok := a4["exact_reference"].(map[string]any); ok && len(exact) > 0 {
+		item["exact_reference"] = exact
+	}
 	if exec, ok := a4["execution"].(map[string]any); ok {
 		status, _ := exec["status"].(string)
 		item["execution_readiness"] = MapExecutionReadiness(status)

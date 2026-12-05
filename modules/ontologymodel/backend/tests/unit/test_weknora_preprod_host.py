@@ -14,6 +14,7 @@ from cognitive_platform.weknora_preprod_host import (
     ExplicitGrantPolicy,
     WeKnoraAuthority,
     WeKnoraPreprodConfig,
+    _a4_cursor_key,
 )
 
 
@@ -192,6 +193,15 @@ def test_fg_delegation_creates_dual_identity_evidence(config) -> None:
     assert evidence.context.user.subject == f"3/{OWNER}"
     assert evidence.context.client.subject == "3/application-1"
     assert evidence.context.mode.value == "delegated"
+
+
+def test_preprod_host_derives_stable_a4_search_cursor_key() -> None:
+    first = _a4_cursor_key(SIGNING_KEY)
+    second = _a4_cursor_key(SIGNING_KEY)
+    assert first == second and len(first) == 32
+    assert first != _a4_cursor_key(b"different-signing-key")
+    with pytest.raises(ValueError):
+        _a4_cursor_key(b"short")
 
 
 @pytest.mark.parametrize(

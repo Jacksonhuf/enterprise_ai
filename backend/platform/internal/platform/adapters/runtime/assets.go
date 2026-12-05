@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/types"
 	"net/http"
 	"strings"
 	"sync"
+
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
+	"github.com/Tencent/WeKnora/internal/types"
 )
 
 const relationalExecutionTimeoutMS = 12000
@@ -23,9 +25,9 @@ func (t *assetTool) Name() string { return t.kind }
 func (t *assetTool) Description() string {
 	switch t.kind {
 	case "cognitive_discover_assets":
-		return "发现当前发布已引用且获得授权的资产，只返回摘要，不读取正文。"
+		return "发现当前用户和发布配置允许的资产。A4 模式返回候选、匹配证据、歧义和 Exact，不读取或执行数据。"
 	case "cognitive_get_asset_context":
-		return "读取已引用且已授权资产的正式业务口径、版本与约束，不运行指标。"
+		return "读取已选择且已授权资产的正式业务口径、版本、关系和约束，不运行指标。"
 	case "cognitive_execute_relational":
 		return "对已引用且已授权的关系语义资产执行受控 Query IR；不接受 SQL、SPARQL、URL、身份或版本。"
 	default:
@@ -35,9 +37,9 @@ func (t *assetTool) Description() string {
 func (t *assetTool) Parameters() json.RawMessage {
 	switch t.kind {
 	case "cognitive_discover_assets":
-		return json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string","maxLength":200}}}`)
+		return json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string","maxLength":1024},"domain":{"type":"string","maxLength":64},"after":{"type":"string","maxLength":128},"cursor":{"type":"string","maxLength":2048},"limit":{"type":"integer","minimum":1,"maximum":20},"clues":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"expanded":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"prefer_kinds":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":64}},"unit_kind":{"type":"string","enum":["CLASS","DATATYPE_PROPERTY","OBJECT_PROPERTY"]},"include_related":{"type":"boolean"}}}`)
 	case "cognitive_get_asset_context":
-		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id"],"properties":{"asset_id":{"type":"string"}}}`)
+		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id"],"properties":{"asset_id":{"type":"string"},"level":{"type":"string","enum":["SUMMARY","STANDARD"]}}}`)
 	case "cognitive_execute_relational":
 		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id","object_item","operation"],"properties":{"asset_id":{"type":"string"},"object_item":{"type":"string","minLength":1,"maxLength":64},"field_item":{"type":"string","minLength":1,"maxLength":64},"subject":{"type":"string","minLength":1,"maxLength":1024},"operation":{"type":"string","enum":["LIST","COUNT"]},"descending":{"type":"boolean"},"limit":{"type":"integer","minimum":1,"maximum":1000},"offset":{"type":"integer","minimum":0,"maximum":10000}}}`)
 	default:
@@ -51,7 +53,10 @@ func (t *assetTool) allowed(id, action string) bool {
 			selected = true
 		}
 	}
-	return selected && t.run.authorize != nil && t.run.authorize(t.run.request.Principal, "ASSET", id, action)
+	// In A4 runtime mode, A4 is the visibility authority and G1 is the
+	// resource/action authority. The release allowlist remains a strict extra
+	// gate for the legacy D/E bridge so existing applications do not broaden.
+	return (t.run.a4 != nil || selected) && t.run.authorize != nil && t.run.authorize(t.run.request.Principal, "ASSET", id, action)
 }
 func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
 	t.mu.Lock()
@@ -72,10 +77,51 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 	switch t.kind {
 	case "cognitive_discover_assets":
 		var in struct {
-			Query string `json:"query"`
+			Query          string   `json:"query"`
+			Domain         string   `json:"domain"`
+			After          string   `json:"after"`
+			Cursor         string   `json:"cursor"`
+			Limit          int      `json:"limit"`
+			Clues          []string `json:"clues"`
+			Expanded       []string `json:"expanded"`
+			PreferKinds    []string `json:"prefer_kinds"`
+			UnitKind       string   `json:"unit_kind"`
+			IncludeRelated *bool    `json:"include_related"`
 		}
-		if strictDecode(args, &in) != nil || len([]rune(in.Query)) > 200 {
+		if strictDecode(args, &in) != nil || len([]rune(in.Query)) > 1024 ||
+			len([]rune(in.Domain)) > 64 || len(in.After) > 128 || len(in.Cursor) > 2048 ||
+			in.Limit < 0 || in.Limit > 20 || !validSuggestions(in.Clues) ||
+			!validSuggestions(in.Expanded) || !validSuggestions(in.PreferKinds) ||
+			len(in.UnitKind) > 64 {
 			return bad(fmt.Errorf("invalid discovery parameters"))
+		}
+		if t.run.a4 != nil {
+			page, err := t.run.a4.DiscoverCatalog(ctx, abc.DiscoverOptions{
+				Query: in.Query, Domain: in.Domain, After: in.After, Cursor: in.Cursor,
+				Clues: in.Clues, Expanded: in.Expanded, PreferKinds: in.PreferKinds,
+				UnitKind: in.UnitKind, IncludeRelated: in.IncludeRelated, Limit: in.Limit,
+			})
+			if err != nil {
+				return bad(err)
+			}
+			items := make([]map[string]any, 0, len(page.Items))
+			for _, item := range page.Items {
+				id, _ := item["asset_id"].(string)
+				if t.allowed(id, "asset.discover") {
+					items = append(items, item)
+					t.record(id, "asset.discover")
+				}
+			}
+			output, err := json.Marshal(map[string]any{
+				"items": items, "next_after": nullableString(page.NextAfter),
+				"next_cursor": nullableString(page.NextCursor), "status": page.Status,
+				"ambiguous": page.Ambiguous, "completeness": page.Completeness,
+				"evidence_completeness": page.EvidenceCompleteness, "catalog_source": "ABC_A4",
+			})
+			if err != nil {
+				return bad(err)
+			}
+			return &types.ToolResult{Success: true, Output: string(output)}, nil
 		}
 		raw, e := t.run.client.Do(ctx, t.run.request.Principal, http.MethodPost, "/internal/v1/assets/discover", map[string]any{"query": in.Query, "limit": 100}, "")
 		if e != nil {
@@ -99,12 +145,39 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		return &types.ToolResult{Success: true, Output: string(b)}, nil
 	case "cognitive_get_asset_context":
 		var in struct {
-			ID string `json:"asset_id"`
+			ID    string `json:"asset_id"`
+			Level string `json:"level"`
 		}
 		if strictDecode(args, &in) != nil || !t.allowed(in.ID, "asset.context.read") {
 			return bad(fmt.Errorf("asset not selected or not authorized"))
 		}
-		raw, e := t.context(ctx, in.ID, "STANDARD")
+		level := strings.ToUpper(strings.TrimSpace(in.Level))
+		if level == "" {
+			level = "STANDARD"
+		}
+		if level != "SUMMARY" && level != "STANDARD" {
+			return bad(fmt.Errorf("invalid context level"))
+		}
+		if t.run.a4 != nil {
+			raw, err := t.run.a4.GetContext(ctx, in.ID, level)
+			if err != nil {
+				return bad(err)
+			}
+			if raw["asset_id"] != in.ID || raw["resolved_version"] == nil ||
+				raw["resolved_version"] == "" {
+				return bad(fmt.Errorf("asset context response mismatch"))
+			}
+			if !t.allowed(in.ID, "asset.context.read") {
+				return bad(fmt.Errorf("asset authorization revoked"))
+			}
+			safe, err := json.Marshal(raw)
+			if err != nil {
+				return bad(err)
+			}
+			t.record(in.ID, "asset.context.read")
+			return &types.ToolResult{Success: true, Output: string(safe)}, nil
+		}
+		raw, e := t.context(ctx, in.ID, level)
 		if e != nil {
 			return bad(e)
 		}
@@ -293,4 +366,23 @@ func (t *assetTool) record(id, action string) {
 		t.run.resources = map[string]ResourceCheck{}
 	}
 	t.run.resources["ASSET:"+id+":"+action] = ResourceCheck{"ASSET", id, action}
+}
+
+func validSuggestions(values []string) bool {
+	if len(values) > 8 {
+		return false
+	}
+	for _, value := range values {
+		if strings.TrimSpace(value) == "" || len([]rune(value)) > 100 {
+			return false
+		}
+	}
+	return true
+}
+
+func nullableString(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }

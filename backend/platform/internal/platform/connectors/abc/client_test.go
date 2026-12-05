@@ -44,6 +44,46 @@ func TestDiscoverMapsA4Items(t *testing.T) {
 	}
 }
 
+func TestDiscoverCatalogPreservesSearchSemanticsAndCursor(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/a4/assets" || r.URL.Query().Get("query") != "warehouse risk" ||
+			r.URL.Query().Get("clues") != `["warehouse","risk"]` ||
+			r.URL.Query().Get("cursor") != "1.deadbeef" ||
+			r.URL.Query().Get("include_related") != "false" {
+			t.Errorf("unexpected discovery request: %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{{
+				"asset_id": "asset-search", "kind": "B2_METRIC", "name": "仓库风险",
+				"status": "EFFECTIVE", "lifecycle_revision": 7,
+				"score": 110, "match_kind": "DIRECT",
+				"exact_reference": map[string]any{"version": "1.0.0"},
+				"matches": []map[string]any{{
+					"score": 110, "evidence": []map[string]any{{"clue": "warehouse", "match": "EXACT"}},
+				}},
+			}},
+			"next_cursor": "2.cafebabe", "status": "MATCHES", "ambiguous": true,
+			"completeness": "COMPLETE", "evidence_completeness": "LIMITED",
+		})
+	}))
+	defer srv.Close()
+	includeRelated := false
+	page, err := (&abc.Client{BaseURL: srv.URL}).DiscoverCatalog(context.Background(), abc.DiscoverOptions{
+		Query: "warehouse risk", Clues: []string{"warehouse", "risk"},
+		Cursor: "1.deadbeef", IncludeRelated: &includeRelated, Limit: 10,
+	})
+	if err != nil || len(page.Items) != 1 || page.NextCursor != "2.cafebabe" ||
+		page.Status != "MATCHES" || !page.Ambiguous || page.EvidenceCompleteness != "LIMITED" {
+		t.Fatalf("page=%+v err=%v", page, err)
+	}
+	if page.Items[0]["asset_type"] != "METRIC" || page.Items[0]["match_kind"] != "DIRECT" ||
+		page.Items[0]["exact_reference"] == nil || page.Items[0]["matches"] == nil {
+		t.Fatalf("search semantics were not preserved: %v", page.Items[0])
+	}
+}
+
 func TestGetContextMapsExecution(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -216,5 +256,24 @@ func TestDiscoverDoesNotForwardBearerThroughRedirects(t *testing.T) {
 	remote, ok := err.(*abc.RemoteError)
 	if !ok || remote.Status != http.StatusTemporaryRedirect {
 		t.Fatalf("expected redirect rejection, got %v", err)
+	}
+}
+
+func TestA4RequestsCarryServiceDelegationHeaders(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer service-token" ||
+			r.Header.Get("X-Delegation-Token") != "signed-delegation" ||
+			r.Header.Get("X-Request-ID") != "request-fixture" {
+			t.Errorf("missing trusted A4 headers: %v", r.Header)
+		}
+		_, _ = w.Write([]byte(`{"items":[],"next_after":null}`))
+	}))
+	defer srv.Close()
+	client := &abc.Client{
+		BaseURL: srv.URL, Authorization: "Bearer service-token",
+		Delegation: "signed-delegation", RequestID: "request-fixture",
+	}
+	if _, _, err := client.Discover(context.Background(), "", "", "", 10); err != nil {
+		t.Fatal(err)
 	}
 }
