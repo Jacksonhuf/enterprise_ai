@@ -161,7 +161,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			Level       string `json:"level"`
 			PlanStepKey string `json:"plan_step_key"`
 		}
-		if strictDecode(args, &in) != nil || !t.allowed(in.ID, "asset.context.read") {
+		if strictDecode(args, &in) != nil {
 			return bad(fmt.Errorf("asset not selected or not authorized"))
 		}
 		level := strings.ToUpper(strings.TrimSpace(in.Level))
@@ -173,6 +173,10 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		}
 		if _, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "ASSET_CONTEXT", in.ID); err != nil {
 			return bad(err)
+		}
+		if !t.allowed(in.ID, "asset.context.read") {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
+			return bad(fmt.Errorf("asset not selected or not authorized"))
 		}
 		if t.run.a4 != nil {
 			raw, err := t.run.a4.GetContext(ctx, in.ID, level)
@@ -233,13 +237,16 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			strings.TrimSpace(in.ObjectItem) == "" || len(in.ObjectItem) > 64 ||
 			(in.Operation != "LIST" && in.Operation != "COUNT") ||
 			len(in.Subject) > 1024 || in.Limit < 0 || in.Limit > 1000 ||
-			in.Offset < 0 || in.Offset > 10000 || len(in.PlanStepKey) > 64 ||
-			!t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+			in.Offset < 0 || in.Offset > 10000 || len(in.PlanStepKey) > 64 {
 			return bad(fmt.Errorf("invalid or unauthorized relational invocation"))
 		}
 		stepID, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "RELATIONAL_SEMANTIC_QUERY", in.ID)
 		if err != nil {
 			return bad(err)
+		}
+		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
+			return bad(fmt.Errorf("invalid or unauthorized relational invocation"))
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
@@ -350,12 +357,16 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			} `json:"parameters"`
 			PlanStepKey string `json:"plan_step_key"`
 		}
-		if strictDecode(args, &in) != nil || len(in.PlanStepKey) > 64 || in.ID != "chip-gap-metric" || in.Parameters.Order == "" || in.Parameters.Quantity < 1 || in.Parameters.Quantity > 100000 || !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+		if strictDecode(args, &in) != nil || len(in.PlanStepKey) > 64 || in.ID != "chip-gap-metric" || in.Parameters.Order == "" || in.Parameters.Quantity < 1 || in.Parameters.Quantity > 100000 {
 			return bad(fmt.Errorf("invalid or unauthorized metric invocation"))
 		}
 		stepID, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "BASIC_METRIC", in.ID)
 		if err != nil {
 			return bad(err)
+		}
+		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
+			return bad(fmt.Errorf("invalid or unauthorized metric invocation"))
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {

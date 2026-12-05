@@ -52,11 +52,6 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*types.To
 		app.ContainsForbiddenPlanInput(input.Payload) {
 		return fail(fmt.Errorf("invalid structured task"))
 	}
-	selection := &assetTool{run: t.run}
-	if !selection.allowed(input.AssetID, "execution.invoke") ||
-		!selection.allowed(input.AssetID, "asset.context.read") {
-		return fail(fmt.Errorf("task asset is not authorized"))
-	}
 	t.run.mu.Lock()
 	if t.run.failure != nil || t.run.calls >= 8 {
 		t.run.mu.Unlock()
@@ -67,6 +62,12 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*types.To
 	stepID, err := t.run.beginPlanStep(ctx, input.PlanStepKey, input.CapabilityType, input.AssetID)
 	if err != nil {
 		return fail(err)
+	}
+	selection := &assetTool{run: t.run}
+	if !selection.allowed(input.AssetID, "execution.invoke") ||
+		!selection.allowed(input.AssetID, "asset.context.read") {
+		_ = t.run.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
+		return fail(fmt.Errorf("task asset is not authorized"))
 	}
 	contextRaw, err := t.run.assetContext(ctx, input.AssetID, "EXECUTION_CONTEXT")
 	if err != nil {

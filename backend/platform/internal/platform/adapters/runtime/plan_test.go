@@ -284,6 +284,61 @@ func TestTaskToolRejectsAuthorityBearingPayload(t *testing.T) {
 	}
 }
 
+func TestPlanStepAuthorizationRevocationStopsDependents(t *testing.T) {
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{
+		{AssetID: "asset-rule-1"}, {AssetID: "asset-rule-2"}, {AssetID: "asset-rule-3"},
+	}
+	plan, err := app.BuildPlanRevision(
+		nil,
+		app.PlanRevisionDraft{
+			ExpectedRevision: 0,
+			Reason:           "revocation acceptance",
+			Steps: []app.PlanStepDraft{
+				{Key: "one", Title: "第一步", CapabilityType: "BASIC_RULE", AssetID: "asset-rule-1"},
+				{Key: "two", Title: "第二步", CapabilityType: "BASIC_RULE", AssetID: "asset-rule-2", DependsOn: []string{"one"}},
+				{Key: "three", Title: "第三步", CapabilityType: "BASIC_RULE", AssetID: "asset-rule-3", DependsOn: []string{"two"}},
+			},
+		},
+		request.Principal.TenantID, request.Principal.UserID,
+		request.Release.AppID, request.Release.ID, request.Principal.TurnID, "sha256:query",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.Steps[0].Status = app.PlanStepSucceeded
+	plan.Steps[0].ExecutionID = "execution-one"
+	plan.Steps[0].EvidenceRef = "evidence-one"
+	plan.Steps[0].ResultDigest = "sha256:one"
+	plan.Steps[1].Status = app.PlanStepReady
+	app.RecomputePlanStatus(plan)
+	saved := app.CloneExecutionPlan(plan)
+	run := &serviceTool{
+		request:   request,
+		authorize: func(governance.Principal, string, string, string) bool { return false },
+		savePlanState: func(_ context.Context, next *app.ExecutionPlan) error {
+			saved = app.CloneExecutionPlan(next)
+			return nil
+		},
+		plan: app.CloneExecutionPlan(plan), resources: map[string]ResourceCheck{},
+	}
+	if _, err := (&taskTool{run: run}).Execute(context.Background(), json.RawMessage(
+		`{"capability_type":"BASIC_RULE","asset_id":"asset-rule-2","payload":{"rule_ref":"rule.atp.can_commit","inputs":{"qty":1}},"plan_step_key":"two"}`,
+	)); err == nil {
+		t.Fatal("revoked plan step was accepted")
+	}
+	run.mu.Lock()
+	run.plan = app.CloneExecutionPlan(saved)
+	run.mu.Unlock()
+	if saved.Steps[0].Status != app.PlanStepSucceeded ||
+		saved.Steps[1].Status != app.PlanStepFailed ||
+		saved.Steps[1].ErrorCode != "AUTHORIZATION_DENIED" ||
+		saved.Steps[2].Status != app.PlanStepSkipped ||
+		saved.Status != app.PlanStatusFailed {
+		t.Fatalf("revoked plan step did not fail closed: %+v", saved)
+	}
+}
+
 func TestPlanOnlyContinuationSurvivesCheckpoint(t *testing.T) {
 	request := runtimeRequest(t)
 	plan, err := app.BuildPlanRevision(
