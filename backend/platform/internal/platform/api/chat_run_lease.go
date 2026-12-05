@@ -107,6 +107,24 @@ func (s *Server) recoverableChatSession(ctx context.Context, p governance.Princi
 			v.UpdatedAt = app.Now()
 			st.Sessions[v.ID] = v
 		}
+		if v.PendingToolTurn != nil && v.ActivePlan != nil && v.ActivePlan.TurnID == v.ActiveTurnID {
+			plan := app.CloneExecutionPlan(v.ActivePlan)
+			changed := false
+			for _, call := range v.PendingToolTurn.Calls {
+				if call.State != "STARTED" && call.State != "UNCERTAIN" {
+					continue
+				}
+				if app.MarkPlanStepUncertain(plan, call.ID, "EXECUTION_UNCERTAIN") {
+					changed = true
+				}
+			}
+			if changed {
+				plan.UpdatedAt = app.Now()
+				v.ActivePlan = plan
+				v.UpdatedAt = plan.UpdatedAt
+				st.Sessions[v.ID] = v
+			}
+		}
 		result = v
 		return nil
 	})

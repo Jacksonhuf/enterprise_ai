@@ -37,13 +37,13 @@ func (t *assetTool) Description() string {
 func (t *assetTool) Parameters() json.RawMessage {
 	switch t.kind {
 	case "cognitive_discover_assets":
-		return json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string","maxLength":1024},"domain":{"type":"string","maxLength":64},"after":{"type":"string","maxLength":128},"cursor":{"type":"string","maxLength":2048},"limit":{"type":"integer","minimum":1,"maximum":20},"clues":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"expanded":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"prefer_kinds":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":64}},"unit_kind":{"type":"string","enum":["CLASS","DATATYPE_PROPERTY","OBJECT_PROPERTY"]},"include_related":{"type":"boolean"}}}`)
+		return json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string","maxLength":1024},"domain":{"type":"string","maxLength":64},"after":{"type":"string","maxLength":128},"cursor":{"type":"string","maxLength":2048},"limit":{"type":"integer","minimum":1,"maximum":20},"clues":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"expanded":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"prefer_kinds":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":64}},"unit_kind":{"type":"string","enum":["CLASS","DATATYPE_PROPERTY","OBJECT_PROPERTY"]},"include_related":{"type":"boolean"},"plan_step_key":{"type":"string","maxLength":64}}}`)
 	case "cognitive_get_asset_context":
-		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id"],"properties":{"asset_id":{"type":"string"},"level":{"type":"string","enum":["SUMMARY","STANDARD"]}}}`)
+		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id"],"properties":{"asset_id":{"type":"string"},"level":{"type":"string","enum":["SUMMARY","STANDARD"]},"plan_step_key":{"type":"string","maxLength":64}}}`)
 	case "cognitive_execute_relational":
-		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id","object_item","operation"],"properties":{"asset_id":{"type":"string"},"object_item":{"type":"string","minLength":1,"maxLength":64},"field_item":{"type":"string","minLength":1,"maxLength":64},"subject":{"type":"string","minLength":1,"maxLength":1024},"operation":{"type":"string","enum":["LIST","COUNT"]},"descending":{"type":"boolean"},"limit":{"type":"integer","minimum":1,"maximum":1000},"offset":{"type":"integer","minimum":0,"maximum":10000}}}`)
+		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id","object_item","operation"],"properties":{"asset_id":{"type":"string"},"object_item":{"type":"string","minLength":1,"maxLength":64},"field_item":{"type":"string","minLength":1,"maxLength":64},"subject":{"type":"string","minLength":1,"maxLength":1024},"operation":{"type":"string","enum":["LIST","COUNT"]},"descending":{"type":"boolean"},"limit":{"type":"integer","minimum":1,"maximum":1000},"offset":{"type":"integer","minimum":0,"maximum":10000},"plan_step_key":{"type":"string","maxLength":64}}}`)
 	default:
-		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id","parameters"],"properties":{"asset_id":{"type":"string"},"parameters":{"type":"object","additionalProperties":false,"required":["order_id","target_quantity"],"properties":{"order_id":{"type":"string"},"target_quantity":{"type":"integer","minimum":1,"maximum":100000}}}}}`)
+		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id","parameters"],"properties":{"asset_id":{"type":"string"},"parameters":{"type":"object","additionalProperties":false,"required":["order_id","target_quantity"],"properties":{"order_id":{"type":"string"},"target_quantity":{"type":"integer","minimum":1,"maximum":100000}}},"plan_step_key":{"type":"string","maxLength":64}}}`)
 	}
 }
 func (t *assetTool) allowed(id, action string) bool {
@@ -87,13 +87,17 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			PreferKinds    []string `json:"prefer_kinds"`
 			UnitKind       string   `json:"unit_kind"`
 			IncludeRelated *bool    `json:"include_related"`
+			PlanStepKey    string   `json:"plan_step_key"`
 		}
 		if strictDecode(args, &in) != nil || len([]rune(in.Query)) > 1024 ||
 			len([]rune(in.Domain)) > 64 || len(in.After) > 128 || len(in.Cursor) > 2048 ||
 			in.Limit < 0 || in.Limit > 20 || !validSuggestions(in.Clues) ||
 			!validSuggestions(in.Expanded) || !validSuggestions(in.PreferKinds) ||
-			len(in.UnitKind) > 64 {
+			len(in.UnitKind) > 64 || len(in.PlanStepKey) > 64 {
 			return bad(fmt.Errorf("invalid discovery parameters"))
+		}
+		if _, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "ASSET_DISCOVERY", ""); err != nil {
+			return bad(err)
 		}
 		if t.run.a4 != nil {
 			page, err := t.run.a4.DiscoverCatalog(ctx, abc.DiscoverOptions{
@@ -102,6 +106,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 				UnitKind: in.UnitKind, IncludeRelated: in.IncludeRelated, Limit: in.Limit,
 			})
 			if err != nil {
+				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 				return bad(err)
 			}
 			items := make([]map[string]any, 0, len(page.Items))
@@ -121,10 +126,14 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			if err != nil {
 				return bad(err)
 			}
+			if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, "", "", "", resultDigest(output), "", ""); err != nil {
+				return bad(err)
+			}
 			return &types.ToolResult{Success: true, Output: string(output)}, nil
 		}
 		raw, e := t.run.client.Do(ctx, t.run.request.Principal, http.MethodPost, "/internal/v1/assets/discover", map[string]any{"query": in.Query, "limit": 100}, "")
 		if e != nil {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 			return bad(e)
 		}
 		var out struct {
@@ -142,13 +151,17 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			}
 		}
 		b, _ := json.Marshal(map[string]any{"items": items, "next_cursor": nil})
+		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, "", "", "", resultDigest(b), "", ""); err != nil {
+			return bad(err)
+		}
 		return &types.ToolResult{Success: true, Output: string(b)}, nil
 	case "cognitive_get_asset_context":
 		var in struct {
-			ID    string `json:"asset_id"`
-			Level string `json:"level"`
+			ID          string `json:"asset_id"`
+			Level       string `json:"level"`
+			PlanStepKey string `json:"plan_step_key"`
 		}
-		if strictDecode(args, &in) != nil || !t.allowed(in.ID, "asset.context.read") {
+		if strictDecode(args, &in) != nil {
 			return bad(fmt.Errorf("asset not selected or not authorized"))
 		}
 		level := strings.ToUpper(strings.TrimSpace(in.Level))
@@ -158,9 +171,17 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		if level != "SUMMARY" && level != "STANDARD" {
 			return bad(fmt.Errorf("invalid context level"))
 		}
+		if _, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "ASSET_CONTEXT", in.ID); err != nil {
+			return bad(err)
+		}
+		if !t.allowed(in.ID, "asset.context.read") {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
+			return bad(fmt.Errorf("asset not selected or not authorized"))
+		}
 		if t.run.a4 != nil {
 			raw, err := t.run.a4.GetContext(ctx, in.ID, level)
 			if err != nil {
+				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 				return bad(err)
 			}
 			if raw["asset_id"] != in.ID || raw["resolved_version"] == nil ||
@@ -174,11 +195,15 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			if err != nil {
 				return bad(err)
 			}
+			if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, "", "", "", resultDigest(safe), "", ""); err != nil {
+				return bad(err)
+			}
 			t.record(in.ID, "asset.context.read")
 			return &types.ToolResult{Success: true, Output: string(safe)}, nil
 		}
 		raw, e := t.context(ctx, in.ID, level)
 		if e != nil {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 			return bad(e)
 		}
 		if !t.allowed(in.ID, "asset.context.read") {
@@ -191,29 +216,41 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			return bad(fmt.Errorf("asset context response mismatch"))
 		}
 		safe, _ := json.Marshal(map[string]any{"items": response.Items})
+		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, "", "", "", resultDigest(safe), "", ""); err != nil {
+			return bad(err)
+		}
 		t.record(in.ID, "asset.context.read")
 		return &types.ToolResult{Success: true, Output: string(safe)}, nil
 	case "cognitive_execute_relational":
 		var in struct {
-			ID         string `json:"asset_id"`
-			ObjectItem string `json:"object_item"`
-			FieldItem  string `json:"field_item"`
-			Subject    string `json:"subject"`
-			Operation  string `json:"operation"`
-			Descending bool   `json:"descending"`
-			Limit      int    `json:"limit"`
-			Offset     int    `json:"offset"`
+			ID          string `json:"asset_id"`
+			ObjectItem  string `json:"object_item"`
+			FieldItem   string `json:"field_item"`
+			Subject     string `json:"subject"`
+			Operation   string `json:"operation"`
+			Descending  bool   `json:"descending"`
+			Limit       int    `json:"limit"`
+			Offset      int    `json:"offset"`
+			PlanStepKey string `json:"plan_step_key"`
 		}
 		if strictDecode(args, &in) != nil || strings.TrimSpace(in.ID) == "" ||
 			strings.TrimSpace(in.ObjectItem) == "" || len(in.ObjectItem) > 64 ||
 			(in.Operation != "LIST" && in.Operation != "COUNT") ||
 			len(in.Subject) > 1024 || in.Limit < 0 || in.Limit > 1000 ||
-			in.Offset < 0 || in.Offset > 10000 ||
-			!t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+			in.Offset < 0 || in.Offset > 10000 || len(in.PlanStepKey) > 64 {
+			return bad(fmt.Errorf("invalid or unauthorized relational invocation"))
+		}
+		stepID, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "RELATIONAL_SEMANTIC_QUERY", in.ID)
+		if err != nil {
+			return bad(err)
+		}
+		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
 			return bad(fmt.Errorf("invalid or unauthorized relational invocation"))
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 			return bad(e)
 		}
 		var c struct {
@@ -268,8 +305,10 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 				"tool_call_id":           callID,
 			},
 		}
+		t.run.addPlanCorrelation(body, stepID, in.PlanStepKey)
 		raw, e := t.run.dispatchExecution(ctx, "DIRECT_EXECUTION", "ASSET", in.ID, "/internal/v1/executions", body, callID, t.kind)
 		if e != nil {
+			t.run.finishPlanDispatchError(ctx, in.PlanStepKey, e)
 			return bad(e)
 		}
 		var out struct {
@@ -279,13 +318,18 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		}
 		if json.Unmarshal(raw, &out) != nil || out.Status != "SUCCESS" || out.ID == "" ||
 			!t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 			return bad(fmt.Errorf("relational execution failed or authorization changed"))
 		}
 		if t.run.resources == nil {
 			t.run.resources = map[string]ResourceCheck{}
 		}
-		t.run.resources["ASSET:"+in.ID+":asset.context.read"] = ResourceCheck{"ASSET", in.ID, "asset.context.read"}
-		t.run.resources["ASSET:"+in.ID+":execution.invoke"] = ResourceCheck{"ASSET", in.ID, "execution.invoke"}
+		t.run.resources["ASSET:"+in.ID+":asset.context.read"] = ResourceCheck{
+			Type: "ASSET", ID: in.ID, Action: "asset.context.read",
+		}
+		t.run.resources["ASSET:"+in.ID+":execution.invoke"] = ResourceCheck{
+			Type: "ASSET", ID: in.ID, Action: "execution.invoke",
+		}
 		// Persist the same verified answer envelope used by every controlled
 		// execution. The provider response alone has no step_executions field,
 		// so using it as-answer would make recovery reject an otherwise valid turn.
@@ -300,6 +344,9 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		t.run.executionID = out.ID
 		t.run.executionIDs = append(t.run.executionIDs, out.ID)
 		t.run.mu.Unlock()
+		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, out.ID, out.ID, "", resultDigest(out.Result), "", ""); err != nil {
+			return bad(err)
+		}
 		return &types.ToolResult{Success: true, Output: string(raw)}, nil
 	default:
 		var in struct {
@@ -308,12 +355,22 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 				Order    string `json:"order_id"`
 				Quantity int    `json:"target_quantity"`
 			} `json:"parameters"`
+			PlanStepKey string `json:"plan_step_key"`
 		}
-		if strictDecode(args, &in) != nil || in.ID != "chip-gap-metric" || in.Parameters.Order == "" || in.Parameters.Quantity < 1 || in.Parameters.Quantity > 100000 || !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+		if strictDecode(args, &in) != nil || len(in.PlanStepKey) > 64 || in.ID != "chip-gap-metric" || in.Parameters.Order == "" || in.Parameters.Quantity < 1 || in.Parameters.Quantity > 100000 {
+			return bad(fmt.Errorf("invalid or unauthorized metric invocation"))
+		}
+		stepID, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "BASIC_METRIC", in.ID)
+		if err != nil {
+			return bad(err)
+		}
+		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
 			return bad(fmt.Errorf("invalid or unauthorized metric invocation"))
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 			return bad(e)
 		}
 		var c struct {
@@ -329,8 +386,10 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		}
 		id := executionToolCallID(ctx)
 		body := map[string]any{"capability_type": "BASIC_METRIC", "target": map[string]string{"asset_id": in.ID}, "payload": map[string]any{"parameters": in.Parameters}, "preconditions": map[string]string{"context_receipt": c.Receipt}, "correlation_context": map[string]string{"turn_id": t.run.request.Principal.TurnID, "application_release_id": t.run.request.Release.ID, "assistant_message_id": t.run.request.MessageID, "tool_call_id": id}}
+		t.run.addPlanCorrelation(body, stepID, in.PlanStepKey)
 		raw, e := t.run.dispatchExecution(ctx, "DIRECT_EXECUTION", "ASSET", in.ID, "/internal/v1/executions", body, id, t.kind)
 		if e != nil {
+			t.run.finishPlanDispatchError(ctx, in.PlanStepKey, e)
 			return bad(e)
 		}
 		var out struct {
@@ -339,6 +398,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			Result json.RawMessage `json:"result"`
 		}
 		if json.Unmarshal(raw, &out) != nil || out.Status != "SUCCESS" || out.ID == "" || !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 			return bad(fmt.Errorf("metric failed or authorization changed"))
 		}
 		// Keep the existing message result shape for the UI while retaining the authoritative execution ID.
@@ -347,16 +407,23 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		t.run.last = b
 		t.run.executionID = out.ID
 		t.run.mu.Unlock()
+		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, out.ID, out.ID, "", resultDigest(out.Result), "", ""); err != nil {
+			return bad(err)
+		}
 		t.record(in.ID, "execution.invoke")
 		t.record(in.ID, "asset.context.read")
 		return &types.ToolResult{Success: true, Output: string(raw)}, nil
 	}
 }
 func (t *assetTool) context(ctx context.Context, id, level string) (json.RawMessage, error) {
+	return t.run.assetContext(ctx, id, level)
+}
+
+func (t *serviceTool) assetContext(ctx context.Context, id, level string) (json.RawMessage, error) {
 	if strings.TrimSpace(id) == "" {
 		return nil, fmt.Errorf("asset required")
 	}
-	return t.run.client.Do(ctx, t.run.request.Principal, http.MethodPost, "/internal/v1/assets/context", map[string]any{"asset_refs": []app.AssetRef{{AssetID: id}}, "level": level}, "")
+	return t.client.Do(ctx, t.request.Principal, http.MethodPost, "/internal/v1/assets/context", map[string]any{"asset_refs": []app.AssetRef{{AssetID: id}}, "level": level}, "")
 }
 
 func (t *assetTool) record(id, action string) {
@@ -365,7 +432,7 @@ func (t *assetTool) record(id, action string) {
 	if t.run.resources == nil {
 		t.run.resources = map[string]ResourceCheck{}
 	}
-	t.run.resources["ASSET:"+id+":"+action] = ResourceCheck{"ASSET", id, action}
+	t.run.resources["ASSET:"+id+":"+action] = ResourceCheck{Type: "ASSET", ID: id, Action: action}
 }
 
 func validSuggestions(values []string) bool {

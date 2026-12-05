@@ -41,6 +41,7 @@ func sessionMetadata(v app.Session) app.Session {
 			latest = t
 		}
 	}
+	v.ActivePlan = nil
 	v.UpdatedAt = ""
 	if !latest.IsZero() {
 		v.UpdatedAt = latest.UTC().Format(time.RFC3339Nano)

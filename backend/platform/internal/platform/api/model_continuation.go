@@ -18,12 +18,18 @@ import (
 func continuationSession(session app.Session, c app.ModelContinuation) app.Session {
 	pending := *session.PendingToolTurn
 	executionIDs := append([]string(nil), c.ExecutionIDs...)
-	if len(executionIDs) == 0 {
+	if len(executionIDs) == 0 && c.ExecutionID != "" {
 		executionIDs = []string{c.ExecutionID}
+	}
+	planID, planRevision := "", 0
+	if c.Plan != nil {
+		planID, planRevision = c.Plan.ID, c.Plan.Revision
 	}
 	pending.PreparedAnswer = &app.Message{ID: pending.AssistantMessageID, SessionID: session.ID, Role: "assistant", Content: "continuation-validation", Completed: true,
 		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1, Result: c.Result,
-		ExecutionID: c.ExecutionID, ExecutionIDs: executionIDs, Resources: c.Resources}
+		ExecutionID: c.ExecutionID, ExecutionIDs: executionIDs,
+		PlanID: planID, PlanRevision: planRevision, Resources: c.Resources}
+	pending.ReadOnlyEvidence = c.ExecutionID == "" && c.Plan != nil
 	session.PendingToolTurn = &pending
 	return session
 }
@@ -133,6 +139,9 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}
 	engine := &agentruntime.Engine{
 		Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource,
+		Plan:          session.ActivePlan,
+		RecordPlan:    s.planRevisionRecorder(p, session, pending.TurnID, pending.UserMessage, pending.AssistantMessageID),
+		SavePlanState: s.savePlanState(p, session, pending.TurnID),
 		RecordCall: s.toolCallRecorder(
 			p, session, pending.TurnID, pending.UserMessage, pending.AssistantMessageID,
 		),
@@ -168,7 +177,8 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1,
 		Result: result.ServiceResult, ExecutionID: result.ExecutionID,
 		ExecutionIDs: append([]string(nil), result.ExecutionIDs...),
-		Resources:    append([]app.ResourceUse(nil), result.CheckedResources...),
+		PlanID:       result.PlanID, PlanRevision: result.PlanRevision,
+		Resources: append([]app.ResourceUse(nil), result.CheckedResources...),
 	}
 	prepared, err := s.owned(p, session.ID)
 	if err != nil {
@@ -276,6 +286,7 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 		return session, nil
 	}
 	base := *pending.Continuation
+	planState := app.CloneExecutionPlan(base.Plan)
 	if base.CallCount < 0 || base.CallCount > len(pending.Calls) {
 		return session, fail(409, "REFERENCE_NOT_READY", "续答检查点与执行凭据不一致")
 	}
@@ -361,6 +372,7 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 		if !containsString(executionIDs, lastExecutionID) {
 			executionIDs = append(executionIDs, lastExecutionID)
 		}
+		app.CompletePlanStepFromResult(planState, call.ID, lastExecutionID, lastExecutionID, result)
 	}
 	messagesJSON, err := json.Marshal(messages)
 	if err != nil {
@@ -372,6 +384,7 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 	next.ExecutionID = lastExecutionID
 	next.ExecutionIDs = executionIDs
 	next.CallCount = len(pending.Calls)
+	next.Plan = planState
 	next.Resources = next.Resources[:0]
 	for resource := range resources {
 		next.Resources = append(next.Resources, resource)
@@ -391,6 +404,18 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 		updated := *current.PendingToolTurn
 		updated.Continuation = &next
 		current.PendingToolTurn = &updated
+		if next.Plan != nil {
+			if current.ActivePlan == nil ||
+				current.ActivePlan.ID != next.Plan.ID ||
+				current.ActivePlan.Revision != next.Plan.Revision ||
+				current.ActivePlan.TurnID != pending.TurnID ||
+				current.ActivePlan.TenantID != current.TenantID ||
+				current.ActivePlan.OwnerID != current.OwnerID {
+				return fail(409, "VERSION_INCOMPATIBLE", "计划恢复关联已变更")
+			}
+			next.Plan.UpdatedAt = app.Now()
+			current.ActivePlan = app.CloneExecutionPlan(next.Plan)
+		}
 		current.UpdatedAt = app.Now()
 		st.Sessions[current.ID] = current
 		return nil

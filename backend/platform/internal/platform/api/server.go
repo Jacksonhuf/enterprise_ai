@@ -457,6 +457,8 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/sessions", s.sessions)
 	add("GET /api/v1/sessions/{id}", s.session)
 	add("PUT /api/v1/sessions/{id}", s.renameSession)
+	add("GET /api/v1/sessions/{session_id}/plans/{plan_id}", s.plan)
+	add("GET /api/v1/sessions/{session_id}/plans/{plan_id}/evidence", s.planEvidence)
 	add("GET /api/v1/messages/{session_id}/load", s.messages)
 	add("POST /api/v1/agent-chat/{session_id}", s.chat)
 	add("POST /api/v1/sessions/{session_id}/stop", s.stop)
@@ -672,7 +674,7 @@ func validateConfig(c app.Config) error {
 		}
 		seenMCP[ref] = true
 	}
-	allowed := map[string]bool{"cognitive_discover_assets": true, "cognitive_get_asset_context": true, "cognitive_execute": true, "cognitive_execute_relational": true, "cognitive_call_service": true}
+	allowed := map[string]bool{"cognitive_discover_assets": true, "cognitive_get_asset_context": true, "cognitive_execute": true, "cognitive_execute_relational": true, "cognitive_execute_task": true, "cognitive_call_service": true, "cognitive_update_plan": true}
 	for _, n := range c.CapabilityRefs.ToolNames {
 		if !allowed[n] {
 			return fail(400, "INVALID_REQUEST", "应用只能使用已登记的受控工具")

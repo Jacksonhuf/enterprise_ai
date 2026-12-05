@@ -4,11 +4,25 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 )
+
+type uncertainDispatchError struct {
+	cause error
+}
+
+func (e *uncertainDispatchError) Error() string { return e.cause.Error() }
+func (e *uncertainDispatchError) Unwrap() error { return e.cause }
+
+func uncertainDispatch(err error) bool {
+	var typed *uncertainDispatchError
+	return errors.As(err, &typed)
+}
 
 // Only execution operations are journaled. Catalog/context reads remain read-only.
 func (t *serviceTool) dispatchExecution(ctx context.Context, operation, kind, resourceID, path string, body any, key, toolName string) (json.RawMessage, error) {
@@ -36,6 +50,12 @@ func (t *serviceTool) dispatchExecution(ctx context.Context, operation, kind, re
 		defer cancel()
 		if err = t.recordCall(saved, record); err != nil {
 			return nil, fmt.Errorf("tool outcome could not be persisted: %w", err)
+		}
+	}
+	if dispatchErr != nil {
+		var remote *cognitive.RemoteError
+		if !errors.As(dispatchErr, &remote) {
+			dispatchErr = &uncertainDispatchError{cause: dispatchErr}
 		}
 	}
 	return raw, dispatchErr

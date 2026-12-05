@@ -17,6 +17,7 @@ func cloneSessionMap(in map[string]Session) map[string]Session {
 	out := make(map[string]Session, len(in))
 	for id, s := range in {
 		copy := s
+		copy.ActivePlan = CloneExecutionPlan(s.ActivePlan)
 		if s.PendingServiceTurn != nil {
 			pending := *s.PendingServiceTurn
 			copy.PendingServiceTurn = &pending
@@ -29,6 +30,7 @@ func cloneSessionMap(in map[string]Session) map[string]Session {
 				c.Messages = append(json.RawMessage(nil), c.Messages...)
 				c.Result = append(json.RawMessage(nil), c.Result...)
 				c.Resources = append([]ResourceUse(nil), c.Resources...)
+				c.Plan = CloneExecutionPlan(c.Plan)
 				pending.Continuation = &c
 			}
 			if pending.PreparedAnswer != nil {
@@ -147,7 +149,8 @@ func sessionsRelationalEqual(a, b Session) bool {
 		a.CreatedAt != b.CreatedAt || a.UpdatedAt != b.UpdatedAt || a.ActiveTurnID != b.ActiveTurnID ||
 		a.RunLeaseID != b.RunLeaseID || a.RunLeaseUntil != b.RunLeaseUntil ||
 		!reflect.DeepEqual(a.PendingServiceTurn, b.PendingServiceTurn) ||
-		!reflect.DeepEqual(a.PendingToolTurn, b.PendingToolTurn) {
+		!reflect.DeepEqual(a.PendingToolTurn, b.PendingToolTurn) ||
+		!reflect.DeepEqual(a.ActivePlan, b.ActivePlan) {
 		return false
 	}
 	if len(a.Messages) != len(b.Messages) {

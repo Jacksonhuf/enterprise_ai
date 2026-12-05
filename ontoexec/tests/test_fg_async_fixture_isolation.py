@@ -19,7 +19,11 @@ def test_async_suite_preserves_developer_cache(tmp_path, existing_cache):
     if existing_cache:
         cache.write_bytes(sentinel)
     root = Path(__file__).resolve().parents[1]
-    env = {**os.environ, "DE_DATA_DIR": str(developer_data)}
+    env = {
+        **os.environ,
+        "DE_DATA_DIR": str(developer_data),
+        "DE_SKIP_TEST_BOOTSTRAP": "1",
+    }
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", str(root / "tests/test_fg_async_task_security.py")],
         cwd=root.parent, env=env, capture_output=True, text=True, timeout=30, check=False,

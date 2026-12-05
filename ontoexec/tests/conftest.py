@@ -5,11 +5,16 @@
 """
 from __future__ import annotations
 
+import os
+
 import pytest
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _ensure_data_plane():
+    if os.getenv("DE_SKIP_TEST_BOOTSTRAP") == "1":
+        yield
+        return
     from app import bootstrap
 
     bootstrap.ensure()

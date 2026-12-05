@@ -132,7 +132,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
-		engine := &agentruntime.Engine{Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource, RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
+		engine := &agentruntime.Engine{Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource, RecordPlan: s.planRevisionRecorder(p, session, turn, user, answer.ID), SavePlanState: s.savePlanState(p, session, turn), RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
 		run, err := engine.Run(ctx, agentruntime.Request{Principal: p, Release: release, Session: app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: s.visibleMessages(p, session)}, MessageID: answer.ID, Query: req.Query})
 		if err != nil {
 			return mapChatModelFailure(w, ctx, err)
@@ -141,6 +141,8 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		answer.Result = run.ServiceResult
 		answer.ExecutionID = run.ExecutionID
 		answer.ExecutionIDs = append([]string(nil), run.ExecutionIDs...)
+		answer.PlanID = run.PlanID
+		answer.PlanRevision = run.PlanRevision
 		if len(answer.ExecutionIDs) == 0 && answer.ExecutionID != "" {
 			answer.ExecutionIDs = []string{answer.ExecutionID}
 		}
@@ -220,7 +222,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	if ctx.Err() != nil {
 		return fail(409, "EXECUTION_TIMEOUT", "本次接收已停止；远端执行状态须另行确认")
 	}
-	if release.Config.ModelPrompt.ModelID != "validation-only" && len(checks) > 0 {
+	if release.Config.ModelPrompt.ModelID != "validation-only" && (len(checks) > 0 || answer.PlanID != "") {
 		if e = s.prepareModelAnswer(ctx, p, session, turn, user, answer, req.DisableTitle); e != nil {
 			return e
 		}
@@ -297,6 +299,10 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) error {
 	recoveryRequired := remoteCancelNeedsRecovery(remoteCancel.Status)
 	_ = s.applySessionMutation(r.Context(), func(st *app.State) error {
 		cur := st.Sessions[v.ID]
+		if cur.ActivePlan != nil && cur.ActivePlan.TurnID == cur.ActiveTurnID {
+			app.CancelPlan(cur.ActivePlan)
+			cur.ActivePlan.UpdatedAt = app.Now()
+		}
 		if !recoveryRequired && cur.ActiveTurnID != "" && cur.PendingServiceTurn == nil && cur.PendingToolTurn == nil && cur.RunLeaseID == "" && cur.RunLeaseUntil == 0 {
 			cur.ActiveTurnID = ""
 			cur.UpdatedAt = app.Now()
