@@ -1,4 +1,4 @@
-"""七套验收之外：新增 7 个指标 + 8 条规则的验收。
+"""七套验收之外：新增 8 个指标 + 8 条规则的验收。
 
 口径参考 Onto-SupplyChain 的 ATP 引擎；用例跑在下游 A/B/C 的真实数据上。
 每项至少验两点：算出来的值、以及"缺数据时不臆造"。
@@ -168,7 +168,7 @@ chk(rule("rule.priority.downgrade_cost",
 
 # ------------------------------------------------------------------ 注册与目录
 print("⑯ 注册表与目录一致性")
-chk(len(M.METRICS) == 10, f"应有 10 个指标，实际 {len(M.METRICS)}")
+chk(len(M.METRICS) == 11, f"应有 11 个指标，实际 {len(M.METRICS)}")
 chk(len(R.RULES) == 12, f"应有 12 条规则，实际 {len(R.RULES)}")
 for ref in ["metric.operation.duration", "metric.wc.overtime_cost",
             "metric.order.priority_downgrade_cost", "metric.supplier.lead_time",
