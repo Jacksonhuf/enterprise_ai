@@ -60,6 +60,16 @@ def test_plan_step_key_is_echoed_in_evidence():
     assert ev["plan_step_key"] == "step_a:dc1"
 
 
+def test_plan_step_key_accepts_fg_shape():
+    """F/G PR #398 实际发送的形态：correlation_context.plan_step_key = "service"。"""
+    env = _env(correlation_context={"request_id": "turn-abc", "plan_step_key": "service"})
+    result, status = d.handle(env)
+    assert status == 200 and result["status"] == "SUCCESS"
+    from app import store
+    ev = store.get_evidence(result["evidence_ref"])
+    assert ev["plan_step_key"] == "service"
+
+
 def test_unknown_envelope_field_is_rejected():
     result, status = d.handle(_env(unexpected_field=1))
     assert status >= 400
