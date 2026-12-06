@@ -50,7 +50,7 @@
           <input id="host-shared-token" v-model="sharedToken" type="password" autocomplete="off" class="shared-token-input" @keydown.enter.prevent="loginWithSharedToken" />
           <t-button :disabled="loading || !sharedToken.trim()" @click="loginWithSharedToken">使用共享身份登录</t-button>
         </details>
-        <template v-else>
+        <template v-else-if="!auth.ssoLoginUrl">
         <label class="field-label" for="shared-identity-token">共享身份令牌（Bearer JWT）</label>
         <input
           id="shared-identity-token"
