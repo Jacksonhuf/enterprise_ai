@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/models/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
@@ -147,9 +148,12 @@ func TestServiceToolCorrelatesPlanStepInDEEnvelope(t *testing.T) {
 	}
 }
 
-func TestFourStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.T) {
+func TestBundleDrivenFiveStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.T) {
 	request := runtimeRequest(t)
-	assets := []string{"asset-order", "asset-fg", "asset-graph", "asset-rule"}
+	assets := []string{
+		strings.Repeat("a", 32), strings.Repeat("b", 32),
+		strings.Repeat("c", 32), strings.Repeat("d", 32),
+	}
 	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{
 		{AssetID: assets[0]}, {AssetID: assets[1]}, {AssetID: assets[2]}, {AssetID: assets[3]},
 	}
@@ -167,6 +171,20 @@ func TestFourStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.
 			}
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprintf(w, `{"context_receipt":"receipt-%s","items":[{"asset_id":%q,"resolved_version":"1.0.0","execution_readiness":"READY","execution":{"config_ref":{"config_id":"cfg-1"}}}]}`, body.AssetRefs[0].AssetID, body.AssetRefs[0].AssetID)
+		case "/api/a4/context-bundle":
+			var body struct {
+				References []struct {
+					AssetID string `json:"asset_id"`
+				} `json:"references"`
+			}
+			if json.NewDecoder(r.Body).Decode(&body) != nil || len(body.References) != 1 ||
+				body.References[0].AssetID != assets[0] {
+				t.Error("invalid bundle request")
+				return
+			}
+			digest := strings.Repeat("e", 64)
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"contract_revision":"a4.context-bundle.consumer.v1","status":"OK","view":"CONSUMER","level":"STANDARD","observed_at":"2026-12-06T06:00:00Z","depth":1,"primary":[{"asset_id":%q,"exact":{"version":"1.0.0","digest":%q,"activation_revision":1}}],"contents":[{"reference":{"asset_id":%q,"exact":{"version":"1.0.0","digest":%q,"activation_revision":1}},"roles":["PRIMARY"],"label":"订单模型","untrusted":true,"asset_kind":"B1_MODEL","source":"B1/TTL","content":null}],"relations":[],"followup":[],"completeness":"LIMITED","limits":["DEPENDENCY_DEPTH"],"truncated":false,"warnings":["DEPENDENCY_DEPTH"]}`, assets[0], digest, assets[0], digest)
 		case "/internal/v1/executions":
 			var body struct {
 				CapabilityType string `json:"capability_type"`
@@ -189,6 +207,7 @@ func TestFourStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.
 	var saved *app.ExecutionPlan
 	run := &serviceTool{
 		request: request,
+		a4:      &abc.Client{BaseURL: host.URL},
 		client: &cognitive.Client{
 			BaseURL: host.URL, ServiceToken: "fixture", SigningKey: []byte("fixture-key"),
 		},
@@ -212,12 +231,13 @@ func TestFourStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.
 	}
 	if _, err := (&planTool{run: run}).Execute(context.Background(), json.RawMessage(`{
 		"expected_revision":0,
-		"reason":"four-step acceptance",
+		"reason":"bundle-driven five-step acceptance",
 		"steps":[
-			{"key":"query","title":"查订单","capability_type":"RELATIONAL_SEMANTIC_QUERY","asset_id":"asset-order"},
-			{"key":"metric","title":"预计准时率","capability_type":"BASIC_METRIC","asset_id":"asset-fg","depends_on":["query"]},
-			{"key":"graph","title":"订单链路","capability_type":"GRAPH_QUERY","asset_id":"asset-graph","depends_on":["metric"]},
-			{"key":"rule","title":"履约风险","capability_type":"BASIC_RULE","asset_id":"asset-rule","depends_on":["graph"]}
+			{"key":"bundle","title":"读取业务上下文","capability_type":"ASSET_CONTEXT","asset_id":"`+assets[0]+`"},
+			{"key":"query","title":"查订单","capability_type":"RELATIONAL_SEMANTIC_QUERY","asset_id":"`+assets[0]+`","depends_on":["bundle"]},
+			{"key":"metric","title":"预计准时率","capability_type":"BASIC_METRIC","asset_id":"`+assets[1]+`","depends_on":["query"]},
+			{"key":"graph","title":"订单链路","capability_type":"GRAPH_QUERY","asset_id":"`+assets[2]+`","depends_on":["metric"]},
+			{"key":"rule","title":"履约风险","capability_type":"BASIC_RULE","asset_id":"`+assets[3]+`","depends_on":["graph"]}
 		]
 	}`)); err != nil {
 		t.Fatal(err)
@@ -228,10 +248,11 @@ func TestFourStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.
 		task *taskTool
 		args string
 	}{
-		{tool: &assetTool{kind: "cognitive_execute_relational", run: run}, args: `{"asset_id":"asset-order","object_item":"CustomerOrder","operation":"LIST","limit":10,"plan_step_key":"query"}`},
-		{task: &taskTool{run: run}, args: `{"capability_type":"BASIC_METRIC","asset_id":"asset-fg","payload":{"metric_ref":"metric.order.projected_otd_rate","inputs":{}},"plan_step_key":"metric"}`},
-		{task: &taskTool{run: run}, args: `{"capability_type":"GRAPH_QUERY","asset_id":"asset-graph","payload":{"start":{"entity":"CustomerOrder","id":"SO1002"},"relations":["triggers"],"depth":2},"plan_step_key":"graph"}`},
-		{task: &taskTool{run: run}, args: `{"capability_type":"BASIC_RULE","asset_id":"asset-rule","payload":{"rule_ref":"rule.atp.can_commit","inputs":{"qty":350}},"plan_step_key":"rule"}`},
+		{tool: &assetTool{kind: "cognitive_get_asset_context", run: run}, args: `{"asset_id":"` + assets[0] + `","level":"STANDARD","plan_step_key":"bundle"}`},
+		{tool: &assetTool{kind: "cognitive_execute_relational", run: run}, args: `{"asset_id":"` + assets[0] + `","object_item":"CustomerOrder","operation":"LIST","limit":10,"plan_step_key":"query"}`},
+		{task: &taskTool{run: run}, args: `{"capability_type":"BASIC_METRIC","asset_id":"` + assets[1] + `","payload":{"metric_ref":"metric.order.projected_otd_rate","inputs":{}},"plan_step_key":"metric"}`},
+		{task: &taskTool{run: run}, args: `{"capability_type":"GRAPH_QUERY","asset_id":"` + assets[2] + `","payload":{"start":{"entity":"CustomerOrder","id":"SO1002"},"relations":["triggers"],"depth":2},"plan_step_key":"graph"}`},
+		{task: &taskTool{run: run}, args: `{"capability_type":"BASIC_RULE","asset_id":"` + assets[3] + `","payload":{"rule_ref":"rule.atp.can_commit","inputs":{"qty":350}},"plan_step_key":"rule"}`},
 	}
 	for _, step := range steps {
 		var err error
@@ -248,13 +269,13 @@ func TestFourStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence(t *testing.
 	run.plan = app.CloneExecutionPlan(saved)
 	run.mu.Unlock()
 	aggregate := app.AggregatePlanEvidence(saved)
-	if saved == nil || saved.Status != app.PlanStatusCompleted || len(saved.Steps) != 4 ||
-		!aggregate.Complete || len(aggregate.Steps) != 4 || len(aggregate.MissingEvidence) != 0 {
-		t.Fatalf("four-step plan did not close: plan=%+v evidence=%+v", saved, aggregate)
+	if saved == nil || saved.Status != app.PlanStatusCompleted || len(saved.Steps) != 5 ||
+		!aggregate.Complete || len(aggregate.Steps) != 5 || len(aggregate.MissingEvidence) != 0 {
+		t.Fatalf("five-step plan did not close: plan=%+v evidence=%+v", saved, aggregate)
 	}
 	for _, step := range saved.Steps {
-		if step.Status != app.PlanStepSucceeded || step.ExecutionID == "" ||
-			step.EvidenceRef == "" || step.ResultDigest == "" {
+		if step.Status != app.PlanStepSucceeded || step.ResultDigest == "" ||
+			(step.CapabilityType != "ASSET_CONTEXT" && (step.ExecutionID == "" || step.EvidenceRef == "")) {
 			t.Fatalf("step evidence incomplete: %+v", step)
 		}
 	}

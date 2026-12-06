@@ -32,7 +32,7 @@ func TestAssetSelectorABCCatalogMode(t *testing.T) {
 }
 
 func TestAssetSelectorABCDoesNotFallBackToDE(t *testing.T) {
-	for _, status := range []int{401, 403, 404, 409, 503} {
+	for _, status := range []int{401, 403, 404, 409, 413, 503} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(status)
@@ -45,6 +45,30 @@ func TestAssetSelectorABCDoesNotFallBackToDE(t *testing.T) {
 			f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context", nil, status)
 			f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?cursor=de:1", nil, 400)
 		})
+	}
+}
+
+func TestAssetSelectorABCStandardContextUsesBundle(t *testing.T) {
+	asset := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	digest := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/a4/context-bundle" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		fmt.Fprintf(w, `{"contract_revision":"a4.context-bundle.consumer.v1","status":"OK","view":"CONSUMER","level":"STANDARD","observed_at":"2026-12-06T06:00:00Z","depth":1,"primary":[{"asset_id":%q,"exact":{"version":"v1","digest":%q,"activation_revision":2}}],"contents":[{"reference":{"asset_id":%q,"exact":{"version":"v1","digest":%q,"activation_revision":2}},"roles":["PRIMARY"],"label":"模型","untrusted":true,"asset_kind":"B1_MODEL","source":"B1/TTL","content":null}],"relations":[],"followup":[],"completeness":"LIMITED","limits":["DEPENDENCY_DEPTH"],"truncated":false,"warnings":["DEPENDENCY_DEPTH"]}`, asset, digest, asset, digest)
+	}))
+	defer a4.Close()
+	f := setup(t)
+	f.server.CatalogMode = "abc"
+	f.server.ABCBaseURL = a4.URL
+	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/"+asset+"/context?level=STANDARD", nil, 200))
+	if out["completeness"] != "LIMITED" || out["contract_revision"] != "a4.context-bundle.consumer.v1" {
+		t.Fatalf("bundle metadata missing: %v", out)
+	}
+	if items := out["items"].([]any); len(items) != 1 ||
+		items[0].(map[string]any)["asset_id"] != asset ||
+		items[0].(map[string]any)["resolved_version"] != "v1" {
+		t.Fatalf("bundle projection mismatch: %v", out)
 	}
 }
 

@@ -58,6 +58,8 @@ func a4SelectorError(err error) error {
 			return fail(404, "ASSET_UNAVAILABLE", "资产不存在或不可访问")
 		case http.StatusConflict:
 			return fail(409, "VERSION_INCOMPATIBLE", "A4 分页游标已失效，请重新查询")
+		case http.StatusRequestEntityTooLarge:
+			return fail(413, "RESPONSE_LIMIT", "A4 上下文超出授权预算")
 		}
 	}
 	return fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录暂不可用，请重试")
@@ -85,9 +87,20 @@ func (s *Server) readA4Context(w http.ResponseWriter, r *http.Request, assetID, 
 	if err != nil {
 		return err
 	}
-	result, err := client.GetContext(r.Context(), assetID, level)
-	if err != nil {
-		return a4SelectorError(err)
+	var result map[string]any
+	if strings.EqualFold(strings.TrimSpace(level), "EXECUTION_CONTEXT") {
+		result, err = client.GetContext(r.Context(), assetID, level)
+		if err != nil {
+			return a4SelectorError(err)
+		}
+	} else {
+		bundle, bundleErr := client.GetContextBundle(r.Context(), abc.ContextBundleOptions{
+			AssetID: assetID, Level: level,
+		})
+		if bundleErr != nil {
+			return a4SelectorError(bundleErr)
+		}
+		result = abc.MapContextBundleResponse(assetID, bundle)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	Write(w, result)
