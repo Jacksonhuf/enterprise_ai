@@ -34,7 +34,7 @@ PATCH_POSTCONDITIONS = {
         ('backend/platform/internal/router/routes_chat.go', 'host.RequireNativeSessionParam("id")'),
     ),
     'cbdcebab-z-authkit-public-routes.patch': (
-        ('backend/platform/internal/router/router.go', 'func isApplicationSessionRequest(method, path string) bool'),
+        ('backend/platform/internal/router/router.go', 'func shouldServeApplicationSession(method, path string, applicationList, signedIn bool) bool'),
         ('backend/platform/internal/router/authkit_public_routes_test.go', 'func TestApplicationSessionRequests(t *testing.T)'),
     ),
 }

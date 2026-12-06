@@ -12,7 +12,8 @@ diff --git a/backend/platform/internal/router/router.go b/backend/platform/inter
 -				params.ApplicationSessions.Serve(c)
 +			// AuthKit and F/G own authentication for application routes. Hand
 +			// them off before the host-wide Auth middleware can reject them.
-+			if isApplicationSessionRequest(c.Request.Method, c.Request.URL.Path) {
++			_, cookieErr := c.Request.Cookie("cognara_authkit_access")
++			if shouldServeApplicationSession(c.Request.Method, c.Request.URL.Path, c.Request.URL.Query().Has("app_id"), cookieErr == nil) {
 +				if c.Request.Method == "GET" && c.Request.URL.Path == "/api/v1/cognitive/auth-mode" {
 +					c.Status(200)
 +				}
@@ -25,10 +26,33 @@ diff --git a/backend/platform/internal/router/router.go b/backend/platform/inter
  	return r
  }
  
-+func isApplicationSessionRequest(method, path string) bool {
-+	return method == "GET" && path == "/api/v1/cognitive/auth-mode" ||
-+		strings.HasPrefix(path, "/api/v1/authkit/") ||
-+		strings.HasPrefix(path, "/api/v1/cognitive/")
++func shouldServeApplicationSession(method, path string, applicationList, signedIn bool) bool {
++	if strings.HasPrefix(path, "/api/v1/authkit/") ||
++		strings.HasPrefix(path, "/api/v1/cognitive/") {
++		return true
++	}
++	if !signedIn {
++		return false
++	}
++	if method == "GET" && path == "/api/v1/sessions" && applicationList {
++		return true
++	}
++	for _, prefix := range []string{
++		"/api/v1/sessions/continue-stream/",
++		"/api/v1/sessions/",
++		"/api/v1/messages/",
++		"/api/v1/agent-chat/",
++	} {
++		if !strings.HasPrefix(path, prefix) {
++			continue
++		}
++		id := strings.TrimPrefix(path, prefix)
++		if index := strings.IndexByte(id, '/'); index >= 0 {
++			id = id[:index]
++		}
++		return host.IsCognitiveSessionID(id)
++	}
++	return false
 +}
 +
  // trustedProxies returns the proxy CIDRs/IPs whose X-Forwarded-For headers
@@ -38,16 +62,18 @@ diff --git a/backend/platform/internal/router/authkit_public_routes_test.go b/ba
 new file mode 100644
 --- /dev/null
 +++ b/backend/platform/internal/router/authkit_public_routes_test.go
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,49 @@
 +package router
 +
 +import "testing"
 +
 +func TestApplicationSessionRequests(t *testing.T) {
 +	tests := []struct {
-+		method string
-+		path   string
-+		want   bool
++		method          string
++		path            string
++		applicationList bool
++		signedIn        bool
++		want            bool
 +	}{
 +		{method: "GET", path: "/api/v1/cognitive/auth-mode", want: true},
 +		{method: "GET", path: "/api/v1/authkit/config", want: true},
@@ -59,12 +85,20 @@ new file mode 100644
 +		{method: "GET", path: "/api/v1/cognitive/apps", want: true},
 +		{method: "GET", path: "/api/v1/cognitive/me", want: true},
 +		{method: "POST", path: "/api/v1/cognitive/auth-mode", want: true},
++		{method: "GET", path: "/api/v1/sessions/session_0123456789abcdef01234567", signedIn: true, want: true},
++		{method: "GET", path: "/api/v1/sessions/session_0123456789abcdef01234567", want: false},
++		{method: "GET", path: "/api/v1/sessions/550e8400-e29b-41d4-a716-446655440000", signedIn: true, want: false},
++		{method: "GET", path: "/api/v1/sessions", applicationList: true, signedIn: true, want: true},
++		{method: "GET", path: "/api/v1/sessions", applicationList: true, want: false},
++		{method: "GET", path: "/api/v1/messages/session_0123456789abcdef01234567/load", signedIn: true, want: true},
++		{method: "POST", path: "/api/v1/agent-chat/session_0123456789abcdef01234567", signedIn: true, want: true},
++		{method: "GET", path: "/api/v1/sessions/continue-stream/session_0123456789abcdef01234567", signedIn: true, want: true},
 +		{method: "GET", path: "/api/v1/authkit-other", want: false},
 +		{method: "GET", path: "/api/v1/cognitive-other", want: false},
 +	}
 +	for _, tt := range tests {
-+		if got := isApplicationSessionRequest(tt.method, tt.path); got != tt.want {
-+			t.Errorf("isApplicationSessionRequest(%q, %q) = %v, want %v", tt.method, tt.path, got, tt.want)
++		if got := shouldServeApplicationSession(tt.method, tt.path, tt.applicationList, tt.signedIn); got != tt.want {
++			t.Errorf("shouldServeApplicationSession(%q, %q, %v, %v) = %v, want %v", tt.method, tt.path, tt.applicationList, tt.signedIn, got, tt.want)
 +		}
 +	}
 +}
