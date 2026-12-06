@@ -516,7 +516,7 @@ PAGE = r"""<!DOCTYPE html>
         <button class="copybtn" onclick="__a4Probe('context','STANDARD')">STANDARD</button>
         <button class="copybtn" onclick="__a4Probe('context','EXECUTION_CONTEXT')">EXECUTION_CONTEXT</button>
         <button class="copybtn" onclick="__a4Probe('bundle','STANDARD')">Bundle STANDARD</button>
-        <button class="copybtn" onclick="__a4Probe('bundle','STANDARD',['ee2895d1e2b74bf4920d5dcb83389992','d1bb7de13fc60aba29312ccff4d8ea67','6e06968946e1884650d4a753851ec88d'])">Bundle B1+B2</button>
+        <button class="copybtn" onclick="__a4Probe('bundle','STANDARD',['ee2895d1e2b74bf4920d5dcb83389992','d1bb7de13fc60aba29312ccff4d8ea67','6e06968946e1884650d4a753851ec88d','9666d8c28f8755cc8bc9567a7026cd51'])">Bundle B1+B2+B3+C1</button>
         <button class="copybtn" onclick="__a4E2E()">跑真实 D/E 执行（A4+C2+证据）</button>
       </div>
       <div id="a4out" class="a4out">先点一个按钮。注意：真实执行约 30 秒。</div>
@@ -1867,7 +1867,7 @@ async function __openA4(){
         <button class="copybtn" onclick="__a4Probe('context','STANDARD')">STANDARD</button>
         <button class="copybtn" onclick="__a4Probe('context','EXECUTION_CONTEXT')">EXECUTION_CONTEXT</button>
         <button class="copybtn" onclick="__a4Probe('bundle','STANDARD')">Bundle STANDARD</button>
-        <button class="copybtn" onclick="__a4Probe('bundle','STANDARD',['ee2895d1e2b74bf4920d5dcb83389992','d1bb7de13fc60aba29312ccff4d8ea67','6e06968946e1884650d4a753851ec88d'])">Bundle B1+B2</button>
+        <button class="copybtn" onclick="__a4Probe('bundle','STANDARD',['ee2895d1e2b74bf4920d5dcb83389992','d1bb7de13fc60aba29312ccff4d8ea67','6e06968946e1884650d4a753851ec88d','9666d8c28f8755cc8bc9567a7026cd51'])">Bundle B1+B2+B3+C1</button>
         <button class="copybtn" onclick="__a4E2E()">跑真实 D/E 执行（A4+C2+证据）</button>
       </div>
       <div id="a4out" class="a4out">先点一个按钮。</div>
