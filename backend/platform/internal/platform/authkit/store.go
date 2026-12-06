@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -176,6 +177,35 @@ func (s *FileStore) User(ctx context.Context, id string) (User, error) {
 		return User{}, ErrIdentityDisabled
 	}
 	return user, nil
+}
+
+func (s *FileStore) DirectoryUser(ctx context.Context, id string) (User, error) {
+	if err := ctx.Err(); err != nil {
+		return User{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	user, ok := s.state.Users[id]
+	if !ok {
+		return User{}, ErrIdentityNotFound
+	}
+	user.Groups = append([]string(nil), user.Groups...)
+	return user, nil
+}
+
+func (s *FileStore) ListUsers(ctx context.Context) ([]User, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	users := make([]User, 0, len(s.state.Users))
+	for _, user := range s.state.Users {
+		user.Groups = append([]string(nil), user.Groups...)
+		users = append(users, user)
+	}
+	sort.Slice(users, func(i, j int) bool { return users[i].ID < users[j].ID })
+	return users, nil
 }
 
 func (s *FileStore) SetUserActive(ctx context.Context, id string, active bool) error {

@@ -67,6 +67,8 @@ type Store interface {
 	Find(context.Context, Identity) (User, error)
 	FindOrProvision(context.Context, Identity) (User, error)
 	User(context.Context, string) (User, error)
+	DirectoryUser(context.Context, string) (User, error)
+	ListUsers(context.Context) ([]User, error)
 	CreateRefresh(context.Context, RefreshRecord) error
 	RotateRefresh(context.Context, string, string, time.Time) (RefreshRecord, error)
 	RevokeRefreshToken(context.Context, string, time.Time) (RefreshRecord, error)

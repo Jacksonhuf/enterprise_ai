@@ -99,6 +99,13 @@ func defaultDirectoryRoles() []DirectoryRole {
 	}
 }
 
+func DefaultDirectoryRoles() []DirectoryRole {
+	roles := defaultDirectoryRoles()
+	out := make([]DirectoryRole, len(roles))
+	copy(out, roles)
+	return out
+}
+
 // MemoryIdentityDirectory is a thread-safe in-memory IdentityDirectory adapter
 // suitable for shared-identity mock integration, dynamic group-change testing,
 // and local verification without hardcoded demo identities.

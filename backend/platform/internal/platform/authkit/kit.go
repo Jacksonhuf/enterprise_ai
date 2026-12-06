@@ -86,6 +86,14 @@ func (k *Kit) LoginURL() string {
 	return "/api/v1/authkit/oidc/start"
 }
 
+func (k *Kit) DirectoryUser(ctx context.Context, id string) (User, error) {
+	return k.store.DirectoryUser(ctx, id)
+}
+
+func (k *Kit) DirectoryUsers(ctx context.Context) ([]User, error) {
+	return k.store.ListUsers(ctx)
+}
+
 func (k *Kit) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/authkit/config", k.config)
