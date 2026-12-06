@@ -347,6 +347,12 @@ def d_assets() -> dict[str, Any]:
     return {"assets": list(data.values())}
 
 
+@app.get("/health")
+def health() -> dict[str, Any]:
+    """轻量存活探针。"""
+    return {"status": "ok"}
+
+
 @app.get("/health/diagnostics")
 def health_diagnostics() -> dict[str, Any]:
     """联调用：把当前模式、资产来源、Mock 是否被允许一次说清。"""
