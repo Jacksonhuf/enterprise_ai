@@ -81,13 +81,26 @@ def _c_asset(env: dict, ctx: dict) -> str:
                 detail={"asset_id": asset_id,
                         "execution_readiness": item.get("execution_readiness")},
             )
+        professional = item.get("professional_content") or item.get("professional") or {}
+        execution = item.get("execution") or {}
+        config_ref = execution.get("config_ref") or {}
+        config_key = config_ref.get("key") or {}
         asset = {
             "id": asset_id,
             "version": version,
             "status": "EFFECTIVE",
             "kind": "B1",
-            "name": (item.get("professional_content") or {}).get("asset_name"),
-            "digest": (item.get("professional") or {}).get("package_digest"),
+            "name": professional.get("asset_name"),
+            # 保留受信 A4 的精确引用，不在 D1 重建/写死 B1 快照
+            "digest": professional.get("package_digest") or item.get("digest"),
+            "activation_revision": professional.get("activation_revision"),
+            "mapping_id": config_key.get("mapping_id"),
+            "mapping_version": config_key.get("mapping_id"),
+            "config_ref": config_ref or None,
+            "runtime_config_version": (str(config_ref.get("revision"))
+                                       if config_ref.get("revision") is not None else None),
+            "compatibility_proof": (execution.get("version_compatibility") or {}).get("proof_ref"),
+            "execution_refs": execution or None,
             "execution_readiness": "READY",
         }
     else:
