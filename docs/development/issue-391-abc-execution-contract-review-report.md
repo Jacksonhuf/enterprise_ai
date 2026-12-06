@@ -2,16 +2,18 @@
 
 ## 基线与交付范围
 
-2026-12-06（Asia/Shanghai）。交付预检在 `C:\team-project` 执行 `git fetch origin`，核实 `origin/main` 为 `b7055d3a579fcca6b406f23e00cb037e85bad558`（#240），并确认包含 #390 的 `0174111892d88ed52c633717f8a5522e97c29343`。原工作树始终停在 `5bee543d7ae5d10b6dcd8beb9a6bcb7c6326b4dd`，其已有 #390/#240 改动保留。复用上轮创建的独立工作树 `issue-391-abc-contract`，路径为 `C:\Users\Richard\.codex\worktrees\issue-391-abc-contract\team-project`。其 HEAD 与交付基线一致，只交付经复审的 9 个文件。最终提交 SHA 和推送核验另列于交付结果。 [#240 基线](https://github.com/Jacksonhuf/enterprise_ai/commit/b7055d3a579fcca6b406f23e00cb037e85bad558) [#390 基线](https://github.com/Jacksonhuf/enterprise_ai/commit/0174111892d88ed52c633717f8a5522e97c29343)
+2026-12-06（Asia/Shanghai）。恢复交付时从 `C:\team-project` 执行 `git fetch origin`，确认远端 `main` 为 `49467d4d42247f547e797d6247a9d24f1ad769aa`，包含 #390 的 `0174111892d88ed52c633717f8a5522e97c29343` 和 #240 的 `b7055d3a579fcca6b406f23e00cb037e85bad558`。原团队工作树仍在 `5bee543d7ae5d10b6dcd8beb9a6bcb7c6326b4dd`。原 #391 分支及本地提交 `3321d74ce8581763a242615b1a0c253f30b5aafe` 独立保留。本轮从最新 main 新建 `issue-391-main-delivery` 工作树，移植原提交并仅更新本报告，最终提交 SHA 与远端核验另列。 [恢复交付基线](https://github.com/Jacksonhuf/enterprise_ai/commit/49467d4d42247f547e797d6247a9d24f1ad769aa) [#240 基线](https://github.com/Jacksonhuf/enterprise_ai/commit/b7055d3a579fcca6b406f23e00cb037e85bad558) [#390 基线](https://github.com/Jacksonhuf/enterprise_ai/commit/0174111892d88ed52c633717f8a5522e97c29343)
+
+#240 之后的 D/E 和进度记录更新由 `fc894ec`、`5c8b1d9`、`49467d4` 带入。对照最新 resolver、D1/D2/D3 以及同一 Provider 的 HTTP/inproc 验证后，A/B/C 改动继续沿用 BE-08/09/10、现有 INT-02 装配签名与 #390 consumer v1。D/E 已有的消费差异记录在下文。 [D1/D2 补强](https://github.com/Jacksonhuf/enterprise_ai/commit/fc894ec55663017873f36a761e19e3998d84f784) [团队进度记录](../../docs/issues/PROGRESS-20261129.md)
 
 | 项目 | 状态及证据层级 |
 | --- | --- |
-| C2 HTTP 实际回执、受信 A4 Execution Context 复核 | **PASS**，隔离 Python 单元、契约及同宿主 HTTP/inproc 测试。 |
-| 通用 Mapping 候选与目标解析 | **PARTIAL**，源码与契约核查已完成。已知精确目标可走现有 Provider。D/E 通用发现缺正式候选来源及受信 A5 逻辑投影，接口草案待确认。 |
-| D/E 正式消费 | **PARTIAL**，已核对源码及 D1 替身测试。实际 HTTP 路径的 Exact、完整引用及回执仍有缺口。 |
-| 真实 MySQL/Ontop/G1/G2 和联合执行 | **NOT_VERIFIED**。当前任务未授权连接数据库或修改部署。正式环境联验前置条件见末节。 |
+| C2 HTTP 实际回执、受信 A4 Execution Context 复核 | **PASS**，最新基线隔离 Python 单元、契约及同宿主 HTTP/inproc 测试。 |
+| D/E 代码与消费契约 | **PARTIAL**。主线含候选选择、query_spec、D3 证据断言、SSE 和历史回放代码。仍有已复现的字段和形状差异。 |
+| 通用 Mapping 候选与目标解析 | **PARTIAL**，正式候选来源及受信 A5 逻辑投影草案待确认，已知精确目标可走现有 Provider。 |
+| 真实 MySQL/Ontop/G1/G2 和联合执行 | **NOT_VERIFIED**。真实宿主、正式 ACTIVE 配置和对账前置条件见末节。 |
 
-差异限于 `c2_http.py`、`c2_model.py`、`c2_service.py`、`a4_service.py`、`test_be09_a4_contract.py`、`test_trusted_host.py`、BE-09、BE-10 及本报告，共 9 个文件。`#390 consumer.v1` 与 INT-02 装配签名保持现有契约。D/E、F/G 和部署仅作为核查依据。
+差异限于 `c2_http.py`、`c2_model.py`、`c2_service.py`、`a4_service.py`、`test_be09_a4_contract.py`、`test_trusted_host.py`、BE-09、BE-10 及本报告，共 9 个文件。D/E、F/G 与部署仅作核查依据。
 
 ## A. C2 HTTP 实际回执
 
@@ -54,29 +56,37 @@ BE-08 的 `DependencySnapshot.dependency()` 将预生产所用 `RuntimeConfigura
 
 ## D/E 字段对照与验收要求
 
-核对对象为主线 `843d201` 及当前实际调用链。D/E 替身测试对 D1 的输入已经是归一化形状，直接含 `execution.version_compatibility.proof_ref`。真实 resolver 从 A4 响应投影后只保留了重建的 `execution.config_ref`，因此替身通过不足以证明消费契约满足。 [同事的 #391 评论](https://github.com/Jacksonhuf/enterprise_ai/issues/391#issuecomment-7454204992) [D1 替身](../../ontoexec/tests/test_d1_exact_context.py#L12) [实际 HTTP resolver](../../ontoexec/app/asset_resolver.py#L148)
+重新获取 #391 正文及全部 9 条评论。最新 `7454714960` 报告 D1 候选消歧和 inproc `query_spec` 测试。`fc894ec` 在主线，新增两项逻辑及对应测试；`49467d4` 在主线，补充 D3 证据字段断言。团队反馈的证据链、对话、流式及历史回放有主线代码证据，真实部署验收仍待 #240。 [#391 最新评论](https://github.com/Jacksonhuf/enterprise_ai/issues/391#issuecomment-7454714960) [D1/D2 补强](https://github.com/Jacksonhuf/enterprise_ai/commit/fc894ec55663017873f36a761e19e3998d84f784) [D3 证据断言](https://github.com/Jacksonhuf/enterprise_ai/commit/49467d4d42247f547e797d6247a9d24f1ad769aa)
 
-| 供给端实际路径 | 当前 D/E 路径及影响 | 建议验收 |
+| 团队反馈引用 | 主线核实 |
+| --- | --- |
+| `c264468` | 团队仓库本地对象与 GitHub API 均未解析此短 SHA，不能确认它的提交身份。可分别验证决策记录与历史回放 `2615584672`、真 SSE 与工具步骤 `a505641f07` 均已进入主线。 |
+| `e3cb1d0` | 同样无法直接解析。团队进度第 38 节明确配对远端 `843d201195`，后者已进入主线，包含 D1 精确引用与 D3 字段变动。 |
+| `0f59a4b26c` | 已进入主线，内容为 #390/#391 进度记录。 |
+
+[历史回放](https://github.com/Jacksonhuf/enterprise_ai/commit/2615584672fca8720e0d4511b7e8b87bb433dd6f) [真 SSE](https://github.com/Jacksonhuf/enterprise_ai/commit/a505641f075f806a7e50b0cc1bdecda62622b1ad) [D1 远端等价记录](https://github.com/Jacksonhuf/enterprise_ai/commit/843d2011955c964d17578c14a36931d6f8a953e5) [进度提交](https://github.com/Jacksonhuf/enterprise_ai/commit/0f59a4b26c26058f1ec54bcd30e6e7f354100a2e)
+
+| 项目与正式供给路径 | 最新实况 | D/E 联合验收 |
 | --- | --- | --- |
-| `asset.kind`（枚举名，如 `B1_MODEL`），`asset.professional_ref.{domain,object_id}` | resolver 保留 `professional_ref`，未投影 kind，`d1._c_asset` 仍写入 `kind="B1"`。 | 按实报资产型别映射 D 能力。对 B2/B3 做类型正例及不适用能力拒绝，禁止重造 B1 快照。 |
-| `asset.version.package_version`（B1）或 `professional_version`（B2/B3）、`asset.version.activation_revision`；`professional.package_digest`（B1）或 `definition_digest`（B2/B3）、`professional.review_revision` | resolver 正确取文本版本并把生效代次写入 `professional_content.activation_revision`。D1 取 `package_digest` 或 `item.digest`，后者不由实际 resolver 提供，也未读 B2/B3 `definition_digest`。`_c_version` 只比较 `target.asset_version` 文本。独立 `validate_asset_reference` 用摘要／生效代次文本别名匹配 `contract_revision`，未把它变成 Exact。 | 留存类型对应的专业版本、摘要、生效代次，按能力校验。测试同文本版本但摘要或代次不同必须拒绝。 |
-| GET 带 `version,digest,activation_revision` 时返回 `exact_reference`。B1 单元附 `iri,semantic_kind` 以及有值时的 `annotation_revision` | `asset_resolver._context` 只传 `level`、`view`，不发送 Exact，也不保留返回的 `exact_reference`。调用方当前无法通过该路径证明按请求 Exact 解析。 | HTTP 从可信任务透传 Exact，并核对回显。进程内同样使用 `ExactReference`。测试缺项、旧代次和错 IRI/类型拒绝。 |
-| `execution.status`、`execution.references.dependency.{resource,object_id,revision}`、`compatibility_ref`、可选 `evidence_id`（后二者位于 `execution.references`） | resolver 将 `COMPATIBLE` 转成 `READY`，其余为 `NOT_READY`。`dependency/compatibility_ref/evidence_id` 被裁去。D1 找 `execution.version_compatibility.proof_ref`，实际 resolver 不提供；`execution_refs` 只装归一化 `execution`。 | 保留实际 `references` 和兼容引用，明确哪个 ID 可省略，核对同一请求及依赖。A4 旧 `evidence_id` 是可披露已有证据，不能充当本次查询 `call_id`。D3 记录实际兼容引用。 |
-| `execution.references.config_ref.{asset_id,mapping_id,revision,digest}`；C2 回执 `meta.config.{key,revision,digest}` | resolver 将 A4 的扁平 ConfigRef 归一为带 `key` 的结构并检查形状。D1 把 `mapping_id` 同时写入 `mapping_version`；D/E inproc 再读取后者作 ID，并用 `c2_status` 最新 ref 构造请求，未比对 D1 保留的完整 config。 | 分开 A5 发布修订、Mapping ID 及 C2 运行修订/摘要。D2 核对当前 ACTIVE 与已审定依赖及实际回执。切换或失效关闭，避免静默换配置。 |
-| C2 `QueryRequest={config,call_id,query}`。`Query` 支持 `object_item,field_item,subject,operation,descending,limit,offset`，形状由 BE-10 校验 | HTTP 投影 `payload.query_ir or payload`，只有内层确为完整 QueryRequest 才满足正式入口。inproc 从扁平 `payload` 取 `object_item/entity_type`、`field_item/select[0]`，由 ctx 取 limit；拒绝非空 filters，默认构造 LIST，丢弃 `operation/subject/descending/offset`，多个选择项可能被截为首项。 | 两种接缝用相同结构化查询、确切配置及调用号。COUNT/LIST、subject、分页及单跳应一致。对 filters、多列、多跳和不适用字段明确拒绝。 |
-| HTTP `meta.{call_id,config,scope_ref,has_more}`；进程内 `QueryResult.call_id/config.ref/scope_ref/has_more` | HTTP 消费端只投影旧摘要 `raw_ref`、结果和耗时，4 个回执字段未传给 D3。inproc 项目部分保留但把 config 转字符串，允许回退请求 call ID，未核对真正返回值；D2 以 `row_count >= limit` 推断截断。D3 顶层 `config_ref` 用计划态的运行版本，`c2` 仅在 D2 传回时存在。 | 两种接缝逐项对照实际回执，D3 记结构化 ConfigRef、实际调用号、Scope 引用和 `has_more`，按同一执行号与 G2 对账。测试空集、恰满末页、配置更换、范围撤销、调用号不符及证据写入失败。 |
+| 资产种类与版本。`asset.kind`、`asset.version.{package_version\|professional_version,activation_revision}`，`professional.{package_digest\|definition_digest,review_revision}`。请求以 `version,digest,activation_revision` 传 Exact，B1 单元可加 `iri,semantic_kind,annotation_revision`，回显 `exact_reference`。 | **部分完成**。resolver 读取文本版本和生效代次，但实际 GET 只传 `level/view`，丢弃 `asset.kind` 和 Exact 回显。D1 仍用 `kind="B1"`，`_c_version` 只比较文本版本，B2/B3 的 `definition_digest` 未按型别消费。D3 使用 resolved 的 kind，其入口仍可由任务值覆盖。 | 透传并核对可信 Exact，保持正式 kind 和对应专业摘要。测试同文本版本但摘要/生效代次不同、错 IRI 或语义类型。 |
+| 执行依赖与证明。`execution.status`、`execution.references.{dependency,compatibility_ref,evidence_id,config_ref}`。A4 配置引用为扁平 `{asset_id,mapping_id,revision,digest}`。 | **部分完成**。resolver 将 `COMPATIBLE` 映射为 `READY`，并验证后归一化为 C2 `{key:{asset_id,mapping_id},revision,digest}`，但 `execution` 中只保留这一项。D1 看 `execution.version_compatibility.proof_ref`，实际投影未提供。测试替身提供的该形状覆盖了部分 D1 行为。 | 保留完整 `execution.references` 及 `dependency.{resource,object_id,revision}`，兼容证明用正式路径。`evidence_id` 可按授权留空，它表示既有可披露证据。查询回执关联本次实际 `call_id`。 |
+| D1 候选选择与 A5 发布修订。A4 BE-09 没有 `execution.candidates` 或 `mappings` 的供给承诺。 | **部分完成**。`_pick_mapping` 拒绝多候选无匹配或不唯一，单候选却会跳过提示检查，多候选在一个字段相等时即可纳入匹配，能选中与其他提示冲突的候选。无候选返回空选择，D1 继续沿用现有单条配置或空配置。真实 resolver 不供候选，选中 Mapping 与配置键没有共同复核，`mapping_version` 仍填写 ID。 | 先获取正式、有界且完整的获权候选集，同一候选满足所有已给约束及配置键一致性后才执行。无候选、歧义、提示冲突按契约关闭。`mapping_id`、A5 发布修订及 C2 运行修订独立留存。确切单 Mapping 执行可以用已有端口。 |
+| D2 请求形状与 ACTIVE 复核。正式 C2 HTTP `query_ir:{config,call_id,query}` 与进程内 `QueryRequest` 同形，`query` 承载 `object_item,field_item,subject,operation,descending,limit,offset`。 | **部分完成**。`query_spec` 已保留 COUNT/LIST、subject、排序、分页参数，并拒绝所读取那一层的多个 `select`。它接受扁平逻辑 `query_ir`，但对完整 `query_ir.query` 找不到 `object_item`。嵌套 filters 被忽略。默认或 ctx 强制的 limit 会让正式 COUNT 因 `QUERY_SHAPE_UNSUPPORTED` 拒绝，LIST 的请求 limit 也可被 ctx 覆盖。inproc 以 `mapping_version` 构造 key，只查当前 ACTIVE，未对照 D1 已审定 ConfigRef。 | 正规化同一受信请求，按操作验证语义，COUNT 不注入分页，分别测试 LIST 的页大小/末页和 subject。明确拒绝嵌套 filters、多字段和不支持形状。执行前核对 ACTIVE 完整引用、A5 发布修订和已审定依赖。 |
+| D2/D3 实际回执。HTTP `meta.{call_id,config,scope_ref,has_more}`，进程内 `QueryResult.call_id/config.ref/scope_ref/has_more`。 | **部分完成**。HTTP 可转发完整请求并读行，仍只用旧摘要形成 `raw_ref`，丢弃实际回执。inproc 已把四个值带到 `c2`，但配置为字符串、缺调用号时回退请求值。D3 新测覆盖已有 Mapping ID、代次、证明和运行版本，顶层 `config_ref` 仍为计划态修订文本，HTTP 路径的完整回执未进入 D3。 | 验证并存储同一任务的实际调用号、结构化配置、Scope 引用及 `has_more`。旧 `sparql_digest` 仍为配置摘要，新 `submitted_sparql_digest` 标识 C2 提交给 Ontop 适配器的 SPARQL 字节，实际 SQL 与结果摘要按各自证据契约记录。 |
 
-B2.2 指标和 B2.3 规则按各自正式定义、A6 版本和专业执行授权处理。E 固定服务以自身发布定义解析每一步所需的正式资产和授权。B3 专业内容按其类型提供认知内容或明确专业能力。这些场景使用 C2 时由实际步骤声明关系查询依赖。D1 当前对正式路径统一要求 `READY`，A4 的现有 BE-08 ExecutionReferences 则只面向已装配的 B1 依赖，因此 D1 会阻断某些独立专业消费。正式 B2/B3/C1 权威、对应执行接缝及 E 步骤联验在当前环境 **BLOCKED**。 [实际 D1](../../ontoexec/app/d1.py#L61) [inproc 适配](../../ontoexec/app/c2_inproc.py#L42) [HTTP 适配](../../ontoexec/app/adapters_http.py#L42) [D2 回执](../../ontoexec/app/d2.py#L74) [D3 证据](../../ontoexec/app/d3.py#L111)
+在隔离工作树用实际 D/E resolver、HTTP/inproc 适配器和 A/B/C Provider 做非破坏性探针。对 A4 HTTP 投影使用符合 BE-09 形状的替代响应，对 C2 使用 TestClient 和 RDFLib 替代传输。确认单候选提示冲突、唯一部分匹配、正式 QueryRequest 被 inproc 拒绝、嵌套 filters 被忽略、COUNT 被附带 limit 后遭拒，以及 LIST 在已审定 ConfigRef 不符时仍采用当前 ACTIVE。HTTP 可读正式查询行，但没有传递实际 `meta` 回执。D3 新增证据断言以进程内字典替换存储执行，没有访问数据库。上述差异来自未修改的 D/E 接缝。 [实际 resolver](../../ontoexec/app/asset_resolver.py#L77) [D1](../../ontoexec/app/d1.py#L62) [inproc](../../ontoexec/app/c2_inproc.py#L40) [HTTP](../../ontoexec/app/adapters_http.py#L42) [D3](../../ontoexec/app/d3.py#L111)
+
+B2.2 指标和 B2.3 规则按正式定义、A6 版本和专业权限处理。E 固定服务以自身发布定义逐步解析依赖。B3 内容按类型供认知使用或由明确专业能力消费。仅声明关系查询的步骤需要 C2 依赖。当前 D1 正式路径统一要求 `READY`，既有 BE-08 引用层只面向已装配的 B1 依赖，其他专业和 E 步骤需按各自契约联验。
 
 ## 测试与范围验收
 
 - **先失败再通过。** 修复前，下面两个测试节点共 6 个用例失败：5 个配置变化误报 `COMPATIBLE`，1 个 HTTP 回执缺 `call_id`。修复后同命令 6 passed。之后加入同宿主上游故障断言，再执行下列定向与全量回归。
-- **交付轮重新执行，定向 345 passed、全量 744 passed**。两组均 0 failed、0 skipped，各有一条 Starlette TestClient 的 httpx 弃用提示。D/E 在关闭 fixture bootstrap 后复跑 `test_d1_exact_context.py`，2 项通过，验证层级为现有替身。
-- 另用 TestClient 和注入的测试 Provider 核对 HTTP 投影，返回 Provider 实际的调用号、配置、Scope 引用和分页标记。Provider 未提供可信 SPARQL 摘要时，HTTP 省略 `submitted_sparql_digest`，旧 `sparql_digest` 保留配置摘要。
+- **最新主线复验，定向 345 passed、全量 744 passed**。两组均 0 failed、0 skipped，各有一条 Starlette TestClient 的 httpx 弃用提示。D/E 在关闭 fixture bootstrap 后复验 `test_d1_exact_context.py` 及 `test_c2_inproc_spec.py`，8 项通过，0 failed、0 skipped。另用内存存储替代运行 D3 证据断言，通过。
+- 同宿主 HTTP/inproc 套件覆盖 Exact 配置漂移、COUNT/LIST、subject、分页、撤权和故障。另在本轮用真实 C2 Facade 与 D/E HTTP 适配器对照了实际 Provider 元数据，确认 D/E 的现有投影差异。Provider 无可信摘要时 HTTP 省略该可选字段，旧 `sparql_digest` 保留配置摘要。
 - 使用既有虚拟环境 Python 3.13.8、FastAPI 0.161.1、Pydantic 2.13.5、pytest 9.1.1、RDFLib 7.6.0、httpx 0.28.1、mysql-connector-python 26.7.0。仓库声明 Pydantic 2.14.1，此版本 **NOT_VERIFIED**。本轮再次比对隔离工作树的固定 TTL 与 Git blob，LF 原始字节一致。SHA-256 为 `e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3`，匹配正式摘要。
 - 运行的是真实 A4、C2、INT-02 组件和 HTTP Facade，使用合成持久化、身份/授权和 RDFLib 替代传输。未连接正式 MySQL/Ontop，也未写审批、授权或生产回执。交付前 `git diff --check` 和 9 文件清单均通过核对。
 
-前两个测试节点用于实施轮复现及修复验证。定向与全量命令已在交付轮重新执行。
+前两个测试节点用于实施轮复现及修复验证。恢复交付轮执行以下定向与全量命令。
 
 ```powershell
 # 在隔离工作树 modules/ontologymodel 下
@@ -103,19 +113,17 @@ $python = 'C:\Users\Richard\.venv\Scripts\python.exe'
 
 # 在隔离工作树 ontoexec 下，复用同一解释器
 $env:DE_SKIP_TEST_BOOTSTRAP = '1'
-& $python -m pytest -q --tb=short -p no:cacheprovider -o addopts='' tests/test_d1_exact_context.py
+& $python -m pytest -q --tb=short -p no:cacheprovider -o addopts='' tests/test_d1_exact_context.py tests/test_c2_inproc_spec.py
 ```
 
-## 真实联验前置条件
+## #240 真实联验前置条件
 
 | 负责方 | 最小前置条件 |
 | --- | --- |
-| #240 宿主及联调负责人 | 确认获准的共享宿主、版本、测试租户与数据预期、MySQL 元数据/事实库和迁移版本、只读方式及允许的审计写入。使用同一 INT-02 装配及请求 evidence。 |
-| A/B/C 与 G1 | 提供生效且获批的 B1 Exact、A5 当前 PUBLISHED 修订和正式 item ID、C1 正式可用资源，以及与其绑定的 ACTIVE C2 ConfigRef、已验证的 Ontop 实例和真实 Scope 下推证明。另确认通用 Mapping 候选权威及正式 B2/B3/C1 适用端口。 |
-| #391 D/E 与 G2 | 修正上表字段消费和查询语义。先以一个授权任务对照同一 Exact、Mapping 修订、ConfigRef、call ID、Scope 引用和实际返回，随后验证撤权、漂移、故障及 D3/G2 同任务对账。 |
+| #240 宿主及联调负责人 | 确认联调部署、测试租户、可对照的用例数据和预期行数、MySQL 元数据/事实库和迁移版本、获准只读连接及允许的审计写入。按 INT-02 在同一宿主注入 `ExecutionReferences` 和兼容端口，用同一请求 evidence 观察 A4 `COMPATIBLE` 并复核正式依赖。已有宿主和接入说明见 [#240 接入指南](issue-240-trusted-host-integration-guide.md)。 |
+| A/B/C 与 G1 | 准备一条生效且已审核的 B1 Exact、当前 A5 PUBLISHED 修订及正式 item ID、有效 C1 资源、同一 `RuntimeKey` 的确切 ACTIVE C2 ConfigRef 和已验证的 Ontop 绑定。G1 提供同租户真实用户/应用双身份、可撤销委托、请求绑定的正式 `scope_ref` 和实际范围下推证明。正式通用候选供给与 B2/B3/C1 的完整专业装配另按相关权威确认。 |
+| #391 D/E 与 G2 | 先以一个已授权任务核对同一 Exact、Mapping 修订、ConfigRef、Provider call ID、Scope 引用、分页和预期行，再验证撤权、漂移、故障及 D3/G2 同任务对账。用 HTTP/inproc 对照确认上述实际回执，补齐字段及 QueryRequest 差异后完成 #240/#391 联验。 |
 
 ## #391 评论要点
 
-> 核对 `b7055d3` 主线及当前 resolver 后，D1 的替身测试已保留部分精确引用，但实际 A4 HTTP 消费仍缺字段。请从 `asset.kind`、`asset.version.{package_version|professional_version,activation_revision}` 及 `professional.{package_digest|definition_digest}` 取权威值，透传请求 Exact 并核对 `exact_reference`。实际依赖在 `execution.references.dependency`，兼容证明在 `execution.references.compatibility_ref`，已有可披露证据在 `execution.references.evidence_id`。当前 resolver 只保留归一化 `config_ref`，D1 使用的 `execution.version_compatibility.proof_ref` 在真实投影中没有来源。`mapping_id`、A5 发布修订和 C2 运行修订请分别保存。
->
-> A/B/C 交付树复验通过隔离定向 345 项、全量 744 项。受信 A4 会在两次观测的 ConfigRef 漂移时返回 `NOT_READY`，C2 HTTP 直接投影 Provider 的 `meta.call_id/has_more/config/scope_ref`。实际提交到适配器的 SPARQL 摘要使用新增 `meta.generated.submitted_sparql_digest`，旧 `sparql_digest` 别名仍为配置摘要。D2 两种接缝请校验完整 QueryRequest、实际回执并交给 D3。正式 Mapping 候选/逻辑投影仍需确认 A5 接缝，真实 MySQL/Ontop、G1 Scope 及 D3/G2 对账待 #240/#391 联验。`#390` 认知消费接口沿用现有契约。
+> A/B/C 已完成受信 Execution Context 两次 ConfigRef 比对，以及 C2 HTTP 实际回执和已提交 SPARQL 字节摘要。D1 候选逻辑、D2 query_spec 和 D3 证据已有主线进展。实际 resolver 仍需透传 Exact 并保留 asset.kind 和完整 execution.references，D2 仍需对齐两种接缝的正式 QueryRequest、实际 ACTIVE 引用及回执。A5 候选权威和安全逻辑投影待共同确认。真实宿主、ACTIVE 配置、Ontop、G1 Scope 与 D3/G2 对账为 #240/#391 联合验收前置条件。
