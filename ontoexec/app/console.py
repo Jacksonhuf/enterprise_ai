@@ -216,6 +216,10 @@ PAGE = r"""<!DOCTYPE html>
   .followups{margin:6px 0 0 0;display:flex;gap:6px;flex-wrap:wrap}
   .followups .fq{border:1px dashed #2e4f66;color:#9fd0ff;border-radius:14px;padding:2px 9px;font-size:11px;cursor:pointer}
   .layer.flash .lc{border-color:#5aa9e6;box-shadow:0 0 0 1px #5aa9e6 inset}
+
+  .a4panel{max-width:980px;margin:0 auto;padding:14px 18px}
+  .a4btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .a4out{background:#0f1a24;border:1px solid #22303d;border-radius:9px;padding:10px 12px;font-size:11.5px;white-space:pre-wrap;max-height:560px;overflow:auto;color:#dbe7f2}
 </style>
 </head>
 <body>
@@ -469,6 +473,7 @@ PAGE = r"""<!DOCTYPE html>
             <span class="avatar bot">D</span>
             <div><b>供应链助手</b><div class="small">用大白话问，回答带依据，可以点开核对</div></div>
             <span style="flex:1"></span>
+            <button class="copybtn" onclick="__openA4()">A4 联调</button>
             <button class="copybtn" onclick="__openDecisions()">历史决策</button>
           </div>
           <div id="chatLog" class="chatlog"></div>
@@ -1816,6 +1821,40 @@ async function __streamAsk(q, cb){
   }
   if (!donePayload) throw new Error('stream ended without done');
   return donePayload;
+}
+
+
+async function __a4Probe(action, level){
+  const out=document.getElementById('a4out'); if(out) out.textContent='请求中…';
+  const r=await api('/demo/v1/a4-probe',{action:action, level:level,
+    asset_id:'ee2895d1e2b74bf4920d5dcb83389992'});
+  if(!out) return;
+  out.textContent = 'HTTP '+r.status+'\n'+JSON.stringify(r.data,null,2);
+}
+async function __a4E2E(){
+  const out=document.getElementById('a4out'); if(out) out.textContent='执行中（真实 A4/C2）…';
+  const r=await api('/demo/v1/e2e',{});
+  if(!out) return;
+  out.textContent = 'HTTP '+r.status+'\n'+JSON.stringify(r.data,null,2);
+}
+async function __openA4(){
+  const ov=document.createElement('div');
+  ov.className='graphoverlay';
+  ov.innerHTML=`<div class="ghead"><b>A4 联调（模拟 F/G）</b>
+      <span class="small">用 console 直连 A/B/C A4，验证 Discover / Context / Bundle / 真实执行</span>
+      <span style="flex:1"></span><button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+    <div class="a4panel">
+      <div class="a4btns">
+        <button class="copybtn" onclick="__a4Probe('discover')">发现资产</button>
+        <button class="copybtn" onclick="__a4Probe('context','SUMMARY')">SUMMARY</button>
+        <button class="copybtn" onclick="__a4Probe('context','STANDARD')">STANDARD</button>
+        <button class="copybtn" onclick="__a4Probe('context','EXECUTION_CONTEXT')">EXECUTION_CONTEXT</button>
+        <button class="copybtn" onclick="__a4Probe('bundle','STANDARD')">Bundle STANDARD</button>
+        <button class="copybtn" onclick="__a4E2E()">跑真实 D/E 执行（A4+C2+证据）</button>
+      </div>
+      <div id="a4out" class="a4out">先点一个按钮。</div>
+    </div>`;
+  document.body.appendChild(ov);
 }
 
 function copyText(t) {

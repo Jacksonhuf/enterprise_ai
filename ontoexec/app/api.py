@@ -195,6 +195,75 @@ def demo_ask_stream(payload: dict[str, Any] = Body(...)) -> Any:
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+@app.post("/demo/v1/a4-probe")
+def demo_a4_probe(payload: dict[str, Any] = Body(...)) -> Any:
+    """模拟 F/G 直连 A/B/C A4（仅本地联调）。"""
+    import os
+    import httpx
+
+    base = os.getenv("DE_A4_URL", "").rstrip("/")
+    token = os.getenv("DE_A4_SIM_SERVICE_TOKEN", "")
+    delegation = os.getenv("DE_A4_SIM_DELEGATION", "")
+    if not base or not token or not delegation:
+        raise DeError("CAPABILITY_UNAVAILABLE", "A4 联调未配置：需要 DE_A4_URL / DE_A4_SIM_*")
+    headers = {"Authorization": f"Bearer {token}", "X-Delegation-Token": delegation}
+    action = str((payload or {}).get("action") or "discover")
+    asset_id = str((payload or {}).get("asset_id") or "ee2895d1e2b74bf4920d5dcb83389992")
+    level = str((payload or {}).get("level") or "EXECUTION_CONTEXT")
+    try:
+        if action == "discover":
+            r = httpx.get(f"{base}/api/a4/assets", headers=headers, timeout=20)
+        elif action == "bundle":
+            r = httpx.post(f"{base}/api/a4/context-bundle",
+                           json={"references": [{"asset_id": asset_id}], "view": "CONSUMER",
+                                 "level": level, "depth": 1,
+                                 "budget": {"response_bytes": 32768, "seconds": 10}},
+                           headers=headers, timeout=20)
+        else:
+            r = httpx.get(f"{base}/api/a4/assets/{asset_id}/context",
+                          params={"level": level}, headers=headers, timeout=20)
+        body = r.json() if "json" in (r.headers.get("content-type") or "") else {"text": r.text[:4000]}
+        return {"status": r.status_code, "action": action, "body": body}
+    except httpx.HTTPError as exc:
+        raise DeError("CAPABILITY_UNAVAILABLE", f"A4 不可达：{type(exc).__name__}")
+
+
+@app.post("/demo/v1/e2e")
+def demo_e2e(payload: dict[str, Any] = Body(...)) -> Any:
+    """模拟 F/G 触发一次 D/E 真实执行（A4 + C2 + 证据）。"""
+    from . import d, store
+    from .adapters import MockAuthAdapter
+    from .fg_context import authorization
+    import os
+    import uuid
+
+    class SimAuth:
+        headers = {"Authorization": f"Bearer {os.getenv('DE_A4_SIM_SERVICE_TOKEN', '')}",
+                   "X-Delegation-Token": os.getenv("DE_A4_SIM_DELEGATION", "")}
+
+        def decide(self, principal, resource, action, context):
+            return MockAuthAdapter().decide(principal, resource, action, context)
+
+    os.environ.setdefault("DE_A4_TIMEOUT_SECONDS", "30")
+    os.environ["DE_A4_TIMEOUT_SECONDS"] = "30"
+    token = authorization.set(SimAuth())
+    try:
+        env = {
+            "task_id": str((payload or {}).get("task_id") or f"tsk_console_e2e_{uuid.uuid4().hex[:8]}"),
+            "capability_type": str((payload or {}).get("capability_type") or "RELATIONAL_SEMANTIC_QUERY"),
+            "target": {"asset_id": str((payload or {}).get("asset_id") or "ee2895d1e2b74bf4920d5dcb83389992")},
+            "payload": {"query_ir": {"query": {"object_item": "customer-order", "operation": "COUNT"}}},
+            "execution_options": {"timeout_ms": 30000},
+            "correlation_context": {"request_id": "req_console_e2e"},
+            "principal_context": {"user_id": "u_manager", "roles": ["manager"]},
+        }
+        out, status = d.handle(env)
+        evidence = store.get_evidence(out.get("evidence_ref")) if out.get("evidence_ref") else None
+        return {"http_status": status, "result": out, "evidence": evidence}
+    finally:
+        authorization.reset(token)
+
+
 @app.post("/demo/v1/ask")
 def demo_ask(payload: dict[str, Any] = Body(...)) -> Any:
     _validate_json_body(payload)
