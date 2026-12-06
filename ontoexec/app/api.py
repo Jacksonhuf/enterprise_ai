@@ -244,8 +244,18 @@ def demo_e2e(payload: dict[str, Any] = Body(...)) -> Any:
         def decide(self, principal, resource, action, context):
             return MockAuthAdapter().decide(principal, resource, action, context)
 
-    os.environ.setdefault("DE_A4_TIMEOUT_SECONDS", "30")
-    os.environ["DE_A4_TIMEOUT_SECONDS"] = "30"
+    # 本地联调端点：临时切到真实模式，调用结束恢复，避免影响 8033 的 mock 对话。
+    keys = ("DE_A4_MODE", "DE_A4_URL", "DE_C2_MODE", "DE_C2_URL",
+            "DE_FG_DOWNSTREAM", "DE_A4_TIMEOUT_SECONDS")
+    saved = {key: os.environ.get(key) for key in keys}
+    os.environ.update({
+        "DE_A4_MODE": "abc",
+        "DE_A4_URL": os.getenv("DE_A4_URL") or "http://127.0.0.1:18082",
+        "DE_C2_MODE": "http",
+        "DE_C2_URL": os.getenv("DE_C2_URL") or "http://127.0.0.1:18082",
+        "DE_FG_DOWNSTREAM": "integrated",
+        "DE_A4_TIMEOUT_SECONDS": "30",
+    })
     token = authorization.set(SimAuth())
     try:
         env = {
@@ -262,6 +272,11 @@ def demo_e2e(payload: dict[str, Any] = Body(...)) -> Any:
         return {"http_status": status, "result": out, "evidence": evidence}
     finally:
         authorization.reset(token)
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 @app.post("/demo/v1/ask")

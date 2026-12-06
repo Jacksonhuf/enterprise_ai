@@ -239,6 +239,7 @@ PAGE = r"""<!DOCTYPE html>
   <div class="g">业务场景</div>
   <div class="tab" data-view="scenario"><span class="t">业务场景</span></div>
   <div class="tab" data-view="chat"><span class="t">直接提问</span></div>
+    <div class="tab" data-view="a4"><span class="t">A4 联调</span></div>
   <div class="g">数据接入</div>
   <div class="tab" data-view="upstream"><span class="t">数据概览</span></div>
   <div class="tab" data-view="assets"><span class="t">资料目录</span></div>
@@ -473,7 +474,6 @@ PAGE = r"""<!DOCTYPE html>
             <span class="avatar bot">D</span>
             <div><b>供应链助手</b><div class="small">用大白话问，回答带依据，可以点开核对</div></div>
             <span style="flex:1"></span>
-            <button class="copybtn" onclick="__openA4()">A4 联调</button>
             <button class="copybtn" onclick="__openDecisions()">历史决策</button>
           </div>
           <div id="chatLog" class="chatlog"></div>
@@ -506,6 +506,22 @@ PAGE = r"""<!DOCTYPE html>
     </div>
   </section>
 
+
+  <section class="view" id="v-a4">
+    <div class="card">
+      <h3>A4 联调（模拟 F/G）<span class="hint">用 console 直连 A/B/C，验证 Discover / Context / Bundle / 真实执行</span></h3>
+      <div class="a4btns">
+        <button class="copybtn" onclick="__a4Probe('discover')">发现资产</button>
+        <button class="copybtn" onclick="__a4Probe('context','SUMMARY')">SUMMARY</button>
+        <button class="copybtn" onclick="__a4Probe('context','STANDARD')">STANDARD</button>
+        <button class="copybtn" onclick="__a4Probe('context','EXECUTION_CONTEXT')">EXECUTION_CONTEXT</button>
+        <button class="copybtn" onclick="__a4Probe('bundle','STANDARD')">Bundle STANDARD</button>
+        <button class="copybtn" onclick="__a4E2E()">跑真实 D/E 执行（A4+C2+证据）</button>
+      </div>
+      <div id="a4out" class="a4out">先点一个按钮。注意：真实执行约 30 秒。</div>
+      <div class="note" style="margin-top:8px">仅本地联调；使用受信委托身份，不等同于 F/G tenant42 真实身份。</div>
+    </div>
+  </section>
 </main>
 </div><!-- /shell -->
 
