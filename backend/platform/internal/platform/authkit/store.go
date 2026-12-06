@@ -21,6 +21,7 @@ type persistedState struct {
 	Identities    map[string]string           `json:"identities"`
 	RefreshTokens map[string]RefreshRecord    `json:"refresh_tokens"`
 	RevokedAccess map[string]time.Time        `json:"revoked_access"`
+	LogoutTokens  map[string]time.Time        `json:"logout_tokens"`
 	LoginStates   map[string]LoginStateRecord `json:"login_states"`
 }
 
@@ -41,6 +42,7 @@ func NewFileStore(path string) (*FileStore, error) {
 			Identities:    map[string]string{},
 			RefreshTokens: map[string]RefreshRecord{},
 			RevokedAccess: map[string]time.Time{},
+			LogoutTokens:  map[string]time.Time{},
 			LoginStates:   map[string]LoginStateRecord{},
 		},
 	}
@@ -76,6 +78,9 @@ func (s *FileStore) initialize() {
 	}
 	if s.state.RevokedAccess == nil {
 		s.state.RevokedAccess = map[string]time.Time{}
+	}
+	if s.state.LogoutTokens == nil {
+		s.state.LogoutTokens = map[string]time.Time{}
 	}
 	if s.state.LoginStates == nil {
 		s.state.LoginStates = map[string]LoginStateRecord{}
@@ -310,6 +315,55 @@ func (s *FileStore) RevokeUserRefresh(ctx context.Context, userID string, at tim
 	return nil
 }
 
+func (s *FileStore) RevokeUserSessionsForLogout(
+	ctx context.Context, userID, logoutTokenHash string, replayUntil, at time.Time,
+) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(logoutTokenHash) == "" ||
+		!replayUntil.After(at) {
+		return false, errors.New("logout revocation record is incomplete")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cleanupExpiredLocked(at.UTC())
+	if previous, exists := s.state.LogoutTokens[logoutTokenHash]; exists && previous.After(at) {
+		return false, nil
+	}
+	user, ok := s.state.Users[userID]
+	if !ok {
+		return false, ErrIdentityNotFound
+	}
+	previousUser := user
+	previousRefresh := map[string]RefreshRecord{}
+	previousLogout, hadPreviousLogout := s.state.LogoutTokens[logoutTokenHash]
+	user.SessionVersion++
+	user.UpdatedAt = at.UTC()
+	s.state.Users[userID] = user
+	for hash, record := range s.state.RefreshTokens {
+		if record.UserID == userID && record.RevokedAt.IsZero() {
+			previousRefresh[hash] = record
+			record.RevokedAt = at.UTC()
+			s.state.RefreshTokens[hash] = record
+		}
+	}
+	s.state.LogoutTokens[logoutTokenHash] = replayUntil.UTC()
+	if err := s.saveLocked(); err != nil {
+		s.state.Users[userID] = previousUser
+		for hash, record := range previousRefresh {
+			s.state.RefreshTokens[hash] = record
+		}
+		if hadPreviousLogout {
+			s.state.LogoutTokens[logoutTokenHash] = previousLogout
+		} else {
+			delete(s.state.LogoutTokens, logoutTokenHash)
+		}
+		return false, err
+	}
+	return true, nil
+}
+
 func (s *FileStore) RevokeRefreshToken(ctx context.Context, hash string, at time.Time) (RefreshRecord, error) {
 	if err := ctx.Err(); err != nil {
 		return RefreshRecord{}, err
@@ -462,6 +516,11 @@ func (s *FileStore) cleanupExpiredLocked(now time.Time) {
 	for tokenID, expiresAt := range s.state.RevokedAccess {
 		if !expiresAt.After(now) {
 			delete(s.state.RevokedAccess, tokenID)
+		}
+	}
+	for hash, expiresAt := range s.state.LogoutTokens {
+		if !expiresAt.After(now) {
+			delete(s.state.LogoutTokens, hash)
 		}
 	}
 }

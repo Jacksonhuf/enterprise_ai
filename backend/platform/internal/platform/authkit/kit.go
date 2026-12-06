@@ -15,6 +15,11 @@ import (
 	"golang.org/x/oauth2"
 )
 
+const (
+	backchannelLogoutEvent = "http://schemas.openid.net/event/backchannel-logout"
+	logoutTokenMaxAge      = 5 * time.Minute
+)
+
 type Kit struct {
 	cfg        Config
 	store      Store
@@ -86,16 +91,76 @@ func (k *Kit) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/authkit/config", k.config)
 	mux.HandleFunc("GET /api/v1/authkit/oidc/start", k.start)
 	mux.HandleFunc("GET /api/v1/authkit/oidc/callback", k.callback)
+	mux.HandleFunc("POST /api/v1/authkit/oidc/backchannel-logout", k.backchannelLogout)
 	mux.HandleFunc("GET /api/v1/authkit/session", k.session)
 	mux.HandleFunc("POST /api/v1/authkit/refresh", k.refresh)
 	mux.HandleFunc("POST /api/v1/authkit/logout", k.logout)
 	return mux
 }
 
+func (k *Kit) backchannelLogout(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	if err := r.ParseForm(); err != nil {
+		writeError(w, http.StatusBadRequest, "INVALID_LOGOUT_TOKEN", "退出通知格式无效")
+		return
+	}
+	raw := strings.TrimSpace(r.Form.Get("logout_token"))
+	if raw == "" {
+		writeError(w, http.StatusBadRequest, "INVALID_LOGOUT_TOKEN", "缺少 logout_token")
+		return
+	}
+	logoutToken, err := k.verifier.Verify(r.Context(), raw)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "INVALID_LOGOUT_TOKEN", "退出令牌校验失败")
+		return
+	}
+	var claims oidcClaims
+	if err := logoutToken.Claims(&claims); err != nil || logoutToken.Subject == "" ||
+		!hasBackchannelLogoutEvent(claims) {
+		writeError(w, http.StatusBadRequest, "INVALID_LOGOUT_TOKEN", "退出令牌声明不完整")
+		return
+	}
+	if _, present := claims["nonce"]; present {
+		writeError(w, http.StatusBadRequest, "INVALID_LOGOUT_TOKEN", "退出令牌不得包含 nonce")
+		return
+	}
+	now := k.now().UTC()
+	if logoutToken.IssuedAt.IsZero() || logoutToken.IssuedAt.Before(now.Add(-logoutTokenMaxAge)) ||
+		logoutToken.IssuedAt.After(now.Add(5*time.Second)) {
+		writeError(w, http.StatusBadRequest, "INVALID_LOGOUT_TOKEN", "退出令牌签发时间无效")
+		return
+	}
+	user, err := k.store.Find(r.Context(), Identity{
+		Issuer: k.cfg.IssuerURL, Subject: logoutToken.Subject,
+	})
+	if errors.Is(err, ErrIdentityNotFound) || errors.Is(err, ErrIdentityDisabled) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "IDENTITY_PROVIDER_UNAVAILABLE", "退出状态暂不可用")
+		return
+	}
+	replayUntil := now.Add(logoutTokenMaxAge)
+	if !logoutToken.Expiry.IsZero() && logoutToken.Expiry.Before(replayUntil) {
+		replayUntil = logoutToken.Expiry.UTC()
+	}
+	if _, err := k.store.RevokeUserSessionsForLogout(
+		r.Context(), user.ID, hashToken(raw), replayUntil, now,
+	); err != nil {
+		writeError(w, http.StatusServiceUnavailable, "IDENTITY_PROVIDER_UNAVAILABLE", "退出状态暂不可用")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+}
+
 func (k *Kit) config(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"enabled": true, "provider_name": k.ProviderName(),
 		"login_url": k.LoginURL(), "callback_url": k.cfg.RedirectURL,
+		"backchannel_logout_url": "/api/v1/authkit/oidc/backchannel-logout",
 	})
 }
 
@@ -360,6 +425,15 @@ func secureEqual(left, right string) bool {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(left), []byte(right)) == 1
+}
+
+func hasBackchannelLogoutEvent(claims oidcClaims) bool {
+	events, ok := claims["events"].(map[string]any)
+	if !ok {
+		return false
+	}
+	_, ok = events[backchannelLogoutEvent]
+	return ok
 }
 
 func publicUser(user User) map[string]any {

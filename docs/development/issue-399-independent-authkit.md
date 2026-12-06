@@ -47,6 +47,7 @@ Authorization: Bearer <access-jwt>
 | GET | `/api/v1/authkit/config` | Provider and login-entry discovery |
 | GET | `/api/v1/authkit/oidc/start` | Start Authorization Code + PKCE |
 | GET | `/api/v1/authkit/oidc/callback` | Validate callback and create session |
+| POST | `/api/v1/authkit/oidc/backchannel-logout` | Consume a signed OIDC logout token and revoke all user sessions |
 | GET | `/api/v1/authkit/session` | Read current authenticated identity |
 | POST | `/api/v1/authkit/refresh` | Rotate Refresh Token and Access Token |
 | POST | `/api/v1/authkit/logout` | Revoke current Access JWT and refresh family |
@@ -99,6 +100,11 @@ identities remain disabled because the AuthKit resolver is authoritative.
 - Refresh tokens are random opaque values. Only SHA-256 hashes are persisted.
 - Refresh rotation is single use; reuse of an old token is rejected.
 - Logout revokes the current Access JWT ID and the user's refresh family.
+- Backchannel Logout verifies the IdP signature, issuer, audience, expiry,
+  maximum age, `events` member and absence of `nonce`.
+- A valid Logout Token increments the user's session version and revokes every
+  current Refresh Token atomically. Replaying the same token is idempotent and
+  does not revoke a newer login.
 - User status, tenant allowlist and role are re-read from AuthKit state on every
   authenticated request.
 - Browser cookies are HttpOnly and Secure by default. Production does not fall
@@ -134,3 +140,21 @@ primitives and application-owned interfaces.
 - User provisioning and email-conflict rejection.
 - JWT authentication, refresh rotation/reuse rejection and logout revocation.
 - Host-dependency import guard.
+
+## Keycloak Backchannel Logout
+
+Configure the `cognara` client with:
+
+```text
+Backchannel logout URL:
+https://app.bennusoar.com/api/v1/authkit/oidc/backchannel-logout
+
+Backchannel logout session required:
+false
+```
+
+Keycloak does not send a Backchannel Logout merely because a user is disabled.
+For immediate revocation, the IdP/operations workflow must invoke Keycloak's
+**Logout user** action (or an equivalent revocation notification) after
+disabling the account. AuthKit then rejects all access and refresh tokens
+issued before that logout event.
