@@ -1734,8 +1734,9 @@ async function __replayDecision(id){
 
 function __shortId(x){ return String(x||'').replace(/^exe_/,'').slice(0,10); }
 function __toolLabel(id){
-  const m = {query_orders:'查订单', metric:'算指标', order_chain:'查订单链路', risk_rule:'校验交期规则',
-             s1:'步骤 1', s2:'步骤 2', s3:'步骤 3', s4:'步骤 4', s5:'步骤 5'};
+  const m = {RELATIONAL_SEMANTIC_QUERY:'查订单/库存', BASIC_METRIC:'算指标', BASIC_RULE:'校验规则',
+             GRAPH_QUERY:'查关系', DOCUMENT_RETRIEVAL:'查文件',
+             query_orders:'查订单', metric:'算指标', order_chain:'查订单链路', risk_rule:'校验交期规则'};
   return m[id] || id || '步骤';
 }
 function __toolCard(res, refs){
@@ -1743,9 +1744,9 @@ function __toolCard(res, refs){
   const bad=steps.filter(x=>x.status && x.status!=='SUCCESS').length;
   const stLabel = st => ({SUCCESS:'成功', EMPTY:'空结果', FAILED:'失败', PARTIAL:'部分成功'}[st] || st || '');
   const rows=steps.map((x,i)=>`<div class="trow"><span class="tstat ${esc(x.status||'')}">${x.status==='SUCCESS'?'✓':x.status==='EMPTY'?'○':'!'}</span>
-    ${i+1}. ${esc(__toolLabel(x.id))} <span class="tsub">${esc(stLabel(x.status))} · ${esc(__shortId(x.execution_id))}</span></div>`).join('')
+    ${i+1}. ${esc(__toolLabel(x.capability || x.id))} <span class="tsub">${esc(stLabel(x.status))} · ${esc(__shortId(x.execution_id))}</span></div>`).join('')
     || `<div class="trow">直接查数/算数</div>`;
-  return `<div class="toolcard"><div class="thead" onclick="this.parentElement.classList.toggle('open')">▸ 本轮调用 ${steps.length||1} 次${bad?' · 有 '+bad+' 步未成功':''}</div>
+  return `<div class="toolcard"><div class="thead" onclick="this.parentElement.classList.toggle('open')">▸ 这次查了 ${steps.length||1} 步${bad?' · 有 '+bad+' 步未成功':''}</div>
     <div class="tbody">${rows}<div class="tsub" style="margin-top:4px">证据 ${refs.length} 份；点右侧「依据」看链条</div></div></div>`;
 }
 function __citations(refs){
@@ -1754,8 +1755,13 @@ function __citations(refs){
 }
 function __followups(data){
   let qs=[];
-  if(data && data.commitment){ qs=['如果加班赶工呢？','换替代芯片呢？','如果只做 300 台呢？']; }
-  else { qs=['这张订单的缺口呢？','有没有相关规则？']; }
+  const opts=(data.options||[]).map(o=>o.name).filter(Boolean);
+  if(opts.length) qs.push(`如果走「${opts[0]}」呢？`);
+  const gaps=(data.gaps||[]).filter(g=>Number(g.gap)>0);
+  if(gaps.some(g=>String(g.item||'').includes('CHIP'))) qs.push('换替代芯片呢？');
+  if(data.commitment) qs.push('如果只做 300 台呢？');
+  if(!qs.length) qs=['这张订单的缺口呢？','有没有相关规则？'];
+  qs=qs.slice(0,3);
   return `<div class="followups">${qs.map(q=>`<span class="fq" onclick="askSample('${esc(q)}')">${esc(q)}</span>`).join('')}</div>`;
 }
 function __gotoLayer(i){
@@ -1776,6 +1782,40 @@ async function __typeInto(el, text){
     el.textContent=text.slice(0,i+step);
     await new Promise(r=>setTimeout(r,16));
   }
+}
+
+
+async function __streamAsk(q, cb){
+  const resp = await fetch('/demo/v1/ask/stream', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({question:q, user:'u_manager'})
+  });
+  if (!resp.ok || !resp.body) throw new Error('stream unavailable');
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  let donePayload = null;
+  while (true) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, {stream:true});
+    let idx;
+    while ((idx = buf.indexOf('\n\n')) >= 0) {
+      const block = buf.slice(0, idx); buf = buf.slice(idx + 2);
+      let evt = 'message'; let data = '';
+      block.split('\n').forEach(line => {
+        if (line.startsWith('event:')) evt = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      });
+      if (!data) continue;
+      let obj; try { obj = JSON.parse(data); } catch (e) { continue; }
+      if (evt === 'step' && cb.onStep) cb.onStep(obj);
+      else if (evt === 'token' && cb.onToken) cb.onToken(obj.text || '');
+      else if (evt === 'done') donePayload = obj;
+    }
+  }
+  if (!donePayload) throw new Error('stream ended without done');
+  return donePayload;
 }
 
 function copyText(t) {
@@ -2000,8 +2040,22 @@ async function sendChat() {
   chatAdd('user', q);
   $('#chatInput').value = '';
   const pending = chatAdd('bot', '正在理解问题并调用后端…');
-  const r = await api('/demo/v1/ask', { question: q, user: 'u_manager' });
-  const d = r.data || {};
+  const bubbleEl = pending && pending.querySelector('.bubble');
+  const liveExtra = document.createElement('div');
+  liveExtra.className = 'msg-extras';
+  if (pending) pending.insertAdjacentElement('afterend', liveExtra);
+  let liveSteps = [];
+  let streamed = '';
+  let d = {};
+  try {
+    d = await __streamAsk(q, {
+      onStep: st => { liveSteps.push(st); liveExtra.innerHTML = __toolCard({steps: liveSteps}, []); },
+      onToken: t => { streamed += t; if (bubbleEl) bubbleEl.textContent = streamed; }
+    });
+  } catch (e) {
+    const r = await api('/demo/v1/ask', { question: q, user: 'u_manager' });
+    d = r.data || {};
+  }
   const log = $('#chatLog');
   const last = pending || log.lastElementChild;
   const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
@@ -2011,12 +2065,10 @@ async function sendChat() {
     shown = shown.replace(/[（(]?数据时点[^。\n]{0,48}[。）)]?/g, '')
                  .replace(/[（(]?凭据号[：:][^。\n]{0,48}[。）)]?/g, '')
                  .replace(/[，,；;]\s*。/g, '。').replace(/。{2,}/g, '。').trim();
-    __typeInto(last.querySelector('.bubble'), shown);
-    const extra = document.createElement('div');
-    extra.className = 'msg-extras';
-    extra.innerHTML = __toolCard(d.result||{}, refs) + __citations(refs)
-                    + __followups(((d.result||{}).data)||{});
-    last.insertAdjacentElement('afterend', extra);
+    if (streamed) { if (bubbleEl) bubbleEl.textContent = shown; }
+    else { __typeInto(last.querySelector('.bubble'), shown); }
+    liveExtra.innerHTML = __toolCard(d.result||{}, refs) + __citations(refs)
+                        + __followups(((d.result||{}).data)||{});
   }
   // 气泡只留回答本身：状态/时点/凭据号/按钮全部移到右侧面板
   if (refs.length) {

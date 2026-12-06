@@ -535,6 +535,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         if result["status"] == "FAILED":
             step_log.append({
                 "id": sid,
+                "capability": cap,
                 "execution_id": result["execution_id"],
                 "status": "FAILED",
                 "error": result.get("error"),
@@ -555,6 +556,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         if result["status"] == "EMPTY" and (step.get("on_empty") or "CONTINUE") == "FAIL":
             step_log.append({
                 "id": sid,
+                "capability": cap,
                 "execution_id": result["execution_id"],
                 "status": "EMPTY",
             })
@@ -569,7 +571,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
                 "evidence_refs": evidence_refs,
             }
         scope[step.get("output_as") or sid] = _as_scope(result["data"] or {})
-        step_log.append({"id": sid, "status": result["status"],
+        step_log.append({"id": sid, "capability": cap, "status": result["status"],
                          "execution_id": result["execution_id"]})
 
     output: dict[str, Any] = {}

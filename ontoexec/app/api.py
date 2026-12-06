@@ -160,6 +160,41 @@ def mock_d_services() -> Any:
     return services()
 
 
+@app.post("/demo/v1/ask/stream")
+def demo_ask_stream(payload: dict[str, Any] = Body(...)) -> Any:
+    """对话流式演示：先发步骤，再分段发文本，最后发完整结果。"""
+    import json as _json
+
+    from fastapi.responses import StreamingResponse
+
+    from .llm_chat import LLMConfigError, ask_llm
+
+    question = (payload or {}).get("question") or ""
+    user = (payload or {}).get("user") or "u_manager"
+
+    def sse(event: str, data: dict[str, Any]) -> str:
+        return f"event: {event}\ndata: {_json.dumps(data, ensure_ascii=False)}\n\n"
+
+    def gen():
+        try:
+            out = ask_llm(question, user=user)
+        except LLMConfigError:
+            from demo.app import ask
+            out = ask(payload)
+        result = out.get("result") or {}
+        yield sse("meta", {"path": out.get("path"), "llm": out.get("llm")})
+        for step in result.get("steps") or []:
+            yield sse("step", {"id": step.get("id"), "status": step.get("status"),
+                               "capability": step.get("capability")})
+        text = str(out.get("text") or "")
+        for i in range(0, len(text), 24):
+            yield sse("token", {"text": text[i:i + 24]})
+        yield sse("done", out)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @app.post("/demo/v1/ask")
 def demo_ask(payload: dict[str, Any] = Body(...)) -> Any:
     _validate_json_body(payload)
