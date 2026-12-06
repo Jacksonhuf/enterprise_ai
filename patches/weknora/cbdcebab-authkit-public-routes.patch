@@ -1,0 +1,62 @@
+diff --git a/backend/platform/internal/router/router.go b/backend/platform/internal/router/router.go
+--- a/backend/platform/internal/router/router.go
++++ b/backend/platform/internal/router/router.go
+@@ -215,9 +215,14 @@ func NewRouter(params RouterParams) *gin.Engine {
+ 	// gin no-route pre-sets 404; Status(OK) before Serve keeps HTTP 200.
+ 	if params.ApplicationSessions != nil {
+ 		r.Use(func(c *gin.Context) {
+-			if c.Request.Method == "GET" && c.Request.URL.Path == "/api/v1/cognitive/auth-mode" {
+-				c.Status(200)
++			if isPublicApplicationSessionRequest(c.Request.Method, c.Request.URL.Path) {
++				if c.Request.Method == "GET" && c.Request.URL.Path == "/api/v1/cognitive/auth-mode" {
++					c.Status(200)
++				}
+ 				params.ApplicationSessions.Serve(c)
++				c.Abort()
+ 			}
+ 		})
+ 	}
+@@ -365,6 +370,12 @@ func NewRouter(params RouterParams) *gin.Engine {
+ 	return r
+ }
+ 
++func isPublicApplicationSessionRequest(method, path string) bool {
++	return method == "GET" && path == "/api/v1/cognitive/auth-mode" ||
++		strings.HasPrefix(path, "/api/v1/authkit/")
++}
++
+ // trustedProxies returns the proxy CIDRs/IPs whose X-Forwarded-For headers
+ // gin should trust when resolving the client IP. Defaults to loopback and
+ // private ranges (covers the bundled nginx in a container network); override
+diff --git a/backend/platform/internal/router/authkit_public_routes_test.go b/backend/platform/internal/router/authkit_public_routes_test.go
+new file mode 100644
+--- /dev/null
++++ b/backend/platform/internal/router/authkit_public_routes_test.go
+@@ -0,0 +1,28 @@
++package router
++
++import "testing"
++
++func TestPublicApplicationSessionRequests(t *testing.T) {
++	tests := []struct {
++		method string
++		path   string
++		want   bool
++	}{
++		{method: "GET", path: "/api/v1/cognitive/auth-mode", want: true},
++		{method: "GET", path: "/api/v1/authkit/config", want: true},
++		{method: "GET", path: "/api/v1/authkit/oidc/start", want: true},
++		{method: "GET", path: "/api/v1/authkit/oidc/callback", want: true},
++		{method: "GET", path: "/api/v1/authkit/session", want: true},
++		{method: "POST", path: "/api/v1/authkit/refresh", want: true},
++		{method: "POST", path: "/api/v1/authkit/logout", want: true},
++		{method: "POST", path: "/api/v1/cognitive/auth-mode", want: false},
++		{method: "GET", path: "/api/v1/authkit-other", want: false},
++		{method: "GET", path: "/api/v1/cognitive/me", want: false},
++	}
++	for _, tt := range tests {
++		if got := isPublicApplicationSessionRequest(tt.method, tt.path); got != tt.want {
++			t.Errorf("isPublicApplicationSessionRequest(%q, %q) = %v, want %v", tt.method, tt.path, got, tt.want)
++		}
++	}
++}
