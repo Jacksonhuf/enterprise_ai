@@ -177,6 +177,22 @@ def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
         _edge(edges, seen, decision_id, "rule:atp", "依据 · 规则")
         _edge(edges, seen, decision_id, "demand", "针对订单")
 
+    # OTD 校验型结果（can_commit/gap/earliest，无 commitment）
+    if composed.get("can_commit") is not None and not (composed.get("commitment") or {}).get("date"):
+        _node(nodes, "demand", "订单与需求", "按原交期判断")
+        if composed.get("gap") is not None:
+            _node(nodes, "gap", "物料", f"缺口 {composed.get('gap')} 件")
+            _edge(edges, seen, "gap", "decision:answer", "缺口影响")
+        _node(nodes, "decision:answer", "decision",
+              f"结论：{'不能按原交期' if composed.get('can_commit') is False else '可以按原交期'}"
+              f"{(' · 最早 ' + str(composed.get('earliest'))) if composed.get('earliest') else ''}",
+              category="交付承诺", scenario=title or "交付校验",
+              reasoning=str(composed.get("reason_chain") or "按 ATP 规则判断"),
+              outcome=("不能按原交期" if composed.get("can_commit") is False else "可以按原交期"),
+              confidence=0.0, timestamp=datetime.now(timezone.utc).isoformat())
+        _node(nodes, "rule:atp", "业务规则", "ATP 承诺规则：可用量 + 最早完工 ≤ 客户需求日")
+        _edge(edges, seen, "rule:atp", "decision:answer", "判定依据")
+
     graph = {
         "graph_id": "deg_" + sha256("|".join(ids).encode("utf-8")).hexdigest()[:12],
         "nodes": list(nodes.values()),

@@ -1416,6 +1416,15 @@ function chainLayers(res){
   if (gaps.length) L.push({t:'物料缺口（按 BOM 展开）', f:gaps.slice(0,5).map(g => `${itemCn(g.item)} ${g.gap}`),
                            w:`合计缺口 ${gb.total_gap != null ? gb.total_gap : '—'}，按单位用量与损耗折算`});
   if (gb.earliest_arrival) L.push({t:'到料时间', f:[`最早 ${gb.earliest_arrival} 到`], w:'按在途预计到货日，早于需求日才可承诺'});
+  if (data.can_commit != null || data.gap != null) {
+    L.push({t:'订单与需求', f:['按原交期判断'], w:'看现货与在途能否覆盖需求'});
+    if (data.gap != null) L.push({t:'缺口', f:[`还差 ${data.gap} 件`], w:'可用不足，需要补料或调整排产'});
+    if (data.earliest) L.push({t:'最早可承诺', f:[`${data.earliest}`], w:'按补料后的排产计算'});
+    L.push({t:'结论', concl:true,
+            f:[data.can_commit === false ? '不能按原交期交付' : '可以按原交期交付'],
+            w:'交付承诺校验结论'});
+    return L;
+  }
   const inp = (data.confidence_basis || {}).inputs || {};
   if (inp.singleSource != null || inp.onTimeRate != null) {
     const f = [];
@@ -1799,7 +1808,8 @@ const btnScRun = document.querySelector('#btnScRun');
 if (btnScRun) btnScRun.onclick = runSelected;
 
 const SAMPLES = [
-  'SO1001 还能不能按期交？',
+    'SO1002 加到 350 交期还能维持吗？',
+    'SO1001 还能不能按期交？',
   'FG_A100 还有多少库存？',
   '有没有贴片工艺的文件',
   'SO1003 的工单进度怎么样',
@@ -1880,7 +1890,14 @@ async function sendChat() {
   const d = r.data || {};
   const log = $('#chatLog');
   const last = pending || log.lastElementChild;
-  if (last) last.querySelector('.bubble').textContent = (d.text || '(无回答)').replace(/\*\*/g, '');
+  if (last) {
+    let shown = (d.text || '(无回答)').replace(/\*\*/g, '');
+    // 气泡只留业务回答：模型偶尔会把时点/凭据写进正文，这里清掉
+    shown = shown.replace(/[（(]?数据时点[^。\n]{0,48}[。）)]?/g, '')
+                 .replace(/[（(]?凭据号[：:][^。\n]{0,48}[。）)]?/g, '')
+                 .replace(/[，,；;]\s*。/g, '。').replace(/。{2,}/g, '。').trim();
+    last.querySelector('.bubble').textContent = shown;
+  }
   // 气泡只留回答本身：状态/时点/凭据号/按钮全部移到右侧面板
   const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
   if (refs.length) {
