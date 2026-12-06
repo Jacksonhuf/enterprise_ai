@@ -1,17 +1,22 @@
 diff --git a/backend/platform/internal/router/router.go b/backend/platform/internal/router/router.go
 --- a/backend/platform/internal/router/router.go
 +++ b/backend/platform/internal/router/router.go
-@@ -215,9 +215,14 @@ func NewRouter(params RouterParams) *gin.Engine {
- 	// gin no-route pre-sets 404; Status(OK) before Serve keeps HTTP 200.
+@@ -211,9 +211,17 @@ func NewRouter(params RouterParams) *gin.Engine {
+ 	r.POST("/api/v1/local-browser/extension/authorize", params.SessionHandler.BrowserSkillAuthorize)
+ 	r.POST("/api/v1/local-browser/internal", params.SessionHandler.BrowserSkillInternal)
+ 
+ 	// Login screens need the F/G authentication mode before a session exists.
  	if params.ApplicationSessions != nil {
  		r.Use(func(c *gin.Context) {
 -			if c.Request.Method == "GET" && c.Request.URL.Path == "/api/v1/cognitive/auth-mode" {
--				c.Status(200)
+-				params.ApplicationSessions.Serve(c)
++			// AuthKit and F/G own authentication for application routes. Hand
++			// them off before the host-wide Auth middleware can reject them.
 +			if isApplicationSessionRequest(c.Request.Method, c.Request.URL.Path) {
 +				if c.Request.Method == "GET" && c.Request.URL.Path == "/api/v1/cognitive/auth-mode" {
 +					c.Status(200)
 +				}
- 				params.ApplicationSessions.Serve(c)
++				params.ApplicationSessions.Serve(c)
 +				c.Abort()
  			}
  		})
