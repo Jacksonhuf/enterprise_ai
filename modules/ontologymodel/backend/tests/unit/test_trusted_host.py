@@ -1,13 +1,18 @@
 """Contract tests for the standalone trusted A/B/C host."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 import pytest
 
-from backend.tests.fixtures.int02_provider import OfflineScene
+from backend.tests.fixtures.int02_provider import KEY, S1, S2, OfflineScene
+from cognitive_platform.be08_a4 import ExecutionEvidenceReferences
+from cognitive_platform.be08_c2 import C2CountQueries
+from cognitive_platform.be08_integration import CompatibilityApproval, ExactCompatibility, FixedQuery
 from cognitive_platform.composition import TrustedHttpRuntime
-from cognitive_platform.domains.c_resources.c2_model import Query, QueryRequest
+from cognitive_platform.domains.a_assets.a4_model import ExecutionConfigRef
+from cognitive_platform.domains.c_resources.c2_model import Query, QueryRequest, digest
 from cognitive_platform.trusted_host import (
     TrustedHostBindings,
     TrustedHostConfigurationError,
@@ -31,7 +36,7 @@ def settings(**changes) -> TrustedHostSettings:
     return replace(value, **changes)
 
 
-def bindings(scene, readiness=lambda: None) -> TrustedHostBindings:
+def bindings(scene, readiness=lambda: None, *, providers=None) -> TrustedHostBindings:
     credentials = {
         "direct": scene.security.first,
         "other": scene.security.second,
@@ -45,7 +50,7 @@ def bindings(scene, readiness=lambda: None) -> TrustedHostBindings:
         return evidence if scene.security.authenticate(evidence) is not None else None
 
     return TrustedHostBindings(
-        providers=scene.build(),
+        providers=providers if providers is not None else scene.build(),
         runtime=TrustedHttpRuntime(
             a4_evidence=request_evidence,
             verify_bearer=lambda _: None,
@@ -210,6 +215,80 @@ def test_trusted_c2_query_fails_closed_without_evidence() -> None:
         )
 
     assert_error(response, 403, "AUTHORIZATION_DENIED")
+
+
+def test_same_trusted_binding_supplies_knowledge_execution_context_and_c2_query():
+    scene = OfflineScene()
+    evidence = scene.security.first
+    scene.security.ranges["first"] = ((S1, S2), ())
+    published = scene.mapping.get_formal_revision(KEY.mapping_id)
+    mapping = scene.mapping.get(KEY.mapping_id, published.revision)
+    item, = (row for row in mapping.candidate.items if row.kind == "CLASS")
+    query = Query(object_item=item.item_id, operation="COUNT")
+    fixed = FixedQuery("host-fixture-query", digest(query.model_dump(mode="json")), (2,))
+    reader = C2CountQueries(SimpleNamespace(get_runtime_status=lambda evidence, key: providers.c2_status(evidence, key)),
+                            KEY, fixed, query)
+    execution = ExecutionEvidenceReferences(reader, None)
+    active = scene.status.ref
+    config = ExecutionConfigRef(active.key.asset_id, active.key.mapping_id, active.revision, active.digest)
+
+    def read_reference(evidence, version):
+        candidate = execution.read(evidence, version)
+        return replace(candidate, config_ref=config) if candidate is not None else None
+
+    compatibility = ExactCompatibility(SimpleNamespace(find=lambda *_: approved))
+    providers = scene.build(execution_references=SimpleNamespace(read=read_reference),
+                            version_compatibility=compatibility)
+    issued = reader.describe_context_snapshot(evidence, scene.version)
+    approved = CompatibilityApproval(issued.dependency(), scene.version, "host-fixture-proof")
+    binding = bindings(scene, providers=providers)
+    headers = {"Authorization": "Bearer direct"}
+    exact = {"version": scene.exact.version, "digest": scene.exact.digest,
+             "activation_revision": scene.exact.activation_revision}
+    with TestClient(create_app(settings=settings(), adapter_factory=lambda _: binding)) as client:
+        discovered = client.get(CATALOG, headers=headers)
+        assert discovered.status_code == 200 and discovered.json()["items"][0]["asset_id"] == KEY.asset_id
+        bundle = client.post(f"{CATALOG.rsplit('/', 1)[0]}/context-bundle", headers=headers, json={
+            "references": [{"asset_id": KEY.asset_id, "exact": exact | {"iri": item.iri, "semantic_kind": "CLASS"}}],
+        })
+        assert bundle.status_code == 200
+        content, = bundle.json()["contents"]
+        assert content["reference"]["exact"]["digest"] == exact["digest"]
+        assert content["content"]["unit"]["iri"] == item.iri
+        assert "config_ref" not in bundle.text
+
+        context = client.get(f"{CATALOG}/{KEY.asset_id}/context", headers=headers,
+                             params=exact | {"level": "EXECUTION_CONTEXT"}).json()["execution"]
+        assert context["status"] == "COMPATIBLE"
+        assert context["references"]["compatibility_ref"] == approved.proof_ref
+        assert context["references"]["config_ref"]["mapping_id"] == mapping.mapping_id
+        assert context["references"]["config_ref"]["digest"] == active.digest
+        request = reader.request(issued.configuration, "host-fixture-count")
+        result = binding.providers.c2_query.execute_semantic_query(evidence, request)
+        assert result.call_id == request.call_id and result.config.ref == request.config
+        assert result.rows[0]["count"].value == "2" and not result.has_more
+        http_query = client.post("/c2/v1/semantic-query", headers=headers,
+                                 json={"query_ir": request.model_dump(mode="json")})
+        assert http_query.status_code == 200
+        assert http_query.json()["rows"] == [{"count": "2"}]
+        assert http_query.json()["meta"]["config"] == active.model_dump(mode="json")
+        assert http_query.json()["meta"]["scope_ref"] == result.scope_ref
+
+        page = binding.providers.c2_query.execute_semantic_query(evidence, QueryRequest(
+            config=active, call_id="host-fixture-page", query=Query(object_item=item.item_id, limit=1),
+        ))
+        assert page.has_more and len(page.rows) == 1
+        transport_calls = len(scene.endpoint.requests)
+        scene.security.ranges.clear()
+        assert_error(client.post("/c2/v1/semantic-query", headers=headers,
+                                 json={"query_ir": request.model_dump(mode="json")}), 403, "QUERY_DENIED")
+        assert len(scene.endpoint.requests) == transport_calls
+        audit_event = scene.audit.record.call_args.args[1]
+        assert audit_event.call_id == request.call_id and audit_event.reason == "QUERY_DENIED"
+        scene.mapping.releases.clear()
+        drift = client.get(f"{CATALOG}/{KEY.asset_id}/context", headers=headers,
+                           params=exact | {"level": "EXECUTION_CONTEXT"}).json()["execution"]
+        assert drift["status"] == "NOT_READY" and drift["references"] is None
 
 
 def test_adapter_must_return_the_explicit_binding_type() -> None:

@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
-from cognitive_platform.domains.c_resources.c2_model import ConfigRef, Query, QueryRequest
+from backend.tests.fixtures.int02_provider import OfflineScene
+from cognitive_platform.be08_c2 import C2CountQueries
+from cognitive_platform.be08_integration import FixedQuery
+from cognitive_platform.domains.c_resources.c2_model import ConfigRef, Query, QueryRequest, digest
 from cognitive_platform.preprod_c2 import (
     PreprodC2ConfigurationError,
     PreprodC2Manifest,
@@ -18,6 +23,7 @@ from cognitive_platform.shared.security_context import (
     PrincipalKind,
     SecurityContext,
 )
+from cognitive_platform.shared.errors import AuthorizationDenied
 
 
 ASSET = "a" * 32
@@ -162,3 +168,50 @@ def test_scope_accepts_only_exact_user_application_config_and_subject(tmp_path) 
     assert ports.resolve_scope(
         object(), context(), request(field_item="related")
     ) is None
+    other_tenant = manifest_payload(tmp_path)
+    other_tenant["scope"]["tenant_id"] = "99"
+    manifest_path.write_text(json.dumps(other_tenant), encoding="utf-8")
+    mismatched = PreprodC2Ports(manifest_path, lambda: pytest.fail("unexpected database access"))
+    assert mismatched.resolve_scope(object(), context(), request()) is None
+
+
+def test_execution_references_bind_the_authorized_current_runtime_and_manifest(tmp_path) -> None:
+    scene = OfflineScene()
+    providers = scene.build()
+    evidence = scene.security.first
+    status = providers.c2_status(evidence, scene.status.ref.key)
+    query = Query(object_item="customer-order", operation="COUNT")
+    fixed = FixedQuery("fixture-query", digest(query.model_dump(mode="json")), (1,))
+    reader = C2CountQueries(SimpleNamespace(get_runtime_status=providers.c2_status), status.ref.key, fixed, query)
+    observed = reader.describe_context_snapshot(evidence, scene.version)
+    assert observed is not None
+
+    payload = manifest_payload(tmp_path)
+    payload.update(asset_id=status.ref.key.asset_id, mapping_id=status.ref.key.mapping_id,
+                   config=status.ref.model_dump(mode="json"), binding=status.binding.model_dump(mode="json"),
+                   dependency_revision=observed.dependency().revision)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    c2_status = Mock(wraps=providers.c2_status)
+    ports = PreprodC2Ports(manifest, lambda: pytest.fail("execution references bypassed the authorized Provider"))
+    ports.bind(SimpleNamespace(c2_status=c2_status, c2_query=providers.c2_query))
+    candidate = ports.execution_references.read(evidence, scene.version)
+    assert candidate is not None and candidate.dependency == observed.dependency()
+    assert candidate.config_ref.digest == status.ref.digest
+    assert ports.proof_ref(evidence, candidate.dependency, scene.version) is not None
+    c2_status.assert_called_with(evidence, status.ref.key)
+
+    other_ref = status.ref.model_copy(update={"revision": 2})
+    c2_status.return_value = status.model_copy(update={"ref": other_ref})
+    assert ports.execution_references.read(evidence, scene.version) is None
+    assert ports.proof_ref(evidence, candidate.dependency, scene.version) is None
+    c2_status.side_effect = AuthorizationDenied()
+    with pytest.raises(AuthorizationDenied):
+        ports.execution_references.read(evidence, scene.version)
+    c2_status.side_effect = None
+    c2_status.return_value = status
+    manifest.write_text(json.dumps(payload | {"dependency_revision": DEPENDENCY}), encoding="utf-8")
+    mismatched = PreprodC2Ports(manifest, lambda: pytest.fail("unexpected database access"))
+    mismatched.bind(SimpleNamespace(c2_status=c2_status, c2_query=providers.c2_query))
+    assert mismatched.execution_references.read(evidence, scene.version) is None
+    assert mismatched.proof_ref(evidence, candidate.dependency, scene.version) is None

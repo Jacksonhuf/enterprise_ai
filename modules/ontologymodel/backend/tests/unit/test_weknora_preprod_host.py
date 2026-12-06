@@ -1,17 +1,26 @@
 """Security tests for the temporary WeKnora pre-production adapter."""
 
 from datetime import UTC, datetime, timedelta
+from dataclasses import replace
 import base64
+from hashlib import sha256
 import json
-from pathlib import Path
 import sqlite3
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
+from backend.tests.fixtures.int02_provider import OfflineScene
+from cognitive_platform import weknora_preprod_host
+from cognitive_platform.domains.a_assets.a4_model import View
 from cognitive_platform.domains.g_governance.access_control import AccessRequest
+from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import Principal, PrincipalKind
 from cognitive_platform.weknora_preprod_host import (
     ExplicitGrantPolicy,
+    MySQLReviewEvidence,
+    PreprodDiscoveryScope,
     WeKnoraAuthority,
     WeKnoraPreprodConfig,
     _a4_cursor_key,
@@ -193,6 +202,88 @@ def test_fg_delegation_creates_dual_identity_evidence(config) -> None:
     assert evidence.context.user.subject == f"3/{OWNER}"
     assert evidence.context.client.subject == "3/application-1"
     assert evidence.context.mode.value == "delegated"
+
+
+def test_reusing_evidence_rechecks_identity_revocation_and_expiry(config, monkeypatch) -> None:
+    value = token(claims())
+    register_token(config, value)
+    authority = WeKnoraAuthority(config)
+    direct = authority.request_evidence(Request([f"Bearer {value}"]))
+    assert authority.authenticate(direct) == direct.context
+    assert authority.authenticate(replace(direct, token="forged")) is None
+    with sqlite3.connect(config.weknora_database) as connection:
+        connection.execute("UPDATE auth_tokens SET is_revoked = 1 WHERE token = ?", (value,))
+    assert authority.authenticate(direct) is None
+
+    delegated = authority.request_evidence(Request([f"Bearer {SERVICE_TOKEN}"], delegation_token()))
+    assert authority.authenticate(delegated) == delegated.context
+    assert authority.authenticate(replace(delegated, tenant="99")) is None
+    later = datetime.now(UTC) + timedelta(minutes=10)
+    monkeypatch.setattr(weknora_preprod_host, "datetime", SimpleNamespace(now=lambda _: later))
+    assert authority.authenticate(delegated) is None
+
+
+def test_discovery_scope_intersects_explicit_user_and_application_grants(config) -> None:
+    raw = json.loads(config.policy_file.read_text(encoding="utf-8"))
+    other = "b" * 32
+    app_only = "c" * 32
+    raw["principals"][f"3/{OWNER}"]["assets"].append(other)
+    raw["principals"]["3/application-1"] = {"assets": [ASSET, app_only]}
+    config.policy_file.write_text(json.dumps(raw), encoding="utf-8")
+    authority = WeKnoraAuthority(config)
+    scope = PreprodDiscoveryScope(authority, ExplicitGrantPolicy(config.policy_file))
+    first = authority.request_evidence(Request([f"Bearer {SERVICE_TOKEN}"], delegation_token()))
+    assert scope.asset_ids(first, View.CONSUMER) == (ASSET,)
+    foreign = authority.request_evidence(Request([f"Bearer {SERVICE_TOKEN}"], delegation_token(tenant_id="4")))
+    with pytest.raises(AuthorizationDenied):
+        scope.asset_ids(foreign, View.CONSUMER)
+    with pytest.raises(AuthorizationDenied):
+        scope.asset_ids(first, View.GOVERNANCE)
+
+
+def test_review_proof_from_approved_row_must_match_effective_a6_event(config) -> None:
+    scene = OfflineScene()
+    version = scene.version
+    event = scene.lifecycle.latest(version.asset_id)
+    review = scene.reviews[0]
+    revision = 2
+    review["revision"] = revision
+    expected = replace(version, review_revision=revision, lifecycle_revision=event.revision + 1)
+    scene.lifecycle.append(replace(event, revision=expected.lifecycle_revision, version=expected))
+    operator, application = "3/reviewer", "3/review-app"
+    approval = {
+        "domain": version.key.ref.domain,
+        "model": version.key.ref.object_id,
+        "version": version.key.version,
+        "digest": version.digest,
+        "review_revision": revision,
+        "reference": expected.review_ref,
+        "operator": operator,
+        "application": application,
+        "actions": ["b1.review"],
+        "valid_from": (review["created_at"] - timedelta(minutes=1)).isoformat(),
+        "expires_at": (review["created_at"] + timedelta(minutes=1)).isoformat(),
+        "revoked": False,
+    }
+    config.approval_file.write_text(json.dumps(approval), encoding="utf-8")
+    cursor = Mock()
+    actors = {"user": sha256(operator.encode()).hexdigest(), "application": sha256(application.encode()).hexdigest()}
+    cursor.fetchone.return_value = (json.dumps(actors), review["created_at"])
+    verifier = MySQLReviewEvidence(lambda: SimpleNamespace(cursor=lambda: cursor, close=lambda: None),
+                                  config.approval_file)
+    providers = scene.build(reviewer_verifier=verifier)
+    evidence = scene.security.first
+    assert providers.a4.discover(evidence)["items"][0]["asset_id"] == expected.asset_id
+    assert cursor.execute.call_args.args[1] == (
+        approval["domain"].encode(), approval["model"].encode(), approval["version"].encode(),
+        expected.digest, revision,
+    )
+    config.approval_file.write_text(json.dumps(approval | {"reference": "different-proof"}), encoding="utf-8")
+    assert providers.a4.discover(evidence)["items"] == []
+    with pytest.raises(AuthorizationDenied):
+        providers.a4.get_context(evidence, expected.asset_id)
+    config.approval_file.write_text(json.dumps(approval | {"revoked": True}), encoding="utf-8")
+    assert providers.a4.discover(evidence)["items"] == []
 
 
 def test_preprod_host_derives_stable_a4_search_cursor_key() -> None:

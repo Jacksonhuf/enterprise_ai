@@ -9,6 +9,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 from typing import Any
 
 import httpx
@@ -29,6 +30,7 @@ from cognitive_platform.domains.c_resources.c2_model import (
     AuditEvent,
     AuditReceipt,
     Binding,
+    C2Error,
     ConfigRef,
     Query,
     QueryRequest,
@@ -97,6 +99,7 @@ class PreprodC2Manifest:
     def __post_init__(self) -> None:
         if (self.config.key.asset_id != self.asset_id or self.config.key.mapping_id != self.mapping_id
                 or self.binding.config != self.config or not self.subject_iris
+                or re.fullmatch(r"[a-f0-9]{64}", self.dependency_revision) is None
                 or not self.users or not self.applications
                 or not self.endpoint.startswith(("http://127.0.0.1:", "https://"))
                 or not self.endpoint.endswith("/sparql")):
@@ -114,10 +117,13 @@ class PreprodC2Manifest:
         )
 
     def permits(self, context: SecurityContext) -> bool:
+        tenant = f"{self.tenant_id}/"
         return (
             context.user.subject in self.users
+            and context.user.subject.startswith(tenant)
             and context.client is not None
             and context.client.subject in self.applications
+            and context.client.subject.startswith(tenant)
         )
 
 
@@ -152,18 +158,22 @@ class PreprodC2Ports:
         self.scope_authority = _ScopeAuthorityPort(self)
 
     def bind(self, providers) -> None:
+        manifest = self.manifest
+
         class Provider:
-            def get_runtime_status(self, evidence, key, *, ref=None):
-                return self_port.stored_status(key, ref=ref)
+            def get_runtime_status(self, evidence, key):
+                status = providers.c2_status(evidence, key)
+                if status.ref != manifest.config or status.binding != manifest.binding:
+                    raise C2Error("CONFIG_NOT_ACTIVE")
+                return status
 
             def execute_semantic_query(self, evidence, request):
                 return providers.c2_query.execute_semantic_query(evidence, request)
 
-        self_port = self
         query = Query(object_item="customer-order", operation="COUNT")
-        fixed = _FixedQuery(self.manifest.query_id, query)
-        self._queries = C2CountQueries(Provider(), self.manifest.key, fixed, query)
-        self._compatibility = ExactCompatibility(_CompatibilityLookup(self._queries))
+        fixed = _FixedQuery(manifest.query_id, query)
+        self._queries = C2CountQueries(Provider(), manifest.key, fixed, query)
+        self._compatibility = ExactCompatibility(_CompatibilityLookup(self._queries, manifest.dependency_revision))
 
     def stored_status(self, key: RuntimeKey, *, ref: ConfigRef | None = None) -> RuntimeStatus:
         if key != self.manifest.key or (ref is not None and ref != self.manifest.config):
@@ -292,8 +302,8 @@ class PreprodC2Ports:
         if self._queries is None:
             return None
         candidate = ExecutionEvidenceReferences(self._queries, None).read(evidence, version)
-        if candidate is None or candidate.version.asset_id != self.manifest.asset_id:
-            return candidate
+        if candidate is None or candidate.dependency.revision != self.manifest.dependency_revision:
+            return None
         config_ref = ExecutionConfigRef(
             asset_id=self.manifest.config.key.asset_id,
             mapping_id=self.manifest.config.key.mapping_id,
@@ -366,10 +376,13 @@ class _ScopeAuthorityPort:
 
 
 class _CompatibilityLookup:
-    def __init__(self, queries: C2CountQueries):
+    def __init__(self, queries: C2CountQueries, dependency_revision: str):
         self._queries = queries
+        self._dependency_revision = dependency_revision
 
     def find(self, evidence, dependency, version):
+        if dependency.revision != self._dependency_revision:
+            return None
         snapshot = self._queries.describe_context_snapshot(evidence, version)
         if snapshot is None or snapshot.dependency() != dependency:
             return None

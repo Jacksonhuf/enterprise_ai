@@ -24,7 +24,7 @@ import mysql.connector
 
 from cognitive_platform.abc_provider import AbcConnections, build_abc_providers
 from cognitive_platform.composition import TrustedHttpRuntime
-from cognitive_platform.domains.a_assets.a4_model import View
+from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View
 from cognitive_platform.domains.a_assets.a6_service import (
     ReviewClaim,
     ReviewDecision,
@@ -209,13 +209,15 @@ class WeKnoraAuthority:
             return self._delegation_evidence(delegation)
         if not values[0].startswith("Bearer "):
             return None
-        token = values[0].removeprefix("Bearer ")
         try:
-            claims = self._claims(token)
+            return self._bearer_evidence(values[0].removeprefix("Bearer "))
         except AuthorizationDenied:
             return None
+
+    def _bearer_evidence(self, token: str) -> WeKnoraEvidence:
+        claims = self._claims(token)
         if not self._active_token(token):
-            return None
+            raise AuthorizationDenied()
         tenant = str(claims["tenant_id"])
         user = claims["user_id"]
         context = SecurityContext(
@@ -227,6 +229,8 @@ class WeKnoraAuthority:
         return WeKnoraEvidence(token, tenant, user, context)
 
     def _delegation_evidence(self, token: str) -> WeKnoraEvidence | None:
+        if len(token) > 8192:
+            return None
         try:
             encoded, encoded_signature = token.split(".")
             signature = _b64url(encoded_signature)
@@ -270,19 +274,17 @@ class WeKnoraAuthority:
         return WeKnoraEvidence(token, tenant, user, context)
 
     def authenticate(self, evidence: object) -> SecurityContext | None:
-        return evidence.context if type(evidence) is WeKnoraEvidence else None
+        if type(evidence) is not WeKnoraEvidence or type(evidence.token) is not str:
+            return None
+        try:
+            current = (self._delegation_evidence(evidence.token) if evidence.token.count(".") == 1
+                       else self._bearer_evidence(evidence.token))
+        except AuthorizationDenied:
+            return None
+        return current.context if current == evidence else None
 
     def verify_bearer(self, token: str) -> SecurityContext:
-        claims = self._claims(token)
-        if not self._active_token(token):
-            raise AuthorizationDenied()
-        tenant = str(claims["tenant_id"])
-        return SecurityContext(
-            CallMode.DIRECT,
-            Principal(PrincipalKind.USER, f"{tenant}/{claims['user_id']}"),
-            None,
-            f"weknora-preprod:{tenant}",
-        )
+        return self._bearer_evidence(token).context
 
 
 def _scopes(asset_id: str, owner: str, domain: str, model: str, version: str) -> tuple[str, ...]:
@@ -367,8 +369,9 @@ class ExplicitGrantPolicy:
                     raise AuthorizationDenied()
                 model_scope = f"b1/model/{model['domain']}/{model['model']}"
                 version_scope = f"{model_scope}/version/{model['version']}"
-                by_target[("b1.read", "b1.model")] = frozenset((model_scope,))
-                by_target[("b1.read", "b1.version")] = frozenset((version_scope,))
+                for resource, scope in (("b1.model", model_scope), ("b1.version", version_scope)):
+                    target = ("b1.read", resource)
+                    by_target[target] = by_target.get(target, frozenset()) | {scope}
             if c2 is not None and c2["asset_id"] in assets:
                 asset_scope = f"a1/asset/{c2['asset_id']}"
                 mapping_scope = f"a5/mapping/{c2['mapping_id']}"
@@ -398,23 +401,37 @@ class ExplicitGrantPolicy:
             return None
         return Grant(principal, request.action, request.resource, request.scope)
 
+    def consumer_asset_ids(self, context: SecurityContext) -> tuple[str, ...]:
+        grants = self._load()
+        principals = (context.user,) if context.client is None else (context.user, context.client)
+        allowed = []
+        for principal in principals:
+            targets = grants.get(principal.subject, {})
+            discover = targets.get(("a4.discover", "a4.catalog"), frozenset())
+            if "a4/catalog/consumer" not in discover:
+                raise AuthorizationDenied()
+            allowed.append(
+                discover & targets.get(("a123.read", "a123.asset"), frozenset())
+                & targets.get(("a6.read", "a6.lifecycle"), frozenset())
+            )
+        prefix = "a1/asset/"
+        assets = tuple(sorted(scope.removeprefix(prefix)
+                              for scope in frozenset.intersection(*allowed) if scope.startswith(prefix)))
+        if len(assets) > MAX_CANDIDATES:
+            raise A4Error("UNAVAILABLE")
+        return assets
 
-class MySQLAssetIds:
-    def __init__(self, connect, authority: WeKnoraAuthority):
-        self._connect = connect
+
+class PreprodDiscoveryScope:
+    def __init__(self, authority: WeKnoraAuthority, policy: ExplicitGrantPolicy):
         self._authority = authority
+        self._policy = policy
 
     def asset_ids(self, evidence: object, view: View) -> tuple[str, ...]:
-        if view is not View.CONSUMER or self._authority.authenticate(evidence) is None:
+        context = self._authority.authenticate(evidence)
+        if view is not View.CONSUMER or context is None:
             raise AuthorizationDenied()
-        connection = self._connect()
-        try:
-            cursor = connection.cursor()
-            cursor.execute("SELECT asset_id FROM a1_asset ORDER BY asset_id")
-            values = tuple(row[0] for row in cursor.fetchall())
-        finally:
-            connection.close()
-        return values
+        return self._policy.consumer_asset_ids(context)
 
 
 class MySQLReviewEvidence:
@@ -428,6 +445,8 @@ class MySQLReviewEvidence:
             now = datetime.now(UTC)
             valid_from = datetime.fromisoformat(approval["valid_from"])
             expires_at = datetime.fromisoformat(approval["expires_at"])
+            review_revision = approval.get("review_revision", 1)
+            reference = approval["reference"]
             if (
                 approval.get("revoked") is not False
                 or "b1.review" not in approval.get("actions", ())
@@ -436,7 +455,10 @@ class MySQLReviewEvidence:
                 or claim.key.ref.object_id != approval["model"]
                 or claim.key.version != approval["version"]
                 or claim.digest != approval["digest"]
-                or claim.revision != 1
+                or type(review_revision) is not int
+                or claim.revision != review_revision
+                or not isinstance(reference, str)
+                or re.fullmatch(r"[A-Za-z0-9._-]{1,128}", reference) is None
             ):
                 return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
             connection = self._connect()
@@ -478,9 +500,7 @@ class MySQLReviewEvidence:
                 return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
         except Exception:
             return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
-        return ReviewerAuthorization(
-            claim, ReviewDecision.ALLOW, approval["reference"]
-        )
+        return ReviewerAuthorization(claim, ReviewDecision.ALLOW, reference)
 
 
 class _ReadOnlyOptionalPorts:
@@ -580,7 +600,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         ),
         identity_provider=authority,
         policy_provider=policy,
-        discovery_scope=MySQLAssetIds(connect, authority),
+        discovery_scope=PreprodDiscoveryScope(authority, policy),
         reviewer_verifier=MySQLReviewEvidence(connect, config.approval_file),
         structure_reader=optional,
         resource_readiness=optional,
