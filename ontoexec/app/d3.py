@@ -129,7 +129,8 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "config_ref": asset.get("runtime_config_version"),
         "mapping_id": asset.get("mapping_id"),
         "compatibility_proof": asset.get("compatibility_proof"),
-        "scope_ref": asset.get("scope_ref"),
+        "scope_ref": (asset.get("scope_ref")
+                      or (outcome.get("c2") or {}).get("scope_ref")),
         "query_digest": _digest(env.get("payload")),
         "plan_ref": env.get("plan"),
         "plan_step_key": (env.get("correlation_context") or {}).get("plan_step_key")

@@ -115,10 +115,11 @@ def _c_asset(env: dict, ctx: dict) -> str:
             )
         professional = item.get("professional_content") or item.get("professional") or {}
         execution = item.get("execution") or {}
+        references = execution.get("references") or {}
         chosen = _pick_mapping(execution, env)
         if chosen is not None:
             execution = {**execution, "config_ref": chosen.get("config_ref") or execution.get("config_ref")}
-        config_ref = execution.get("config_ref") or {}
+        config_ref = references.get("config_ref") or execution.get("config_ref") or {}
         config_key = config_ref.get("key") or {}
         asset = {
             "id": asset_id,
@@ -134,7 +135,8 @@ def _c_asset(env: dict, ctx: dict) -> str:
             "config_ref": config_ref or None,
             "runtime_config_version": (str(config_ref.get("revision"))
                                        if config_ref.get("revision") is not None else None),
-            "compatibility_proof": (execution.get("version_compatibility") or {}).get("proof_ref"),
+            "compatibility_proof": (references.get("compatibility_ref")
+                                     or (execution.get("version_compatibility") or {}).get("proof_ref")),
             # G1 提供正式 scope_ref 时原样保留；没有就不编造
             "scope_ref": execution.get("scope_ref") or item.get("scope_ref"),
             "execution_refs": execution or None,

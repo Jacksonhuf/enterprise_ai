@@ -40,7 +40,18 @@ class HttpC2Adapter:
         self.timeout = timeout
 
     def execute(self, payload: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
-        ir = payload.get("query_ir") or payload
+        ir = dict(payload.get("query_ir") or payload)
+        asset = ctx.get("asset") or {}
+        config_ref = asset.get("config_ref") or {}
+        if "config" not in ir and config_ref.get("key"):
+            ir["config"] = {
+                "key": config_ref.get("key"),
+                "revision": config_ref.get("revision"),
+                "digest": config_ref.get("digest"),
+            }
+        call_id = str(ctx.get("call_id") or "d2-call")
+        call_id = re.sub(r"[^A-Za-z0-9._-]", "-", call_id)[:128]
+        ir.setdefault("call_id", call_id)
         timeout = self.timeout
         requested_timeout = ctx.get("timeout_ms")
         if type(requested_timeout) is int:
@@ -159,12 +170,22 @@ class HttpC2Adapter:
             duration_ms = 0
         generated = meta.get("generated") or {}
         digest = generated.get("sparql_digest") if isinstance(generated, dict) else None
+        config = meta.get("config") if isinstance(meta.get("config"), dict) else {}
+        key = config.get("key") if isinstance(config.get("key"), dict) else {}
+        config_ref = (f"{key.get('asset_id', '')}/{key.get('mapping_id', '')}"
+                      f"@{config.get('revision', '')}" if key else None)
         return {
             "rows": rows,
             "row_count": row_count,
             "columns": columns,
             "raw_ref": digest if isinstance(digest, str) and digest else "c2",
             "duration_ms": duration_ms,
+            "c2": {
+                "call_id": ir.get("call_id"),
+                "config_ref": config_ref,
+                "scope_ref": meta.get("scope_ref"),
+                "has_more": bool(meta.get("has_more", False)),
+            },
         }
 
 
