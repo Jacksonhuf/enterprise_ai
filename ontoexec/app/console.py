@@ -185,6 +185,12 @@ PAGE = r"""<!DOCTYPE html>
   .provblk{background:#16212b;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11.5px;min-width:130px}
   .provblk b{display:block;font-size:12px;color:#e8eef4}
   .provblk span{color:var(--muted);font-size:10.5px}
+
+  .declist{max-width:920px;margin:0;padding:14px 32px}
+  .decitem{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+  .decitem:hover{border-color:#2f6b8f}
+  .decitem .dt{font-weight:700;font-size:13px}
+  .decitem .dm{font-size:11.5px;color:var(--muted);margin-top:2px}
 </style>
 </head>
 <body>
@@ -437,6 +443,8 @@ PAGE = r"""<!DOCTYPE html>
           <div class="chathead">
             <span class="avatar bot">D</span>
             <div><b>供应链助手</b><div class="small">用大白话问，回答带依据，可以点开核对</div></div>
+            <span style="flex:1"></span>
+            <button class="copybtn" onclick="__openDecisions()">历史决策</button>
           </div>
           <div id="chatLog" class="chatlog"></div>
           <div class="chips" id="chatChips"></div>
@@ -1618,6 +1626,33 @@ function __openProv(){
       <div class="note" style="margin-top:8px">默认只看三层；需要更细的每一步，可点某层展开（P2 接 Semantica 后可逐条下钻）。</div>
     </div>`;
   document.body.appendChild(ov);
+}
+
+
+async function __openDecisions(){
+  const r = await api('/d/v1/decisions?limit=20');
+  const items = (r.data && r.data.items) || [];
+  const ov = document.createElement('div');
+  ov.className = 'graphoverlay';
+  if (!items.length) {
+    ov.innerHTML = `<div class="ghead"><b>历史决策</b><span style="flex:1"></span>
+      <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+      <div class="declist"><div class="empty">还没有历史决策；先问一次场景问题。</div></div>`;
+    document.body.appendChild(ov); return;
+  }
+  ov.innerHTML = `<div class="ghead"><b>历史决策</b><span class="small">最近 ${items.length} 条 · 点一条回放</span>
+      <span style="flex:1"></span><button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+    <div class="declist">${items.map(x => `<div class="decitem" onclick="__replayDecision('${esc(x.decision_id)}')">
+      <div class="dt">${esc(x.outcome || '')}</div>
+      <div class="dm">置信度 ${esc(String(x.confidence ?? '—'))}% · 风险 ${esc(x.risk || '—')} · 凭据 ${esc(String(x.evidence_count))} 份 · ${esc((x.created_at || '').replace('T',' ').slice(0,16))}</div>
+    </div>`).join('')}</div>`;
+  document.body.appendChild(ov);
+}
+async function __replayDecision(id){
+  const r = await api('/d/v1/decisions/' + encodeURIComponent(id));
+  if (r.status !== 200 || !r.data || !r.data.graph) { alert('回放失败：' + r.status); return; }
+  document.querySelectorAll('.graphoverlay').forEach(x => x.remove());
+  __drawGraph(r.data.graph);
 }
 
 function copyText(t) {

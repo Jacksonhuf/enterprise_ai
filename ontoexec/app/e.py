@@ -601,6 +601,13 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
 
     if output:
         validate_service_output(defn, output)
+    if output.get("commitment"):
+        try:
+            from . import decisions
+
+            decisions.record(service_id, version, output, evidence_refs, execution_ids, principal)
+        except Exception:  # noqa: BLE001 记录失败不影响执行结果
+            pass
     return {
         "service": {"service_id": service_id, "version": version, "dep_snapshot": deps},
         "status": "SUCCESS" if output else "EMPTY",

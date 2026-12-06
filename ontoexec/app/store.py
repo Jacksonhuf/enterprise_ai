@@ -18,7 +18,12 @@ CREATE TABLE IF NOT EXISTS de_execution(
   execution_id TEXT PRIMARY KEY, task_id TEXT, capability_type TEXT,
   capability_version TEXT, status TEXT, duration_ms INTEGER, created_at TEXT
 );
-CREATE TABLE IF NOT EXISTS de_evidence(
+CREATE TABLE IF NOT EXISTS de_decision(
+     decision_id TEXT PRIMARY KEY, service TEXT, category TEXT, scenario TEXT,
+     reasoning TEXT, outcome TEXT, confidence REAL, risk TEXT, principal TEXT,
+     evidence_refs TEXT, execution_ids TEXT, graph TEXT, created_at TEXT
+   );
+   CREATE TABLE IF NOT EXISTS de_evidence(
   evidence_id TEXT PRIMARY KEY, execution_id TEXT, payload TEXT, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS de_service(
@@ -330,3 +335,30 @@ def evidence_ids_for_task(task_id: str) -> list[str]:
             (task_id,),
         ).fetchall()
     return [r["evidence_id"] for r in rows]
+
+def save_decision(record: dict[str, Any]) -> None:
+    with transaction() as c:
+        c.execute(
+            "INSERT OR REPLACE INTO de_decision VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (record["decision_id"], dumps_json(record.get("service") or {}),
+             record.get("category"), record.get("scenario"), record.get("reasoning"),
+             record.get("outcome"), record.get("confidence"), record.get("risk"),
+             record.get("principal"), dumps_json(record.get("evidence_refs") or []),
+             dumps_json(record.get("execution_ids") or []),
+             dumps_json(record.get("graph") or {}), record.get("created_at")),
+        )
+
+
+def list_decisions(limit: int = 20) -> list[dict[str, Any]]:
+    limit = max(1, min(int(limit), 200))
+    with transaction() as c:
+        rows = c.execute(
+            "SELECT * FROM de_decision ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_decision(decision_id: str) -> dict[str, Any] | None:
+    with transaction() as c:
+        r = c.execute("SELECT * FROM de_decision WHERE decision_id=?", (decision_id,)).fetchone()
+    return dict(r) if r else None

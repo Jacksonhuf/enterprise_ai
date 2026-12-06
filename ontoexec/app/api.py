@@ -526,6 +526,26 @@ def d_task(envelope: dict[str, Any] = Body(...)) -> Any:
     return result
 
 
+@app.get("/d/v1/decisions")
+def list_decisions(limit: int = 20) -> dict[str, Any]:
+    """历史决策（P2）。"""
+    from . import decisions
+
+    items = decisions.list_decisions(limit)
+    return {"count": len(items), "items": items}
+
+
+@app.get("/d/v1/decisions/{decision_id}")
+def get_decision(decision_id: str) -> dict[str, Any]:
+    """单条决策 + 图谱快照，可用于回放。"""
+    from . import decisions
+
+    out = decisions.get_decision(decision_id)
+    if out is None:
+        raise DeError("ASSET_UNAVAILABLE", "决策不存在", detail={"decision_id": decision_id})
+    return out
+
+
 @app.post("/d/v1/graph")
 def graph_export(payload: dict[str, Any]) -> dict[str, Any]:
     """把证据（可选组合结果）导出为业务图谱。"""
