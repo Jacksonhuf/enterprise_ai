@@ -191,6 +191,15 @@ PAGE = r"""<!DOCTYPE html>
   .decitem:hover{border-color:#2f6b8f}
   .decitem .dt{font-weight:700;font-size:13px}
   .decitem .dm{font-size:11.5px;color:var(--muted);margin-top:2px}
+
+  /* ---- 左右独立滚动 ---- */
+  #v-chat .grid{height:calc(100vh - 166px);align-items:stretch}
+  #v-chat .col{height:100%;min-height:0;overflow-y:auto;padding-right:4px}
+  #v-chat .col:first-child{overflow:hidden;padding-right:0}
+  #v-chat .chatcard{height:100%;min-height:0}
+  #v-chat .chatlog{max-height:none;min-height:0;flex:1}
+  .provdetail{margin-top:7px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#101a24;font-size:11.5px;color:var(--ink2)}
+  .provdetail div{margin:2px 0}
 </style>
 </head>
 <body>
@@ -1533,34 +1542,31 @@ function __downloadGraph(){
   a.download = (g.graph_id || 'business_graph') + '.json';
   a.click(); URL.revokeObjectURL(a.href);
 }
+function __layerOf(n){
+  const order = ['订单与需求','成品','业务对象','物料','工作中心','业务规则','decision'];
+  return order.includes(n.type) ? order.indexOf(n.type) : 2;
+}
 function __drawGraph(g){
   window.__graphData = g;
   const order = ['订单与需求','成品','业务对象','物料','工作中心','业务规则','decision'];
-  const label = {'订单与需求':'需求层','成品':'成品层','业务对象':'业务对象','物料':'物料层',
-                 '工作中心':'产能层','业务规则':'规则层','decision':'结论'};
-  const rows = {};
-  order.forEach(k => rows[k] = []);
-  (g.nodes || []).forEach(n => {
-    const k = order.includes(n.type) ? n.type : '业务对象';
-    (rows[k] = rows[k] || []).push(n);
-  });
-  (g.edges || []).forEach(e => {
-    if (!e.type || e.type === '自环占位') return;
-  });
-  const W = 188, H = 56, GAPX = 20, GAPY = 24, PAD = 28, LBL = 78;
+  const label = {'订单与需求':'需求','成品':'成品','业务对象':'对象','物料':'物料',
+                 '工作中心':'产能','业务规则':'规则','decision':'结论'};
+  const rows = {}; order.forEach(k => rows[k] = []);
+  (g.nodes || []).forEach(n => { const k = order.includes(n.type) ? n.type : '业务对象'; (rows[k] = rows[k] || []).push(n); });
+  const W = 188, H = 56, GAPX = 20, GAPY = 24, PAD = 28, LBL = 84;
   const maxRow = Math.max(1, ...Object.values(rows).map(r => r.length));
   const svgW = LBL + PAD * 2 + maxRow * (W + GAPX);
   const usedRows = order.filter(k => (rows[k] || []).length);
   const svgH = PAD * 2 + usedRows.length * (H + GAPY);
   const pos = {};
-  let y = PAD;
-  let svg = `<svg id="gsvg" width="${svgW}" height="${svgH}" xmlns="http://www.w3.org/2000/svg">
+  let y = PAD, svg = `<svg id="gsvg" width="${svgW}" height="${svgH}" xmlns="http://www.w3.org/2000/svg">
     <defs><marker id="ga" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#3d5568"/></marker>
     <marker id="gb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#5aa9e6"/></marker></defs>`;
-  usedRows.forEach(k => {
-    svg += `<text x="12" y="${y + H/2 + 4}" fill="#6b7d8f" font-size="11">${esc(label[k] || k)}</text>`;
-    const list = rows[k] || [];
-    list.forEach((n, i) => {
+  usedRows.forEach((k, li) => {
+    svg += `<circle cx="18" cy="${y + H/2}" r="11" fill="#17324a" stroke="#2e6c8f"/>
+      <text x="18" y="${y + H/2 + 4}" text-anchor="middle" fill="#bfe3ff" font-size="11" font-weight="700">${li+1}</text>
+      <text x="34" y="${y + H/2 + 4}" fill="#6b7d8f" font-size="11">${esc(label[k] || k)}</text>`;
+    (rows[k] || []).forEach((n, i) => {
       const x = LBL + PAD + i * (W + GAPX);
       pos[n.id] = {x, y, w:W, h:H, n};
       const fill = n.type === 'decision' ? '#173026' : '#16212b';
@@ -1576,26 +1582,30 @@ function __drawGraph(g){
     });
     y += H + GAPY;
   });
+  const byId = {}; (g.nodes||[]).forEach(n => byId[n.id] = n);
+  svg += '<g id="gedges" style="display:none">';
   (g.edges || []).forEach(e => {
     const a = pos[e.source_id], b = pos[e.target_id];
     if (!a || !b) return;
     const toDecision = b.n.type === 'decision';
+    const la = __layerOf(a.n), lb = __layerOf(b.n);
+    // 只画相邻层与指向结论的边，跨层长线不画，避免糊成一团
+    if (!toDecision && Math.abs(la - lb) > 1) return;
     const x1 = a.x + a.w/2, y1 = a.y + a.h, x2 = b.x + b.w/2, y2 = b.y;
     svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${toDecision ? '#5aa9e6' : '#3d5568'}"
-      stroke-width="${toDecision ? 1.8 : 1.2}" opacity="${toDecision ? 0.95 : 0.35}" marker-end="url(#${toDecision ? 'gb' : 'ga'})"/>`;
+      stroke-width="${toDecision ? 1.8 : 1.2}" opacity="${toDecision ? 0.95 : 0.3}" marker-end="url(#${toDecision ? 'gb' : 'ga'})"/>`;
   });
-  svg += '</svg>';
+  svg += '</g></svg>';
   const ov = document.createElement('div');
   ov.className = 'graphoverlay';
-  ov.innerHTML = `<div class="ghead"><b>关系图谱 · 分层</b>
-      <span class="small">${(g.stats||{}).nodes||0} 个对象 · ${(g.stats||{}).edges||0} 条关系</span>
+  ov.innerHTML = `<div class="ghead"><b>关系图 · 分层</b>
+      <span class="small">${(g.stats||{}).nodes||0} 个对象 · ${(g.stats||{}).edges||0} 条关系 · 步序 1→7</span>
       <span style="flex:1"></span>
+      <button class="copybtn" onclick="const e=document.getElementById('gedges'); if(e){e.style.display = e.style.display==='none' ? 'block':'none'; this.textContent = e.style.display==='none' ? '显示连线':'隐藏连线';}">显示连线</button>
       <button class="copybtn" onclick="__downloadGraph()">下载图谱 JSON（Semantica 可用）</button>
       <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
-    <div class="gbody"><div class="gcanvas">${svg}</div><div class="gdetail" id="gdetail">点任意节点看它代表什么。</div></div>
-    <div class="glegend"><span>蓝色：指向结论的依据链</span><span>灰色：其它业务关系</span>
-      <span>分层：需求 › 成品 › 物料 › 产能 › 规则 › 结论</span>
-      <span>打开方式：python -m semantica.explorer --graph 下载的文件 --port 8765</span></div>`;
+    <div class="gbody"><div class="gcanvas">${svg}</div><div class="gdetail" id="gdetail">点任意节点，右侧看它的业务含义、原始数据、规则与来源。</div></div>
+    <div class="glegend"><span>默认不画线：看层级与步序 1→7</span><span>需要时点「显示连线」</span><span>点节点看原始数据/规则/来源</span></div>`;
   document.body.appendChild(ov);
 }
 function __graphPick(id){
@@ -1603,13 +1613,18 @@ function __graphPick(id){
   const n = (g.nodes || []).find(x => x.id === id);
   const el = document.getElementById('gdetail');
   if (!n || !el) return;
-  el.innerHTML = `<div style="font-weight:700;color:#e8eef4;margin-bottom:6px">${esc(n.content || id)}</div>
+  const refs = g.refs || [];
+  const src = refs.map(r => `${esc(r.evidence_id)}<br><span style="color:#6b7d8f">${esc(r.asset || '')}@${esc(r.version || '')} · 时点 ${esc(r.as_of || '—')}</span>`).join('<div style="height:6px"></div>');
+  const props = Object.entries(n.properties || {}).filter(([k]) => !['timestamp'].includes(k));
+  el.innerHTML = `<div style="font-weight:700;color:#e8eef4;font-size:13px;margin-bottom:6px">${esc(n.content || id)}</div>
     <div class="small">类型：${esc(n.type)}</div>
-    <div class="kv" style="margin-top:8px">${Object.entries(n.properties || {}).map(([k,v]) =>
-      `<div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div>`).join('')}</div>`;
+    ${n.type === '业务规则' ? `<div style="margin-top:8px"><b style="color:#cfe3f2">业务规则</b><div>${esc(n.content)}</div></div>` : ''}
+    ${n.type === 'decision' ? `<div style="margin-top:8px"><b style="color:#cfe3f2">怎么判的</b><div>${esc(n.properties.reasoning || '')}</div></div>` : ''}
+    ${props.length ? `<div style="margin-top:8px"><b style="color:#cfe3f2">数值与口径</b>
+      <div class="kv">${props.map(([k,v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div>`).join('')}</div></div>` : ''}
+    <div style="margin-top:10px"><b style="color:#cfe3f2">来源（可复查）</b>
+      <div class="small" style="margin-top:4px">${src || '—'}</div></div>`;
 }
-
-
 function __provLanes(res){
   const data=(res&&res.data)||{}; const gb=data.gaps_basis||{};
   const entity=[];
@@ -1620,24 +1635,33 @@ function __provLanes(res){
   const acts=[{t:'执行任务',m:'校验 → 取数 → 计算'},{t:'缺口计算',m:'BOM 展开'},{t:'到料核算',m:'在途预计'},{t:'承诺判定',m:'ATP 规则'}];
   return {agent:[{t:'业务人员',m:'发起提问'},{t:'D/E 执行服务',m:'校验/计算/出证据'},{t:'G1 授权',m:'租户/范围/角色'}], acts, entity};
 }
-function __openProv(){
+async function __openProv(){
   const ctx=__chainCtx||{}; const lanes=__provLanes(ctx.res||{});
+  const refs=(ctx.refs||[]); const evs=[];
+  for(const ref of refs){ const r=await api('/d/v1/evidence/'+encodeURIComponent(ref)); if(r.status===200) evs.push(r.data); }
   const blk=x=>`<div class="provblk"><b>${esc(x.t)}</b><span>${esc(x.m)}</span></div>`;
+  const stepRows=(ctx.res.steps||[]).map((x,i)=>`<div>${i+1}. ${esc(x.id)} · ${esc(x.status)} · ${esc(x.execution_id||'')}</div>`).join('');
+  const evRows=evs.map(e=>`<div>${esc(e.evidence_id)} · ${esc((e.asset||{}).id||'')}@${esc((e.asset||{}).version||'')} · 时点 ${esc(((e.data_snapshot||{}).as_of)||'—')}
+    <div style="color:#6b7d8f">规则：${esc(((e.rules_applied||[]).map(r=>r.id).join('、'))||'—')}</div></div>`).join('');
   const ov=document.createElement('div');
   ov.className='graphoverlay';
-  ov.innerHTML=`<div class="ghead"><b>PROV-O 谱系 · 按类型分层</b>
+  ov.innerHTML=`<div class="ghead"><b>PROV-O 谱系 · 分层</b>
       <span class="small">谁参与 / 做了什么 / 用了什么数据</span><span style="flex:1"></span>
       <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
     <div style="padding:14px 18px;overflow:auto">
       <div class="provlane agent"><h4>Agent · 谁参与</h4><div class="provrow">${lanes.agent.map(blk).join('')}</div></div>
-      <div class="provlane activity"><h4>Activity · 做了什么（按顺序）</h4><div class="provrow">${lanes.acts.map(blk).join('')}</div></div>
-      <div class="provlane entity"><h4>Entity · 用了什么数据</h4><div class="provrow">${lanes.entity.map(blk).join('')}</div></div>
-      <div class="note" style="margin-top:8px">默认只看三层；需要更细的每一步，可点某层展开（P2 接 Semantica 后可逐条下钻）。</div>
+      <div class="provlane activity"><h4>Activity · 做了什么（按顺序）
+        <button class="copybtn" onclick="this.parentElement.nextElementSibling.hidden=!this.parentElement.nextElementSibling.hidden">展开/收起</button></h4>
+        <div class="provrow">${lanes.acts.map(blk).join('')}</div>
+        <div class="provdetail" hidden>${stepRows || '本次没有拆步记录'}</div></div>
+      <div class="provlane entity"><h4>Entity · 用了什么数据
+        <button class="copybtn" onclick="this.parentElement.nextElementSibling.hidden=!this.parentElement.nextElementSibling.hidden">展开/收起</button></h4>
+        <div class="provrow">${lanes.entity.map(blk).join('')}</div>
+        <div class="provdetail" hidden>${evRows || '没有证据号'}</div></div>
+      <div class="note" style="margin-top:8px">点每层「展开/收起」看具体步骤与数据来源；来源含资产版本、数据时点、规则。</div>
     </div>`;
   document.body.appendChild(ov);
 }
-
-
 async function __openDecisions(){
   const r = await api('/d/v1/decisions?limit=20');
   const items = (r.data && r.data.items) || [];

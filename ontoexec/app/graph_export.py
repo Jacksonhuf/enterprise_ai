@@ -16,6 +16,11 @@ ITEM_CN = {
     "COMP_CHIP_X1": "芯片", "COMP_BOARD_A": "主板", "COMP_CASE_A": "外壳",
     "COMP_TESTKIT": "测试工装", "COMP_PANEL_C": "面板", "COMP_CHIP_X1_ALT": "替代芯片",
 }
+ASSET_CN = {
+    "supplychain.customer_order": "客户订单", "supplychain.finished_item": "成品 A100",
+    "supplychain.work_order": "生产工单", "supplychain.material": "物料主数据",
+    "supplychain.supplier": "供应商", "supplychain.work_center": "工作中心",
+}
 WC_CN = {
     "WC_SMT_01": "SMT-01 贴片", "WC_ASM_01": "组装线-01", "WC_TEST_01": "测试线-01",
     "WC_PACK_01": "包装线-01", "WC_MANUAL_01": "手工替代线",
@@ -64,14 +69,17 @@ def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
         ev = store.get_evidence(eid)
         if not ev:
             continue
+        snap = ev.get("data_snapshot") or {}
         refs.append({"evidence_id": eid, "task_id": ev.get("task_id"),
                      "asset": (ev.get("asset") or {}).get("id"),
+                     "version": (ev.get("asset") or {}).get("version"),
+                     "as_of": snap.get("as_of"),
                      "capability": (ev.get("capability") or {}).get("type")})
         result = _task_result(ev)
         rdata = result.get("data") or {}
         asset = ev.get("asset") or {}
         asset_id = str(asset.get("id") or "unknown")
-        asset_name = asset_id.split(".")[-1] if asset_id else "业务对象"
+        asset_name = ASSET_CN.get(asset_id.replace("asset:", ""), asset_id.split(".")[-1] if asset_id else "业务对象")
         _node(nodes, f"asset:{asset_id}", "业务对象",
               f"{asset_name} · 版本 {asset.get('version') or '—'}", kind=asset.get("kind"))
 
