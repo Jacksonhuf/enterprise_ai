@@ -214,8 +214,9 @@ def demo_a4_probe(payload: dict[str, Any] = Body(...)) -> Any:
         if action == "discover":
             r = httpx.get(f"{base}/api/a4/assets", headers=headers, timeout=20)
         elif action == "bundle":
+            ids = (payload or {}).get("asset_ids") or [asset_id]
             r = httpx.post(f"{base}/api/a4/context-bundle",
-                           json={"references": [{"asset_id": asset_id}], "view": "CONSUMER",
+                           json={"references": [{"asset_id": x} for x in ids], "view": "CONSUMER",
                                  "level": level, "depth": 1,
                                  "budget": {"response_bytes": 32768, "seconds": 10}},
                            headers=headers, timeout=20)
