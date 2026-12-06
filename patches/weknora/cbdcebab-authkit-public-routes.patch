@@ -7,7 +7,7 @@ diff --git a/backend/platform/internal/router/router.go b/backend/platform/inter
  		r.Use(func(c *gin.Context) {
 -			if c.Request.Method == "GET" && c.Request.URL.Path == "/api/v1/cognitive/auth-mode" {
 -				c.Status(200)
-+			if isPublicApplicationSessionRequest(c.Request.Method, c.Request.URL.Path) {
++			if isApplicationSessionRequest(c.Request.Method, c.Request.URL.Path) {
 +				if c.Request.Method == "GET" && c.Request.URL.Path == "/api/v1/cognitive/auth-mode" {
 +					c.Status(200)
 +				}
@@ -20,9 +20,10 @@ diff --git a/backend/platform/internal/router/router.go b/backend/platform/inter
  	return r
  }
  
-+func isPublicApplicationSessionRequest(method, path string) bool {
++func isApplicationSessionRequest(method, path string) bool {
 +	return method == "GET" && path == "/api/v1/cognitive/auth-mode" ||
-+		strings.HasPrefix(path, "/api/v1/authkit/")
++		strings.HasPrefix(path, "/api/v1/authkit/") ||
++		strings.HasPrefix(path, "/api/v1/cognitive/")
 +}
 +
  // trustedProxies returns the proxy CIDRs/IPs whose X-Forwarded-For headers
@@ -37,7 +38,7 @@ new file mode 100644
 +
 +import "testing"
 +
-+func TestPublicApplicationSessionRequests(t *testing.T) {
++func TestApplicationSessionRequests(t *testing.T) {
 +	tests := []struct {
 +		method string
 +		path   string
@@ -50,13 +51,15 @@ new file mode 100644
 +		{method: "GET", path: "/api/v1/authkit/session", want: true},
 +		{method: "POST", path: "/api/v1/authkit/refresh", want: true},
 +		{method: "POST", path: "/api/v1/authkit/logout", want: true},
-+		{method: "POST", path: "/api/v1/cognitive/auth-mode", want: false},
++		{method: "GET", path: "/api/v1/cognitive/apps", want: true},
++		{method: "GET", path: "/api/v1/cognitive/me", want: true},
++		{method: "POST", path: "/api/v1/cognitive/auth-mode", want: true},
 +		{method: "GET", path: "/api/v1/authkit-other", want: false},
-+		{method: "GET", path: "/api/v1/cognitive/me", want: false},
++		{method: "GET", path: "/api/v1/cognitive-other", want: false},
 +	}
 +	for _, tt := range tests {
-+		if got := isPublicApplicationSessionRequest(tt.method, tt.path); got != tt.want {
-+			t.Errorf("isPublicApplicationSessionRequest(%q, %q) = %v, want %v", tt.method, tt.path, got, tt.want)
++		if got := isApplicationSessionRequest(tt.method, tt.path); got != tt.want {
++			t.Errorf("isApplicationSessionRequest(%q, %q) = %v, want %v", tt.method, tt.path, got, tt.want)
 +		}
 +	}
 +}
