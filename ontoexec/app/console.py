@@ -229,6 +229,17 @@ PAGE = r"""<!DOCTYPE html>
   .a4item p{margin:3px 0;font-size:11.6px;color:#c9d6e2}
   .a4kind{font-size:10.5px;color:#8fb6d8;margin-right:6px}
   .a4warn{color:#e8c26a;font-size:11.5px;margin:6px 0}
+
+  .tracebox{font-size:12px}
+  .tblock{border-top:1px solid #22334a;padding:7px 0}
+  .tblock:first-child{border-top:0}
+  .tblock b{color:#cfe3f2}
+  .tstep{display:flex;gap:8px;align-items:center;padding:3px 0;color:#dbe7f2}
+  .tstep span{width:18px;height:18px;border-radius:50%;background:#17324a;color:#bfe3ff;text-align:center;line-height:18px;font-size:10px}
+  .tstep em{margin-left:auto;color:#7fc9a3;font-style:normal;font-size:11px}
+  .decrow{display:block;width:100%;text-align:left;background:#121f2a;border:1px solid #22303d;border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer;color:#dbe7f2}
+  .decrow:hover{border-color:#2e6c8f}
+  .decrow b{display:block;font-size:12px;margin-bottom:3px}
 </style>
 </head>
 <body>
@@ -483,6 +494,7 @@ PAGE = r"""<!DOCTYPE html>
             <span class="avatar bot">D</span>
             <div><b>供应链助手</b><div class="small">用大白话问，回答带依据，可以点开核对</div></div>
             <span style="flex:1"></span>
+            <button class="copybtn" onclick="__openHistory()">历史对话</button>
             <button class="copybtn" onclick="__openDecisions()">历史决策</button>
           </div>
           <div id="chatLog" class="chatlog"></div>
@@ -495,7 +507,11 @@ PAGE = r"""<!DOCTYPE html>
       </div>
       <div class="col">
         <div class="card">
-          <h3>这次是怎么处理的<span class="hint">说明我理解成了什么、查了几步</span></h3>
+          <h3>这次是怎么得出这个结论的<span class="hint">查了什么、用了什么、怎么算的</span></h3>
+          <div id="chatTrace"><div class="empty">发一句话试试</div></div>
+        </div>
+        <div class="card">
+          <h3>我的理解<span class="hint">这句话被理解成了什么</span></h3>
           <div id="chatPath"><div class="empty">发一句话试试</div></div>
         </div>
         <div class="card">
@@ -1736,6 +1752,68 @@ async function __openProv(){
     </div>`;
   document.body.appendChild(ov);
 }
+
+function __money(v){ return v==null ? '—' : String(v); }
+function __itemLabel(id){
+  const m = {COMP_CHIP_X1:'芯片', COMP_BOARD_A:'主板', COMP_CASE_A:'结构件', COMP_TESTKIT:'测试套件',
+             COMP_CHIP_X1_ALT:'替代芯片', FG_A100:'A100 网关', FG_B200:'B200 控制器'};
+  return m[id] || id;
+}
+function __renderTrace(d){
+  const res=d.result||{}, data=res.data||{}, intent=((d.llm||{}).intent||{});
+  const plan=intent.plan || (d.understood||{}).intent || '按业务问题选择了一条受控处理路径';
+  const steps=res.steps||[];
+  const stepHtml=steps.length?steps.map((x,i)=>`<div class="tstep"><span>${i+1}</span> ${esc(__toolLabel(x.capability||x.id))} <em>${x.status==='SUCCESS'?'完成':esc(x.status||'')}</em></div>`).join(''):'<div class="tstep"><span>1</span> 直接查数/算数 <em>完成</em></div>';
+  const cm=data.commitment||{};
+  const gaps=(data.gaps||[]).filter(g=>Number(g.gap)>0);
+  const basis=data.gaps_basis||{};
+  const calc=[];
+  if(basis.base_qty!=null && basis.fg_available!=null && basis.produce_qty!=null){
+    calc.push(`需生产 = 新数量 ${__money(basis.base_qty)} − 成品可用 ${__money(basis.fg_available)} = <b>${__money(basis.produce_qty)}</b> 件`);
+  }
+  if(gaps.length){
+    const sum=gaps.reduce((a,g)=>a+Number(g.gap||0),0);
+    calc.push(`物料总缺口 = ${gaps.map(g=>__money(g.gap)).join(' + ')} = <b>${sum.toFixed(1)}</b> 件`);
+  }
+  if(basis.earliest_arrival) calc.push(`补料最早到货 ${esc(basis.earliest_arrival)} → 承诺日按此推定为 <b>${esc(cm.date||'—')}</b>`);
+  if(data.over_by) calc.push(`重复承诺校验：超量 ${__money(data.over_by)} 件，先处理重复承诺再谈交期`);
+  if(cm.confidence!=null) calc.push(`方案把握 ${__money(cm.confidence)}%、风险 ${esc(cm.risk||'—')}（按缺口、到料与产能负荷综合判断）`);
+  return `<div class="tracebox">
+    <div class="tblock"><b>① 理解</b><p>${esc(plan)}</p></div>
+    <div class="tblock"><b>② 查了什么</b>${stepHtml}</div>
+    <div class="tblock"><b>③ 关键数据</b><p>成品可用 ${__money(data.available)} 件；新数量 ${__money(basis.base_qty)} 件；需生产 ${__money(basis.produce_qty)} 件；最早到货 ${esc(basis.earliest_arrival||'—')}</p>
+      ${gaps.length?`<p>缺料：${gaps.map(g=>`${esc(__itemLabel(g.item))} 缺 ${__money(g.gap)}`).join('；')}</p>`:''}</div>
+    <div class="tblock"><b>④ 怎么算的</b>${calc.length?calc.map(x=>`<p>${x}</p>`).join(''):'<p>按固定流程汇总查询结果，没有额外推断。</p>'}</div>
+    <div class="tblock"><b>⑤ 结论</b><p>${esc((d.brief||{}).conclusion || d.text || '—')}</p></div>
+    <details><summary>技术明细</summary><pre>${esc(JSON.stringify({intent: intent, steps: steps, data: data}, null, 2))}</pre></details>
+  </div>`;
+}
+async function __showTurn(id, ov){
+  const r=await api('/demo/v1/history/'+encodeURIComponent(id));
+  const t=r.data||{}, p=t.payload||{};
+  ov.innerHTML=`<div class="ghead"><b>对话详情</b><span style="flex:1"></span>
+    <button class="copybtn" onclick="__openHistory()">返回列表</button>
+    <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+    <div class="decbody">
+      <div class="tblock"><b>问题</b><p>${esc(t.question||'')}</p></div>
+      <div class="tblock"><b>助手回答</b><p>${esc(p.text||t.answer||'')}</p></div>
+      ${__renderTrace(p)}
+    </div>`;
+}
+async function __openHistory(){
+  document.querySelectorAll('.graphoverlay').forEach(x=>x.remove());
+  const ov=document.createElement('div'); ov.className='graphoverlay';
+  ov.innerHTML=`<div class="ghead"><b>历史对话</b><span class="small">点一条看完整问题、回答和演算过程</span><span style="flex:1"></span>
+    <button class="copybtn" onclick="this.closest('.graphoverlay').remove()">关闭</button></div>
+    <div class="declist"><div class="empty">加载中…</div></div>`;
+  document.body.appendChild(ov);
+  const r=await api('/demo/v1/history?limit=30');
+  const items=(r.data||{}).items||[];
+  const list=ov.querySelector('.declist');
+  if(!items.length){ list.innerHTML='<div class="empty">还没有历史对话；先问一句。</div>'; return; }
+  list.innerHTML=items.map(x=>`<button class="decrow" onclick="__showTurn('${esc(x.turn_id)}', this.closest('.graphoverlay'))">
+    <b>${esc(x.question)}</b><span class="small">${esc((x.answer||'').slice(0,60))}</span><span class="small">${esc(x.created_at||'')}</span></button>`).join('');
+}
 async function __openDecisions(){
   const r = await api('/d/v1/decisions?limit=20');
   const items = (r.data && r.data.items) || [];
@@ -1775,7 +1853,7 @@ function __toolCard(res, refs){
   const bad=steps.filter(x=>x.status && x.status!=='SUCCESS').length;
   const stLabel = st => ({SUCCESS:'成功', EMPTY:'空结果', FAILED:'失败', PARTIAL:'部分成功'}[st] || st || '');
   const rows=steps.map((x,i)=>`<div class="trow"><span class="tstat ${esc(x.status||'')}">${x.status==='SUCCESS'?'✓':x.status==='EMPTY'?'○':'!'}</span>
-    ${i+1}. ${esc(__toolLabel(x.capability || x.id))} <span class="tsub">${esc(stLabel(x.status))} · ${esc(__shortId(x.execution_id))}</span></div>`).join('')
+    ${i+1}. ${esc(__toolLabel(x.capability || x.id))} <span class="tsub">${esc(stLabel(x.status))}</span></div>`).join('')
     || `<div class="trow">直接查数/算数</div>`;
   return `<div class="toolcard"><div class="thead" onclick="this.parentElement.classList.toggle('open')">▸ 这次查了 ${steps.length||1} 步${bad?' · 有 '+bad+' 步未成功':''}</div>
     <div class="tbody">${rows}<div class="tsub" style="margin-top:4px">证据 ${refs.length} 份；点右侧「依据」看链条</div></div></div>`;
@@ -2214,6 +2292,8 @@ async function sendChat() {
     else { __typeInto(last.querySelector('.bubble'), shown); }
     liveExtra.innerHTML = __toolCard(d.result||{}, refs) + __citations(refs)
                         + __followups(((d.result||{}).data)||{});
+    const traceBox = $('#chatTrace');
+    if (traceBox) traceBox.innerHTML = __renderTrace(d);
   }
   // 气泡只留回答本身：状态/时点/凭据号/按钮全部移到右侧面板
   if (refs.length) {
