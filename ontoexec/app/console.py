@@ -220,6 +220,15 @@ PAGE = r"""<!DOCTYPE html>
   .a4panel{max-width:980px;margin:0 auto;padding:14px 18px}
   .a4btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .a4out{background:#0f1a24;border:1px solid #22303d;border-radius:9px;padding:10px 12px;font-size:11.5px;white-space:pre-wrap;max-height:560px;overflow:auto;color:#dbe7f2}
+
+  .a4sum{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
+  .a4badge{border-radius:999px;padding:2px 9px;font-size:11px;border:1px solid #2e6c8f;background:#17324a;color:#bfe3ff}
+  .a4grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .a4item{background:#121f2a;border:1px solid #22303d;border-radius:8px;padding:9px 11px}
+  .a4item h5{margin:0 0 4px;font-size:12.5px;color:#e8eef4}
+  .a4item p{margin:3px 0;font-size:11.6px;color:#c9d6e2}
+  .a4kind{font-size:10.5px;color:#8fb6d8;margin-right:6px}
+  .a4warn{color:#e8c26a;font-size:11.5px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -1841,18 +1850,97 @@ async function __streamAsk(q, cb){
 }
 
 
+function __a4Esc(value){
+  return String(value == null ? '' : value).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function __a4Kind(kind){
+  const map = {
+    B1_MODEL:'业务语义模型', B2_TERM:'业务术语', B2_METRIC:'业务指标', B2_RULE:'业务规则',
+    B31_EXPERIENCE:'业务经验', B32_METHOD:'分析方法', B33_JUDGMENT:'判断规则',
+    B34_DECISION:'决策逻辑', B35_ACTION:'行动知识', C1_RESOURCE:'数据资源', A5_MAPPING:'数据映射'
+  };
+  return map[kind] || kind || '业务资产';
+}
+function __a4Completeness(value){
+  return {COMPLETE:'内容完整', LIMITED:'部分内容（受预算/权限/依赖限制）', PARTIAL:'部分内容'}[value] || value || '未知';
+}
+function __a4Warnings(list){
+  const map = {LOCAL_STRUCTURE:'部分结构使用本地补充信息', TRUNCATED:'内容已按预算截断'};
+  return (list || []).map(x => map[x] || x).join('；');
+}
+function __a4Detail(item){
+  const c = item.content || {};
+  const parts = [];
+  if (c.definition) parts.push(`<p><b>定义：</b>${__a4Esc(c.definition)}</p>`);
+  if (c.summary) parts.push(`<p><b>用途：</b>${__a4Esc(c.summary)}</p>`);
+  if (c.aliases && c.aliases.length) parts.push(`<p><b>别名：</b>${__a4Esc(c.aliases.join('、'))}</p>`);
+  if (c.formula) parts.push(`<p><b>计算口径：</b>${__a4Esc(c.formula)}</p>`);
+  if (c.unit) parts.push(`<p><b>单位：</b>${__a4Esc(c.unit)}</p>`);
+  if (c.population) parts.push(`<p><b>统计范围：</b>${__a4Esc(c.population)}</p>`);
+  if (c.steps && c.steps.length) {
+    const steps = c.steps.slice(0, 6).map(x => `${__a4Esc(x.id)} ${__a4Esc(x.objective || x.method || '')}`).join('；');
+    parts.push(`<p><b>分析步骤（${c.steps.length} 步）：</b>${steps}</p>`);
+  }
+  if (c.sections && c.sections.length) {
+    const text = c.sections.map(x => x.text).filter(Boolean).slice(0, 3).join('；');
+    if (text) parts.push(`<p><b>内容摘要：</b>${__a4Esc(text)}</p>`);
+  }
+  if (!c.definition && !c.summary && !c.sections && item.resource_kind) {
+    parts.push(`<p><b>资源类型：</b>${__a4Esc(item.resource_kind)}　<b>供给方式：</b>${__a4Esc(item.supply_mode || '已引用')}</p>`);
+  }
+  return parts.join('') || `<p>${__a4Esc(item.description || '已纳入本次上下文。')}</p>`;
+}
+function __a4RenderProbe(r){
+  const out=document.getElementById('a4out'); if(!out) return;
+  if(r.status!==200){ out.innerHTML=`<div class="a4warn">请求未成功（HTTP ${r.status}）：${__a4Esc((r.data && r.data.detail) || '请稍后再试')}</div>`; return; }
+  const d=r.data||{}, body=d.body||{};
+  if(d.action==='discover'){
+    const items=body.items||[];
+    out.innerHTML=`<div class="a4sum"><span class="a4badge">发现 ${items.length} 个授权资产</span><span class="a4badge">按用户与应用权限裁剪</span></div>`
+      + `<div class="a4grid">` + items.map(x => `<div class="a4item"><h5><span class="a4kind">${__a4Esc(__a4Kind(x.kind))}</span>${__a4Esc(x.name||x.asset_id)}</h5>`
+      + `<p>${__a4Esc(x.description || '已授权可见')}</p><p><b>状态：</b>${__a4Esc(x.status||'—')}　<b>领域：</b>${__a4Esc((x.domains||[]).join('、')||'—')}</p></div>`).join('') + `</div>`
+      + `<details><summary>技术明细</summary><pre>${__a4Esc(JSON.stringify(body,null,2))}</pre></details>`;
+    return;
+  }
+  if(d.action==='bundle'){
+    const contents=body.contents||[];
+    out.innerHTML=`<div class="a4sum"><span class="a4badge">${__a4Esc(__a4Completeness(body.completeness))}</span><span class="a4badge">共 ${contents.length} 项内容</span><span class="a4badge">${body.truncated?'已截断':'未截断'}</span></div>`
+      + (body.warnings&&body.warnings.length?`<div class="a4warn">说明：${__a4Esc(__a4Warnings(body.warnings))}</div>`:'')
+      + `<div class="a4grid">` + contents.map(c => `<div class="a4item"><h5><span class="a4kind">${__a4Esc(__a4Kind(c.asset_kind))}</span>${__a4Esc(c.label||'未命名')}</h5>${__a4Detail(c)}</div>`).join('') + `</div>`
+      + `<p class="small" style="margin-top:8px">关联 ${ (body.relations||[]).length } 条；A4 按资产依赖与权限裁剪，不返回物理表列与 SQL。</p>`
+      + `<details><summary>技术明细</summary><pre>${__a4Esc(JSON.stringify(body,null,2))}</pre></details>`;
+    return;
+  }
+  const a=body.asset||{}, prof=body.professional||{};
+  out.innerHTML=`<div class="a4sum"><span class="a4badge">${__a4Esc(__a4Kind(a.kind))}</span><span class="a4badge">${__a4Esc(a.status||'—')}</span><span class="a4badge">层级 ${__a4Esc(body.level||'—')}</span></div>`
+    + `<div class="a4item"><h5>${__a4Esc(a.name||a.asset_id)}</h5><p>${__a4Esc(a.description||'')}</p>`
+    + `<p><b>版本：</b>${__a4Esc(a.professional_version||a.package_version||'—')}　<b>生效版本：</b>${__a4Esc(a.lifecycle_revision||'—')}</p>`
+    + (prof.title?`<p><b>专业内容：</b>${__a4Esc(prof.title)}</p>`:'')
+    + `</div><details><summary>技术明细</summary><pre>${__a4Esc(JSON.stringify(body,null,2))}</pre></details>`;
+}
 async function __a4Probe(action, level, assets){
-  const out=document.getElementById('a4out'); if(out) out.textContent='请求中…';
+  const out=document.getElementById('a4out'); if(out) out.textContent='查询中，请稍候…';
   const r=await api('/demo/v1/a4-probe',{action:action, level:level, asset_ids:assets,
     asset_id:'ee2895d1e2b74bf4920d5dcb83389992'});
-  if(!out) return;
-  out.textContent = 'HTTP '+r.status+'\n'+JSON.stringify(r.data,null,2);
+  __a4RenderProbe(r);
+}
+function __a4RenderE2E(r){
+  const out=document.getElementById('a4out'); if(!out) return;
+  if(r.status!==200){ out.innerHTML=`<div class="a4warn">执行请求未成功（HTTP ${r.status}）。</div>`; return; }
+  const d=r.data||{}, res=d.result||{}, ev=d.evidence||{};
+  const ok = res.status==='SUCCESS';
+  out.innerHTML=`<div class="a4sum"><span class="a4badge">${ok?'执行成功':'执行未成功'}</span><span class="a4badge">${__a4Esc(res.capability_type||'关系语义查询')}</span></div>`
+    + `<div class="a4grid"><div class="a4item"><h5>执行结果</h5><p><b>状态：</b>${ok?'成功':'失败'}　<b>耗时：</b>${__a4Esc((res.meta||{}).duration_ms||'—')} ms</p>`
+    + `<p><b>任务：</b>${__a4Esc(res.task_id||'—')}</p><p><b>执行编号：</b>${__a4Esc(res.execution_id||'—')}</p></div>`
+    + `<div class="a4item"><h5>证据与数据范围</h5><p><b>证据编号：</b>${__a4Esc(res.evidence_ref||'—')}</p>`
+    + `<p><b>数据范围：</b>${__a4Esc(ev.scope_ref||'—')}</p><p><b>配置版本：</b>${__a4Esc(ev.config_ref||'—')}</p></div></div>`
+    + (ev.c2?`<p class="small" style="margin-top:8px">查询回执：${__a4Esc(ev.c2.call_id||'—')}；C2 范围 ${__a4Esc(ev.c2.scope_ref||'—')}</p>`:'')
+    + `<details><summary>技术明细</summary><pre>${__a4Esc(JSON.stringify(d,null,2))}</pre></details>`;
 }
 async function __a4E2E(){
-  const out=document.getElementById('a4out'); if(out) out.textContent='执行中（真实 A4/C2）…';
+  const out=document.getElementById('a4out'); if(out) out.textContent='执行中（A4 + C2 + 证据，约 30 秒）…';
   const r=await api('/demo/v1/e2e',{});
-  if(!out) return;
-  out.textContent = 'HTTP '+r.status+'\n'+JSON.stringify(r.data,null,2);
+  __a4RenderE2E(r);
 }
 async function __openA4(){
   const ov=document.createElement('div');
