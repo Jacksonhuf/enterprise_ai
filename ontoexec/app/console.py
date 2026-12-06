@@ -1413,6 +1413,21 @@ const ITEM_CN = {'COMP_CHIP_X1':'芯片','COMP_BOARD_A':'主板','COMP_CASE_A':'
                  'COMP_PANEL_C':'面板','COMP_CHIP_X1_ALT':'替代芯片'};
 const WC_CN = {'WC_SMT_01':'SMT-01 贴片','WC_ASM_01':'组装线-01','WC_TEST_01':'测试线-01',
                'WC_PACK_01':'包装线-01','WC_MANUAL_01':'手工替代线'};
+const ASSET_CN = {'supplychain.customer_order':'客户订单','supplychain.finished_item':'成品 A100',
+                  'supplychain.work_order':'生产工单','supplychain.material':'物料主数据',
+                  'supplychain.supplier':'供应商','supplychain.work_center':'工作中心'};
+const CALC_CN = {
+  '物料':'需求 = 目标数量 × BOM 用量 ×（1 + 损耗）；可用 = 库存 + 在途 − 预留',
+  '工作中心':'负荷 = 准备工时 + 单位工时 × 数量',
+  '成品':'可用 = 现存 − 已预留'
+};
+const RULE_CN = {
+  'rule.available':'可用量规则：可用 = 现存 − 已预留',
+  'rule.no_double_commit':'重复承诺校验：同一批货不能承诺两次',
+  'rule.priority_downgrade_cost':'降级成本优先：先比延期代价，再选方案',
+  'rule.moq.min_batch':'最小批量：投产数量不低于最小批量',
+  'rule.atp':'ATP 承诺规则：可用量 + 最早完工 ≤ 客户需求日'
+};
 function itemCn(x){ return ITEM_CN[x] || zhAsset(x) || x; }
 
 function chainLayers(res){
@@ -1614,16 +1629,28 @@ function __graphPick(id){
   const el = document.getElementById('gdetail');
   if (!n || !el) return;
   const refs = g.refs || [];
-  const src = refs.map(r => `${esc(r.evidence_id)}<br><span style="color:#6b7d8f">${esc(r.asset || '')}@${esc(r.version || '')} · 时点 ${esc(r.as_of || '—')}</span>`).join('<div style="height:6px"></div>');
-  const props = Object.entries(n.properties || {}).filter(([k]) => !['timestamp'].includes(k));
-  el.innerHTML = `<div style="font-weight:700;color:#e8eef4;font-size:13px;margin-bottom:6px">${esc(n.content || id)}</div>
-    <div class="small">类型：${esc(n.type)}</div>
-    ${n.type === '业务规则' ? `<div style="margin-top:8px"><b style="color:#cfe3f2">业务规则</b><div>${esc(n.content)}</div></div>` : ''}
-    ${n.type === 'decision' ? `<div style="margin-top:8px"><b style="color:#cfe3f2">怎么判的</b><div>${esc(n.properties.reasoning || '')}</div></div>` : ''}
-    ${props.length ? `<div style="margin-top:8px"><b style="color:#cfe3f2">数值与口径</b>
-      <div class="kv">${props.map(([k,v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(String(v))}</div>`).join('')}</div></div>` : ''}
-    <div style="margin-top:10px"><b style="color:#cfe3f2">来源（可复查）</b>
-      <div class="small" style="margin-top:4px">${src || '—'}</div></div>`;
+  const assetOf = r => (r.asset || '').replace('asset:', '');
+  const assets = Array.from(new Set(refs.map(r => `${ASSET_CN[assetOf(r)] || assetOf(r)}@${r.version || ''}`)));
+  const when = String(refs[0] && refs[0].as_of || '—').replace('T', ' ').slice(0, 16);
+  const srcLine = refs.length
+    ? `本次执行证据 · ${esc(assets.join('、'))} · 数据时点 ${esc(when)}`
+    : '来源：—';
+  const ruleId = (n.id || '').split(':').slice(1).join(':');
+  const ruleText = RULE_CN[ruleId] || (n.type === '业务规则' ? n.content : '');
+  const parts = String(n.content || '').split(' · ');
+  el.innerHTML = `<div style="font-weight:700;color:#e8eef4;font-size:13px;margin-bottom:6px">${esc(parts[0] || n.content)}</div>
+    <div class="small">${esc(n.type)}</div>
+    ${n.type !== '业务规则' && parts.length > 1 ? `<div style="margin-top:8px"><b style="color:#cfe3f2">业务数据</b>
+      <div>${parts.slice(1).map(esc).join(' · ')}</div></div>` : ''}
+    ${CALC_CN[n.type] ? `<div style="margin-top:8px"><b style="color:#cfe3f2">口径</b><div>${esc(CALC_CN[n.type])}</div></div>` : ''}
+    ${ruleText ? `<div style="margin-top:8px"><b style="color:#cfe3f2">业务规则</b><div>${esc(ruleText)}</div></div>` : ''}
+    ${n.type === 'decision' ? `<div style="margin-top:8px"><b style="color:#cfe3f2">怎么判的</b>
+      <div>${esc(n.properties.reasoning || '')}</div>
+      <div class="small">结论：${esc(n.properties.outcome || '')}</div></div>` : ''}
+    <div style="margin-top:10px"><b style="color:#cfe3f2">来源（可复查）</b><div class="small" style="margin-top:3px">${srcLine}</div>
+      <details style="margin-top:6px"><summary class="small" style="cursor:pointer">技术明细</summary>
+        <div class="small" style="margin-top:4px">${refs.map(r => esc(r.evidence_id) + ' · ' + esc(r.capability || '')).join('<br>')}</div>
+      </details></div>`;
 }
 function __provLanes(res){
   const data=(res&&res.data)||{}; const gb=data.gaps_basis||{};
@@ -1651,11 +1678,11 @@ async function __openProv(){
     <div style="padding:14px 18px;overflow:auto">
       <div class="provlane agent"><h4>Agent · 谁参与</h4><div class="provrow">${lanes.agent.map(blk).join('')}</div></div>
       <div class="provlane activity"><h4>Activity · 做了什么（按顺序）
-        <button class="copybtn" onclick="this.parentElement.nextElementSibling.hidden=!this.parentElement.nextElementSibling.hidden">展开/收起</button></h4>
+        <button class="copybtn" onclick="const d=this.closest('.provlane').querySelector('.provdetail'); if(d){d.hidden=!d.hidden}">展开/收起</button></h4>
         <div class="provrow">${lanes.acts.map(blk).join('')}</div>
         <div class="provdetail" hidden>${stepRows || '本次没有拆步记录'}</div></div>
       <div class="provlane entity"><h4>Entity · 用了什么数据
-        <button class="copybtn" onclick="this.parentElement.nextElementSibling.hidden=!this.parentElement.nextElementSibling.hidden">展开/收起</button></h4>
+        <button class="copybtn" onclick="const d=this.closest('.provlane').querySelector('.provdetail'); if(d){d.hidden=!d.hidden}">展开/收起</button></h4>
         <div class="provrow">${lanes.entity.map(blk).join('')}</div>
         <div class="provdetail" hidden>${evRows || '没有证据号'}</div></div>
       <div class="note" style="margin-top:8px">点每层「展开/收起」看具体步骤与数据来源；来源含资产版本、数据时点、规则。</div>
