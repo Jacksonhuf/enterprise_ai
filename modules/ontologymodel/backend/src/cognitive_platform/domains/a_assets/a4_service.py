@@ -639,7 +639,8 @@ class A4Service:
                 current_references = self._execution(observe, event.version)
                 if (references is None or current_references is None
                         or current_references["dependency"] != references["dependency"]
-                        or current_references["compatibility_ref"] != references["compatibility_ref"]):
+                        or current_references["compatibility_ref"] != references["compatibility_ref"]
+                        or current_references["config_ref"] != references["config_ref"]):
                     references = None
                 elif current_references["evidence_id"] != references["evidence_id"]:
                     references["evidence_id"] = None

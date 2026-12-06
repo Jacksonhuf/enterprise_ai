@@ -1,9 +1,11 @@
 """Contract tests for the standalone trusted A/B/C host."""
 
 from dataclasses import replace
+from hashlib import sha256
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+from httpx import ConnectError
 import pytest
 
 from backend.tests.fixtures.int02_provider import KEY, S1, S2, OfflineScene
@@ -12,7 +14,7 @@ from cognitive_platform.be08_c2 import C2CountQueries
 from cognitive_platform.be08_integration import CompatibilityApproval, ExactCompatibility, FixedQuery
 from cognitive_platform.composition import TrustedHttpRuntime
 from cognitive_platform.domains.a_assets.a4_model import ExecutionConfigRef
-from cognitive_platform.domains.c_resources.c2_model import Query, QueryRequest, digest
+from cognitive_platform.domains.c_resources.c2_model import C2Error, Query, QueryRequest, digest
 from cognitive_platform.trusted_host import (
     TrustedHostBindings,
     TrustedHostConfigurationError,
@@ -232,9 +234,11 @@ def test_same_trusted_binding_supplies_knowledge_execution_context_and_c2_query(
     active = scene.status.ref
     config = ExecutionConfigRef(active.key.asset_id, active.key.mapping_id, active.revision, active.digest)
 
+    observed_configs = iter(())
+
     def read_reference(evidence, version):
         candidate = execution.read(evidence, version)
-        return replace(candidate, config_ref=config) if candidate is not None else None
+        return replace(candidate, config_ref=next(observed_configs, config)) if candidate is not None else None
 
     compatibility = ExactCompatibility(SimpleNamespace(find=lambda *_: approved))
     providers = scene.build(execution_references=SimpleNamespace(read=read_reference),
@@ -263,21 +267,54 @@ def test_same_trusted_binding_supplies_knowledge_execution_context_and_c2_query(
         assert context["references"]["compatibility_ref"] == approved.proof_ref
         assert context["references"]["config_ref"]["mapping_id"] == mapping.mapping_id
         assert context["references"]["config_ref"]["digest"] == active.digest
-        request = reader.request(issued.configuration, "host-fixture-count")
-        result = binding.providers.c2_query.execute_semantic_query(evidence, request)
-        assert result.call_id == request.call_id and result.config.ref == request.config
-        assert result.rows[0]["count"].value == "2" and not result.has_more
-        http_query = client.post("/c2/v1/semantic-query", headers=headers,
-                                 json={"query_ir": request.model_dump(mode="json")})
-        assert http_query.status_code == 200
-        assert http_query.json()["rows"] == [{"count": "2"}]
-        assert http_query.json()["meta"]["config"] == active.model_dump(mode="json")
-        assert http_query.json()["meta"]["scope_ref"] == result.scope_ref
+        def compare_receipts(request, expected_rows, has_more):
+            result = binding.providers.c2_query.execute_semantic_query(evidence, request)
+            submitted_digest = sha256(scene.endpoint.requests[-1].encode()).hexdigest()
+            response = client.post("/c2/v1/semantic-query", headers=headers,
+                                   json={"query_ir": request.model_dump(mode="json")})
+            assert response.status_code == 200
+            body = response.json()
+            assert body["rows"] == expected_rows == [
+                {name: term.value for name, term in row.items()} for row in result.rows
+            ]
+            assert body["meta"]["call_id"] == result.call_id == request.call_id
+            assert body["meta"]["has_more"] is result.has_more is has_more
+            assert body["meta"]["config"] == result.config.ref.model_dump(mode="json")
+            assert body["meta"]["scope_ref"] == result.scope_ref
+            generated = body["meta"]["generated"]
+            assert generated["sparql_digest"] == active.digest
+            assert generated["submitted_sparql_digest"] == result.submitted_sparql_digest == submitted_digest
+            assert submitted_digest == sha256(scene.endpoint.requests[-1].encode()).hexdigest()
+            assert submitted_digest != active.digest and "SELECT " not in response.text
+            return submitted_digest
 
-        page = binding.providers.c2_query.execute_semantic_query(evidence, QueryRequest(
-            config=active, call_id="host-fixture-page", query=Query(object_item=item.item_id, limit=1),
-        ))
-        assert page.has_more and len(page.rows) == 1
+        request = reader.request(issued.configuration, "host-fixture-count")
+        count_digest = compare_receipts(request, [{"count": "2"}], False)
+        page = QueryRequest(config=active, call_id="host-fixture-page",
+                            query=Query(object_item=item.item_id, limit=1, descending=True))
+        page_digest = compare_receipts(page, [{"subject": S2}], True)
+        next_page = page.model_copy(update={"query": page.query.model_copy(update={"offset": 1})})
+        compare_receipts(next_page, [{"subject": S1}], False)
+        by_subject = page.model_copy(update={"query": Query(object_item=item.item_id, subject=S2)})
+        subject_digest = compare_receipts(by_subject, [{"subject": S2}], False)
+        assert len({count_digest, page_digest, subject_digest}) == 3
+
+        observed_configs = iter((config, replace(config, revision=config.revision + 1)))
+        drift = client.get(f"{CATALOG}/{KEY.asset_id}/context", headers=headers,
+                           params=exact | {"level": "EXECUTION_CONTEXT"})
+        assert drift.status_code == 200 and drift.json()["exact_reference"]["digest"] == exact["digest"]
+        assert drift.json()["execution"]["status"] == "NOT_READY"
+        assert drift.json()["execution"]["references"] is None
+        def unavailable():
+            raise ConnectError("fixture endpoint offline")
+
+        scene.endpoint.after_query = unavailable
+        with pytest.raises(C2Error, match="ONTOP_UNAVAILABLE"):
+            binding.providers.c2_query.execute_semantic_query(evidence, request)
+        assert_error(client.post("/c2/v1/semantic-query", headers=headers,
+                                 json={"query_ir": request.model_dump(mode="json")}), 503, "ONTOP_UNAVAILABLE")
+        scene.endpoint.after_query = None
+
         transport_calls = len(scene.endpoint.requests)
         scene.security.ranges.clear()
         assert_error(client.post("/c2/v1/semantic-query", headers=headers,

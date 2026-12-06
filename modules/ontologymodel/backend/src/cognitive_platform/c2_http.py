@@ -43,6 +43,9 @@ def mount_c2_http(app: FastAPI, providers: AbcProviders, runtime: TrustedHttpRun
                 {name: value.value for name, value in row.items()}
                 for row in result.rows
             ]
+            generated = {"sparql_digest": result.config.ref.digest}
+            if result.submitted_sparql_digest is not None:
+                generated["submitted_sparql_digest"] = result.submitted_sparql_digest
             return JSONResponse(
                 {
                     "rows": rows,
@@ -50,9 +53,11 @@ def mount_c2_http(app: FastAPI, providers: AbcProviders, runtime: TrustedHttpRun
                     "columns": columns,
                     "meta": {
                         "duration_ms": duration_ms,
+                        "call_id": result.call_id,
                         "scope_ref": result.scope_ref,
                         "config": result.config.ref.model_dump(mode="json"),
-                        "generated": {"sparql_digest": result.config.ref.digest},
+                        "has_more": result.has_more,
+                        "generated": generated,
                     },
                 },
                 headers={"Cache-Control": "no-store"},

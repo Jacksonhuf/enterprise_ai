@@ -287,6 +287,25 @@ def test_execution_only_references_trusted_compatible_dependency(boundary):
     }
 
 
+@pytest.mark.parametrize("field,value", [
+    ("asset_id", TARGET),
+    ("mapping_id", "new-mapping"),
+    ("revision", 2),
+    ("digest", "d" * 64),
+    (None, None),
+])
+def test_execution_config_drift_fails_closed_with_same_dependency_and_proof(boundary, field, value):
+    config = ExecutionConfigRef(ROOT, "orders-count", 1, "c" * 64)
+    candidate = replace(boundary.references.read.return_value, config_ref=config)
+    current = replace(config, **{field: value}) if field else None
+    boundary.references.read.side_effect = [candidate, replace(candidate, config_ref=current)]
+
+    result = boundary.service.get_context(DELEGATED, ROOT, level=EXECUTION)["execution"]
+
+    assert result["status"] == "NOT_READY"
+    assert result["references"] is None
+
+
 def test_evidence_revocation_keeps_compatible_reference_and_crops_call_id(boundary):
     candidate = boundary.references.read.return_value
 

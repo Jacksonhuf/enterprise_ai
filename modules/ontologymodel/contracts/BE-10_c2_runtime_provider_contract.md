@@ -47,6 +47,19 @@ G1 范围绑定可信双身份、完整查询请求、有效期与稳定范围�
 
 错误采用 `AuthorizationDenied` 或 `C2Error.code`。无权、绑定或范围失败时禁止读取事实。典型错误为 `CONFIG_NOT_FOUND`、`CONFIG_NOT_ACTIVE`、`ACTIVATION_CONFLICT`、`DEPENDENCY_CHANGED`、`ASSET_INACTIVE`、`RESOURCE_INACTIVE`、`CREDENTIAL_UNAVAILABLE`、`QUERY_DENIED`、`SCOPE_UNENFORCEABLE`、`SCOPE_RESULT_MISMATCH`、`PAGE_LIMIT`、`RESULT_LIMIT`、`RESULT_BYTES_LIMIT`、`ONTOP_TIMEOUT`、`ONTOP_UNAVAILABLE`、`AUDIT_UNAVAILABLE`。调用方以错误码和关联 ID 关联自身证据。D3 持久化失败仅重试证据写入，避免再次发起语义查询。
 
+## 受信 HTTP 回执
+
+`POST /c2/v1/semantic-query` 复用同一 Provider。请求的 `query_ir` 包含 `QueryRequest` 的确切 `config`、`call_id`、`query`。成功时原有 `rows`（RDF 值的字符串投影）、`row_count`、`columns`、`meta.duration_ms`、`meta.config`（实际 `ConfigRef`）和 `meta.scope_ref` 保持原形状。`meta.call_id` 和 `meta.has_more` 来自 Provider 实际回执。`has_more` 用于 LIST 分页，COUNT 始终为 false。调用方须核对实际调用号、配置和范围引用，再记录对应任务回执。错误沿用原 HTTP 状态及 `{"error":{"code":"..."}}` 形状。
+
+| 字段或摘要 | 含义 |
+| --- | --- |
+| `meta.config.digest` | C2 运行配置摘要。 |
+| `meta.generated.sparql_digest` | 兼容保留，仍与配置摘要同值。新消费方使用 `meta.config.digest` 读取配置摘要。 |
+| `meta.generated.submitted_sparql_digest` | 有可信来源时提供。与进程内 `QueryResult.submitted_sparql_digest` 一致，对成功查询提交给 Ontop 适配器的 SPARQL 请求体 UTF-8 原始字节取 SHA-256 小写十六进制。没有可信来源时，进程内为空，HTTP 省略此键。此值标识 C2 发出的 SPARQL。Ontop 内部改写及实际 SQL 未在此接口证明。 |
+| 请求摘要、结果摘要 | 分别标识上层结构化请求及结果，由各自有权的证据契约定义，例如 BE-08 固定查询摘要与 BE-08/D3 结果摘要。它们有独立的计算对象。 |
+
+回执只给引用、摘要和已授权结果。原始 SPARQL、SQL、物理 Mapping、G1 范围内容及凭据留在各自受信边界内。
+
 ## A4 与 BE-08 交接
 
 只读投影含完整配置引用、来源资源修订、依赖摘要、生成器、OBDA 与 TTL 摘要、验证实例/版本、失效原因和审计引用。包含旧配置的确切引用时可识别未知、摘要错配、已替换、过期和撤销。A4 可裁剪证明以适应上下文访问权限。BE-08 需确认如何将 `ConfigRef` 映射到既有 `RuntimeConfiguration`，并把自己管理的固定 query ID、query digest、兼容和证据契约绑定到该引用。C2 形状绑定与旧消费接口适配需 BE-08 按其权威实现。

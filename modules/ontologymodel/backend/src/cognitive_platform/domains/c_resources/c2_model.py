@@ -178,6 +178,7 @@ class QueryResult(Record):
     scope_ref: Ref
     rows: tuple[dict[str, TermValue], ...] = Field(repr=False)
     has_more: bool
+    submitted_sparql_digest: Digest | None = None
 
 
 class QueryProvider(Protocol):

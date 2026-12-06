@@ -22,7 +22,7 @@ BE-13 为该入口增加已发布 `B32_METHOD` 的专业摘要，并在同进程
 
 - `SUMMARY` 的 `asset` 在发现条目上补充 `description`、`professional_ref`（领域和对象 ID）、可选 `owner`（主体种类及经授权的引用）和 `version`（包版本及激活修订）。未激活的登记资产 `version` 为空。停用资产的版本代表最近一次激活，`status` 和当前事件修订仍按 A6 返回。
 - `STANDARD` 增加 `professional`（B1 模型名、确切包摘要、技术校验状态、审核修订），以及 `associations`。B1 版本从同一 A6 观察取得，在 B1 复核精确版本、技术校验、最新审批和审核时权限。TTL、审核主体及原始记录、专业错误和凭据均不进入响应。A5 关联只投影 `kind`、`target_asset_id`，有界一跳。`VISIBLE_ONLY` 表示授权裁剪结果，`UNAVAILABLE` 表示未取得此投影，两种情况都可以返回空数组，且均无整体关联计数。
-- `EXECUTION_CONTEXT` 增加 `execution`，包含 `status`、`references` 和固定 `hint`。有经过 BE-08 精确证明查询核实的依赖时可返回 `COMPATIBLE`，引用包含 `dependency`、`compatibility_ref`、可选已有 `evidence_id`，以及受同一资产/依赖绑定后的可选 `config_ref`。`config_ref` 只暴露 key、revision 和 digest，不暴露连接或秘密；调用方仍须在执行时重新核权并复核当前依赖。缺少、未知或变化的证明返回 `NOT_READY`、`references: null`。证据 ID 缺少披露权限或期间撤销时为空。D 或其他执行层须独立复核操作权限、实际数据范围和版本。
+- `EXECUTION_CONTEXT` 增加 `execution`，包含 `status`、`references` 和固定 `hint`。有经过 BE-08 精确证明查询核实的依赖时可返回 `COMPATIBLE`，引用包含 `dependency`、`compatibility_ref`、可选已有 `evidence_id`，以及受同一资产/依赖绑定后的可选 `config_ref`。`config_ref` 只暴露 key、revision 和 digest，不暴露连接或秘密；调用方仍须在执行时重新核权并复核当前依赖。缺少、未知或变化的证明返回 `NOT_READY`、`references: null`。两次观测的可选 `config_ref` 也须一致，包括键、修订、摘要及是否存在。始终没有配置引用时，仍按既有证明判定兼容。证据 ID 缺少披露权限或期间撤销时为空。D 或其他执行层须独立复核操作权限、实际数据范围和版本。
 - 返回前再次读取必要权限、A1/A6 状态，并复核 B1 摘要、版本、审核及可选投影。聚合由跨权威的离散观察组成。观察间隔之后仍可能发生变更。无旧版本回退。
 
 ## 授权和只读提供方

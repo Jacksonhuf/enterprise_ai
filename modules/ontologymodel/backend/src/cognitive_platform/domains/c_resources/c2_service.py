@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Protocol
 
 from pydantic import TypeAdapter, ValidationError
@@ -389,8 +390,11 @@ class C2Service:
                     raise C2Error("QUERY_DENIED")
                 count = request.query.operation == "COUNT"
                 size = request.query.limit or self._limits.rows
-                result = QueryResult(call_id=request.call_id, config=status, scope_ref=scope.scope_ref,
-                                     rows=rows if count else rows[:size], has_more=not count and len(rows) > size)
+                result = QueryResult(
+                    call_id=request.call_id, config=status, scope_ref=scope.scope_ref,
+                    rows=rows if count else rows[:size], has_more=not count and len(rows) > size,
+                    submitted_sparql_digest=sha256(query.sparql.encode()).hexdigest(),
+                )
                 if len(result.model_dump_json().encode()) > self._limits.response_bytes:
                     raise C2Error("RESULT_BYTES_LIMIT")
             except C2Error as exc:
