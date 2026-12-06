@@ -135,6 +135,8 @@ def _c_asset(env: dict, ctx: dict) -> str:
             "runtime_config_version": (str(config_ref.get("revision"))
                                        if config_ref.get("revision") is not None else None),
             "compatibility_proof": (execution.get("version_compatibility") or {}).get("proof_ref"),
+            # G1 提供正式 scope_ref 时原样保留；没有就不编造
+            "scope_ref": execution.get("scope_ref") or item.get("scope_ref"),
             "execution_refs": execution or None,
             "execution_readiness": "READY",
         }

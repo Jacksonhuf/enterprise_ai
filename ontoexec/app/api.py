@@ -628,6 +628,34 @@ def evidence_by_plan_step(plan_step_key: str = "", limit: int = 50) -> dict[str,
     return {"plan_step_key": plan_step_key, "count": len(items), "items": items}
 
 
+@app.get("/d/v1/evidence/{evidence_id}/compare")
+def compare_evidence(evidence_id: str, other: str) -> dict[str, Any]:
+    """比对两份证据的关键身份字段（供 D3/G2 对账；G2 尚未落地时也可自检）。"""
+    a = store.get_evidence(evidence_id)
+    b = store.get_evidence(other)
+    if a is None or b is None:
+        raise DeError("ASSET_UNAVAILABLE", "证据不存在",
+                      detail={"missing": [x for x, v in ((evidence_id, a), (other, b)) if v is None]})
+
+    def field(ev: dict[str, Any], path: tuple[str, ...]) -> Any:
+        cur: Any = ev
+        for key in path:
+            if not isinstance(cur, dict):
+                return None
+            cur = cur.get(key)
+        return cur
+
+    fields = [("task_id",), ("asset", "id"), ("asset", "version"), ("asset", "digest"),
+              ("mapping_id",), ("config_ref",), ("scope", "digest"), ("result_digest",)]
+    diffs = []
+    for path in fields:
+        va, vb = field(a, path), field(b, path)
+        if va != vb:
+            diffs.append({"field": ".".join(path), "a": va, "b": vb})
+    return {"matches": not diffs, "differences": diffs,
+            "a": evidence_id, "b": other}
+
+
 @app.get("/d/v1/evidence/{evidence_id}/verify")
 def verify_evidence(evidence_id: str) -> dict[str, Any]:
     """校验证据摘要与结果是否一致。"""
