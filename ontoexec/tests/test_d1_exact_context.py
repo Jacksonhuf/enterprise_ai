@@ -60,3 +60,44 @@ def test_d1_without_trusted_context_fails_closed(monkeypatch):
         assert getattr(exc, "code", "") == "ASSET_UNAVAILABLE"
     else:
         raise AssertionError("缺少受信上下文时必须拒绝")
+
+def test_d1_selects_mapping_by_payload_hint(monkeypatch):
+    class MultiA4(FakeA4):
+        def context(self, auth, asset_id, level):
+            item, version = super().context(auth, asset_id, level)
+            item["execution"]["candidates"] = [
+                {"mapping_id": "mapping-a", "config_ref": {"key": {"asset_id": asset_id, "mapping_id": "mapping-a"}, "revision": 1}},
+                {"mapping_id": "mapping-b", "config_ref": {"key": {"asset_id": asset_id, "mapping_id": "mapping-b"}, "revision": 2}},
+            ]
+            return item, version
+    monkeypatch.setattr(asset_resolver, "configured", lambda: MultiA4())
+    token = authorization.set(object())
+    try:
+        ctx = {}
+        env = {"target": {"asset_id": ASSET}, "capability_type": "BASIC_RULE",
+               "payload": {"mapping_id": "mapping-b"}, "correlation_context": {}, "principal_context": {}}
+        d1._c_asset(env, ctx)
+    finally:
+        authorization.reset(token)
+    assert ctx["asset"]["mapping_id"] == "mapping-b"
+    assert ctx["asset"]["config_ref"]["revision"] == 2
+
+
+def test_d1_ambiguous_candidates_fail_closed(monkeypatch):
+    class MultiA4(FakeA4):
+        def context(self, auth, asset_id, level):
+            item, version = super().context(auth, asset_id, level)
+            item["execution"]["candidates"] = [
+                {"mapping_id": "mapping-a"}, {"mapping_id": "mapping-b"},
+            ]
+            return item, version
+    monkeypatch.setattr(asset_resolver, "configured", lambda: MultiA4())
+    token = authorization.set(object())
+    try:
+        d1._c_asset({"target": {"asset_id": ASSET}, "capability_type": "BASIC_RULE", "payload": {}}, {})
+    except Exception as exc:  # noqa: BLE001
+        assert getattr(exc, "code", "") == "ASSET_UNAVAILABLE"
+    else:
+        raise AssertionError("候选不唯一时必须拒绝")
+    finally:
+        authorization.reset(token)

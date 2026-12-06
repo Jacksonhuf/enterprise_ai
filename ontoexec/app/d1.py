@@ -58,6 +58,38 @@ def _c_capability(env: dict, ctx: dict) -> str:
     return f"{cap} 已启用"
 
 
+
+def _pick_mapping(execution: dict, env: dict) -> dict | None:
+    """从受信上下文给出的候选中确定唯一 Mapping；歧义/缺失一律拒绝。"""
+    candidates = execution.get("candidates") or execution.get("mappings") or []
+    if not isinstance(candidates, list) or not candidates:
+        return None
+    if len(candidates) == 1 and isinstance(candidates[0], dict):
+        return candidates[0]
+    payload = env.get("payload") or {}
+    hints = {
+        "mapping_id": payload.get("mapping_id") or (env.get("target") or {}).get("mapping_id"),
+        "iri": payload.get("iri") or (env.get("target") or {}).get("iri"),
+        "semantic_kind": payload.get("semantic_kind") or (env.get("target") or {}).get("semantic_kind"),
+    }
+    matches = []
+    for cand in candidates:
+        if not isinstance(cand, dict):
+            continue
+        if hints["mapping_id"] and cand.get("mapping_id") == hints["mapping_id"]:
+            matches.append(cand)
+        elif hints["iri"] and cand.get("iri") == hints["iri"]:
+            matches.append(cand)
+        elif hints["semantic_kind"] and cand.get("semantic_kind") == hints["semantic_kind"]:
+            matches.append(cand)
+    if len(matches) == 1:
+        return matches[0]
+    raise DeError(
+        "ASSET_UNAVAILABLE",
+        "受信执行上下文提供了多个候选 Mapping，无法唯一确定",
+        detail={"candidates": len(candidates), "matched": len(matches)},
+    )
+
 def _c_asset(env: dict, ctx: dict) -> str:
     from . import asset_resolver
     from .fg_context import authorization
@@ -83,6 +115,9 @@ def _c_asset(env: dict, ctx: dict) -> str:
             )
         professional = item.get("professional_content") or item.get("professional") or {}
         execution = item.get("execution") or {}
+        chosen = _pick_mapping(execution, env)
+        if chosen is not None:
+            execution = {**execution, "config_ref": chosen.get("config_ref") or execution.get("config_ref")}
         config_ref = execution.get("config_ref") or {}
         config_key = config_ref.get("key") or {}
         asset = {
@@ -94,8 +129,8 @@ def _c_asset(env: dict, ctx: dict) -> str:
             # 保留受信 A4 的精确引用，不在 D1 重建/写死 B1 快照
             "digest": professional.get("package_digest") or item.get("digest"),
             "activation_revision": professional.get("activation_revision"),
-            "mapping_id": config_key.get("mapping_id"),
-            "mapping_version": config_key.get("mapping_id"),
+            "mapping_id": (chosen or {}).get("mapping_id") or config_key.get("mapping_id"),
+            "mapping_version": (chosen or {}).get("mapping_id") or config_key.get("mapping_id"),
             "config_ref": config_ref or None,
             "runtime_config_version": (str(config_ref.get("revision"))
                                        if config_ref.get("revision") is not None else None),

@@ -36,6 +36,39 @@ def reset() -> None:
     _PROVIDERS = None
 
 
+
+def query_spec(payload: dict[str, Any]) -> dict[str, Any]:
+    """把受支持的 query_ir 规范化为 C2 Query 参数；不支持的一律拒绝。"""
+    src = payload.get("query_ir") or payload.get("query") or payload
+    if not isinstance(src, dict):
+        src = payload
+    select = src.get("select")
+    field_item = src.get("field_item")
+    if isinstance(select, list):
+        if len(select) > 1:
+            raise DeError("INVALID_REQUEST", "C2 一跳查询只支持单字段 select", stage="D2",
+                          detail={"select": select})
+        if select:
+            field_item = field_item or select[0]
+    object_item = src.get("object_item") or src.get("entity_type")
+    if not object_item:
+        raise DeError("INVALID_REQUEST", "C2 查询缺少 object_item", stage="D2")
+    operation = str(src.get("operation") or "LIST").upper()
+    if operation not in ("LIST", "COUNT"):
+        raise DeError("INVALID_REQUEST", f"不支持的 C2 操作：{operation}", stage="D2")
+    subject = src.get("subject")
+    if subject is not None and not isinstance(subject, str):
+        raise DeError("INVALID_REQUEST", "subject 必须是 IRI 字符串", stage="D2")
+    return {
+        "object_item": str(object_item),
+        "field_item": str(field_item) if field_item else None,
+        "subject": subject,
+        "operation": operation,
+        "descending": bool(src.get("descending", False)),
+        "limit": int(src.get("limit") or 100),
+        "offset": int(src.get("offset") or 0),
+    }
+
 class InProcC2Adapter:
     adapter_id = "c2:inproc"
 
@@ -99,19 +132,13 @@ class InProcC2Adapter:
                 detail={"filters": payload.get("filters")},
             )
 
-        object_item = payload.get("object_item") or payload.get("entity_type")
-        field_item = payload.get("field_item")
-        if isinstance(payload.get("select"), list) and payload["select"]:
-            field_item = field_item or payload["select"][0]
-        if not object_item:
-            raise DeError("INVALID_REQUEST", "C2 查询缺少 object_item", stage="D2")
-
+        spec = query_spec(payload)
+        if ctx.get("limit"):
+            spec["limit"] = int(ctx["limit"])
         request = QueryRequest(
             config=status.ref,
             call_id=call_id,
-            query=Query(object_item=str(object_item),
-                        field_item=str(field_item) if field_item else None,
-                        limit=int(ctx.get("limit") or 100)),
+            query=Query(**spec),
         )
         result = providers.c2_query.execute_semantic_query(evidence, request)
 
