@@ -395,7 +395,7 @@ func buildFormalPlatformRuntimeWithAuth(
 		identityResolver = AuthKitIdentityResolver(authKit)
 		authLoginURL = authKit.LoginURL()
 		hostAuth = nil
-		identityDirectory = nil
+		identityDirectory = AuthKitIdentityDirectory(authKit)
 	}
 	server := &Server{
 		AllowDemoIdentities:    false,

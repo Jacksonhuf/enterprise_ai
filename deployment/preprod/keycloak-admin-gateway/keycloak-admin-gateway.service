@@ -1,0 +1,23 @@
+[Unit]
+Description=Cognara Keycloak public gateway with Admin console blocked
+After=network-online.target keycloak.service
+Wants=network-online.target
+Requires=keycloak.service
+
+[Service]
+Type=simple
+User=nobody
+Group=nobody
+Environment=GATEWAY_LISTEN=127.0.0.1:8085
+Environment=GATEWAY_UPSTREAM=http://127.0.0.1:18085
+ExecStart=/opt/cognara/keycloak-admin-gateway/keycloak-admin-gateway
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

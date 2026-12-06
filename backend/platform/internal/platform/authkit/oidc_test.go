@@ -301,6 +301,189 @@ func TestWrongAudienceAndSignatureAccessTokensAreRejected(t *testing.T) {
 	}
 }
 
+func TestBackchannelLogoutRevokesSessionsOnceAndRejectsInvalidTokens(t *testing.T) {
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotatedKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalidKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var issuer string
+	provider := &testOIDCProvider{
+		key: privateKey, rotatedKey: rotatedKey, invalidKey: invalidKey,
+	}
+	idp := httptest.NewServer(provider.handler(&issuer))
+	defer idp.Close()
+	issuer = idp.URL
+
+	cfg := DefaultConfig()
+	cfg.Enabled = true
+	cfg.IssuerURL = issuer
+	cfg.ClientID = "client"
+	cfg.ClientSecret = "secret"
+	cfg.RedirectURL = "http://app.local/api/v1/authkit/oidc/callback"
+	cfg.StorePath = filepath.Join(t.TempDir(), "authkit.json")
+	cfg.JWTKey = []byte(strings.Repeat("j", 32))
+	cfg.StateKey = []byte(strings.Repeat("s", 32))
+	cfg.CookieSecure = false
+	cfg.AllowInsecureHTTP = true
+	cfg.HTTPClient = idp.Client()
+	kit, err := New(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	login := func(t *testing.T) (*http.Cookie, *http.Cookie) {
+		t.Helper()
+		startRequest := httptest.NewRequest(
+			http.MethodGet,
+			"http://app.local/api/v1/authkit/oidc/start?return_to=%2Fapps",
+			nil,
+		)
+		startResponse := httptest.NewRecorder()
+		kit.Handler().ServeHTTP(startResponse, startRequest)
+		if startResponse.Code != http.StatusFound {
+			t.Fatalf("start status=%d body=%s", startResponse.Code, startResponse.Body.String())
+		}
+		location, err := url.Parse(startResponse.Header().Get("Location"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		provider.expectedNonce = location.Query().Get("nonce")
+		provider.challenge = location.Query().Get("code_challenge")
+		callbackRequest := httptest.NewRequest(
+			http.MethodGet,
+			"http://app.local/api/v1/authkit/oidc/callback?code=good&state="+
+				url.QueryEscape(location.Query().Get("state")),
+			nil,
+		)
+		for _, cookie := range startResponse.Result().Cookies() {
+			callbackRequest.AddCookie(cookie)
+		}
+		callbackResponse := httptest.NewRecorder()
+		kit.Handler().ServeHTTP(callbackResponse, callbackRequest)
+		if callbackResponse.Code != http.StatusSeeOther {
+			t.Fatalf("callback status=%d body=%s", callbackResponse.Code, callbackResponse.Body.String())
+		}
+		var access, refresh *http.Cookie
+		for _, cookie := range callbackResponse.Result().Cookies() {
+			switch cookie.Name {
+			case accessCookieName:
+				access = cookie
+			case refreshCookieName:
+				refresh = cookie
+			}
+		}
+		if access == nil || refresh == nil {
+			t.Fatal("login cookies are missing")
+		}
+		return access, refresh
+	}
+	sessionStatus := func(access *http.Cookie) int {
+		request := httptest.NewRequest(http.MethodGet, "http://app.local/api/v1/authkit/session", nil)
+		request.AddCookie(access)
+		response := httptest.NewRecorder()
+		kit.Handler().ServeHTTP(response, request)
+		return response.Code
+	}
+	refreshStatus := func(refresh *http.Cookie) int {
+		request := httptest.NewRequest(
+			http.MethodPost,
+			"http://app.local/api/v1/authkit/refresh",
+			strings.NewReader("{}"),
+		)
+		request.AddCookie(refresh)
+		response := httptest.NewRecorder()
+		kit.Handler().ServeHTTP(response, request)
+		return response.Code
+	}
+	signLogoutToken := func(claims jwt.MapClaims, key *rsa.PrivateKey) string {
+		t.Helper()
+		token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+		token.Header["kid"] = "test-key"
+		signed, err := token.SignedString(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return signed
+	}
+	baseLogoutClaims := func(subject string) jwt.MapClaims {
+		now := time.Now().UTC()
+		return jwt.MapClaims{
+			"iss": issuer, "aud": "client", "sub": subject,
+			"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+			"events": map[string]any{
+				backchannelLogoutEvent: map[string]any{},
+			},
+		}
+	}
+	postLogout := func(raw string) *httptest.ResponseRecorder {
+		form := url.Values{"logout_token": []string{raw}}
+		request := httptest.NewRequest(
+			http.MethodPost,
+			"http://app.local/api/v1/authkit/oidc/backchannel-logout",
+			strings.NewReader(form.Encode()),
+		)
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		response := httptest.NewRecorder()
+		kit.Handler().ServeHTTP(response, request)
+		return response
+	}
+
+	firstAccess, firstRefresh := login(t)
+	validLogout := signLogoutToken(baseLogoutClaims("subject-1"), privateKey)
+	if response := postLogout(validLogout); response.Code != http.StatusOK {
+		t.Fatalf("backchannel logout status=%d body=%s", response.Code, response.Body.String())
+	}
+	if status := sessionStatus(firstAccess); status != http.StatusUnauthorized {
+		t.Fatalf("access token survived backchannel logout: %d", status)
+	}
+	if status := refreshStatus(firstRefresh); status != http.StatusUnauthorized {
+		t.Fatalf("refresh token survived backchannel logout: %d", status)
+	}
+
+	secondAccess, _ := login(t)
+	if response := postLogout(validLogout); response.Code != http.StatusOK {
+		t.Fatalf("replayed logout status=%d body=%s", response.Code, response.Body.String())
+	}
+	if status := sessionStatus(secondAccess); status != http.StatusOK {
+		t.Fatalf("replayed logout token revoked a newer session: %d", status)
+	}
+
+	missingEvents := baseLogoutClaims("subject-1")
+	delete(missingEvents, "events")
+	withNonce := baseLogoutClaims("subject-1")
+	withNonce["nonce"] = "not-allowed"
+	wrongAudience := baseLogoutClaims("subject-1")
+	wrongAudience["aud"] = "other-client"
+	oldToken := baseLogoutClaims("subject-1")
+	oldToken["iat"] = time.Now().UTC().Add(-6 * time.Minute).Unix()
+	for name, token := range map[string]string{
+		"missing events": signLogoutToken(missingEvents, privateKey),
+		"nonce present":  signLogoutToken(withNonce, privateKey),
+		"wrong audience": signLogoutToken(wrongAudience, privateKey),
+		"stale token":    signLogoutToken(oldToken, privateKey),
+		"bad signature":  signLogoutToken(baseLogoutClaims("subject-1"), invalidKey),
+	} {
+		if response := postLogout(token); response.Code != http.StatusBadRequest {
+			t.Fatalf("%s status=%d body=%s", name, response.Code, response.Body.String())
+		}
+	}
+	unknownUser := signLogoutToken(baseLogoutClaims("unknown-subject"), privateKey)
+	if response := postLogout(unknownUser); response.Code != http.StatusOK {
+		t.Fatalf("unknown subject status=%d body=%s", response.Code, response.Body.String())
+	}
+	if status := sessionStatus(secondAccess); status != http.StatusOK {
+		t.Fatalf("unknown subject revoked an active session: %d", status)
+	}
+}
+
 func TestStartupFailsClosedWhenIdentityProviderIsUnavailable(t *testing.T) {
 	unavailable := httptest.NewServer(http.NotFoundHandler())
 	issuer := unavailable.URL

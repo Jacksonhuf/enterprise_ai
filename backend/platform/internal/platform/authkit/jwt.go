@@ -19,11 +19,12 @@ const (
 )
 
 type accessClaims struct {
-	TenantID string   `json:"tenant_id"`
-	Role     string   `json:"role"`
-	Scope    string   `json:"scope"`
-	Groups   []string `json:"groups,omitempty"`
-	TokenUse string   `json:"token_use"`
+	TenantID       string   `json:"tenant_id"`
+	Role           string   `json:"role"`
+	Scope          string   `json:"scope"`
+	Groups         []string `json:"groups,omitempty"`
+	SessionVersion uint64   `json:"session_version"`
+	TokenUse       string   `json:"token_use"`
 	jwt.RegisteredClaims
 }
 
@@ -36,7 +37,8 @@ func (k *Kit) issueAccess(user User) (string, time.Time, string, error) {
 	}
 	claims := accessClaims{
 		TenantID: user.TenantID, Role: user.Role, Scope: user.Scope,
-		Groups: append([]string(nil), user.Groups...), TokenUse: "access",
+		Groups:         append([]string(nil), user.Groups...),
+		SessionVersion: user.SessionVersion, TokenUse: "access",
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer: k.cfg.JWTIssuer, Subject: user.ID,
 			Audience:  jwt.ClaimStrings{k.cfg.JWTAudienceValue()},
@@ -65,6 +67,9 @@ func (k *Kit) verifyAccess(ctx context.Context, raw string) (User, accessClaims,
 	user, err := k.store.User(ctx, claims.Subject)
 	if err != nil {
 		return User{}, accessClaims{}, err
+	}
+	if claims.SessionVersion != user.SessionVersion {
+		return User{}, accessClaims{}, errors.New("access token session is revoked")
 	}
 	return user, claims, nil
 }
