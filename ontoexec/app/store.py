@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import sqlite3
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -24,7 +26,11 @@ CREATE TABLE IF NOT EXISTS de_decision(
      evidence_refs TEXT, execution_ids TEXT, graph TEXT, created_at TEXT,
      plan_step_key TEXT, tenant TEXT, chain_digest TEXT, prev_digest TEXT
    );
-   CREATE TABLE IF NOT EXISTS de_evidence(
+   CREATE TABLE IF NOT EXISTS de_chat_turn(
+  turn_id TEXT PRIMARY KEY, question TEXT NOT NULL, answer TEXT,
+  payload TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS de_evidence(
   evidence_id TEXT PRIMARY KEY, execution_id TEXT, payload TEXT, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS de_service(
@@ -381,3 +387,34 @@ def get_decision(decision_id: str) -> dict[str, Any] | None:
     with transaction() as c:
         r = c.execute("SELECT * FROM de_decision WHERE decision_id=?", (decision_id,)).fetchone()
     return dict(r) if r else None
+
+
+def save_chat_turn(question: str, payload: dict[str, Any]) -> str:
+    turn_id = "cht_" + uuid.uuid4().hex
+    created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with transaction() as c:
+        c.execute(
+            "INSERT INTO de_chat_turn (turn_id,question,answer,payload,created_at) VALUES (?,?,?,?,?)",
+            (turn_id, question, payload.get("text"), dumps_json(payload), created_at),
+        )
+    return turn_id
+
+
+def list_chat_turns(limit: int = 20) -> list[dict[str, Any]]:
+    limit = max(1, min(int(limit), 100))
+    with transaction() as c:
+        rows = c.execute(
+            "SELECT turn_id,question,answer,created_at FROM de_chat_turn ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_chat_turn(turn_id: str) -> dict[str, Any] | None:
+    with transaction() as c:
+        row = c.execute("SELECT * FROM de_chat_turn WHERE turn_id=?", (turn_id,)).fetchone()
+    if row is None:
+        return None
+    item = dict(row)
+    item["payload"] = loads_json(item.get("payload")) or {}
+    return item
