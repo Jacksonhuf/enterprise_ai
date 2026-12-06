@@ -238,7 +238,10 @@ def build_abc_providers(
     mappings = MappingRepository(connections.a5)
     a5 = A5Service(mappings, b1=b1, c1=c1, structure=structure_reader, **providers)
     b2_service = B2Service(B2Repository(b2.connect), access=access, semantic=semantic) if b2 else None
-    references = ReferenceReader(b1=b1, semantic=semantic, b2=b2_service, c1=c1)
+    references = ReferenceReader(
+        b1=b1, semantic=semantic, b2=b2_service, c1=c1,
+        b3_category=(lambda kind: b3_service.for_kind(kind)) if b3 else None,
+    )
     b3_service = B3Service(B3Repository(b3.connect), access=access, references=references) if b3 else None
     approvals = b1_approval
     if b3:

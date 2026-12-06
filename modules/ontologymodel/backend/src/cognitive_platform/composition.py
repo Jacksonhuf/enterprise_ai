@@ -15,6 +15,7 @@ from cognitive_platform.api.health import router as health_router
 from cognitive_platform.authoring_rest import bind_authoring
 from cognitive_platform.authoring_rest import router as authoring_router
 from cognitive_platform.domains.a_assets.a4_rest import A4Request, a4_request
+from cognitive_platform.domains.a_assets.a4_rest import consumer_router as a4_consumer_router
 from cognitive_platform.domains.a_assets.a4_rest import router as a4_router
 from cognitive_platform.domains.b_cognition.b1_model import Model
 
@@ -34,6 +35,7 @@ def compose_api(
     runtime: TrustedHttpRuntime,
     *,
     app: FastAPI | None = None,
+    a4_readiness: Callable[[], None] | None = None,
 ) -> FastAPI:
     """Mount A/B/C facades with host-owned evidence and authorization.
 
@@ -48,16 +50,19 @@ def compose_api(
     target = app or FastAPI(title="Composed Enterprise Cognitive Platform")
     target.include_router(health_router)
     target.include_router(a4_router)
+    target.include_router(a4_consumer_router)
     target.include_router(authoring_router)
     target.include_router(abc_val_router)
 
     def trusted_a4(request: Request) -> A4Request | None:
         try:
+            if a4_readiness is not None:
+                a4_readiness()
             evidence = runtime.a4_evidence(request)
         except Exception:
             # Preserve A4's unavailable response without exposing authority diagnostics.
             return None
-        return None if evidence is None else A4Request(providers.a4, evidence)
+        return A4Request(providers.a4, evidence)
 
     target.dependency_overrides[a4_request] = trusted_a4
     bind_authoring(

@@ -123,7 +123,7 @@ class SearchSources:
             self._access.authorize(evidence, AccessRequest("a4.discover", "a4.catalog", frozenset((scopes[-1],))))
         self._access.authorize(evidence, AccessRequest("a4.associations.read", "a4.asset", frozenset(scopes)))
 
-    def _ordinary_edges(self, evidence, asset_id, limit, *, target_ids=None, check_target=None):
+    def _ordinary_edges(self, evidence, asset_id, limit, *, target_ids=None, check_target=None, strict=False):
         if self._ordinary is None:
             return ()
         try:
@@ -141,7 +141,7 @@ class SearchSources:
         except AuthorizationDenied:
             return ()
         except (A5Error, AssetError):
-            if target_ids is not None:
+            if target_ids is not None or strict:
                 raise
             return ()
 
@@ -250,8 +250,8 @@ class SearchSources:
         return tuple(DirectAssociation(asset_id, AssociationKind(edge.kind), edge.target.asset_id)
                      for edge in self._ordinary_edges(evidence, asset_id, limit, target_ids=target_ids))
 
-    def context_associations(self, evidence, asset_id, *, check_target):
-        return self._ordinary_edges(evidence, asset_id, MAX_LINKS, check_target=check_target)
+    def context_associations(self, evidence, asset_id, *, check_target, strict=False):
+        return self._ordinary_edges(evidence, asset_id, MAX_LINKS, check_target=check_target, strict=strict)
 
     def _dependency(self, evidence, source, ref, targets):
         if type(ref) is B1Reference:

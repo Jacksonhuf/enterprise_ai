@@ -24,6 +24,8 @@
 
 标准装配通过现有 A5 关联服务和 A4 读取投影提供普通关联。边和目标仍经 A4 及 A5 授权和精确版本复核。受信宿主提供候选范围和请求证据。缺少必需权威时按现有契约关闭。
 
+受信宿主消费入口见 [A4 Context Bundle v1](a4.context-bundle.consumer.v1.md)。完整类型覆盖使用原有 `B2Dependencies`、`B3Dependencies` 及 C1 资源有效性端口，审核、正式性和兼容证明由相应宿主权威提供。
+
 宿主可通过 `AbcConnections(..., a5_associations=connect_a5_associations_readonly)` 注入普通关联专用的惰性 MySQL 连接工厂。连接指向同一 A5 元数据库，只需读取 `a5_ordinary_association` 的 `association_id`、`source_asset_id`、`association_json`、`withdrawn_at` 列。显式注入时，普通关联始终使用专用连接；连接故障按现有契约关闭投影。省略该工厂时，沿用 `connections.a5` 的只读事务。Mapping 和 C2 的原有依赖仍使用 `connections.a5`。
 
 宿主可选传入已有 `execution_references: ExecutionReferences`。启用时同一 `version_compatibility` 端口须同时提供 `check` 和 `proof_ref`，后者确认正式依赖与资产版本的精确证明。装配只校验接口形状。执行引用的提供方负责通过正式读接口验证当前依赖并按请求证据授权，A4 按 BE-09 独立复核引用和证明。有证明时沿用 `COMPATIBLE`，缺证据或依赖已失效时返回 `NOT_READY`。消费者继续独立校验执行权限及实际数据范围。

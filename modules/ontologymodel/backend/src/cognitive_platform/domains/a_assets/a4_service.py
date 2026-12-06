@@ -19,7 +19,7 @@ from cognitive_platform.shared.security_context import SecurityContext
 from .a123_model import AssetError, AssetKind, B2_TYPES, B3_TYPES, SubjectRef, text, token
 from .a4_bundle import assemble
 from .a4_model import (
-    A4Error, AssociationKind, ContextLevel, ContextQuery, DirectAssociation, DiscoverQuery,
+    A4Error, AssociationKind, ConsumerContextQuery, ContextLevel, ContextQuery, DirectAssociation, DiscoverQuery,
     ExactReference, ExecutionCandidate,
     MAX_CANDIDATES, MAX_LINKS, MAX_RESPONSE_BYTES, OBSERVATION_SECONDS, Status, View, asset_key,
 )
@@ -664,7 +664,7 @@ class A4Service:
         return _bound(result)
 
     def get_context_bundle(self, evidence, query):
-        if type(query) is not ContextQuery:
+        if type(query) not in (ContextQuery, ConsumerContextQuery):
             raise A4Error("INVALID_REQUEST")
         return assemble(self, _Observation, evidence, query)
 

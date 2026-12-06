@@ -174,6 +174,16 @@ class ContextQuery:
             raise A4Error("INVALID_REQUEST")
 
 
+@dataclass(frozen=True)
+class ConsumerContextQuery(ContextQuery):
+    """Select the HTTP consumer policy and wire projection on the existing reader."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.view is not View.CONSUMER or self.level is ContextLevel.EXECUTION_CONTEXT:
+            raise A4Error("INVALID_REQUEST")
+
+
 class A4Reader(Protocol):
     """Read-only A4 operations available to a trusted host."""
 

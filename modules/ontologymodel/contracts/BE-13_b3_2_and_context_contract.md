@@ -2,6 +2,8 @@
 
 BE-13-1 保留本契约的 B3.2 入口和精确引用，将专业版本切换至共用存储并增加四类专业供给。见 [BE-13-1 契约](BE-13-1_b3_professional_asset_contract.md)。
 
+Issue #390 的受信 HTTP 消费投影沿用本契约聚合能力，接口和示例见 [A4 Context Bundle 消费契约 v1](a4.context-bundle.consumer.v1.md)。
+
 本方接口为 Python 模块化单体内公开应用服务。BE13-D01—D12 为 CONFIRMED。正式 G1、G2、F 和 D/E 联合适配为 PROPOSED / PENDING_PEER_CONFIRMATION。可信证据由调用装配注入，客户端只传业务选择器。
 
 ## B3.2 管理与生效

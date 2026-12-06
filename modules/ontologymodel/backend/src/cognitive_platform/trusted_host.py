@@ -9,7 +9,7 @@ connections, and readiness checks.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import importlib
 import os
 import re
@@ -184,7 +184,9 @@ def create_app(
         workbench=original.workbench,
         model_scope=original.model_scope,
     )
-    app = compose_api(bindings.providers, runtime)
+    app = compose_api(
+        bindings.providers, replace(runtime, a4_evidence=original.a4_evidence), a4_readiness=bindings.readiness,
+    )
     mount_c2_http(app, bindings.providers, runtime)
     app.state.trusted_host_environment = resolved.environment
     app.state.trusted_host_audience = resolved.audience

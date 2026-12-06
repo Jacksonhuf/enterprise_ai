@@ -12,12 +12,14 @@ from cognitive_platform import abc_provider
 from cognitive_platform.domains.a_assets.a123_model import AssetError, AssetKind, ProfessionalRef
 from cognitive_platform.domains.a_assets.a4_model import ContextQuery, ContextReference, ExactReference
 from cognitive_platform.domains.a_assets.a4_service import A4Service
+from cognitive_platform.domains.a_assets.a5_service import A5Service
 from cognitive_platform.domains.a_assets.a6_model import LifecycleStatus, ProfessionalVersion
 from cognitive_platform.domains.a_assets.be11_professional import B2Approval
 from cognitive_platform.domains.a_assets.be13_professional import B3Approval
 from cognitive_platform.domains.b_cognition.b2_model import Key, Snapshot, Term
 from cognitive_platform.domains.b_cognition.b3_model import Experience, snapshot
-from cognitive_platform.domains.c_resources.c2_model import AuditReceipt, C2Error
+from cognitive_platform.domains.c_resources.c1_service import C1Service
+from cognitive_platform.domains.c_resources.c2_model import AuditReceipt, C2Error, Query, QueryRequest
 from cognitive_platform.domains.c_resources.c2_service import C2Service
 from cognitive_platform.domains.g_governance.access_control import AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
@@ -113,6 +115,49 @@ def test_a4_hides_withdrawn_formal_version(scene, withdrawal):
 
 def test_one_hop_scoped_results_and_authorized_empty(scene):
     scene.check_queries(scene.build())
+
+
+def test_published_class_iri_reaches_existing_c2_query_provider(scene):
+    providers = scene.build()
+    evidence = scene.security.first
+    item, = providers.a4.get_context_bundle(
+        evidence, ContextQuery((ContextReference(KEY.asset_id, scene.exact),)),
+    )["contents"]
+    iri, = (row["unit"]["iri"] for row in item["professional"]["local_structure"] if "CLASS" in row["unit"]["kinds"])
+    exact = replace(scene.exact, iri=iri, semantic_kind="CLASS")
+    exact_item, = providers.a4.get_context_bundle(
+        evidence, ContextQuery((ContextReference(KEY.asset_id, exact),)),
+    )["contents"]
+    assert exact_item["professional"]["definition"]["unit"]["iri"] == iri
+
+    # KEY is the trusted fixture's binding selection. The query item comes from its published A5 revision.
+    authority = {"identity_provider": scene.security, "policy_provider": scene.security}
+    c1 = C1Service(scene.c1, **authority)
+    a5 = A5Service(scene.mapping, b1=providers.models, c1=c1, structure=scene.ports["structure_reader"], **authority)
+    release = a5.get_effective_revision(evidence, KEY.mapping_id)
+    snapshot = a5.derivation_input(evidence, KEY.mapping_id, revision=release.revision).snapshot
+    class_item, = (row for row in snapshot.candidate.items if row.kind == "CLASS" and row.iri == iri)
+    anchor = snapshot.candidate.b1
+    assert (anchor.version, anchor.digest) == (exact.version, exact.digest)
+    resource = next(ref for ref in snapshot.candidate.resources if ref.resource_id == class_item.resource_id)
+    assert c1.get_resource(evidence, resource.resource_id, source_ids=(resource.source_id,))["revision"] == resource.revision
+
+    status = providers.c2_status(evidence, KEY)
+    assert status.status == "ACTIVE" and status.dependencies.mapping_revision == release.revision
+    assert status.dependencies.lifecycle_revision == exact.activation_revision
+    request = QueryRequest(config=status.ref, call_id="issue-390-query-proof",
+                           query=Query(object_item=class_item.item_id, operation="COUNT"))
+    result = providers.c2_query.execute_semantic_query(evidence, request)
+    assert result.rows[0]["count"].value == "1"
+    assert result.call_id == request.call_id and result.config.ref == request.config
+    scope = scene.security.resolve(evidence, scene.security.authenticate(evidence), request)
+    assert result.scope_ref == scope.scope_ref
+    sparql, = scene.endpoint.requests
+    assert f"?subject a <{iri}>" in sparql and f"VALUES ?subject {{ <{S1}> }}" in sparql
+    scene.security.ranges.clear()
+    with pytest.raises(C2Error, match="QUERY_DENIED"):
+        providers.c2_query.execute_semantic_query(evidence, request)
+    assert scene.endpoint.requests == [sparql]
 
 
 @pytest.mark.parametrize(("fault", "error"), [

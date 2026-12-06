@@ -1,0 +1,2687 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "a4.context-bundle.consumer.v1",
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "domain": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Definition"
+        },
+        "limitations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitations"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sources"
+        },
+        "situations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Situations"
+        },
+        "objectives": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Objectives"
+        },
+        "recommendations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recommendations"
+        },
+        "constraints": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Constraints"
+        },
+        "implementation": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Implementation"
+        },
+        "risks": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Risks"
+        }
+      },
+      "required": [
+        "name",
+        "domain",
+        "summary",
+        "aliases"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "ActionContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B35_ACTION",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B3.5/definition",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Action"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "ActionContent",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "units": {
+          "default": 24,
+          "maximum": 24,
+          "minimum": 1,
+          "title": "Units",
+          "type": "integer"
+        },
+        "relations": {
+          "default": 64,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Relations",
+          "type": "integer"
+        },
+        "response_bytes": {
+          "default": 196608,
+          "maximum": 196608,
+          "minimum": 1,
+          "title": "Response Bytes",
+          "type": "integer"
+        },
+        "seconds": {
+          "default": 15,
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "Budget",
+      "type": "object"
+    },
+    "BundleError": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorDetail"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "BundleError",
+      "type": "object"
+    },
+    "BundleRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "references": {
+          "items": {
+            "$ref": "#/$defs/ReferenceRequest"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "References",
+          "type": "array"
+        },
+        "view": {
+          "const": "CONSUMER",
+          "default": "CONSUMER",
+          "title": "View",
+          "type": "string"
+        },
+        "level": {
+          "default": "STANDARD",
+          "enum": [
+            "SUMMARY",
+            "STANDARD"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "depth": {
+          "default": 1,
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "include_related": {
+          "default": false,
+          "title": "Include Related",
+          "type": "boolean"
+        },
+        "budget": {
+          "$ref": "#/$defs/Budget"
+        }
+      },
+      "required": [
+        "references"
+      ],
+      "title": "BundleRequest",
+      "type": "object"
+    },
+    "BundleResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_revision": {
+          "const": "a4.context-bundle.consumer.v1",
+          "title": "Contract Revision",
+          "type": "string"
+        },
+        "status": {
+          "const": "OK",
+          "title": "Status",
+          "type": "string"
+        },
+        "view": {
+          "const": "CONSUMER",
+          "title": "View",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "SUMMARY",
+            "STANDARD"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "depth": {
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "primary": {
+          "items": {
+            "$ref": "#/$defs/FormalReference"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Primary",
+          "type": "array"
+        },
+        "contents": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "B1_MODEL": "#/$defs/ModelContent",
+                "B2_METRIC": "#/$defs/MetricContent",
+                "B2_RULE": "#/$defs/RuleContent",
+                "B2_TERM": "#/$defs/TermContent",
+                "B31_EXPERIENCE": "#/$defs/ExperienceContent",
+                "B32_METHOD": "#/$defs/MethodContent",
+                "B33_JUDGMENT": "#/$defs/JudgmentContent",
+                "B34_DECISION": "#/$defs/DecisionContent",
+                "B35_ACTION": "#/$defs/ActionContent",
+                "C1_RESOURCE": "#/$defs/ResourceContent"
+              },
+              "propertyName": "asset_kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ModelContent"
+              },
+              {
+                "$ref": "#/$defs/TermContent"
+              },
+              {
+                "$ref": "#/$defs/MetricContent"
+              },
+              {
+                "$ref": "#/$defs/RuleContent"
+              },
+              {
+                "$ref": "#/$defs/ExperienceContent"
+              },
+              {
+                "$ref": "#/$defs/MethodContent"
+              },
+              {
+                "$ref": "#/$defs/JudgmentContent"
+              },
+              {
+                "$ref": "#/$defs/DecisionContent"
+              },
+              {
+                "$ref": "#/$defs/ActionContent"
+              },
+              {
+                "$ref": "#/$defs/ResourceContent"
+              }
+            ]
+          },
+          "maxItems": 24,
+          "title": "Contents",
+          "type": "array"
+        },
+        "relations": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "DEPENDS_ON": "#/$defs/OrdinaryRelation",
+                "PROFESSIONAL_REFERENCE": "#/$defs/ProfessionalRelation",
+                "RELATED_TO": "#/$defs/OrdinaryRelation",
+                "SOURCE": "#/$defs/OrdinaryRelation"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/OrdinaryRelation"
+              },
+              {
+                "$ref": "#/$defs/ProfessionalRelation"
+              }
+            ]
+          },
+          "maxItems": 64,
+          "title": "Relations",
+          "type": "array"
+        },
+        "followup": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FormalReference"
+              },
+              {
+                "$ref": "#/$defs/ResourceReference"
+              }
+            ]
+          },
+          "title": "Followup",
+          "type": "array"
+        },
+        "completeness": {
+          "enum": [
+            "COMPLETE",
+            "LIMITED"
+          ],
+          "title": "Completeness",
+          "type": "string"
+        },
+        "limits": {
+          "items": {
+            "enum": [
+              "SUMMARY_ONLY",
+              "DEPENDENCY_DEPTH",
+              "CONDITIONAL_SCOPE",
+              "METHOD_SCOPE",
+              "LOCAL_STRUCTURE",
+              "RELATED_WINDOW",
+              "BUDGET"
+            ],
+            "type": "string"
+          },
+          "title": "Limits",
+          "type": "array"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        },
+        "warnings": {
+          "items": {
+            "enum": [
+              "SUMMARY_ONLY",
+              "DEPENDENCY_DEPTH",
+              "CONDITIONAL_SCOPE",
+              "METHOD_SCOPE",
+              "LOCAL_STRUCTURE",
+              "RELATED_WINDOW",
+              "BUDGET"
+            ],
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "contract_revision",
+        "status",
+        "view",
+        "level",
+        "observed_at",
+        "depth",
+        "primary",
+        "contents",
+        "relations",
+        "followup",
+        "completeness",
+        "limits",
+        "truncated",
+        "warnings"
+      ],
+      "title": "BundleResponse",
+      "type": "object"
+    },
+    "Decision": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "domain": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Definition"
+        },
+        "limitations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitations"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sources"
+        },
+        "questions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Questions"
+        },
+        "scenarios": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scenarios"
+        },
+        "factors": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Factors"
+        },
+        "evaluation": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evaluation"
+        },
+        "principles": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Principles"
+        }
+      },
+      "required": [
+        "name",
+        "domain",
+        "summary",
+        "aliases"
+      ],
+      "title": "Decision",
+      "type": "object"
+    },
+    "DecisionContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B34_DECISION",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B3.4/definition",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "DecisionContent",
+      "type": "object"
+    },
+    "ErrorDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_REQUEST",
+            "AUTHENTICATION_REQUIRED",
+            "ASSET_UNAVAILABLE",
+            "REQUEST_LIMIT",
+            "RESPONSE_LIMIT",
+            "UNAVAILABLE"
+          ],
+          "title": "Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "ErrorDetail",
+      "type": "object"
+    },
+    "Exact": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "iri": {
+              "type": "string"
+            },
+            "semantic_kind": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "iri",
+            "semantic_kind"
+          ]
+        },
+        {
+          "properties": {
+            "iri": {
+              "type": "null"
+            },
+            "semantic_kind": {
+              "type": "null"
+            },
+            "annotation_revision": {
+              "type": "null"
+            }
+          }
+        }
+      ],
+      "properties": {
+        "version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Version",
+          "type": "string"
+        },
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "activation_revision": {
+          "exclusiveMaximum": 18446744073709551616,
+          "minimum": 1,
+          "title": "Activation Revision",
+          "type": "integer"
+        },
+        "iri": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Iri"
+        },
+        "semantic_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "CLASS",
+                "DATATYPE_PROPERTY",
+                "OBJECT_PROPERTY"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Semantic Kind"
+        },
+        "annotation_revision": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 18446744073709551616,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annotation Revision"
+        }
+      },
+      "required": [
+        "version",
+        "digest",
+        "activation_revision"
+      ],
+      "title": "Exact",
+      "type": "object"
+    },
+    "Experience": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "domain": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Definition"
+        },
+        "limitations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitations"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sources"
+        },
+        "background": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Background"
+        },
+        "insights": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Insights"
+        },
+        "applicability": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Applicability"
+        }
+      },
+      "required": [
+        "name",
+        "domain",
+        "summary",
+        "aliases"
+      ],
+      "title": "Experience",
+      "type": "object"
+    },
+    "ExperienceContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B31_EXPERIENCE",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B3.1/definition",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Experience"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "ExperienceContent",
+      "type": "object"
+    },
+    "FormalReference": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "exact": {
+          "$ref": "#/$defs/Exact"
+        }
+      },
+      "required": [
+        "asset_id",
+        "exact"
+      ],
+      "title": "FormalReference",
+      "type": "object"
+    },
+    "Judgment": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "domain": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Definition"
+        },
+        "limitations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitations"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sources"
+        },
+        "questions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Questions"
+        },
+        "scenarios": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scenarios"
+        },
+        "evidence_basis": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Basis"
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reasoning"
+        },
+        "conclusions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conclusions"
+        }
+      },
+      "required": [
+        "name",
+        "domain",
+        "summary",
+        "aliases"
+      ],
+      "title": "Judgment",
+      "type": "object"
+    },
+    "JudgmentContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B33_JUDGMENT",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B3.3/definition",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Judgment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "JudgmentContent",
+      "type": "object"
+    },
+    "Method": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "domain": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Definition"
+        },
+        "limitations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitations"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sources"
+        },
+        "objectives": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Objectives"
+        },
+        "scenarios": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scenarios"
+        },
+        "questions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Questions"
+        },
+        "applicability": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Applicability"
+        },
+        "inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inputs"
+        },
+        "outputs": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outputs"
+        },
+        "perspectives": {
+          "items": {
+            "$ref": "#/$defs/Perspective"
+          },
+          "title": "Perspectives",
+          "type": "array"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "domain",
+        "summary",
+        "aliases",
+        "perspectives",
+        "steps"
+      ],
+      "title": "Method",
+      "type": "object"
+    },
+    "MethodContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B32_METHOD",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B3.2/definition",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Method"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "MethodContent",
+      "type": "object"
+    },
+    "Metric": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "definition": {
+          "title": "Definition",
+          "type": "string"
+        },
+        "domain": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "population": {
+          "title": "Population",
+          "type": "string"
+        },
+        "time_basis": {
+          "title": "Time Basis",
+          "type": "string"
+        },
+        "dimensions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dimensions",
+          "type": "array"
+        },
+        "conditions": {
+          "title": "Conditions",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "formula": {
+          "title": "Formula",
+          "type": "string"
+        },
+        "grain": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Grain"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "title": "Parameters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "definition",
+        "domain",
+        "population",
+        "time_basis",
+        "dimensions",
+        "conditions",
+        "unit",
+        "formula",
+        "grain",
+        "parameters"
+      ],
+      "title": "Metric",
+      "type": "object"
+    },
+    "MetricContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B2_METRIC",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B2.2/definition",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Metric"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "MetricContent",
+      "type": "object"
+    },
+    "ModelContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B1_MODEL",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B1/TTL",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SemanticContent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "ModelContent",
+      "type": "object"
+    },
+    "OrdinaryRelation": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalReference"
+            },
+            {
+              "$ref": "#/$defs/ResourceReference"
+            }
+          ],
+          "title": "Source"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalReference"
+            },
+            {
+              "$ref": "#/$defs/ResourceReference"
+            }
+          ],
+          "title": "Target"
+        },
+        "included": {
+          "title": "Included",
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "RELATED_TO",
+            "SOURCE",
+            "DEPENDS_ON"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "role": {
+          "const": "AUXILIARY_RELATED",
+          "title": "Role",
+          "type": "string"
+        },
+        "authority": {
+          "const": "A5/ordinary",
+          "title": "Authority",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "included",
+        "kind",
+        "role",
+        "authority"
+      ],
+      "title": "OrdinaryRelation",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "datatype": {
+          "enum": [
+            "date",
+            "string",
+            "integer"
+          ],
+          "title": "Datatype",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "datatype"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "Perspective": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "focus": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Focus",
+          "type": "array"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Condition"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "focus",
+        "condition"
+      ],
+      "title": "Perspective",
+      "type": "object"
+    },
+    "ProfessionalRelation": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalReference"
+            },
+            {
+              "$ref": "#/$defs/ResourceReference"
+            }
+          ],
+          "title": "Source"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormalReference"
+            },
+            {
+              "$ref": "#/$defs/ResourceReference"
+            }
+          ],
+          "title": "Target"
+        },
+        "included": {
+          "title": "Included",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "PROFESSIONAL_REFERENCE",
+          "title": "Kind",
+          "type": "string"
+        },
+        "role": {
+          "const": "PROFESSIONAL_DEPENDENCY",
+          "title": "Role",
+          "type": "string"
+        },
+        "authority": {
+          "enum": [
+            "B2/definition",
+            "B3.1/definition",
+            "B3.2/definition",
+            "B3.3/definition",
+            "B3.4/definition",
+            "B3.5/definition"
+          ],
+          "title": "Authority",
+          "type": "string"
+        },
+        "position": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Position",
+          "type": "string"
+        },
+        "purpose": {
+          "title": "Purpose",
+          "type": "string"
+        },
+        "necessity": {
+          "enum": [
+            "REQUIRED",
+            "OPTIONAL",
+            "CONDITIONAL"
+          ],
+          "title": "Necessity",
+          "type": "string"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "const": "REFERENCE_ONLY",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selection"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "included",
+        "kind",
+        "role",
+        "authority",
+        "position",
+        "purpose",
+        "necessity",
+        "untrusted"
+      ],
+      "title": "ProfessionalRelation",
+      "type": "object"
+    },
+    "ReferenceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "exact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Exact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "steps": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Steps",
+          "type": "array"
+        },
+        "perspectives": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Perspectives",
+          "type": "array"
+        }
+      },
+      "required": [
+        "asset_id"
+      ],
+      "title": "ReferenceRequest",
+      "type": "object"
+    },
+    "ResourceContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/ResourceReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "C1_RESOURCE",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "C1/registry",
+          "title": "Source",
+          "type": "string"
+        },
+        "resource_kind": {
+          "enum": [
+            "RELATIONAL",
+            "GRAPH",
+            "DOCUMENT"
+          ],
+          "title": "Resource Kind",
+          "type": "string"
+        },
+        "supply_mode": {
+          "enum": [
+            "HELD",
+            "REFERENCED"
+          ],
+          "title": "Supply Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source",
+        "resource_kind",
+        "supply_mode"
+      ],
+      "title": "ResourceContent",
+      "type": "object"
+    },
+    "ResourceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "resource_revision": {
+          "exclusiveMaximum": 18446744073709551616,
+          "minimum": 1,
+          "title": "Resource Revision",
+          "type": "integer"
+        },
+        "activation_revision": {
+          "exclusiveMaximum": 18446744073709551616,
+          "minimum": 1,
+          "title": "Activation Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asset_id",
+        "resource_revision",
+        "activation_revision"
+      ],
+      "title": "ResourceReference",
+      "type": "object"
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "definition": {
+          "title": "Definition",
+          "type": "string"
+        },
+        "domain": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "applicability": {
+          "title": "Applicability",
+          "type": "string"
+        },
+        "decision": {
+          "title": "Decision",
+          "type": "string"
+        },
+        "outcomes": {
+          "title": "Outcomes",
+          "type": "string"
+        },
+        "source_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Note"
+        },
+        "parameters": {
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "title": "Parameters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "definition",
+        "domain",
+        "applicability",
+        "decision",
+        "outcomes",
+        "source_note",
+        "parameters"
+      ],
+      "title": "Rule",
+      "type": "object"
+    },
+    "RuleContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B2_RULE",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B2.3/definition",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "RuleContent",
+      "type": "object"
+    },
+    "Section": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "NAME",
+            "DESCRIPTION",
+            "ALIAS"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Language"
+        },
+        "source": {
+          "enum": [
+            "B1/model.label",
+            "B1/TTL.labels",
+            "B1/TTL.comments",
+            "B1/annotation.name",
+            "B1/annotation.aliases",
+            "B1/annotation.description"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text",
+        "language",
+        "source"
+      ],
+      "title": "Section",
+      "type": "object"
+    },
+    "SemanticContent": {
+      "additionalProperties": false,
+      "properties": {
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/Section"
+          },
+          "title": "Sections",
+          "type": "array"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SemanticUnit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "local_structure": {
+          "items": {
+            "$ref": "#/$defs/SemanticNeighbor"
+          },
+          "maxItems": 8,
+          "title": "Local Structure",
+          "type": "array"
+        },
+        "local_structure_limited": {
+          "title": "Local Structure Limited",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sections",
+        "unit",
+        "local_structure",
+        "local_structure_limited"
+      ],
+      "title": "SemanticContent",
+      "type": "object"
+    },
+    "SemanticNeighbor": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "PACKAGE_MEMBER",
+            "domains",
+            "ranges",
+            "superclasses"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "OUTGOING",
+            "INCOMING"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/$defs/SemanticUnit"
+        }
+      },
+      "required": [
+        "kind",
+        "direction",
+        "unit"
+      ],
+      "title": "SemanticNeighbor",
+      "type": "object"
+    },
+    "SemanticUnit": {
+      "additionalProperties": false,
+      "properties": {
+        "iri": {
+          "maxLength": 1024,
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>]+$",
+          "title": "Iri",
+          "type": "string"
+        },
+        "kinds": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Kinds",
+          "type": "array"
+        },
+        "domains": {
+          "items": {
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>]+$",
+            "type": "string"
+          },
+          "title": "Domains",
+          "type": "array"
+        },
+        "ranges": {
+          "items": {
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>]+$",
+            "type": "string"
+          },
+          "title": "Ranges",
+          "type": "array"
+        },
+        "superclasses": {
+          "items": {
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>]+$",
+            "type": "string"
+          },
+          "title": "Superclasses",
+          "type": "array"
+        }
+      },
+      "required": [
+        "iri",
+        "kinds",
+        "domains",
+        "ranges",
+        "superclasses"
+      ],
+      "title": "SemanticUnit",
+      "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "perspective": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Perspective",
+          "type": "string"
+        },
+        "order": {
+          "title": "Order",
+          "type": "integer"
+        },
+        "objective": {
+          "title": "Objective",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "necessity": {
+          "enum": [
+            "REQUIRED",
+            "OPTIONAL",
+            "CONDITIONAL"
+          ],
+          "title": "Necessity",
+          "type": "string"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Condition"
+        },
+        "prerequisites": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "inputs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "outputs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Outputs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "perspective",
+        "order",
+        "objective",
+        "method",
+        "description",
+        "necessity",
+        "condition",
+        "prerequisites",
+        "inputs",
+        "outputs"
+      ],
+      "title": "Step",
+      "type": "object"
+    },
+    "Term": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "definition": {
+          "title": "Definition",
+          "type": "string"
+        },
+        "domain": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Domain",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "definition",
+        "domain",
+        "aliases"
+      ],
+      "title": "Term",
+      "type": "object"
+    },
+    "TermContent": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/FormalReference"
+        },
+        "roles": {
+          "items": {
+            "enum": [
+              "PRIMARY",
+              "PROFESSIONAL_DEPENDENCY",
+              "AUXILIARY_RELATED"
+            ],
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "untrusted": {
+          "const": true,
+          "title": "Untrusted",
+          "type": "boolean"
+        },
+        "asset_kind": {
+          "const": "B2_TERM",
+          "title": "Asset Kind",
+          "type": "string"
+        },
+        "source": {
+          "const": "B2.1/definition",
+          "title": "Source",
+          "type": "string"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Term"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "reference",
+        "roles",
+        "label",
+        "untrusted",
+        "asset_kind",
+        "source"
+      ],
+      "title": "TermContent",
+      "type": "object"
+    }
+  }
+}

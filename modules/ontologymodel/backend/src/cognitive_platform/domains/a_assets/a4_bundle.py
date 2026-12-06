@@ -8,9 +8,11 @@ from cognitive_platform.domains.b_cognition.b1_model import Model, Version
 from cognitive_platform.domains.b_cognition.b2_model import B1Reference
 from cognitive_platform.domains.b_cognition.b32_model import ReferenceUse, ResourceReference, SemanticReference
 from cognitive_platform.shared.errors import AuthorizationDenied
+from cognitive_platform.shared.security_context import CallMode
 
 from .a123_model import AssetKind, B2_TYPES, B3_TYPES
-from .a4_model import A4Error, ContextLevel, ExactReference, View
+from .a4_consumer import project
+from .a4_model import A4Error, ConsumerContextQuery, ContextLevel, ExactReference, MAX_LINKS, View
 from .be11_professional import b2_version
 
 
@@ -53,15 +55,31 @@ class _Read:
     def __init__(self, service, observe, query):
         self.service, self.observe, self.query = service, observe, query
         self.level = query.level
+        self.consumer = type(query) is ConsumerContextQuery
+        if self.consumer:
+            if service._identity is None or service._discovery_scope is None:
+                raise A4Error("UNAVAILABLE")
+            self.identity = self._consumer_identity()
+        else:
+            self.identity = service._search_identity(observe) if service._identity is not None else None
         self.candidates = (service._candidate_ids(observe, query.view)
                            if service._discovery_scope is not None else None)
-        self.identity = service._search_identity(observe) if service._identity is not None else None
         self.summaries, self.packages, self.professionals, self.resolutions = {}, {}, {}, {}
         self.versions, self.annotations = {}, {}
         self.exact_access, self.relation_access = set(), set()
         self.owners, self.execution = {}, {}
         self.optional, self.primary, self.primary_scope = {}, [], {}
         self.required = _Fragment()
+        self.related_window = False
+
+    def _consumer_identity(self):
+        try:
+            identity = self.service._search_identity(self.observe)
+        except AuthorizationDenied:
+            raise A4Error("AUTHENTICATION_REQUIRED") from None
+        if identity[0] != CallMode.DELEGATED.value:
+            raise A4Error("AUTHENTICATION_REQUIRED")
+        return identity
 
     def _within_scope(self, asset_id):
         if self.candidates is not None and asset_id not in self.candidates:
@@ -291,12 +309,20 @@ class _Read:
                 try:
                     endpoints[edge.association_id] = (resolve(edge.source), resolve(edge.target))
                 except A4Error:
+                    if self.consumer:
+                        raise
                     raise AuthorizationDenied() from None
 
             try:
-                edges = self.observe.need(sources.context_associations, source[0], check_target=check)
-            except (A4Error, AuthorizationDenied):
+                kwargs = {"strict": True} if self.consumer else {}
+                edges = self.observe.need(sources.context_associations, source[0], check_target=check, **kwargs)
+            except A4Error:
+                if self.consumer:
+                    raise
                 continue
+            except AuthorizationDenied:
+                continue
+            self.related_window |= len(edges) == MAX_LINKS
             for edge in edges:
                 origin, target = endpoints[edge.association_id]
                 key = (source, edge.association_id)
@@ -420,6 +446,8 @@ def _document(fragment, before, after, observed_at, *, trimmed=False):
         limits.append("METHOD_SCOPE")
     if any(item.get("professional", {}).get("local_structure_limited") for item in contents):
         limits.append("LOCAL_STRUCTURE")
+    if before.consumer and before.related_window and after.related_window:
+        limits.append("RELATED_WINDOW")
     if trimmed:
         limits.append("BUDGET")
     return {"status": "OK", "level": before.level.value, "view": before.query.view.value, "observed_at": observed_at,
@@ -441,8 +469,13 @@ def assemble(service, observation, evidence, query):
     after = _Read(service, observe, query).read()
     if before.primary != after.primary or before.required != after.required or before.identity != after.identity:
         raise A4Error("UNAVAILABLE")
+
+    def response(fragment, *, trimmed=False):
+        document = _document(fragment, before, after, observed_at, trimmed=trimmed)
+        return project(document) if before.consumer else document
+
     fragment = before.required
-    document = _document(fragment, before, after, observed_at)
+    document = response(fragment)
     if not _fits(document, query.budget):
         raise A4Error("RESPONSE_LIMIT")
     trimmed = False
@@ -450,16 +483,18 @@ def assemble(service, observation, evidence, query):
         if optional is None or optional != after.optional.get(key):
             continue
         candidate = fragment.merge(optional)
-        if _fits(_document(candidate, before, after, observed_at, trimmed=True), query.budget):
+        if _fits(response(candidate, trimmed=True), query.budget):
             fragment = candidate
-            document = _document(fragment, before, after, observed_at, trimmed=trimmed)
+            document = response(fragment, trimmed=trimmed)
         else:
             trimmed = True
     if trimmed:
-        limited = _document(fragment, before, after, observed_at, trimmed=True)
+        limited = response(fragment, trimmed=True)
         if _fits(limited, query.budget):
             document = limited
         else:
             raise A4Error("RESPONSE_LIMIT")
+    if before.consumer and after._consumer_identity() != before.identity:
+        raise A4Error("UNAVAILABLE")
     observe.finish()
     return document
