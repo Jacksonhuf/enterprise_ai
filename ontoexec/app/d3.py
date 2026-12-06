@@ -127,8 +127,8 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
                       "activation_revision": asset.get("activation_revision")},
         "provider": (outcome.get("steps") or [{}])[0].get("adapter") if outcome.get("steps") else None,
         "config_ref": asset.get("runtime_config_version"),
-           "mapping_id": asset.get("mapping_id"),
-           "compatibility_proof": asset.get("compatibility_proof"),
+        "mapping_id": asset.get("mapping_id"),
+        "compatibility_proof": asset.get("compatibility_proof"),
         "query_digest": _digest(env.get("payload")),
         "plan_ref": env.get("plan"),
         "plan_step_key": (env.get("correlation_context") or {}).get("plan_step_key")
