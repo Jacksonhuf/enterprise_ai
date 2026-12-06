@@ -62,7 +62,7 @@ diff --git a/backend/platform/internal/router/authkit_public_routes_test.go b/ba
 new file mode 100644
 --- /dev/null
 +++ b/backend/platform/internal/router/authkit_public_routes_test.go
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,50 @@
 +package router
 +
 +import "testing"
@@ -82,6 +82,7 @@ new file mode 100644
 +		{method: "GET", path: "/api/v1/authkit/session", want: true},
 +		{method: "POST", path: "/api/v1/authkit/refresh", want: true},
 +		{method: "POST", path: "/api/v1/authkit/logout", want: true},
++		{method: "POST", path: "/api/v1/authkit/oidc/backchannel-logout", want: true},
 +		{method: "GET", path: "/api/v1/cognitive/apps", want: true},
 +		{method: "GET", path: "/api/v1/cognitive/me", want: true},
 +		{method: "POST", path: "/api/v1/cognitive/auth-mode", want: true},
