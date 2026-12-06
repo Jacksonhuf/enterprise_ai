@@ -200,6 +200,22 @@ PAGE = r"""<!DOCTYPE html>
   #v-chat .chatlog{max-height:none;min-height:0;flex:1}
   .provdetail{margin-top:7px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#101a24;font-size:11.5px;color:var(--ink2)}
   .provdetail div{margin:2px 0}
+
+  /* ---- 工具调用 / 引用 / 追问 ---- */
+  .msg-extras{margin:-6px 0 10px 38px;max-width:520px}
+  .toolcard{margin:0;border:1px solid var(--line);border-radius:8px;background:#0f1a24;font-size:11.5px;max-width:520px}
+  .toolcard .thead{padding:6px 10px;color:#9fb0c0;cursor:pointer;user-select:none}
+  .toolcard .tbody{display:none;padding:2px 10px 8px;border-top:1px solid var(--line)}
+  .toolcard.open .tbody{display:block}
+  .trow{padding:3px 0;color:#dbe7f2}
+  .tstat{display:inline-block;width:14px}
+  .tstat.SUCCESS{color:#4dd0b1}.tstat.EMPTY{color:#e6b45a}.tstat.FAILED{color:#e6857a}
+  .tsub{color:#6b7d8f;font-size:10.5px}
+  .citebar{margin:5px 0 0 0;font-size:11px;color:#6b7d8f}
+  .citebar .cite{display:inline-block;margin:0 2px;border:1px solid #2e6c8f;background:#17324a;color:#bfe3ff;border-radius:5px;padding:0 6px;font-size:10.5px;cursor:pointer}
+  .followups{margin:6px 0 0 0;display:flex;gap:6px;flex-wrap:wrap}
+  .followups .fq{border:1px dashed #2e4f66;color:#9fd0ff;border-radius:14px;padding:2px 9px;font-size:11px;cursor:pointer}
+  .layer.flash .lc{border-color:#5aa9e6;box-shadow:0 0 0 1px #5aa9e6 inset}
 </style>
 </head>
 <body>
@@ -1715,6 +1731,53 @@ async function __replayDecision(id){
   __drawGraph(r.data.graph);
 }
 
+
+function __shortId(x){ return String(x||'').replace(/^exe_/,'').slice(0,10); }
+function __toolLabel(id){
+  const m = {query_orders:'查订单', metric:'算指标', order_chain:'查订单链路', risk_rule:'校验交期规则',
+             s1:'步骤 1', s2:'步骤 2', s3:'步骤 3', s4:'步骤 4', s5:'步骤 5'};
+  return m[id] || id || '步骤';
+}
+function __toolCard(res, refs){
+  const steps=(res.steps||[]);
+  const bad=steps.filter(x=>x.status && x.status!=='SUCCESS').length;
+  const stLabel = st => ({SUCCESS:'成功', EMPTY:'空结果', FAILED:'失败', PARTIAL:'部分成功'}[st] || st || '');
+  const rows=steps.map((x,i)=>`<div class="trow"><span class="tstat ${esc(x.status||'')}">${x.status==='SUCCESS'?'✓':x.status==='EMPTY'?'○':'!'}</span>
+    ${i+1}. ${esc(__toolLabel(x.id))} <span class="tsub">${esc(stLabel(x.status))} · ${esc(__shortId(x.execution_id))}</span></div>`).join('')
+    || `<div class="trow">直接查数/算数</div>`;
+  return `<div class="toolcard"><div class="thead" onclick="this.parentElement.classList.toggle('open')">▸ 本轮调用 ${steps.length||1} 次${bad?' · 有 '+bad+' 步未成功':''}</div>
+    <div class="tbody">${rows}<div class="tsub" style="margin-top:4px">证据 ${refs.length} 份；点右侧「依据」看链条</div></div></div>`;
+}
+function __citations(refs){
+  if(!refs.length) return '';
+  return `<div class="citebar">依据：${refs.map((r,i)=>`<span class="cite" onclick="__gotoLayer(${i})">${i+1}</span>`).join(' ')}</div>`;
+}
+function __followups(data){
+  let qs=[];
+  if(data && data.commitment){ qs=['如果加班赶工呢？','换替代芯片呢？','如果只做 300 台呢？']; }
+  else { qs=['这张订单的缺口呢？','有没有相关规则？']; }
+  return `<div class="followups">${qs.map(q=>`<span class="fq" onclick="askSample('${esc(q)}')">${esc(q)}</span>`).join('')}</div>`;
+}
+function __gotoLayer(i){
+  const box=document.querySelector('#chatEvidence');
+  if(!box) return;
+  const layers=box.querySelectorAll('.layer');
+  const el=layers[i];
+  if(!el) return;
+  el.scrollIntoView({block:'center', behavior:'smooth'});
+  el.classList.add('flash');
+  setTimeout(()=>el.classList.remove('flash'), 1600);
+}
+async function __typeInto(el, text){
+  if(!el) return;
+  el.textContent='';
+  const step=Math.max(6, Math.ceil(text.length/12));
+  for(let i=0;i<text.length;i+=step){
+    el.textContent=text.slice(0,i+step);
+    await new Promise(r=>setTimeout(r,16));
+  }
+}
+
 function copyText(t) {
   if (!t) return;
   navigator.clipboard?.writeText(t);
@@ -1941,16 +2004,21 @@ async function sendChat() {
   const d = r.data || {};
   const log = $('#chatLog');
   const last = pending || log.lastElementChild;
+  const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
   if (last) {
     let shown = (d.text || '(无回答)').replace(/\*\*/g, '');
     // 气泡只留业务回答：模型偶尔会把时点/凭据写进正文，这里清掉
     shown = shown.replace(/[（(]?数据时点[^。\n]{0,48}[。）)]?/g, '')
                  .replace(/[（(]?凭据号[：:][^。\n]{0,48}[。）)]?/g, '')
                  .replace(/[，,；;]\s*。/g, '。').replace(/。{2,}/g, '。').trim();
-    last.querySelector('.bubble').textContent = shown;
+    __typeInto(last.querySelector('.bubble'), shown);
+    const extra = document.createElement('div');
+    extra.className = 'msg-extras';
+    extra.innerHTML = __toolCard(d.result||{}, refs) + __citations(refs)
+                    + __followups(((d.result||{}).data)||{});
+    last.insertAdjacentElement('afterend', extra);
   }
   // 气泡只留回答本身：状态/时点/凭据号/按钮全部移到右侧面板
-  const refs = d.evidence_refs || ((d.evidences || []).map(e => e.evidence_id)) || [];
   if (refs.length) {
     await showChain(d.result || {}, refs);
   }
