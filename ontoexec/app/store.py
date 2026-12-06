@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS de_execution(
 CREATE TABLE IF NOT EXISTS de_decision(
      decision_id TEXT PRIMARY KEY, service TEXT, category TEXT, scenario TEXT,
      reasoning TEXT, outcome TEXT, confidence REAL, risk TEXT, principal TEXT,
-     evidence_refs TEXT, execution_ids TEXT, graph TEXT, created_at TEXT
+     evidence_refs TEXT, execution_ids TEXT, graph TEXT, created_at TEXT,
+     plan_step_key TEXT, tenant TEXT, chain_digest TEXT, prev_digest TEXT
    );
    CREATE TABLE IF NOT EXISTS de_evidence(
   evidence_id TEXT PRIMARY KEY, execution_id TEXT, payload TEXT, created_at TEXT
@@ -64,6 +65,12 @@ def transaction() -> Iterator[sqlite3.Connection]:
 def init() -> None:
     with transaction() as c:
         c.executescript(SCHEMA)
+        for column, decl in (("plan_step_key", "TEXT"), ("tenant", "TEXT"),
+                             ("chain_digest", "TEXT"), ("prev_digest", "TEXT")):
+            try:
+                c.execute(f"ALTER TABLE de_decision ADD COLUMN {column} {decl}")
+            except sqlite3.OperationalError:
+                pass
         try:  # 兼容旧库
             c.execute("ALTER TABLE de_task ADD COLUMN result TEXT")
         except sqlite3.OperationalError:
@@ -339,21 +346,33 @@ def evidence_ids_for_task(task_id: str) -> list[str]:
 def save_decision(record: dict[str, Any]) -> None:
     with transaction() as c:
         c.execute(
-            "INSERT OR REPLACE INTO de_decision VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR REPLACE INTO de_decision VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (record["decision_id"], dumps_json(record.get("service") or {}),
              record.get("category"), record.get("scenario"), record.get("reasoning"),
              record.get("outcome"), record.get("confidence"), record.get("risk"),
              record.get("principal"), dumps_json(record.get("evidence_refs") or []),
              dumps_json(record.get("execution_ids") or []),
-             dumps_json(record.get("graph") or {}), record.get("created_at")),
+             dumps_json(record.get("graph") or {}), record.get("created_at"),
+             record.get("plan_step_key"), record.get("tenant"),
+             record.get("chain_digest"), record.get("prev_digest")),
         )
 
 
-def list_decisions(limit: int = 20) -> list[dict[str, Any]]:
+def list_decisions(limit: int = 20, plan_step_key: str | None = None,
+                   tenant: str | None = None) -> list[dict[str, Any]]:
     limit = max(1, min(int(limit), 200))
+    clauses, params = [], []
+    if plan_step_key:
+        clauses.append("plan_step_key=?")
+        params.append(plan_step_key)
+    if tenant:
+        clauses.append("tenant=?")
+        params.append(tenant)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     with transaction() as c:
         rows = c.execute(
-            "SELECT * FROM de_decision ORDER BY created_at DESC LIMIT ?", (limit,)
+            f"SELECT * FROM de_decision{where} ORDER BY created_at DESC LIMIT ?",
+            (*params, limit),
         ).fetchall()
     return [dict(r) for r in rows]
 

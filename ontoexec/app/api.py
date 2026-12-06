@@ -652,12 +652,30 @@ def d_task(envelope: dict[str, Any] = Body(...)) -> Any:
 
 
 @app.get("/d/v1/decisions")
-def list_decisions(limit: int = 20) -> dict[str, Any]:
-    """历史决策（P2）。"""
+def list_decisions(limit: int = 20, plan_step_key: str | None = None,
+                   tenant: str | None = None) -> dict[str, Any]:
+    """历史决策（P2），可按计划步骤/租户过滤。"""
     from . import decisions
 
-    items = decisions.list_decisions(limit)
+    items = decisions.list_decisions(limit, plan_step_key=plan_step_key, tenant=tenant)
     return {"count": len(items), "items": items}
+
+
+@app.get("/d/v1/decisions/verify-chain")
+def verify_decision_chain(limit: int = 200) -> dict[str, Any]:
+    from . import decisions
+
+    return decisions.verify_chain(limit)
+
+
+@app.get("/d/v1/decisions/{decision_id}/compare")
+def compare_decisions(decision_id: str, other: str) -> dict[str, Any]:
+    from . import decisions
+
+    out = decisions.compare_decisions(decision_id, other)
+    if out is None:
+        raise DeError("ASSET_UNAVAILABLE", "决策不存在")
+    return out
 
 
 @app.get("/d/v1/decisions/{decision_id}")

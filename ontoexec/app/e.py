@@ -607,7 +607,11 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         try:
             from . import decisions
 
-            decisions.record(service_id, version, output, evidence_refs, execution_ids, principal)
+            decisions.record(
+                service_id, version, output, evidence_refs, execution_ids, principal,
+                plan_step_key=(correlation or {}).get("plan_step_key"),
+                tenant=(principal or {}).get("tenant_id") or (principal or {}).get("tenant"),
+            )
         except Exception:  # noqa: BLE001 记录失败不影响执行结果
             pass
     return {

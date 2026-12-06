@@ -18,7 +18,9 @@ def _now() -> str:
 
 def record(service_id: str, version: str, output: dict[str, Any],
            evidence_refs: list[str], execution_ids: list[str],
-           principal: dict[str, Any] | None = None) -> dict[str, Any] | None:
+           principal: dict[str, Any] | None = None,
+           plan_step_key: str | None = None,
+           tenant: str | None = None) -> dict[str, Any] | None:
     """场景服务成功后记录决策；无 commitment 时跳过。"""
     commitment = (output or {}).get("commitment")
     if not commitment or not commitment.get("date"):
@@ -46,13 +48,22 @@ def record(service_id: str, version: str, output: dict[str, Any],
         "execution_ids": [x for x in execution_ids if x],
         "graph": graph,
         "created_at": _now(),
+        "plan_step_key": plan_step_key,
+        "tenant": tenant,
     }
+    previous = store.list_decisions(1)
+    prev_digest = previous[0]["chain_digest"] if previous and previous[0].get("chain_digest") else ""
+    record["prev_digest"] = prev_digest
+    record["chain_digest"] = "sha256:" + sha256(
+        f"{prev_digest}|{decision_id}|{record['outcome']}|{record['created_at']}".encode("utf-8")
+    ).hexdigest()
     store.save_decision(record)
     return record
 
 
-def list_decisions(limit: int = 20) -> list[dict[str, Any]]:
-    rows = store.list_decisions(limit)
+def list_decisions(limit: int = 20, plan_step_key: str | None = None,
+                   tenant: str | None = None) -> list[dict[str, Any]]:
+    rows = store.list_decisions(limit, plan_step_key=plan_step_key, tenant=tenant)
     out = []
     for row in rows:
         out.append({
@@ -64,6 +75,9 @@ def list_decisions(limit: int = 20) -> list[dict[str, Any]]:
             "risk": row["risk"],
             "created_at": row["created_at"],
             "evidence_count": len(loads_json(row["evidence_refs"]) or []),
+            "plan_step_key": row.get("plan_step_key"),
+            "tenant": row.get("tenant"),
+            "chain_digest": row.get("chain_digest"),
         })
     return out
 
@@ -86,4 +100,32 @@ def get_decision(decision_id: str) -> dict[str, Any] | None:
         "execution_ids": loads_json(row["execution_ids"]),
         "graph": loads_json(row["graph"]),
         "created_at": row["created_at"],
+        "plan_step_key": row.get("plan_step_key"),
+        "tenant": row.get("tenant"),
+        "chain_digest": row.get("chain_digest"),
+        "prev_digest": row.get("prev_digest"),
     }
+
+
+def verify_chain(limit: int = 200) -> dict[str, Any]:
+    """按时间顺序重算决策链摘要，返回第一处断点。"""
+    rows = [row for row in reversed(store.list_decisions(limit)) if row.get("chain_digest")]
+    prev = (rows[0].get("prev_digest") or "") if rows else ""
+    for row in rows:
+        expected = "sha256:" + sha256(
+            f"{prev}|{row['decision_id']}|{row['outcome']}|{row['created_at']}".encode("utf-8")
+        ).hexdigest()
+        if row.get("chain_digest") != expected or (row.get("prev_digest") or "") != prev:
+            return {"ok": False, "broken_at": row["decision_id"], "count": len(rows)}
+        prev = expected
+    return {"ok": True, "count": len(rows), "head": prev}
+
+
+def compare_decisions(a_id: str, b_id: str) -> dict[str, Any] | None:
+    a, b = get_decision(a_id), get_decision(b_id)
+    if a is None or b is None:
+        return None
+    fields = ("outcome", "confidence", "risk", "plan_step_key", "tenant")
+    diffs = [{"field": key, "a": a.get(key), "b": b.get(key)}
+             for key in fields if a.get(key) != b.get(key)]
+    return {"matches": not diffs, "differences": diffs, "a": a_id, "b": b_id}
