@@ -23,8 +23,12 @@ func (s *Server) a4SelectorClient(r *http.Request) (*abc.Client, error) {
 }
 
 func (s *Server) runtimeA4Client(p governance.Principal) (*abc.Client, error) {
-	if s.catalogMode() != "abc" {
+	switch s.catalogMode() {
+	case catalogModeBridge:
 		return nil, nil
+	case catalogModeABC:
+	default:
+		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "资产目录模式配置无效")
 	}
 	base := s.abcBaseURL()
 	if base == "" {

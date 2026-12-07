@@ -162,6 +162,8 @@ const backend = spawn(
       ...process.env,
       COGNARA_SERVICE_TOKEN:
         process.env.COGNARA_SERVICE_TOKEN || "r12-gamma-browser-token",
+      FG_CATALOG_MODE: "bridge",
+      ABC_BASE_URL: "",
     },
   },
 );

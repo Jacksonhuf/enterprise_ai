@@ -37,7 +37,14 @@ func setup(t *testing.T) *fixture {
 	}
 	key := []byte("test-key-not-production")
 	c := &cognitive.Client{ServiceToken: "fixture-service", SigningKey: key}
-	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: "fixture-service", SigningKey: key}
+	s := &api.Server{
+		AllowDemoIdentities: true,
+		Store:               st,
+		Client:              c,
+		ServiceToken:        "fixture-service",
+		SigningKey:          key,
+		CatalogMode:         "bridge",
+	}
 	h := httptest.NewServer(capture(s.Handler()))
 	m := httptest.NewServer(capture(mockae.New(h.URL, "fixture-service").Handler()))
 	c.BaseURL = m.URL

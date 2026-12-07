@@ -34,6 +34,7 @@ test("catalog source labels distinguish known authorities without inventing one"
   assert.equal(catalogSourceLabel("fg_validation"), "验证目录");
   assert.equal(catalogSourceLabel("DE_BRIDGE"), "D/E 桥接目录");
   assert.equal(catalogSourceLabel("ABC_A4"), "A/B/C A4 目录");
+  assert.equal(catalogSourceLabel("CONFIGURATION_INVALID"), "目录配置无效");
   assert.equal(catalogSourceLabel("unknown"), "目录来源未声明");
   assert.equal(catalogSourceLabel(undefined), "目录来源未声明");
 });

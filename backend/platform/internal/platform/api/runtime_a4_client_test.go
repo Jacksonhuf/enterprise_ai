@@ -50,6 +50,11 @@ func TestRuntimeA4ClientUsesServiceDelegationAndFailsClosed(t *testing.T) {
 	if _, err = server.runtimeA4Client(p); err == nil {
 		t.Fatal("abc mode without A4 URL did not fail closed")
 	}
+
+	server.CatalogMode = "unexpected"
+	if _, err = server.runtimeA4Client(p); err == nil {
+		t.Fatal("invalid catalog mode did not fail closed")
+	}
 }
 
 func TestRuntimeA4BundleKeepsTenantDelegationSeparated(t *testing.T) {

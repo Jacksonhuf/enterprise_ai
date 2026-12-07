@@ -1063,33 +1063,39 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	if (fromA4 && a4Cursor == "") || (fromDE && deCursor == "") {
 		return fail(400, "INVALID_REQUEST", "分页游标无效")
 	}
-	abcMode := s.catalogMode() == "abc"
-	if abcMode {
+	switch s.catalogMode() {
+	case catalogModeABC:
 		if cursor != "" && !fromA4 {
 			return fail(400, "INVALID_REQUEST", "分页游标不属于 A4 目录")
 		}
 		return s.discoverA4(w, r, query, domain, a4Cursor, limit, body["asset_types"])
+	case catalogModeBridge:
+		if fromA4 {
+			return fail(400, "INVALID_REQUEST", "分页游标不属于当前资产目录")
+		}
+		if fromDE {
+			body["cursor"] = deCursor
+		}
+		if s.Client == nil {
+			return fail(503, "CAPABILITY_UNAVAILABLE", "D/E 兼容目录未连接")
+		}
+		p.Purpose = "application_configuration"
+		b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/discover", body, "")
+		if e != nil {
+			return e
+		}
+		payload, err := mergeCatalogSource(b, s.deCatalogSource())
+		if err != nil {
+			return err
+		}
+		if next, ok := payload["next_cursor"].(string); ok && next != "" && fromDE {
+			payload["next_cursor"] = deCursorPrefix + next
+		}
+		Write(w, payload)
+		return nil
+	default:
+		return fail(503, "CAPABILITY_UNAVAILABLE", "资产目录模式配置无效")
 	}
-	if fromA4 {
-		return fail(400, "INVALID_REQUEST", "分页游标不属于当前资产目录")
-	}
-	if fromDE {
-		body["cursor"] = deCursor
-	}
-	p.Purpose = "application_configuration"
-	b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/discover", body, "")
-	if e != nil {
-		return e
-	}
-	payload, err := mergeCatalogSource(b, s.deCatalogSource())
-	if err != nil {
-		return err
-	}
-	if next, ok := payload["next_cursor"].(string); ok && next != "" && fromDE {
-		payload["next_cursor"] = deCursorPrefix + next
-	}
-	Write(w, payload)
-	return nil
 }
 
 func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) error {
@@ -1110,8 +1116,15 @@ func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) er
 	default:
 		return fail(400, "INVALID_REQUEST", "不支持的上下文级别")
 	}
-	if s.catalogMode() == "abc" {
+	switch s.catalogMode() {
+	case catalogModeABC:
 		return s.readA4Context(w, r, assetID, level)
+	case catalogModeBridge:
+	default:
+		return fail(503, "CAPABILITY_UNAVAILABLE", "资产目录模式配置无效")
+	}
+	if s.Client == nil {
+		return fail(503, "CAPABILITY_UNAVAILABLE", "D/E 兼容目录未连接")
 	}
 	p.Purpose = "application_configuration"
 	raw, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/context", map[string]any{

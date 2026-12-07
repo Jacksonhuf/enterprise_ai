@@ -7,7 +7,7 @@
       </div>
     </header>
     <AssetCreationDraft v-if="!isServices && creationDraft" :mode="creationDraft" @close="closeCreationDraft" />
-    <t-alert class="catalog-source-alert" theme="info" :message="catalogMessage" />
+    <t-alert class="catalog-source-alert" :theme="catalogTheme" :message="catalogMessage" />
     <div class="catalog-toolbar">
       <div class="catalog-search"><t-input v-model="query" :aria-label="isServices ? '搜索认知服务' : '搜索认知资产'" placeholder="搜索名称与业务用途" clearable /></div>
       <div class="catalog-actions">
@@ -77,7 +77,7 @@
             />
           </t-loading>
         </template>
-        <t-alert class="spaced" theme="info" message="目录可发现不等于已获执行授权。引用时保留服务版本，发布与运行仍重新检查权限。" /></template>
+        <t-alert class="spaced" theme="info" :message="referenceNotice" /></template>
     </accessible-drawer>
   </section>
 </template>
@@ -116,7 +116,7 @@ async function closeCreationDraft() {
   if (trigger?.isConnected) trigger.focus();
 }
 const contextRows=computed(()=>assetContextRows(contextDetail.value));
-const catalogSource=ref("FG_VALIDATION");
+const catalogSource=ref("UNKNOWN");
 const pageController=new AbortController();
 const statusRequests=new RequestGeneration();
 const contextRequests=new RequestGeneration();
@@ -126,15 +126,19 @@ const contextReloadToken=ref(0);
 const searchQueued=ref(false);
 let contextController:AbortController|null=null;
 const catalogMessage=computed(()=>{
-  const labels: Record<string,string>={FG_VALIDATION:"资产目录经 D/E 验证桥接（本地联调夹具）。",DE_BRIDGE:"资产目录来自已接入的 D/E 认知桥。",ABC_A4:"资产目录来自认知平台 A4（BE-09）；执行与证据仍经 D/E。"};
-  return labels[catalogSource.value]||`当前目录来源：${catalogSource.value}。服务目录仍经 D/E 授权过滤。`;
+  const labels: Record<string,string>={FG_VALIDATION:"当前为本地验证目录，不是 A4 目标目录，不能作为目标架构验收。",DE_BRIDGE:"当前为 D/E 兼容目录，不符合目标架构；仅可用于兼容回归和回滚。",ABC_A4:"资产目录来自认知平台 A4 Discover；D/E 仅参与后续执行和证据。",UNKNOWN:"正在核对资产目录来源配置。"};
+  return labels[catalogSource.value]||`当前目录来源配置无效：${catalogSource.value}。资产浏览已失败关闭。`;
 });
+const catalogTheme=computed(()=>catalogSource.value==="ABC_A4"?"info":"warning");
+const referenceNotice=computed(()=>isServices.value
+  ? "目录可发现只表示当前有目录读取权限，不代表已获调用授权。引用服务时保留明确服务版本；发布与运行仍分别检查权限。"
+  : "目录可发现只表示当前有目录读取权限，不代表已获准读取该资产上下文、被应用引用或允许执行后续数据访问。资产引用保留稳定标识；发布与应用运行仍分别检查权限。");
 onMounted(async()=>{
   const request=statusRequests.begin();
   if(request===null)return;
   try{
     const st=await api(prefix+"/runtime-status",{signal:pageController.signal});
-    if(statusRequests.isCurrent(request))catalogSource.value=String(st.catalog_source||"FG_VALIDATION");
+    if(statusRequests.isCurrent(request))catalogSource.value=String(st.catalog_source||"UNKNOWN");
   }catch{/* keep default */}
 });
 function reloadAssetContext(){
