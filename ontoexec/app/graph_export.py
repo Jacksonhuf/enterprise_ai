@@ -89,6 +89,14 @@ def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
             _node(nodes, f"rule:{rid}", "业务规则", f"规则 {rid.split('.')[-1]}")
             _edge(edges, seen, f"rule:{rid}", f"asset:{asset_id}", "判定依据")
 
+        rows = rdata.get("rows")
+        if isinstance(rows, list):
+            first = rows[0] if rows else {}
+            summary = "，".join(f"{key} = {value}" for key, value in first.items()) if isinstance(first, dict) else ""
+            _node(nodes, f"result:{eid}", "查询结果",
+                  f"返回 {len(rows)} 行" + (f"：{summary}" if summary else ""))
+            _edge(edges, seen, f"asset:{asset_id}", f"result:{eid}", "查询结果")
+
         gb = rdata.get("gaps_basis") or {}
         if gb.get("base_qty") is not None:
             _node(nodes, "demand", "订单与需求", f"目标 {gb['base_qty']} 台")
