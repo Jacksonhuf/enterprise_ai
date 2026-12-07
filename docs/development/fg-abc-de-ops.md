@@ -5,7 +5,7 @@
 | `--cognitive-url` | F/G 出站 D/E 基址（`ontoexec` `app.compat_api`，典型 `http://127.0.0.1:8033`） |
 | `COGNARA_SERVICE_TOKEN` | 与 D/E `COGNARA_SERVICE_TOKEN` 相同的服务令牌 |
 | `DE_FG_URL` | D/E 回调 F/G 基址（须与 F/G 对外 URL 一致） |
-| `FG_CATALOG_MODE` | `bridge`（默认，经 D/E discover）或 `abc`（BE-09 A4 HTTP） |
+| `FG_CATALOG_MODE` | `abc`（默认，BE-09 A4 HTTP，目标架构）或 `bridge`（显式兼容，经 D/E discover，非目标） |
 | `ABC_BASE_URL` | 认知平台 HTTP 根（仅服务端；例如 `http://127.0.0.1:8050`） |
 | `DE_A4_MODE` | D/E 资产上下文来源：`legacy`（默认）或 `abc` |
 | `DE_A4_URL` | `DE_A4_MODE=abc` 时的可信 A4 服务端基址 |
@@ -35,7 +35,7 @@ export ABC_BASE_URL=http://127.0.0.1:8050   # 本机验证；部署时指向已�
 
 在 `abc` 模式下，F/G 先校验当前浏览器身份及构建角色，再把同一 Bearer 凭据转交配置的 A4 源站。A/B 宿主通过 `TrustedHttpRuntime.a4_evidence` 独立核验签发方、受众、租户和权限，并据此构造 A4 请求证据。部署时使用受保护的连接，A4 源站应同时具备必要的撤权能力。
 
-`abc` 模式使用 A4 权威目录，拒绝、游标过期和上游不可用分别投影为现有错误信封。失败时需重试 A4。验证环境如需 D/E 目录，显式设置 `FG_CATALOG_MODE=bridge`。两种来源的游标分别处理。界面通过 `GET /api/v1/cognitive/runtime-status` 的 `catalog_source` 展示当前配置。
+`abc` 模式使用 A4 权威目录，拒绝、游标过期和上游不可用分别投影为现有错误信封。失败时需重试 A4。D/E 目录桥接仅作过渡兼容（#411）：必须显式设置 `FG_CATALOG_MODE=bridge`，不得作为默认路径，也不得在 A4 故障时静默回退。runtime-status 会返回 `catalog_compatibility=true` 和 `catalog_warning`。两种来源的游标分别处理。界面通过 `GET /api/v1/cognitive/runtime-status` 的 `catalog_source` 展示当前配置。
 
 ## Context Bundle 消费
 

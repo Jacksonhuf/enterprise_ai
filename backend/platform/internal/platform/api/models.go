@@ -112,6 +112,10 @@ func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 		"host_models_enabled":    s.HostModels != nil,
 		"outbox_pending":         app.CountPendingOutbox(st),
 		"catalog_source":         s.effectiveCatalogSource(),
+		"catalog_compatibility":  catalogCompatibility(s.effectiveCatalogSource()),
+	}
+	if catalogCompatibility(s.effectiveCatalogSource()) {
+		payload["catalog_warning"] = "当前资产目录来自兼容路径，不是目标架构；请切换到 ABC_A4。"
 	}
 	if s.Client != nil && strings.TrimSpace(s.Client.BaseURL) != "" {
 		payload["cognitive_url"] = s.Client.BaseURL

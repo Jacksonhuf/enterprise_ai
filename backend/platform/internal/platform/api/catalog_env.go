@@ -8,7 +8,9 @@ import (
 func envCatalogMode() string {
 	mode := strings.ToLower(strings.TrimSpace(os.Getenv("FG_CATALOG_MODE")))
 	if mode == "" {
-		return "bridge"
+		// #411: target environments default to the A4 authority.
+		// The D/E bridge is compatibility-only and must be opted into explicitly.
+		return "abc"
 	}
 	return mode
 }
@@ -53,6 +55,11 @@ func (s *Server) effectiveCatalogSource() string {
 		url = s.Client.BaseURL
 	}
 	return ResolveCatalogSource(s.catalogMode(), url)
+}
+
+// catalogCompatibility marks a non-target catalog authority.
+func catalogCompatibility(source string) bool {
+	return source == "DE_BRIDGE" || source == "FG_VALIDATION"
 }
 
 // deCatalogSource is the label when asset rows come from D/E discover.

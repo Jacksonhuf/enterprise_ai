@@ -14,6 +14,10 @@ func (s *Server) observabilityHints() map[string]any {
 		"outbox_reconcile_fail_ready": s.reconcileFailReadyEnabled(),
 		"outbox_worker":               s.outboxWorkerSnapshot(),
 		"catalog_source":              s.effectiveCatalogSource(),
+		"catalog_compatibility":       catalogCompatibility(s.effectiveCatalogSource()),
+	}
+	if catalogCompatibility(s.effectiveCatalogSource()) {
+		hints["catalog_warning"] = "当前资产目录来自兼容路径，不是目标架构；请切换到 ABC_A4。"
 	}
 	if s.Client != nil && strings.TrimSpace(s.Client.BaseURL) != "" {
 		hints["cognitive_url"] = s.Client.BaseURL

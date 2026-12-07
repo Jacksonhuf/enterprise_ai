@@ -105,6 +105,7 @@ func TestToolOnlyReleaseSupportsRuntimeA4Discovery(t *testing.T) {
 
 func TestRuntimeStatusCatalogSource(t *testing.T) {
 	f := setup(t)
+	f.server.CatalogMode = "bridge"
 	out := decode(t, f.request("demo-user", "GET", "/api/v1/cognitive/runtime-status", nil, 200))
 	if out["catalog_source"] != "DE_BRIDGE" {
 		t.Fatal(out)
@@ -113,7 +114,19 @@ func TestRuntimeStatusCatalogSource(t *testing.T) {
 	if obs["catalog_source"] != "DE_BRIDGE" {
 		t.Fatal(obs)
 	}
+	if out["catalog_compatibility"] != true || obs["catalog_compatibility"] != true {
+		t.Fatal(out)
+	}
 	if _, ok := obs["cognitive_url"]; !ok {
 		t.Fatal(obs)
+	}
+}
+
+
+func TestCatalogDefaultsToABC(t *testing.T) {
+	f := setup(t)
+	out := decode(t, f.request("demo-user", "GET", "/api/v1/cognitive/runtime-status", nil, 200))
+	if out["catalog_source"] != "ABC_A4" || out["catalog_compatibility"] == true {
+		t.Fatalf("default catalog must be ABC_A4: %v", out)
 	}
 }
