@@ -2003,18 +2003,25 @@ async function __a4Probe(action, level, assets){
   __a4RenderProbe(r);
 }
 function __a4RenderE2E(r){
-  const out=document.getElementById('a4out'); if(!out) return;
-  if(r.status!==200){ out.innerHTML=`<div class="a4warn">执行请求未成功（HTTP ${r.status}）。</div>`; return; }
-  const d=r.data||{}, res=d.result||{}, ev=d.evidence||{};
-  const ok = res.status==='SUCCESS';
-  out.innerHTML=`<div class="a4sum"><span class="a4badge">${ok?'执行成功':'执行未成功'}</span><span class="a4badge">${__a4Esc(res.capability_type||'关系语义查询')}</span></div>`
-    + `<div class="a4grid"><div class="a4item"><h5>执行结果</h5><p><b>状态：</b>${ok?'成功':'失败'}　<b>耗时：</b>${__a4Esc((res.meta||{}).duration_ms||'—')} ms</p>`
-    + `<p><b>任务：</b>${__a4Esc(res.task_id||'—')}</p><p><b>执行编号：</b>${__a4Esc(res.execution_id||'—')}</p></div>`
-    + `<div class="a4item"><h5>证据与数据范围</h5><p><b>证据编号：</b>${__a4Esc(res.evidence_ref||'—')}</p>`
-    + `<p><b>数据范围：</b>${__a4Esc(ev.scope_ref||'—')}</p><p><b>配置版本：</b>${__a4Esc(ev.config_ref||'—')}</p></div></div>`
-    + (ev.c2?`<p class="small" style="margin-top:8px">查询回执：${__a4Esc(ev.c2.call_id||'—')}；C2 范围 ${__a4Esc(ev.c2.scope_ref||'—')}</p>`:'')
-    + `<details><summary>技术明细</summary><pre>${__a4Esc(JSON.stringify(d,null,2))}</pre></details>`;
-}
+     const out=document.getElementById('a4out'); if(!out) return;
+     if(r.status!==200){ out.innerHTML=`<div class="a4warn">执行请求未成功（HTTP ${r.status}）。</div>`; return; }
+     const d=r.data||{}, res=d.result||{}, ev=d.evidence||{};
+     const data=res.data||{}, rows=data.rows||[], c2=ev.c2||{};
+     const ok = res.status==='SUCCESS';
+     const resultText = rows.length ? rows.map(x=>Object.entries(x).map(([k,v])=>`${k} = ${v}`).join('，')).join('；') : '没有返回数据行';
+     out.innerHTML=`<div class="a4sum"><span class="a4badge">${ok?'执行成功':'执行未成功'}</span><span class="a4badge">真实 A4 + C2</span></div>`
+       + `<div class="a4grid"><div class="a4item"><h5>这次查了什么</h5><p><b>对象：</b>客户订单（customer-order）</p><p><b>操作：</b>计数（COUNT）</p><p><b>结果：</b>${__a4Esc(resultText)}</p></div>`
+       + `<div class="a4item"><h5>执行情况</h5><p><b>状态：</b>${ok?'成功':'失败'}　<b>耗时：</b>${__a4Esc((res.meta||{}).duration_ms||'—')} ms</p>`
+       + `<p><b>任务：</b>${__a4Esc(res.task_id||'—')}</p><p><b>执行编号：</b>${__a4Esc(res.execution_id||'—')}</p></div>`
+       + `<div class="a4item"><h5>证据与范围</h5><p><b>证据编号：</b>${__a4Esc(ev.evidence_id||res.evidence_ref||'—')}</p>`
+       + `<p><b>资产：</b>${__a4Esc((ev.asset||{}).id||'—')}</p><p><b>映射：</b>${__a4Esc(ev.mapping_id||'—')}</p>`
+       + `<p><b>配置版本：</b>${__a4Esc(ev.config_ref||'—')}　<b>数据范围：</b>${__a4Esc(ev.scope_ref||'—')}</p>`
+       + `<p><b>数据时点：</b>${__a4Esc((ev.data_snapshot||{}).as_of||'—')}</p></div>`
+       + `<div class="a4item"><h5>C2 查询回执</h5><p><b>回执编号：</b>${__a4Esc(c2.call_id||'—')}</p>`
+       + `<p><b>C2 配置：</b>${__a4Esc(c2.config_ref||'—')}</p><p><b>C2 范围：</b>${__a4Esc(c2.scope_ref||'—')}</p>`
+       + `<p><b>是否还有更多：</b>${c2.has_more?'是':'否'}</p></div></div>`
+       + `<details><summary>技术明细</summary><pre>${__a4Esc(JSON.stringify(d,null,2))}</pre></details>`;
+   }
 async function __a4E2E(){
   const out=document.getElementById('a4out'); if(out) out.textContent='执行中（A4 + C2 + 证据，约 30 秒）…';
   const r=await api('/demo/v1/e2e',{});
