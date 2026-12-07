@@ -248,6 +248,7 @@ def build_abc_providers(
         approvals = AnalysisApprovals(
             b1_approval, b2_service, b2_reviews=b2.reviews, b32_reviews=b3.method_reviews,
             b3=b3_service, b3_reviews=b3.reviews,
+            formal=lambda evidence, use: formal.resolve(evidence, use),
         )
     elif b2:
         approvals = ProfessionalApprovals(b1_approval, b2_service, b2_reviews=b2.reviews)
