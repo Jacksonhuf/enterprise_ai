@@ -377,6 +377,7 @@ class FGAuthorization:
     def native_principal(self):
         return {
             "user_id": self.principal["actor_user_id"],
+            "tenant_id": self.principal["tenant_id"],
             "application_id": self.principal.get("application_id", ""),
             "client_type": "AGENT",
         }
@@ -1082,10 +1083,42 @@ def _execution_evidence_request(request: Request, execution_id: str):
     return evidence_response(execution_id, auth.principal)
 
 
+def _execution_evidence_graph_request(request: Request, execution_id: str):
+    from . import graph_export
+
+    auth = FGAuthorization(request)
+    request_id = request.headers.get("x-request-id", "")
+    if not FG_REQUEST_ID_PATTERN.fullmatch(request_id):
+        raise DeError("INVALID_REQUEST", "X-Request-ID is required")
+    auth.check("EXECUTION", execution_id, "evidence.read")
+    evidence = store.get_evidence_by_execution(execution_id)
+    if not evidence:
+        raise DeError("ASSET_UNAVAILABLE", "Evidence not available")
+    projection = evidence_response(execution_id, auth.principal)
+    graph = graph_export.export([evidence.get("evidence_id")])
+    return {
+        "contract_revision": "de.evidence-graph.v1",
+        "execution_id": execution_id,
+        "evidence_refs": projection.get("evidence_refs") or graph.get("refs") or [],
+        "graph": graph,
+        "read_only": True,
+    }
+
+
 @app.get("/internal/v1/executions/{execution_id}/evidence")
 def execution_evidence(request: Request, execution_id: str):
     try:
         return _execution_evidence_request(request, execution_id)
+    except DeError as exc:
+        return _contract_error_response(request, exc)
+    except Exception:
+        return _unexpected_error_response(request)
+
+
+@app.get("/internal/v1/executions/{execution_id}/evidence/graph")
+def execution_evidence_graph(request: Request, execution_id: str):
+    try:
+        return _execution_evidence_graph_request(request, execution_id)
     except DeError as exc:
         return _contract_error_response(request, exc)
     except Exception:
