@@ -87,20 +87,9 @@ func (s *Server) readA4Context(w http.ResponseWriter, r *http.Request, assetID, 
 	if err != nil {
 		return err
 	}
-	var result map[string]any
-	if strings.EqualFold(strings.TrimSpace(level), "EXECUTION_CONTEXT") {
-		result, err = client.GetContext(r.Context(), assetID, level)
-		if err != nil {
-			return a4SelectorError(err)
-		}
-	} else {
-		bundle, bundleErr := client.GetContextBundle(r.Context(), abc.ContextBundleOptions{
-			AssetID: assetID, Level: level,
-		})
-		if bundleErr != nil {
-			return a4SelectorError(bundleErr)
-		}
-		result = abc.MapContextBundleResponse(assetID, bundle)
+	result, err := client.GetContext(r.Context(), assetID, level)
+	if err != nil {
+		return a4SelectorError(err)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	Write(w, result)

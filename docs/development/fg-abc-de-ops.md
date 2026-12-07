@@ -42,7 +42,8 @@ export ABC_BASE_URL=http://127.0.0.1:8050   # 本机验证；部署时指向已�
 F/G 在 `abc` 模式下按 `a4.context-bundle.consumer.v1` 调用
 `POST /api/a4/context-bundle`：
 
-- `cognitive_get_asset_context` 和 selector 的 `SUMMARY`/`STANDARD` 读取使用 Bundle。
+- `cognitive_get_asset_context` 使用 Bundle；selector 的 `SUMMARY`/`STANDARD`
+  继续使用旧 Context 读取，避免没有 Application 委托上下文的目录浏览失效。
 - `EXECUTION_CONTEXT` 继续使用受信单资产执行上下文接口，避免把 ConfigRef
   或执行证明投影到模型可见的消费 Bundle。
 - `exact`、`exact_reference`、步骤、视角、深度、关联开关和预算由 F/G 服务端
