@@ -69,11 +69,24 @@ func TestA4RuntimeDiscoveryAndContextBypassLegacyCatalog(t *testing.T) {
 				t.Errorf("unexpected discovery query: %s", r.URL)
 			}
 			fmt.Fprintf(w, `{"items":[{"asset_id":%q,"kind":"B2_METRIC","name":"仓库风险指标","domains":["supply"],"status":"EFFECTIVE","lifecycle_revision":7,"score":110,"match_kind":"DIRECT","exact_reference":{"version":"1.0.0"},"matches":[{"score":110,"evidence":[{"clue":"仓库","match":"EXACT"}]}]}],"next_cursor":"1.next","status":"MATCHES","ambiguous":true,"completeness":"COMPLETE","evidence_completeness":"COMPLETE"}`, asset)
-		case "/api/a4/assets/" + asset + "/context":
-			if r.URL.Query().Get("level") != "STANDARD" || r.URL.Query().Get("view") != "CONSUMER" {
-				t.Errorf("unexpected context query: %s", r.URL)
+		case "/api/a4/context-bundle":
+			var body struct {
+				References []struct {
+					AssetID string         `json:"asset_id"`
+					Exact   map[string]any `json:"exact"`
+				} `json:"references"`
+				Level  string         `json:"level"`
+				Depth  int            `json:"depth"`
+				Budget map[string]int `json:"budget"`
 			}
-			fmt.Fprintf(w, `{"level":"STANDARD","asset":{"asset_id":%q,"version":{"package_version":"1.0.0","activation_revision":7}},"professional":{"model_label":"仓库风险指标","definition":"只统计已确认风险"},"associations":{"visibility":"VISIBLE_ONLY","items":[]},"exact_reference":{"version":"1.0.0","digest":"%s"}}`, asset, strings.Repeat("b", 64))
+			if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&body) != nil ||
+				len(body.References) != 1 || body.References[0].AssetID != asset ||
+				body.References[0].Exact["digest"] != strings.Repeat("b", 64) ||
+				body.Level != "STANDARD" || body.Depth != 0 ||
+				body.Budget["response_bytes"] != 8192 || body.Budget["seconds"] != 3 {
+				t.Error("context bundle request did not preserve exact and budget")
+			}
+			fmt.Fprintf(w, `{"contract_revision":"a4.context-bundle.consumer.v1","status":"OK","view":"CONSUMER","level":"STANDARD","observed_at":"2026-12-06T06:00:00Z","depth":0,"primary":[{"asset_id":%q,"exact":{"version":"1.0.0","digest":"%s","activation_revision":7}}],"contents":[{"reference":{"asset_id":%q,"exact":{"version":"1.0.0","digest":"%s","activation_revision":7}},"roles":["PRIMARY"],"label":"仓库风险指标","untrusted":true,"asset_kind":"B2_METRIC","source":"B2.2/definition","content":{"name":"仓库风险指标","definition":"只统计已确认风险"}}],"relations":[],"followup":[],"completeness":"LIMITED","limits":["DEPENDENCY_DEPTH"],"truncated":false,"warnings":["DEPENDENCY_DEPTH"]}`, asset, strings.Repeat("b", 64), asset, strings.Repeat("b", 64))
 		default:
 			t.Errorf("unexpected A4 path: %s", r.URL.Path)
 		}
@@ -101,12 +114,14 @@ func TestA4RuntimeDiscoveryAndContextBypassLegacyCatalog(t *testing.T) {
 	}
 	contextTool := &assetTool{kind: "cognitive_get_asset_context", run: run}
 	out, err = contextTool.Execute(context.Background(), json.RawMessage(
-		fmt.Sprintf(`{"asset_id":%q,"level":"STANDARD"}`, asset),
+		fmt.Sprintf(`{"asset_id":%q,"level":"STANDARD","exact":{"version":"1.0.0","digest":%q,"activation_revision":7},"depth":0,"budget":{"response_bytes":8192,"seconds":3}}`, asset, strings.Repeat("b", 64)),
 	))
-	if err != nil || !strings.Contains(out.Output, `"definition":"只统计已确认风险"`) ||
-		!strings.Contains(out.Output, `"professional_content"`) ||
-		!strings.Contains(out.Output, `"associations"`) {
-		t.Fatalf("A4 context projection missing: %v %+v", err, out)
+	if err != nil || !strings.Contains(out.Output, `"contract_revision":"a4.context-bundle.consumer.v1"`) ||
+		!strings.Contains(out.Output, `"completeness":"LIMITED"`) ||
+		!strings.Contains(out.Output, `"warnings":["DEPENDENCY_DEPTH"]`) ||
+		!strings.Contains(out.Output, `"missing_content_families":["B1","B3","C1"]`) ||
+		!strings.Contains(out.Output, `"untrusted":true`) {
+		t.Fatalf("A4 bundle projection missing: %v %+v", err, out)
 	}
 	if calls.Load() != 2 || len(run.resources) != 2 {
 		t.Fatalf("unexpected A4 calls/resources: %d %v", calls.Load(), run.resources)
@@ -139,6 +154,91 @@ func TestA4RuntimeFailureDoesNotFallBackToDE(t *testing.T) {
 		t.Fatal("A4 mode silently fell back to the D/E bridge")
 	}
 }
+
+func TestA4ContextBundleFailureDoesNotFallBackToDE(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	var deCalls atomic.Int32
+	de := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		deCalls.Add(1)
+		fmt.Fprint(w, `{"items":[]}`)
+	}))
+	defer de.Close()
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		fmt.Fprint(w, `{"error":{"code":"RESPONSE_LIMIT"}}`)
+	}))
+	defer a4.Close()
+	run := &serviceTool{
+		client: &cognitive.Client{BaseURL: de.URL, ServiceToken: "service", SigningKey: []byte("signing-key")},
+		a4:     &abc.Client{BaseURL: a4.URL}, request: runtimeRequest(t), resources: map[string]ResourceCheck{},
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+	}
+	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
+	if _, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q,"budget":{"response_bytes":1}}`, asset))); err == nil {
+		t.Fatal("A4 bundle budget failure unexpectedly succeeded")
+	}
+	if deCalls.Load() != 0 || run.failure == nil {
+		t.Fatal("A4 bundle failure silently fell back to D/E")
+	}
+}
+
+func TestBundleFailureCodeMapsBudgetAuthorizationAndAvailability(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "request budget",
+			err:  &abc.RemoteError{Status: http.StatusRequestEntityTooLarge, Code: "REQUEST_LIMIT"},
+			want: "BUDGET_EXCEEDED",
+		},
+		{
+			name: "response budget",
+			err:  &abc.RemoteError{Status: http.StatusRequestEntityTooLarge, Code: "RESPONSE_LIMIT"},
+			want: "BUDGET_EXCEEDED",
+		},
+		{
+			name: "revoked or unavailable",
+			err:  &abc.RemoteError{Status: http.StatusNotFound, Code: "ASSET_UNAVAILABLE"},
+			want: "AUTHORIZATION_DENIED",
+		},
+		{
+			name: "upstream unavailable",
+			err:  &abc.RemoteError{Status: http.StatusServiceUnavailable, Code: "UNAVAILABLE"},
+			want: "CAPABILITY_UNAVAILABLE",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := a4FailureCode(tc.err); got != tc.want {
+				t.Fatalf("code = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestA4ContextBundleRevocationBeforeOutputIsDenied(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	digest := strings.Repeat("b", 64)
+	var revoked atomic.Bool
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		revoked.Store(true)
+		fmt.Fprintf(w, `{"contract_revision":"a4.context-bundle.consumer.v1","status":"OK","view":"CONSUMER","level":"STANDARD","observed_at":"2026-12-06T06:00:00Z","depth":1,"primary":[{"asset_id":%q,"exact":{"version":"v1","digest":%q,"activation_revision":1}}],"contents":[],"relations":[],"followup":[],"completeness":"LIMITED","limits":["DEPENDENCY_DEPTH"],"truncated":false,"warnings":["DEPENDENCY_DEPTH"]}`, asset, digest)
+	}))
+	defer a4.Close()
+	run := &serviceTool{
+		a4: &abc.Client{BaseURL: a4.URL}, request: runtimeRequest(t), resources: map[string]ResourceCheck{},
+		authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() },
+	}
+	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
+	if _, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q}`, asset))); err == nil {
+		t.Fatal("A4 bundle leaked after revocation")
+	}
+	if len(run.resources) != 0 {
+		t.Fatalf("revoked bundle was recorded as authorized: %v", run.resources)
+	}
+}
+
 func TestContextRevocationBeforeOutputIsDenied(t *testing.T) {
 	var revoked atomic.Bool
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

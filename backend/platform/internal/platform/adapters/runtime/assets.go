@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -27,7 +28,7 @@ func (t *assetTool) Description() string {
 	case "cognitive_discover_assets":
 		return "发现当前用户和发布配置允许的资产。A4 模式返回候选、匹配证据、歧义和 Exact，不读取或执行数据。"
 	case "cognitive_get_asset_context":
-		return "读取已选择且已授权资产的正式业务口径、版本、关系和约束，不运行指标。"
+		return "读取已选择且已授权资产的 a4.context-bundle.consumer.v1 正式 Bundle。必须保留 exact、completeness、limits、warnings 和 untrusted 标记；LIMITED 表示内容不完整，不得补写缺失定义。"
 	case "cognitive_execute_relational":
 		return "对已引用且已授权的关系语义资产执行受控 Query IR；不接受 SQL、SPARQL、URL、身份或版本。"
 	default:
@@ -39,7 +40,7 @@ func (t *assetTool) Parameters() json.RawMessage {
 	case "cognitive_discover_assets":
 		return json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string","maxLength":1024},"domain":{"type":"string","maxLength":64},"after":{"type":"string","maxLength":128},"cursor":{"type":"string","maxLength":2048},"limit":{"type":"integer","minimum":1,"maximum":20},"clues":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"expanded":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"prefer_kinds":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":64}},"unit_kind":{"type":"string","enum":["CLASS","DATATYPE_PROPERTY","OBJECT_PROPERTY"]},"include_related":{"type":"boolean"},"plan_step_key":{"type":"string","maxLength":64}}}`)
 	case "cognitive_get_asset_context":
-		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id"],"properties":{"asset_id":{"type":"string"},"level":{"type":"string","enum":["SUMMARY","STANDARD"]},"plan_step_key":{"type":"string","maxLength":64}}}`)
+		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id"],"properties":{"asset_id":{"type":"string","pattern":"^[0-9a-f]{32}$"},"level":{"type":"string","enum":["SUMMARY","STANDARD"]},"exact":{"type":"object","additionalProperties":false,"required":["version","digest","activation_revision"],"properties":{"version":{"type":"string","maxLength":64},"digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},"activation_revision":{"type":"integer","minimum":1},"iri":{"type":"string","maxLength":1024},"semantic_kind":{"type":"string","enum":["CLASS","DATATYPE_PROPERTY","OBJECT_PROPERTY"]},"annotation_revision":{"type":"integer","minimum":1}}},"exact_reference":{"type":"object","additionalProperties":false,"required":["version","digest","activation_revision"],"properties":{"version":{"type":"string","maxLength":64},"digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},"activation_revision":{"type":"integer","minimum":1},"iri":{"type":"string","maxLength":1024},"semantic_kind":{"type":"string","enum":["CLASS","DATATYPE_PROPERTY","OBJECT_PROPERTY"]},"annotation_revision":{"type":"integer","minimum":1}}},"steps":{"type":"array","maxItems":12,"items":{"type":"string","minLength":1,"maxLength":64}},"perspectives":{"type":"array","maxItems":12,"items":{"type":"string","minLength":1,"maxLength":64}},"depth":{"type":"integer","minimum":0,"maximum":2},"include_related":{"type":"boolean"},"budget":{"type":"object","additionalProperties":false,"properties":{"units":{"type":"integer","minimum":1,"maximum":24},"relations":{"type":"integer","minimum":1,"maximum":64},"response_bytes":{"type":"integer","minimum":1,"maximum":196608},"seconds":{"type":"integer","minimum":1,"maximum":15}}},"plan_step_key":{"type":"string","maxLength":64}}}`)
 	case "cognitive_execute_relational":
 		return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["asset_id","object_item","operation"],"properties":{"asset_id":{"type":"string"},"object_item":{"type":"string","minLength":1,"maxLength":64},"field_item":{"type":"string","minLength":1,"maxLength":64},"subject":{"type":"string","minLength":1,"maxLength":1024},"operation":{"type":"string","enum":["LIST","COUNT"]},"descending":{"type":"boolean"},"limit":{"type":"integer","minimum":1,"maximum":1000},"offset":{"type":"integer","minimum":0,"maximum":10000},"plan_step_key":{"type":"string","maxLength":64}}}`)
 	default:
@@ -106,7 +107,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 				UnitKind: in.UnitKind, IncludeRelated: in.IncludeRelated, Limit: in.Limit,
 			})
 			if err != nil {
-				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
+				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", a4FailureCode(err))
 				return bad(err)
 			}
 			items := make([]map[string]any, 0, len(page.Items))
@@ -157,11 +158,21 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		return &types.ToolResult{Success: true, Output: string(b)}, nil
 	case "cognitive_get_asset_context":
 		var in struct {
-			ID          string `json:"asset_id"`
-			Level       string `json:"level"`
-			PlanStepKey string `json:"plan_step_key"`
+			ID             string                   `json:"asset_id"`
+			Level          string                   `json:"level"`
+			Exact          json.RawMessage          `json:"exact"`
+			ExactReference json.RawMessage          `json:"exact_reference"`
+			Steps          []string                 `json:"steps"`
+			Perspectives   []string                 `json:"perspectives"`
+			Depth          *int                     `json:"depth"`
+			IncludeRelated *bool                    `json:"include_related"`
+			Budget         *abc.ContextBundleBudget `json:"budget"`
+			PlanStepKey    string                   `json:"plan_step_key"`
 		}
-		if strictDecode(args, &in) != nil {
+		if strictDecode(args, &in) != nil || len(in.Steps) > 12 || len(in.Perspectives) > 12 ||
+			(in.Depth != nil && (*in.Depth < 0 || *in.Depth > 2)) ||
+			(len(in.Exact) > 0 && len(in.ExactReference) > 0) ||
+			len(in.PlanStepKey) > 64 {
 			return bad(fmt.Errorf("asset not selected or not authorized"))
 		}
 		level := strings.ToUpper(strings.TrimSpace(in.Level))
@@ -179,19 +190,28 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			return bad(fmt.Errorf("asset not selected or not authorized"))
 		}
 		if t.run.a4 != nil {
-			raw, err := t.run.a4.GetContext(ctx, in.ID, level)
-			if err != nil {
-				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
-				return bad(err)
+			exact := in.Exact
+			if len(exact) == 0 {
+				exact = in.ExactReference
 			}
-			if raw["asset_id"] != in.ID || raw["resolved_version"] == nil ||
-				raw["resolved_version"] == "" {
-				return bad(fmt.Errorf("asset context response mismatch"))
+			bundle, err := t.run.a4.GetContextBundle(ctx, abc.ContextBundleOptions{
+				AssetID: in.ID, Exact: exact, Steps: in.Steps,
+				Perspectives: in.Perspectives, Level: level, Depth: in.Depth,
+				IncludeRelated: in.IncludeRelated, Budget: in.Budget,
+			})
+			if err != nil {
+				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", a4FailureCode(err))
+				return bad(err)
 			}
 			if !t.allowed(in.ID, "asset.context.read") {
 				return bad(fmt.Errorf("asset authorization revoked"))
 			}
-			safe, err := json.Marshal(raw)
+			output := map[string]any{
+				"bundle": bundle, "content_families": abc.ContextBundleFamilies(bundle),
+				"missing_content_families": abc.MissingContextFamilies(bundle),
+				"untrusted":                true,
+			}
+			safe, err := json.Marshal(output)
 			if err != nil {
 				return bad(err)
 			}
@@ -415,6 +435,20 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		return &types.ToolResult{Success: true, Output: string(raw)}, nil
 	}
 }
+
+func a4FailureCode(err error) string {
+	var remote *abc.RemoteError
+	if errors.As(err, &remote) {
+		switch remote.Code {
+		case "ASSET_UNAVAILABLE", "AUTHENTICATION_REQUIRED":
+			return "AUTHORIZATION_DENIED"
+		case "REQUEST_LIMIT", "RESPONSE_LIMIT":
+			return "BUDGET_EXCEEDED"
+		}
+	}
+	return "CAPABILITY_UNAVAILABLE"
+}
+
 func (t *assetTool) context(ctx context.Context, id, level string) (json.RawMessage, error) {
 	return t.run.assetContext(ctx, id, level)
 }

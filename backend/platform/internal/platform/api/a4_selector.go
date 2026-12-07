@@ -58,6 +58,8 @@ func a4SelectorError(err error) error {
 			return fail(404, "ASSET_UNAVAILABLE", "资产不存在或不可访问")
 		case http.StatusConflict:
 			return fail(409, "VERSION_INCOMPATIBLE", "A4 分页游标已失效，请重新查询")
+		case http.StatusRequestEntityTooLarge:
+			return fail(413, "RESPONSE_LIMIT", "A4 上下文超出授权预算")
 		}
 	}
 	return fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录暂不可用，请重试")

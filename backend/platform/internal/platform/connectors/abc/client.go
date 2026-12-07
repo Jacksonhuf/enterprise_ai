@@ -46,6 +46,43 @@ type DiscoverPage struct {
 	EvidenceCompleteness string
 }
 
+const ContextBundleContractRevision = "a4.context-bundle.consumer.v1"
+
+type ContextBundleBudget struct {
+	Units         *int `json:"units,omitempty"`
+	Relations     *int `json:"relations,omitempty"`
+	ResponseBytes *int `json:"response_bytes,omitempty"`
+	Seconds       *int `json:"seconds,omitempty"`
+}
+
+type ContextBundleOptions struct {
+	AssetID        string
+	Exact          json.RawMessage
+	Steps          []string
+	Perspectives   []string
+	Level          string
+	Depth          *int
+	IncludeRelated *bool
+	Budget         *ContextBundleBudget
+}
+
+type ContextBundleResponse struct {
+	ContractRevision string           `json:"contract_revision"`
+	Status           string           `json:"status"`
+	View             string           `json:"view"`
+	Level            string           `json:"level"`
+	ObservedAt       string           `json:"observed_at"`
+	Depth            int              `json:"depth"`
+	Primary          []map[string]any `json:"primary"`
+	Contents         []map[string]any `json:"contents"`
+	Relations        []map[string]any `json:"relations"`
+	Followup         []map[string]any `json:"followup"`
+	Completeness     string           `json:"completeness"`
+	Limits           []string         `json:"limits"`
+	Truncated        bool             `json:"truncated"`
+	Warnings         []string         `json:"warnings"`
+}
+
 func (c *Client) httpClient() *http.Client {
 	client := http.Client{Timeout: 8 * time.Second}
 	if c.HTTP != nil {
@@ -257,6 +294,145 @@ func (c *Client) DiscoverCatalog(ctx context.Context, options DiscoverOptions) (
 	}, nil
 }
 
+func (c *Client) GetContextBundle(ctx context.Context, options ContextBundleOptions) (ContextBundleResponse, error) {
+	if strings.TrimSpace(c.BaseURL) == "" || strings.TrimSpace(options.AssetID) == "" {
+		return ContextBundleResponse{}, fmt.Errorf("ABC_BASE_URL or asset_id unset")
+	}
+	level := strings.ToUpper(strings.TrimSpace(options.Level))
+	if level == "" {
+		level = "STANDARD"
+	}
+	if level != "SUMMARY" && level != "STANDARD" {
+		return ContextBundleResponse{}, fmt.Errorf("invalid context bundle level")
+	}
+	if len(options.Steps) > 12 || len(options.Perspectives) > 12 {
+		return ContextBundleResponse{}, fmt.Errorf("context bundle method selection exceeds limit")
+	}
+	if options.Depth != nil && (*options.Depth < 0 || *options.Depth > 2) {
+		return ContextBundleResponse{}, fmt.Errorf("invalid context bundle depth")
+	}
+	if options.Budget != nil {
+		for _, bound := range []struct {
+			value *int
+			min   int
+			max   int
+		}{
+			{options.Budget.Units, 1, 24},
+			{options.Budget.Relations, 1, 64},
+			{options.Budget.ResponseBytes, 1, 196608},
+			{options.Budget.Seconds, 1, 15},
+		} {
+			if bound.value != nil && (*bound.value < bound.min || *bound.value > bound.max) {
+				return ContextBundleResponse{}, fmt.Errorf("invalid context bundle budget")
+			}
+		}
+	}
+	reference := map[string]any{"asset_id": options.AssetID}
+	if len(options.Exact) > 0 && string(options.Exact) != "null" {
+		var exact map[string]any
+		decoder := json.NewDecoder(bytes.NewReader(options.Exact))
+		decoder.UseNumber()
+		if err := decoder.Decode(&exact); err != nil {
+			return ContextBundleResponse{}, fmt.Errorf("invalid exact reference")
+		}
+		if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+			return ContextBundleResponse{}, fmt.Errorf("exact reference must contain one JSON value")
+		}
+		reference["exact"] = exact
+	}
+	if len(options.Steps) > 0 {
+		reference["steps"] = options.Steps
+	}
+	if len(options.Perspectives) > 0 {
+		reference["perspectives"] = options.Perspectives
+	}
+	requestBody := map[string]any{
+		"references": []map[string]any{reference},
+		"view":       "CONSUMER",
+		"level":      level,
+	}
+	if options.Depth != nil {
+		requestBody["depth"] = *options.Depth
+	}
+	if options.IncludeRelated != nil {
+		requestBody["include_related"] = *options.IncludeRelated
+	}
+	if options.Budget != nil {
+		requestBody["budget"] = options.Budget
+	}
+	encoded, err := json.Marshal(requestBody)
+	if err != nil {
+		return ContextBundleResponse{}, err
+	}
+	if len(encoded) > 32768 {
+		return ContextBundleResponse{}, &RemoteError{
+			Status: http.StatusRequestEntityTooLarge, Code: "REQUEST_LIMIT",
+		}
+	}
+	endpoint := strings.TrimRight(c.BaseURL, "/") + "/api/a4/context-bundle"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(encoded))
+	if err != nil {
+		return ContextBundleResponse{}, err
+	}
+	c.setHeaders(req)
+	req.Header.Set("Content-Type", "application/json")
+	client := c.httpClient()
+	if client.Timeout < 16*time.Second {
+		client.Timeout = 16 * time.Second
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return ContextBundleResponse{}, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 196608+1))
+	if err != nil {
+		return ContextBundleResponse{}, err
+	}
+	if len(body) > 196608 {
+		return ContextBundleResponse{}, &RemoteError{
+			Status: http.StatusRequestEntityTooLarge, Code: "RESPONSE_LIMIT",
+		}
+	}
+	if resp.StatusCode != http.StatusOK {
+		var errBody struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(body, &errBody)
+		code := errBody.Error.Code
+		if code == "" {
+			code = "UNAVAILABLE"
+		}
+		return ContextBundleResponse{}, &RemoteError{Status: resp.StatusCode, Code: code}
+	}
+	var parsed ContextBundleResponse
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(&parsed); err != nil {
+		return ContextBundleResponse{}, err
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return ContextBundleResponse{}, fmt.Errorf("ABC response must contain a single JSON value")
+	}
+	if parsed.ContractRevision != ContextBundleContractRevision || parsed.Status != "OK" ||
+		parsed.View != "CONSUMER" || len(parsed.Primary) == 0 {
+		return ContextBundleResponse{}, fmt.Errorf("ABC context bundle response mismatch")
+	}
+	found := false
+	for _, primary := range parsed.Primary {
+		if primary["asset_id"] == options.AssetID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return ContextBundleResponse{}, fmt.Errorf("ABC context bundle primary mismatch")
+	}
+	return parsed, nil
+}
+
 // GetContext reads GET /api/a4/assets/{asset_id}/context for selector detail / release hints.
 func (c *Client) GetContext(ctx context.Context, assetID, level string) (map[string]any, error) {
 	if strings.TrimSpace(c.BaseURL) == "" || strings.TrimSpace(assetID) == "" {
@@ -449,6 +625,90 @@ func MapContextResponse(a4 map[string]any) map[string]any {
 		}
 	}
 	return out
+}
+
+func MapContextBundleResponse(assetID string, bundle ContextBundleResponse) map[string]any {
+	var exact map[string]any
+	for _, primary := range bundle.Primary {
+		if primary["asset_id"] == assetID {
+			exact, _ = primary["exact"].(map[string]any)
+			break
+		}
+	}
+	item := map[string]any{
+		"asset_id": assetID, "level": bundle.Level, "data_source": "ABC_A4",
+		"execution_readiness": "NOT_READY", "execution_status": "NOT_READY",
+	}
+	if exact != nil {
+		item["exact_reference"] = exact
+		if version, ok := exact["version"].(string); ok {
+			item["resolved_version"] = version
+		}
+		if revision, ok := exact["activation_revision"]; ok {
+			item["activation_revision"] = revision
+		}
+	}
+	for _, content := range bundle.Contents {
+		reference, _ := content["reference"].(map[string]any)
+		if reference["asset_id"] != assetID {
+			continue
+		}
+		if professional, ok := content["content"]; ok {
+			item["professional_content"] = professional
+		}
+		if label, ok := content["label"]; ok {
+			item["label"] = label
+		}
+		item["asset_kind"] = content["asset_kind"]
+		item["source"] = content["source"]
+		item["untrusted"] = true
+		break
+	}
+	return map[string]any{
+		"asset_id": assetID, "level": bundle.Level, "data_source": "ABC_A4",
+		"items": []map[string]any{item}, "exact_reference": exact,
+		"completeness": bundle.Completeness, "limits": bundle.Limits,
+		"truncated": bundle.Truncated, "warnings": bundle.Warnings,
+		"contract_revision": bundle.ContractRevision,
+	}
+}
+
+func ContextBundleFamilies(bundle ContextBundleResponse) []string {
+	present := map[string]bool{}
+	for _, content := range bundle.Contents {
+		kind, _ := content["asset_kind"].(string)
+		switch {
+		case strings.HasPrefix(kind, "B1_"):
+			present["B1"] = true
+		case strings.HasPrefix(kind, "B2_"):
+			present["B2"] = true
+		case strings.HasPrefix(kind, "B3"):
+			present["B3"] = true
+		case kind == "C1_RESOURCE":
+			present["C1"] = true
+		}
+	}
+	families := make([]string, 0, 4)
+	for _, family := range []string{"B1", "B2", "B3", "C1"} {
+		if present[family] {
+			families = append(families, family)
+		}
+	}
+	return families
+}
+
+func MissingContextFamilies(bundle ContextBundleResponse) []string {
+	present := map[string]bool{}
+	for _, family := range ContextBundleFamilies(bundle) {
+		present[family] = true
+	}
+	missing := make([]string, 0, 4)
+	for _, family := range []string{"B1", "B2", "B3", "C1"} {
+		if !present[family] {
+			missing = append(missing, family)
+		}
+	}
+	return missing
 }
 
 func MapContextItem(assetID string, a4 map[string]any) map[string]any {

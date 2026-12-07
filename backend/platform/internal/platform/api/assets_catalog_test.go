@@ -32,7 +32,7 @@ func TestAssetSelectorABCCatalogMode(t *testing.T) {
 }
 
 func TestAssetSelectorABCDoesNotFallBackToDE(t *testing.T) {
-	for _, status := range []int{401, 403, 404, 409, 503} {
+	for _, status := range []int{401, 403, 404, 409, 413, 503} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(status)

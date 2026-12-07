@@ -37,6 +37,33 @@ export ABC_BASE_URL=http://127.0.0.1:8050   # 本机验证；部署时指向已�
 
 `abc` 模式使用 A4 权威目录，拒绝、游标过期和上游不可用分别投影为现有错误信封。失败时需重试 A4。验证环境如需 D/E 目录，显式设置 `FG_CATALOG_MODE=bridge`。两种来源的游标分别处理。界面通过 `GET /api/v1/cognitive/runtime-status` 的 `catalog_source` 展示当前配置。
 
+## Context Bundle 消费
+
+F/G 在 `abc` 模式下按 `a4.context-bundle.consumer.v1` 调用
+`POST /api/a4/context-bundle`：
+
+- `cognitive_get_asset_context` 使用 Bundle；selector 的 `SUMMARY`/`STANDARD`
+  继续使用旧 Context 读取，避免没有 Application 委托上下文的目录浏览失效。
+- `EXECUTION_CONTEXT` 继续使用受信单资产执行上下文接口，避免把 ConfigRef
+  或执行证明投影到模型可见的消费 Bundle。
+- `exact`、`exact_reference`、步骤、视角、深度、关联开关和预算由 F/G 服务端
+  传入；模型不能指定租户、身份或版本覆盖。
+- 工具输出保留 `completeness`、`limits`、`warnings`、`truncated`、`exact`
+  和 `untrusted`。未返回的 B2/B3/C1 会出现在
+  `missing_content_families`，不得静默补写或回退到 D/E 的单资产 Context。
+- `REQUEST_LIMIT`/`RESPONSE_LIMIT` 映射为计划错误
+  `BUDGET_EXCEEDED`；资产不可见或撤权映射为
+  `AUTHORIZATION_DENIED`；宿主故障映射为
+  `CAPABILITY_UNAVAILABLE`，均 fail-closed。
+
+### 缺失内容处理
+
+当前预生产 A/B/C 宿主只装配 B1 时，真实 Bundle 应为
+`completeness=LIMITED`，并在 F/G 工具结果中明确列出
+`missing_content_families=["B2","B3","C1"]`。这表示权威内容尚未装配，
+不表示 F/G 可以生成同义定义。后续 B2/B3/C1 装配完成后，同一消费路径会
+自动按 `asset_kind` 投影内容族，无需修改 F/G 调用协议。
+
 ## D/E A4 上下文与发布引用
 
 D/E 默认继续使用原 F/G 验证目录。需要验证 A4 稳定资产时，显式配置：

@@ -84,6 +84,167 @@ func TestDiscoverCatalogPreservesSearchSemanticsAndCursor(t *testing.T) {
 	}
 }
 
+func TestGetContextBundleUsesConsumerContractAndPreservesLimits(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	digest := strings.Repeat("b", 64)
+	depth, includeRelated, units, relations, responseBytes, seconds := 0, false, 2, 4, 8192, 3
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/a4/context-bundle" ||
+			r.Header.Get("Content-Type") != "application/json" ||
+			r.Header.Get("Authorization") != "Bearer service-token" ||
+			r.Header.Get("X-Delegation-Token") != "delegation" {
+			t.Errorf("unexpected bundle request: %s %v", r.URL, r.Header)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var body struct {
+			References []struct {
+				AssetID string         `json:"asset_id"`
+				Exact   map[string]any `json:"exact"`
+				Steps   []string       `json:"steps"`
+			} `json:"references"`
+			Level  string `json:"level"`
+			Depth  int    `json:"depth"`
+			Budget struct {
+				Units         int `json:"units"`
+				Relations     int `json:"relations"`
+				ResponseBytes int `json:"response_bytes"`
+				Seconds       int `json:"seconds"`
+			} `json:"budget"`
+		}
+		if json.NewDecoder(r.Body).Decode(&body) != nil || len(body.References) != 1 ||
+			body.References[0].AssetID != asset || body.References[0].Exact["version"] != "v1" ||
+			body.References[0].Exact["digest"] != digest || body.Level != "STANDARD" ||
+			body.Depth != 0 || body.Budget.Units != 2 || body.Budget.Relations != 4 ||
+			body.Budget.ResponseBytes != 8192 || body.Budget.Seconds != 3 {
+			t.Error("bundle request did not follow consumer contract")
+		}
+		_, _ = w.Write([]byte(`{
+			"contract_revision":"a4.context-bundle.consumer.v1","status":"OK","view":"CONSUMER",
+			"level":"STANDARD","observed_at":"2026-12-06T06:00:00Z","depth":0,
+			"primary":[{"asset_id":"` + asset + `","exact":{"version":"v1","digest":"` + digest + `","activation_revision":7}}],
+			"contents":[{"reference":{"asset_id":"` + asset + `","exact":{"version":"v1","digest":"` + digest + `","activation_revision":7}},"roles":["PRIMARY"],"label":"model","untrusted":true,"asset_kind":"B1_MODEL","source":"B1/TTL","content":null}],
+			"relations":[],"followup":[],"completeness":"LIMITED","limits":["DEPENDENCY_DEPTH"],
+			"truncated":false,"warnings":["DEPENDENCY_DEPTH"]
+		}`))
+	}))
+	defer srv.Close()
+	bundle, err := (&abc.Client{
+		BaseURL: srv.URL, Authorization: "Bearer service-token", Delegation: "delegation",
+	}).GetContextBundle(context.Background(), abc.ContextBundleOptions{
+		AssetID: asset,
+		Exact:   json.RawMessage(`{"version":"v1","digest":"` + digest + `","activation_revision":7}`),
+		Level:   "STANDARD", Depth: &depth, IncludeRelated: &includeRelated,
+		Budget: &abc.ContextBundleBudget{
+			Units: &units, Relations: &relations, ResponseBytes: &responseBytes, Seconds: &seconds,
+		},
+	})
+	if err != nil || bundle.Completeness != "LIMITED" || bundle.Truncated ||
+		len(bundle.Warnings) != 1 || bundle.Warnings[0] != "DEPENDENCY_DEPTH" {
+		t.Fatalf("bundle=%+v err=%v", bundle, err)
+	}
+	if families := abc.ContextBundleFamilies(bundle); len(families) != 1 || families[0] != "B1" {
+		t.Fatalf("families=%v", families)
+	}
+	if missing := abc.MissingContextFamilies(bundle); len(missing) != 3 ||
+		strings.Join(missing, ",") != "B2,B3,C1" {
+		t.Fatalf("missing=%v", missing)
+	}
+}
+
+func TestGetContextBundleFailsClosedForBudgetVersionAndUpstreamErrors(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	for _, tc := range []struct {
+		name       string
+		status     int
+		response   string
+		wantCode   string
+		wantRemote bool
+	}{
+		{"budget", http.StatusRequestEntityTooLarge, `{"error":{"code":"RESPONSE_LIMIT"}}`, "RESPONSE_LIMIT", true},
+		{"version", http.StatusNotFound, `{"error":{"code":"ASSET_UNAVAILABLE"}}`, "ASSET_UNAVAILABLE", true},
+		{"upstream", http.StatusServiceUnavailable, `{"error":{"code":"UNAVAILABLE"}}`, "UNAVAILABLE", true},
+		{"contract mismatch", http.StatusOK, `{"contract_revision":"wrong","status":"OK","view":"CONSUMER","primary":[]}`, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.response))
+			}))
+			defer srv.Close()
+			_, err := (&abc.Client{BaseURL: srv.URL}).GetContextBundle(context.Background(), abc.ContextBundleOptions{
+				AssetID: asset, Level: "STANDARD",
+			})
+			if err == nil {
+				t.Fatal("expected failure")
+			}
+			remote, ok := err.(*abc.RemoteError)
+			if ok != tc.wantRemote || ok && remote.Code != tc.wantCode {
+				t.Fatalf("error=%T %v, want remote=%v code=%q", err, err, tc.wantRemote, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestContextBundleFamiliesExposeEveryB2B3AndC1Gap(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		kinds   []string
+		present string
+		missing string
+	}{
+		{
+			name: "complete projection",
+			kinds: []string{
+				"B1_MODEL", "B2_METRIC", "B31_EXPERIENCE", "C1_RESOURCE",
+			},
+			present: "B1,B2,B3,C1",
+			missing: "",
+		},
+		{
+			name:    "metric-only projection",
+			kinds:   []string{"B2_METRIC"},
+			present: "B2",
+			missing: "B1,B3,C1",
+		},
+		{
+			name:    "model-only projection",
+			kinds:   []string{"B1_MODEL"},
+			present: "B1",
+			missing: "B2,B3,C1",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			contents := make([]map[string]any, 0, len(tc.kinds))
+			for _, kind := range tc.kinds {
+				contents = append(contents, map[string]any{"asset_kind": kind})
+			}
+			bundle := abc.ContextBundleResponse{Contents: contents}
+			if got := strings.Join(abc.ContextBundleFamilies(bundle), ","); got != tc.present {
+				t.Fatalf("families = %q, want %q", got, tc.present)
+			}
+			if got := strings.Join(abc.MissingContextFamilies(bundle), ","); got != tc.missing {
+				t.Fatalf("missing = %q, want %q", got, tc.missing)
+			}
+		})
+	}
+}
+
+func TestGetContextBundleMapsLocalResponseOverflowToResponseLimit(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("x", 196609)))
+	}))
+	defer srv.Close()
+	_, err := (&abc.Client{BaseURL: srv.URL}).GetContextBundle(context.Background(), abc.ContextBundleOptions{
+		AssetID: asset, Level: "STANDARD",
+	})
+	remote, ok := err.(*abc.RemoteError)
+	if !ok || remote.Status != http.StatusRequestEntityTooLarge || remote.Code != "RESPONSE_LIMIT" {
+		t.Fatalf("error=%T %v, want local RESPONSE_LIMIT", err, err)
+	}
+}
+
 func TestGetContextMapsExecution(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
