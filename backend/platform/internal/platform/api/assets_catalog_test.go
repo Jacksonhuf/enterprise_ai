@@ -31,6 +31,24 @@ func TestAssetSelectorABCCatalogMode(t *testing.T) {
 	}
 }
 
+func TestAssetSelectorDefaultsToA4WithoutCatalogModeOverride(t *testing.T) {
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/a4/assets" {
+			t.Fatal(r.URL.Path)
+		}
+		fmt.Fprint(w, `{"items":[{"asset_id":"default-a4","kind":"B1_MODEL","name":"默认 A4 资产"}],"next_after":null}`)
+	}))
+	defer a4.Close()
+	f := setup(t)
+	t.Setenv("FG_CATALOG_MODE", "")
+	f.server.CatalogMode = ""
+	f.server.ABCBaseURL = a4.URL
+	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 200))
+	if out["catalog_source"] != "ABC_A4" {
+		t.Fatal(out)
+	}
+}
+
 func TestAssetSelectorABCDoesNotFallBackToDE(t *testing.T) {
 	for _, status := range []int{401, 403, 404, 409, 413, 503} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
@@ -79,6 +97,13 @@ func TestAssetSelectorContextFallsBackDE(t *testing.T) {
 	if len(out["items"].([]any)) != 1 {
 		t.Fatal(out)
 	}
+}
+
+func TestAssetSelectorInvalidCatalogModeFailsClosed(t *testing.T) {
+	f := setup(t)
+	f.server.CatalogMode = "unexpected"
+	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 503)
+	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context", nil, 503)
 }
 
 func TestToolOnlyReleaseSupportsRuntimeA4Discovery(t *testing.T) {

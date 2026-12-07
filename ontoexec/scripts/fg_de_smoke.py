@@ -181,6 +181,10 @@ def main() -> int:
     env = os.environ.copy()
     env["COGNARA_SERVICE_TOKEN"] = token
     env["DE_FG_URL"] = f"http://127.0.0.1:{fg_port}"
+    # This smoke exercises the legacy D/E context bridge explicitly. A4 direct
+    # catalog behavior is covered by fg_abc_a4_de_smoke.py and the API tests.
+    env["FG_CATALOG_MODE"] = "bridge"
+    env["ABC_BASE_URL"] = ""
     if os.getenv("FG_DE_SMOKE_INTEGRATED") == "1":
         env["DE_FG_DOWNSTREAM"] = "integrated"
     else:
@@ -290,7 +294,7 @@ def main() -> int:
         )
         rt.raise_for_status()
         catalog = rt.json().get("catalog_source")
-        if catalog not in ("FG_VALIDATION", "DE_BRIDGE", "ABC_A4"):
+        if catalog != "DE_BRIDGE":
             print("unexpected catalog_source", rt.json())
             return 1
         print("runtime-status catalog_source:", catalog)

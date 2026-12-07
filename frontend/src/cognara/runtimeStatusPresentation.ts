@@ -4,6 +4,7 @@ const catalogLabels: Readonly<Record<string, string>> = {
   FG_VALIDATION: "验证目录",
   DE_BRIDGE: "D/E 桥接目录",
   ABC_A4: "A/B/C A4 目录",
+  CONFIGURATION_INVALID: "目录配置无效",
 };
 
 function normalized(value: unknown) {
