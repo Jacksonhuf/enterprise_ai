@@ -30,6 +30,7 @@ from cognitive_platform.domains.a_assets.a6_service import (
     ReviewDecision,
     ReviewerAuthorization,
 )
+from cognitive_platform.domains.b_cognition.b1_model import Model
 from cognitive_platform.domains.c_resources.c2_model import Limits
 from cognitive_platform.domains.g_governance.access_control import AccessRequest, Grant
 from cognitive_platform.preprod_c2 import PreprodC2Ports
@@ -283,8 +284,8 @@ class WeKnoraAuthority:
             return None
         return current.context if current == evidence else None
 
-    def verify_bearer(self, token: str) -> SecurityContext:
-        return self._bearer_evidence(token).context
+    def verify_bearer(self, token: str) -> WeKnoraEvidence:
+        return self._bearer_evidence(token)
 
 
 def _scopes(asset_id: str, owner: str, domain: str, model: str, version: str) -> tuple[str, ...]:
@@ -369,8 +370,12 @@ class ExplicitGrantPolicy:
                     raise AuthorizationDenied()
                 model_scope = f"b1/model/{model['domain']}/{model['model']}"
                 version_scope = f"{model_scope}/version/{model['version']}"
-                for resource, scope in (("b1.model", model_scope), ("b1.version", version_scope)):
-                    target = ("b1.read", resource)
+                for action, resource, scope in (
+                    ("b1.read", "b1.model", model_scope),
+                    ("b1.list_versions", "b1.model", model_scope),
+                    ("b1.read", "b1.version", version_scope),
+                ):
+                    target = (action, resource)
                     by_target[target] = by_target.get(target, frozenset()) | {scope}
             if c2 is not None and c2["asset_id"] in assets:
                 asset_scope = f"a1/asset/{c2['asset_id']}"
@@ -421,6 +426,33 @@ class ExplicitGrantPolicy:
             raise A4Error("UNAVAILABLE")
         return assets
 
+    def model_candidates(self, context: SecurityContext) -> tuple[Model, ...]:
+        grants = self._load()
+        principals = (context.user,) if context.client is None else (context.user, context.client)
+        allowed = []
+        for principal in principals:
+            targets = grants.get(principal.subject)
+            if targets is None:
+                raise AuthorizationDenied()
+            allowed.append(
+                targets.get(("b1.read", "b1.model"), frozenset())
+                & targets.get(("b1.list_versions", "b1.model"), frozenset())
+            )
+        prefix = "b1/model/"
+        models = []
+        for scope in frozenset.intersection(*allowed):
+            if not scope.startswith(prefix):
+                continue
+            parts = scope.removeprefix(prefix).split("/")
+            if len(parts) != 2:
+                continue
+            model = Model(parts[0], parts[1])
+            if model.valid():
+                models.append(model)
+        if len(models) > MAX_CANDIDATES:
+            raise AuthorizationDenied()
+        return tuple(sorted(set(models), key=lambda item: (item.domain, item.model)))
+
 
 class PreprodDiscoveryScope:
     def __init__(self, authority: WeKnoraAuthority, policy: ExplicitGrantPolicy):
@@ -432,6 +464,18 @@ class PreprodDiscoveryScope:
         if view is not View.CONSUMER or context is None:
             raise AuthorizationDenied()
         return self._policy.consumer_asset_ids(context)
+
+
+class PreprodModelScope:
+    def __init__(self, authority: WeKnoraAuthority, policy: ExplicitGrantPolicy):
+        self._authority = authority
+        self._policy = policy
+
+    def __call__(self, evidence: object) -> tuple[Model, ...]:
+        context = self._authority.authenticate(evidence)
+        if context is None:
+            raise AuthorizationDenied()
+        return self._policy.model_candidates(context)
 
 
 class MySQLReviewEvidence:
@@ -626,6 +670,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         runtime=TrustedHttpRuntime(
             a4_evidence=authority.request_evidence,
             verify_bearer=authority.verify_bearer,
+            model_scope=PreprodModelScope(authority, policy),
         ),
         readiness=readiness,
     )

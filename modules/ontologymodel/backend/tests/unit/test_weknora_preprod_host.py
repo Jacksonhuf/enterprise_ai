@@ -6,14 +6,21 @@ import base64
 from hashlib import sha256
 import json
 import sqlite3
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from backend.tests.fixtures.int02_provider import OfflineScene
+from backend.tests.unit.test_b1_semantics import _MemoryStore
 from cognitive_platform import weknora_preprod_host
+from cognitive_platform.authoring_rest import bind_authoring, router as authoring_router
 from cognitive_platform.domains.a_assets.a4_model import View
+from cognitive_platform.domains.b_cognition.b1_model import Model
+from cognitive_platform.domains.b_cognition.b1_service import B1Service
 from cognitive_platform.domains.g_governance.access_control import AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import Principal, PrincipalKind
@@ -21,9 +28,11 @@ from cognitive_platform.weknora_preprod_host import (
     ExplicitGrantPolicy,
     MySQLReviewEvidence,
     PreprodDiscoveryScope,
+    PreprodModelScope,
     WeKnoraAuthority,
     WeKnoraPreprodConfig,
     _a4_cursor_key,
+    build_bindings,
 )
 
 
@@ -239,6 +248,101 @@ def test_discovery_scope_intersects_explicit_user_and_application_grants(config)
         scope.asset_ids(foreign, View.CONSUMER)
     with pytest.raises(AuthorizationDenied):
         scope.asset_ids(first, View.GOVERNANCE)
+
+
+def test_model_scope_is_tenant_scoped_and_intersects_user_and_application(config) -> None:
+    raw = json.loads(config.policy_file.read_text(encoding="utf-8"))
+    allowed = Model("abc-val", "supply-chain")
+    other = Model("analytics", "forecast")
+    raw["principals"]["3/application-1"] = {
+        "assets": [],
+        "models": [
+            {"domain": allowed.domain, "model": allowed.model, "version": "1.1.0"},
+            {"domain": other.domain, "model": other.model, "version": "1"},
+        ],
+    }
+    config.policy_file.write_text(json.dumps(raw), encoding="utf-8")
+    authority = WeKnoraAuthority(config)
+    scope = PreprodModelScope(authority, ExplicitGrantPolicy(config.policy_file))
+    delegated = authority.request_evidence(
+        Request([f"Bearer {SERVICE_TOKEN}"], delegation_token())
+    )
+    assert scope(delegated) == (allowed,)
+    foreign = authority.request_evidence(
+        Request([f"Bearer {SERVICE_TOKEN}"], delegation_token(tenant_id="4"))
+    )
+    with pytest.raises(AuthorizationDenied):
+        scope(foreign)
+
+
+def test_model_discovery_uses_host_scope_and_fails_closed_after_revocation(config) -> None:
+    value = token(claims())
+    register_token(config, value)
+    authority = WeKnoraAuthority(config)
+    policy = ExplicitGrantPolicy(config.policy_file)
+    models = _MemoryStore()
+    model = Model("abc-val", "supply-chain")
+    models.models[model] = {"key": model, "label": "Supply chain"}
+    service = B1Service(models, identity_provider=authority, policy_provider=policy)
+    app = FastAPI()
+    app.include_router(authoring_router)
+    bind_authoring(
+        app,
+        assets=None,
+        models=service,
+        verify_bearer=authority.verify_bearer,
+        model_scope=PreprodModelScope(authority, policy),
+    )
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {value}"}
+    response = client.post("/api/b1/model-discovery", json={}, headers=headers)
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [{"domain": "abc-val", "model": "supply-chain", "name": "Supply chain"}],
+        "next_after": None,
+    }
+    foreign = token(claims(tenant_id=4))
+    register_token(config, foreign)
+    assert client.post(
+        "/api/b1/model-discovery",
+        json={},
+        headers={"Authorization": f"Bearer {foreign}"},
+    ).status_code == 403
+    raw = json.loads(config.policy_file.read_text(encoding="utf-8"))
+    raw["principals"][f"3/{OWNER}"]["models"] = []
+    config.policy_file.write_text(json.dumps(raw), encoding="utf-8")
+    empty = client.post("/api/b1/model-discovery", json={}, headers=headers)
+    assert empty.status_code == 200
+    assert empty.json() == {"items": [], "next_after": None}
+    with sqlite3.connect(config.weknora_database) as connection:
+        connection.execute("UPDATE auth_tokens SET is_revoked = 1 WHERE token = ?", (value,))
+    assert client.post("/api/b1/model-discovery", json={}, headers=headers).status_code == 401
+
+
+def test_model_discovery_rejects_unknown_policy_subject_without_empty_success(config) -> None:
+    value = token(claims(user_id="unknown-user"))
+    register_token(config, value)
+    authority = WeKnoraAuthority(config)
+    scope = PreprodModelScope(authority, ExplicitGrantPolicy(config.policy_file))
+    evidence = authority.request_evidence(Request([f"Bearer {value}"]))
+    with pytest.raises(AuthorizationDenied):
+        scope(evidence)
+
+
+def test_build_bindings_wires_verified_model_scope(config, monkeypatch) -> None:
+    monkeypatch.delenv("ABC_C2_MANIFEST_FILE", raising=False)
+    monkeypatch.setattr(
+        WeKnoraPreprodConfig,
+        "from_environment",
+        classmethod(lambda cls, settings: config),
+    )
+    monkeypatch.setattr(weknora_preprod_host, "_connect", lambda _: nullcontext())
+    bindings = build_bindings(SimpleNamespace())
+    value = token(claims())
+    register_token(config, value)
+    evidence = WeKnoraAuthority(config).request_evidence(Request([f"Bearer {value}"]))
+    assert callable(bindings.runtime.model_scope)
+    assert bindings.runtime.model_scope(evidence) == (Model("abc-val", "supply-chain"),)
 
 
 def test_review_proof_from_approved_row_must_match_effective_a6_event(config) -> None:
