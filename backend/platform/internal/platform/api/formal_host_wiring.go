@@ -473,7 +473,10 @@ func buildFormalPlatformRuntimeWithAuth(
 		return errors.Join(errs...)
 	}
 
-	return &host.ApplicationSessions{Handler: handler}, cleanup, nil
+	return &host.ApplicationSessions{
+		Handler:        handler,
+		AuthKitEnabled: authKit != nil,
+	}, cleanup, nil
 }
 
 func openFormalRevocationChecker(ctx context.Context, store *app.Store) (governance.RevocationChecker, error) {

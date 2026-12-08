@@ -41,6 +41,10 @@ func RequireNativeSessionParam(param string) gin.HandlerFunc {
 // The endpoint must apply F/G identity resolution and per-session authorization.
 type ApplicationSessions struct {
 	Handler http.Handler
+	// AuthKitEnabled tells the host router that the F/G endpoint owns
+	// authentication for application routes. When false, those routes run
+	// after host auth so F/G can consume the verified host principal.
+	AuthKitEnabled bool
 }
 
 // Dispatch must run after the host's route access checks. An application
