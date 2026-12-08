@@ -507,6 +507,18 @@ func (s *Server) listApps(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
 	manage := r.URL.Query().Get("purpose") == "MANAGE"
 	st := s.Store.ReadOperational()
+	if manage && p.Role != "admin" {
+		authorized := false
+		for _, a := range st.Apps {
+			if a.TenantID == p.TenantID && s.canManageApplication(st, p, a) {
+				authorized = true
+				break
+			}
+		}
+		if !authorized {
+			return fail(403, "AUTHORIZATION_DENIED", "当前账户没有应用管理权限")
+		}
+	}
 	items := []app.App{}
 	for _, a := range st.Apps {
 		if a.TenantID != p.TenantID {

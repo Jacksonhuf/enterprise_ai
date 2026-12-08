@@ -34,9 +34,14 @@ PATCH_POSTCONDITIONS = {
         ('backend/platform/internal/router/routes_chat.go', 'host.RequireNativeSessionParam("id")'),
     ),
     'cbdcebab-z-authkit-public-routes.patch': (
-        ('backend/platform/internal/router/router.go', 'func shouldServeApplicationSession(method, path string, applicationList, signedIn bool) bool'),
+        ('backend/platform/internal/router/router.go', 'params.ApplicationSessions.AuthKitEnabled'),
+        ('backend/platform/internal/router/router.go', 'authKitEnabled bool'),
         ('backend/platform/internal/router/authkit_public_routes_test.go', 'func TestApplicationSessionRequests(t *testing.T)'),
     ),
+}
+PATCH_LEGACY_BACKOUTS = {
+    'cbdcebab-z-authkit-public-routes.patch':
+        'cbdcebab-z-authkit-public-routes-v1.patch',
 }
 REQUIRED_SOURCE_FILES = (
     'frontend/src/components/EmptyState.vue',
@@ -88,11 +93,36 @@ def patch_postconditions_hold(name: str, root: Path = ROOT) -> bool:
             return False
     return True
 
+def backout_legacy_patch(name: str, root: Path = ROOT) -> bool:
+    """Remove a known prior patch revision before applying its replacement."""
+    legacy_name = PATCH_LEGACY_BACKOUTS.get(name)
+    if not legacy_name:
+        return False
+    legacy = root / 'patches' / 'weknora' / 'legacy' / legacy_name
+    if not legacy.is_file():
+        return False
+    check = subprocess.run(
+        ['git', 'apply', '--recount', '--ignore-whitespace', '--reverse', '--check', str(legacy)],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    if check.returncode != 0:
+        return False
+    subprocess.run(
+        ['git', 'apply', '--recount', '--ignore-whitespace', '--reverse', str(legacy)],
+        cwd=root,
+        check=True,
+    )
+    print(f'Backed out legacy upstream patch: {legacy.name}')
+    return True
+
 def apply_patches(root: Path = ROOT):
     patches = root / 'patches' / 'weknora'
     if not patches.is_dir():
         return
     for patch in sorted(patches.glob('*.patch')):
+        backout_legacy_patch(patch.name, root)
         check = subprocess.run(
             ['git', 'apply', '--recount', '--ignore-whitespace', '--check', str(patch)],
             cwd=root,
