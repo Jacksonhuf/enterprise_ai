@@ -378,7 +378,62 @@ def r_downgrade_cost_limit(inputs: dict[str, Any]) -> dict[str, Any]:
 MetricFn = Callable[[dict[str, Any]], dict[str, Any]]
 RuleFn = Callable[[dict[str, Any]], dict[str, Any]]
 
+
+
+def m_so1002_chip_gap(args: dict[str, Any]) -> dict[str, Any]:
+    """B2 样板：SO1002 上调后的芯片缺口（演示口径）。"""
+    from .e import _bom_gaps, _inv_available
+
+    order_id = str(args.get("order_id") or args.get("order") or "SO1002")
+    target = args.get("target_quantity", args.get("new_qty", args.get("target")))
+    item = str(args.get("item_id") or args.get("item") or "COMP_CHIP_X1")
+    try:
+        target_qty = float(target)
+    except (TypeError, ValueError):
+        return {"value": None, "detail": {"reason": "MISSING_TARGET",
+                "order_id": order_id, "formula": "max(0, 需料量 - 可用量)"}}
+    fg_available = _inv_available("FG_A100")
+    produce = max(0.0, target_qty - fg_available)
+    gaps = _bom_gaps("FG_A100", produce)
+    chosen = next((g for g in gaps if g.get("item") == item), None)
+    if chosen is None:
+        return {"value": None, "detail": {"reason": "NO_BOM_LINE", "item": item,
+                "target_quantity": target_qty, "produce_qty": round(produce, 1)}}
+    return {
+        "value": chosen["gap"],
+        "detail": {
+            "order_id": order_id, "item": item, "target_quantity": target_qty,
+            "fg_available": round(fg_available, 1), "produce_qty": round(produce, 1),
+            "required": chosen["required"], "available": chosen["available"],
+            "formula": "max(0, 需料量 − 可用量)",
+            "snapshot": "SO1002 / FG_A100 同一库存时点",
+        },
+        "rows": [chosen],
+    }
+
+
+def r_so1002_review(args: dict[str, Any]) -> dict[str, Any]:
+    """B2 样板：有缺口时交人工复核承诺日。"""
+    gap = args.get("gap", args.get("total_gap"))
+    if gap is None:
+        return {"value": None, "detail": {"reason": "MISSING_GAP_FACT",
+                "semantics": "缺指标事实时无法判定"}}
+    try:
+        gap_value = float(gap)
+    except (TypeError, ValueError):
+        return {"value": None, "detail": {"reason": "INVALID_GAP_FACT"}}
+    return {
+        "value": gap_value > 0,
+        "detail": {"gap": gap_value,
+                   "semantics": "true=需人工复核" if gap_value > 0 else "true=无需复核"},
+    }
+
+
 EXT_METRICS: dict[str, dict[str, Any]] = {
+    "metric.demo.so1002-chip-gap": {
+        "fn": m_so1002_chip_gap, "calc": "B2-SO1002",
+        "formula": "max(0, 需料量 − 可用量)", "args": ["order_id", "target_quantity", "item_id?"],
+        "label": "SO1002 芯片缺口数量（演示）"},
     "metric.operation.duration": {
         "fn": m_operation_duration, "calc": "CALC-002",
         "formula": "setup + process×qty + queue + move",
@@ -416,6 +471,10 @@ EXT_METRICS: dict[str, dict[str, Any]] = {
 }
 
 EXT_RULES: dict[str, dict[str, Any]] = {
+    "rule.demo.so1002-review": {
+        "fn": r_so1002_review, "source": "B2.3 / demo-so1002-rule",
+        "inputs": ["gap"], "semantics": "true=需人工复核",
+        "label": "有缺口时复核承诺日（演示）"},
     "rule.vip.protect": {
         "fn": r_vip_protect, "source": "B2.3 / RULE-002",
         "inputs": ["priorityLevel", "action"], "semantics": "true=允许",
@@ -448,6 +507,14 @@ EXT_RULES: dict[str, dict[str, Any]] = {
         "fn": r_downgrade_cost_limit, "source": "B2.3 / RULE-011",
         "inputs": ["order", "delayDays", "threshold"], "semantics": "true=不超限",
         "label": "优先级降级代价"},
+}
+
+
+B2_METRIC_HANDLERS = {
+    "demo-so1002-metric": "metric.demo.so1002-chip-gap",
+}
+B2_RULE_HANDLERS = {
+    "demo-so1002-rule": "rule.demo.so1002-review",
 }
 
 

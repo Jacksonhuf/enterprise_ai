@@ -97,7 +97,7 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
             data = {"rows": out["rows"], "row_count": out["row_count"], "columns": out["columns"]}
 
         elif cap == "BASIC_METRIC":
-            ref = payload.get("metric_ref")
+            ref = payload.get("metric_ref") or ctx.get("asset", {}).get("handler_ref")
             out = METRIC.compute(ref, payload, ctx)
             step["adapter"] = METRIC.adapter_id
             step["metric_ref"] = ref
@@ -108,7 +108,7 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
                 "reason": out.get("reason"), "missing": out.get("missing")}
 
         elif cap == "BASIC_RULE":
-            ref = payload.get("rule_ref")
+            ref = payload.get("rule_ref") or ctx.get("asset", {}).get("handler_ref")
             out = RULE.evaluate(ref, payload.get("inputs") or {}, ctx)
             step["adapter"] = RULE.adapter_id
             step["rule_ref"] = ref
