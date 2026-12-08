@@ -280,6 +280,74 @@ def demo_e2e(payload: dict[str, Any] = Body(...)) -> Any:
                 os.environ[key] = value
 
 
+@app.post("/demo/v1/b2-check")
+def demo_b2_check(payload: dict[str, Any] = Body(...)) -> Any:
+    """Console 演示夹具：用 demo-so1002-* 走 D1/D2/D3（不连 F/G）。"""
+    import hashlib
+    import os
+    import uuid
+
+    from . import asset_resolver, d, store
+    from .fg_context import authorization
+
+    capability = str((payload or {}).get("capability") or "BASIC_METRIC")
+    metric = capability == "BASIC_METRIC"
+    object_id = "demo-so1002-metric" if metric else "demo-so1002-rule"
+    kind = "B2_METRIC" if metric else "B2_RULE"
+    asset_id = hashlib.md5(object_id.encode()).hexdigest()
+
+    class DemoResolver:
+        def context(self, auth, requested, level):
+            return {
+                "asset": {
+                    "kind": kind, "status": "EFFECTIVE",
+                    "professional_ref": {"object_id": object_id},
+                    "lifecycle_revision": 1,
+                },
+                "professional_content": {
+                    "title": "物料缺口数量" if metric else "有缺料时复核承诺日",
+                    "definition_digest": "a" * 64 if metric else "b" * 64,
+                },
+                "execution_readiness": "NOT_READY",
+            }, "1"
+
+    class SimAuth:
+        headers = {}
+
+        def decide(self, principal, resource, action, context):
+            return {"decision": "ALLOW", "policy_id": "console-b2-demo", "obligations": []}
+
+    saved = {key: os.environ.get(key) for key in ("DE_FG_DOWNSTREAM",)}
+    os.environ["DE_FG_DOWNSTREAM"] = "integrated"
+    original = asset_resolver.configured
+    asset_resolver.configured = lambda: DemoResolver()
+    token = authorization.set(SimAuth())
+    try:
+        env = {
+            "task_id": "tsk_b2_console_" + uuid.uuid4().hex[:8],
+            "capability_type": capability,
+            "target": {"asset_id": asset_id},
+            "payload": ({"metric_ref": "metric.demo.so1002-chip-gap",
+                         "order_id": "SO1002", "target_quantity": 350,
+                         "item_id": "COMP_CHIP_X1"}
+                        if metric else {"rule_ref": "rule.demo.so1002-review",
+                                        "inputs": {"gap": 276.6}}),
+            "correlation_context": {"request_id": "console-b2"},
+            "principal_context": {"user_id": "u_manager", "roles": ["manager"]},
+        }
+        out, status = d.handle(env)
+        evidence = store.get_evidence(out.get("evidence_ref")) if out.get("evidence_ref") else None
+        return {"http_status": status, "result": out, "evidence": evidence}
+    finally:
+        authorization.reset(token)
+        asset_resolver.configured = original
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 @app.post("/demo/v1/ask")
 def demo_ask(payload: dict[str, Any] = Body(...)) -> Any:
     _validate_json_body(payload)

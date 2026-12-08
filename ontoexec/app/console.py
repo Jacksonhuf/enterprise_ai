@@ -527,6 +527,8 @@ PAGE = r"""<!DOCTYPE html>
         <button class="copybtn" onclick="__a4Probe('bundle','STANDARD')">Bundle STANDARD</button>
         <button class="copybtn" onclick="__a4Probe('bundle','STANDARD',['ee2895d1e2b74bf4920d5dcb83389992','d1bb7de13fc60aba29312ccff4d8ea67','6e06968946e1884650d4a753851ec88d','9666d8c28f8755cc8bc9567a7026cd51'])">Bundle B1+B2+B3+C1</button>
         <button class="copybtn" onclick="__a4E2E()">跑真实 D/E 执行（A4+C2+证据）</button>
+        <button class="copybtn" onclick="__b2Check('BASIC_METRIC')">B2 指标验证（缺口 276.6）</button>
+        <button class="copybtn" onclick="__b2Check('BASIC_RULE')">B2 规则验证（需复核）</button>
       </div>
       <div id="a4out" class="a4out">先点一个按钮。注意：真实执行约 30 秒。</div>
       <div class="note" style="margin-top:8px">仅本地联调；使用受信委托身份，不等同于 F/G tenant42 真实身份。</div>
@@ -1936,6 +1938,31 @@ function __a4RenderE2E(r){
     + `<p><b>数据范围：</b>${__a4Esc(ev.scope_ref||'—')}</p><p><b>配置版本：</b>${__a4Esc(ev.config_ref||'—')}</p></div></div>`
     + (ev.c2?`<p class="small" style="margin-top:8px">查询回执：${__a4Esc(ev.c2.call_id||'—')}；C2 范围 ${__a4Esc(ev.c2.scope_ref||'—')}</p>`:'')
     + `<details><summary>技术明细</summary><pre>${__a4Esc(JSON.stringify(d,null,2))}</pre></details>`;
+}
+function __b2Render(r){
+  const out=document.getElementById('a4out'); if(!out) return;
+  if(r.status!==200){ out.innerHTML=`<div class="a4warn">执行请求未成功（HTTP ${r.status}）。</div>`; return; }
+  const d=r.data||{}, res=d.result||{}, ev=d.evidence||{}, data=res.data||{}, detail=data.detail||{};
+  const ok=res.status==='SUCCESS';
+  const value=data.value;
+  out.innerHTML=`<div class="a4sum"><span class="a4badge">${ok?'执行成功':'执行未成功'}</span><span class="a4badge">B2 演示夹具</span></div>`
+    + `<div class="a4grid"><div class="a4item"><h5>执行结果</h5>`
+    + `<p><b>状态：</b>${ok?'成功':'失败'}　<b>能力：</b>${__a4Esc(res.capability_type||'B2')}</p>`
+    + `<p><b>结果：</b>${value==null?'不可判定':__a4Esc(value)}</p>`
+    + `<p><b>说明：</b>${__a4Esc(detail.semantics||detail.reason||detail.formula||'—')}</p></div>`
+    + `<div class="a4item"><h5>计算依据</h5>`
+    + `<p><b>订单：</b>${__a4Esc(detail.order_id||'—')}　<b>目标：</b>${__a4Esc(detail.target_quantity??'—')}</p>`
+    + `<p><b>成品可用：</b>${__a4Esc(detail.fg_available??'—')}　<b>需生产：</b>${__a4Esc(detail.produce_qty??'—')}</p>`
+    + `<p><b>物料：</b>${__a4Esc(detail.item||'—')}　<b>需求：</b>${__a4Esc(detail.required??'—')}　<b>可用：</b>${__a4Esc(detail.available??'—')}</p></div>`
+    + `<div class="a4item"><h5>证据</h5><p><b>证据编号：</b>${__a4Esc(ev.evidence_id||res.evidence_ref||'—')}</p>`
+    + `<p><b>资产类型：</b>${__a4Esc((ev.asset||{}).kind||'—')}　<b>处理器：</b>${__a4Esc((ev.asset||{}).handler_ref||'—')}</p>`
+    + `<p><b>B2 对象：</b>${__a4Esc((ev.asset||{}).b2_object_id||'—')}</p></div></div>`
+    + `<details><summary>技术明细</summary><pre>${__a4Esc(JSON.stringify(d,null,2))}</pre></details>`;
+}
+async function __b2Check(cap){
+  const out=document.getElementById('a4out'); if(out) out.textContent='执行 B2 演示夹具…';
+  const r=await api('/demo/v1/b2-check',{capability:cap});
+  __b2Render(r);
 }
 async function __a4E2E(){
   const out=document.getElementById('a4out'); if(out) out.textContent='执行中（A4 + C2 + 证据，约 30 秒）…';
