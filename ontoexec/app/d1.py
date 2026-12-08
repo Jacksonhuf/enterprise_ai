@@ -106,6 +106,50 @@ def _c_asset(env: dict, ctx: dict) -> str:
                           "A4 模式缺少受信请求上下文，拒绝使用本地资产兜底",
                           detail={"asset_id": asset_id, "mode": "abc"})
         item, version = a4_resolver.context(auth, asset_id, "EXECUTION_CONTEXT")
+        asset_meta = item.get("asset") or {}
+        asset_kind = str(asset_meta.get("kind") or "")
+        if asset_kind in ("B2_METRIC", "B2_RULE"):
+            from . import capabilities_ext
+
+            expected = "BASIC_METRIC" if asset_kind == "B2_METRIC" else "BASIC_RULE"
+            if env["capability_type"] != expected:
+                raise DeError("CAPABILITY_UNAVAILABLE",
+                              "B2 资产与能力类型不匹配",
+                              detail={"asset_kind": asset_kind,
+                                      "capability_type": env["capability_type"]})
+            professional = item.get("professional_content") or item.get("professional") or {}
+            reference = asset_meta.get("professional_ref") or {}
+            object_id = reference.get("object_id") or professional.get("object_id")
+            handler = (capabilities_ext.B2_METRIC_HANDLERS.get(object_id)
+                       if asset_kind == "B2_METRIC"
+                       else capabilities_ext.B2_RULE_HANDLERS.get(object_id))
+            if not handler:
+                raise DeError("CAPABILITY_UNAVAILABLE",
+                              "B2 资产尚未绑定受控处理器",
+                              detail={"asset_id": asset_id, "object_id": object_id,
+                                      "asset_kind": asset_kind})
+            digest = professional.get("definition_digest") or asset_meta.get("digest")
+            if not digest:
+                raise DeError("ASSET_UNAVAILABLE", "B2 专业定义缺少摘要",
+                              detail={"asset_id": asset_id, "object_id": object_id})
+            ctx["asset"] = {
+                "id": asset_id,
+                "version": version,
+                "status": asset_meta.get("status") or "EFFECTIVE",
+                "kind": asset_kind,
+                "name": professional.get("title") or professional.get("name"),
+                "digest": digest,
+                "activation_revision": asset_meta.get("lifecycle_revision")
+                or professional.get("activation_revision"),
+                "professional_ref": reference or None,
+                "b2_object_id": object_id,
+                "handler_ref": handler,
+                "execution_readiness": item.get("execution_readiness") or "PROFESSIONAL_ONLY",
+            }
+            if ctx["asset"]["status"] != "EFFECTIVE":
+                raise DeError("ASSET_UNAVAILABLE", "B2 资产未生效",
+                              detail={"asset_id": asset_id, "status": ctx["asset"]["status"]})
+            return f"{asset_id}@{version} B2 专业资产已核验"
         if item.get("execution_readiness") != "READY":
             raise DeError(
                 "ASSET_UNAVAILABLE",
