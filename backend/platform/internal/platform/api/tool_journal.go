@@ -3,11 +3,22 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
+
+const sealedRecoveryPrefix = "base64:"
+
+func sealRecoveryRequest(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return raw
+	}
+	encoded := base64.StdEncoding.EncodeToString(raw)
+	return json.RawMessage(`{"sealed":"` + encoded + `"}`)
+}
 
 func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, turn string, user app.Message, assistantID string) func(context.Context, app.ToolCallReceipt) error {
 	return func(ctx context.Context, record app.ToolCallReceipt) error {
@@ -17,6 +28,7 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 			record.State != "STARTED" && record.State != "RESPONSE_RECEIVED" && record.State != "UNCERTAIN" {
 			return fail(409, "VERSION_INCOMPATIBLE", "工具恢复凭据不完整")
 		}
+		record.RecoveryRequest = sealRecoveryRequest(record.RecoveryRequest)
 		return s.applySessionMutation(ctx, func(st *app.State) error {
 			v, ok := st.Sessions[session.ID]
 			if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.AppID != p.ApplicationID || v.ActiveTurnID != turn {

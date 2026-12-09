@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -160,7 +161,11 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}, *c, pending.UserMessage.Content)
 	if err != nil {
 		if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
-			return stateErr
+			var stateContract *Error
+			if errors.As(stateErr, &stateContract) &&
+				(stateContract.Code == "AUTHORIZATION_DENIED" || stateContract.Code == "AUTHENTICATION_REQUIRED") {
+				return stateErr
+			}
 		}
 		var contractError *Error
 		if errors.As(err, &contractError) {
@@ -243,10 +248,29 @@ func receiptActions(call app.ToolCallReceipt) ([]string, error) {
 	}
 }
 
-func recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessage, error) {
-	if len(call.RecoveryRequest) == 0 || !json.Valid(call.RecoveryRequest) {
+func openRecoveryRequest(raw json.RawMessage) (json.RawMessage, error) {
+	var sealed struct {
+		Sealed string `json:"sealed"`
+	}
+	if json.Unmarshal(raw, &sealed) == nil && sealed.Sealed != "" {
+		decoded, err := base64.StdEncoding.DecodeString(sealed.Sealed)
+		if err != nil {
+			return nil, err
+		}
+		raw = json.RawMessage(decoded)
+	}
+	if len(raw) == 0 || !json.Valid(raw) {
 		return nil, fmt.Errorf("continuation recovery request is missing")
 	}
+	return raw, nil
+}
+
+func recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessage, error) {
+	raw, err := openRecoveryRequest(call.RecoveryRequest)
+	if err != nil {
+		return nil, err
+	}
+	call.RecoveryRequest = raw
 	switch call.ToolName {
 	case "cognitive_call_service":
 		var request struct {
