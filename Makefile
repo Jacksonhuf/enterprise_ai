@@ -1,10 +1,14 @@
 GO ?= go
 DE_PORT ?= 8033
 FG_PORT ?= 8080
-.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-abc-seed check-abc-composition check-r14-continuation check-host-compile check-host-session check-host-session-live validate-fg-ae-status
+.PHONY: bootstrap check-fg-source init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-abc-seed check-abc-composition check-r14-continuation check-host-compile check-host-session check-host-session-live validate-fg-ae-status
 
 bootstrap:
 	python3 scripts/import-source.py
+
+# Fail closed if the pinned upstream checkout is partial.
+check-fg-source: bootstrap
+	python3 -m pytest -q ontoexec/tests/test_bootstrap_source_inventory.py
 
 init-de:
 	cd ontoexec && python3 -m app.init_db
