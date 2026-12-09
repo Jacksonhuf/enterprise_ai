@@ -41,6 +41,7 @@ jobs:
         with:
           go-version: '1.26.0'
           cache-dependency-path: backend/platform/go.sum
+      - run: python scripts/import-source.py
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-applications ./cmd/cognara-migrate-applications
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-grants ./cmd/cognara-migrate-grants
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-sessions ./cmd/cognara-migrate-sessions

@@ -74,6 +74,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/import-source.py
+      - run: python -m pytest -q ontoexec/tests/test_bootstrap_source_inventory.py
       - run: python -m pip install 'jsonschema[format-nongpl]==4.26.0'
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-applications ./cmd/cognara-migrate-applications
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-grants ./cmd/cognara-migrate-grants
