@@ -10,6 +10,7 @@ import (
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -180,6 +181,87 @@ func TestMetricOnlyAgentEvidenceAndRevocation(t *testing.T) {
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "再次执行正式指标"}, 503)
 	if len(f.store.Read().Sessions[id].Messages) != 2 {
 		t.Fatal("denied metric output was persisted")
+	}
+}
+
+func TestEvidenceGraphProxyUsesTrustedInternalRouteAndAssociatedExecution(t *testing.T) {
+	f := setup(t)
+	id := f.session()
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
+	answer := f.store.Read().Sessions[id].Messages[1]
+	executionID := answer.ExecutionID
+	if executionID == "" {
+		t.Fatal("answer has no execution")
+	}
+	graph := `{"contract_revision":"de.evidence-graph.v1","execution_id":"` + executionID + `","evidence_refs":[{"evidence_id":"evidence-graph-1"}],"graph":{"nodes":[{"id":"asset:1"}],"edges":[]},"read_only":true}`
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method=%s", r.Method)
+		}
+		if r.URL.Path != "/internal/v1/executions/"+executionID+"/evidence/graph" {
+			t.Errorf("path=%s", r.URL.Path)
+		}
+		if r.Header.Get("Authorization") != "Bearer fixture-service" {
+			t.Errorf("authorization=%q", r.Header.Get("Authorization"))
+		}
+		if r.Header.Get("X-Delegation-Token") == "" {
+			t.Error("missing delegation")
+		}
+		if r.Header.Get("X-Invocation-Purpose") != "evidence_read" {
+			t.Errorf("purpose=%q", r.Header.Get("X-Invocation-Purpose"))
+		}
+		if r.Header.Get("X-Request-ID") == "" {
+			t.Error("missing request id")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, graph)
+	}))
+	defer upstream.Close()
+	originalBaseURL := f.client.BaseURL
+	f.client.BaseURL = upstream.URL
+	defer func() { f.client.BaseURL = originalBaseURL }()
+
+	path := "/api/v1/cognitive/evidence/" + executionID + "/graph?session_id=" + id + "&message_id=" + answer.ID
+	out := decode(t, f.request("demo-user", "GET", path, nil, 200))
+	if out["contract_revision"] != "de.evidence-graph.v1" || out["execution_id"] != executionID ||
+		out["read_only"] != true {
+		t.Fatalf("unexpected graph response: %v", out)
+	}
+	refs := out["evidence_refs"].([]any)
+	if len(refs) != 1 || refs[0].(map[string]any)["evidence_id"] != "evidence-graph-1" {
+		t.Fatalf("unexpected evidence refs: %v", refs)
+	}
+
+	f.request("demo-user", "GET", "/api/v1/cognitive/evidence/"+executionID+"/graph?session_id="+id+"&message_id=wrong", nil, 404)
+	f.request("demo-user", "GET", "/api/v1/cognitive/evidence/wrong/graph?session_id="+id+"&message_id="+answer.ID, nil, 404)
+	f.request("demo-outsider", "GET", path, nil, 404)
+}
+
+func TestEvidenceGraphProxyMapsUpstreamFailuresWithoutFallback(t *testing.T) {
+	f := setup(t)
+	id := f.session()
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
+	answer := f.store.Read().Sessions[id].Messages[1]
+	path := "/api/v1/cognitive/evidence/" + answer.ExecutionID + "/graph?session_id=" + id + "&message_id=" + answer.ID
+	for _, test := range []struct {
+		status int
+		code   string
+	}{
+		{http.StatusForbidden, "AUTHORIZATION_DENIED"},
+		{http.StatusNotFound, "ASSET_UNAVAILABLE"},
+		{http.StatusServiceUnavailable, "CAPABILITY_UNAVAILABLE"},
+	} {
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(test.status)
+			_, _ = fmt.Fprintf(w, `{"error":{"code":%q}}`, test.code)
+		}))
+		f.client.BaseURL = upstream.URL
+		out := decode(t, f.request("demo-user", "GET", path, nil, test.status))
+		upstream.Close()
+		if out["error"].(map[string]any)["code"] != test.code {
+			t.Fatalf("status=%d response=%v", test.status, out)
+		}
 	}
 }
 

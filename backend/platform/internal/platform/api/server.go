@@ -454,6 +454,7 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/cognitive/selectors/assets/{asset_id}/context", s.assetSelectorContext)
 	add("GET /api/v1/cognitive/selectors/services", s.services)
 	add("GET /api/v1/cognitive/evidence/{execution_id}", s.evidence)
+	add("GET /api/v1/cognitive/evidence/{execution_id}/graph", s.evidenceGraph)
 	add("GET /api/v1/sessions", s.sessions)
 	add("GET /api/v1/sessions/{id}", s.session)
 	add("PUT /api/v1/sessions/{id}", s.renameSession)
@@ -1228,6 +1229,43 @@ func (s *Server) services(w http.ResponseWriter, r *http.Request) error {
 	Write(w, b)
 	return nil
 }
+
+func (s *Server) evidenceGraph(w http.ResponseWriter, r *http.Request) error {
+	p := Principal(r)
+	v, e := s.owned(p, r.URL.Query().Get("session_id"))
+	if e != nil {
+		return e
+	}
+	var found *app.Message
+	requestedExecutionID := r.PathValue("execution_id")
+	for _, m := range v.Messages {
+		allowed := m.ExecutionID == requestedExecutionID
+		for _, executionID := range m.ExecutionIDs {
+			if executionID == requestedExecutionID {
+				allowed = true
+				break
+			}
+		}
+		if m.ID == r.URL.Query().Get("message_id") && allowed {
+			x := m
+			found = &x
+		}
+	}
+	if found == nil {
+		return fail(404, "ASSET_UNAVAILABLE", "证据与消息关联不存在")
+	}
+	p.ApplicationID = v.AppID
+	p.ReleaseID = found.ReleaseID
+	p.TurnID = found.TurnID
+	p.Purpose = "evidence_read"
+	b, e := s.Client.Do(r.Context(), p, "GET", "/internal/v1/executions/"+requestedExecutionID+"/evidence/graph", nil, "")
+	if e != nil {
+		return e
+	}
+	Write(w, b)
+	return nil
+}
+
 func (s *Server) evidence(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
 	v, e := s.owned(p, r.URL.Query().Get("session_id"))

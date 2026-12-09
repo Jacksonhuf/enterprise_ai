@@ -92,7 +92,11 @@ class FgInternalTests(unittest.TestCase):
             store.save_task(
                 "fg_task",
                 {
-                    "principal_context": {"user_id": "u_demo", "application_id": "app1"},
+                    "principal_context": {
+                        "user_id": "u_demo",
+                        "tenant_id": "3",
+                        "application_id": "app1",
+                    },
                 },
                 "SUCCESS",
                 execution_id,
@@ -102,7 +106,7 @@ class FgInternalTests(unittest.TestCase):
             )
             out = evidence_response(
                 execution_id,
-                {"actor_user_id": "u_demo", "application_id": "app1"},
+                {"actor_user_id": "u_demo", "tenant_id": "3", "application_id": "app1"},
             )
             self.assertEqual(out["execution_id"], execution_id)
             self.assertEqual(out["status"], "SUCCESS")
