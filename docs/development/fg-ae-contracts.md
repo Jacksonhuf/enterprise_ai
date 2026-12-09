@@ -277,6 +277,7 @@ FGX-11的DeError与普通Exception同样使用固定安全错误信封；Service
 | 新增 | GET /api/v1/cognitive/selectors/assets | 将浏览器筛选适配为FGX-03；无权内容不因目录可见而返回 |
 | 新增 | GET /api/v1/cognitive/selectors/services | 将筛选适配为FGX-05；仅展示内部开放且可引用版本 |
 | 新增 | GET /api/v1/cognitive/evidence/{execution_id} | 从Go校验会话/app/Turn及当前证据权限，再代理FGX-08 |
+| 新增 | GET /api/v1/cognitive/evidence/{execution_id}/graph | 从Go校验会话/app/Turn及当前证据权限，再代理受信内部证据图谱投影；只读且不回退公开图谱接口 |
 | 已有需改造 | POST /api/v1/agent-chat/{session_id} | 保留WeKnora消息/引擎/SSE链路；服务端取绑定app和当轮release |
 | 已有需改造 | GET /api/v1/sessions/continue-stream/{session_id} | 恢复原流，不重新启动执行 |
 | 已有需改造 | GET /api/v1/messages/{session_id}/load | 同时检查owner、app、当前权限；只读历史引用 |
