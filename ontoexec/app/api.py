@@ -266,7 +266,8 @@ def demo_e2e(payload: dict[str, Any] = Body(...)) -> Any:
             "payload": {"query_ir": {"query": {"object_item": "customer-order", "operation": "COUNT"}}},
             "execution_options": {"timeout_ms": 30000},
             "correlation_context": {"request_id": "req_console_e2e"},
-            "principal_context": {"user_id": "u_manager", "roles": ["manager"]},
+            "principal_context": {"user_id": "u_manager", "tenant_id": "3",
+                                  "application_id": "app_fg", "roles": ["manager"]},
         }
         out, status = d.handle(env)
         evidence = store.get_evidence(out.get("evidence_ref")) if out.get("evidence_ref") else None

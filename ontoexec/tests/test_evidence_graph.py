@@ -45,3 +45,16 @@ def test_evidence_graph_rejects_missing_evidence(monkeypatch):
         assert getattr(exc, "code", "") == "ASSET_UNAVAILABLE"
     else:
         raise AssertionError("missing evidence must fail closed")
+
+
+def test_evidence_graph_tenant_is_fail_closed():
+    from app.fg_support import _principal_matches
+
+    owner = {"user_id": "u1", "tenant_id": "3", "application_id": "app1"}
+    same = {"actor_user_id": "u1", "tenant_id": "3", "application_id": "app1"}
+    other = {"actor_user_id": "u1", "tenant_id": "4", "application_id": "app1"}
+    missing = {"actor_user_id": "u1", "application_id": "app1"}
+    assert _principal_matches({"principal_context": owner}, same) is True
+    assert _principal_matches({"principal_context": owner}, other) is False
+    assert _principal_matches({"principal_context": owner}, missing) is False
+    assert _principal_matches({"principal_context": {"user_id": "u1", "application_id": "app1"}}, same) is False
