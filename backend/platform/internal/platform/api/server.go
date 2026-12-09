@@ -510,13 +510,20 @@ func (s *Server) listApps(w http.ResponseWriter, r *http.Request) error {
 	st := s.Store.ReadOperational()
 	if manage && p.Role != "admin" {
 		authorized := false
+		tenantHasApps := false
 		for _, a := range st.Apps {
-			if a.TenantID == p.TenantID && s.canManageApplication(st, p, a) {
+			if a.TenantID != p.TenantID {
+				continue
+			}
+			tenantHasApps = true
+			if s.canManageApplication(st, p, a) {
 				authorized = true
 				break
 			}
 		}
-		if !authorized {
+		// 正式 SSO 下，已登录但没有任何管理授权的用户应看到空目录，
+		// 而不是把“无授权”伪装成跨租户/不存在；演示身份仍保持 403。
+		if !authorized && !(s.ResolveBrowserIdentity != nil && tenantHasApps) {
 			return fail(403, "AUTHORIZATION_DENIED", "当前账户没有应用管理权限")
 		}
 	}
