@@ -71,7 +71,8 @@ class EvidenceContractTests(unittest.TestCase):
         )
         store.save_task(
             "fg_evidence_task",
-            {"principal_context": {"user_id": "u1", "application_id": "app1"}},
+            {"principal_context": {"user_id": "u1", "tenant_id": "42",
+                                            "application_id": "app1"}},
             "SUCCESS",
             EXECUTION_ID,
             "2026-11-29T00:00:00+00:00",

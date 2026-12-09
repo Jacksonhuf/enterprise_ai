@@ -1074,6 +1074,11 @@ def validate_references(
 
 def _principal_matches(task_envelope: dict[str, Any], auth_principal: dict[str, Any]) -> bool:
     pc = task_envelope.get("principal_context") or {}
+    tenant = str(auth_principal.get("tenant_id") or "")
+    task_tenant = str(pc.get("tenant_id") or "")
+    # 正式 F/G 证据必须带租户；任一侧缺失都 fail closed，不能靠“没有租户”绕过。
+    if not tenant or not task_tenant or tenant != task_tenant:
+        return False
     app_id = auth_principal.get("application_id") or ""
     if app_id and pc.get("application_id") not in ("", app_id):
         if pc.get("application_id") != app_id:
