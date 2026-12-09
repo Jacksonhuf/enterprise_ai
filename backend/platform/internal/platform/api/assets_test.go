@@ -161,12 +161,17 @@ func TestMetricOnlyAgentEvidenceAndRevocation(t *testing.T) {
 		return nil
 	})
 	evidenceUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasSuffix(r.URL.Path, "/executions/"+secondExecutionID+"/evidence") {
+		graph := strings.HasSuffix(r.URL.Path, "/executions/"+secondExecutionID+"/evidence/graph")
+		if !graph && !strings.HasSuffix(r.URL.Path, "/executions/"+secondExecutionID+"/evidence") {
 			t.Errorf("evidence proxy used the wrong execution: %s", r.URL.Path)
 			http.Error(w, "wrong execution", http.StatusBadRequest)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if graph {
+			_, _ = fmt.Fprintf(w, `{"contract_revision":"de.evidence-graph.v1","execution_id":%q,"read_only":true,"evidence_refs":[{"evidence_id":"evd-2"}],"graph":{"nodes":[{"id":"asset:1"}],"edges":[],"refs":[{"evidence_id":"evd-2"}]}}`, secondExecutionID)
+			return
+		}
 		_, _ = fmt.Fprintf(w, `{"execution_id":%q,"status":"SUCCESS"}`, secondExecutionID)
 	}))
 	defer evidenceUpstream.Close()
@@ -174,6 +179,11 @@ func TestMetricOnlyAgentEvidenceAndRevocation(t *testing.T) {
 	f.client.BaseURL = evidenceUpstream.URL
 	multiEvidencePath := "/api/v1/cognitive/evidence/" + secondExecutionID + "?session_id=" + id + "&message_id=" + answer.ID
 	f.request("demo-user", "GET", multiEvidencePath, nil, 200)
+	graphPath := "/api/v1/cognitive/evidence/" + secondExecutionID + "/graph?session_id=" + id + "&message_id=" + answer.ID
+	graph := f.request("demo-user", "GET", graphPath, nil, 200)
+	if !strings.Contains(string(graph), "de.evidence-graph.v1") || !strings.Contains(string(graph), "asset:1") {
+		t.Fatalf("evidence graph projection = %s", graph)
+	}
 	f.client.BaseURL = originalBaseURL
 	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/grant-metric-context", nil, 200)
 	f.request("demo-user", "GET", path, nil, 403)
