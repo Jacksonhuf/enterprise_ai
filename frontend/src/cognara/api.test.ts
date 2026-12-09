@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   api,
   APIError,
+  getEvidenceGraph,
   hostAuthRecoveryAction,
   hostAuthRequest,
   sendTurn,
@@ -60,6 +61,29 @@ test("Authorization errors retain their status and contract code", async (t) => 
     () => sendTurn("s", "query", () => {}),
     (e: any) => e instanceof APIError && e.status === 403,
   );
+});
+
+test("Evidence graph uses the trusted BFF route with encoded execution identity", async (t) => {
+  let requested = "";
+  t.mock.method(globalThis, "fetch", async (url: any) => {
+    requested = String(url);
+    return new Response(
+      JSON.stringify({
+        contract_revision: "de.evidence-graph.v1",
+        execution_id: "execution/one",
+        evidence_refs: [{ evidence_id: "evd-1" }],
+        graph: { nodes: [], edges: [] },
+        read_only: true,
+      }),
+    );
+  });
+  const result = await getEvidenceGraph("execution/one", "session two", "message#3");
+  assert.equal(
+    requested,
+    "/api/v1/cognitive/evidence/execution%2Fone/graph?session_id=session+two&message_id=message%233",
+  );
+  assert.equal(result.execution_id, "execution/one");
+  assert.equal(result.evidence_refs[0].evidence_id, "evd-1");
 });
 test("Malformed SSE is rejected and the underlying stream is canceled", async (t) => {
   let canceled = false;

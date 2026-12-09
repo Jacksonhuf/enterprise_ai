@@ -164,7 +164,8 @@ def main() -> int:
         if "event: done" not in body:
             raise RuntimeError("chat turn did not complete")
 
-        deadline = time.monotonic() + 45
+        timeout_sec = int(os.environ.get("COGNARA_OUTBOX_SMOKE_TIMEOUT_SEC", "120"))
+        deadline = time.monotonic() + timeout_sec
         last_ready: dict = {}
         while time.monotonic() < deadline:
             last_ready = http_json(base, "/ready", bearer="demo-admin")

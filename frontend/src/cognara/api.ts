@@ -1,4 +1,5 @@
 import type { AuthModeInfo } from "./types";
+import type { EvidenceGraphResponseShape } from "./evidenceGraphPresentation";
 
 export const AUTH_TOKEN_KEY = "cognara_auth_token";
 const HOST_REFRESH_KEY = "cognara_host_refresh_token";
@@ -351,6 +352,21 @@ export const post = <T = any>(path: string, data: unknown) =>
 export const put = <T = any>(path: string, data: unknown) =>
   api<T>(path, { method: "PUT", body: JSON.stringify(data) });
 export const prefix = "/api/v1/cognitive";
+export function getEvidenceGraph(
+  executionId: string,
+  sessionId: string,
+  messageId: string,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({
+    session_id: sessionId,
+    message_id: messageId,
+  });
+  return api<EvidenceGraphResponseShape>(
+    `${prefix}/evidence/${encodeURIComponent(executionId)}/graph?${query}`,
+    { signal },
+  );
+}
 // SSE parser handles split CRLF/frame boundaries and consumes only the existing message stream.
 export async function sendTurn(
   sessionId: string,
