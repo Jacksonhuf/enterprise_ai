@@ -165,6 +165,7 @@ func (e *Engine) ContinueRun(
 	r Request,
 	c app.ModelContinuation,
 	query string,
+	allowTools bool,
 ) (Result, error) {
 	messages, err := ContinuationMessages(c)
 	if err != nil {
@@ -203,25 +204,31 @@ func (e *Engine) ContinueRun(
 		calls:        calls, receiptCalls: c.CallCount,
 	}
 	model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, check: e.CheckRun}
-	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
-		if name == tool.Name() {
-			registry.RegisterTool(tool)
-		} else if name == "cognitive_update_plan" {
-			registry.RegisterTool(&planTool{run: tool})
-		} else if name == "cognitive_discover_assets" ||
-			name == "cognitive_get_asset_context" ||
-			name == "cognitive_execute" || name == "cognitive_execute_relational" {
-			registry.RegisterTool(&assetTool{kind: name, run: tool})
-		} else if name == "cognitive_execute_task" {
-			registry.RegisterTool(&taskTool{run: tool})
+	if allowTools {
+		for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
+			if name == tool.Name() {
+				registry.RegisterTool(tool)
+			} else if name == "cognitive_update_plan" {
+				registry.RegisterTool(&planTool{run: tool})
+			} else if name == "cognitive_discover_assets" ||
+				name == "cognitive_get_asset_context" ||
+				name == "cognitive_execute" || name == "cognitive_execute_relational" {
+				registry.RegisterTool(&assetTool{kind: name, run: tool})
+			} else if name == "cognitive_execute_task" {
+				registry.RegisterTool(&taskTool{run: tool})
+			}
 		}
 	}
 	cfg := &types.AgentConfig{
 		MaxIterations: 5 - rounds, MaxContextTokens: 32000,
-		AllowedTools:     append([]string(nil), r.Release.Config.CapabilityRefs.ToolNames...),
-		MultiTurnEnabled: true, UseCustomSystemPrompt: true,
-		SystemPrompt: r.Release.Config.ModelPrompt.Prompt,
+		AllowedTools: append([]string(nil), r.Release.Config.CapabilityRefs.ToolNames...),
 	}
+	if !allowTools {
+		cfg.AllowedTools = nil
+	}
+	cfg.MultiTurnEnabled = true
+	cfg.UseCustomSystemPrompt = true
+	cfg.SystemPrompt = r.Release.Config.ModelPrompt.Prompt
 	prompt := runtimePrompt(r.Release.Config.ModelPrompt.Prompt)
 	engine := upstream.NewAgentEngine(cfg, model, registry, nil, nil, nil, r.Session.ID, prompt)
 	if engine == nil {

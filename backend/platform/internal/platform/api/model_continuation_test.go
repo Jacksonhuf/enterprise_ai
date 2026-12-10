@@ -220,7 +220,7 @@ func TestModelContinuationResumesToolFreeAfterReopen(t *testing.T) {
 				p.fail.Store(false)
 				usage := len(f.store.Read().Usage)
 				out := decode(t, f.request("demo-user", "POST", path, map[string]any{}, 200))
-			if out["reasoning_resumed"] != true || out["tools_enabled"] != true || out["message_id"] != pending.AssistantMessageID {
+			if out["reasoning_resumed"] != true || out["tools_enabled"] != false || out["message_id"] != pending.AssistantMessageID {
 					t.Fatal(out)
 				}
 				current := f.store.Read().Sessions[id]
@@ -243,7 +243,7 @@ func TestModelContinuationCanExecuteNewToolAfterRecovery(t *testing.T) {
 				f, loss, p, id, _ := continuationFixture(t, realDE, sqlite)
 				p.fail.Store(false)
 				p.moreToolsLimit.Store(1)
-				path := "/api/v1/sessions/" + id + "/recover"
+				path := "/api/v1/sessions/" + id + "/recover?allow_new_tools=true"
 				before := loss.serviceCalls.Load()
 				out := decode(t, f.request("demo-user", "POST", path, map[string]any{}, 200))
 				if out["tools_enabled"] != true || out["reasoning_resumed"] != true {

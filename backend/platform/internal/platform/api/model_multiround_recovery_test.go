@@ -82,7 +82,7 @@ func TestContinuationRecoversExecutionRequestedBeforeInterruption(t *testing.T) 
 		map[string]any{},
 		200,
 	))
-	if out["state"] != "COMPLETED" || out["reasoning_resumed"] != true || out["tools_enabled"] != true {
+	if out["state"] != "COMPLETED" || out["reasoning_resumed"] != true || out["tools_enabled"] != false {
 		t.Fatal(out)
 	}
 	if lookups.Load() != 1 || loss.serviceCalls.Load() != before {
