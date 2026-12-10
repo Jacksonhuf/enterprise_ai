@@ -184,9 +184,11 @@ func TestMetricOnlyAgentEvidenceAndRevocation(t *testing.T) {
 	if !strings.Contains(string(graph), "de.evidence-graph.v1") || !strings.Contains(string(graph), "asset:1") {
 		t.Fatalf("evidence graph projection = %s", graph)
 	}
+	f.request("demo-outsider", "GET", graphPath, nil, 404)
 	f.client.BaseURL = originalBaseURL
 	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/grant-metric-context", nil, 200)
 	f.request("demo-user", "GET", path, nil, 403)
+	f.request("demo-user", "GET", graphPath, nil, 404)
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "再次执行正式指标"}, 503)
 	if len(f.store.Read().Sessions[id].Messages) != 2 {
 		t.Fatal("denied metric output was persisted")
