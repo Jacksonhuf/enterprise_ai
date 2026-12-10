@@ -22,7 +22,12 @@ from urllib.parse import quote
 
 import mysql.connector
 
-from cognitive_platform.abc_provider import AbcConnections, build_abc_providers
+from cognitive_platform.abc_provider import (
+    AbcConnections,
+    B2Dependencies,
+    B3Dependencies,
+    build_abc_providers,
+)
 from cognitive_platform.composition import TrustedHttpRuntime
 from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View
 from cognitive_platform.domains.a_assets.a6_service import (
@@ -30,7 +35,15 @@ from cognitive_platform.domains.a_assets.a6_service import (
     ReviewDecision,
     ReviewerAuthorization,
 )
+from cognitive_platform.domains.a_assets.be11_professional import B2Approval
+from cognitive_platform.domains.a_assets.be13_professional import (
+    B3Approval,
+    MethodApproval,
+    ResourceEffectivity,
+)
 from cognitive_platform.domains.b_cognition.b1_model import Model
+from cognitive_platform.domains.b_cognition.b2_model import B2Reference
+from cognitive_platform.domains.b_cognition.b32_model import B3Reference
 from cognitive_platform.domains.c_resources.c2_model import Limits
 from cognitive_platform.domains.g_governance.access_control import AccessRequest, Grant
 from cognitive_platform.preprod_c2 import PreprodC2Ports
@@ -624,6 +637,90 @@ def _readiness(config: WeKnoraPreprodConfig, connect):
         raise RuntimeError("pre-production policy evidence is unavailable")
 
 
+class _B3ReadProxy:
+    def __init__(self, reviews):
+        self._reviews = reviews
+
+    def read(self, evidence, reference):
+        return self._reviews.read_b3(evidence, reference)
+
+
+class SimpleReviews:
+    def __init__(self, fn):
+        self._fn = fn
+
+    def read(self, evidence, reference):
+        return self._fn(evidence, reference)
+
+
+class _ResourceReader:
+    def __init__(self, reviews):
+        self._reviews = reviews
+
+    def read(self, evidence, key):
+        return self._reviews.read_resource(evidence, key)
+
+
+class A6ProfessionalReviews:
+    """Read B2/B3/C1 professional review evidence from the A6 lifecycle journal."""
+
+    def __init__(self, connect):
+        self._connect = connect
+
+    def _event(self, kind: str, object_id: str, revision: int, digest: str):
+        connection = self._connect()
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(
+                """SELECT professional_kind, professional_object, professional_version,
+                          version_digest, review_revision, review_ref, activated_revision
+                     FROM a6_asset_lifecycle_event
+                    WHERE professional_kind=%s AND professional_object=%s
+                      AND asset_status='EFFECTIVE'
+                 ORDER BY revision DESC LIMIT 1""",
+                (kind, object_id),
+            )
+            row = cursor.fetchone()
+        finally:
+            connection.close()
+        if not row:
+            return None
+        if str(row["professional_version"]) != str(revision):
+            return None
+        if digest and row["version_digest"] != digest:
+            return None
+        return row
+
+    def read_approval(self, evidence, reference: B2Reference):
+        kind = f"B2_{getattr(reference.kind, 'value', reference.kind)}"
+        row = self._event(kind, reference.object_id, reference.revision, reference.digest)
+        if row is None:
+            return None
+        return B2Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
+
+    def read(self, evidence, object_id: str, revision: int, digest: str):
+        row = self._event("B32_METHOD", object_id, revision, digest)
+        if row is None:
+            return None
+        return MethodApproval(
+            object_id, revision, digest,
+            int(row["review_revision"]), str(row["review_ref"]),
+        )
+
+    def read_b3(self, evidence, reference: B3Reference):
+        kind = f"B3_{getattr(reference.kind, 'value', reference.kind).replace('.', '_')}"
+        row = self._event(kind, reference.object_id, reference.revision, reference.digest)
+        if row is None:
+            return None
+        return B3Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
+
+    def read_resource(self, evidence, reference):
+        row = self._event("C1_RESOURCE", reference.resource_id, reference.revision, "")
+        if row is None:
+            return None
+        return ResourceEffectivity(reference, int(row["activated_revision"] or row["review_revision"]))
+
+
 def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     config = WeKnoraPreprodConfig.from_environment(settings)
     authority = WeKnoraAuthority(config)
@@ -637,6 +734,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     c2_ports = PreprodC2Ports(Path(c2_manifest), connect) if c2_manifest else None
     optional = c2_ports or dependencies
 
+    reviews = A6ProfessionalReviews(connect)
     providers = build_abc_providers(
         connections=AbcConnections(
             connect, connect, connect, connect, connect, connect,
@@ -656,6 +754,12 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         cursor_key=_a4_cursor_key(config.governance_signing_key),
         version_compatibility=c2_ports,
         execution_references=c2_ports.execution_references if c2_ports is not None else None,
+        b2=B2Dependencies(connect, reviews),
+        b3=B3Dependencies(
+            connect, reviews,
+            SimpleReviews(lambda evidence, reference: reviews.read_b3(evidence, reference)),
+            resource_effectivity=_ResourceReader(reviews),
+        ),
     )
     if c2_ports is not None:
         c2_ports.bind(providers)
