@@ -2,16 +2,20 @@ package api_test
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
 func TestAssetSelectorABCCatalogMode(t *testing.T) {
 	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer demo-engineer" {
+		if r.Header.Get("Authorization") != "Bearer fixture-service" ||
+			r.Header.Get("X-Delegation-Token") == "" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -68,7 +72,8 @@ func TestAssetSelectorABCDoesNotFallBackToDE(t *testing.T) {
 
 func TestAssetSelectorABCContext(t *testing.T) {
 	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer demo-engineer" {
+		if r.Header.Get("Authorization") != "Bearer fixture-service" ||
+			r.Header.Get("X-Delegation-Token") == "" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -91,12 +96,108 @@ func TestAssetSelectorABCContext(t *testing.T) {
 	}
 }
 
+func TestAssetSelectorUsesAuthKitCookiePrincipalAndServiceDelegation(t *testing.T) {
+	key := []byte("test-key-not-production")
+	var a4Calls atomic.Int32
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a4Calls.Add(1)
+		if got := r.Header.Get("Authorization"); got != "Bearer fixture-service" {
+			t.Errorf("A/B/C authorization = %q, want service token", got)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		delegated, err := governance.Verify(r.Header.Get("X-Delegation-Token"), key)
+		if err != nil {
+			t.Errorf("verify delegation: %v", err)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if delegated.UserID != "authkit-engineer" || delegated.TenantID != "42" ||
+			delegated.Role != "engineer" || delegated.Purpose != "application_configuration" {
+			t.Errorf("unexpected delegated principal: %+v", delegated)
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		switch r.URL.Path {
+		case "/api/a4/assets":
+			fmt.Fprint(w, `{"items":[{"asset_id":"authkit-asset","kind":"B1_MODEL","name":"AuthKit 资产","status":"EFFECTIVE","lifecycle_revision":1}],"next_after":null}`)
+		case "/api/a4/assets/authkit-asset/context":
+			fmt.Fprint(w, `{"level":"EXECUTION_CONTEXT","asset":{"asset_id":"authkit-asset","version":{"package_version":"1.0.0"}},"execution":{"status":"COMPATIBLE","references":[]}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer a4.Close()
+
+	f := setup(t)
+	f.server.ResolveBrowserIdentity = func(r *http.Request) (governance.Principal, error) {
+		cookie, err := r.Cookie("cognara_session")
+		if err != nil || cookie.Value != "valid-authkit-session" {
+			return governance.Principal{}, fmt.Errorf("AuthKit session unavailable")
+		}
+		return governance.Principal{
+			UserID: "authkit-engineer", TenantID: "42", Name: "AuthKit Engineer",
+			Role: "engineer", Scope: "east", Groups: []string{"all-users"},
+			Audience: "cognitive-business",
+		}, nil
+	}
+	f.server.CatalogMode = "abc"
+	f.server.ABCBaseURL = a4.URL
+
+	assets := decode(t, f.requestHeaders("GET", "/api/v1/cognitive/selectors/assets?limit=5", map[string]string{
+		"Cookie": "cognara_session=valid-authkit-session",
+	}, 200))
+	items := assets["items"].([]any)
+	if assets["catalog_source"] != "ABC_A4" || len(items) != 1 ||
+		items[0].(map[string]any)["asset_id"] != "authkit-asset" {
+		t.Fatalf("unexpected A4 assets response: %v", assets)
+	}
+
+	ctx := decode(t, f.requestHeaders("GET", "/api/v1/cognitive/selectors/assets/authkit-asset/context?level=EXECUTION_CONTEXT", map[string]string{
+		"Cookie":        "cognara_session=valid-authkit-session",
+		"Authorization": "Bearer browser-origin-only",
+	}, 200))
+	if ctx["execution_readiness"] != "READY" {
+		t.Fatalf("unexpected A4 context response: %v", ctx)
+	}
+
+	before := a4Calls.Load()
+	f.requestHeaders("GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 401)
+	if got := a4Calls.Load(); got != before {
+		t.Fatalf("unauthenticated selector reached A/B/C: calls %d -> %d", before, got)
+	}
+}
+
 func TestAssetSelectorContextFallsBackDE(t *testing.T) {
 	f := setup(t)
 	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=EXECUTION_CONTEXT", nil, 200))
 	if len(out["items"].([]any)) != 1 {
 		t.Fatal(out)
 	}
+}
+
+func (f *fixture) requestHeaders(method, path string, headers map[string]string, want int) []byte {
+	f.t.Helper()
+	req, err := http.NewRequest(method, f.host.URL+path, nil)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	for name, value := range headers {
+		req.Header.Set(name, value)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out, err := io.ReadAll(resp.Body)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if resp.StatusCode != want {
+		f.t.Fatalf("%s %s: status%d want%d: %s", method, path, resp.StatusCode, want, out)
+	}
+	return out
 }
 
 func TestAssetSelectorInvalidCatalogModeFailsClosed(t *testing.T) {

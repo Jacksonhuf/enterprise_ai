@@ -9,19 +9,6 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
-func (s *Server) a4SelectorClient(r *http.Request) (*abc.Client, error) {
-	headers := r.Header.Values("Authorization")
-	if len(headers) != 1 || !strings.HasPrefix(headers[0], "Bearer ") ||
-		strings.TrimSpace(strings.TrimPrefix(headers[0], "Bearer ")) == "" {
-		return nil, fail(401, "AUTHENTICATION_REQUIRED", "A4 资产目录需要可验证的登录凭据")
-	}
-	base := s.abcBaseURL()
-	if base == "" {
-		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录未连接")
-	}
-	return &abc.Client{BaseURL: base, Authorization: headers[0]}, nil
-}
-
 func (s *Server) runtimeA4Client(p governance.Principal) (*abc.Client, error) {
 	switch s.catalogMode() {
 	case catalogModeBridge:
@@ -70,7 +57,9 @@ func a4SelectorError(err error) error {
 }
 
 func (s *Server) discoverA4(w http.ResponseWriter, r *http.Request, query, domain, cursor string, limit int, types any) error {
-	client, err := s.a4SelectorClient(r)
+	p := Principal(r)
+	p.Purpose = "application_configuration"
+	client, err := s.runtimeA4Client(p)
 	if err != nil {
 		return err
 	}
@@ -87,7 +76,9 @@ func (s *Server) discoverA4(w http.ResponseWriter, r *http.Request, query, domai
 }
 
 func (s *Server) readA4Context(w http.ResponseWriter, r *http.Request, assetID, level string) error {
-	client, err := s.a4SelectorClient(r)
+	p := Principal(r)
+	p.Purpose = "application_configuration"
+	client, err := s.runtimeA4Client(p)
 	if err != nil {
 		return err
 	}
