@@ -155,10 +155,11 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}
 	toolPrincipal := p
 	toolPrincipal.Purpose = "application_turn"
+	allowTools := r.URL.Query().Get("allow_new_tools") == "true"
 	result, err := engine.ContinueRun(ctx, agentruntime.Request{
 		Principal: toolPrincipal, Release: release, Session: session,
 		MessageID: pending.AssistantMessageID, Query: pending.UserMessage.Content,
-	}, *c, pending.UserMessage.Content)
+	}, *c, pending.UserMessage.Content, allowTools)
 	if err != nil {
 		if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
 			var stateContract *Error
@@ -200,7 +201,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	if err = s.completeServiceTurn(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, answer.Resources, pending.DisableTitle, requestID(r)); err != nil {
 		return err
 	}
-	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": true})
+	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": allowTools})
 	return nil
 }
 
