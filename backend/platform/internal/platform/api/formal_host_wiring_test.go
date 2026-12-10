@@ -240,15 +240,16 @@ func TestRegisterFormalPlatformFullLifecycleAndRoutes(t *testing.T) {
 	migrateSQLiteRevocationsForTest(t, storePath)
 
 	cfg := FormalPlatformConfig{
-		Enabled:            true,
-		StoreDriver:        "sqlite",
-		StorePath:          storePath,
-		CognitiveURL:       "http://127.0.0.1:18081",
-		ServiceToken:       "formal-svc-token",
-		SigningKey:         []byte("0123456789abcdef0123456789abcdef"),
-		DefaultScope:       "east",
-		InternalListenAddr: "127.0.0.1:0",
-		StartOutboxWorker:  true,
+		Enabled:                   true,
+		StoreDriver:               "sqlite",
+		StorePath:                 storePath,
+		CognitiveURL:              "http://127.0.0.1:18081",
+		ServiceToken:              "formal-svc-token",
+		SigningKey:                []byte("0123456789abcdef0123456789abcdef"),
+		DefaultScope:              "east",
+		InternalListenAddr:        "127.0.0.1:0",
+		StartOutboxWorker:         true,
+		allowHostIdentityForTests: true,
 	}
 	if err := RegisterFormalPlatform(c, cfg); err != nil {
 		t.Fatalf("RegisterFormalPlatform failed: %v", err)
@@ -399,14 +400,15 @@ func TestFormalPlatformInternalCallbackListenerAuthAndShutdown(t *testing.T) {
 	storePath := filepath.Join(t.TempDir(), "internal-cb.sqlite")
 	migrateSQLiteRevocationsForTest(t, storePath)
 	cfg := FormalPlatformConfig{
-		Enabled:            true,
-		StoreDriver:        "sqlite",
-		StorePath:          storePath,
-		CognitiveURL:       "http://127.0.0.1:18082",
-		ServiceToken:       "internal-cb-token",
-		SigningKey:         []byte("0123456789abcdef0123456789abcdef"),
-		InternalListenAddr: addr,
-		StartOutboxWorker:  false,
+		Enabled:                   true,
+		StoreDriver:               "sqlite",
+		StorePath:                 storePath,
+		CognitiveURL:              "http://127.0.0.1:18082",
+		ServiceToken:              "internal-cb-token",
+		SigningKey:                []byte("0123456789abcdef0123456789abcdef"),
+		InternalListenAddr:        addr,
+		StartOutboxWorker:         false,
+		allowHostIdentityForTests: true,
 	}
 	sessions, cleanup, err := buildFormalPlatformRuntime(cfg)
 	if err != nil {
@@ -455,13 +457,14 @@ func TestFormalPlatformInternalCallbackListenerAuthAndShutdown(t *testing.T) {
 func TestFormalPlatformFailsClosedWithoutExplicitRevocationMigration(t *testing.T) {
 	storePath := filepath.Join(t.TempDir(), "unmigrated-formal.sqlite")
 	cfg := FormalPlatformConfig{
-		Enabled:           true,
-		StoreDriver:       "sqlite",
-		StorePath:         storePath,
-		CognitiveURL:      "http://127.0.0.1:18082",
-		ServiceToken:      "formal-unmigrated-token",
-		SigningKey:        []byte("0123456789abcdef0123456789abcdef"),
-		StartOutboxWorker: false,
+		Enabled:                   true,
+		StoreDriver:               "sqlite",
+		StorePath:                 storePath,
+		CognitiveURL:              "http://127.0.0.1:18082",
+		ServiceToken:              "formal-unmigrated-token",
+		SigningKey:                []byte("0123456789abcdef0123456789abcdef"),
+		StartOutboxWorker:         false,
+		allowHostIdentityForTests: true,
 	}
 	if _, _, err := buildFormalPlatformRuntime(cfg); err == nil {
 		t.Fatal("expected formal platform startup to fail closed when cognara_fg_revocations is unmigrated")
@@ -499,3 +502,20 @@ func TestFormalPlatformFailsClosedWithoutExplicitRevocationMigration(t *testing.
 	}
 }
 
+func TestFormalPlatformRequiresStandaloneAuthKit(t *testing.T) {
+	t.Setenv("COGNARA_AUTHKIT_ENABLED", "false")
+	cfg := FormalPlatformConfig{
+		Enabled:           true,
+		StoreDriver:       "sqlite",
+		StorePath:         filepath.Join(t.TempDir(), "authkit-required.sqlite"),
+		CognitiveURL:      "http://127.0.0.1:18082",
+		ServiceToken:      "formal-authkit-required-token",
+		SigningKey:        []byte("0123456789abcdef0123456789abcdef"),
+		StartOutboxWorker: false,
+	}
+	if _, _, err := buildFormalPlatformRuntime(cfg); err == nil {
+		t.Fatal("expected formal runtime to fail closed without standalone AuthKit")
+	} else if !strings.Contains(err.Error(), "COGNARA_AUTHKIT_ENABLED=true") {
+		t.Fatalf("expected actionable standalone AuthKit error, got %v", err)
+	}
+}
