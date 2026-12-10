@@ -145,7 +145,7 @@ func (r *stubHostUserRepo) SetUserActive(_ context.Context, userID, _ string, ac
 	cp := *u
 	return &cp, nil
 }
-func (r *stubHostUserRepo) DeleteUser(context.Context, string) error              { return nil }
+func (r *stubHostUserRepo) DeleteUser(context.Context, string) error { return nil }
 func (r *stubHostUserRepo) ListUsers(context.Context, int, int) ([]*types.User, error) {
 	return nil, nil
 }
@@ -357,16 +357,17 @@ func TestRegisterFormalPlatformWithHostDirectoryLiveGrantsRoleChangeAndLogoutRev
 	storePath := filepath.Join(t.TempDir(), "formal-host-dir.sqlite")
 	migrateSQLiteRevocationsForTest(t, storePath)
 	cfg := FormalPlatformConfig{
-		Enabled:             true,
-		StoreDriver:         "sqlite",
-		StorePath:           storePath,
-		CognitiveURL:        "http://127.0.0.1:18081",
-		ServiceToken:        "formal-dir-svc-token",
-		SigningKey:          primaryKey,
-		PreviousSigningKeys: [][]byte{prevKey},
-		DefaultScope:        "east",
-		InternalListenAddr:  internalAddr,
-		StartOutboxWorker:   false,
+		Enabled:                   true,
+		StoreDriver:               "sqlite",
+		StorePath:                 storePath,
+		CognitiveURL:              "http://127.0.0.1:18081",
+		ServiceToken:              "formal-dir-svc-token",
+		SigningKey:                primaryKey,
+		PreviousSigningKeys:       [][]byte{prevKey},
+		DefaultScope:              "east",
+		InternalListenAddr:        internalAddr,
+		StartOutboxWorker:         false,
+		allowHostIdentityForTests: true,
 	}
 	if err := RegisterFormalPlatform(c, cfg); err != nil {
 		t.Fatalf("RegisterFormalPlatform: %v", err)
@@ -568,6 +569,7 @@ func TestRegisterFormalPlatformWithExternalHTTPIdentityDirectory(t *testing.T) {
 		IdentityDirToken:             "ext-dir-tok",
 		IdentityDirAllowInsecureHTTP: true,
 		StartOutboxWorker:            false,
+		allowHostIdentityForTests:    true,
 	}
 	if err := RegisterFormalPlatform(c, cfg); err != nil {
 		t.Fatalf("RegisterFormalPlatform: %v", err)
