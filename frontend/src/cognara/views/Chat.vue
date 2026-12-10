@@ -273,6 +273,46 @@
               </div>
             </div>
           </section>
+          <section v-if="evidenceGraphLoading || evidenceGraph || evidenceGraphError" class="evidence-section">
+            <h2>业务图谱</h2>
+            <t-loading :loading="evidenceGraphLoading">
+              <template v-if="evidenceGraphView">
+                <p class="meta">
+                  {{ evidenceGraphView.nodeCount }} 个节点 · {{ evidenceGraphView.edgeCount }} 条关系
+                  · {{ evidenceGraphView.readOnly ? "只读" : "可写" }}
+                  · {{ evidenceGraphView.contract }}
+                </p>
+                <div class="evidence-graph-nodes">
+                  <div v-for="node in evidenceGraphView.nodes" :key="node.id" class="evidence-graph-node">
+                    <strong>{{ evidenceNodeLabel(node) }}</strong>
+                    <code>{{ node.id }}</code>
+                    <p v-for="(property, key) in node.properties" :key="key" class="meta">{{ key }}：{{ property }}</p>
+                  </div>
+                </div>
+                <h3>关系</h3>
+                <ul class="evidence-graph-edges">
+                  <li v-for="edge in evidenceGraphView.edges" :key="`${edge.source_id}:${edge.target_id}:${edge.type}`">
+                    <code>{{ edge.source_id }}</code> → <code>{{ edge.target_id }}</code>
+                    <span class="meta">（{{ edge.type }}）</span>
+                  </li>
+                </ul>
+                <h3>证据引用</h3>
+                <div v-for="ref in evidenceGraphView.refs" :key="ref.evidence_id" class="evidence-graph-ref">
+                  <code>{{ ref.evidence_id }}</code>
+                  <p class="meta">
+                    {{ ref.asset || "未提供对象" }} · {{ ref.version || "版本未提供" }}
+                    · {{ ref.as_of || "时点未提供" }}
+                  </p>
+                </div>
+              </template>
+              <t-alert
+                v-if="evidenceGraphError"
+                theme="warning"
+                aria-live="off"
+                :message="`业务图谱暂不可用：${evidenceGraphError}`"
+              />
+            </t-loading>
+          </section>
           <t-alert
             v-for="limit in evidenceView.limitations"
             :key="limit"
@@ -318,6 +358,11 @@ import {
   evidencePresentation,
   type EvidenceResponseShape,
 } from "../evidencePresentation";
+import {
+  evidenceGraphPresentation,
+  evidenceNodeLabel,
+  type EvidenceGraphShape,
+} from "../evidenceGraphPresentation";
 import { evidenceExecutionIDs } from "../evidenceExecutions";
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
@@ -337,6 +382,9 @@ const route = useRoute(),
   evidence = ref<EvidenceResponseShape | null>(null),
   evidenceError = ref(""),
   evidenceLoading = ref(false),
+  evidenceGraph = ref<EvidenceGraphShape | null>(null),
+  evidenceGraphError = ref(""),
+  evidenceGraphLoading = ref(false),
   evidenceMessage = ref<Message | null>(null),
   evidenceChoices = ref<string[]>([]),
   selectedEvidenceExecution = ref("");
@@ -356,9 +404,11 @@ const metadataRequests = new RequestGeneration();
 const evidenceRequests = new RequestGeneration();
 let evidenceController: AbortController | null = null;
 const evidenceView = computed(() => evidencePresentation(evidence.value));
+const evidenceGraphView = computed(() => evidenceGraphPresentation(evidenceGraph.value));
 async function refreshHistory() {
   if (pageController.signal.aborted) return;
   evidenceVisible.value = false; evidence.value = null;
+  evidenceGraph.value = null; evidenceGraphError.value = "";
   await history.refresh(); invalidateSessionHistory(); await bottom();
 }
 async function loadOlder() {
@@ -595,6 +645,8 @@ async function loadEvidenceExecution(executionId: string) {
   selectedEvidenceExecution.value = executionId;
   evidence.value = null;
   evidenceError.value = "";
+  evidenceGraph.value = null;
+  evidenceGraphError.value = "";
   evidenceLoading.value = true;
   announcePolite("正在读取依据与来源");
   try {
@@ -606,6 +658,7 @@ async function loadEvidenceExecution(executionId: string) {
     if (!evidenceRequests.isCurrent(request)) return;
     evidence.value = data;
     announcePolite("依据与来源已加载");
+    void loadEvidenceGraph(executionId, m, request, currentController);
   } catch (e) {
     if (currentController.signal.aborted || !evidenceRequests.isCurrent(request)) return;
     evidenceError.value = formatAPIError(e);
@@ -615,6 +668,28 @@ async function loadEvidenceExecution(executionId: string) {
       evidenceController = null;
       evidenceLoading.value = false;
     }
+  }
+}
+async function loadEvidenceGraph(
+  executionId: string,
+  m: Message,
+  request: number,
+  controller: AbortController,
+) {
+  evidenceGraphLoading.value = true;
+  try {
+    const data = await api(
+      prefix +
+        `/evidence/${encodeURIComponent(executionId)}/graph?session_id=${route.params.sessionId}&message_id=${m.id}`,
+      { signal: controller.signal },
+    );
+    if (!evidenceRequests.isCurrent(request) || controller.signal.aborted) return;
+    evidenceGraph.value = data;
+  } catch (e) {
+    if (controller.signal.aborted || !evidenceRequests.isCurrent(request)) return;
+    evidenceGraphError.value = formatAPIError(e);
+  } finally {
+    if (evidenceRequests.isCurrent(request)) evidenceGraphLoading.value = false;
   }
 }
 async function copy(text: string) {
@@ -631,6 +706,12 @@ async function copy(text: string) {
 
 <style scoped>
 .history-actions { display: flex; gap: 8px; padding: 8px 20px; }
+.evidence-graph-nodes { display: grid; gap: 8px; margin-top: 8px; }
+.evidence-graph-node { border: 1px solid var(--td-component-stroke, #d9e1e8); border-radius: 8px; padding: 8px 10px; }
+.evidence-graph-node code { display: block; margin-top: 3px; overflow-wrap: anywhere; }
+.evidence-graph-edges { margin: 6px 0 0; padding-left: 1.1rem; }
+.evidence-graph-edges li { margin: 4px 0; overflow-wrap: anywhere; }
+.evidence-graph-ref { margin-top: 6px; }
 .chat-load-retry { margin: 10px 0; }
 .chat-stop-notice {
   display:flex;
