@@ -76,7 +76,7 @@ func TestHostBrowserIdentityControlsFGAccess(t *testing.T) {
 	if p["actor_user_id"] != "host-user" || p["tenant_id"] != "42" || p["role"] != "engineer" {
 		t.Fatal(p)
 	}
-	f.request("host-engineer", "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 200)
+	f.request("host-engineer", "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 403)
 	f.request("host-outsider", "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 403)
 	for _, credential := range []string{"incomplete", "unmapped", "demo-admin"} {
 		f.request(credential, "GET", me, nil, 401)
