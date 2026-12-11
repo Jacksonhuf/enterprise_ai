@@ -211,6 +211,7 @@ test("UI sources do not treat hardcoded demo lists as real identities", () => {
 
   assert.match(loginSource, /auth\.authMode\s*===\s*["']shared_sso["']/);
   assert.match(loginSource, /auth\.authMode\s*===\s*["']demo["']/);
+  assert.match(loginSource, /v-else-if="!auth\.ssoLoginUrl"/);
   assert.match(callbackSource, /loadAuthMode/);
   assert.match(routerSource, /\/auth\/oidc\/complete/);
   assert.doesNotMatch(callbackSource, /cognara_demo_identity|demo-user|demo-admin/);
