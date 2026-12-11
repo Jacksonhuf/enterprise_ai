@@ -125,6 +125,7 @@ class AbcProviders:
     resolve_effective: EffectiveVersionReader
     assets: AssetService
     models: B1Service
+    rebuild_projection: Callable[[tuple[str, ...]], dict[str, str]] | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -174,6 +175,7 @@ def build_abc_providers(
     version_compatibility: CompatibilityChecker | None = None,
     annotation_verifier: AnnotationVerifier | None = None,
     cursor_key: bytes | None = None,
+    projection_evidence: Callable[[str], object] | None = None,
     b2: B2Dependencies | None = None,
     b3: B3Dependencies | None = None,
     responsibility_directory: ResponsibilityDirectory | None = None,
@@ -204,6 +206,8 @@ def build_abc_providers(
         raise TypeError("c2_limits must be C2 Limits")
     if cursor_key is not None and (type(cursor_key) is not bytes or len(cursor_key) < 32):
         raise ValueError("cursor_key must be at least 32 bytes")
+    if projection_evidence is not None and not callable(projection_evidence):
+        raise TypeError("projection_evidence must be callable")
     if version_compatibility is not None:
         _require_method("version_compatibility", version_compatibility, "check")
     if execution_references is not None:
@@ -253,10 +257,16 @@ def build_abc_providers(
     elif b2:
         approvals = ProfessionalApprovals(b1_approval, b2_service, b2_reviews=b2.reviews)
 
+    def projection_changed(asset_id):
+        a4.maintain_projection(asset_id)
+
+    notify_projection = projection_changed if projection_evidence is not None else None
     sources = ProfessionalSources(b1=b1, c1=c1, a5=a5, b2=b2_service, b3=b3_service)
-    assets = AssetService(AssetRepository(connections.a123), sources, directory=responsibility_directory, **providers)
+    assets = AssetService(AssetRepository(connections.a123), sources, directory=responsibility_directory,
+                          projection_changed=notify_projection, **providers)
     lifecycle = LifecycleService(
-        LifecycleRepository(connections.a6), assets, approvals, compatibility=version_compatibility, **providers,
+        LifecycleRepository(connections.a6), assets, approvals, compatibility=version_compatibility,
+        projection_changed=notify_projection, **providers,
     )
     effective = EffectiveVersions(assets, lifecycle, approvals)
     formal = FormalReferences(
@@ -274,6 +284,7 @@ def build_abc_providers(
     a4 = A4Service(
         assets, lifecycle, b1, approvals, access=access, discovery_scope=discovery_scope,
         search_sources=search, projection=MySQLProjection(connections.a4), identity_provider=identity_provider,
+        projection_evidence=projection_evidence,
         cursor_key=cursor_key, b2=b2_service, b3=b3_service, formal_references=formal,
         associations=search, execution_references=execution_references, compatibility=version_compatibility,
     )
@@ -285,4 +296,5 @@ def build_abc_providers(
         confirmations=confirmation_authority, scopes=scope_authority, audit=audit_port, limits=c2_limits,
     )
     return AbcProviders(_A4Consumer(a4), _C2Query(c2), c2.get_runtime_status, access.authorize,
-                        lifecycle.resolve_effective, assets, b1)
+                        lifecycle.resolve_effective, assets, b1,
+                        rebuild_projection=a4.rebuild_projection if projection_evidence is not None else None)

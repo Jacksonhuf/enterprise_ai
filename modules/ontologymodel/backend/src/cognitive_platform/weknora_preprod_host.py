@@ -8,7 +8,7 @@ integration.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from hashlib import sha256
 import base64
@@ -22,9 +22,9 @@ from urllib.parse import quote
 
 import mysql.connector
 
-from cognitive_platform.abc_provider import AbcConnections, build_abc_providers
+from cognitive_platform.abc_provider import AbcConnections, AbcProviders, build_abc_providers
 from cognitive_platform.composition import TrustedHttpRuntime
-from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View
+from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View, asset_key
 from cognitive_platform.domains.a_assets.a6_service import (
     ReviewClaim,
     ReviewDecision,
@@ -48,6 +48,18 @@ class WeKnoraPreprodConfigurationError(ValueError):
     """Raised when the temporary identity adapter lacks trusted inputs."""
 
 
+_PROJECTION_MAINTAINER = "a4-projection-maintenance"
+_PROJECTION_READS = frozenset({
+    ("a4.projection.read", "a4.asset"),
+    ("a4.context.summary", "a4.asset"),
+    ("a123.read", "a123.asset"),
+    ("a6.read", "a6.lifecycle"),
+    ("b1.read", "b1.model"),
+    ("b1.read", "b1.version"),
+    ("b1.list_versions", "b1.model"),
+})
+
+
 @dataclass(frozen=True, repr=False)
 class WeKnoraPreprodConfig:
     mysql_host: str
@@ -63,6 +75,8 @@ class WeKnoraPreprodConfig:
     approval_file: Path
     issuer: str
     audience: str
+    projection_user: str = ""
+    projection_password: str = field(default="", repr=False)
 
     @classmethod
     def from_environment(cls, settings: TrustedHostSettings) -> "WeKnoraPreprodConfig":
@@ -83,6 +97,10 @@ class WeKnoraPreprodConfig:
             raise WeKnoraPreprodConfigurationError(
                 "F/G service token or signing key is unavailable"
             )
+        projection_user = os.getenv("ABC_A4_PROJECTION_USER", "").strip()
+        projection_password = os.getenv("ABC_A4_PROJECTION_PASSWORD", "")
+        if bool(projection_user) != bool(projection_password):
+            raise WeKnoraPreprodConfigurationError("A4 projection account requires both user and password")
         return cls(
             mysql_host=_required_env("MYSQL_HOST"),
             mysql_port=int(_required_env("MYSQL_PORT")),
@@ -99,6 +117,8 @@ class WeKnoraPreprodConfig:
             approval_file=Path(_required_env("ABC_PREPROD_APPROVAL_FILE")),
             issuer=settings.issuer,
             audience=settings.audience,
+            projection_user=projection_user,
+            projection_password=projection_password,
         )
 
 
@@ -142,11 +162,21 @@ class WeKnoraEvidence:
     context: SecurityContext = field(repr=False)
 
 
+@dataclass(frozen=True, repr=False)
+class _ProjectionEvidence:
+    authority: object
+    asset_id: str
+
+
 class WeKnoraAuthority:
     """Verify the local WeKnora HMAC token and expose only its durable identity."""
 
     def __init__(self, config: WeKnoraPreprodConfig):
         self._config = config
+        self._projection_authority = object()
+
+    def projection_evidence(self, asset_id: str) -> object:
+        return _ProjectionEvidence(self._projection_authority, asset_id)
 
     def _claims(self, token: str) -> dict:
         if not isinstance(token, str) or len(token) > 8192:
@@ -275,6 +305,11 @@ class WeKnoraAuthority:
         return WeKnoraEvidence(token, tenant, user, context)
 
     def authenticate(self, evidence: object) -> SecurityContext | None:
+        if type(evidence) is _ProjectionEvidence:
+            if evidence.authority is not self._projection_authority or not asset_key(evidence.asset_id):
+                return None
+            principal = Principal(PrincipalKind.USER, f"{_PROJECTION_MAINTAINER}:{evidence.asset_id}")
+            return SecurityContext(CallMode.DIRECT, principal, None, _PROJECTION_MAINTAINER)
         if type(evidence) is not WeKnoraEvidence or type(evidence.token) is not str:
             return None
         try:
@@ -399,9 +434,20 @@ class ExplicitGrantPolicy:
         return grants
 
     def grant(self, principal: Principal, request: AccessRequest) -> Grant | None:
-        allowed = self._load().get(principal.subject, {}).get(
-            (request.action, request.resource)
-        )
+        grants = self._load()
+        target = (request.action, request.resource)
+        subject = principal.subject
+        prefix = f"{_PROJECTION_MAINTAINER}:"
+        if subject.startswith(prefix) and asset_key(asset_id := subject.removeprefix(prefix)):
+            scope = f"a1/asset/{asset_id}"
+            maintenance = grants.get(_PROJECTION_MAINTAINER, {})
+            if (principal.kind is not PrincipalKind.USER or target not in _PROJECTION_READS
+                    or scope not in maintenance.get(("a4.projection.read", "a4.asset"), ())):
+                return None
+            if request.resource in ("a4.asset", "a123.asset", "a6.lifecycle") and request.scope != {scope}:
+                return None
+            subject = _PROJECTION_MAINTAINER
+        allowed = grants.get(subject, {}).get(target)
         if allowed is None or not request.scope <= allowed:
             return None
         return Grant(principal, request.action, request.resource, request.scope)
@@ -633,13 +679,21 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     def connect():
         return _connect(config)
 
+    projection_config = (
+        replace(config, mysql_user=config.projection_user, mysql_password=config.projection_password)
+        if config.projection_user else config
+    )
+
+    def connect_projection():
+        return _connect(projection_config)
+
     c2_manifest = os.getenv("ABC_C2_MANIFEST_FILE", "").strip()
     c2_ports = PreprodC2Ports(Path(c2_manifest), connect) if c2_manifest else None
     optional = c2_ports or dependencies
 
     providers = build_abc_providers(
         connections=AbcConnections(
-            connect, connect, connect, connect, connect, connect,
+            connect, connect_projection, connect, connect, connect, connect,
             lambda: _connect_c2(config),
         ),
         identity_provider=authority,
@@ -654,6 +708,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         audit_port=optional,
         c2_limits=Limits(timeout=5, rows=100, response_bytes=1_000_000, max_offset=10_000, scope_iris=100),
         cursor_key=_a4_cursor_key(config.governance_signing_key),
+        projection_evidence=authority.projection_evidence if config.projection_user else None,
         version_compatibility=c2_ports,
         execution_references=c2_ports.execution_references if c2_ports is not None else None,
     )
@@ -674,3 +729,14 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         ),
         readiness=readiness,
     )
+
+
+def projection_maintenance_from_env() -> AbcProviders:
+    """Compose the same maintenance port as the running pre-production host."""
+    settings = TrustedHostSettings.from_env()
+    if settings.environment != "preprod" or settings.adapter != f"{__name__}:build_bindings":
+        raise WeKnoraPreprodConfigurationError("A4 maintenance requires the configured pre-production adapter")
+    providers = build_bindings(settings).providers
+    if providers.rebuild_projection is None:
+        raise WeKnoraPreprodConfigurationError("A4 projection account is not configured")
+    return providers

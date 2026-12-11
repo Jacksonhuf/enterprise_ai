@@ -1,0 +1,52 @@
+## #424 A4 投影维护交付清单
+
+- **交付分支** · [codex/issue-424-a4-projection](https://github.com/Jacksonhuf/enterprise_ai/tree/codex/issue-424-a4-projection)
+- **验收资产** · `62c8b0ca15f840aca61cc627fd7fc2f6`（`ABC-VAL supply chain`，`abc-val/supply-chain`）
+- **状态** · A4 投影维护已完成本地回归。预生产 404 的实际原因及部署验收待核实。
+
+### 本次交付
+
+- [abc_provider.py](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/backend/src/cognitive_platform/abc_provider.py) 接入 A2 元数据更新和 A6 生效、停用提交后的刷新回调，提供宿主内部重建入口。
+- [weknora_preprod_host.py](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/backend/src/cognitive_platform/weknora_preprod_host.py) 通过专用数据库账户维护投影。宿主在进程内签发按资产限定的维护证据，增强搜索可触发缺失或过期投影的补建。
+- [test_a1_minimum_seed.py](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/backend/tests/unit/test_a1_minimum_seed.py) 覆盖同一资产空投影读取、搜索补建、重复重建和 A2/A6 提交后刷新。
+- [test_weknora_preprod_host.py](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/backend/tests/unit/test_weknora_preprod_host.py) 覆盖维护证据隔离、资产范围和专用数据库连接。
+- [trusted_host.md](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/docs/development/trusted_host.md#a4-projection-maintenance) 记录宿主配置和重建命令。
+
+### 本地证据
+
+- 使用上述资产 ID 和仓库中的供应链模型。在投影为空的情况下，A4 目录、单资产上下文和 Context Bundle 均返回 `200`，并返回同一资产。增强搜索会生成投影。
+- 从空投影重建返回 `REFRESHED`，重新装配服务后重复重建返回 `UNCHANGED`。元数据更新、停用和重新生效均能刷新或失效投影。
+- 保留 Git 原始文件字节的临时目录中，A/B/C 单元及契约测试 **752 项通过**。提交前，A4、受信宿主和相关契约定向复测 **171 项通过**。以上使用本地测试夹具。真实 MySQL 持久化、F/G 端到端和预生产重启验收待执行。
+- 源码核对确认，在 `FG_CATALOG_MODE=abc` 模式下，F 的资产目录和上下文走 A4。请求中使用的 A1 资产 ID 是授权范围和资产引用。 [F/G 选择器实现](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/backend/platform/internal/platform/api/a4_selector.go)
+
+### 预生产配置与重建
+
+- [ ] 部署本分支的 A/B/C 更新。确认 `TRUSTED_HOST_ENV=preprod`，实际 adapter 为 `cognitive_platform.weknora_preprod_host:build_bindings`，且目标元数据库已有 `a4_search_projection` 表。确认 F/G 使用 `FG_CATALOG_MODE=abc`。
+- [ ] 通过受管环境同时配置 `ABC_A4_PROJECTION_USER` 和 `ABC_A4_PROJECTION_PASSWORD`。该账户仅需对目标元数据库的 `a4_search_projection` 表有 `SELECT`、`INSERT`、`UPDATE` 权限。
+- [ ] 在 `ABC_PREPROD_POLICY_FILE` 的 `principals` 中添加内部维护条目 `a4-projection-maintenance`。条目的 `assets` 包含验收资产 ID，`models` 包含对应的 `domain`、`model`、`version`。版本以现场 A6 当前生效记录为准。另行核对验收管理员的目录和逐资产授权。
+- [ ] 在 `modules/ontologymodel` 下，使用部署的 Python 和与 A/B/C trusted host 相同的受管环境，连续执行两次下方命令。已有一致投影时，两次均可返回 `UNCHANGED`。
+
+```bash
+PYTHONPATH=backend/src python -B -m scripts.poc.be12.rebuild \
+  cognitive_platform.weknora_preprod_host:projection_maintenance_from_env \
+  62c8b0ca15f840aca61cc627fd7fc2f6
+```
+
+### 同资产验收与回传
+
+- [ ] 用轮换后的预生产管理员账号登录。可通过 `GET /api/v1/cognitive/me` 核对会话中的 `tenant_id`、`actor_user_id` 和角色。
+- [ ] 在 F/G 资产页面确认下列请求返回 `200`，目录能找到目标资产，上下文也对应同一个资产 ID。
+
+```text
+GET /api/v1/cognitive/selectors/assets?query=
+GET /api/v1/cognitive/selectors/assets/62c8b0ca15f840aca61cc627fd7fc2f6/context?level=STANDARD
+```
+
+- [ ] 记录重建结果和目标资产的投影行数。按预生产流程重启 A/B/C trusted host 后复测同一资产的目录和上下文，并核对行数和重建结果。
+- [ ] 如仍返回 `404`，请回传失败接口、时间、请求编号、脱敏的 `tenant_id`、`actor_user_id`、`application_id`（如有），以及目录授权和该资产逐项授权的命中结果。如可定位，补充首个被拒绝的 `action/scope`。凭据、Cookie、Token 和原始委托留在受管环境。
+
+### 原因归属与防复发
+
+- **已确认的 A/B/C 缺口**是 trusted host 缺投影维护证据和 A2/A6 刷新接线，本次已补齐。
+- **实际 404 待取证。** 原请求已到达 A4。基础目录读取可在空投影下成功。优先比对 F/G 签发的真实委托主体和 A/B/C 实际加载的目录策略。如果目录是 `200` 但缺少目标资产，继续核对逐资产授权、A6 生效状态及 B1 审核证明。根据身份与策略的比对结果确定责任方。
+- **发布验收**增加一条真实 AuthKit 会话的同资产检查，覆盖有权目录、上下文、越权拒绝和空投影读取。F/G 与 A4 用同一个请求关联编号，在受限日志中记录脱敏的授权阶段、决策与原因，便于在保留对外 `404` 语义的同时定位拒绝。
