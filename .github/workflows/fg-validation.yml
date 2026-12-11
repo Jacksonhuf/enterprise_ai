@@ -85,6 +85,7 @@ jobs:
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-audit ./cmd/cognara-migrate-audit
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-import ./cmd/cognara-state-import
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-dev ./cmd/cognara-dev
+      - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-server ./cmd/cognara-server
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-prepare-schema9 ./cmd/cognara-prepare-schema9
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-export ./cmd/cognara-state-export
       - name: MySQL outbox co-commit worker harness
@@ -114,13 +115,15 @@ jobs:
       - name: Platform Go tests
         run: |
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
-            ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-state-export ./cmd/cognara-state-import ./cmd/cognara-migrate-audit \
+            ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-server ./cmd/cognara-state-export ./cmd/cognara-state-import ./cmd/cognara-migrate-audit \
             ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-grants ./cmd/cognara-migrate-sessions ./cmd/cognara-migrate-settings \
             ./cmd/cognara-migrate-exceptions ./cmd/cognara-migrate-usage ./cmd/cognara-migrate-outbox ./cmd/cognara-migrate-revocations 2>&1 | tee /tmp/platform-go-test.log
       - name: MySQL outbox cognara-dev smoke
         env:
           COGNARA_RUNTIME_BINARY: /tmp/cognara-dev
           COGNARA_PREPARE_SCHEMA9_BINARY: /tmp/cognara-prepare-schema9
+          # After the long -race platform suite, delivery can take >120s on busy runners.
+          COGNARA_OUTBOX_SMOKE_TIMEOUT_SEC: '180'
         run: python3 scripts/outbox_mysql_dev_smoke.py
       - name: Runbook smoke summary artifact
         if: always()
