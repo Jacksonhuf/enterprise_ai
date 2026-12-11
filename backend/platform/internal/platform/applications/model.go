@@ -373,11 +373,45 @@ func (s *Store) updateContext(ctx context.Context, fn func(*State) error, operat
 	return nil
 }
 func (s *Store) seed() {
-	cfg := Config{Basic: Basic{"渠道补货助手", "核对订单需求变化、库存及物料原始缺口，并提供可核查依据。"}, ModelPrompt: ModelPrompt{"validation-only", "先核对业务时点，仅使用授权服务。数据不足明确说明，所有结论附依据，不承诺交期。"}, CapabilityRefs: CapabilityRefs{AssetRefs: []AssetRef{{"inventory-policy"}, {"chip-gap-metric"}}, ServiceRefs: []ServiceRef{{"replenishment-gap", "v1.1"}}, ToolNames: []string{"cognitive_call_service", "cognitive_get_asset_context"}}, ConversationDefaults: ConversationDefaults{"我可以协助核对订单需求变化和补货缺口。", []string{"SO1002需求增加到350后，有多少物料缺口？", "查看本次计算的来源与限制"}}}
+	cfg := Config{
+		Basic: Basic{
+			Name:        "渠道补货助手",
+			Description: "核对订单需求变化、库存及物料原始缺口，并提供可核查依据。",
+		},
+		ModelPrompt: ModelPrompt{
+			ModelID: "validation-only",
+			Prompt:  "先核对业务时点，仅使用授权服务。数据不足明确说明，所有结论附依据，不承诺交期。",
+		},
+		CapabilityRefs: CapabilityRefs{
+			AssetRefs:   []AssetRef{{"inventory-policy"}, {"chip-gap-metric"}},
+			ServiceRefs: []ServiceRef{{"replenishment-gap", "v1.1"}},
+			ToolNames: []string{
+				"cognitive_call_service",
+				"cognitive_discover_assets",
+				"cognitive_get_asset_context",
+				"cognitive_update_plan",
+			},
+		},
+		ConversationDefaults: ConversationDefaults{
+			Welcome: "我可以协助核对订单需求变化和补货缺口。",
+			SuggestedQuestions: []string{
+				"SO1002需求增加到350后，有多少物料缺口？",
+				"查看本次计算的来源与限制",
+			},
+		},
+	}
 	rel := Release{"release-seed-1", "channel-replenishment", cfg, "初始验证场景", Now(), "demo-admin"}
 	rid := rel.ID
 	s.state.Apps["channel-replenishment"] = App{"channel-replenishment", "agent-validation", "42", "demo-engineer", cfg, "draft-1", &rid, []Release{rel}, Now()}
-	s.state.Grants = []Grant{{"grant-metric-context", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "asset.context.read", "east", true}, {"grant-app", "42", "GROUP", "all-users", "APPLICATION", "channel-replenishment", "application.use", "east", true}, {"grant-service", "42", "APPLICATION", "channel-replenishment", "SERVICE", "replenishment-gap", "service.invoke", "east", true}, {"grant-asset-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.context.read", "east", true}, {"grant-asset-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "execution.invoke", "east", true}}
+	s.state.Grants = []Grant{
+		{"grant-metric-context", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "asset.context.read", "east", true},
+		{"grant-app", "42", "GROUP", "all-users", "APPLICATION", "channel-replenishment", "application.use", "east", true},
+		{"grant-service", "42", "APPLICATION", "channel-replenishment", "SERVICE", "replenishment-gap", "service.invoke", "east", true},
+		{"grant-asset-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.context.read", "east", true},
+		{"grant-asset-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "execution.invoke", "east", true},
+		{"grant-asset-discover-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.discover", "east", true},
+		{"grant-asset-discover-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "asset.discover", "east", true},
+	}
 }
 func Current(a App) (Release, bool) {
 	if a.CurrentReleaseID == nil {

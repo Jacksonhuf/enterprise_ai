@@ -116,6 +116,21 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                     "request_id": service_correlation_request_id(idem),
                     "execution_namespace": service_execution_id,
                     "application_id": auth.principal.get("application_id", ""),
+                    "application_release_id": auth.principal.get(
+                        "application_release_id"
+                    ),
+                    "turn_id": auth.principal.get("turn_id"),
+                    "assistant_message_id": (
+                        body.get("correlation_context") or {}
+                    ).get("assistant_message_id"),
+                    "tool_call_id": (body.get("correlation_context") or {}).get(
+                        "tool_call_id"
+                    ),
+                    "plan_step_key": (body.get("correlation_context") or {}).get(
+                        "plan_step_key"
+                    ),
+                    "plan": body.get("plan"),
+                    "step": body.get("step"),
                 },
             )
             service_ref = {
