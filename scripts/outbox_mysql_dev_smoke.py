@@ -64,7 +64,13 @@ def main() -> int:
             cwd=PLATFORM,
             check=True,
         )
-    subprocess.run([str(PREPARE), "--demo"], check=True, env=os.environ)
+    # Shared CI DSN retains PENDING rows from prior -race MySQL package tests;
+    # /ready counts the whole cognara_fg_outbox table, so clear before this smoke.
+    subprocess.run(
+        [str(PREPARE), "--demo", "--clear-pending-outbox"],
+        check=True,
+        env=os.environ,
+    )
 
     token = os.environ.get("COGNARA_SERVICE_TOKEN") or secrets.token_hex(16)
     peer_port = free_port()
