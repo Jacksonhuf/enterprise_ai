@@ -336,6 +336,7 @@ def _scopes(asset_id: str, owner: str, domain: str, model: str, version: str) ->
         "a4/catalog/consumer",
         f"a1/asset/{asset_id}",
         f"a3/subject/USER/{quote(owner, safe='')}",
+        "a3/subject/USER/abc-val-steward",
         f"a1/ref/B1/MODEL/{domain}/{model}",
         f"b1/model/{domain}/{model}",
         f"b1/model/{domain}/{model}/version/{version}",
@@ -378,10 +379,10 @@ class ExplicitGrantPolicy:
                 targets[(action, "b2.definition")] = scopes
         elif module == "B3" and object_type == "ANALYSIS_METHOD":
             scope = f"b32/method/{object_id}"
-            targets[("b32.read", "b32.method")] = frozenset({scope, f"{scope}/version/1"})
+            targets[("b32.read", "b32.method")] = frozenset({scope, f"{scope}/version/1", "b32/domain/supply-chain"})
         elif module == "C1":
             scope = f"c1/resource/{object_id}"
-            targets[("c1.read", "c1.metadata")] = frozenset({scope})
+            targets[("c1.read", "c1.metadata")] = frozenset({scope, "c1/source/abc-val-business-source"})
         return targets
 
     def _load(self) -> dict[str, dict[tuple[str, str], frozenset[str]]]:
@@ -432,6 +433,7 @@ class ExplicitGrantPolicy:
                     ("a4.context.execution_context", "a4.asset"),
                     ("a4.projection.read", "a4.asset"),
                     ("a4.associations.read", "a4.asset"),
+                    ("a5.association.read", "a5.association"),
                     ("a4.owner.read", "a4.asset"),
                     ("a123.read", "a123.asset"),
                     ("a6.read", "a6.lifecycle"),
