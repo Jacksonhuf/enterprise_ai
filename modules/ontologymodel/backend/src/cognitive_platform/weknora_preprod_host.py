@@ -383,6 +383,7 @@ class ExplicitGrantPolicy:
         elif module == "C1":
             scope = f"c1/resource/{object_id}"
             targets[("c1.read", "c1.metadata")] = frozenset({scope, "c1/source/abc-val-business-source"})
+            targets[("a1.read", "a1.binding")] = frozenset({f"a1/ref/C1/DATA_RESOURCE/{object_id}"})
         return targets
 
     def _load(self) -> dict[str, dict[tuple[str, str], frozenset[str]]]:
