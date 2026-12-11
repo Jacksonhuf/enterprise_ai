@@ -92,8 +92,19 @@ func validatePreparedModelAnswer(session app.Session) error {
 			return nil
 		}
 		for _, resource := range answer.Resources {
-			if resource.ID == "" || resource.Type != "ASSET" ||
-				resource.Action != "asset.context.read" && resource.Action != "asset.discover" {
+			if resource.ID == "" {
+				return bad()
+			}
+			switch resource.Type {
+			case "ASSET":
+				if resource.Action != "asset.context.read" && resource.Action != "asset.discover" {
+					return bad()
+				}
+			case "SERVICE":
+				if resource.Action != "service.invoke" {
+					return bad()
+				}
+			default:
 				return bad()
 			}
 		}
