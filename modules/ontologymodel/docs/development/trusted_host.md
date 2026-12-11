@@ -57,6 +57,11 @@ services and fails closed on an unavailable dependency.
 
 ## Temporary WeKnora Identity Adapter
 
+> **#432 Phase 4 status:** F/G no longer depends on this adapter (use
+> `cmd/cognara-server` + AuthKit). A/B/C preprod still uses it under
+> `weknora-local` until a JWKS / AuthKit trusted-host adapter ships. Do not
+> remove the module from deployed A/B/C environments yet.
+
 `cognitive_platform.weknora_preprod_host:build_bindings` is an explicitly
 temporary pre-production adapter. It:
 

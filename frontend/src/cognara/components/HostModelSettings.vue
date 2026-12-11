@@ -1,6 +1,6 @@
 <template>
   <details class="host-model-settings">
-    <summary>添加 WeKnora 模型</summary>
+    <summary>添加模型</summary>
     <form @submit.prevent="createModel">
       <label>模型标识 <input v-model.trim="name" required /></label>
       <label>显示名称 <input v-model.trim="displayName" /></label>

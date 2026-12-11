@@ -78,7 +78,18 @@ go run -tags=nomsgpack,cognara_standalone ./cmd/cognara-server
 | Tool call id | `WithToolCallID` / `ToolCallIDFrom`（不再依赖 `agent/tools` 上下文） |
 | 验证 | `go test -tags=nomsgpack,cognara_standalone ./internal/platform/adapters/runtime`（含 `TestReusedEngine*`） |
 
-## Phase 4（未做）
+## Phase 4 — A/B/C 与前端洁净（进行中）
 
-- Go module 去品牌化（可选）
-- 废弃 `weknora_preprod_host.py`；前端仅保留 Cognara 壳
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 前端默认壳 | 已交付 | `frontend/src/main.ts` → Cognara；上游 UI 仍保留作过渡 |
+| Cognara 文案 | 本轮 | 去掉 Cognara 壳内「WeKnora」用户可见文案（模型/知识库） |
+| `weknora_preprod_host.py` | **不可删** | 仍是 A/B/C 预生产 `weknora-local` 受信宿主；已标注相对 F/G 的弃用边界 |
+| Go module 去品牌化 | DEFERRED | 可选后续 |
+| 预生产切流 | 未做 | 只读探活见 `issue-432-preprod-cutover-probe-20261211.md`；切流需变更窗口 |
+
+### Phase 4 后续（需单独授权）
+
+1. A/B/C：实现 JWKS/AuthKit 受信宿主后，再从预生产移除 `weknora-local` / `weknora_preprod_host`
+2. 前端：可选归档 `upstream-main` / 上游路由，默认构建已不进入
+3. 运维：按切流清单并行验证 `cognara-server` 后改反代

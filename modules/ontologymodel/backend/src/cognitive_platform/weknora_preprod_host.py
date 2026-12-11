@@ -4,6 +4,12 @@ This adapter is intentionally named ``preprod``. It validates the existing
 WeKnora HMAC access token and checks the durable token record in WeKnora's
 auth database before exposing A4. It is not an OIDC/JWKS production identity
 integration.
+
+Deprecation (Issue #432 Phase 4):
+- F/G production no longer needs this module; use ``cmd/cognara-server`` + AuthKit.
+- A/B/C preprod still depends on ``TRUSTED_HOST_IDENTITY_MODE=weknora-local`` until a
+  JWKS / AuthKit-backed trusted-host adapter replaces it.
+- Do not delete this module while preprod A4/projection maintenance still points here.
 """
 
 from __future__ import annotations

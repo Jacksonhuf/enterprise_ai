@@ -18,13 +18,13 @@
         </select>
         <label for="knowledge-embedding">向量模型</label>
         <select id="knowledge-embedding" v-model="embeddingID" required>
-          <option value="" disabled>请选择 WeKnora 向量模型</option>
+          <option value="" disabled>请选择向量模型</option>
           <option v-for="model in embeddingModels" :key="model.id" :value="model.id">
             {{ model.display_name || model.name }}
           </option>
         </select>
         <p v-if="modelsError" role="alert">{{ modelsError }}</p>
-        <p v-else-if="!embeddingModels.length">当前工作区没有可选向量模型，请先在 WeKnora 配置。</p>
+        <p v-else-if="!embeddingModels.length">当前工作区没有可选向量模型，请先在设置中配置。</p>
         <button type="submit" :disabled="creating || !embeddingID">创建知识库</button>
         <p v-if="createError" role="alert">{{ createError }}</p>
       </form>
