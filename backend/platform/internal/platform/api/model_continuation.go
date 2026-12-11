@@ -17,6 +17,7 @@ import (
 
 func continuationSession(session app.Session, c app.ModelContinuation) app.Session {
 	pending := *session.PendingToolTurn
+	pending.HistoryResources = append([]app.ResourceUse(nil), c.HistoryResources...)
 	executionIDs := append([]string(nil), c.ExecutionIDs...)
 	if len(executionIDs) == 0 && c.ExecutionID != "" {
 		executionIDs = []string{c.ExecutionID}
@@ -184,7 +185,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	if err != nil {
 		return err
 	}
-	if err = s.prepareModelAnswer(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, pending.DisableTitle); err != nil {
+	if err = s.prepareModelAnswer(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, pending.HistoryResources, pending.DisableTitle); err != nil {
 		return err
 	}
 	// Re-read the prepared record and use the same CAS completion path as ordinary prepared recovery.

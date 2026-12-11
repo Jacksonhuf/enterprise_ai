@@ -136,14 +136,15 @@ type ToolCallReceipt struct {
 	ErrorCode       string          `json:"error_code,omitempty"`
 }
 type ModelContinuation struct {
-	Version      int             `json:"version"`
-	Messages     json.RawMessage `json:"messages"`
-	Result       json.RawMessage `json:"result"`
-	ExecutionID  string          `json:"execution_id"`
-	ExecutionIDs []string        `json:"execution_ids,omitempty"`
-	Resources    []ResourceUse   `json:"resources"`
-	CallCount    int             `json:"call_count"`
-	Plan         *ExecutionPlan  `json:"plan,omitempty"`
+	Version          int             `json:"version"`
+	Messages         json.RawMessage `json:"messages"`
+	Result           json.RawMessage `json:"result"`
+	ExecutionID      string          `json:"execution_id"`
+	ExecutionIDs     []string        `json:"execution_ids,omitempty"`
+	Resources        []ResourceUse   `json:"resources"`
+	HistoryResources []ResourceUse   `json:"history_resources,omitempty"`
+	CallCount        int             `json:"call_count"`
+	Plan             *ExecutionPlan  `json:"plan,omitempty"`
 }
 type PendingToolTurn struct {
 	ResumeLeaseID      string             `json:"resume_lease_id,omitempty"`
@@ -151,6 +152,7 @@ type PendingToolTurn struct {
 	Continuation       *ModelContinuation `json:"continuation,omitempty"`
 	ResumeAttempts     int                `json:"resume_attempts,omitempty"`
 	PreparedAnswer     *Message           `json:"prepared_answer,omitempty"`
+	HistoryResources   []ResourceUse      `json:"history_resources,omitempty"`
 	ReadOnlyEvidence   bool               `json:"read_only_evidence,omitempty"`
 	DisableTitle       bool               `json:"disable_title,omitempty"`
 	TurnID             string             `json:"turn_id"`

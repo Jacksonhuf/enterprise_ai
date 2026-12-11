@@ -49,6 +49,9 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 	for _, r := range m.tool.resources {
 		c.Resources = append(c.Resources, r)
 	}
+	for _, r := range m.tool.historyResources {
+		c.HistoryResources = append(c.HistoryResources, r)
+	}
 	// Opaque reasoning/signatures and multimodal state need their own reviewed protocol.
 	if _, err = ContinuationMessages(*c); err != nil || m.unsupportedHistory {
 		c = nil

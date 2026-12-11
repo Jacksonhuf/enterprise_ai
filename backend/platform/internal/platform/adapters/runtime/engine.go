@@ -19,10 +19,11 @@ import (
 )
 
 type Request struct {
-	Principal        governance.Principal
-	Release          app.Release
-	Session          app.Session
-	MessageID, Query string
+	Principal             governance.Principal
+	Release               app.Release
+	Session               app.Session
+	MessageID, Query      string
+	AllowUnexecutedAnswer bool
 }
 type Result struct {
 	Content          string
@@ -32,6 +33,7 @@ type Result struct {
 	PlanID           string
 	PlanRevision     int
 	CheckedResources []ResourceCheck
+	HistoryResources []ResourceCheck
 	ModelUsage       ProviderUsage
 }
 type Engine struct {
@@ -75,6 +77,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	}
 	historyStart := max(0, len(r.Session.Messages)-20)
 	safeHistory := true
+	historyResources := map[string]ResourceCheck{}
 	for _, message := range r.Session.Messages[historyStart:] {
 		if message.ContentRedacted {
 			continue
@@ -87,9 +90,10 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 			if e.Authorize == nil || !e.Authorize(r.Principal, c.Type, c.ID, c.Action) {
 				return Result{}, fmt.Errorf("history authorization changed")
 			}
-			tool.resources[c.Type+":"+c.ID+":"+c.Action] = c
+			historyResources[c.Type+":"+c.ID+":"+c.Action] = c
 		}
 	}
+	tool.historyResources = historyResources
 	if e.RecordContinuation != nil || e.CheckRun != nil {
 		model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, unsupportedHistory: !safeHistory, check: e.CheckRun}
 	}
@@ -144,7 +148,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	if tool.plan != nil {
 		planID, planRevision = tool.plan.ID, tool.plan.Revision
 	}
-	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") && planID == "" {
+	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") && planID == "" && !r.AllowUnexecutedAnswer {
 		return Result{Content: "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。", ModelUsage: usage.Snapshot()}, nil
 	}
 	if state.FinalAnswer == "" {
@@ -157,11 +161,16 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		}
 		checks = append(checks, c)
 	}
+	inherited := make([]ResourceCheck, 0, len(historyResources))
+	for _, c := range historyResources {
+		inherited = append(inherited, c)
+	}
 	return Result{
 		Content: state.FinalAnswer, ServiceResult: tool.last,
 		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
 		PlanID: planID, PlanRevision: planRevision,
 		CheckedResources: checks,
+		HistoryResources: inherited,
 		ModelUsage:       usage.Snapshot(),
 	}, nil
 }
@@ -268,23 +277,24 @@ func (e *Engine) ContinueRun(
 
 type ResourceCheck = app.ResourceUse
 type serviceTool struct {
-	recordCall    func(context.Context, app.ToolCallReceipt) error
-	resources     map[string]ResourceCheck
-	mu            sync.Mutex
-	client        *cognitive.Client
-	a4            *abc.Client
-	request       Request
-	authorize     func(governance.Principal, string, string, string) bool
-	cache         map[string]json.RawMessage
-	last          json.RawMessage
-	executionID   string
-	executionIDs  []string
-	plan          *app.ExecutionPlan
-	savePlan      func(context.Context, app.PlanRevisionDraft) (*app.ExecutionPlan, error)
-	savePlanState func(context.Context, *app.ExecutionPlan) error
-	failure       error
-	calls         int
-	receiptCalls  int
+	recordCall       func(context.Context, app.ToolCallReceipt) error
+	resources        map[string]ResourceCheck
+	historyResources map[string]ResourceCheck
+	mu               sync.Mutex
+	client           *cognitive.Client
+	a4               *abc.Client
+	request          Request
+	authorize        func(governance.Principal, string, string, string) bool
+	cache            map[string]json.RawMessage
+	last             json.RawMessage
+	executionID      string
+	executionIDs     []string
+	plan             *app.ExecutionPlan
+	savePlan         func(context.Context, app.PlanRevisionDraft) (*app.ExecutionPlan, error)
+	savePlanState    func(context.Context, *app.ExecutionPlan) error
+	failure          error
+	calls            int
+	receiptCalls     int
 }
 
 func (*serviceTool) Name() string { return "cognitive_call_service" }
