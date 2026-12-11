@@ -35,7 +35,10 @@ for (const spot of manifest.spots) {
   }
   const base = PNG.sync.read(readFileSync(basePath));
   const got = PNG.sync.read(readFileSync(gotPath));
-  if (base.width !== got.width) {
+  // Allow tiny width drift (scrollbar / subpixel) by comparing the overlap, same idea as height.
+  const maxWidthDelta = Number(process.env.COGNARA_R18_MAX_WIDTH_DELTA || '2');
+  const widthDelta = Math.abs(base.width - got.width);
+  if (widthDelta > maxWidthDelta) {
     console.error(`${spot.slug}: width ${got.width} != baseline ${base.width}`);
     failed = true;
     continue;
@@ -46,17 +49,30 @@ for (const spot of manifest.spots) {
     failed = true;
     continue;
   }
-  const rowBytes = base.width * 4;
-  const baseData = base.data.subarray(0, rowBytes * height);
-  const gotData = got.data.subarray(0, rowBytes * height);
-  if (base.height !== got.height) {
-    console.warn(`${spot.slug}: comparing top ${height}px (${base.width}x${base.height} vs ${got.width}x${got.height})`);
+  const width = Math.min(base.width, got.width);
+  const cropRows = (png, w, h) => {
+    if (png.width === w) {
+      return png.data.subarray(0, w * h * 4);
+    }
+    const out = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const src = y * png.width * 4;
+      png.data.copy(out, y * w * 4, src, src + w * 4);
+    }
+    return out;
+  };
+  const baseData = cropRows(base, width, height);
+  const gotData = cropRows(got, width, height);
+  if (base.width !== got.width || base.height !== got.height) {
+    console.warn(
+      `${spot.slug}: comparing top-left ${width}x${height} (${base.width}x${base.height} vs ${got.width}x${got.height})`,
+    );
   }
-  const diffPixels = pixelmatch(baseData, gotData, null, base.width, height, {
+  const diffPixels = pixelmatch(baseData, gotData, null, width, height, {
     threshold: 0.2,
     includeAA: false,
   });
-  const ratio = diffPixels / (base.width * height);
+  const ratio = diffPixels / (width * height);
   const maxRatio = Number(
     process.env.COGNARA_R18_MAX_DIFF_RATIO ||
       ratioConfig[spot.slug] ||
