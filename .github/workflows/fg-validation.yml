@@ -122,6 +122,8 @@ jobs:
         env:
           COGNARA_RUNTIME_BINARY: /tmp/cognara-dev
           COGNARA_PREPARE_SCHEMA9_BINARY: /tmp/cognara-prepare-schema9
+          # After the long -race platform suite, delivery can take >120s on busy runners.
+          COGNARA_OUTBOX_SMOKE_TIMEOUT_SEC: '180'
         run: python3 scripts/outbox_mysql_dev_smoke.py
       - name: Runbook smoke summary artifact
         if: always()
