@@ -87,9 +87,16 @@ __pycache__/
 !/backend/platform/internal/
 /backend/platform/internal/*
 !/backend/platform/internal/platform/
+!/backend/platform/internal/runtime/
+/backend/platform/internal/runtime/*
+!/backend/platform/internal/runtime/startup.go
+!/backend/platform/internal/runtime/startup_test.go
 !/backend/platform/internal/router/
 /backend/platform/internal/router/*
 !/backend/platform/internal/router/routes_chat.go
+!/backend/platform/internal/router/router.go
+!/backend/platform/internal/router/rbac.go
+!/backend/platform/internal/router/authkit_public_routes_test.go
 !/backend/platform/internal/agent/
 /backend/platform/internal/agent/*
 !/backend/platform/internal/agent/continue.go

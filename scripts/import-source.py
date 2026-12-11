@@ -39,6 +39,12 @@ PATCH_POSTCONDITIONS = {
         ('backend/platform/internal/router/router.go', 'authKitEnabled bool'),
         ('backend/platform/internal/router/authkit_public_routes_test.go', 'func TestApplicationSessionRequests(t *testing.T)'),
     ),
+    # Superseded by authkit public-route middleware; keep marker so bootstrap does
+    # not require the older auth-mode-only hunk to reverse-apply.
+    'cbdcebab-weknora-public-auth-mode.patch': (
+        ('backend/platform/internal/router/router.go', 'Login screens need the F/G authentication mode before a session exists.'),
+        ('backend/platform/internal/router/router.go', '/api/v1/cognitive/auth-mode'),
+    ),
 }
 PATCH_LEGACY_BACKOUTS = {
     'cbdcebab-z-authkit-public-routes.patch':
