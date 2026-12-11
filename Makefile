@@ -1,13 +1,17 @@
 GO ?= go
 DE_PORT ?= 8033
 FG_PORT ?= 8080
-.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-abc-seed check-abc-composition check-r14-continuation check-host-compile check-host-session check-host-session-live validate-fg-ae-status
+.PHONY: bootstrap init-de dev-api dev-api-de dev-de dev-ui fg-de-smoke check check-de check-abc-seed check-abc-composition check-r14-continuation check-host-compile check-host-session check-host-session-live validate-fg-ae-status build-cognara-server
 
 bootstrap:
 	python3 scripts/import-source.py
 
 init-de:
 	cd ontoexec && python3 -m app.init_db
+
+# Host-free Cognara F/G entry (#432). Requires COGNARA_FORMAL_ENABLED + AuthKit; no WeKnora cmd/server.
+build-cognara-server: bootstrap
+	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/cognara-server ./cmd/cognara-server
 
 dev-api: bootstrap init-de
 	cd backend/platform && $(GO) run ./cmd/cognara-dev --demo
