@@ -1,27 +1,27 @@
 ## #424 A4 投影维护交付清单
 
-- **交付分支** · [codex/issue-424-a4-projection](https://github.com/Jacksonhuf/enterprise_ai/tree/codex/issue-424-a4-projection)
+- **交付位置** · 团队仓 `main`，修复提交 [1c12a21](https://github.com/Jacksonhuf/enterprise_ai/commit/1c12a217839189b8dabcc8f815737e20e060c7ca)
 - **验收资产** · `62c8b0ca15f840aca61cc627fd7fc2f6`（`ABC-VAL supply chain`，`abc-val/supply-chain`）
 - **状态** · A4 投影维护已完成本地回归。预生产 404 的实际原因及部署验收待核实。
 
 ### 本次交付
 
-- [abc_provider.py](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/backend/src/cognitive_platform/abc_provider.py) 接入 A2 元数据更新和 A6 生效、停用提交后的刷新回调，提供宿主内部重建入口。
-- [weknora_preprod_host.py](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/backend/src/cognitive_platform/weknora_preprod_host.py) 通过专用数据库账户维护投影。宿主在进程内签发按资产限定的维护证据，增强搜索可触发缺失或过期投影的补建。
-- [test_a1_minimum_seed.py](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/backend/tests/unit/test_a1_minimum_seed.py) 覆盖同一资产空投影读取、搜索补建、重复重建和 A2/A6 提交后刷新。
-- [test_weknora_preprod_host.py](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/backend/tests/unit/test_weknora_preprod_host.py) 覆盖维护证据隔离、资产范围和专用数据库连接。
-- [trusted_host.md](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/modules/ontologymodel/docs/development/trusted_host.md#a4-projection-maintenance) 记录宿主配置和重建命令。
+- [abc_provider.py](https://github.com/Jacksonhuf/enterprise_ai/blob/1c12a217839189b8dabcc8f815737e20e060c7ca/modules/ontologymodel/backend/src/cognitive_platform/abc_provider.py) 接入 A2 元数据更新和 A6 生效、停用提交后的刷新回调，提供宿主内部重建入口。
+- [weknora_preprod_host.py](https://github.com/Jacksonhuf/enterprise_ai/blob/1c12a217839189b8dabcc8f815737e20e060c7ca/modules/ontologymodel/backend/src/cognitive_platform/weknora_preprod_host.py) 通过专用数据库账户维护投影。宿主在进程内签发按资产限定的维护证据，增强搜索可触发缺失或过期投影的补建。
+- [test_a1_minimum_seed.py](https://github.com/Jacksonhuf/enterprise_ai/blob/1c12a217839189b8dabcc8f815737e20e060c7ca/modules/ontologymodel/backend/tests/unit/test_a1_minimum_seed.py) 覆盖同一资产空投影读取、搜索补建、重复重建和 A2/A6 提交后刷新。
+- [test_weknora_preprod_host.py](https://github.com/Jacksonhuf/enterprise_ai/blob/1c12a217839189b8dabcc8f815737e20e060c7ca/modules/ontologymodel/backend/tests/unit/test_weknora_preprod_host.py) 覆盖维护证据隔离、资产范围和专用数据库连接。
+- [trusted_host.md](https://github.com/Jacksonhuf/enterprise_ai/blob/1c12a217839189b8dabcc8f815737e20e060c7ca/modules/ontologymodel/docs/development/trusted_host.md#a4-projection-maintenance) 记录宿主配置和重建命令。
 
 ### 本地证据
 
 - 使用上述资产 ID 和仓库中的供应链模型。在投影为空的情况下，A4 目录、单资产上下文和 Context Bundle 均返回 `200`，并返回同一资产。增强搜索会生成投影。
 - 从空投影重建返回 `REFRESHED`，重新装配服务后重复重建返回 `UNCHANGED`。元数据更新、停用和重新生效均能刷新或失效投影。
 - 保留 Git 原始文件字节的临时目录中，A/B/C 单元及契约测试 **752 项通过**。提交前，A4、受信宿主和相关契约定向复测 **171 项通过**。以上使用本地测试夹具。真实 MySQL 持久化、F/G 端到端和预生产重启验收待执行。
-- 源码核对确认，在 `FG_CATALOG_MODE=abc` 模式下，F 的资产目录和上下文走 A4。请求中使用的 A1 资产 ID 是授权范围和资产引用。 [F/G 选择器实现](https://github.com/Jacksonhuf/enterprise_ai/blob/codex/issue-424-a4-projection/backend/platform/internal/platform/api/a4_selector.go)
+- 源码核对确认，在 `FG_CATALOG_MODE=abc` 模式下，F 的资产目录和上下文走 A4。请求中使用的 A1 资产 ID 是授权范围和资产引用。 [F/G 选择器实现](https://github.com/Jacksonhuf/enterprise_ai/blob/1c12a217839189b8dabcc8f815737e20e060c7ca/backend/platform/internal/platform/api/a4_selector.go)
 
 ### 预生产配置与重建
 
-- [ ] 部署本分支的 A/B/C 更新。确认 `TRUSTED_HOST_ENV=preprod`，实际 adapter 为 `cognitive_platform.weknora_preprod_host:build_bindings`，且目标元数据库已有 `a4_search_projection` 表。确认 F/G 使用 `FG_CATALOG_MODE=abc`。
+- [ ] 从团队仓 `main` 部署包含 `1c12a21` 的 A/B/C 版本。确认 `TRUSTED_HOST_ENV=preprod`，实际 adapter 为 `cognitive_platform.weknora_preprod_host:build_bindings`，且目标元数据库已有 `a4_search_projection` 表。确认 F/G 使用 `FG_CATALOG_MODE=abc`。
 - [ ] 通过受管环境同时配置 `ABC_A4_PROJECTION_USER` 和 `ABC_A4_PROJECTION_PASSWORD`。该账户仅需对目标元数据库的 `a4_search_projection` 表有 `SELECT`、`INSERT`、`UPDATE` 权限。
 - [ ] 在 `ABC_PREPROD_POLICY_FILE` 的 `principals` 中添加内部维护条目 `a4-projection-maintenance`。条目的 `assets` 包含验收资产 ID，`models` 包含对应的 `domain`、`model`、`version`。版本以现场 A6 当前生效记录为准。另行核对验收管理员的目录和逐资产授权。
 - [ ] 在 `modules/ontologymodel` 下，使用部署的 Python 和与 A/B/C trusted host 相同的受管环境，连续执行两次下方命令。已有一致投影时，两次均可返回 `UNCHANGED`。
