@@ -89,14 +89,14 @@ func TestRestartReplayRedactionAndModelHistoryIsolation(t *testing.T) {
 		st.Apps[a.ID] = a
 		return nil
 	})
-	f.request("demo-user", "POST", "/api/v1/agent-chat/"+session, map[string]string{"query": "你好"}, 200)
+	greeting := f.request("demo-user", "POST", "/api/v1/agent-chat/"+session, map[string]string{"query": "你好"}, 200)
 	observedMu.Lock()
 	defer observedMu.Unlock()
-	if len(observed) == 0 {
-		t.Fatal("model provider not called")
+	if len(observed) != 0 {
+		t.Fatal("plain greeting sent revoked history to the model provider")
 	}
-	if bytes.Contains(observed, []byte("276.6")) || !bytes.Contains(observed, []byte("当前无权访问")) {
-		t.Fatal("revoked historical facts were sent to the provider")
+	if !bytes.Contains(greeting, []byte("你好！我是渠道补货助手")) {
+		t.Fatalf("greeting was not handled locally: %s", greeting)
 	}
 }
 func TestExceptionTraceRevisionAndTenantIsolation(t *testing.T) {

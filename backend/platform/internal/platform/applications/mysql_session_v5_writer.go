@@ -25,11 +25,13 @@ func cloneSessionMap(in map[string]Session) map[string]Session {
 		if s.PendingToolTurn != nil {
 			pending := *s.PendingToolTurn
 			pending.Calls = append([]ToolCallReceipt(nil), s.PendingToolTurn.Calls...)
+			pending.HistoryResources = append([]ResourceUse(nil), s.PendingToolTurn.HistoryResources...)
 			if pending.Continuation != nil {
 				c := *pending.Continuation
 				c.Messages = append(json.RawMessage(nil), c.Messages...)
 				c.Result = append(json.RawMessage(nil), c.Result...)
 				c.Resources = append([]ResourceUse(nil), c.Resources...)
+				c.HistoryResources = append([]ResourceUse(nil), c.HistoryResources...)
 				c.Plan = CloneExecutionPlan(c.Plan)
 				pending.Continuation = &c
 			}
