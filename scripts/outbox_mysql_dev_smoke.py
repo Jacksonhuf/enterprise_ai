@@ -116,6 +116,7 @@ def main() -> int:
     )
     procs = [peer, fg]
     base = f"http://127.0.0.1:{fg_port}"
+    peer_base = f"http://127.0.0.1:{peer_port}"
 
     def stop(*_):
         for p in procs:
@@ -131,6 +132,7 @@ def main() -> int:
 
     try:
         deadline = time.monotonic() + 30
+        readiness: dict[str, str] = {}
         while time.monotonic() < deadline:
             if fg.poll() is not None or peer.poll() is not None:
                 fg_out = fg.stdout.read() if fg.stdout and fg.poll() is not None else ""
@@ -139,14 +141,24 @@ def main() -> int:
                     f"cognara-dev exited early (fg={fg.poll()}, peer={peer.poll()})\n"
                     f"fg output:\n{fg_out}\npeer output:\n{peer_out}"
                 )
-            try:
-                if http_json(base, "/ready").get("status") == "UP":
-                    break
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
-                pass
+            for name, address in (("producer", base), ("peer", peer_base)):
+                try:
+                    readiness[name] = str(
+                        http_json(address, "/ready", bearer="demo-admin").get(
+                            "status", "UNKNOWN"
+                        )
+                    )
+                except (
+                    urllib.error.URLError,
+                    TimeoutError,
+                    json.JSONDecodeError,
+                ):
+                    readiness[name] = "UNREACHABLE"
+            if readiness == {"producer": "UP", "peer": "UP"}:
+                break
             time.sleep(0.15)
         else:
-            raise RuntimeError("FG not ready")
+            raise RuntimeError(f"cognara-dev instances not ready: {readiness}")
 
         sid = http_json(
             base,

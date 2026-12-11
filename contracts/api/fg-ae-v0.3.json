@@ -1304,6 +1304,12 @@
           },
           "tool_call_id": {
             "$ref": "#/components/schemas/ID"
+          },
+          "plan_step_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
           }
         },
         "required": [
@@ -1856,6 +1862,38 @@
           },
           "arguments": {
             "type": "object"
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "plan_id"
+            ],
+            "additionalProperties": false
+          },
+          "step": {
+            "type": "object",
+            "properties": {
+              "step_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "step_id"
+            ],
+            "additionalProperties": false
           },
           "correlation_context": {
             "$ref": "#/components/schemas/Correlation"

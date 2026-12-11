@@ -150,7 +150,7 @@ X-Request-ID，使一次业务请求的身份、判权和执行调用可串联�
 D/E调用HTTP C2/G1时同样携带X-Request-ID：优先复用当前执行correlation request_id，
 缺失或非法时生成安全`request_`值。该头只用于跨服务追踪，不改C2/G1业务载荷。
 
-FGX-07的D/E同步路由同样在认证和Idempotency-Key检查后校验完整`ServiceExecutionRequest`：`service_ref`、`channel`、`arguments`、`correlation_context`均必填，渠道固定为`INTERNAL_APPLICATION`，关联上下文的四个ID完整且长度不超过128；未知字段与错误类型不进入资源授权、服务查询或执行。合法请求保持原服务门面参数不变。异步任务入口在可选`operation=SERVICE_EXECUTION`外层下复用同一服务请求校验，非法请求不创建任务或启动worker。
+FGX-07的D/E同步路由同样在认证和Idempotency-Key检查后校验完整`ServiceExecutionRequest`：`service_ref`、`channel`、`arguments`、`correlation_context`均必填，渠道固定为`INTERNAL_APPLICATION`，关联上下文的四个ID完整且长度不超过128；未知字段与错误类型不进入资源授权、服务查询或执行。F/G有界计划可选携带`plan{plan_id,revision}`、`step{step_id,index}`及`correlation_context.plan_step_key`，D/E会将它们原样带入子执行证据关联；其余未知字段仍拒绝。合法请求保持原服务门面参数不变。异步任务入口在可选`operation=SERVICE_EXECUTION`外层下复用同一服务请求校验，非法请求不创建任务或启动worker。
 
 FGX-06直接执行与FGX-07服务执行均在服务身份/委托认证后、请求体和
 Idempotency-Key业务处理前强制合法X-Request-ID。缺失、超长或含非法字符的请求

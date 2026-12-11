@@ -513,6 +513,13 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             continue
 
         payload = _resolve(copy.deepcopy(raw), scope)
+        correlation_context = {
+            "request_id": rid,
+            "application_id": (correlation or {}).get("application_id", "e-runtime"),
+        }
+        plan_step_key = (correlation or {}).get("plan_step_key")
+        if plan_step_key:
+            correlation_context["plan_step_key"] = plan_step_key
         env = {
             "task_id": f"tsk_{task_namespace}_{sid}",
             "capability_type": cap,
@@ -521,10 +528,13 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             },
             "payload": payload,
             "execution_options": {"limit": 100, "timeout_ms": 5000},
-            "correlation_context": {"request_id": rid,
-                                    "application_id": (correlation or {}).get("application_id", "e-runtime")},
+            "correlation_context": correlation_context,
             "principal_context": principal or {},
         }
+        if (correlation or {}).get("plan"):
+            env["plan"] = correlation["plan"]
+        if (correlation or {}).get("step"):
+            env["step"] = correlation["step"]
         try:
             result, _ = d.handle(env)
         except DeError:

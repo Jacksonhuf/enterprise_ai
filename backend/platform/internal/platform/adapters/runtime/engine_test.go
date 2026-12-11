@@ -46,8 +46,26 @@ func fixtureModel(t *testing.T, toolArgs string) (*Registry, *atomic.Int32) {
 		}
 		var chunk any
 		if !hasResult {
-			if len(req.Tools) != 2 {
-				t.Errorf("expected only the two selected controlled tools, got %d", len(req.Tools))
+			wantTools := map[string]bool{
+				"cognitive_call_service":      true,
+				"cognitive_discover_assets":   true,
+				"cognitive_get_asset_context": true,
+				"cognitive_update_plan":       true,
+			}
+			if len(req.Tools) != len(wantTools) {
+				t.Errorf("expected the four selected controlled tools, got %d", len(req.Tools))
+			}
+			for _, raw := range req.Tools {
+				tool, _ := raw.(map[string]any)
+				function, _ := tool["function"].(map[string]any)
+				name, _ := function["name"].(string)
+				if !wantTools[name] {
+					t.Errorf("unexpected controlled tool %q", name)
+				}
+				delete(wantTools, name)
+			}
+			if len(wantTools) != 0 {
+				t.Errorf("missing controlled tools: %v", wantTools)
 			}
 			chunk = map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "provider-call", "type": "function", "function": map[string]any{"name": "cognitive_call_service", "arguments": toolArgs}}}}, "finish_reason": "tool_calls"}}}
 		} else {

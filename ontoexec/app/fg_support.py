@@ -165,6 +165,24 @@ SERVICE_EXECUTION_REQUEST = Draft7Validator({
         },
         "channel": {"type": "string", "const": "INTERNAL_APPLICATION"},
         "arguments": {"type": "object"},
+        "plan": {
+            "type": "object",
+            "properties": {
+                "plan_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "revision": {"type": "integer", "minimum": 1},
+            },
+            "required": ["plan_id"],
+            "additionalProperties": False,
+        },
+        "step": {
+            "type": "object",
+            "properties": {
+                "step_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "index": {"type": "integer", "minimum": 1},
+            },
+            "required": ["step_id"],
+            "additionalProperties": False,
+        },
         "correlation_context": {
             "type": "object",
             "properties": {
@@ -180,6 +198,12 @@ SERVICE_EXECUTION_REQUEST = Draft7Validator({
                     "maxLength": 128,
                 },
                 "tool_call_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "plan_step_key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9._:-]+$",
+                },
             },
             "required": [
                 "turn_id",

@@ -17,7 +17,6 @@ import (
 
 func continuationSession(session app.Session, c app.ModelContinuation) app.Session {
 	pending := *session.PendingToolTurn
-	pending.HistoryResources = append([]app.ResourceUse(nil), c.HistoryResources...)
 	executionIDs := append([]string(nil), c.ExecutionIDs...)
 	if len(executionIDs) == 0 && c.ExecutionID != "" {
 		executionIDs = []string{c.ExecutionID}
@@ -139,26 +138,10 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		return err
 	}
 	engine := &agentruntime.Engine{
-		Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource,
-		Plan:          session.ActivePlan,
-		RecordPlan:    s.planRevisionRecorder(p, session, pending.TurnID, pending.UserMessage, pending.AssistantMessageID),
-		SavePlanState: s.savePlanState(p, session, pending.TurnID),
-		RecordCall: s.toolCallRecorder(
-			p, session, pending.TurnID, pending.UserMessage, pending.AssistantMessageID,
-		),
-		RecordContinuation: s.modelContinuationRecorder(
-			p, session, pending.TurnID, pending.DisableTitle,
-		),
-		CheckRun: func(checkCtx context.Context) error {
-			return s.checkChatLease(checkCtx, p, session, pending.TurnID)
-		},
+		Models: s.Models, ResolveHostModel: s.hostModelResolver(p),
+		Client: s.Client, ABC: a4Client, Authorize: s.CanResource,
 	}
-	toolPrincipal := p
-	toolPrincipal.Purpose = "application_turn"
-	result, err := engine.ContinueRun(ctx, agentruntime.Request{
-		Principal: toolPrincipal, Release: release, Session: session,
-		MessageID: pending.AssistantMessageID, Query: pending.UserMessage.Content,
-	}, *c, pending.UserMessage.Content)
+	content, err := engine.ExplainContinuation(ctx, release.Config.ModelPrompt.ModelID, *c)
 	if err != nil {
 		if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
 			return stateErr
@@ -168,6 +151,17 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 			return contractError
 		}
 		return fail(503, "CAPABILITY_UNAVAILABLE", "模型恢复未完成，原执行仍需核对")
+	}
+	result := agentruntime.Result{
+		Content: content, ServiceResult: append(json.RawMessage(nil), c.Result...),
+		ExecutionID: c.ExecutionID, ExecutionIDs: append([]string(nil), c.ExecutionIDs...),
+		CheckedResources: append([]agentruntime.ResourceCheck(nil), c.Resources...),
+	}
+	if len(result.ExecutionIDs) == 0 && result.ExecutionID != "" {
+		result.ExecutionIDs = []string{result.ExecutionID}
+	}
+	if c.Plan != nil {
+		result.PlanID, result.PlanRevision = c.Plan.ID, c.Plan.Revision
 	}
 	if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
 		return stateErr
@@ -196,7 +190,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	if err = s.completeServiceTurn(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, answer.Resources, pending.DisableTitle, requestID(r)); err != nil {
 		return err
 	}
-	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": true})
+	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": false})
 	return nil
 }
 
