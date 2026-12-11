@@ -3,9 +3,9 @@
 ## 状态
 
 - Issue：https://github.com/Jacksonhuf/enterprise_ai/issues/432
-- Phase 1 启动：`cmd/cognara-server` + `api.NewStandaloneRuntime*`
+- PR：https://github.com/Jacksonhuf/enterprise_ai/pull/434
 
-## Phase 1 已交付
+## Phase 1 — 独立入口（已交付）
 
 | 项 | 说明 |
 |---|---|
@@ -13,7 +13,27 @@
 | 装配 | `api.NewStandaloneRuntime` / `NewStandaloneRuntimeFromEnv` |
 | 身份 | 强制 AuthKit；拒绝 demo；拒绝 WeKnora host principal 回退 |
 | 监听 | `COGNARA_LISTEN_ADDR`（默认 `127.0.0.1:8080`）或 `-listen` |
-| 非目标 | 不删除水合 WeKnora 树；不切预生产流量 |
+| 构建 | `make build-cognara-server` |
+
+## Phase 2 — Session 自持（本轮）
+
+| 项 | 说明 |
+|---|---|
+| HTTP 装配 | `assembleFormalHTTPRuntime`：独立路径不再经 `host.ApplicationSessions` 包装 |
+| 路由自持 | standalone Handler 直接提供 `/api/v1/sessions*`、`agent-chat`、`continue-stream`、`messages` |
+| 门禁 | `cmd/cognara-server/independence_test.go` 禁止 import dig/host/handler/router |
+| 部署样例 | `deployment/preprod/cognara-server.service.example` |
+
+过渡期：水合 WeKnora `cmd/server` + `patches/weknora` 仍可运行；**新生产目标入口为 `cognara-server`**。切流前勿禁用现网 unit。
+
+### 切流检查清单（预生产）
+
+1. AuthKit env 与现网一致（`deployment/preprod/authkit.env.example`）
+2. `COGNARA_FORMAL_*`、store、D/E `COGNARA_COGNITIVE_URL` 指向同一后端
+3. `make build-cognara-server` 产出二进制
+4. 并行拉起 `cognara-server` 于备用端口，验证 `auth-mode`、登录、会话列表、提问
+5. Tunnel / 反代 `/api` 切到新监听；保留旧 unit 回滚
+6. 确认不再依赖 WeKnora 原生 Session 路由补丁
 
 ### 启动（示例）
 
@@ -24,7 +44,6 @@ export COGNARA_STORE_PATH=/data/cognara.sqlite
 export COGNARA_COGNITIVE_URL=http://127.0.0.1:8033
 export COGNARA_SERVICE_TOKEN=...
 export COGNARA_SIGNING_KEY=...   # ≥16 bytes
-# AuthKit（必填）
 export COGNARA_AUTHKIT_ENABLED=true
 export COGNARA_AUTHKIT_ISSUER_URL=https://idp.example/realms/cognara
 export COGNARA_AUTHKIT_CLIENT_ID=cognara
@@ -38,8 +57,11 @@ cd backend/platform
 go run -tags=nomsgpack ./cmd/cognara-server
 ```
 
-与 `cognara-dev --demo` 的差异：本入口禁止演示身份，且不依赖 WeKnora `cmd/server` / dig。
+与 `cognara-dev --demo`：本入口禁止演示身份。  
+与 WeKnora `cmd/server`：本入口不注册 dig，不加载 `adapters/host` Session 分流。
 
-## 后续阶段
+## Phase 3–4（未做）
 
-见 Issue #432 正文 Phase 2–4（Session 混挂、runtime 引擎、A/B/C 与前端洁净）。
+- 替换 `adapters/runtime` 对 WeKnora AgentEngine 的编译依赖
+- Go module 去品牌化（可选）
+- 废弃 `weknora_preprod_host.py`；前端仅保留 Cognara 壳

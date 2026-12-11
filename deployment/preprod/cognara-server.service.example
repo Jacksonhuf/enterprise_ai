@@ -1,0 +1,25 @@
+# Example systemd unit for host-free Cognara F/G (#432 Phase 2).
+# Copy beside the existing WeKnora-hosted unit; do not enable until AuthKit
+# env and cutover checklist in issue-432-weknora-host-decoupling.md are ready.
+#
+# Difference from cognara-weknora / cmd/server:
+# - Binary is cmd/cognara-server (no dig, no WeKnora session route patches)
+# - Requires COGNARA_FORMAL_ENABLED=true and COGNARA_AUTHKIT_ENABLED=true
+# - Serves /api/v1/sessions, agent-chat, continue-stream on the same process
+
+[Unit]
+Description=Cognara F/G standalone server (no WeKnora host)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/cognara
+EnvironmentFile=-/opt/cognara/cognara-server.env
+EnvironmentFile=-/opt/cognara/authkit.env
+ExecStart=/opt/cognara/bin/cognara-server -listen ${COGNARA_LISTEN_ADDR}
+Restart=on-failure
+RestartSec=3
+# Keep secrets out of the unit file; use EnvironmentFile only.
+
+[Install]
+WantedBy=multi-user.target

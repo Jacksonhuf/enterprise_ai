@@ -9,6 +9,9 @@ import (
 
 // StandaloneRuntime is an F/G HTTP runtime that does not register into the
 // WeKnora dig container or cmd/server. AuthKit is mandatory.
+//
+// Phase 2 (#432): session, chat, continue-stream and cognitive routes are served
+// directly from Server.Handler — no host.ApplicationSessions diversion.
 type StandaloneRuntime struct {
 	Handler http.Handler
 	Cleanup func() error
@@ -25,7 +28,8 @@ func NewStandaloneRuntimeFromEnv() (*StandaloneRuntime, error) {
 }
 
 // NewStandaloneRuntime builds a host-free Cognara server. It refuses demo
-// identities and WeKnora host-principal fallback.
+// identities and WeKnora host-principal fallback, and assembles HTTP without
+// wrapping through adapters/host.
 func NewStandaloneRuntime(cfg FormalPlatformConfig) (*StandaloneRuntime, error) {
 	if !cfg.Enabled {
 		return nil, errors.New("cognara-server requires COGNARA_FORMAL_ENABLED=true")
@@ -40,21 +44,21 @@ func NewStandaloneRuntime(cfg FormalPlatformConfig) (*StandaloneRuntime, error) 
 	if err != nil {
 		return nil, err
 	}
-	sessions, cleanup, err := buildFormalPlatformRuntimeWithAuth(cfg, nil, nil, nil, directory)
+	runtime, err := assembleFormalHTTPRuntime(cfg, nil, nil, nil, directory)
 	if err != nil {
 		return nil, err
 	}
-	if sessions == nil || sessions.Handler == nil || cleanup == nil {
-		if cleanup != nil {
-			_ = cleanup()
+	if runtime == nil || runtime.Handler == nil || runtime.Cleanup == nil {
+		if runtime != nil && runtime.Cleanup != nil {
+			_ = runtime.Cleanup()
 		}
 		return nil, errors.New("standalone runtime missing HTTP handler")
 	}
-	if !sessions.AuthKitEnabled {
-		_ = cleanup()
+	if !runtime.AuthKitEnabled {
+		_ = runtime.Cleanup()
 		return nil, errors.New("cognara-server requires standalone AuthKit; set COGNARA_AUTHKIT_ENABLED=true")
 	}
-	return &StandaloneRuntime{Handler: sessions.Handler, Cleanup: cleanup}, nil
+	return &StandaloneRuntime{Handler: runtime.Handler, Cleanup: runtime.Cleanup}, nil
 }
 
 // StandaloneListenAddr returns COGNARA_LISTEN_ADDR or the loopback default.

@@ -343,6 +343,12 @@ func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSess
 	return buildFormalPlatformRuntimeWithAuth(cfg, nil, nil, nil, directory)
 }
 
+type formalHTTPRuntime struct {
+	Handler        http.Handler
+	Cleanup        func() error
+	AuthKitEnabled bool
+}
+
 func buildFormalPlatformRuntimeWithAuth(
 	cfg FormalPlatformConfig,
 	auth interfaces.UserService,
@@ -350,14 +356,34 @@ func buildFormalPlatformRuntimeWithAuth(
 	tools *hostMCP,
 	directory governance.IdentityDirectory,
 ) (*host.ApplicationSessions, types.CleanupFunc, error) {
+	runtime, err := assembleFormalHTTPRuntime(cfg, auth, hostModels, tools, directory)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &host.ApplicationSessions{
+		Handler:        runtime.Handler,
+		AuthKitEnabled: runtime.AuthKitEnabled,
+	}, runtime.Cleanup, nil
+}
+
+// assembleFormalHTTPRuntime builds the F/G HTTP stack without requiring the
+// WeKnora dig container. The transitional cmd/server path wraps the result in
+// host.ApplicationSessions; cognara-server uses it directly.
+func assembleFormalHTTPRuntime(
+	cfg FormalPlatformConfig,
+	auth interfaces.UserService,
+	hostModels interfaces.ModelService,
+	tools *hostMCP,
+	directory governance.IdentityDirectory,
+) (*formalHTTPRuntime, error) {
 	store, err := openFormalStore(cfg)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open formal cognara store: %w", err)
+		return nil, fmt.Errorf("open formal cognara store: %w", err)
 	}
 	models, err := agentruntime.Load(cfg.ModelConfigPath)
 	if err != nil {
 		_ = store.Close()
-		return nil, nil, fmt.Errorf("load formal cognara model config: %w", err)
+		return nil, fmt.Errorf("load formal cognara model config: %w", err)
 	}
 	client := &cognitive.Client{
 		BaseURL:      cfg.CognitiveURL,
@@ -367,16 +393,16 @@ func buildFormalPlatformRuntimeWithAuth(
 	authKitConfig, err := authkit.ConfigFromEnv(os.Getenv)
 	if err != nil {
 		_ = store.Close()
-		return nil, nil, fmt.Errorf("configure standalone authkit: %w", err)
+		return nil, fmt.Errorf("configure standalone authkit: %w", err)
 	}
 	authKit, err := authkit.New(context.Background(), authKitConfig)
 	if err != nil {
 		_ = store.Close()
-		return nil, nil, fmt.Errorf("initialize standalone authkit: %w", err)
+		return nil, fmt.Errorf("initialize standalone authkit: %w", err)
 	}
 	if authKit == nil && !cfg.allowHostIdentityForTests {
 		_ = store.Close()
-		return nil, nil, errors.New(
+		return nil, errors.New(
 			"standalone AuthKit is required when COGNARA_FORMAL_ENABLED=true; set COGNARA_AUTHKIT_ENABLED=true",
 		)
 	}
@@ -398,7 +424,7 @@ func buildFormalPlatformRuntimeWithAuth(
 	revocations, revErr := openFormalRevocationChecker(context.Background(), store)
 	if revErr != nil {
 		_ = store.Close()
-		return nil, nil, revErr
+		return nil, revErr
 	}
 	identityResolver := HostBrowserIdentityResolver(cfg.DefaultScope)
 	authLoginURL := cfg.SSOLoginURL
@@ -436,7 +462,7 @@ func buildFormalPlatformRuntimeWithAuth(
 	handler, err := server.FormalSessionHandler()
 	if err != nil {
 		_ = store.Close()
-		return nil, nil, err
+		return nil, err
 	}
 
 	var internalServer *http.Server
@@ -444,7 +470,7 @@ func buildFormalPlatformRuntimeWithAuth(
 		listener, listenErr := net.Listen("tcp", cfg.InternalListenAddr)
 		if listenErr != nil {
 			_ = store.Close()
-			return nil, nil, fmt.Errorf("listen formal cognara internal endpoint %s: %w", cfg.InternalListenAddr, listenErr)
+			return nil, fmt.Errorf("listen formal cognara internal endpoint %s: %w", cfg.InternalListenAddr, listenErr)
 		}
 		internalServer = &http.Server{
 			Addr:              listener.Addr().String(),
@@ -486,10 +512,11 @@ func buildFormalPlatformRuntimeWithAuth(
 		return errors.Join(errs...)
 	}
 
-	return &host.ApplicationSessions{
+	return &formalHTTPRuntime{
 		Handler:        handler,
+		Cleanup:        cleanup,
 		AuthKitEnabled: authKit != nil,
-	}, cleanup, nil
+	}, nil
 }
 
 func openFormalRevocationChecker(ctx context.Context, store *app.Store) (governance.RevocationChecker, error) {
