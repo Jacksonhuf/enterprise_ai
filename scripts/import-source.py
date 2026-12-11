@@ -10,11 +10,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+REPO_DIR = Path(__file__).resolve().parents[1]
 SOURCE = 'https://github.com/Jacksonhuf/WeKnora.git'
 REVISION = 'cbdcebabf48c5ee2d6868b370326aa8341703f62'
-STAMP = ROOT / '.source-revision'
-PATCHES = ROOT / 'patches' / 'weknora'
+STAMP = REPO_DIR / '.source-revision'
+PATCHES = REPO_DIR / 'patches' / 'weknora'
 PATCH_POSTCONDITIONS = {
     'cbdcebab-r15-route-count.patch': (
         ('backend/platform/cmd/server/main.go', 'runtime.LogGinRouteCount(context.Background(), router)'),
@@ -25,12 +25,13 @@ PATCH_POSTCONDITIONS = {
     'cbdcebab-r15-session-routing.patch': (
         ('backend/platform/internal/router/rbac.go', 'applicationSessions *host.ApplicationSessions'),
         ('backend/platform/internal/router/router.go', 'rbacGuards.applicationSessions = params.ApplicationSessions'),
-        ('backend/platform/internal/router/routes_chat.go', 'g.applicationSessions.Dispatch("session_id")'),
         ('backend/platform/internal/router/routes_chat.go', 'host.RequireNativeSession'),
+        ('backend/platform/internal/router/routes_chat.go', 'host.RequireNativeSessionParam("id")'),
+        # Issue #432: WeKnora routes stay native-only; Cognara owns /api/v1/cognitive/* via cognara-server.
+        ('backend/platform/internal/router/routes_chat.go', 'agentChat.POST("/:session_id", host.RequireNativeSession, handler.AgentQA)'),
     ),
     'cbdcebab-r15-z-formal-platform-wiring.patch': (
-        ('backend/platform/cmd/server/main.go', 'platformapi.RegisterFormalPlatformFromEnv(c)'),
-        ('backend/platform/internal/router/routes_chat.go', 'cognitive := g.apiKeyGroup(r.Group("/cognitive", g.Viewer())'),
+        ('backend/platform/cmd/server/main.go', 'RefuseWeKnoraHostFormalMixing()'),
         ('backend/platform/internal/router/routes_chat.go', 'host.RequireNativeSessionParam("id")'),
     ),
     'cbdcebab-z-authkit-public-routes.patch': (
@@ -57,21 +58,21 @@ REQUIRED_SOURCE_DIRS = (
 )
 
 
-def missing_sources(root: Path) -> list[str]:
+def missing_sources(workspace: Path) -> list[str]:
     """Return every required hydrated path absent from one checkout."""
     missing = [
         relative for relative in REQUIRED_SOURCE_FILES
-        if not (root / relative).is_file()
+        if not (workspace / relative).is_file()
     ]
     missing.extend(
         relative for relative in REQUIRED_SOURCE_DIRS
-        if not (root / relative).is_dir()
+        if not (workspace / relative).is_dir()
     )
     return missing
 
 
-def source_complete(root: Path) -> bool:
-    return not missing_sources(root)
+def source_complete(workspace: Path) -> bool:
+    return not missing_sources(workspace)
 
 def copy_missing(source: Path, target: Path):
     if source.is_dir():
@@ -83,27 +84,27 @@ def copy_missing(source: Path, target: Path):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
 
-def patch_postconditions_hold(name: str, root: Path = ROOT) -> bool:
+def patch_postconditions_hold(name: str, workspace: Path = REPO_DIR) -> bool:
     markers = PATCH_POSTCONDITIONS.get(name)
     if not markers:
         return False
     for relative, marker in markers:
-        path = root / relative
+        path = workspace / relative
         if not path.is_file() or marker not in path.read_text(encoding='utf-8'):
             return False
     return True
 
-def backout_legacy_patch(name: str, root: Path = ROOT) -> bool:
+def backout_legacy_patch(name: str, workspace: Path = REPO_DIR) -> bool:
     """Remove a known prior patch revision before applying its replacement."""
     legacy_name = PATCH_LEGACY_BACKOUTS.get(name)
     if not legacy_name:
         return False
-    legacy = root / 'patches' / 'weknora' / 'legacy' / legacy_name
+    legacy = workspace / 'patches' / 'weknora' / 'legacy' / legacy_name
     if not legacy.is_file():
         return False
     check = subprocess.run(
         ['git', 'apply', '--recount', '--ignore-whitespace', '--reverse', '--check', str(legacy)],
-        cwd=root,
+        cwd=workspace,
         capture_output=True,
         text=True,
     )
@@ -111,42 +112,42 @@ def backout_legacy_patch(name: str, root: Path = ROOT) -> bool:
         return False
     subprocess.run(
         ['git', 'apply', '--recount', '--ignore-whitespace', '--reverse', str(legacy)],
-        cwd=root,
+        cwd=workspace,
         check=True,
     )
     print(f'Backed out legacy upstream patch: {legacy.name}')
     return True
 
-def apply_patches(root: Path = ROOT):
-    patches = root / 'patches' / 'weknora'
+def apply_patches(workspace: Path = REPO_DIR):
+    patches = workspace / 'patches' / 'weknora'
     if not patches.is_dir():
         return
     for patch in sorted(patches.glob('*.patch')):
-        backout_legacy_patch(patch.name, root)
+        backout_legacy_patch(patch.name, workspace)
         check = subprocess.run(
             ['git', 'apply', '--recount', '--ignore-whitespace', '--check', str(patch)],
-            cwd=root,
+            cwd=workspace,
             capture_output=True,
             text=True,
         )
         if check.returncode == 0:
             subprocess.run(
                 ['git', 'apply', '--recount', '--ignore-whitespace', str(patch)],
-                cwd=root,
+                cwd=workspace,
                 check=True,
             )
             print(f'Applied upstream patch: {patch.name}')
             continue
         reverse = subprocess.run(
             ['git', 'apply', '--recount', '--ignore-whitespace', '--reverse', '--check', str(patch)],
-            cwd=root,
+            cwd=workspace,
             capture_output=True,
             text=True,
         )
         if reverse.returncode == 0:
             print(f'Pinned upstream patch already applied: {patch.name}')
             continue
-        if patch_postconditions_hold(patch.name, root):
+        if patch_postconditions_hold(patch.name, workspace):
             print(f'Pinned upstream patch postconditions hold: {patch.name}')
             continue
         raise SystemExit(
@@ -157,7 +158,7 @@ def main():
     if STAMP.exists():
         if STAMP.read_text().strip() != REVISION:
             raise SystemExit('Source revision mismatch. Review migration before importing another revision.')
-        if source_complete(ROOT):
+        if source_complete(REPO_DIR):
             apply_patches()
             print('Pinned upstream source is already available.')
             return
@@ -170,14 +171,14 @@ def main():
         actual = subprocess.check_output(['git', '-C', str(checkout), 'rev-parse', 'HEAD'], text=True).strip()
         if actual != REVISION:
             raise SystemExit('Upstream source revision verification failed')
-        copy_missing(checkout/'frontend', ROOT/'frontend')
-        copy_missing(checkout/'frontend/src/main.ts', ROOT/'frontend/src/upstream-main.ts')
-        backend=ROOT/'backend/platform'
+        copy_missing(checkout/'frontend', REPO_DIR/'frontend')
+        copy_missing(checkout/'frontend/src/main.ts', REPO_DIR/'frontend/src/upstream-main.ts')
+        backend=REPO_DIR/'backend/platform'
         for name in ['docs','website-docs','cmd','internal','config','migrations','third_party','licenses','testdata','client','go.mod','go.sum','LICENSE','THIRD_PARTY_NOTICES.md','VERSION']:
             copy_missing(checkout/name, backend/name)
         for name in ['client','proto']:
             copy_missing(checkout/'docreader'/name, backend/'docreader'/name)
-    missing = missing_sources(ROOT)
+    missing = missing_sources(REPO_DIR)
     if missing:
         raise SystemExit(
             'Pinned source hydration is incomplete after import: '

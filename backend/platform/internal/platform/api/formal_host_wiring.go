@@ -30,8 +30,9 @@ const (
 	defaultFormalScope       = "east"
 )
 
-// FormalPlatformConfig holds validated production configuration for wiring the
-// F/G cognitive platform inside the upstream WeKnora host DI container.
+// FormalPlatformConfig holds validated production configuration for the
+// standalone Cognara F/G process (cmd/cognara-server). Dig-based WeKnora host
+// mixing is retired; RegisterFormalPlatform remains only for package tests.
 type FormalPlatformConfig struct {
 	Enabled                      bool
 	StoreDriver                  string
@@ -48,6 +49,7 @@ type FormalPlatformConfig struct {
 	CatalogMode                  string
 	ABCBaseURL                   string
 	DefaultScope                 string
+	ListenAddr                   string
 	InternalListenAddr           string
 	StartOutboxWorker            bool
 	IdentityDirURL               string
@@ -142,12 +144,16 @@ func parseFormalPlatformConfig(getenv func(string) string) (FormalPlatformConfig
 		CatalogMode:        strings.TrimSpace(getenv("FG_CATALOG_MODE")),
 		ABCBaseURL:         strings.TrimSpace(getenv("ABC_BASE_URL")),
 		DefaultScope:       strings.TrimSpace(getenv("COGNARA_DEFAULT_SCOPE")),
+		ListenAddr:         strings.TrimSpace(getenv("COGNARA_LISTEN_ADDR")),
 		InternalListenAddr: strings.TrimSpace(getenv("COGNARA_INTERNAL_LISTEN_ADDR")),
 		StartOutboxWorker:  true,
 		IdentityDirURL:     strings.TrimSpace(getenv("COGNARA_IDENTITY_DIR_URL")),
 		IdentityDirToken:   strings.TrimSpace(getenv("COGNARA_IDENTITY_DIR_TOKEN")),
 		AuthProviderName:   strings.TrimSpace(getenv("COGNARA_AUTH_PROVIDER_NAME")),
 		SSOLoginURL:        strings.TrimSpace(getenv("COGNARA_SSO_LOGIN_URL")),
+	}
+	if cfg.ListenAddr == "" {
+		cfg.ListenAddr = "127.0.0.1:8080"
 	}
 	if cfg.DefaultScope == "" {
 		cfg.DefaultScope = defaultFormalScope
@@ -263,9 +269,26 @@ func openFormalStore(cfg FormalPlatformConfig) (*app.Store, error) {
 	}
 }
 
-// RegisterFormalPlatformFromEnv wires the F/G platform into the upstream WeKnora
-// dig container when COGNARA_FORMAL_ENABLED is true. When disabled, it is a no-op
-// so existing host startup and optional-DI behavior stay unchanged.
+// RefuseWeKnoraHostFormalMixing returns an error when COGNARA_FORMAL_ENABLED
+// asks the WeKnora cmd/server dig host to own Cognara. Production F/G must run
+// as cmd/cognara-server.
+func RefuseWeKnoraHostFormalMixing() error {
+	cfg, err := FormalPlatformConfigFromEnv()
+	if err != nil {
+		return err
+	}
+	if cfg.Enabled {
+		return errors.New(
+			"COGNARA_FORMAL_ENABLED=true is not supported on WeKnora cmd/server; " +
+				"run cmd/cognara-server as the Cognara production process",
+		)
+	}
+	return nil
+}
+
+// RegisterFormalPlatformFromEnv is retained for package tests of the retired
+// dig mixing path. Production cmd/server must call RefuseWeKnoraHostFormalMixing
+// instead of registering Cognara into the WeKnora container.
 func RegisterFormalPlatformFromEnv(container *dig.Container) error {
 	cfg, err := FormalPlatformConfigFromEnv()
 	if err != nil {
@@ -274,9 +297,8 @@ func RegisterFormalPlatformFromEnv(container *dig.Container) error {
 	return RegisterFormalPlatform(container, cfg)
 }
 
-// RegisterFormalPlatform provides *host.ApplicationSessions into container using
-// validated production configuration, registering store, outbox worker, and
-// optional internal callback HTTP server shutdown on the host ResourceCleaner.
+// RegisterFormalPlatform provides *host.ApplicationSessions into a dig container.
+// Production deployments must not use this path; prefer BuildStandaloneFormalServer.
 func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) error {
 	if !cfg.Enabled {
 		return nil
@@ -335,6 +357,33 @@ func resolveFormalIdentityDirectory(
 	return nil, nil
 }
 
+// BuildStandaloneFormalServer constructs the production Cognara F/G runtime
+// without WeKnora dig, Session dispatch, or demo identities. AuthKit is mandatory.
+func BuildStandaloneFormalServer(cfg FormalPlatformConfig) (*Server, types.CleanupFunc, error) {
+	if !cfg.Enabled {
+		return nil, nil, errors.New("standalone cognara-server requires COGNARA_FORMAL_ENABLED=true")
+	}
+	if err := cfg.Validate(); err != nil {
+		return nil, nil, err
+	}
+	cfg.allowHostIdentityForTests = false
+	directory, err := resolveFormalIdentityDirectory(cfg, nil, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	server, cleanup, err := buildFormalServer(cfg, nil, nil, nil, directory)
+	if err != nil {
+		return nil, nil, err
+	}
+	if server.AuthKit == nil {
+		_ = cleanup()
+		return nil, nil, errors.New(
+			"standalone AuthKit is required for cognara-server; set COGNARA_AUTHKIT_ENABLED=true",
+		)
+	}
+	return server, cleanup, nil
+}
+
 func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSessions, types.CleanupFunc, error) {
 	directory, err := resolveFormalIdentityDirectory(cfg, nil, nil)
 	if err != nil {
@@ -350,6 +399,28 @@ func buildFormalPlatformRuntimeWithAuth(
 	tools *hostMCP,
 	directory governance.IdentityDirectory,
 ) (*host.ApplicationSessions, types.CleanupFunc, error) {
+	server, cleanup, err := buildFormalServer(cfg, auth, hostModels, tools, directory)
+	if err != nil {
+		return nil, nil, err
+	}
+	handler, err := server.FormalSessionHandler()
+	if err != nil {
+		_ = cleanup()
+		return nil, nil, err
+	}
+	return &host.ApplicationSessions{
+		Handler:        handler,
+		AuthKitEnabled: server.AuthKit != nil,
+	}, cleanup, nil
+}
+
+func buildFormalServer(
+	cfg FormalPlatformConfig,
+	auth interfaces.UserService,
+	hostModels interfaces.ModelService,
+	tools *hostMCP,
+	directory governance.IdentityDirectory,
+) (*Server, types.CleanupFunc, error) {
 	store, err := openFormalStore(cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open formal cognara store: %w", err)
@@ -433,8 +504,7 @@ func buildFormalPlatformRuntimeWithAuth(
 		ABCBaseURL:             cfg.ABCBaseURL,
 		CatalogSource:          ResolveCatalogSource(cfg.CatalogMode, cfg.CognitiveURL),
 	}
-	handler, err := server.FormalSessionHandler()
-	if err != nil {
+	if _, err := server.FormalSessionHandler(); err != nil {
 		_ = store.Close()
 		return nil, nil, err
 	}
@@ -453,7 +523,6 @@ func buildFormalPlatformRuntimeWithAuth(
 		}
 		go func() {
 			if serveErr := internalServer.Serve(listener); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-				// Errors after shutdown are ignored; startup bind errors already returned above.
 				_ = serveErr
 			}
 		}()
@@ -486,10 +555,7 @@ func buildFormalPlatformRuntimeWithAuth(
 		return errors.Join(errs...)
 	}
 
-	return &host.ApplicationSessions{
-		Handler:        handler,
-		AuthKitEnabled: authKit != nil,
-	}, cleanup, nil
+	return server, cleanup, nil
 }
 
 func openFormalRevocationChecker(ctx context.Context, store *app.Store) (governance.RevocationChecker, error) {

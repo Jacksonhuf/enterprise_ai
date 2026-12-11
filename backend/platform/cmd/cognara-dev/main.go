@@ -33,7 +33,7 @@ func main() {
 	demo := flag.Bool("demo", false, "explicitly allow local validation identities")
 	flag.Parse()
 	if !*demo {
-		log.Fatal("This entry is development-only. Pass --demo; use the upstream host for production integration.")
+		log.Fatal("This entry is development-only. Pass --demo; use cmd/cognara-server for production.")
 	}
 	var store *app.Store
 	var e error
