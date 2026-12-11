@@ -173,7 +173,7 @@ func TestChatRunsDiscoverContextPlanServiceAndEvidence(t *testing.T) {
 	f.server.CatalogSource = "ABC_A4"
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{
-		"query": "查询补货缺口资产，读取上下文，制定计划并调用补货服务",
+		"query": "查询 SO1002 补货缺口资产，目标数量 350，读取上下文，制定计划并调用补货服务",
 	}, 200)
 
 	saved := f.store.Read().Sessions[id]
