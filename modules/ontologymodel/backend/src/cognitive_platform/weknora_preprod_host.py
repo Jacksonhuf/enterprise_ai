@@ -8,7 +8,7 @@ integration.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from hashlib import sha256
 import base64
@@ -23,13 +23,10 @@ from urllib.parse import quote
 import mysql.connector
 
 from cognitive_platform.abc_provider import (
-    AbcConnections,
-    B2Dependencies,
-    B3Dependencies,
-    build_abc_providers,
+    AbcConnections, AbcProviders, B2Dependencies, B3Dependencies, build_abc_providers,
 )
 from cognitive_platform.composition import TrustedHttpRuntime
-from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View
+from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View, asset_key
 from cognitive_platform.domains.a_assets.a6_service import (
     ReviewClaim,
     ReviewDecision,
@@ -37,9 +34,7 @@ from cognitive_platform.domains.a_assets.a6_service import (
 )
 from cognitive_platform.domains.a_assets.be11_professional import B2Approval
 from cognitive_platform.domains.a_assets.be13_professional import (
-    B3Approval,
-    MethodApproval,
-    ResourceEffectivity,
+    B3Approval, MethodApproval, ResourceEffectivity,
 )
 from cognitive_platform.domains.b_cognition.b1_model import Model
 from cognitive_platform.domains.b_cognition.b2_model import B2Reference
@@ -61,6 +56,18 @@ class WeKnoraPreprodConfigurationError(ValueError):
     """Raised when the temporary identity adapter lacks trusted inputs."""
 
 
+_PROJECTION_MAINTAINER = "a4-projection-maintenance"
+_PROJECTION_READS = frozenset({
+    ("a4.projection.read", "a4.asset"),
+    ("a4.context.summary", "a4.asset"),
+    ("a123.read", "a123.asset"),
+    ("a6.read", "a6.lifecycle"),
+    ("b1.read", "b1.model"),
+    ("b1.read", "b1.version"),
+    ("b1.list_versions", "b1.model"),
+})
+
+
 @dataclass(frozen=True, repr=False)
 class WeKnoraPreprodConfig:
     mysql_host: str
@@ -76,6 +83,8 @@ class WeKnoraPreprodConfig:
     approval_file: Path
     issuer: str
     audience: str
+    projection_user: str = ""
+    projection_password: str = field(default="", repr=False)
 
     @classmethod
     def from_environment(cls, settings: TrustedHostSettings) -> "WeKnoraPreprodConfig":
@@ -96,6 +105,10 @@ class WeKnoraPreprodConfig:
             raise WeKnoraPreprodConfigurationError(
                 "F/G service token or signing key is unavailable"
             )
+        projection_user = os.getenv("ABC_A4_PROJECTION_USER", "").strip()
+        projection_password = os.getenv("ABC_A4_PROJECTION_PASSWORD", "")
+        if bool(projection_user) != bool(projection_password):
+            raise WeKnoraPreprodConfigurationError("A4 projection account requires both user and password")
         return cls(
             mysql_host=_required_env("MYSQL_HOST"),
             mysql_port=int(_required_env("MYSQL_PORT")),
@@ -112,6 +125,8 @@ class WeKnoraPreprodConfig:
             approval_file=Path(_required_env("ABC_PREPROD_APPROVAL_FILE")),
             issuer=settings.issuer,
             audience=settings.audience,
+            projection_user=projection_user,
+            projection_password=projection_password,
         )
 
 
@@ -155,11 +170,21 @@ class WeKnoraEvidence:
     context: SecurityContext = field(repr=False)
 
 
+@dataclass(frozen=True, repr=False)
+class _ProjectionEvidence:
+    authority: object
+    asset_id: str
+
+
 class WeKnoraAuthority:
     """Verify the local WeKnora HMAC token and expose only its durable identity."""
 
     def __init__(self, config: WeKnoraPreprodConfig):
         self._config = config
+        self._projection_authority = object()
+
+    def projection_evidence(self, asset_id: str) -> object:
+        return _ProjectionEvidence(self._projection_authority, asset_id)
 
     def _claims(self, token: str) -> dict:
         if not isinstance(token, str) or len(token) > 8192:
@@ -288,6 +313,11 @@ class WeKnoraAuthority:
         return WeKnoraEvidence(token, tenant, user, context)
 
     def authenticate(self, evidence: object) -> SecurityContext | None:
+        if type(evidence) is _ProjectionEvidence:
+            if evidence.authority is not self._projection_authority or not asset_key(evidence.asset_id):
+                return None
+            principal = Principal(PrincipalKind.USER, f"{_PROJECTION_MAINTAINER}:{evidence.asset_id}")
+            return SecurityContext(CallMode.DIRECT, principal, None, _PROJECTION_MAINTAINER)
         if type(evidence) is not WeKnoraEvidence or type(evidence.token) is not str:
             return None
         try:
@@ -315,11 +345,44 @@ def _scopes(asset_id: str, owner: str, domain: str, model: str, version: str) ->
 class ExplicitGrantPolicy:
     """Exact pre-production grants; no wildcard or implicit administrator path."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, connect=None):
         self._path = path
+        self._connect = connect
         self._loaded = None
         self._mtime = None
         self._c2 = None
+
+    def _professional_scopes(self, asset_id: str) -> dict[tuple[str, str], frozenset[str]]:
+        if self._connect is None:
+            return {}
+        connection = self._connect()
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute("SELECT module_code, object_type, object_id, domain_key FROM a1_asset WHERE asset_id=%s", (asset_id,))
+            row = cursor.fetchone()
+        except (AttributeError, TypeError):
+            # Some composition tests use a non-SQL sentinel connection.
+            return {}
+        finally:
+            close = getattr(connection, "close", None)
+            if close:
+                close()
+        if not row:
+            return {}
+        module, object_type, object_id = row["module_code"], row["object_type"], row["object_id"]
+        targets: dict[tuple[str, str], frozenset[str]] = {}
+        if module == "B2":
+            scope = f"b2/{object_type.lower()}/{object_id}"
+            scopes = frozenset({scope, f"{scope}/version/1", "b2/domain/supply-chain"})
+            for action in ("b2.read", "b2.list"):
+                targets[(action, "b2.definition")] = scopes
+        elif module == "B3" and object_type == "ANALYSIS_METHOD":
+            scope = f"b32/method/{object_id}"
+            targets[("b32.read", "b32.method")] = frozenset({scope, f"{scope}/version/1"})
+        elif module == "C1":
+            scope = f"c1/resource/{object_id}"
+            targets[("c1.read", "c1.metadata")] = frozenset({scope})
+        return targets
 
     def _load(self) -> dict[str, dict[tuple[str, str], frozenset[str]]]:
         try:
@@ -375,6 +438,8 @@ class ExplicitGrantPolicy:
                 ):
                     previous = by_target.get((action, resource), frozenset())
                     by_target[(action, resource)] = previous | scopes
+                for target, scopes in self._professional_scopes(asset_id).items():
+                    by_target[target] = by_target.get(target, frozenset()) | scopes
             for model in models:
                 if type(model) is not dict or not all(
                     isinstance(model.get(field), str) and model[field]
@@ -412,9 +477,20 @@ class ExplicitGrantPolicy:
         return grants
 
     def grant(self, principal: Principal, request: AccessRequest) -> Grant | None:
-        allowed = self._load().get(principal.subject, {}).get(
-            (request.action, request.resource)
-        )
+        grants = self._load()
+        target = (request.action, request.resource)
+        subject = principal.subject
+        prefix = f"{_PROJECTION_MAINTAINER}:"
+        if subject.startswith(prefix) and asset_key(asset_id := subject.removeprefix(prefix)):
+            scope = f"a1/asset/{asset_id}"
+            maintenance = grants.get(_PROJECTION_MAINTAINER, {})
+            if (principal.kind is not PrincipalKind.USER or target not in _PROJECTION_READS
+                    or scope not in maintenance.get(("a4.projection.read", "a4.asset"), ())):
+                return None
+            if request.resource in ("a4.asset", "a123.asset", "a6.lifecycle") and request.scope != {scope}:
+                return None
+            subject = _PROJECTION_MAINTAINER
+        allowed = grants.get(subject, {}).get(target)
         if allowed is None or not request.scope <= allowed:
             return None
         return Grant(principal, request.action, request.resource, request.scope)
@@ -637,37 +713,13 @@ def _readiness(config: WeKnoraPreprodConfig, connect):
         raise RuntimeError("pre-production policy evidence is unavailable")
 
 
-class _B3ReadProxy:
-    def __init__(self, reviews):
-        self._reviews = reviews
-
-    def read(self, evidence, reference):
-        return self._reviews.read_b3(evidence, reference)
-
-
-class SimpleReviews:
-    def __init__(self, fn):
-        self._fn = fn
-
-    def read(self, evidence, reference):
-        return self._fn(evidence, reference)
-
-
-class _ResourceReader:
-    def __init__(self, reviews):
-        self._reviews = reviews
-
-    def read(self, evidence, key):
-        return self._reviews.read_resource(evidence, key)
-
-
 class A6ProfessionalReviews:
     """Read B2/B3/C1 professional review evidence from the A6 lifecycle journal."""
 
     def __init__(self, connect):
         self._connect = connect
 
-    def _event(self, kind: str, object_id: str, revision: int, digest: str):
+    def _event(self, kind, object_id, revision, digest):
         connection = self._connect()
         try:
             cursor = connection.cursor(dictionary=True)
@@ -683,61 +735,88 @@ class A6ProfessionalReviews:
             row = cursor.fetchone()
         finally:
             connection.close()
-        if not row:
-            return None
-        if str(row["professional_version"]) != str(revision):
+        if not row or str(row["professional_version"]) != str(revision):
             return None
         if digest and row["version_digest"] != digest:
             return None
         return row
 
-    def read_approval(self, evidence, reference: B2Reference):
+    def b2(self, evidence, reference):
         kind = f"B2_{getattr(reference.kind, 'value', reference.kind)}"
         row = self._event(kind, reference.object_id, reference.revision, reference.digest)
-        if row is None:
-            return None
-        return B2Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
+        return None if row is None else B2Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
 
-    def read(self, evidence, object_id: str, revision: int, digest: str):
+    def method(self, evidence, object_id, revision, digest):
         row = self._event("B32_METHOD", object_id, revision, digest)
-        if row is None:
-            return None
-        return MethodApproval(
-            object_id, revision, digest,
-            int(row["review_revision"]), str(row["review_ref"]),
-        )
+        return None if row is None else MethodApproval(object_id, revision, digest, int(row["review_revision"]), str(row["review_ref"]))
 
-    def read_b3(self, evidence, reference: B3Reference):
+    def b3(self, evidence, reference):
         kind = f"B3_{getattr(reference.kind, 'value', reference.kind).replace('.', '_')}"
         row = self._event(kind, reference.object_id, reference.revision, reference.digest)
-        if row is None:
-            return None
-        return B3Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
+        return None if row is None else B3Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
 
-    def read_resource(self, evidence, reference):
+    def resource(self, evidence, reference):
         row = self._event("C1_RESOURCE", reference.resource_id, reference.revision, "")
-        if row is None:
-            return None
-        return ResourceEffectivity(reference, int(row["activated_revision"] or row["review_revision"]))
+        return None if row is None else ResourceEffectivity(reference, int(row["activated_revision"] or row["review_revision"]))
+
+
+class _B2Reviews:
+    def __init__(self, reader):
+        self._reader = reader
+
+    def read_approval(self, evidence, reference):
+        return self._reader.b2(evidence, reference)
+
+
+class _B32Reviews:
+    def __init__(self, reader):
+        self._reader = reader
+
+    def read(self, evidence, object_id, revision, digest):
+        return self._reader.method(evidence, object_id, revision, digest)
+
+
+class _B3Reviews:
+    def __init__(self, reader):
+        self._reader = reader
+
+    def read(self, evidence, reference):
+        return self._reader.b3(evidence, reference)
+
+
+class _ResourceReader:
+    def __init__(self, reader):
+        self._reader = reader
+
+    def read(self, evidence, key):
+        return self._reader.resource(evidence, key)
 
 
 def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     config = WeKnoraPreprodConfig.from_environment(settings)
     authority = WeKnoraAuthority(config)
-    policy = ExplicitGrantPolicy(config.policy_file)
+    policy = ExplicitGrantPolicy(config.policy_file, lambda: _connect(config))
     dependencies = _ReadOnlyOptionalPorts()
 
     def connect():
         return _connect(config)
 
+    projection_config = (
+        replace(config, mysql_user=config.projection_user, mysql_password=config.projection_password)
+        if config.projection_user else config
+    )
+
+    def connect_projection():
+        return _connect(projection_config)
+
     c2_manifest = os.getenv("ABC_C2_MANIFEST_FILE", "").strip()
     c2_ports = PreprodC2Ports(Path(c2_manifest), connect) if c2_manifest else None
     optional = c2_ports or dependencies
-
     reviews = A6ProfessionalReviews(connect)
+
     providers = build_abc_providers(
         connections=AbcConnections(
-            connect, connect, connect, connect, connect, connect,
+            connect, connect_projection, connect, connect, connect, connect,
             lambda: _connect_c2(config),
         ),
         identity_provider=authority,
@@ -752,14 +831,14 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         audit_port=optional,
         c2_limits=Limits(timeout=5, rows=100, response_bytes=1_000_000, max_offset=10_000, scope_iris=100),
         cursor_key=_a4_cursor_key(config.governance_signing_key),
+        projection_evidence=authority.projection_evidence if config.projection_user else None,
         version_compatibility=c2_ports,
-        execution_references=c2_ports.execution_references if c2_ports is not None else None,
-        b2=B2Dependencies(connect, reviews),
+        b2=B2Dependencies(connect, _B2Reviews(reviews)),
         b3=B3Dependencies(
-            connect, reviews,
-            SimpleReviews(lambda evidence, reference: reviews.read_b3(evidence, reference)),
+            connect, _B32Reviews(reviews), _B3Reviews(reviews),
             resource_effectivity=_ResourceReader(reviews),
         ),
+        execution_references=c2_ports.execution_references if c2_ports is not None else None,
     )
     if c2_ports is not None:
         c2_ports.bind(providers)
@@ -778,3 +857,14 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         ),
         readiness=readiness,
     )
+
+
+def projection_maintenance_from_env() -> AbcProviders:
+    """Compose the same maintenance port as the running pre-production host."""
+    settings = TrustedHostSettings.from_env()
+    if settings.environment != "preprod" or settings.adapter != f"{__name__}:build_bindings":
+        raise WeKnoraPreprodConfigurationError("A4 maintenance requires the configured pre-production adapter")
+    providers = build_bindings(settings).providers
+    if providers.rebuild_projection is None:
+        raise WeKnoraPreprodConfigurationError("A4 projection account is not configured")
+    return providers
