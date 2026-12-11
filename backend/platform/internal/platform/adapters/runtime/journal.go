@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
@@ -18,6 +19,34 @@ type uncertainDispatchError struct {
 
 func (e *uncertainDispatchError) Error() string { return e.cause.Error() }
 func (e *uncertainDispatchError) Unwrap() error { return e.cause }
+
+type ToolRejectedError struct {
+	Status int
+	Code   string
+}
+
+func (e *ToolRejectedError) Error() string {
+	return fmt.Sprintf("controlled tool request rejected with status %d", e.Status)
+}
+
+func terminalRemoteRejection(status int) bool {
+	return status >= 400 && status < 500 && status != 408 && status != 429
+}
+
+func remoteRejectionCode(body string) string {
+	var payload struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(body), &payload) == nil {
+		code := strings.TrimSpace(payload.Error.Code)
+		if code != "" && len(code) <= 64 {
+			return code
+		}
+	}
+	return "TOOL_REJECTED"
+}
 
 func uncertainDispatch(err error) bool {
 	var typed *uncertainDispatchError
@@ -43,7 +72,14 @@ func (t *serviceTool) dispatchExecution(ctx context.Context, operation, kind, re
 	if t.recordCall != nil {
 		record.State = "RESPONSE_RECEIVED"
 		if dispatchErr != nil {
-			record.State = "UNCERTAIN"
+			var remote *cognitive.RemoteError
+			if errors.As(dispatchErr, &remote) && terminalRemoteRejection(remote.Status) {
+				record.State = "REJECTED"
+				record.ResponseStatus = remote.Status
+				record.ErrorCode = remoteRejectionCode(remote.Body)
+			} else {
+				record.State = "UNCERTAIN"
+			}
 		}
 		// Cancellation of HTTP reception cannot erase the outcome checkpoint.
 		saved, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)

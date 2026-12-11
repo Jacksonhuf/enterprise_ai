@@ -13,7 +13,8 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 		if record.ID == "" || record.ID != record.IdempotencyKey || record.ToolName == "" || !validRecoveryDigest.MatchString(record.RequestDigest) || record.ResourceID == "" ||
 			len(record.RecoveryRequest) == 0 || len(record.RecoveryRequest) > 64<<10 || !json.Valid(record.RecoveryRequest) ||
 			(record.Operation != "SERVICE_EXECUTION" || record.ResourceType != "SERVICE") && (record.Operation != "DIRECT_EXECUTION" || record.ResourceType != "ASSET") ||
-			record.State != "STARTED" && record.State != "RESPONSE_RECEIVED" && record.State != "UNCERTAIN" {
+			record.State != "STARTED" && record.State != "RESPONSE_RECEIVED" && record.State != "REJECTED" && record.State != "UNCERTAIN" ||
+			record.State == "REJECTED" && (record.ResponseStatus < 400 || record.ResponseStatus >= 500 || record.ErrorCode == "") {
 			return fail(409, "VERSION_INCOMPATIBLE", "工具恢复凭据不完整")
 		}
 		sealed, err := sealRecoveryRequest(s.SigningKey, record)

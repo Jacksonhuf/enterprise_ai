@@ -132,6 +132,8 @@ type ToolCallReceipt struct {
 	ResourceID      string          `json:"resource_id"`
 	RecoveryRequest json.RawMessage `json:"recovery_request,omitempty"`
 	State           string          `json:"state"`
+	ResponseStatus  int             `json:"response_status,omitempty"`
+	ErrorCode       string          `json:"error_code,omitempty"`
 }
 type ModelContinuation struct {
 	Version      int             `json:"version"`

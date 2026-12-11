@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
@@ -135,6 +136,20 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		engine := &agentruntime.Engine{Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource, RecordPlan: s.planRevisionRecorder(p, session, turn, user, answer.ID), SavePlanState: s.savePlanState(p, session, turn), RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
 		run, err := engine.Run(ctx, agentruntime.Request{Principal: p, Release: release, Session: app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: s.visibleMessages(p, session)}, MessageID: answer.ID, Query: req.Query})
 		if err != nil {
+			var rejected *agentruntime.ToolRejectedError
+			if errors.As(err, &rejected) {
+				if e = s.completeRejectedTurn(r.Context(), p, session, turn, user, &answer, rejected, requestID(r)); e != nil {
+					return e
+				}
+				stream := completedStream(answer, req.Query)
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("Cache-Control", "no-cache")
+				_, _ = w.Write(stream)
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+				return nil
+			}
 			return mapChatModelFailure(w, ctx, err)
 		}
 		answer.Content = run.Content

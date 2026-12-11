@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	upstream "github.com/Tencent/WeKnora/internal/agent"
 	"github.com/Tencent/WeKnora/internal/agent/tools"
@@ -119,6 +120,13 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	}
 	state, err := engine.Execute(ctx, r.Session.ID, r.MessageID, r.Query, history)
 	if err != nil || state == nil || !state.IsComplete {
+		tool.mu.Lock()
+		toolFailure := tool.failure
+		tool.mu.Unlock()
+		var remote *cognitive.RemoteError
+		if errors.As(toolFailure, &remote) && terminalRemoteRejection(remote.Status) {
+			return Result{}, &ToolRejectedError{Status: remote.Status, Code: remoteRejectionCode(remote.Body)}
+		}
 		if lastModelErr := usage.LastError(); lastModelErr != nil {
 			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete: %w", lastModelErr)
 		}

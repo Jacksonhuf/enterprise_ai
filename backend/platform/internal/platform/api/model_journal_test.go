@@ -86,6 +86,24 @@ type inspectModelJournal struct {
 	seen atomic.Int32
 }
 
+type rejectServiceTransport struct {
+	next  http.RoundTripper
+	calls atomic.Int32
+}
+
+func (x *rejectServiceTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Path != "/internal/v1/service-executions" {
+		return x.next.RoundTrip(r)
+	}
+	x.calls.Add(1)
+	return &http.Response{
+		StatusCode: http.StatusBadRequest,
+		Header:     make(http.Header),
+		Body:       io.NopCloser(strings.NewReader(`{"error":{"code":"INVALID_REQUEST","message":"unsupported order"}}`)),
+		Request:    r,
+	}, nil
+}
+
 func (x *inspectModelJournal) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.URL.Path == "/internal/v1/service-executions" {
 		raw, err := io.ReadAll(r.Body)
@@ -201,6 +219,82 @@ func TestModelMultiToolJournalClearsOnlyWithCompletedMessage(t *testing.T) {
 	session := f.store.Read().Sessions[id]
 	if session.ActiveTurnID != "" || session.PendingToolTurn != nil || len(session.Messages) != 2 || inspector.seen.Load() != 2 || loss.serviceCalls.Load() != 2 {
 		t.Fatalf("multi-tool turn not committed once: %+v", session)
+	}
+}
+
+func TestModelDeterministicServiceRejectionReturnsAndUnlocksSession(t *testing.T) {
+	f, _, _ := recoveryFixture(t, false, true)
+	configureJournalModel(t, f)
+	reject := &rejectServiceTransport{next: f.client.HTTP.Transport}
+	f.client.HTTP.Transport = reject
+	id := f.session()
+
+	response := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "换 SO1003，目标数量 500"}, 200)
+	if !bytes.Contains(response, []byte("受控服务拒绝了本次调用")) || !bytes.Contains(response, []byte("INVALID_REQUEST")) {
+		t.Fatalf("rejection not projected to the user: %s", response)
+	}
+	saved := f.store.Read().Sessions[id]
+	if saved.ActiveTurnID != "" || saved.PendingToolTurn != nil || saved.PendingServiceTurn != nil ||
+		len(saved.Messages) != 2 || saved.Messages[1].Role != "assistant" ||
+		saved.Messages[1].ExecutionID != "" || len(saved.Messages[1].ExecutionIDs) != 0 {
+		t.Fatalf("rejected turn was not closed safely: %+v", saved)
+	}
+	if reject.calls.Load() != 1 {
+		t.Fatalf("service calls=%d", reject.calls.Load())
+	}
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "再次查询"}, 200)
+	if reject.calls.Load() != 2 {
+		t.Fatal("rejected turn permanently blocked the session")
+	}
+}
+
+func TestModelRejectedCheckpointRecoversAsFailureWithoutExecution(t *testing.T) {
+	f, _, _ := recoveryFixture(t, false, false)
+	id := f.session()
+	user := app.Message{
+		ID: app.ID("message"), SessionID: id, Role: "user", Content: "换 SO1003，目标数量 500",
+		CreatedAt: app.Now(), Completed: true,
+	}
+	assistantID := app.ID("message")
+	turn := app.ID("turn")
+	recoveryRequest, _ := json.Marshal(map[string]any{
+		"service_ref": map[string]string{"service_id": "replenishment-gap"},
+		"arguments":   map[string]any{"order_id": "SO1003", "target_quantity": 500},
+	})
+	var releaseID string
+	if err := f.store.Update(func(st *app.State) error {
+		session := st.Sessions[id]
+		application := st.Apps[session.AppID]
+		release, ok := app.Current(application)
+		if !ok {
+			t.Fatal("missing application release")
+		}
+		releaseID = release.ID
+		session.ActiveTurnID = turn
+		session.PendingToolTurn = &app.PendingToolTurn{
+			TurnID: turn, ReleaseID: releaseID, AssistantMessageID: assistantID, UserMessage: user,
+			Calls: []app.ToolCallReceipt{{
+				ID: "rejected-call", IdempotencyKey: "rejected-call",
+				ToolName: "cognitive_call_service", Operation: "SERVICE_EXECUTION",
+				RequestDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(recoveryRequest)),
+				ResourceType:  "SERVICE", ResourceID: "replenishment-gap",
+				RecoveryRequest: recoveryRequest, State: "REJECTED",
+				ResponseStatus: http.StatusBadRequest, ErrorCode: "INVALID_REQUEST",
+			}},
+		}
+		st.Sessions[id] = session
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	response := f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 200)
+	if !bytes.Contains(response, []byte(`"state":"FAILED"`)) || !bytes.Contains(response, []byte(`"reason":"TOOL_REJECTED"`)) {
+		t.Fatalf("invalid recovery response: %s", response)
+	}
+	saved := f.store.Read().Sessions[id]
+	if saved.ActiveTurnID != "" || saved.PendingToolTurn != nil || len(saved.Messages) != 2 ||
+		saved.Messages[1].ID != assistantID || !strings.Contains(saved.Messages[1].Content, "INVALID_REQUEST") {
+		t.Fatalf("rejected checkpoint not closed: %+v", saved)
 	}
 }
 

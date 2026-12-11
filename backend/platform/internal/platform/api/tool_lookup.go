@@ -46,7 +46,7 @@ func (s *Server) lookupToolExecutions(w http.ResponseWriter, r *http.Request) er
 	for _, call := range pending.Calls {
 		if call.ID == "" || call.ID != call.IdempotencyKey || seen[call.ID] || !validRecoveryDigest.MatchString(call.RequestDigest) || call.ResourceID == "" ||
 			(call.Operation != "SERVICE_EXECUTION" || call.ResourceType != "SERVICE") && (call.Operation != "DIRECT_EXECUTION" || call.ResourceType != "ASSET") ||
-			call.State != "STARTED" && call.State != "RESPONSE_RECEIVED" && call.State != "UNCERTAIN" {
+			call.State != "STARTED" && call.State != "RESPONSE_RECEIVED" && call.State != "REJECTED" && call.State != "UNCERTAIN" {
 			return fail(409, "REFERENCE_NOT_READY", "工具调用凭据不完整")
 		}
 		seen[call.ID] = true
