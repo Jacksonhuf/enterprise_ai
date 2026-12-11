@@ -4,6 +4,7 @@
 
 - Issue：https://github.com/Jacksonhuf/enterprise_ai/issues/432
 - PR：https://github.com/Jacksonhuf/enterprise_ai/pull/434
+- 宿主依赖清单：`docs/development/issue-432-weknora-host-dependency-inventory.md`
 
 ## Phase 1 — 独立入口（已交付）
 
