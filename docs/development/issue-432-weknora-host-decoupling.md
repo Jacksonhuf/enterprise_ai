@@ -13,9 +13,9 @@
 | 装配 | `api.NewStandaloneRuntime` / `NewStandaloneRuntimeFromEnv` |
 | 身份 | 强制 AuthKit；拒绝 demo；拒绝 WeKnora host principal 回退 |
 | 监听 | `COGNARA_LISTEN_ADDR`（默认 `127.0.0.1:8080`）或 `-listen` |
-| 构建 | `make build-cognara-server` |
+| 构建 | `make build-cognara-server`（`nomsgpack,cognara_standalone`） |
 
-## Phase 2 — Session 自持（本轮）
+## Phase 2 — Session 自持
 
 | 项 | 说明 |
 |---|---|
@@ -54,14 +54,25 @@ export COGNARA_AUTHKIT_STORE_PATH=/data/authkit-state.json
 export COGNARA_LISTEN_ADDR=127.0.0.1:18080
 
 cd backend/platform
-go run -tags=nomsgpack ./cmd/cognara-server
+go run -tags=nomsgpack,cognara_standalone ./cmd/cognara-server
 ```
 
 与 `cognara-dev --demo`：本入口禁止演示身份。  
 与 WeKnora `cmd/server`：本入口不注册 dig，不加载 `adapters/host` Session 分流。
 
-## Phase 3–4（未做）
+## Phase 3 — AgentEngine 编译边界（已交付）
 
-- 替换 `adapters/runtime` 对 WeKnora AgentEngine 的编译依赖
+| 项 | 说明 |
+|---|---|
+| 构建标签 | `cognara_standalone`：`Engine.Run`/`ContinueRun` 使用 stub，不 import `internal/agent` |
+| 默认宿主 | 无该标签时仍链接 WeKnora `AgentEngine`（`cmd/server`、`cognara-dev`、平台测试） |
+| 错误 | `ErrAgentEngineUnlinked` → API `503 CAPABILITY_UNAVAILABLE` |
+| 可用能力 | AuthKit、会话、validation-only 对话；模型代理循环需水合宿主或后续原生 runner |
+| 门禁 | `TestCognaraStandaloneOmitsAgentEngineDeps`（`go list -deps`） |
+
+Phase 3b（未做）：原生 AgentRunner，使独立进程恢复模型工具循环且不依赖 WeKnora agent 包。
+
+## Phase 4（未做）
+
 - Go module 去品牌化（可选）
 - 废弃 `weknora_preprod_host.py`；前端仅保留 Cognara 壳

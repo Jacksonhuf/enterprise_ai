@@ -1,3 +1,5 @@
+//go:build !cognara_standalone
+
 package runtime
 
 import (

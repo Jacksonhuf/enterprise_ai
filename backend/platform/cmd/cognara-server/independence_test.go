@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"go/parser"
 	"go/token"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -39,6 +41,29 @@ func TestCognaraServerHasNoWeKnoraHostImports(t *testing.T) {
 				if path == prefix || strings.HasPrefix(path, prefix+"/") {
 					t.Fatalf("%s imports host-coupled package %s", file, path)
 				}
+			}
+		}
+	}
+}
+
+// Phase 3 (#432): cognara_standalone must not link WeKnora AgentEngine.
+func TestCognaraStandaloneOmitsAgentEngineDeps(t *testing.T) {
+	cmd := exec.Command("go", "list", "-tags=nomsgpack,cognara_standalone", "-deps", ".")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("go list deps: %v\n%s", err, stderr.String())
+	}
+	forbidden := []string{
+		"github.com/Tencent/WeKnora/internal/agent",
+		"github.com/Tencent/WeKnora/internal/agent/tools",
+	}
+	for _, line := range strings.Split(stdout.String(), "\n") {
+		pkg := strings.TrimSpace(line)
+		for _, prefix := range forbidden {
+			if pkg == prefix || strings.HasPrefix(pkg, prefix+"/") {
+				t.Fatalf("cognara_standalone still depends on %s", pkg)
 			}
 		}
 	}
