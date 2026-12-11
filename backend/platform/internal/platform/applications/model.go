@@ -411,8 +411,6 @@ func (s *Store) seed() {
 		{"grant-service", "42", "APPLICATION", "channel-replenishment", "SERVICE", "replenishment-gap", "service.invoke", "east", true},
 		{"grant-asset-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.context.read", "east", true},
 		{"grant-asset-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "execution.invoke", "east", true},
-		{"grant-asset-discover-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.discover", "east", true},
-		{"grant-asset-discover-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "asset.discover", "east", true},
 	}
 }
 func Current(a App) (Release, bool) {

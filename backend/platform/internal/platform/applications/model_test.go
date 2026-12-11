@@ -63,12 +63,13 @@ func TestSeedEnablesAssetContextAndBoundedPlanning(t *testing.T) {
 	for _, assetID := range []string{"inventory-policy", "chip-gap-metric"} {
 		found := false
 		for _, grant := range state.Grants {
-			if grant.ResourceID == assetID && grant.Action == "asset.discover" && grant.Active {
+			if grant.ResourceID == assetID && grant.Active &&
+				(grant.Action == "asset.context.read" || grant.Action == "execution.invoke") {
 				found = true
 			}
 		}
 		if !found {
-			t.Fatalf("seed missing discover grant for %s", assetID)
+			t.Fatalf("seed missing discovery-compatible grant for %s", assetID)
 		}
 	}
 }
