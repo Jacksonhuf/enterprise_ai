@@ -229,6 +229,9 @@ func (e *Engine) ContinueRun(
 }
 
 func executionToolCallID(ctx context.Context) string {
+	if id := ToolCallIDFrom(ctx); id != "" {
+		return id
+	}
 	if exec, ok := tools.ToolExecFromContext(ctx); ok && exec.ToolCallID != "" {
 		return exec.ToolCallID
 	}

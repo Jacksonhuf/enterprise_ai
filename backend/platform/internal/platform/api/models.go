@@ -79,7 +79,7 @@ func mapModelProbeFailure(w http.ResponseWriter, probe agentruntime.ModelProbeRe
 
 func mapChatModelFailure(w http.ResponseWriter, ctx context.Context, err error) error {
 	if errors.Is(err, agentruntime.ErrAgentEngineUnlinked) {
-		return fail(503, "CAPABILITY_UNAVAILABLE", "当前独立进程未链接模型代理引擎；请使用 validation-only 发布或水合 WeKnora 宿主")
+		return fail(503, "CAPABILITY_UNAVAILABLE", "当前构建未启用模型代理循环")
 	}
 	var me *agentruntime.ModelError
 	if errors.As(err, &me) {

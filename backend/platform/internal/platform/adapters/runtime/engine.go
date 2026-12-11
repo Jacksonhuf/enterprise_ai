@@ -17,8 +17,8 @@ import (
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
-// ErrAgentEngineUnlinked is returned by Engine.Run/ContinueRun when the binary
-// was built with cognara_standalone (no WeKnora AgentEngine linked).
+// ErrAgentEngineUnlinked is retained for API mapping compatibility. Phase 3b
+// cognara_standalone builds use the Cognara-native agent loop instead.
 var ErrAgentEngineUnlinked = errors.New("weknora AgentEngine not linked in cognara_standalone build")
 
 type Request struct {

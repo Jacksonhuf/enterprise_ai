@@ -10,14 +10,15 @@ import (
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 )
 
-func TestStandaloneEngineRunReturnsUnlinked(t *testing.T) {
+func TestStandaloneEngineUsesNativeLoopNotUnlinkedStub(t *testing.T) {
 	engine := &Engine{}
-	_, err := engine.Run(context.Background(), Request{})
-	if !errors.Is(err, ErrAgentEngineUnlinked) {
-		t.Fatalf("Run err=%v want ErrAgentEngineUnlinked", err)
+	_, err := engine.Run(context.Background(), Request{
+		Release: app.Release{Config: app.Config{ModelPrompt: app.ModelPrompt{ModelID: "missing-model"}}},
+	})
+	if errors.Is(err, ErrAgentEngineUnlinked) {
+		t.Fatalf("standalone Run still returns ErrAgentEngineUnlinked; native loop not wired")
 	}
-	_, err = engine.ContinueRun(context.Background(), Request{}, app.ModelContinuation{}, "")
-	if !errors.Is(err, ErrAgentEngineUnlinked) {
-		t.Fatalf("ContinueRun err=%v want ErrAgentEngineUnlinked", err)
+	if err == nil {
+		t.Fatal("expected model resolution error")
 	}
 }

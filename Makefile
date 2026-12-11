@@ -10,7 +10,7 @@ init-de:
 	cd ontoexec && python3 -m app.init_db
 
 # Host-free Cognara F/G entry (#432). Requires COGNARA_FORMAL_ENABLED + AuthKit; no WeKnora cmd/server.
-# cognara_standalone omits WeKnora AgentEngine from the link (Phase 3); validation-only chat still works.
+# cognara_standalone omits WeKnora AgentEngine (Phase 3) and uses the Cognara-native tool loop (Phase 3b).
 build-cognara-server: bootstrap
 	cd backend/platform && $(GO) build -tags=nomsgpack,cognara_standalone -o .devdata/cognara-server ./cmd/cognara-server
 

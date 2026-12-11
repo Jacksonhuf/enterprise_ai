@@ -64,13 +64,19 @@ go run -tags=nomsgpack,cognara_standalone ./cmd/cognara-server
 
 | 项 | 说明 |
 |---|---|
-| 构建标签 | `cognara_standalone`：`Engine.Run`/`ContinueRun` 使用 stub，不 import `internal/agent` |
-| 默认宿主 | 无该标签时仍链接 WeKnora `AgentEngine`（`cmd/server`、`cognara-dev`、平台测试） |
-| 错误 | `ErrAgentEngineUnlinked` → API `503 CAPABILITY_UNAVAILABLE` |
-| 可用能力 | AuthKit、会话、validation-only 对话；模型代理循环需水合宿主或后续原生 runner |
+| 构建标签 | `cognara_standalone`：独立进程不 import / 不链接 `internal/agent` |
+| 默认宿主 | 无该标签时仍链接 WeKnora `AgentEngine`（`cmd/server`、`cognara-dev`、默认平台测试） |
 | 门禁 | `TestCognaraStandaloneOmitsAgentEngineDeps`（`go list -deps`） |
 
-Phase 3b（未做）：原生 AgentRunner，使独立进程恢复模型工具循环且不依赖 WeKnora agent 包。
+## Phase 3b — 原生 AgentRunner（已交付）
+
+| 项 | 说明 |
+|---|---|
+| 实现 | `native_loop.go`：Cognara 自持模型↔受控工具循环（ChatStream + tool registry） |
+| 入口 | `engine_standalone.go` 的 `Run` / `ContinueRun` 走原生 loop；工具仍为 `serviceTool`/`assetTool`/… |
+| 能力 | 独立进程可恢复模型工具循环；不含 WeKnora MCP/compaction/RAG/event bus |
+| Tool call id | `WithToolCallID` / `ToolCallIDFrom`（不再依赖 `agent/tools` 上下文） |
+| 验证 | `go test -tags=nomsgpack,cognara_standalone ./internal/platform/adapters/runtime`（含 `TestReusedEngine*`） |
 
 ## Phase 4（未做）
 
