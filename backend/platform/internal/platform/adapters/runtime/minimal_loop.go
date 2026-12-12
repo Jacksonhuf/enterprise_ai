@@ -7,14 +7,13 @@ import (
 
 	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
 	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
-	"github.com/Tencent/WeKnora/internal/types"
 )
 
 type governedTool interface {
 	Name() string
 	Description() string
 	Parameters() json.RawMessage
-	Execute(context.Context, json.RawMessage) (*types.ToolResult, error)
+	Execute(context.Context, json.RawMessage) (*ToolResult, error)
 }
 
 type governedToolBinding struct {

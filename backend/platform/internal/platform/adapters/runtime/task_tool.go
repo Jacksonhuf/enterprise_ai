@@ -8,7 +8,6 @@ import (
 	"sync"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/types"
 )
 
 // taskTool exposes D/E's single-step TaskEnvelope to F/G for capabilities that
@@ -30,10 +29,10 @@ func (*taskTool) Parameters() json.RawMessage {
 	return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["capability_type","asset_id","payload"],"properties":{"capability_type":{"type":"string","enum":["BASIC_METRIC","BASIC_RULE","GRAPH_QUERY","DOCUMENT_RETRIEVAL"]},"asset_id":{"type":"string","minLength":1,"maxLength":128},"payload":{"type":"object"},"plan_step_key":{"type":"string","maxLength":64}}}`)
 }
 
-func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
+func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResult, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	fail := func(err error) (*types.ToolResult, error) {
+	fail := func(err error) (*ToolResult, error) {
 		t.run.mu.Lock()
 		t.run.failure = err
 		t.run.mu.Unlock()
@@ -149,7 +148,7 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*types.To
 	); err != nil {
 		return fail(err)
 	}
-	return &types.ToolResult{Success: true, Output: string(raw)}, nil
+	return &ToolResult{Success: true, Output: string(raw)}, nil
 }
 
 func taskCapabilitySupported(capability string) bool {

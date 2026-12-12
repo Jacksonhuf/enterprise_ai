@@ -11,7 +11,6 @@ import (
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
-	"github.com/Tencent/WeKnora/internal/types"
 )
 
 const relationalExecutionTimeoutMS = 12000
@@ -59,10 +58,10 @@ func (t *assetTool) allowed(id, action string) bool {
 	// gate for the legacy D/E bridge so existing applications do not broaden.
 	return (t.run.a4 != nil || selected) && t.run.authorize != nil && t.run.authorize(t.run.request.Principal, "ASSET", id, action)
 }
-func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
+func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResult, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	bad := func(err error) (*types.ToolResult, error) {
+	bad := func(err error) (*ToolResult, error) {
 		t.run.mu.Lock()
 		t.run.failure = err
 		t.run.mu.Unlock()
@@ -130,7 +129,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, "", "", "", resultDigest(output), "", ""); err != nil {
 				return bad(err)
 			}
-			return &types.ToolResult{Success: true, Output: string(output)}, nil
+			return &ToolResult{Success: true, Output: string(output)}, nil
 		}
 		raw, e := t.run.client.Do(ctx, t.run.request.Principal, http.MethodPost, "/internal/v1/assets/discover", map[string]any{"query": in.Query, "limit": 100}, "")
 		if e != nil {
@@ -155,7 +154,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, "", "", "", resultDigest(b), "", ""); err != nil {
 			return bad(err)
 		}
-		return &types.ToolResult{Success: true, Output: string(b)}, nil
+		return &ToolResult{Success: true, Output: string(b)}, nil
 	case "cognitive_get_asset_context":
 		var in struct {
 			ID             string                   `json:"asset_id"`
@@ -219,7 +218,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 				return bad(err)
 			}
 			t.record(in.ID, "asset.context.read")
-			return &types.ToolResult{Success: true, Output: string(safe)}, nil
+			return &ToolResult{Success: true, Output: string(safe)}, nil
 		}
 		raw, e := t.context(ctx, in.ID, level)
 		if e != nil {
@@ -240,7 +239,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 			return bad(err)
 		}
 		t.record(in.ID, "asset.context.read")
-		return &types.ToolResult{Success: true, Output: string(safe)}, nil
+		return &ToolResult{Success: true, Output: string(safe)}, nil
 	case "cognitive_execute_relational":
 		var in struct {
 			ID          string `json:"asset_id"`
@@ -367,7 +366,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, out.ID, out.ID, "", resultDigest(out.Result), "", ""); err != nil {
 			return bad(err)
 		}
-		return &types.ToolResult{Success: true, Output: string(raw)}, nil
+		return &ToolResult{Success: true, Output: string(raw)}, nil
 	default:
 		var in struct {
 			ID         string `json:"asset_id"`
@@ -432,7 +431,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*types.T
 		}
 		t.record(in.ID, "execution.invoke")
 		t.record(in.ID, "asset.context.read")
-		return &types.ToolResult{Success: true, Output: string(raw)}, nil
+		return &ToolResult{Success: true, Output: string(raw)}, nil
 	}
 }
 
