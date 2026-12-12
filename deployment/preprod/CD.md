@@ -81,3 +81,4 @@ tar -C /opt/cognara/releases/main-<sha> -xzf main-<sha>.tar.gz
 - 不把密钥写入 release override
 - 不自动执行破坏性数据库迁移（迁移仍须显式运维步骤）
 - A/B/C 全量 MySQL integration（带 seed）在 CI 中为 progressive（`continue-on-error`）；connection smoke 为硬门禁
+- A/B/C 离线硬门禁排除尚需 fixture/TTL 再对齐的 ABC-VAL / B1 seed / authoring 套件；D/E unittest 前需 `python -m app.init_db`
