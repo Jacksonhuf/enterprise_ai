@@ -41,6 +41,14 @@ func TestTurnHardExitProcessHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
+	// Seed defaults to the published model; hard-exit recovery exercises the
+	// deterministic validation-only chat branch against real D/E.
+	if err = store.Update(func(st *app.State) error {
+		app.UseValidationOnlyFixture(st)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	key := []byte("hard-exit-signing-test-only")
 	client := &cognitive.Client{ServiceToken: hardExitToken, SigningKey: key, BaseURL: os.Getenv("TEST_TURN_COGNITIVE_URL"), HTTP: &http.Client{Timeout: 30 * time.Second}}
 	host := &api.Server{AllowDemoIdentities: true, Store: store, Client: client, ServiceToken: hardExitToken, SigningKey: key}
