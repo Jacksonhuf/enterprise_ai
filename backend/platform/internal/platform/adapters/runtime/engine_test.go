@@ -63,6 +63,10 @@ func fixtureModel(t *testing.T, toolArgs string) (*Registry, *atomic.Int32) {
 				if !wantTools[name] {
 					t.Errorf("unexpected controlled tool %q", name)
 				}
+				params, _ := function["parameters"].(map[string]any)
+				if len(params) == 0 {
+					t.Errorf("controlled tool %q missing parameters schema", name)
+				}
 				delete(wantTools, name)
 			}
 			if len(wantTools) != 0 {

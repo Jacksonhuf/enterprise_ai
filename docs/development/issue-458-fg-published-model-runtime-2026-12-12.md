@@ -4,6 +4,7 @@
 
 - 种子应用 `channel-replenishment` 默认 `model_id` 从 `validation-only` 改为 `deepseek-chat`（`applications.DefaultPublishedModelID`）。
 - `validation-only` 保留为常量 `ValidationOnlyModelID`，仅由测试夹具 `UseValidationOnlyFixture` / `forceValidationOnlyModel` 显式启用。
+- 修复 `newGovernedRegistry` 未绑定工具 `Parameters()`，导致正式模型拿不到 JSON Schema、工具组织失败。
 - 正式 Runtime 首轮在已授权工具存在时使用 `tool_choice=required`，避免无工具自由回答。
 - 写工具在派发前的参数/授权/上下文校验改为软失败（返回 tool error，不置 `OutcomeUnknown`），允许模型纠正后重试；派发后未知结果仍硬失败。
 - `cognitive_execute` 资产上下文就绪态与 validation 路径对齐，接受 `READY` 与 `PROFESSIONAL_ONLY`。

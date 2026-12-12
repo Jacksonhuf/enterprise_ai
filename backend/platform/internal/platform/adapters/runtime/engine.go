@@ -129,9 +129,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		if ctx.Err() != nil {
 			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete: %w", ClassifyModelError(ctx, ctx.Err()))
 		}
-		if errors.Is(err, agentloop.ErrUnknownTool) || errors.Is(err, agentloop.ErrInvalidToolCall) ||
-			errors.Is(err, agentloop.ErrDuplicateCallID) || errors.Is(err, agentloop.ErrToolBudget) ||
-			errors.Is(err, agentloop.ErrMaxRounds) || errors.Is(err, agentloop.ErrToolOutcomeUnknown) {
+		if err != nil {
 			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete: %w", err)
 		}
 		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete")

@@ -54,8 +54,10 @@ func newGovernedRegistry(bindings []governedToolBinding) (*agentloop.Registry, e
 		}
 		tools = append(tools, agentloop.Tool{
 			Definition: agentloop.ToolDefinition{
-				Name: binding.tool.Name(), Description: binding.tool.Description(),
-				Mode: binding.mode,
+				Name:        binding.tool.Name(),
+				Description: binding.tool.Description(),
+				Parameters:  binding.tool.Parameters(),
+				Mode:        binding.mode,
 			},
 			Executor: governedToolAdapter{tool: binding.tool, mode: binding.mode},
 		})
