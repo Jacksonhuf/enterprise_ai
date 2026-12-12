@@ -21,7 +21,7 @@ import mysql.connector
 from cognitive_platform.domains.a_assets import a123_mysql, a5_mysql, a6_mysql
 from cognitive_platform.domains.a_assets.a123_service import AssetService
 from cognitive_platform.domains.a_assets.a123_sources import ProfessionalSources
-from cognitive_platform.domains.a_assets.a5_model import RelationStructure, Resource
+from cognitive_platform.domains.a_assets.a5_model import A5Error, RelationStructure, Resource, candidate_digest
 from cognitive_platform.domains.a_assets.a5_service import A5Service
 from cognitive_platform.domains.a_assets.a6_model import CompatibilityProof
 from cognitive_platform.domains.a_assets.a6_service import (
@@ -45,6 +45,7 @@ from cognitive_platform.domains.c_resources.c2_model import (
     C2Error,
     ConfigRef,
     Limits,
+    RuntimeKey,
     Query,
     QueryRequest,
     Scope,
@@ -56,6 +57,13 @@ from cognitive_platform.domains.c_resources.c2_service import C2Service
 from cognitive_platform.domains.g_governance.access_control import AccessControl, Grant
 from cognitive_platform.shared.security_context import CallMode, Principal, PrincipalKind, SecurityContext
 from scripts.poc.abc_val.scenario import ASSET, COLUMNS, MAPPING_ID, OWNER, VERSION, iri, mapping
+from scripts.poc.abc_val.replenishment_mapping import (
+    REPLENISHMENT_MAPPING_ID,
+    prepare_replenishment_mapping,
+    publish_replenishment_mapping,
+    register_replenishment_resources,
+)
+from cognitive_platform.domains.a_assets.a5_model import candidate_digest
 
 
 ONTOP = Path("/opt/ontop")
@@ -110,7 +118,12 @@ class SeedSecurity:
         "c2.prepare", "c2.provision", "c2.validate", "c2.activate",
     })
 
-    def __init__(self, asset_id, business_database):
+    def __init__(self, asset_id, business_database, *, replenishment=False):
+        resource_ids = RESOURCE_IDS
+        mapping_ids = (MAPPING_ID,)
+        if replenishment:
+            resource_ids += ("abc-replenishment-inventory", "abc-replenishment-bom-lines")
+            mapping_ids += (REPLENISHMENT_MAPPING_ID,)
         user = Principal(PrincipalKind.USER, "preprod-c2-operator")
         application = Principal(PrincipalKind.APPLICATION, "preprod-c2-seed")
         self.evidence = object()
@@ -121,8 +134,8 @@ class SeedSecurity:
             VERSION.scope(),
             VERSION.model.scope(),
             f"c1/source/{SOURCE_ID}",
-            *(f"c1/resource/{resource_id}" for resource_id in RESOURCE_IDS),
-            f"a5/mapping/{MAPPING_ID}",
+            *(f"c1/resource/{resource_id}" for resource_id in resource_ids),
+            *(f"a5/mapping/{mapping_id}" for mapping_id in mapping_ids),
         }
         self.business_database = business_database
         self.operator = self.evidence
@@ -160,7 +173,8 @@ class StructureProofs:
         self.database = database
 
     def read(self, evidence, resource):
-        if evidence is not self.security.evidence or resource.resource_id not in RESOURCE_IDS:
+        if (evidence is not self.security.evidence
+                or resource not in self.resources.values()):
             return None
         with closing(connect()) as connection:
             cursor = connection.cursor()
@@ -323,11 +337,20 @@ def prepared_inputs(security):
 def prepare(args):
     business_database = env("BUSINESS_DATABASE", "Ontology_Demo_Database")
     asset_id, _, _, version, digest, lifecycle_revision, review_ref = prepared_inputs(None)
-    security = SeedSecurity(asset_id, business_database)
-    resources = register_resources(
-        C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security),
-        security.operator, business_database,
-    )
+    replenishment = getattr(args, "replenishment", False)
+    mapping_id = REPLENISHMENT_MAPPING_ID if replenishment else MAPPING_ID
+    export_bundle = not replenishment or args.reviewed_digest is not None
+    ontop_user = env("ONTOP_USER") if export_bundle else None
+    if replenishment and export_bundle:
+        require(args.expected_revision is not None and args.expected_generation is not None,
+                "REVIEWED_REVISION_AND_GENERATION_REQUIRED")
+    security = SeedSecurity(asset_id, business_database, replenishment=replenishment)
+    c1 = C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security)
+    resources = register_resources(c1, security.operator, business_database)
+    if replenishment:
+        inventory, bom_lines = register_replenishment_resources(
+            c1, security.operator, source_id=SOURCE_ID, database=business_database)
+        resources.update(inventory=inventory, bom_lines=bom_lines)
     proofs = StructureProofs(security, resources, business_database)
     approvals = B1LifecycleAdapter(
         B1Service(b1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security),
@@ -341,18 +364,42 @@ def prepare(args):
     )
     package = b1.read_package(security.operator, VERSION)
     require(package["digest"] == digest, "ACTIVE_ASSET_VERSION_MISMATCH")
-    candidate = mapping(package, resources)
-    try:
-        snapshot = a5.get(security.operator, MAPPING_ID)
-    except Exception:
-        snapshot = a5.create(security.operator, MAPPING_ID, candidate)
-    release = a5.get_formal_revision(security.operator, MAPPING_ID)
-    if release is None or release.revision != snapshot.revision or release.status != "PUBLISHED":
-        release = a5.publish(security.operator, MAPPING_ID, snapshot.revision,
-                             expected_generation=release.generation if release else 0)
-    key = __import__("cognitive_platform.domains.c_resources.c2_model", fromlist=["RuntimeKey"]).RuntimeKey(
-        asset_id=asset_id, mapping_id=MAPPING_ID
-    )
+    if replenishment:
+        if args.reviewed_digest is None:
+            snapshot = prepare_replenishment_mapping(
+                a5, security.operator, inventory, bom_lines,
+                expected_revision=args.expected_revision,
+            )
+            print(json.dumps({"status": "MAPPING_CANDIDATE", "mapping_id": mapping_id,
+                              "revision": snapshot.revision,
+                              "digest": candidate_digest(snapshot.candidate)}, sort_keys=True))
+            return
+        require(args.expected_revision is not None and args.expected_generation is not None,
+                "REVIEWED_REVISION_AND_GENERATION_REQUIRED")
+        release = a5.get_formal_revision(security.operator, mapping_id)
+        if (release is None or release.revision != args.expected_revision
+                or release.status != "PUBLISHED"):
+            publish_replenishment_mapping(
+                a5, security.operator, revision=args.expected_revision,
+                expected_digest=args.reviewed_digest, expected_generation=args.expected_generation,
+            )
+        else:
+            snapshot = a5.get(security.operator, mapping_id, revision=args.expected_revision)
+            require(candidate_digest(snapshot.candidate) == args.reviewed_digest, "REVIEWED_DIGEST_MISMATCH")
+            require(release.generation == args.expected_generation + 1, "REVIEWED_GENERATION_MISMATCH")
+    else:
+        candidate = mapping(package, resources)
+        try:
+            snapshot = a5.get(security.operator, mapping_id)
+        except A5Error as exc:
+            if exc.code != "NOT_FOUND":
+                raise
+            snapshot = a5.create(security.operator, mapping_id, candidate)
+        release = a5.get_formal_revision(security.operator, mapping_id)
+        if release is None or release.revision != snapshot.revision or release.status != "PUBLISHED":
+            a5.publish(security.operator, mapping_id, snapshot.revision,
+                       expected_generation=release.generation if release else 0)
+    key = RuntimeKey(asset_id=asset_id, mapping_id=mapping_id)
     current = c2.prepare_runtime_config(security.operator, key)
     ref = current.ref
     config = c2.export_candidate(security.operator, ref)
@@ -364,14 +411,14 @@ def prepare(args):
             f"jdbc.url=jdbc:mysql://{env('MYSQL_HOST', '127.0.0.1')}:{env('MYSQL_PORT', '3306')}/{business_database}"
             "?allowLoadLocalInfile=false",
             "jdbc.driver=com.mysql.cj.jdbc.Driver",
-            f"jdbc.user={env('ONTOP_USER')}",
+            f"jdbc.user={ontop_user}",
             "ontop.applicationName=abc-val-c2",
         )) + "\n",
         encoding="utf-8",
     )
     state = {
         "asset_id": asset_id,
-        "mapping_id": MAPPING_ID,
+        "mapping_id": mapping_id,
         "config": ref.model_dump(mode="json"),
         "connection": {
             "source_id": SOURCE_ID,
@@ -394,6 +441,8 @@ def prepare(args):
 def activate(args):
     state = json.loads(Path(args.state_file).read_text(encoding="utf-8"))
     config = ConfigRef.model_validate(state["config"])
+    require(state["mapping_id"] == config.key.mapping_id == MAPPING_ID,
+            "ACTIVATION_REQUIRES_MATCHING_ORDER_MAPPING")
     connection_data = state["connection"]
     connection = ConnectionRef(
         connection_data["source_id"], connection_data["source_revision"], connection_data["host"],
@@ -517,6 +566,11 @@ def main():
         command.add_argument("--manifest-file", default="/opt/cognara/abc-c2-runtime/manifest.json")
         command.add_argument("--ontop-endpoint", default="http://127.0.0.1:18730/sparql")
         command.add_argument("--audit-file", default="/opt/cognara/abc-c2-runtime/audit.jsonl")
+    prepare_command = sub.choices["prepare"]
+    prepare_command.add_argument("--replenishment", action="store_true")
+    prepare_command.add_argument("--expected-revision", type=int)
+    prepare_command.add_argument("--reviewed-digest")
+    prepare_command.add_argument("--expected-generation", type=int)
     validate = sub.add_parser("validate-ontop")
     validate.add_argument("--bundle-dir", required=True)
     args = parser.parse_args()
