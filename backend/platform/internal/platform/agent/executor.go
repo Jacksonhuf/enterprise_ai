@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -103,7 +104,11 @@ func invokeExecutor(
 		if strings.TrimSpace(result.ModelContent) == "" {
 			result.ModelContent = "tool execution failed"
 		}
-		failure = FailureExecutor
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+			failure = FailureTimeout
+		} else {
+			failure = FailureExecutor
+		}
 	}
 	return result, err, failure
 }
