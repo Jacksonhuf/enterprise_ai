@@ -50,6 +50,15 @@ func TestSeedEnablesAssetContextAndBoundedPlanning(t *testing.T) {
 	if !ok {
 		t.Fatal("seed release missing")
 	}
+	if release.Config.ModelPrompt.ModelID != DefaultPublishedModelID {
+		t.Fatalf("seed model_id=%q want %q", release.Config.ModelPrompt.ModelID, DefaultPublishedModelID)
+	}
+	if application.Draft.ModelPrompt.ModelID != DefaultPublishedModelID {
+		t.Fatalf("draft model_id=%q want %q", application.Draft.ModelPrompt.ModelID, DefaultPublishedModelID)
+	}
+	if release.Config.ModelPrompt.ModelID == ValidationOnlyModelID {
+		t.Fatal("seed acceptance app must not default to validation-only")
+	}
 	for _, tool := range []string{
 		"cognitive_execute",
 		"cognitive_call_service",

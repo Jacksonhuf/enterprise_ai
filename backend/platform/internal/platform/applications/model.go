@@ -23,6 +23,14 @@ func ID(prefix string) string {
 }
 func Now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
 
+// ValidationOnlyModelID keeps the deterministic fixture path that skips LLM
+// intent organization. Use it only in tests or explicit demo switches.
+const ValidationOnlyModelID = "validation-only"
+
+// DefaultPublishedModelID is the seed/runtime default for published acceptance
+// apps. Pre-production and formal hosts should resolve this against models.json.
+const DefaultPublishedModelID = "deepseek-chat"
+
 type Basic struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -381,8 +389,8 @@ func (s *Store) seed() {
 			Description: "核对订单需求变化、库存及物料原始缺口，并提供可核查依据。",
 		},
 		ModelPrompt: ModelPrompt{
-			ModelID: "validation-only",
-			Prompt:  "先核对业务时点，优先使用已授权 B2 指标（cognitive_execute / BASIC_METRIC）与 A4 资产上下文；仅在指标不可用时回退授权服务。数据不足明确说明，所有结论附依据，不承诺交期。",
+			ModelID: DefaultPublishedModelID,
+			Prompt:  "先理解业务意图，仅在已授权能力内组织结构化执行：优先 cognitive_execute / BASIC_METRIC 与 A4 资产上下文；指标不可用时再调用已授权补货服务。数据不足明确说明，所有结论附依据，不承诺交期。",
 		},
 		CapabilityRefs: CapabilityRefs{
 			AssetRefs:   []AssetRef{{"inventory-policy"}, {"chip-gap-metric"}},
@@ -413,6 +421,23 @@ func (s *Store) seed() {
 		{"grant-asset-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.context.read", "east", true},
 		{"grant-asset-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "execution.invoke", "east", true},
 	}
+}
+
+// UseValidationOnlyFixture switches the seeded acceptance app onto the
+// deterministic validation-only chat branch for tests and explicit demos.
+func UseValidationOnlyFixture(st *State) {
+	if st == nil {
+		return
+	}
+	application, ok := st.Apps["channel-replenishment"]
+	if !ok {
+		return
+	}
+	application.Draft.ModelPrompt.ModelID = ValidationOnlyModelID
+	for index := range application.Releases {
+		application.Releases[index].Config.ModelPrompt.ModelID = ValidationOnlyModelID
+	}
+	st.Apps[application.ID] = application
 }
 func Current(a App) (Release, bool) {
 	if a.CurrentReleaseID == nil {

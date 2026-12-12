@@ -81,6 +81,21 @@ func enableValidationMetricRoute(t *testing.T, f *fixture) {
 	setValidationMetricRoute(t, f, true)
 }
 
+// forceValidationOnlyModel keeps unit/integration fixtures on the deterministic
+// chat branch. Seeded acceptance apps default to a real published model id.
+func forceValidationOnlyModel(t *testing.T, f *fixture) {
+	t.Helper()
+	if err := f.store.Update(func(st *app.State) error {
+		if _, ok := st.Apps["channel-replenishment"]; !ok {
+			return errors.New("channel-replenishment fixture is missing")
+		}
+		app.UseValidationOnlyFixture(st)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	st, e := app.Open(filepath.Join(t.TempDir(), "state.json"))
@@ -103,6 +118,7 @@ func setup(t *testing.T) *fixture {
 	t.Cleanup(h.Close)
 	t.Cleanup(m.Close)
 	f := &fixture{t, st, h, c, s}
+	forceValidationOnlyModel(t, f)
 	disableValidationMetricRoute(t, f)
 	return f
 }
