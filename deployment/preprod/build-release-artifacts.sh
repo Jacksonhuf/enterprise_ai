@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a slim Cognara pre-production release tarball in CI / a builder host.
+# Build a slim A–G pre-production release tarball in CI / a builder host.
 # Never run a full go build of weknora-server on the 1.8GiB ECS.
 set -euo pipefail
 
@@ -9,15 +9,20 @@ SHA="${GITHUB_SHA:-$(git -C "$REPO" rev-parse HEAD)}"
 SHORT="${SHA:0:8}"
 NAME="main-${SHORT}"
 
-echo "building release artifacts name=$NAME out=$OUT"
+echo "building A-G release artifacts name=$NAME out=$OUT"
 rm -rf "$OUT"
-mkdir -p "$OUT/runtime/bin" "$OUT/runtime/accept" "$OUT/frontend" "$OUT/backend/platform"
+mkdir -p \
+  "$OUT/runtime/bin" \
+  "$OUT/runtime/accept" \
+  "$OUT/frontend" \
+  "$OUT/backend/platform" \
+  "$OUT/modules" \
+  "$OUT/ontoexec"
 
 # Hydrate pinned upstream so platform module builds (same as F-G validation).
 python3 "$REPO/scripts/import-source.py"
 
-go_version="$(go env GOVERSION || true)"
-echo "go=$go_version"
+echo "go=$(go env GOVERSION || true)"
 
 (
   cd "$REPO/backend/platform"
@@ -34,13 +39,37 @@ echo "go=$go_version"
   cp -a dist "$OUT/frontend/dist"
 )
 
+# A/B/C + D/E source trees (venvs stay on the host; only code/requirements ship).
+rsync -a --delete \
+  --exclude '.pytest_cache' \
+  --exclude '__pycache__' \
+  --exclude '*.pyc' \
+  --exclude 'docs/archive' \
+  --exclude 'backend/tests' \
+  "$REPO/modules/ontologymodel/" "$OUT/modules/ontologymodel/"
+
+rsync -a --delete \
+  --exclude '.pytest_cache' \
+  --exclude '__pycache__' \
+  --exclude '*.pyc' \
+  --exclude 'tests' \
+  --exclude 'demo' \
+  --exclude 'data/upstream.db' \
+  --exclude 'data/platform.db' \
+  --exclude 'data/scenario.db' \
+  "$REPO/ontoexec/" "$OUT/ontoexec/"
+
+printf '%s\n' "$(sha256sum "$REPO/modules/ontologymodel/requirements.txt" | awk '{print $1}')" \
+  >"$OUT/modules/ontologymodel/requirements.sha256"
+printf '%s\n' "$(sha256sum "$REPO/ontoexec/requirements.txt" | awk '{print $1}')" \
+  >"$OUT/ontoexec/requirements.sha256"
+
 if [[ -f /opt/cognara/models.json ]]; then
   cp -a /opt/cognara/models.json "$OUT/runtime/models.json"
 elif [[ -f "$REPO/deployment/preprod/models.json.example" ]]; then
   cp -a "$REPO/deployment/preprod/models.json.example" "$OUT/runtime/models.json"
 fi
 
-# Placeholder WorkingDirectory so systemd template stays valid; no full platform tree.
 printf '%s\n' "$SHA" >"$OUT/GIT_SHA"
 printf '%s\n' "$NAME" >"$OUT/RELEASE_NAME"
 cp -a "$REPO/deployment/preprod/cognara-fg-main.service.template" "$OUT/runtime/"

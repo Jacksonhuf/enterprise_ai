@@ -1,85 +1,79 @@
-# Cognara 预生产 CD（F/G）
+# Cognara 预生产 CI/CD（A–G）
 
-目标：`main` 合入后可在 GitHub Actions 中**构建瘦身产物并 SSH 切流**到阿里云，不再在 1.8GiB ECS 上现场 `go build`。
+目标：合入 `main` 后，用 GitHub Actions **验证 A–G**，并可将瘦身产物 **SSH 分阶段切流**到阿里云。禁止在 1.8GiB ECS 上现场 `go build` / 重装巨型前端 `node_modules`。
 
-## 现状与行为
+## 流水线一览
 
-| 项 | 说明 |
-|----|------|
-| CI | `F-G validation`（验证 only） |
-| CD | `F-G preprod deploy`（本目录脚本 + `.github/workflows/fg-preprod-deploy.yml`） |
-| 生产进程 | **`cognara-server`**（禁止再对 Formal 混挂 `weknora-server`） |
-| 默认触发 | **手动** `workflow_dispatch` |
-| 自动触发 | 仅当仓库变量 `COGNARA_PREPROD_AUTO_DEPLOY=true`，且 main 上 validation **成功** |
+| 流水线 | Workflow 名 | 作用 |
+|--------|-------------|------|
+| F/G CI | `F-G validation` | 既有 F/G Go/前端/契约/浏览器门禁 |
+| A–G CI | `A-G platform CI` | A/B/C contract+unit、MySQL smoke、D/E 测试、F/G 入口编译 |
+| A–G CD | `A-G preprod deploy` | 构建产物 → 上传 → 分阶段重启 A/B/C → D/E → F/G |
+
+默认 CD 为 **手动** `workflow_dispatch`。自动部署仅当：
+
+1. 仓库变量 `COGNARA_PREPROD_AUTO_DEPLOY=true`
+2. 同一 SHA 上 **`F-G validation` 与 `A-G platform CI` 均 success**
 
 ## 一次性配置
 
-1. GitHub → Settings → Environments → 创建 **`preprod`**（建议打开 Required reviewers）。
-2. 在 Environment `preprod`（或 Repository secrets）配置：
-   - `ALIYUN_SSH_HOST`
-   - `ALIYUN_SSH_USER`
-   - `ALIYUN_SSH_PORT`（默认 22 可省略）
-   - `ALIYUN_SSH_KEY`（OpenSSH 私钥；可含字面 `\n`）
-3. 主机准备：
-   - `/opt/cognara/weknora.env` 继续持有 AuthKit / D/E 等**密钥**（不进 Git）。
-   - 将现网 `models.json` 放到 `/opt/cognara/models.json`（或随 release 附带）。
-   - 确保 SSH 用户能 `systemctl restart cognara-fg-main`。
-4. （可选）Repository variable：`COGNARA_PREPROD_AUTO_DEPLOY=true` 开启 main CI 绿后自动部署。
+1. GitHub → Environments → **`preprod`**（建议 Required reviewers）。
+2. Secrets：`ALIYUN_SSH_HOST` / `ALIYUN_SSH_USER` / `ALIYUN_SSH_PORT` / `ALIYUN_SSH_KEY`
+3. 主机：
+   - `/opt/cognara/weknora.env`、`ontologymodel.env`、`cognara.env`、`abc-trusted-host.env` 继续持有密钥（不进 Git）
+   - `/opt/cognara/models.json`
+   - SSH 用户可 `systemctl restart`：`ontologymodel`、`cognara-abc-trusted`、`ontoexec`、`cognara-fg-main`
+4. （可选）`COGNARA_PREPROD_AUTO_DEPLOY=true`
 
-## 产物内容（瘦身）
+## 产物（瘦身）
 
-- `runtime/bin/cognara-server`（CI linux/amd64）
-- `frontend/dist`（无 `node_modules`）
-- `runtime/models.json`（模板或主机稳定副本）
-- `runtime/remote-activate-release.sh` + unit template
+- `runtime/bin/cognara-server` + `frontend/dist`
+- `modules/ontologymodel/`（源码 + requirements；**不含**宿主 venv）
+- `ontoexec/`（源码 + requirements；**不含**本地 `*.db` 夹具）
+- 激活脚本与 F/G unit 模板
 
-不包含：全量 git worktree、Go module cache、jieba、`weknora-server`。
+不包含：完整 git worktree、Go module cache、jieba、`weknora-server`、Keycloak/Ontop 安装包。
 
-## 切流时数据路径
+## 切流顺序与健康检查
+
+1. **A/B/C**：同步到 `enterprise_ai/modules/ontologymodel` 与 `abc-runtime-372/ontologymodel`；必要时 `pip install -r`；重启 `ontologymodel`、`cognara-abc-trusted`  
+   - `http://127.0.0.1:8000/health`  
+   - `http://127.0.0.1:18082/health`（或 A4 探活）
+2. **D/E**：同步 `ontoexec`；必要时 pip；重启 `ontoexec` → `http://127.0.0.1:8033/healthz`
+3. **F/G**：切换 `cognara-fg-main` 到 `cognara-server` + SPA → `http://127.0.0.1:18080/health`
+
+可选：`restart_ontop=true` 时重启 `cognara-abc-ontop`。  
+**默认不重启 Keycloak / MySQL / Neo4j**（身份与数据面基础设施）。
+
+## F/G 数据路径
 
 | 配置 | 稳定路径 |
 |------|----------|
 | Store | `/var/lib/cognara/state.json` |
 | AuthKit | `/var/lib/cognara/authkit.json` |
-| Models | release 内 `runtime/models.json`，并同步到 `/opt/cognara/models.json` |
-| Listen | `127.0.0.1:18080`（与现网 Cloudflare Tunnel 一致） |
-| Web | `COGNARA_WEB_DIR=<release>/frontend/dist`（同端口 SPA） |
-
-首次切流会从旧 release / `.devdata` **种子复制** `state.json`（若稳定路径尚不存在）。
+| Models | release `runtime/models.json` + `/opt/cognara/models.json` |
+| Listen | `127.0.0.1:18080` |
+| Web | `COGNARA_WEB_DIR=<release>/frontend/dist` |
 
 ## 操作
 
-### 手动部署
+Actions → **A-G preprod deploy** → Run workflow（建议先 `dry_run`）。
 
-Actions → **F-G preprod deploy** → Run workflow：
-
-- `ref`: `main` 或某 SHA
-- `dry_run`: 只构建上传逻辑检查（仍会上传；不改 systemd）时勾选
-
-### 主机本地激活（已有 tarball）
+主机已有 tarball 时：
 
 ```bash
 tar -C /opt/cognara/releases/main-<sha> -xzf main-<sha>.tar.gz
 /opt/cognara/releases/main-<sha>/runtime/remote-activate-release.sh main-<sha>
 ```
 
-### 回滚
+## 回滚
 
-激活失败时脚本会自动恢复 `cognara-fg-main.service.pre-cd.bak`。  
-手动回滚：把 unit 指回上一 `releases/main-*` 后 `systemctl daemon-reload && systemctl restart cognara-fg-main`。
+- F/G：失败时恢复 `cognara-fg-main.service.pre-cd.bak`
+- A/B/C、D/E：代码在 release 目录与同步目标；可切回上一 `releases/main-*` 再跑激活脚本，或手动 `rsync` 回退
 
-## 健康检查
-
-```bash
-curl -fsS http://127.0.0.1:18080/health
-systemctl is-active cognara-fg-main
-```
-
-成功切流后可 `systemctl disable --now cognara-ui`（脚本会尝试停掉 vite preview）。
-
-## 明确不做
+## 明确边界
 
 - 不在 ECS 上编译 Go / 安装完整 frontend `node_modules`
 - 不把密钥写入 release override
-- 不自动部署未通过 `F-G validation` 的 main（除非 `skip_ci_gate` 手动覆盖；自动路径仍要求 validation success）
-- 不部署 ABC/D/E/Keycloak/Ontop（仍由既有 unit 管理）
+- 不自动执行破坏性数据库迁移（迁移仍须显式运维步骤）
+- A/B/C 全量 MySQL integration（带 seed）在 CI 中为 progressive（`continue-on-error`）；connection smoke 为硬门禁

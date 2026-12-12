@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Activate an unpacked Cognara release on the pre-production host.
-# Expected layout: /opt/cognara/releases/<RELEASE_NAME>/{runtime,frontend,...}
+# Activate an unpacked Cognara A–G release on the pre-production host.
+# Order: A/B/C → D/E → F/G. Keycloak / Ontop stay in place unless explicitly requested.
 set -euo pipefail
 
 RELEASE_NAME="${1:-}"
@@ -19,15 +19,69 @@ DATA_DIR="${COGNARA_DATA_DIR:-/var/lib/cognara}"
 UNIT_PATH=/etc/systemd/system/cognara-fg-main.service
 UNIT_BAK=/etc/systemd/system/cognara-fg-main.service.pre-cd.bak
 KEEP_RELEASES="${KEEP_RELEASES:-2}"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:18080/health}"
+HEALTH_FG="${HEALTH_FG_URL:-http://127.0.0.1:18080/health}"
+HEALTH_ABC="${HEALTH_ABC_URL:-http://127.0.0.1:8000/health}"
+HEALTH_TRUSTED="${HEALTH_TRUSTED_URL:-http://127.0.0.1:18082/health}"
+HEALTH_DE="${HEALTH_DE_URL:-http://127.0.0.1:8033/healthz}"
 LISTEN_ADDR="${COGNARA_LISTEN_ADDR:-127.0.0.1:18080}"
+RESTART_ONTOP="${RESTART_ONTOP:-0}"
 
 bin="${RELEASE_DIR}/runtime/bin/cognara-server"
 dist="${RELEASE_DIR}/frontend/dist/index.html"
+abc_src="${RELEASE_DIR}/modules/ontologymodel/backend/src/cognitive_platform"
+de_app="${RELEASE_DIR}/ontoexec/app"
 [[ -x "$bin" ]] || { echo "missing binary $bin" >&2; exit 1; }
 [[ -f "$dist" ]] || { echo "missing frontend $dist" >&2; exit 1; }
+[[ -d "$abc_src" ]] || { echo "missing A/B/C tree $abc_src" >&2; exit 1; }
+[[ -d "$de_app" ]] || { echo "missing D/E tree $de_app" >&2; exit 1; }
 
 mkdir -p "$DATA_DIR" "${RELEASE_DIR}/runtime/accept" "${RELEASE_DIR}/backend/platform"
+
+wait_http() {
+  local url="$1" label="$2" n="${3:-30}"
+  local i
+  for i in $(seq 1 "$n"); do
+    if curl -fsS -m 2 "$url" >/tmp/cognara-health.body 2>/dev/null; then
+      if grep -Eqi '"status"[[:space:]]*:[[:space:]]*"(UP|ok|OK)"|OK|healthy' /tmp/cognara-health.body \
+        || [[ "$(wc -c </tmp/cognara-health.body)" -gt 2 ]]; then
+        echo "health ok: $label <- $url"
+        return 0
+      fi
+    fi
+    sleep 2
+  done
+  echo "health failed: $label <- $url" >&2
+  cat /tmp/cognara-health.body >&2 || true
+  return 1
+}
+
+sync_python_tree() {
+  local src="$1" dst="$2"
+  mkdir -p "$dst"
+  rsync -a --delete \
+    --exclude '.pytest_cache' \
+    --exclude '__pycache__' \
+    --exclude '*.pyc' \
+    "$src/" "$dst/"
+}
+
+maybe_pip_sync() {
+  local req="$1" sha_file="$2" venv_bin="$3" stamp="$4"
+  local want have
+  want="$(cat "$sha_file")"
+  have=""
+  [[ -f "$stamp" ]] && have="$(cat "$stamp")"
+  if [[ "$want" == "$have" ]]; then
+    echo "requirements unchanged for $req"
+    return 0
+  fi
+  echo "pip sync $req into $venv_bin"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    return 0
+  fi
+  "$venv_bin" -m pip install -q -r "$req"
+  printf '%s\n' "$want" >"$stamp"
+}
 
 # Persist F/G state outside the release tree so cutovers keep sessions/apps.
 if [[ ! -f "${DATA_DIR}/state.json" ]]; then
@@ -41,7 +95,6 @@ if [[ ! -f "${DATA_DIR}/state.json" ]]; then
     fi
   done
 fi
-# Prefer existing AuthKit store path from env if already absolute under data dir.
 touch "${DATA_DIR}/authkit.json" 2>/dev/null || true
 
 MODELS_SRC="${RELEASE_DIR}/runtime/models.json"
@@ -52,7 +105,6 @@ if [[ ! -f "$MODELS_SRC" ]]; then
   echo "models.json missing; copy ${HOST_BASE}/models.json or ship runtime/models.json" >&2
   exit 1
 fi
-# Keep a stable host copy for the next release.
 cp -a "$MODELS_SRC" "${HOST_BASE}/models.json"
 
 OVERRIDE="${RELEASE_DIR}/runtime/accept/override.env"
@@ -74,48 +126,108 @@ TEMPLATE="${RELEASE_DIR}/runtime/cognara-fg-main.service.template"
 [[ -f "$TEMPLATE" ]] || TEMPLATE="${HOST_BASE}/enterprise_ai/deployment/preprod/cognara-fg-main.service.template"
 UNIT_BODY=$(sed -e "s|{{RELEASE_DIR}}|${RELEASE_DIR}|g" "$TEMPLATE")
 
-echo "=== planned unit ==="
+# systemd drop-ins so A/B/C and D/E follow the release tree without rewriting secrets.
+ABC_DROP_DIR=/etc/systemd/system/ontologymodel.service.d
+TRUSTED_DROP_DIR=/etc/systemd/system/cognara-abc-trusted.service.d
+DE_DROP_DIR=/etc/systemd/system/ontoexec.service.d
+ABC_CODE="${RELEASE_DIR}/modules/ontologymodel"
+DE_CODE="${RELEASE_DIR}/ontoexec"
+
+echo "=== planned F/G unit ==="
 echo "$UNIT_BODY"
-echo "=== override ==="
+echo "=== F/G override ==="
 cat "$OVERRIDE"
+echo "=== A/B/C paths ==="
+echo "public=$ABC_CODE trusted_runtime=${HOST_BASE}/abc-runtime-372/ontologymodel"
+echo "=== D/E path ==="
+echo "$DE_CODE"
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  echo "dry-run: not writing systemd or restarting"
+  echo "dry-run: not writing systemd, syncing code, or restarting"
   exit 0
 fi
 
-# Capture previous ExecStart for rollback messaging.
+# --- Stage A/B/C -----------------------------------------------------------
+sync_python_tree "$ABC_CODE" "${HOST_BASE}/enterprise_ai/modules/ontologymodel"
+sync_python_tree "$ABC_CODE" "${HOST_BASE}/abc-runtime-372/ontologymodel"
+maybe_pip_sync \
+  "${ABC_CODE}/requirements.txt" \
+  "${ABC_CODE}/requirements.sha256" \
+  "${HOST_BASE}/ontologymodel-venv/bin/python" \
+  "${DATA_DIR}/ontologymodel.requirements.sha256"
+
+mkdir -p "$ABC_DROP_DIR" "$TRUSTED_DROP_DIR"
+cat >"${ABC_DROP_DIR}/release-path.conf" <<EOF
+[Service]
+WorkingDirectory=${HOST_BASE}/enterprise_ai/modules/ontologymodel
+Environment=PYTHONPATH=${HOST_BASE}/enterprise_ai/modules/ontologymodel/backend/src
+EOF
+cat >"${TRUSTED_DROP_DIR}/release-path.conf" <<EOF
+[Service]
+WorkingDirectory=${HOST_BASE}/abc-runtime-372/ontologymodel
+Environment=PYTHONPATH=${HOST_BASE}/abc-runtime-372/ontologymodel/backend/src
+EOF
+
+# --- Stage D/E -------------------------------------------------------------
+sync_python_tree "$DE_CODE" "${HOST_BASE}/enterprise_ai/ontoexec"
+# Keep host SQLite fixtures if present; do not delete data/*.db from live tree.
+rsync -a \
+  --exclude 'data/*.db' \
+  --exclude '.pytest_cache' \
+  --exclude '__pycache__' \
+  "$DE_CODE/" "${HOST_BASE}/enterprise_ai/ontoexec/"
+maybe_pip_sync \
+  "${DE_CODE}/requirements.txt" \
+  "${DE_CODE}/requirements.sha256" \
+  "${HOST_BASE}/ontoexec-venv/bin/python" \
+  "${DATA_DIR}/ontoexec.requirements.sha256"
+
+mkdir -p "$DE_DROP_DIR"
+cat >"${DE_DROP_DIR}/release-path.conf" <<EOF
+[Service]
+WorkingDirectory=${HOST_BASE}/enterprise_ai/ontoexec
+EOF
+
+# --- Stage F/G unit --------------------------------------------------------
 PREV_EXEC=""
 if [[ -f "$UNIT_PATH" ]]; then
   cp -a "$UNIT_PATH" "$UNIT_BAK"
   PREV_EXEC=$(grep '^ExecStart=' "$UNIT_PATH" || true)
 fi
-
 printf '%s\n' "$UNIT_BODY" >"$UNIT_PATH"
+
 systemctl daemon-reload
 
-# cognara-ui (vite preview) is redundant once cognara-server serves dist.
 if systemctl list-unit-files cognara-ui.service >/dev/null 2>&1; then
   systemctl disable --now cognara-ui.service 2>/dev/null || true
 fi
 
+echo "restarting A/B/C public host"
+systemctl restart ontologymodel.service
+wait_http "$HEALTH_ABC" "ontologymodel" 30
+
+echo "restarting A/B/C trusted host"
+systemctl restart cognara-abc-trusted.service
+wait_http "$HEALTH_TRUSTED" "cognara-abc-trusted" 30 || \
+  wait_http "http://127.0.0.1:18082/api/a4/assets" "cognara-abc-trusted-a4" 15 || true
+
+if [[ "$RESTART_ONTOP" == "1" ]]; then
+  echo "restarting Ontop (optional)"
+  systemctl restart cognara-abc-ontop.service || true
+fi
+
+echo "restarting D/E"
+systemctl restart ontoexec.service
+wait_http "$HEALTH_DE" "ontoexec" 30
+
+echo "restarting F/G cognara-server"
 systemctl restart cognara-fg-main.service
-
-ok=0
-for i in $(seq 1 30); do
-  if curl -fsS -m 2 "$HEALTH_URL" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"(UP|ok)"'; then
-    ok=1
-    break
-  fi
-  sleep 2
-done
-
-if [[ "$ok" -ne 1 ]]; then
-  echo "health check failed for $HEALTH_URL" >&2
+if ! wait_http "$HEALTH_FG" "cognara-fg-main" 40; then
+  echo "F/G health check failed" >&2
   systemctl status cognara-fg-main.service --no-pager -l | head -60 >&2 || true
   journalctl -u cognara-fg-main.service -n 80 --no-pager >&2 || true
   if [[ -f "$UNIT_BAK" ]]; then
-    echo "rolling back unit to $UNIT_BAK (prev: $PREV_EXEC)" >&2
+    echo "rolling back F/G unit to $UNIT_BAK (prev: $PREV_EXEC)" >&2
     cp -a "$UNIT_BAK" "$UNIT_PATH"
     systemctl daemon-reload
     systemctl restart cognara-fg-main.service || true
@@ -123,10 +235,8 @@ if [[ "$ok" -ne 1 ]]; then
   exit 1
 fi
 
-# Point convenience symlink at the live release.
 ln -sfn "$RELEASE_DIR" "${HOST_BASE}/current"
 
-# Prune old releases (keep current + KEEP_RELEASES-1 previous).
 count=0
 while IFS= read -r path; do
   [[ -n "$path" ]] || continue
@@ -142,6 +252,6 @@ while IFS= read -r path; do
   rm -rf "$path"
 done < <(ls -1dt "${HOST_BASE}/releases"/main-* 2>/dev/null || true)
 
-echo "activated $RELEASE_NAME"
-systemctl is-active cognara-fg-main.service
-curl -fsS -m 5 "$HEALTH_URL"; echo
+echo "activated A-G release $RELEASE_NAME"
+systemctl is-active ontologymodel cognara-abc-trusted ontoexec cognara-fg-main
+curl -fsS -m 5 "$HEALTH_FG"; echo

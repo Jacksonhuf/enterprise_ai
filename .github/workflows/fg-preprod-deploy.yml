@@ -1,8 +1,7 @@
-name: F-G preprod deploy
+name: A-G preprod deploy
 
-# Default: manual. Optional: after F-G validation succeeds on main (still requires
-# GitHub Environment "preprod" secrets; enable auto with repo variable
-# COGNARA_PREPROD_AUTO_DEPLOY=true).
+# Default: manual. Optional auto after BOTH "F-G validation" and "A-G platform CI"
+# succeed on main (repo variable COGNARA_PREPROD_AUTO_DEPLOY=true).
 on:
   workflow_dispatch:
     inputs:
@@ -16,13 +15,13 @@ on:
         required: false
         default: false
         type: boolean
-      skip_ci_gate:
-        description: Skip waiting for F-G validation success on this ref
+      restart_ontop:
+        description: Also restart cognara-abc-ontop
         required: false
         default: false
         type: boolean
   workflow_run:
-    workflows: ["F-G validation"]
+    workflows: ["F-G validation", "A-G platform CI"]
     types: [completed]
     branches: [main]
 
@@ -41,6 +40,7 @@ jobs:
       should_deploy: ${{ steps.decide.outputs.should_deploy }}
       ref: ${{ steps.decide.outputs.ref }}
       dry_run: ${{ steps.decide.outputs.dry_run }}
+      restart_ontop: ${{ steps.decide.outputs.restart_ontop }}
     steps:
       - id: decide
         env:
@@ -48,35 +48,54 @@ jobs:
           WR_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           WR_BRANCH: ${{ github.event.workflow_run.head_branch }}
           WR_SHA: ${{ github.event.workflow_run.head_sha }}
+          WR_NAME: ${{ github.event.workflow_run.name }}
           AUTO: ${{ vars.COGNARA_PREPROD_AUTO_DEPLOY }}
           INPUT_REF: ${{ inputs.ref }}
           INPUT_DRY: ${{ inputs.dry_run }}
+          INPUT_ONTOP: ${{ inputs.restart_ontop }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           should=false
           ref=main
           dry=false
+          ontop=false
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             should=true
             ref="${INPUT_REF:-main}"
             dry="${INPUT_DRY:-false}"
+            ontop="${INPUT_ONTOP:-false}"
           elif [[ "$EVENT_NAME" == "workflow_run" ]]; then
             if [[ "${WR_CONCLUSION}" == "success" && "${WR_BRANCH}" == "main" && "${AUTO}" == "true" ]]; then
-              should=true
-              ref="${WR_SHA}"
-              dry=false
+              # Require the sibling gate on the same SHA before deploying.
+              other=""
+              if [[ "${WR_NAME}" == "F-G validation" ]]; then
+                other="A-G platform CI"
+              else
+                other="F-G validation"
+              fi
+              peer="$(gh api "repos/${{ github.repository }}/actions/runs?branch=main&event=push&per_page=20" \
+                --jq --arg sha "$WR_SHA" --arg name "$other" \
+                '[.workflow_runs[] | select(.head_sha==$sha and .name==$name)][0].conclusion // "missing"')"
+              echo "peer_gate=$other conclusion=$peer sha=$WR_SHA"
+              if [[ "$peer" == "success" ]]; then
+                should=true
+                ref="${WR_SHA}"
+                dry=false
+              fi
             fi
           fi
           echo "should_deploy=$should" >>"$GITHUB_OUTPUT"
           echo "ref=$ref" >>"$GITHUB_OUTPUT"
           echo "dry_run=$dry" >>"$GITHUB_OUTPUT"
-          echo "decide should=$should ref=$ref dry=$dry"
+          echo "restart_ontop=$ontop" >>"$GITHUB_OUTPUT"
+          echo "decide should=$should ref=$ref dry=$dry ontop=$ontop"
 
   build:
     needs: guard
     if: needs.guard.outputs.should_deploy == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     outputs:
       release_name: ${{ steps.pack.outputs.release_name }}
       git_sha: ${{ steps.pack.outputs.git_sha }}
@@ -97,10 +116,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build slim release archive
+      - name: Build slim A-G release archive
         id: pack
         run: |
           set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq rsync
           chmod +x deployment/preprod/build-release-artifacts.sh deployment/preprod/remote-activate-release.sh
           deployment/preprod/build-release-artifacts.sh
           name="$(cat dist/preprod-release/RELEASE_NAME)"
@@ -119,7 +139,7 @@ jobs:
     if: needs.guard.outputs.should_deploy == 'true'
     runs-on: ubuntu-latest
     environment: preprod
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -131,6 +151,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          mkdir -p "$HOME/.ssh"
           printf '%s\n' "$ALIYUN_SSH_KEY" | sed 's/\\n/\n/g' >"$HOME/.ssh/aliyun_key"
           python3 - <<'PY'
           from pathlib import Path
@@ -154,12 +175,13 @@ jobs:
           p.write_text(raw + ("\n" if not raw.endswith("\n") else ""))
           PY
           chmod 600 "$HOME/.ssh/aliyun_key"
-      - name: Upload and activate release
+      - name: Upload and activate A-G release
         env:
           ALIYUN_SSH_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
           ALIYUN_SSH_USER: ${{ secrets.ALIYUN_SSH_USER }}
           ALIYUN_SSH_PORT: ${{ secrets.ALIYUN_SSH_PORT }}
           DRY_RUN: ${{ needs.guard.outputs.dry_run }}
+          RESTART_ONTOP: ${{ needs.guard.outputs.restart_ontop }}
           RELEASE_NAME: ${{ needs.build.outputs.release_name }}
         run: |
           set -euo pipefail
@@ -174,12 +196,14 @@ jobs:
           scp "${SSH_OPTS[@]}" -P "$PORT" "$ARCHIVE" \
             "${ALIYUN_SSH_USER}@${ALIYUN_SSH_HOST}:/opt/cognara/incoming/${RELEASE_NAME}.tar.gz"
           ssh "${SSH_OPTS[@]}" -p "$PORT" "${ALIYUN_SSH_USER}@${ALIYUN_SSH_HOST}" \
-            "RELEASE_NAME='${RELEASE_NAME}' DRY_RUN='${DRY_RUN}' REMOTE_DIR='${REMOTE_DIR}' bash -s" <<'REMOTE'
+            "RELEASE_NAME='${RELEASE_NAME}' DRY_RUN='${DRY_RUN}' RESTART_ONTOP='${RESTART_ONTOP}' REMOTE_DIR='${REMOTE_DIR}' bash -s" <<'REMOTE'
           set -euo pipefail
           rm -rf "${REMOTE_DIR}"
           mkdir -p "${REMOTE_DIR}"
           tar -C "${REMOTE_DIR}" -xzf "/opt/cognara/incoming/${RELEASE_NAME}.tar.gz"
           chmod +x "${REMOTE_DIR}/runtime/bin/cognara-server" "${REMOTE_DIR}/runtime/remote-activate-release.sh"
+          export RESTART_ONTOP
+          if [[ "${RESTART_ONTOP}" == "true" ]]; then export RESTART_ONTOP=1; else export RESTART_ONTOP=0; fi
           if [[ "${DRY_RUN}" == "true" ]]; then
             "${REMOTE_DIR}/runtime/remote-activate-release.sh" "${RELEASE_NAME}" --dry-run
           else
