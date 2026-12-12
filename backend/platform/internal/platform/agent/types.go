@@ -70,6 +70,7 @@ type ModelClient interface {
 type ToolDefinition struct {
 	Name           string
 	Description    string
+	Parameters     json.RawMessage
 	Mode           Mode
 	Timeout        time.Duration
 	MaxResultBytes int

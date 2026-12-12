@@ -1,0 +1,130 @@
+package runtime
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
+	"github.com/Tencent/WeKnora/internal/models/chat"
+	"github.com/Tencent/WeKnora/internal/types"
+)
+
+type governedTool interface {
+	Name() string
+	Description() string
+	Parameters() json.RawMessage
+	Execute(context.Context, json.RawMessage) (*types.ToolResult, error)
+}
+
+type governedToolBinding struct {
+	tool governedTool
+	mode agentloop.Mode
+}
+
+type governedToolAdapter struct {
+	tool governedTool
+	mode agentloop.Mode
+}
+
+func (a governedToolAdapter) Execute(ctx context.Context, call agentloop.ToolCall) (agentloop.ToolResult, error) {
+	result, err := a.tool.Execute(ctx, call.Arguments)
+	if err != nil {
+		return agentloop.ToolResult{
+			ModelContent: "tool execution failed", IsError: true,
+			OutcomeUnknown: a.mode == agentloop.ModeWrite,
+		}, err
+	}
+	if result == nil {
+		return agentloop.ToolResult{
+			ModelContent: "tool returned no result", IsError: true,
+			OutcomeUnknown: a.mode == agentloop.ModeWrite,
+		}, fmt.Errorf("tool returned no result")
+	}
+	return agentloop.ToolResult{
+		ModelContent: result.Output,
+		IsError:      !result.Success,
+	}, nil
+}
+
+func newGovernedRegistry(bindings []governedToolBinding) (*agentloop.Registry, error) {
+	tools := make([]agentloop.Tool, 0, len(bindings))
+	for _, binding := range bindings {
+		if binding.tool == nil {
+			continue
+		}
+		tools = append(tools, agentloop.Tool{
+			Definition: agentloop.ToolDefinition{
+				Name: binding.tool.Name(), Description: binding.tool.Description(),
+				Mode: binding.mode,
+			},
+			Executor: governedToolAdapter{tool: binding.tool, mode: binding.mode},
+		})
+	}
+	return agentloop.NewRegistry(tools)
+}
+
+func runtimeToolBindings(names []string, service *serviceTool) []governedToolBinding {
+	bindings := make([]governedToolBinding, 0, len(names))
+	for _, name := range names {
+		switch name {
+		case service.Name():
+			bindings = append(bindings, governedToolBinding{tool: service, mode: agentloop.ModeWrite})
+		case "cognitive_update_plan":
+			bindings = append(bindings, governedToolBinding{tool: &planTool{run: service}, mode: agentloop.ModeWrite})
+		case "cognitive_discover_assets", "cognitive_get_asset_context":
+			bindings = append(bindings, governedToolBinding{tool: &assetTool{kind: name, run: service}, mode: agentloop.ModeRead})
+		case "cognitive_execute", "cognitive_execute_relational":
+			bindings = append(bindings, governedToolBinding{tool: &assetTool{kind: name, run: service}, mode: agentloop.ModeWrite})
+		case "cognitive_execute_task":
+			bindings = append(bindings, governedToolBinding{tool: &taskTool{run: service}, mode: agentloop.ModeWrite})
+		}
+	}
+	return bindings
+}
+
+type chatLoopModel struct {
+	inner chat.Chat
+}
+
+func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest) (agentloop.ModelResponse, error) {
+	messages := make([]chat.Message, 0, len(request.Messages))
+	for _, message := range request.Messages {
+		converted := chat.Message{
+			Role: message.Role, Content: message.Content, Name: message.Name,
+			ToolCallID: message.ToolCallID,
+		}
+		for _, call := range message.ToolCalls {
+			converted.ToolCalls = append(converted.ToolCalls, chat.ToolCall{
+				ID: call.ID, Type: "function",
+				Function: chat.FunctionCall{Name: call.Name, Arguments: string(call.Arguments)},
+			})
+		}
+		messages = append(messages, converted)
+	}
+	tools := make([]chat.Tool, 0, len(request.Tools))
+	for _, tool := range request.Tools {
+		tools = append(tools, chat.Tool{
+			Type: "function",
+			Function: chat.FunctionDef{
+				Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters,
+			},
+		})
+	}
+	response, err := m.inner.Chat(ctx, messages, &chat.ChatOptions{
+		Tools: tools, ToolChoice: "auto", MaxCompletionTokens: 24576,
+	})
+	if err != nil {
+		return agentloop.ModelResponse{}, err
+	}
+	if response == nil {
+		return agentloop.ModelResponse{}, fmt.Errorf("model returned no response")
+	}
+	out := agentloop.ModelResponse{Content: response.Content, FinishReason: response.FinishReason}
+	for _, call := range response.ToolCalls {
+		out.ToolCalls = append(out.ToolCalls, agentloop.ToolCall{
+			ID: call.ID, Name: call.Function.Name, Arguments: json.RawMessage(call.Function.Arguments),
+		})
+	}
+	return out, nil
+}
