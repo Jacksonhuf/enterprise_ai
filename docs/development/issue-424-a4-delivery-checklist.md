@@ -52,6 +52,6 @@ GET /api/v1/cognitive/selectors/assets/62c8b0ca15f840aca61cc627fd7fc2f6/context?
 ### 原因归属与防复发
 
 - **已确认的 A/B/C 缺口**是 trusted host 缺投影维护证据和 A2/A6 刷新接线，代码侧已在 `1c12a21` 补齐。
-- **预生产首轮失败**叠加配置缺口：缺 `weknora.db` → `/readyz` 503；缺投影账户与 `a4-projection-maintenance`；`seed-approval.json` 过期阻断 rebuild；F/G 未设 `ABC_BASE_URL`；AuthKit 管理员主体未入 policy。
+- **预生产首轮失败**叠加配置缺口：缺 `weknora.db` → `/readyz` 503；缺投影账户与 `a4-projection-maintenance`；`seed-approval.json` 过期阻断 rebuild；F/G 未设 `ABC_BASE_URL`；AuthKit 管理员主体未入 policy。健康窗口内的 Discover 404 **未证实**由空投影引起（Discover 不读投影），优先按委托主体与 policy 授权比对；空投影是独立维护缺口。
 - **发布验收**保留真实 AuthKit 会话的同资产检查，覆盖有权目录、上下文、越权拒绝和空投影读取。F/G 与 A4 用同一个请求关联编号，在受限日志中记录脱敏的授权阶段、决策与原因，便于在保留对外 `404` 语义的同时定位拒绝。
 - **运维**：审批证据有 TTL，到期前需轮换；`weknora-local` 仍依赖 `weknora.db` 文件存在。
