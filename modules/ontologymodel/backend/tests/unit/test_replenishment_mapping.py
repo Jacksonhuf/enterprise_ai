@@ -1,9 +1,12 @@
+from unittest.mock import Mock
+
+import pytest
 from rdflib import Graph
 
 from cognitive_platform.domains.a_assets.a5_model import RelationStructure, Resource
 from cognitive_platform.domains.a_assets.a5_validation import inspect
 from cognitive_platform.domains.b_cognition.b1_worker import extract
-from scripts.poc.abc_val.replenishment_mapping import extend_replenishment
+from scripts.poc.abc_val.replenishment_mapping import extend_replenishment, register_replenishment_resources
 from scripts.poc.abc_val.scenario import COLUMNS, TTL, mapping
 
 
@@ -31,3 +34,39 @@ def test_replenishment_candidate_uses_declared_b1_terms_and_c1_columns():
         'orders', 'inventory.quantity', 'stock-quantity.available_qty', 'finished-item.bom',
         'bom-line.quantity_per', 'bom-line.scrap_factor',
     }
+
+
+def test_register_replenishment_resources_uses_caller_authority_and_reconciles():
+    c1 = Mock()
+    evidence = object()
+    c1.get_source.return_value = {'kind': 'MYSQL', 'revision': 3}
+    c1.list_resources.side_effect = [[], [{
+        'resource_id': 'abc-replenishment-bom-lines', 'source_id': 'local',
+        'kind': 'RELATIONAL', 'supply_mode': 'REFERENCED', 'revision': 2,
+        'location': {'database': 'local_db', 'object_name': 'replenishment_bom_lines',
+                     'object_type': 'VIEW'},
+    }]]
+    c1.register_resource.return_value = 1
+    inventory, bom = register_replenishment_resources(c1, evidence, source_id='local', database='local_db')
+    c1.get_source.assert_called_once_with(evidence, 'local')
+    assert c1.register_resource.call_count == 1
+    principal, new = c1.register_resource.call_args.args
+    assert principal is evidence
+    assert new.location.object_name == 'inventory'
+    assert new.location.object_type == 'TABLE'
+    assert inventory.source_revision == bom.source_revision == 3
+    assert inventory.revision == 1 and bom.revision == 2
+
+
+def test_register_replenishment_resources_refuses_a_different_existing_locator():
+    c1 = Mock()
+    c1.get_source.return_value = {'kind': 'MYSQL', 'revision': 3}
+    c1.list_resources.return_value = [{
+        'resource_id': 'abc-replenishment-inventory', 'source_id': 'local',
+        'kind': 'RELATIONAL', 'supply_mode': 'REFERENCED', 'revision': 1,
+        'location': {'database': 'other_db', 'object_name': 'inventory', 'object_type': 'TABLE'},
+    }]
+    with pytest.raises(ValueError, match='different binding'):
+        register_replenishment_resources(c1, object(), source_id='local', database='local_db')
+    c1.register_resource.assert_not_called()
+    c1.update_resource.assert_not_called()

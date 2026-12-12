@@ -3,7 +3,41 @@ from cognitive_platform.domains.a_assets.a5_model import (
     Association, Candidate, ClassItem, DataItem, ObjectItem, Resource,
 )
 
+from cognitive_platform.domains.c_resources.c1_model import DataResource, Relational
+
 from .scenario import SC, iri
+
+
+def register_replenishment_resources(c1, evidence, *, source_id: str, database: str) -> tuple[Resource, Resource]:
+    """Register or reconcile the two exact locators using the caller's C1 authority."""
+    source = c1.get_source(evidence, source_id)
+    if source["kind"] != "MYSQL":
+        raise ValueError("replenishment resources require a MySQL source")
+    bindings = []
+    for resource_id, object_name, object_type in (
+        ("abc-replenishment-inventory", "inventory", "TABLE"),
+        ("abc-replenishment-bom-lines", "replenishment_bom_lines", "VIEW"),
+    ):
+        existing = c1.list_resources(evidence, (resource_id,), source_ids=(source_id,),
+                                     kind="RELATIONAL")
+        if existing:
+            row = existing[0]
+            location = row["location"]
+            if (len(existing) != 1 or row["resource_id"] != resource_id or row["source_id"] != source_id
+                    or row["kind"] != "RELATIONAL" or row["supply_mode"] != "REFERENCED"
+                    or (location["database"], location["object_name"], location["object_type"])
+                    != (database, object_name, object_type)
+                    or location.get("schema") not in (None, database)):
+                raise ValueError("existing replenishment resource has a different binding")
+            revision = row["revision"]
+        else:
+            revision = c1.register_resource(evidence, DataResource(
+                resource_id, source_id, object_name,
+                Relational(database, object_name, object_type, "REFERENCED"),
+            ))
+        bindings.append(Resource(resource_id=resource_id, source_id=source_id,
+                                 source_revision=source["revision"], revision=revision))
+    return bindings[0], bindings[1]
 
 
 def extend_replenishment(base: Candidate, inventory: Resource, bom_lines: Resource) -> Candidate:
