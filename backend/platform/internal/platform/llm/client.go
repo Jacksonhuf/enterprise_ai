@@ -17,7 +17,7 @@ import (
 const (
 	defaultChatTimeout   = 300 * time.Second
 	defaultStreamTimeout = 600 * time.Second
-	maxResponseBytes     = 4 << 20
+	maxResponseBytes     = 64 << 20
 )
 
 type Config struct {
@@ -43,7 +43,7 @@ func New(cfg Config) (*Client, error) {
 		return nil, errors.New("model and API key are required")
 	}
 	if cfg.HTTP == nil {
-		cfg.HTTP = &http.Client{Timeout: defaultChatTimeout}
+		cfg.HTTP = &http.Client{}
 	}
 	cfg.BaseURL = strings.TrimRight(cfg.BaseURL, "/")
 	return &Client{cfg: cfg}, nil
@@ -138,7 +138,7 @@ type wireResponse struct {
 }
 
 func (c *Client) Chat(ctx context.Context, messages []Message, opts *Options) (*ChatResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, defaultChatTimeout)
+	ctx, cancel := withDefaultTimeout(ctx, defaultChatTimeout)
 	defer cancel()
 	req, err := c.newRequest(ctx, messages, opts, false)
 	if err != nil {
@@ -178,7 +178,7 @@ func (c *Client) Chat(ctx context.Context, messages []Message, opts *Options) (*
 }
 
 func (c *Client) ChatStream(ctx context.Context, messages []Message, opts *Options) (<-chan StreamEvent, error) {
-	ctx, cancel := context.WithTimeout(ctx, defaultStreamTimeout)
+	ctx, cancel := withDefaultTimeout(ctx, defaultStreamTimeout)
 	req, err := c.newRequest(ctx, messages, opts, true)
 	if err != nil {
 		cancel()
@@ -197,6 +197,13 @@ func (c *Client) ChatStream(ctx context.Context, messages []Message, opts *Optio
 		c.readStream(ctx, resp.Body, events)
 	}()
 	return events, nil
+}
+
+func withDefaultTimeout(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if _, ok := ctx.Deadline(); ok {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, timeout)
 }
 
 func (c *Client) newRequest(ctx context.Context, messages []Message, opts *Options, stream bool) (*http.Request, error) {
