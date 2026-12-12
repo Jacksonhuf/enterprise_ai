@@ -6,7 +6,11 @@ from rdflib import Graph
 from cognitive_platform.domains.a_assets.a5_model import RelationStructure, Resource
 from cognitive_platform.domains.a_assets.a5_validation import inspect
 from cognitive_platform.domains.b_cognition.b1_worker import extract
-from scripts.poc.abc_val.replenishment_mapping import extend_replenishment, register_replenishment_resources
+from scripts.poc.abc_val.replenishment_mapping import (
+    extend_replenishment, prepare_replenishment_mapping, publish_replenishment_mapping,
+    register_replenishment_resources,
+)
+from cognitive_platform.domains.a_assets.a5_model import candidate_digest
 from scripts.poc.abc_val.scenario import COLUMNS, TTL, mapping
 
 
@@ -70,3 +74,41 @@ def test_register_replenishment_resources_refuses_a_different_existing_locator()
         register_replenishment_resources(c1, object(), source_id='local', database='local_db')
     c1.register_resource.assert_not_called()
     c1.update_resource.assert_not_called()
+
+
+def test_prepare_stages_separate_mapping_from_exact_published_revision():
+    a5 = Mock()
+    evidence = object()
+    ref = lambda name: Resource(resource_id=name, source_id='local', revision=1, source_revision=1)
+    base = mapping({'digest': 'a' * 64}, {name: ref(name) for name in COLUMNS})
+    a5.get_effective_revision.return_value.revision = 4
+    a5.get.return_value.candidate = base
+    result = prepare_replenishment_mapping(a5, evidence, ref('inventory'), ref('bom_lines'),
+                                           expected_revision=None)
+    assert result is a5.create.return_value
+    a5.get.assert_called_once_with(evidence, 'abc-val-chain', revision=4)
+    principal, mapping_id, candidate = a5.create.call_args.args
+    assert principal is evidence and mapping_id == 'abc-val-replenishment'
+    assert candidate.b1 == base.b1
+    assert candidate.items[:len(base.items)] == base.items
+    prepare_replenishment_mapping(a5, evidence, ref('inventory'), ref('bom_lines'), expected_revision=2)
+    a5.revise.assert_called_once_with(evidence, mapping_id, candidate, expected_revision=2)
+    a5.publish.assert_not_called()
+
+
+def test_publish_requires_reviewed_digest_and_expected_generation():
+    a5 = Mock()
+    evidence = object()
+    candidate = mapping({'digest': 'a' * 64}, {
+        name: Resource(resource_id=name, source_id='local', revision=1, source_revision=1)
+        for name in COLUMNS
+    })
+    a5.get.return_value.candidate = candidate
+    with pytest.raises(ValueError, match='digest does not match'):
+        publish_replenishment_mapping(a5, evidence, revision=2, expected_digest='b' * 64,
+                                      expected_generation=1)
+    a5.publish.assert_not_called()
+    assert publish_replenishment_mapping(a5, evidence, revision=2,
+                                         expected_digest=candidate_digest(candidate),
+                                         expected_generation=1) is a5.publish.return_value
+    a5.publish.assert_called_once_with(evidence, 'abc-val-replenishment', 2, expected_generation=1)

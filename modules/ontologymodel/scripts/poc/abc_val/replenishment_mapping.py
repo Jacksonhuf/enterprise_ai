@@ -1,11 +1,35 @@
 """A5 candidate extension for shortage facts; publication is a separate step."""
 from cognitive_platform.domains.a_assets.a5_model import (
-    Association, Candidate, ClassItem, DataItem, ObjectItem, Resource,
+    Association, Candidate, ClassItem, DataItem, ObjectItem, Resource, candidate_digest,
 )
 
 from cognitive_platform.domains.c_resources.c1_model import DataResource, Relational
 
-from .scenario import SC, iri
+from .scenario import MAPPING_ID, SC, iri
+
+REPLENISHMENT_MAPPING_ID = "abc-val-replenishment"
+
+
+def prepare_replenishment_mapping(a5, evidence, inventory: Resource, bom_lines: Resource,
+                                  *, expected_revision: int | None):
+    """Stage a separate mapping from the published order semantics without replacing it."""
+    base_release = a5.get_effective_revision(evidence, MAPPING_ID)
+    base = a5.get(evidence, MAPPING_ID, revision=base_release.revision)
+    candidate = extend_replenishment(base.candidate, inventory, bom_lines)
+    if expected_revision is None:
+        return a5.create(evidence, REPLENISHMENT_MAPPING_ID, candidate)
+    return a5.revise(evidence, REPLENISHMENT_MAPPING_ID, candidate,
+                     expected_revision=expected_revision)
+
+
+def publish_replenishment_mapping(a5, evidence, *, revision: int, expected_digest: str,
+                                  expected_generation: int):
+    """Publish the reviewed candidate; the caller must separately activate C2."""
+    snapshot = a5.get(evidence, REPLENISHMENT_MAPPING_ID, revision=revision)
+    if candidate_digest(snapshot.candidate) != expected_digest:
+        raise ValueError("reviewed replenishment mapping digest does not match")
+    return a5.publish(evidence, REPLENISHMENT_MAPPING_ID, revision,
+                      expected_generation=expected_generation)
 
 
 def register_replenishment_resources(c1, evidence, *, source_id: str, database: str) -> tuple[Resource, Resource]:
