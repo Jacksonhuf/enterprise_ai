@@ -164,7 +164,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		answer.Content = "当前验证集只支持SO1002，目标数量必须为1至100000的正整数。本次未执行计算。"
 	} else if order == "" {
 		answer.Content = "请明确订单与目标数量，例如：SO1002需求增加到350后，有多少物料缺口？当前验证只计算需求、库存与原始缺口，不生成交期承诺。"
-	} else if order != "SO1002" {
+	} else if order != "SO1002" || !quantityPresent {
 		answer.Content = "当前验证集只支持SO1002，目标数量必须为1至100000的正整数。本次未执行计算。"
 	} else {
 		permitted := false
