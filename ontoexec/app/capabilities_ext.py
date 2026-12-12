@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+import os
 from typing import Any, Callable
 
 from . import scenario
@@ -429,7 +430,72 @@ def r_so1002_review(args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _c1_rows(sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+    """Read the authorized C1 tables through the D/E MySQL projection."""
+    import mysql.connector
+
+    host = os.getenv("DE_C1_MYSQL_HOST", "").strip()
+    user = os.getenv("DE_C1_MYSQL_USER", "").strip()
+    password = os.getenv("DE_C1_MYSQL_PASSWORD", "")
+    database = os.getenv("DE_C1_MYSQL_DATABASE", "").strip()
+    if not all((host, user, password, database)):
+        raise DeError("CAPABILITY_UNAVAILABLE", "C1 数据源未配置", stage="D2",
+                      detail={"env": ["DE_C1_MYSQL_HOST", "DE_C1_MYSQL_USER",
+"DE_C1_MYSQL_PASSWORD", "DE_C1_MYSQL_DATABASE"]})
+    connection = mysql.connector.connect(
+        host=host, port=int(os.getenv("DE_C1_MYSQL_PORT", "3306")),
+        user=user, password=password, database=database,
+        connection_timeout=5, read_timeout=10,
+    )
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(sql, params)
+        return [dict(row) for row in cursor.fetchall()]
+    finally:
+        connection.close()
+
+
+def m_shortage_qty(args: dict[str, Any]) -> dict[str, Any]:
+    """B2 真实指标：订单需求数量 − 当前可用数量（C1 customer_orders/inventory）。"""
+    order_id = str(args.get("order_id") or args.get("order") or "")
+    if not order_id:
+        return {"value": None, "detail": {"reason": "MISSING_ORDER_ID",
+                "formula": "max(0, 需求数量 − 可用数量)"}}
+    orders = _c1_rows(
+        "SELECT order_id, item_id, quantity FROM customer_orders "
+        "WHERE order_id=%s AND status='Confirmed'", (order_id,),
+    )
+    if not orders:
+        return {"value": None, "detail": {"reason": "ORDER_NOT_FOUND", "order_id": order_id}}
+    order = orders[0]
+    item_id = str(args.get("item_id") or order["item_id"])
+    inventory = _c1_rows(
+        "SELECT COALESCE(SUM(available_qty), 0) AS available_qty "
+        "FROM inventory WHERE item_id=%s", (item_id,),
+    )
+    demand = float(order["quantity"])
+    available = float(inventory[0]["available_qty"] if inventory else 0.0)
+    gap = max(0.0, demand - available)
+    return {
+        "value": round(gap, 4),
+        "detail": {
+            "order_id": order_id, "item_id": item_id,
+            "demand_qty": round(demand, 4), "available_qty": round(available, 4),
+            "formula": "max(0, 需求数量 − 可用数量)",
+            "source": "C1/customer_orders + C1/inventory",
+        },
+        "rows": [{"order_id": order_id, "item_id": item_id,
+                  "demand_qty": demand, "available_qty": available, "gap_qty": gap}],
+        "row_count": 1,
+    }
+
+
 EXT_METRICS: dict[str, dict[str, Any]] = {
+    "metric.shortage-qty.real": {
+        "fn": m_shortage_qty, "calc": "B2-REAL-001",
+        "formula": "max(0, 需求数量 − 可用数量)",
+        "args": ["order_id", "item_id?"],
+        "label": "物料缺口数量（真实 C1）"},
     "metric.demo.so1002-chip-gap": {
         "fn": m_so1002_chip_gap, "calc": "B2-SO1002",
         "formula": "max(0, 需料量 − 可用量)", "args": ["order_id", "target_quantity", "item_id?"],
@@ -511,6 +577,7 @@ EXT_RULES: dict[str, dict[str, Any]] = {
 
 
 B2_METRIC_HANDLERS = {
+    "metric-shortage-qty": "metric.shortage-qty.real",
     "demo-so1002-metric": "metric.demo.so1002-chip-gap",
 }
 B2_RULE_HANDLERS = {

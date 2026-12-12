@@ -13,12 +13,14 @@ class _Auth:
 
 
 class _B2Resolver:
+    object_id = "demo-so1002-metric"
+
     def context(self, auth, asset_id, level):
         return {
             "asset": {
                 "kind": "B2_METRIC",
                 "status": "EFFECTIVE",
-                "professional_ref": {"object_id": "demo-so1002-metric"},
+                "professional_ref": {"object_id": self.object_id},
                 "lifecycle_revision": 1,
             },
             "professional_content": {
@@ -87,5 +89,50 @@ def test_b2_rule_reaches_d2(monkeypatch):
                            "timeout_ms": 5000, "obligations": []})
         assert out["status"] == "SUCCESS"
         assert out["data"]["value"] is True
+    finally:
+        authorization.reset(token)
+
+
+def test_real_b2_shortage_qty_uses_c1_rows(monkeypatch):
+    def rows(sql, params):
+        if "customer_orders" in sql:
+            return [{"order_id": params[0], "item_id": "FG_A100", "quantity": 200}]
+        return [{"available_qty": 20}]
+
+    monkeypatch.setattr(capabilities_ext, "_c1_rows", rows)
+    out = capabilities_ext.compute_metric("metric.shortage-qty.real", {"order_id": "SO1002"})
+    assert out["value"] == 180.0
+    assert out["detail"]["source"] == "C1/customer_orders + C1/inventory"
+    assert capabilities_ext.B2_METRIC_HANDLERS["metric-shortage-qty"] == "metric.shortage-qty.real"
+
+
+def test_real_b2_object_reaches_d2(monkeypatch):
+    def rows(sql, params):
+        if "customer_orders" in sql:
+            return [{"order_id": params[0], "item_id": "FG_A100", "quantity": 200}]
+        return [{"available_qty": 20}]
+
+    monkeypatch.setenv("DE_FG_DOWNSTREAM", "integrated")
+    resolver = _B2Resolver()
+    resolver.object_id = "metric-shortage-qty"
+    monkeypatch.setattr(asset_resolver, "configured", lambda: resolver)
+    monkeypatch.setattr(capabilities_ext, "_c1_rows", rows)
+    token = authorization.set(_Auth())
+    try:
+        ctx: dict = {}
+        env = {
+            "task_id": "tsk_real_b2_metric",
+            "capability_type": "BASIC_METRIC",
+            "target": {"asset_id": "a" * 32},
+            "payload": {"order_id": "SO1002"},
+            "principal_context": {"user_id": "u_manager", "roles": ["manager"]},
+        }
+        d1._c_asset(env, ctx)
+        assert ctx["asset"]["b2_object_id"] == "metric-shortage-qty"
+        assert ctx["asset"]["handler_ref"] == "metric.shortage-qty.real"
+        out = d2.dispatch({"envelope": env, "asset": ctx["asset"], "limit": 100,
+                           "timeout_ms": 5000, "obligations": []})
+        assert out["status"] == "SUCCESS"
+        assert out["data"]["value"] == 180.0
     finally:
         authorization.reset(token)
