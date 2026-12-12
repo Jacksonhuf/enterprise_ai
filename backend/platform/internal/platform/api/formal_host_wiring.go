@@ -8,11 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"time"
-
-	"go.uber.org/dig"
 
 	"github.com/Tencent/WeKnora/internal/platform/adapters/host"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
@@ -20,7 +17,6 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/authkit"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
-	"github.com/Tencent/WeKnora/internal/types"
 )
 
 const (
@@ -59,48 +55,6 @@ type FormalPlatformConfig struct {
 	// inside this package. Production callers cannot set this field, so a
 	// formal runtime without standalone AuthKit always fails closed.
 	allowHostIdentityForTests bool
-}
-
-// HostBrowserIdentityResolver translates the verified upstream WeKnora request
-// context into an F/G governance.Principal. It fails closed whenever the host
-// auth middleware has not authenticated a web user with a valid tenant ID.
-func HostBrowserIdentityResolver(defaultScope string) func(*http.Request) (governance.Principal, error) {
-	scope := strings.TrimSpace(defaultScope)
-	if scope == "" {
-		scope = defaultFormalScope
-	}
-	return func(r *http.Request) (governance.Principal, error) {
-		ctx := r.Context()
-		principal, ok := types.PrincipalFromContext(ctx)
-		if !ok || principal.Type != types.PrincipalWebUser || strings.TrimSpace(principal.ID) == "" {
-			return governance.Principal{}, errors.New("verified host web user principal required")
-		}
-		tenantID, ok := types.TenantIDFromContext(ctx)
-		if !ok || tenantID == 0 {
-			return governance.Principal{}, errors.New("verified host tenant id required")
-		}
-		role := mapHostRoleToCognitiveRole(ctx)
-		return governance.Principal{
-			TenantID: strconv.FormatUint(tenantID, 10),
-			UserID:   principal.ID,
-			Role:     role,
-			Scope:    scope,
-		}, nil
-	}
-}
-
-func mapHostRoleToCognitiveRole(ctx context.Context) string {
-	if types.IsSystemAdminFromContext(ctx) {
-		return "admin"
-	}
-	switch types.TenantRoleFromContext(ctx) {
-	case types.TenantRoleOwner, types.TenantRoleAdmin:
-		return "admin"
-	case types.TenantRoleContributor:
-		return "engineer"
-	default:
-		return "user"
-	}
 }
 
 // FormalPlatformConfigFromEnv parses and validates COGNARA_FORMAL_* environment
@@ -284,62 +238,7 @@ func RefuseWeKnoraHostFormalMixing() error {
 	return nil
 }
 
-// RegisterFormalPlatformFromEnv is retained for package tests of the retired
-// dig mixing path. Production cmd/server must call RefuseWeKnoraHostFormalMixing
-// instead of registering Cognara into the WeKnora container.
-func RegisterFormalPlatformFromEnv(container *dig.Container) error {
-	cfg, err := FormalPlatformConfigFromEnv()
-	if err != nil {
-		return err
-	}
-	return RegisterFormalPlatform(container, cfg)
-}
-
-// RegisterFormalPlatform provides *host.ApplicationSessions into a dig container.
-// Production deployments must not use this path; prefer BuildStandaloneFormalServer.
-func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) error {
-	if !cfg.Enabled {
-		return nil
-	}
-	if err := cfg.Validate(); err != nil {
-		return err
-	}
-	type provideParams struct {
-		dig.In
-		MCP           legacyMCPServiceReader    `optional:"true"`
-		MCPPolicies   legacyMCPPolicyReader     `optional:"true"`
-		Auth          legacyUserService         `optional:"true"`
-		Cleaner       legacyResourceCleaner     `optional:"true"`
-		TenantMembers legacyTenantMemberReader  `optional:"true"`
-		Users         legacyUserReader          `optional:"true"`
-	}
-	return container.Provide(func(params provideParams) (*host.ApplicationSessions, error) {
-		var tools *hostMCP
-		if params.MCP != nil && params.MCPPolicies != nil {
-			tools = &hostMCP{services: params.MCP, policies: params.MCPPolicies, connect: mcpClientForService}
-		}
-		directory, err := resolveFormalIdentityDirectory(cfg, params.TenantMembers, params.Users)
-		if err != nil {
-			return nil, err
-		}
-		sessions, cleanup, err := buildFormalPlatformRuntimeWithAuth(
-			cfg, params.Auth, tools, directory,
-		)
-		if err != nil {
-			return nil, err
-		}
-		if params.Cleaner != nil {
-			params.Cleaner.RegisterWithName("cognara-formal-platform", cleanup)
-		}
-		return sessions, nil
-	})
-}
-
-func resolveFormalIdentityDirectory(
-	cfg FormalPlatformConfig,
-	members legacyTenantMemberReader,
-	users legacyUserReader,
-) (governance.IdentityDirectory, error) {
+func resolveFormalIdentityDirectory(cfg FormalPlatformConfig) (governance.IdentityDirectory, error) {
 	if cfg.IdentityDirURL != "" {
 		return governance.NewHTTPIdentityDirectory(governance.HTTPDirectoryConfig{
 			BaseURL:           cfg.IdentityDirURL,
@@ -347,15 +246,12 @@ func resolveFormalIdentityDirectory(
 			AllowInsecureHTTP: cfg.IdentityDirAllowInsecureHTTP,
 		})
 	}
-	if members != nil && users != nil {
-		return NewHostIdentityDirectory(members, users, cfg.DefaultScope)
-	}
 	return nil, nil
 }
 
 // BuildStandaloneFormalServer constructs the production Cognara F/G runtime
 // without WeKnora dig, Session dispatch, or demo identities. AuthKit is mandatory.
-func BuildStandaloneFormalServer(cfg FormalPlatformConfig) (*Server, types.CleanupFunc, error) {
+func BuildStandaloneFormalServer(cfg FormalPlatformConfig) (*Server, CleanupFunc, error) {
 	if !cfg.Enabled {
 		return nil, nil, errors.New("standalone cognara-server requires COGNARA_FORMAL_ENABLED=true")
 	}
@@ -363,7 +259,7 @@ func BuildStandaloneFormalServer(cfg FormalPlatformConfig) (*Server, types.Clean
 		return nil, nil, err
 	}
 	cfg.allowHostIdentityForTests = false
-	directory, err := resolveFormalIdentityDirectory(cfg, nil, nil)
+	directory, err := resolveFormalIdentityDirectory(cfg)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -380,8 +276,8 @@ func BuildStandaloneFormalServer(cfg FormalPlatformConfig) (*Server, types.Clean
 	return server, cleanup, nil
 }
 
-func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSessions, types.CleanupFunc, error) {
-	directory, err := resolveFormalIdentityDirectory(cfg, nil, nil)
+func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSessions, CleanupFunc, error) {
+	directory, err := resolveFormalIdentityDirectory(cfg)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -390,10 +286,10 @@ func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSess
 
 func buildFormalPlatformRuntimeWithAuth(
 	cfg FormalPlatformConfig,
-	auth legacyUserService,
+	auth HostAuthService,
 	tools *hostMCP,
 	directory governance.IdentityDirectory,
-) (*host.ApplicationSessions, types.CleanupFunc, error) {
+) (*host.ApplicationSessions, CleanupFunc, error) {
 	server, cleanup, err := buildFormalServer(cfg, auth, tools, directory)
 	if err != nil {
 		return nil, nil, err
@@ -411,10 +307,10 @@ func buildFormalPlatformRuntimeWithAuth(
 
 func buildFormalServer(
 	cfg FormalPlatformConfig,
-	auth legacyUserService,
+	auth HostAuthService,
 	tools *hostMCP,
 	directory governance.IdentityDirectory,
-) (*Server, types.CleanupFunc, error) {
+) (*Server, CleanupFunc, error) {
 	store, err := openFormalStore(cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open formal cognara store: %w", err)
@@ -467,7 +363,7 @@ func buildFormalServer(
 	}
 	identityResolver := HostBrowserIdentityResolver(cfg.DefaultScope)
 	authLoginURL := cfg.SSOLoginURL
-	var hostAuth legacyUserService = auth
+	var hostAuth HostAuthService = auth
 	identityDirectory := directory
 	if authKit != nil {
 		identityResolver = AuthKitIdentityResolver(authKit)

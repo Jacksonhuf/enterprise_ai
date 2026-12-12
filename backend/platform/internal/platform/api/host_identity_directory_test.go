@@ -1,3 +1,5 @@
+//go:build weknora_host_bridge
+
 package api
 
 import (
