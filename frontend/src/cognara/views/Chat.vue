@@ -228,8 +228,12 @@
           </div>
           <div v-if="evidenceGraphView.nodes.length" class="evidence-graph-nodes">
             <article v-for="node in evidenceGraphView.nodes" :key="node.id">
-              <span>{{ node.type }}</span>
-              <strong>{{ node.content }}</strong>
+              <span>{{ businessType(node.type) }}</span>
+              <strong>{{ businessText(node.content) }}</strong>
+              <details class="technical-details">
+                <summary>技术详情</summary>
+                <p>对象编号：{{ node.id }}</p>
+              </details>
               <details v-if="node.properties.length">
                 <summary>查看属性</summary>
                 <dl>
@@ -248,22 +252,25 @@
           <div v-if="evidenceGraphView.edges.length" class="evidence-graph-relations">
             <h3>业务关系</h3>
             <div v-for="edge in evidenceGraphView.edges" :key="`${edge.source_id}:${edge.type}:${edge.target_id}`">
-              <strong>{{ edge.source }}</strong>
-              <span>{{ edge.type }}</span>
-              <strong>{{ edge.target }}</strong>
+              <strong>{{ businessText(edge.source) }}</strong>
+              <span>{{ businessType(edge.type) }}</span>
+              <strong>{{ businessText(edge.target) }}</strong>
             </div>
           </div>
           <div v-if="evidenceGraphView.evidenceRefs.length" class="evidence-graph-refs">
             <h3>证据引用</h3>
             <article v-for="ref in evidenceGraphView.evidenceRefs" :key="ref.evidence_id">
-              <code>{{ ref.evidence_id }}</code>
               <dl>
-                <div><dt>业务对象</dt><dd>{{ ref.asset || "未提供" }}</dd></div>
+                <div><dt>资料名称</dt><dd>{{ businessText(ref.asset) || "未提供" }}</dd></div>
                 <div><dt>版本</dt><dd>{{ ref.version || "未提供" }}</dd></div>
-                <div><dt>业务时点</dt><dd>{{ ref.as_of || "未提供" }}</dd></div>
-                <div><dt>能力</dt><dd>{{ ref.capability || "未提供" }}</dd></div>
-                <div><dt>任务</dt><dd>{{ ref.task_id || "未提供" }}</dd></div>
+                <div><dt>数据时点</dt><dd>{{ ref.as_of || "未提供" }}</dd></div>
+                <div><dt>判断类型</dt><dd>{{ businessCapability(ref.capability) }}</dd></div>
               </dl>
+              <details class="technical-details">
+                <summary>技术详情</summary>
+                <p>依据编号：{{ ref.evidence_id }}</p>
+                <p v-if="ref.task_id">任务编号：{{ ref.task_id }}</p>
+              </details>
             </article>
           </div>
         </section>
@@ -385,6 +392,36 @@ import {
   evidenceGraphPresentation,
   type EvidenceGraphResponseShape,
 } from "../evidenceGraphPresentation";
+function businessText(value: string | null | undefined): string {
+  if (!value) return "";
+  return String(value)
+    .replaceAll("chip-gap-metric", "芯片缺口指标")
+    .replaceAll("rule_so1002_replenishment", "补货缺口规则")
+    .replace(/^规则\s+/, "")
+    .replace(/查询结果\s+返回\s+0\s+行/g, "查询结果：暂无明细")
+    .replace(/查询结果\s+返回\s+(\d+)\s+行/g, "查询结果：共 $1 条");
+}
+
+function businessType(value: string | null | undefined): string {
+  const labels: Record<string, string> = {
+    "业务对象": "业务资料",
+    "业务规则": "业务规则",
+    "查询结果": "查询结果",
+    "判定依据": "使用的规则",
+  };
+  return labels[String(value || "")] || String(value || "业务信息");
+}
+
+function businessCapability(value: string | null | undefined): string {
+  const labels: Record<string, string> = {
+    BASIC_RULE: "规则判断",
+    BASIC_METRIC: "指标计算",
+    RELATIONAL_SEMANTIC_QUERY: "数据查询",
+    GRAPH_QUERY: "关系查询",
+  };
+  return labels[String(value || "")] || "业务处理";
+}
+
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
   draft = ref(""),
