@@ -12,7 +12,6 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
-	"github.com/Tencent/WeKnora/internal/types"
 	"slices"
 	"sync"
 )
@@ -301,8 +300,8 @@ func (*serviceTool) Description() string {
 func (*serviceTool) Parameters() json.RawMessage {
 	return json.RawMessage(`{"type":"object","required":["service_id","arguments"],"additionalProperties":false,"properties":{"service_id":{"type":"string"},"plan_step_key":{"type":"string","maxLength":64},"arguments":{"type":"object","additionalProperties":false,"required":["order_id","target_quantity"],"properties":{"order_id":{"type":"string"},"target_quantity":{"type":"integer","minimum":1,"maximum":100000}}}}}`)
 }
-func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
-	fail := func(err error) (*types.ToolResult, error) {
+func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResult, error) {
+	fail := func(err error) (*ToolResult, error) {
 		t.mu.Lock()
 		t.failure = err
 		t.mu.Unlock()
@@ -413,7 +412,7 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 	if err := t.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepSucceeded, executionID, executionID, "", resultDigest(raw), "", ""); err != nil {
 		return fail(err)
 	}
-	return &types.ToolResult{Success: true, Output: string(raw)}, nil
+	return &ToolResult{Success: true, Output: string(raw)}, nil
 }
 
 func executionToolCallID(ctx context.Context) string {
