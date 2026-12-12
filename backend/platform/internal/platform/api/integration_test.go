@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	api "github.com/Tencent/WeKnora/internal/platform/api"
@@ -29,6 +30,57 @@ type fixture struct {
 	server *api.Server
 }
 
+func setValidationMetricRoute(t *testing.T, f *fixture, enabled bool) {
+	t.Helper()
+	if err := f.store.Update(func(st *app.State) error {
+		application, ok := st.Apps["channel-replenishment"]
+		if !ok {
+			return errors.New("channel-replenishment fixture is missing")
+		}
+		filter := func(tools []string) []string {
+			out := make([]string, 0, len(tools)+1)
+			hasExecute := false
+			for _, tool := range tools {
+				if tool == "cognitive_execute" {
+					hasExecute = true
+					continue
+				}
+				out = append(out, tool)
+			}
+			if enabled && !hasExecute {
+				out = append([]string{"cognitive_execute"}, out...)
+			}
+			return out
+		}
+		release, ok := app.Current(application)
+		if !ok {
+			return errors.New("channel-replenishment release is missing")
+		}
+		for index := range application.Releases {
+			if application.Releases[index].ID == release.ID {
+				application.Releases[index].Config.CapabilityRefs.ToolNames = filter(
+					application.Releases[index].Config.CapabilityRefs.ToolNames,
+				)
+			}
+		}
+		application.Draft.CapabilityRefs.ToolNames = filter(application.Draft.CapabilityRefs.ToolNames)
+		st.Apps[application.ID] = application
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func disableValidationMetricRoute(t *testing.T, f *fixture) {
+	t.Helper()
+	setValidationMetricRoute(t, f, false)
+}
+
+func enableValidationMetricRoute(t *testing.T, f *fixture) {
+	t.Helper()
+	setValidationMetricRoute(t, f, true)
+}
+
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	st, e := app.Open(filepath.Join(t.TempDir(), "state.json"))
@@ -50,7 +102,9 @@ func setup(t *testing.T) *fixture {
 	c.BaseURL = m.URL
 	t.Cleanup(h.Close)
 	t.Cleanup(m.Close)
-	return &fixture{t, st, h, c, s}
+	f := &fixture{t, st, h, c, s}
+	disableValidationMetricRoute(t, f)
+	return f
 }
 func (f *fixture) request(identity, method, path string, body any, want int) []byte {
 	f.t.Helper()
