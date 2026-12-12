@@ -19,6 +19,24 @@ test("scalar rule outcome keeps the same business detail used by the answer", ()
   assert.doesNotMatch(view.conclusion, /无法|true/);
 });
 
+test("source distinguishes no live lookup from an empty query and explains quantities", () => {
+  const view = businessEvidence({calculation_basis: {rules_applied: [{
+    id: "rule.fg.so1002_replenishment", result: true, detail: {
+      columns: [{name:"物料"},{name:"需求量"},{name:"当前可用"},{name:"原始缺口"}],
+      rows: [["芯片",336.6,60,276.6],["外壳",330,260,70]],
+      snapshot_date: "2026-04-02",
+      calculation_inputs: {target_quantity:350, finished_available:20, production_quantity:330,
+        material_factors:{芯片:"1.02",外壳:"1"}},
+    },
+  }]}}, {});
+  assert.match(view.dataSource ?? "", /没有查询实时库存.*合成验证数据.*2026-04-02/);
+  assert.match(view.dataSource ?? "", /芯片可用 60 件/);
+  assert.match(view.conclusion, /350 件 − 可用成品 20 件 = 待生产 330 件/);
+  assert.match(view.conclusion, /330 × 1\.02 = 336\.6；缺口：336\.6 − 60 = 276\.6/);
+  assert.match(view.conclusion, /330 × 1 = 330；缺口：330 − 260 = 70/);
+  assert.match(view.conclusion, /未按整件采购取整/);
+});
+
 test("validation adapter result table is read without displaying its raw object", () => {
   const view = businessEvidence({calculation_basis: {result: {columns: [{name:"物料"},{name:"需求量"},{name:"当前可用"},{name:"原始缺口"}], rows: [["芯片",336.6,60,276.6]]}}}, {});
   assert.match(view.conclusion, /芯片：需要 336.6，当前可用 60，原始缺口 276.6/);

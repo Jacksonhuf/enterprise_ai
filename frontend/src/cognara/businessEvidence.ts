@@ -15,18 +15,28 @@ export function businessEvidence(value: unknown, graph: unknown) {
   const ruleDescriptions: string[] = [];
   const facts: string[] = [];
   let hasAmounts = false;
+  let dataSource: string | null = null;
   const isValidationReplenishment = rules.some(rule => rule.id === "rule.fg.so1002_replenishment");
   for (const rule of rules) {
     const id = String(rule.id || "");
     if (id === "rule.fg.so1002_replenishment") ruleDescriptions.push(replenishment);
     const inputs = record(rule.inputs);
-    const qty = number(inputs.target_quantity);
-    if (qty !== null) facts.push(`本次按目标订单数量 ${qty} 计算。`);
     const result = record(rule.result);
     const detail = record(rule.detail || result.detail);
     // The registered rule returns its result table in detail; old records may store it directly.
     const table = Array.isArray(detail.rows) ? detail : result;
     const columns = list(table.columns).map(c => String(record(c).name || ""));
+    const savedInputs = id === "rule.fg.so1002_replenishment" ? record(detail.calculation_inputs) : {};
+    const target = number(savedInputs.target_quantity ?? inputs.target_quantity);
+    const finished = number(savedInputs.finished_available);
+    const production = number(savedInputs.production_quantity);
+    const supplies: string[] = [];
+    if (target !== null) facts.push(`本次按目标订单数量 ${target} 计算。`);
+    if (target !== null && finished !== null && production !== null) {
+      facts.push(Number(target) <= Number(finished)
+        ? `可用成品已覆盖目标数量，待生产 ${production} 件。`
+        : `目标 ${target} 件 − 可用成品 ${finished} 件 = 待生产 ${production} 件。`);
+    }
     for (const row of list(table.rows)) {
       if (!Array.isArray(row) || !columns.includes("原始缺口")) continue;
       const name = row[columns.indexOf("物料")];
@@ -35,8 +45,25 @@ export function businessEvidence(value: unknown, graph: unknown) {
       const gap = number(row[columns.indexOf("原始缺口")]);
       if (typeof name === "string" && required !== null && available !== null && gap !== null) {
         hasAmounts = true;
-        facts.push(`${name}：需要 ${required}，当前可用 ${available}，原始缺口 ${gap}。`);
+        const factor = number(record(savedInputs.material_factors)[name]);
+        supplies.push(`${name}可用 ${available} 件${factor !== null ? `（每生产 1 件成品按 ${factor} 件计）` : ""}`);
+        const amounts = `${name}：需要 ${required}，当前可用 ${available}，原始缺口 ${gap}。`;
+        facts.push(production !== null && factor !== null
+          ? `${amounts} 需求：${production} × ${factor} = ${required}；${Number(available) >= Number(required) ? "可用库存覆盖需求，缺口为 0。" : `缺口：${required} − ${available} = ${gap}。`}`
+          : amounts);
       }
+    }
+    if (id === "rule.fg.so1002_replenishment") {
+      const date = typeof detail.snapshot_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(detail.snapshot_date)
+        ? `（业务时点 ${detail.snapshot_date}）` : "";
+      dataSource = [
+        `本次没有查询实时库存，使用的是本地合成验证数据${date}。`,
+        ...(target !== null ? [`订单目标 ${target} 件来自本次提问。`] : []),
+        ...(finished !== null ? [`验证数据中，可用成品 ${finished} 件。`] : []),
+        ...(supplies.length ? [`${supplies.join("；")}。`] : []),
+        ...(production === null ? ["这条记录没有保存完整的待产数量和物料用量系数，不能复核完整推导。新算一轮可查看完整依据。"] : []),
+      ].join("\n");
+      if (production !== null && supplies.length) facts.push("带小数的用量系数乘以待产数量，可能得到小数需求；按每件 1 件计的物料，需求量与待产数量相同。缺口按上述数值计算，未按整件采购取整。");
     }
     const numeric = Array.isArray(rule.result) ? {} : detail;
     const demand = number(numeric.demand_qty), available = number(numeric.available_qty);
@@ -58,6 +85,7 @@ export function businessEvidence(value: unknown, graph: unknown) {
   return {
     rules: [...new Set(ruleDescriptions)],
     facts: [...new Set(facts)],
+    dataSource,
     ruleResult: [...new Set(ruleDescriptions)].join("\n") || "本次记录未提供规则正文，暂时无法说明规则的具体条件。",
     conclusion: hasAmounts
       ? [...new Set([...facts, ...(isValidationReplenishment ? ["以上使用合成验证数据，不代表实际库存，也不构成交期承诺。"] : [])])].join("\n")

@@ -605,14 +605,17 @@ def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
     """与 F/G mockae 验证集对齐的合成缺口表（非生产数据）。"""
     if type(target_quantity) is not int or target_quantity < 1 or target_quantity > 100_000:
         raise DeError("INVALID_REQUEST", "数量必须为1至100000的正整数")
-    production = max(target_quantity - 20, 0)
+    finished_available = 20
+    production = max(target_quantity - finished_available, 0)
     rows: list[list[Any]] = []
+    material_factors: dict[str, str] = {}
     for name, factor, available in (
         ("芯片", 102, 60),
         ("电路板", 101, 320),
         ("外壳", 100, 260),
         ("测试套件", 100, 220),
     ):
+        material_factors[name] = _decimal_hundredths(factor)
         required = production * factor
         gap = max(required - available * 100, 0)
         rows.append(
@@ -621,7 +624,7 @@ def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
     chip_required = production * 102
     chip_gap = max(chip_required - 6000, 0)
     summary = (
-        f"SO1002目标数量{target_quantity}，成品可用20，待产{production}。"
+        f"SO1002目标数量{target_quantity}，成品可用{finished_available}，待产{production}。"
         f"芯片需求{_decimal_hundredths(chip_required)}，当前可用60，"
         f"原始缺口{_decimal_hundredths(chip_gap)}。"
     )
@@ -635,6 +638,12 @@ def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
         ],
         "rows": rows,
         "summary": summary,
+        "calculation_inputs": {
+            "target_quantity": target_quantity,
+            "finished_available": finished_available,
+            "production_quantity": production,
+            "material_factors": material_factors,
+        },
     }
 
 
@@ -1145,7 +1154,25 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
                                 and row[0] in ("芯片", "电路板", "外壳", "测试套件")
                                 and all(re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,4})?", str(q)) for q in row[1:])
                                 for row in rows)):
-                    rules[0]["detail"] = {"columns": [{"name": name} for name in names], "rows": rows}
+                    projected = {"columns": [{"name": name} for name in names], "rows": rows}
+                    inputs = detail.get("calculation_inputs")
+                    if isinstance(inputs, dict):
+                        factors = inputs.get("material_factors")
+                        quantity_fields = ("target_quantity", "finished_available", "production_quantity")
+                        if (all(type(inputs.get(key)) is int and 0 <= inputs[key] <= 100_000
+                                for key in quantity_fields)
+                                and isinstance(factors, dict)
+                                and all(isinstance(factors.get(row[0]), str)
+                                        and re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,4})?", factors[row[0]])
+                                        for row in rows)):
+                            projected["calculation_inputs"] = {
+                                **{key: inputs[key] for key in quantity_fields},
+                                "material_factors": {row[0]: factors[row[0]] for row in rows},
+                            }
+                    as_of = (evidence.get("data_snapshot") or {}).get("as_of")
+                    if isinstance(as_of, str) and re.match(r"^\d{4}-\d{2}-\d{2}(T|$)", as_of):
+                        projected["snapshot_date"] = as_of[:10]
+                    rules[0]["detail"] = projected
     return {
         "execution_id": execution_id,
         "status": status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS",

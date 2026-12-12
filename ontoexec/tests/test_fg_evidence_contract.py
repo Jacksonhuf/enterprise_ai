@@ -167,7 +167,11 @@ class EvidenceContractTests(unittest.TestCase):
                 projected = response.json()["calculation_basis"]["rules_applied"][0]
                 if match:
                     self.assertEqual(projected["detail"]["rows"], data["detail"]["rows"])
-                    self.assertEqual(set(projected["detail"]), {"columns", "rows"})
+                    self.assertEqual(set(projected["detail"]), {"columns", "rows", "calculation_inputs"})
+                    self.assertEqual(projected["detail"]["calculation_inputs"], {
+                        "target_quantity": 350, "finished_available": 20, "production_quantity": 330,
+                        "material_factors": {"芯片": "1.02", "电路板": "1.01", "外壳": "1", "测试套件": "1"},
+                    })
                 else:
                     self.assertNotIn("detail", projected)
 

@@ -395,6 +395,14 @@ const businessSteps = computed(() => {
           : `${content}；这些明细作为本次结论的业务事实依据。` });
     }
   }
+  if (businessEvidenceView.value.dataSource) {
+    steps.push({
+      title: "核对数据来源",
+      action: "区分订单目标、用于计算的库存和物料用量",
+      reason: "确认哪些数值来自您的问题，哪些来自验证数据，避免把测算结果当作实际库存缺口",
+      result: businessEvidenceView.value.dataSource,
+    });
+  }
   if (evidence.value) {
     const result = businessEvidenceView.value.conclusion;
     steps.push({
