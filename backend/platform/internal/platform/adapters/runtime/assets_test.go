@@ -252,6 +252,54 @@ func TestContextRevocationBeforeOutputIsDenied(t *testing.T) {
 		t.Fatal("context leaked after revocation")
 	}
 }
+func TestCognitiveExecuteAcceptsA4MetricAssetID(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	var executions atomic.Int32
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/internal/v1/assets/context":
+			fmt.Fprintf(w, `{"context_receipt":"receipt","items":[{"asset_id":%q,"resolved_version":"v1","execution_readiness":"READY"}]}`, asset)
+		case "/internal/v1/executions":
+			executions.Add(1)
+			var body struct {
+				Capability string `json:"capability_type"`
+				Target     struct {
+					ID string `json:"asset_id"`
+				} `json:"target"`
+			}
+			if json.NewDecoder(r.Body).Decode(&body) != nil || body.Capability != "BASIC_METRIC" || body.Target.ID != asset {
+				t.Errorf("unexpected metric body for A4 asset")
+			}
+			fmt.Fprint(w, `{"status":"SUCCESS","execution_id":"metric-a4","result":{"value":180,"detail":{"gap":180}}}`)
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer host.Close()
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: asset}}
+	run := &serviceTool{
+		client:    &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		request:   request,
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+		resources: map[string]ResourceCheck{},
+	}
+	tool := &assetTool{kind: "cognitive_execute", run: run}
+	args, _ := json.Marshal(map[string]any{
+		"asset_id": asset,
+		"parameters": map[string]any{
+			"order_id":        "SO1002",
+			"target_quantity": 350,
+		},
+	})
+	if _, err := tool.Execute(context.Background(), args); err != nil {
+		t.Fatal(err)
+	}
+	if executions.Load() != 1 {
+		t.Fatalf("A4 metric asset was not executed: %d", executions.Load())
+	}
+}
+
 func TestNotReadyMetricNeverExecutes(t *testing.T) {
 	var executions atomic.Int32
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

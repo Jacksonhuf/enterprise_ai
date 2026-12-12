@@ -163,61 +163,82 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	} else if order != "SO1002" || quantity < 1 || quantity > 100000 {
 		answer.Content = "当前验证集只支持SO1002，目标数量必须为1至100000的正整数。本次未执行计算。"
 	} else {
-		permitted := false
-		for _, tool := range release.Config.CapabilityRefs.ToolNames {
-			if tool == "cognitive_call_service" {
-				permitted = true
+		usedMetric := false
+		if releaseAllowsCognitiveExecute(release) {
+			assetID, resolveErr := s.resolveShortageMetricAsset(ctx, p, release)
+			if resolveErr != nil {
+				return resolveErr
+			}
+			if assetID != "" {
+				metricOK, metricErr := s.executeValidationMetric(ctx, p, session, release, turn, user, &answer, key, assetID, order, quantity, req.DisableTitle)
+				if metricErr != nil {
+					return metricErr
+				}
+				if metricOK {
+					usedMetric = true
+					result = answer.Result
+					checks = []agentruntime.ResourceCheck{
+						{Type: "ASSET", ID: assetID, Action: "execution.invoke"},
+						{Type: "ASSET", ID: assetID, Action: "asset.context.read"},
+					}
+				}
 			}
 		}
-		var ref app.ServiceRef
-		for _, x := range release.Config.CapabilityRefs.ServiceRefs {
-			if x.ServiceID == "replenishment-gap" {
-				ref = x
+		if !usedMetric {
+			permitted := false
+			for _, tool := range release.Config.CapabilityRefs.ToolNames {
+				if tool == "cognitive_call_service" {
+					permitted = true
+				}
 			}
-		}
-		if !permitted || ref.ServiceID == "" {
-			return fail(403, "AUTHORIZATION_DENIED", "当前发布未选择补货分析服务和受控调用能力")
-		}
-		body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": map[string]any{"order_id": order, "target_quantity": quantity}, "correlation_context": map[string]string{"turn_id": turn, "application_release_id": release.ID, "assistant_message_id": answer.ID, "tool_call_id": key}}
-		if !s.CanResource(p, "SERVICE", ref.ServiceID, "service.invoke") {
-			return fail(403, "AUTHORIZATION_DENIED", "服务授权已撤销")
-		}
-		raw, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		receipt := &app.PendingServiceTurn{TurnID: turn, ReleaseID: release.ID,
-			IdempotencyKey: key, RequestDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(raw)),
-			ServiceID: ref.ServiceID, UserMessage: user, AssistantMessageID: answer.ID, DisableTitle: req.DisableTitle}
-		if err = s.applySessionMutation(ctx, func(st *app.State) error {
-			v, ok := st.Sessions[session.ID]
-			if !ok || v.ActiveTurnID != turn || v.OwnerID != p.UserID || v.TenantID != p.TenantID {
-				return fail(409, "VERSION_INCOMPATIBLE", "轮次状态已变更")
+			var ref app.ServiceRef
+			for _, x := range release.Config.CapabilityRefs.ServiceRefs {
+				if x.ServiceID == "replenishment-gap" {
+					ref = x
+				}
 			}
-			if err := requireChatLease(v, session); err != nil {
+			if !permitted || ref.ServiceID == "" {
+				return fail(403, "AUTHORIZATION_DENIED", "当前发布未选择补货分析服务和受控调用能力")
+			}
+			body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": map[string]any{"order_id": order, "target_quantity": quantity}, "correlation_context": map[string]string{"turn_id": turn, "application_release_id": release.ID, "assistant_message_id": answer.ID, "tool_call_id": key}}
+			if !s.CanResource(p, "SERVICE", ref.ServiceID, "service.invoke") {
+				return fail(403, "AUTHORIZATION_DENIED", "服务授权已撤销")
+			}
+			raw, err := json.Marshal(body)
+			if err != nil {
 				return err
 			}
-			v.PendingServiceTurn = receipt
-			st.Sessions[v.ID] = v
-			return nil
-		}); err != nil {
-			return err
+			receipt := &app.PendingServiceTurn{TurnID: turn, ReleaseID: release.ID,
+				IdempotencyKey: key, RequestDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(raw)),
+				ServiceID: ref.ServiceID, UserMessage: user, AssistantMessageID: answer.ID, DisableTitle: req.DisableTitle}
+			if err = s.applySessionMutation(ctx, func(st *app.State) error {
+				v, ok := st.Sessions[session.ID]
+				if !ok || v.ActiveTurnID != turn || v.OwnerID != p.UserID || v.TenantID != p.TenantID {
+					return fail(409, "VERSION_INCOMPATIBLE", "轮次状态已变更")
+				}
+				if err := requireChatLease(v, session); err != nil {
+					return err
+				}
+				v.PendingServiceTurn = receipt
+				st.Sessions[v.ID] = v
+				return nil
+			}); err != nil {
+				return err
+			}
+			result, remoteErr = s.Client.Do(ctx, p, "POST", "/internal/v1/service-executions", body, key)
+			if remoteErr != nil {
+				return remoteErr
+			}
+			projection, projectErr := projectChatServiceResult(result)
+			if projectErr != nil {
+				return fail(503, "CAPABILITY_UNAVAILABLE", "服务未完成有效计算，不能生成确定结论")
+			}
+			answer.Content = projection.Content
+			answer.Result = result
+			answer.ExecutionID = projection.ExecutionID
+			answer.ExecutionIDs = []string{projection.ExecutionID}
+			checks = append(checks, agentruntime.ResourceCheck{Type: "SERVICE", ID: "replenishment-gap", Action: "service.invoke"})
 		}
-		result, remoteErr = s.Client.Do(ctx, p, "POST", "/internal/v1/service-executions", body, key)
-		if remoteErr != nil {
-			return remoteErr
-		}
-		projection, projectErr := projectChatServiceResult(result)
-		if projectErr != nil {
-			return fail(503, "CAPABILITY_UNAVAILABLE", "服务未完成有效计算，不能生成确定结论")
-		}
-		answer.Content = projection.Content
-		answer.Result = result
-		answer.ExecutionID = projection.ExecutionID
-		answer.ExecutionIDs = []string{projection.ExecutionID}
-	}
-	if release.Config.ModelPrompt.ModelID == "validation-only" && result != nil {
-		checks = append(checks, agentruntime.ResourceCheck{Type: "SERVICE", ID: "replenishment-gap", Action: "service.invoke"})
 	}
 	for _, c := range checks {
 		if !s.CanResource(p, c.Type, c.ID, c.Action) {

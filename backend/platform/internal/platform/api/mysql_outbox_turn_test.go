@@ -102,6 +102,52 @@ func TestMySQLTurnCoCommitOutboxWorkerE2E(t *testing.T) {
 	t.Fatal("worker did not deliver mysql co-commit outbox", f.store.Read().Outbox, peerStore.Read().Audit)
 }
 
+// TestMySQLOutboxFlushPreservesFutureBackoff verifies operational flush commits
+// do not treat planner-skipped (not-due) rows as missing-audit and inflate Attempts.
+func TestMySQLOutboxFlushPreservesFutureBackoff(t *testing.T) {
+	f, _, _ := mysqlSchema9Fixture(t)
+	peerStore, err := app.Open(filepath.Join(t.TempDir(), "peer-backoff.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer := &api.Server{Store: peerStore, Client: f.client, ServiceToken: f.server.ServiceToken, SigningKey: f.server.SigningKey}
+	peerHost := httptest.NewServer(peer.Handler())
+	t.Cleanup(peerHost.Close)
+	f.server.PlatformURL = peerHost.URL
+	f.server.PeerDeliveryURL = peerHost.URL
+
+	id := f.session()
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
+	future := time.Now().Add(45 * time.Second).UTC().Format(time.RFC3339Nano)
+	if err := f.store.UpdateOperational(func(st *app.State) error {
+		for i := range st.Outbox {
+			if st.Outbox[i].Status != "PENDING" {
+				continue
+			}
+			st.Outbox[i].Attempts = 1
+			st.Outbox[i].NextAttemptAt = future
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := f.store.Read().Outbox
+	if len(before) == 0 || before[len(before)-1].Attempts != 1 || before[len(before)-1].NextAttemptAt != future {
+		t.Fatal("backoff seed missing", before)
+	}
+	for i := 0; i < 8; i++ {
+		f.request("demo-admin", "POST", "/api/v1/cognitive/governance/outbox/flush", map[string]any{}, 200)
+	}
+	after := f.store.Read().Outbox
+	last := after[len(after)-1]
+	if last.Status != "PENDING" || last.Attempts != 1 || last.NextAttemptAt != future {
+		t.Fatal("not-due outbox mutated by operational flush", last)
+	}
+	if len(peerStore.Read().Audit) != 0 {
+		t.Fatal("not-due outbox was delivered")
+	}
+}
+
 // TestMySQLTurnCoCommitOutboxWorkerReconcileE2E extends the worker path with peer delivery-receipt reconcile (R13 v1.125).
 func TestMySQLTurnCoCommitOutboxWorkerReconcileE2E(t *testing.T) {
 	f, _, _ := mysqlSchema9Fixture(t)

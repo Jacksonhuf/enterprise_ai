@@ -108,13 +108,17 @@ func TestSupplyChainRoundTripIsolationAndRevocation(t *testing.T) {
 		t.Fatal("resume reran turn")
 	}
 	f.request("demo-user", "POST", path, map[string]string{"query": "SO1002需求增加到350", "actor_user_id": "demo-admin"}, 400)
-	var gid string
+	var revoke []string
 	for _, g := range f.store.Read().Grants {
-		if g.Action == "service.invoke" {
-			gid = g.ID
+		if g.Action == "service.invoke" || g.Action == "execution.invoke" || g.Action == "asset.context.read" {
+			if g.ResourceType == "SERVICE" || g.ResourceType == "ASSET" {
+				revoke = append(revoke, g.ID)
+			}
 		}
 	}
-	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/"+gid, nil, 200)
+	for _, gid := range revoke {
+		f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/"+gid, nil, 200)
+	}
 	f.request("demo-user", "POST", path, map[string]string{"query": "SO1002需求增加到350"}, 403)
 	f.request("demo-user", "GET", evidence, nil, 403)
 	if len(f.store.Read().Sessions[id].Messages) != 2 {

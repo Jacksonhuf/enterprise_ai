@@ -382,12 +382,13 @@ func (s *Store) seed() {
 		},
 		ModelPrompt: ModelPrompt{
 			ModelID: "validation-only",
-			Prompt:  "先核对业务时点，仅使用授权服务。数据不足明确说明，所有结论附依据，不承诺交期。",
+			Prompt:  "先核对业务时点，优先使用已授权 B2 指标（cognitive_execute / BASIC_METRIC）与 A4 资产上下文；仅在指标不可用时回退授权服务。数据不足明确说明，所有结论附依据，不承诺交期。",
 		},
 		CapabilityRefs: CapabilityRefs{
 			AssetRefs:   []AssetRef{{"inventory-policy"}, {"chip-gap-metric"}},
 			ServiceRefs: []ServiceRef{{"replenishment-gap", "v1.1"}},
 			ToolNames: []string{
+				"cognitive_execute",
 				"cognitive_call_service",
 				"cognitive_discover_assets",
 				"cognitive_get_asset_context",
