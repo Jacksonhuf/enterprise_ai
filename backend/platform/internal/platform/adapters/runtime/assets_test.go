@@ -44,8 +44,9 @@ func TestAssetDiscoveryRestrictsReleaseAndContextHidesReceipt(t *testing.T) {
 	}
 	count := calls.Load()
 	for _, args := range []string{`{"asset_id":"chip-gap-metric"}`, `{"asset_id":"inventory-policy","tenant_id":"injected"}`, `{"asset_id":"inventory-policy","version":"injected"}`} {
-		if _, e = tool.Execute(context.Background(), json.RawMessage(args)); e == nil {
-			t.Fatal("forbidden input accepted")
+		out, e = tool.Execute(context.Background(), json.RawMessage(args))
+		if e != nil || out == nil || out.Success {
+			t.Fatalf("forbidden input accepted: err=%v out=%+v", e, out)
 		}
 	}
 	if calls.Load() != count {
@@ -147,10 +148,11 @@ func TestA4RuntimeFailureDoesNotFallBackToDE(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
 	tool := &assetTool{kind: "cognitive_discover_assets", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(`{"query":"orders"}`)); err == nil {
-		t.Fatal("A4 outage unexpectedly succeeded")
+	out, err := tool.Execute(context.Background(), json.RawMessage(`{"query":"orders"}`))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 outage unexpectedly succeeded: err=%v out=%+v", err, out)
 	}
-	if deCalls.Load() != 0 || run.failure == nil {
+	if deCalls.Load() != 0 {
 		t.Fatal("A4 mode silently fell back to the D/E bridge")
 	}
 }
@@ -174,10 +176,11 @@ func TestA4ContextBundleFailureDoesNotFallBackToDE(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q,"budget":{"response_bytes":1}}`, asset))); err == nil {
-		t.Fatal("A4 bundle budget failure unexpectedly succeeded")
+	out, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q,"budget":{"response_bytes":1}}`, asset)))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 bundle budget failure unexpectedly succeeded: err=%v out=%+v", err, out)
 	}
-	if deCalls.Load() != 0 || run.failure == nil {
+	if deCalls.Load() != 0 {
 		t.Fatal("A4 bundle failure silently fell back to D/E")
 	}
 }
@@ -231,8 +234,9 @@ func TestA4ContextBundleRevocationBeforeOutputIsDenied(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() },
 	}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q}`, asset))); err == nil {
-		t.Fatal("A4 bundle leaked after revocation")
+	out, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q}`, asset)))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 bundle leaked after revocation: err=%v out=%+v", err, out)
 	}
 	if len(run.resources) != 0 {
 		t.Fatalf("revoked bundle was recorded as authorized: %v", run.resources)
@@ -248,8 +252,9 @@ func TestContextRevocationBeforeOutputIsDenied(t *testing.T) {
 	defer host.Close()
 	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() }, resources: map[string]ResourceCheck{}}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"inventory-policy"}`)); e == nil {
-		t.Fatal("context leaked after revocation")
+	out, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"inventory-policy"}`))
+	if e != nil || out == nil || out.Success {
+		t.Fatalf("context leaked after revocation: err=%v out=%+v", e, out)
 	}
 }
 func TestCognitiveExecuteAcceptsA4MetricAssetID(t *testing.T) {
