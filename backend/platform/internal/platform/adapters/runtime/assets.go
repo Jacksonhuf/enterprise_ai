@@ -439,6 +439,9 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		t.run.mu.Lock()
 		t.run.last = b
 		t.run.executionID = out.ID
+		if !containsExecutionID(t.run.executionIDs, out.ID) {
+			t.run.executionIDs = append(t.run.executionIDs, out.ID)
+		}
 		t.run.mu.Unlock()
 		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, out.ID, out.ID, "", resultDigest(out.Result), "", ""); err != nil {
 			return bad(err)
@@ -514,4 +517,13 @@ func nullableString(value string) any {
 		return nil
 	}
 	return value
+}
+
+func containsExecutionID(ids []string, id string) bool {
+	for _, existing := range ids {
+		if existing == id {
+			return true
+		}
+	}
+	return false
 }

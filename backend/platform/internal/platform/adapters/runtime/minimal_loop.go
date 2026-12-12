@@ -124,14 +124,10 @@ func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest
 		// Formal application turns must organize an authorized tool call before
 		// free-form answers; after tool results land, allow a normal summary.
 		if !hasToolResult {
+			// Require a tool call; release prompt steers toward cognitive_execute.
+			// Do not pin a single function name—models often need one metric call
+			// plus an authorized service call in the same formal turn.
 			toolChoice = "required"
-			for _, tool := range tools {
-				if tool.Function.Name == "cognitive_execute" {
-					// Prefer the metric/execution path when the release exposes it.
-					toolChoice = "cognitive_execute"
-					break
-				}
-			}
 		}
 	}
 	stream, err := m.inner.ChatStream(ctx, messages, &chat.ChatOptions{

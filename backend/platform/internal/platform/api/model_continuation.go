@@ -48,13 +48,18 @@ func (s *Server) modelContinuationRecorder(p governance.Principal, session app.S
 				return err
 			}
 			pending := *v.PendingToolTurn
-			pending.Continuation = c
 			pending.DisableTitle = disableTitle
-			v.PendingToolTurn = &pending
 			if c != nil {
 				if err := agentruntime.ValidateContinuationReceipts(*c, pending.Calls); err != nil {
-					return fail(409, "REFERENCE_NOT_READY", "模型上下文不完整")
+					// Incomplete boundaries are skipped the same way unsupported
+					// transcripts are; aborting the live turn here blocks formal
+					// LLM answers after a successful controlled execution.
+					c = nil
 				}
+			}
+			pending.Continuation = c
+			v.PendingToolTurn = &pending
+			if c != nil {
 				check := continuationSession(v, *c)
 				if err := validatePreparedModelAnswer(check); err != nil {
 					return err
