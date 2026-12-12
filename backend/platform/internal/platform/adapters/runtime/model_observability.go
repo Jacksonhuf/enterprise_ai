@@ -5,8 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/Tencent/WeKnora/internal/platform/llm"
-	chat "github.com/Tencent/WeKnora/internal/models/chat"
-	"github.com/Tencent/WeKnora/internal/types"
+	chat "github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	"io"
 	"math"
 	"net"
@@ -94,7 +93,7 @@ type ModelProbeResult struct {
 
 // UsageFromTokenUsage converts a wire TokenUsage into an explicit ProviderUsage.
 // Missing or all-zero counters are classified as UNKNOWN rather than zero-reported.
-func UsageFromTokenUsage(u types.TokenUsage) ProviderUsage {
+func UsageFromTokenUsage(u chat.TokenUsage) ProviderUsage {
 	if u.PromptTokens <= 0 && u.CompletionTokens <= 0 && u.TotalTokens <= 0 {
 		return ProviderUsage{Status: UsageStatusUnknown}
 	}
@@ -314,7 +313,7 @@ func isUnauthorizedHTTP(err error) bool {
 	return errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusUnauthorized
 }
 
-func (m *managedChat) Chat(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (*types.ChatResponse, error) {
+func (m *managedChat) Chat(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (*chat.ChatResponse, error) {
 	keys := resolveSecrets(m.cfg)
 	if len(keys) == 0 {
 		me := &ModelError{Kind: ModelErrorMissingCredential}
@@ -345,7 +344,7 @@ func (m *managedChat) Chat(ctx context.Context, messages []chat.Message, opts *c
 	return nil, me
 }
 
-func (m *managedChat) ChatStream(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (<-chan types.StreamResponse, error) {
+func (m *managedChat) ChatStream(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (<-chan chat.StreamResponse, error) {
 	keys := resolveSecrets(m.cfg)
 	if len(keys) == 0 {
 		me := &ModelError{Kind: ModelErrorMissingCredential}
@@ -379,7 +378,7 @@ func (m *managedChat) ChatStream(ctx context.Context, messages []chat.Message, o
 		return nil, me
 	}
 
-	out := make(chan types.StreamResponse, 16)
+	out := make(chan chat.StreamResponse, 16)
 	go func() {
 		defer close(out)
 		var (
@@ -406,7 +405,7 @@ func (m *managedChat) ChatStream(ctx context.Context, messages []chat.Message, o
 						roundUsage = u
 					}
 				}
-				if chunk.ResponseType == types.ResponseTypeError {
+				if chunk.ResponseType == chat.ResponseTypeError {
 					hadError = true
 					var me *ModelError
 					if ctx.Err() != nil {
@@ -483,36 +482,36 @@ func llmOptions(opts *chat.ChatOptions) *llm.Options {
 	return out
 }
 
-func llmChatResponse(response *llm.ChatResponse) *types.ChatResponse {
+func llmChatResponse(response *llm.ChatResponse) *chat.ChatResponse {
 	if response == nil {
 		return nil
 	}
-	out := &types.ChatResponse{
+	out := &chat.ChatResponse{
 		Content: response.Content, ReasoningContent: response.ReasoningContent,
 		ReasoningSignature: response.ReasoningSignature,
-		ReasoningMetadata:  types.ProviderMetadata(response.ReasoningMetadata),
+		ReasoningMetadata:  chat.ProviderMetadata(response.ReasoningMetadata),
 		FinishReason:       response.FinishReason,
 		Usage:              tokenUsageFromLLM(response.Usage),
 	}
 	for _, call := range response.ToolCalls {
-		out.ToolCalls = append(out.ToolCalls, types.LLMToolCall{
+		out.ToolCalls = append(out.ToolCalls, chat.LLMToolCall{
 			ID: call.ID, Type: call.Type,
-			Function:         types.FunctionCall{Name: call.Function.Name, Arguments: call.Function.Arguments},
-			ProviderMetadata: types.ToolCallMetadata(call.ProviderMetadata),
+			Function:         chat.FunctionCall{Name: call.Function.Name, Arguments: call.Function.Arguments},
+			ProviderMetadata: chat.ToolCallMetadata(call.ProviderMetadata),
 		})
 	}
 	return out
 }
 
-func llmStreamResponse(event llm.StreamEvent) types.StreamResponse {
-	responseType := types.ResponseTypeAnswer
+func llmStreamResponse(event llm.StreamEvent) chat.StreamResponse {
+	responseType := chat.ResponseTypeAnswer
 	switch event.ResponseType {
 	case llm.ResponseTypeThinking:
-		responseType = types.ResponseTypeThinking
+		responseType = chat.ResponseTypeThinking
 	case llm.ResponseTypeError:
-		responseType = types.ResponseTypeError
+		responseType = chat.ResponseTypeError
 	}
-	out := types.StreamResponse{
+	out := chat.StreamResponse{
 		ResponseType: responseType, Content: event.Content, Done: event.Done,
 		FinishReason: event.FinishReason,
 	}
@@ -521,17 +520,17 @@ func llmStreamResponse(event llm.StreamEvent) types.StreamResponse {
 		out.Usage = &usage
 	}
 	for _, call := range event.ToolCalls {
-		out.ToolCalls = append(out.ToolCalls, types.LLMToolCall{
+		out.ToolCalls = append(out.ToolCalls, chat.LLMToolCall{
 			ID: call.ID, Type: call.Type,
-			Function:         types.FunctionCall{Name: call.Function.Name, Arguments: call.Function.Arguments},
-			ProviderMetadata: types.ToolCallMetadata(call.ProviderMetadata),
+			Function:         chat.FunctionCall{Name: call.Function.Name, Arguments: call.Function.Arguments},
+			ProviderMetadata: chat.ToolCallMetadata(call.ProviderMetadata),
 		})
 	}
 	return out
 }
 
-func tokenUsageFromLLM(usage llm.TokenUsage) types.TokenUsage {
-	return types.TokenUsage{
+func tokenUsageFromLLM(usage llm.TokenUsage) chat.TokenUsage {
+	return chat.TokenUsage{
 		PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens,
 		TotalTokens: usage.TotalTokens, CachedTokens: usage.CachedTokens,
 		CacheReadTokens: usage.CacheReadTokens, CacheWriteTokens: usage.CacheWriteTokens,

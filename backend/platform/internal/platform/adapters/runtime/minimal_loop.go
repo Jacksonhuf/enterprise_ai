@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
-	"github.com/Tencent/WeKnora/internal/models/chat"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
@@ -124,10 +124,10 @@ func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest
 	var calls []agentloop.ToolCall
 	var finishReason string
 	for event := range stream {
-		if event.ResponseType == types.ResponseTypeError {
+		if event.ResponseType == chat.ResponseTypeError {
 			return agentloop.ModelResponse{}, fmt.Errorf("model stream failed: %s", event.Content)
 		}
-		if event.ResponseType == types.ResponseTypeAnswer {
+		if event.ResponseType == chat.ResponseTypeAnswer {
 			content += event.Content
 		}
 		if event.FinishReason != "" {

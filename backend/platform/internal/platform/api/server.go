@@ -6,13 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/Tencent/WeKnora/internal/models/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/authkit"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
-	"github.com/Tencent/WeKnora/internal/types"
 	"io"
 	"net/http"
 	"sort"
@@ -82,11 +80,6 @@ type Server struct {
 	PreviousSigningKeys [][]byte
 	// RevocationChecker optionally verifies that delegations have not been revoked before introspect/authorization.
 	RevocationChecker governance.RevocationChecker
-	HostModels        interface {
-		ListModels(context.Context) ([]*types.Model, error)
-		GetModelByID(context.Context, string) (*types.Model, error)
-		GetChatModel(context.Context, string) (chat.Chat, error)
-	}
 	HostAuth interface {
 		Logout(context.Context, string) error
 	}

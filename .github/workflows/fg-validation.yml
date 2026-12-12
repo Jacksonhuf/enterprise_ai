@@ -115,7 +115,7 @@ jobs:
       - name: Cognara LLM source-port tests
         run: |
           go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
-            ./internal/platform/llm ./internal/platform/adapters/runtime
+            ./internal/platform/llm ./internal/platform/llm/chat ./internal/platform/adapters/runtime
       - name: Cognara MCP source-port tests
         run: |
           go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
@@ -139,7 +139,7 @@ jobs:
             ./internal/platform/adapters/runtime
       - name: Cognara production dependency boundary
         run: |
-          forbidden='github.com/Tencent/WeKnora/internal/(agent|mcp)(/|$)'
+          forbidden='github.com/Tencent/WeKnora/internal/(agent|mcp|models/chat)(/|$)'
           deps="$(go list -C backend/platform -tags=nomsgpack -deps ./cmd/cognara-server)"
           if printf '%s\n' "$deps" | grep -E "$forbidden"; then
             echo "cognara-server still imports a forbidden WeKnora host package" >&2

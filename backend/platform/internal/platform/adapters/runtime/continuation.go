@@ -7,9 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tencent/WeKnora/internal/models/chat"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/types"
 )
 
 type continuationModel struct {
@@ -143,14 +142,14 @@ func ValidateContinuationReceipts(c app.ModelContinuation, calls []app.ToolCallR
 	return nil
 }
 
-func (m *continuationModel) ChatStream(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (<-chan types.StreamResponse, error) {
+func (m *continuationModel) ChatStream(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (<-chan chat.StreamResponse, error) {
 	if err := m.checkpoint(ctx, messages); err != nil {
 		return nil, err
 	}
 	return m.inner.ChatStream(ctx, messages, opts)
 }
 
-func (m *continuationModel) Chat(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (*types.ChatResponse, error) {
+func (m *continuationModel) Chat(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (*chat.ChatResponse, error) {
 	if err := m.checkpoint(ctx, messages); err != nil {
 		return nil, err
 	}
@@ -235,10 +234,10 @@ func (e *Engine) ExplainContinuation(ctx context.Context, modelID string, c app.
 	var answer strings.Builder
 	finished := false
 	for chunk := range stream {
-		if chunk.ResponseType == types.ResponseTypeError || len(chunk.ToolCalls) > 0 || chunk.FinishReason == "tool_calls" || chunk.FinishReason == "length" {
+		if chunk.ResponseType == chat.ResponseTypeError || len(chunk.ToolCalls) > 0 || chunk.FinishReason == "tool_calls" || chunk.FinishReason == "length" {
 			return "", fmt.Errorf("continuation requested more work or was truncated")
 		}
-		if chunk.ResponseType == types.ResponseTypeAnswer {
+		if chunk.ResponseType == chat.ResponseTypeAnswer {
 			answer.WriteString(chunk.Content)
 		}
 		if chunk.Done && chunk.FinishReason == "stop" {

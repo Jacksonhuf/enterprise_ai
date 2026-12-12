@@ -485,7 +485,6 @@ func buildFormalServer(
 		AuthKit:                authKit,
 		HostAuth:               hostAuth,
 		hostMCP:                tools,
-		HostModels:             hostModels,
 		IdentityDirectory:      identityDirectory,
 		RevocationChecker:      revocations,
 		AuthProviderName:       providerName,
