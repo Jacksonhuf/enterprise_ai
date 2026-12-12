@@ -314,15 +314,19 @@
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "metric_ref"
-            ],
             "properties": {
               "metric_ref": {
                 "type": "string",
                 "pattern": "^metric\\."
+              },
+              "parameters": {
+                "type": "object"
               }
-            }
+            },
+            "anyOf": [
+              {"required": ["metric_ref"]},
+              {"required": ["parameters"]}
+            ]
           }
         }
       }
