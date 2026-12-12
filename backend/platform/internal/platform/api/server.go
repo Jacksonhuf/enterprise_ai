@@ -99,6 +99,9 @@ type Server struct {
 	ABCBaseURL  string
 	// CatalogSource: FG_VALIDATION | DE_BRIDGE | ABC_A4 for runtime-status.
 	CatalogSource    string
+	// WebDir, when set, serves the Cognara frontend SPA for non-API paths so
+	// pre-production can keep a single public origin for UI and API.
+	WebDir           string
 	mu               sync.Mutex
 	running          map[string]context.CancelFunc
 	reconcileState   reconcileState
@@ -468,7 +471,7 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/cognitive/settings/{section}", s.settings)
 	add("PUT /api/v1/cognitive/settings/{section}", s.saveSettings)
 	m.Handle("/internal/v1/", s.InternalHandler())
-	return s.trace(m)
+	return s.withOptionalWebDir(s.trace(m))
 }
 func page[T any](items []T, r *http.Request) (map[string]any, error) {
 	limit := 20

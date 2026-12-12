@@ -43,4 +43,4 @@ make check-cognara-server
 
 - Phase 3：解耦 `adapters/runtime` 对 WeKnora AgentEngine 的编译依赖。
 - Phase 4：废弃 `weknora_preprod_host.py`、前端仅 Cognara 壳。
-- 预生产切流窗口与 systemd 单元替换（需运维变更审批）。
+- 预生产切流窗口与 systemd 单元替换（需运维变更审批）。部署剧本见 `deployment/preprod/CD.md` 与 workflow `F-G preprod deploy`。

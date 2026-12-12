@@ -494,6 +494,7 @@ func buildFormalServer(
 		PlatformURL:            cfg.PlatformURL,
 		PeerDeliveryURL:        cfg.PeerDeliveryURL,
 		CatalogMode:            cfg.CatalogMode,
+		WebDir:                 webDirFromEnv(),
 		ABCBaseURL:             cfg.ABCBaseURL,
 		CatalogSource:          ResolveCatalogSource(cfg.CatalogMode, cfg.CognitiveURL),
 	}
