@@ -110,8 +110,23 @@ func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest
 			},
 		})
 	}
+	toolChoice := "auto"
+	if len(tools) > 0 {
+		hasToolResult := false
+		for _, message := range messages {
+			if message.Role == "tool" {
+				hasToolResult = true
+				break
+			}
+		}
+		// Formal application turns must organize an authorized tool call before
+		// free-form answers; after tool results land, allow a normal summary.
+		if !hasToolResult {
+			toolChoice = "required"
+		}
+	}
 	stream, err := m.inner.ChatStream(ctx, messages, &chat.ChatOptions{
-		Tools: tools, ToolChoice: "auto", MaxCompletionTokens: 24576,
+		Tools: tools, ToolChoice: toolChoice, MaxCompletionTokens: 24576,
 	})
 	if err != nil {
 		return agentloop.ModelResponse{}, err

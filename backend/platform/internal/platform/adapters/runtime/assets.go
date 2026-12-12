@@ -67,6 +67,11 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		t.run.mu.Unlock()
 		return nil, fmt.Errorf("资产能力调用失败；未生成业务结论")
 	}
+	// Soft rejects stay in the model loop (no OutcomeUnknown). Use only before a
+	// write dispatch whose side effects cannot be verified locally.
+	soft := func(message string) (*ToolResult, error) {
+		return &ToolResult{Success: false, Output: message}, nil
+	}
 	t.run.mu.Lock()
 	if t.run.failure != nil || t.run.calls >= 8 {
 		t.run.mu.Unlock()
@@ -378,20 +383,20 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		}
 		if strictDecode(args, &in) != nil || len(in.PlanStepKey) > 64 || !metricAssetIDAllowed(in.ID) ||
 			in.Parameters.Order == "" || in.Parameters.Quantity < 1 || in.Parameters.Quantity > 100000 {
-			return bad(fmt.Errorf("invalid or unauthorized metric invocation"))
+			return soft("invalid metric arguments; require authorized asset_id plus order_id and target_quantity (1..100000)")
 		}
 		stepID, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "BASIC_METRIC", in.ID)
 		if err != nil {
-			return bad(err)
+			return soft("plan step correlation is unavailable for this metric call; omit plan_step_key or create a plan first")
 		}
 		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
 			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
-			return bad(fmt.Errorf("invalid or unauthorized metric invocation"))
+			return soft("metric asset is not selected or not authorized for execution")
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
 			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
-			return bad(e)
+			return soft("metric execution context is temporarily unavailable; retry with the published B2 metric asset")
 		}
 		var c struct {
 			Receipt string `json:"context_receipt"`
@@ -401,8 +406,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 				Ready   string `json:"execution_readiness"`
 			} `json:"items"`
 		}
-		if json.Unmarshal(contextRaw, &c) != nil || c.Receipt == "" || len(c.Items) != 1 || c.Items[0].ID != in.ID || c.Items[0].Version == "" || c.Items[0].Ready != "READY" {
-			return bad(fmt.Errorf("execution context not ready"))
+		if json.Unmarshal(contextRaw, &c) != nil || c.Receipt == "" || len(c.Items) != 1 || c.Items[0].ID != in.ID || c.Items[0].Version == "" {
+			return soft("metric execution context is incomplete; use a READY B2 metric asset_id from the release")
+		}
+		ready := c.Items[0].Ready
+		if ready != "READY" && ready != "PROFESSIONAL_ONLY" {
+			return soft("metric execution context is not ready; choose another authorized READY asset")
 		}
 		id := executionToolCallID(ctx)
 		body := map[string]any{"capability_type": "BASIC_METRIC", "target": map[string]string{"asset_id": in.ID}, "payload": map[string]any{"parameters": in.Parameters}, "preconditions": map[string]string{"context_receipt": c.Receipt}, "correlation_context": map[string]string{"turn_id": t.run.request.Principal.TurnID, "application_release_id": t.run.request.Release.ID, "assistant_message_id": t.run.request.MessageID, "tool_call_id": id}}

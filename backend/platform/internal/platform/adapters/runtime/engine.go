@@ -321,10 +321,13 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 			Quantity int    `json:"target_quantity"`
 		} `json:"arguments"`
 	}
+	soft := func(message string) (*ToolResult, error) {
+		return &ToolResult{Success: false, Output: message}, nil
+	}
 	if err := strictDecode(args, &input); err != nil || input.Arguments.Order == "" ||
 		input.Arguments.Quantity < 1 || input.Arguments.Quantity > 100000 ||
 		len(input.PlanStepKey) > 64 {
-		return fail(fmt.Errorf("invalid tool arguments"))
+		return soft("invalid service arguments; require service_id plus order_id and target_quantity (1..100000)")
 	}
 	var ref app.ServiceRef
 	for _, x := range t.request.Release.Config.CapabilityRefs.ServiceRefs {
@@ -333,7 +336,7 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 		}
 	}
 	if ref.ServiceID == "" || t.authorize == nil || !t.authorize(t.request.Principal, "SERVICE", ref.ServiceID, "service.invoke") {
-		return fail(fmt.Errorf("service authorization denied"))
+		return soft("service is not referenced by this release or not authorized")
 	}
 	canonical, _ := json.Marshal(input)
 	digest := fmt.Sprintf("%x", sha256.Sum256(canonical))
@@ -350,7 +353,7 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 	t.mu.Unlock()
 	stepID, err := t.beginPlanStep(ctx, input.PlanStepKey, "SERVICE_EXECUTION", "")
 	if err != nil {
-		return fail(err)
+		return soft("plan step correlation is unavailable for this service call; omit plan_step_key or create a plan first")
 	}
 	if raw == nil {
 		body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": input.Arguments, "correlation_context": map[string]string{"turn_id": t.request.Principal.TurnID, "application_release_id": t.request.Release.ID, "assistant_message_id": t.request.MessageID, "tool_call_id": id}}
