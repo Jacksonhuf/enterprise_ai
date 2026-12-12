@@ -51,6 +51,9 @@ func OpenPostgresContext(parent context.Context, dsn string) (*Store, error) {
 	s := &Store{db: db, dialect: "postgres"}
 	s.init()
 	s.seed()
+	// Postgres JSONB adapter is a transactional validation host for tests.
+	// Pin the acceptance app to validation-only unless republished explicitly.
+	UseValidationOnlyFixture(&s.state)
 	raw, err := json.Marshal(s.state)
 	if err != nil {
 		return bad("PostgreSQL initial state invalid")

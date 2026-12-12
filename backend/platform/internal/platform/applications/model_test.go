@@ -50,14 +50,18 @@ func TestSeedEnablesAssetContextAndBoundedPlanning(t *testing.T) {
 	if !ok {
 		t.Fatal("seed release missing")
 	}
-	if release.Config.ModelPrompt.ModelID != DefaultPublishedModelID {
-		t.Fatalf("seed model_id=%q want %q", release.Config.ModelPrompt.ModelID, DefaultPublishedModelID)
+	// Open() pins local JSON fixtures to validation-only after seed().
+	if release.Config.ModelPrompt.ModelID != ValidationOnlyModelID {
+		t.Fatalf("open model_id=%q want %q", release.Config.ModelPrompt.ModelID, ValidationOnlyModelID)
 	}
-	if application.Draft.ModelPrompt.ModelID != DefaultPublishedModelID {
-		t.Fatalf("draft model_id=%q want %q", application.Draft.ModelPrompt.ModelID, DefaultPublishedModelID)
+	if application.Draft.ModelPrompt.ModelID != ValidationOnlyModelID {
+		t.Fatalf("draft model_id=%q want %q", application.Draft.ModelPrompt.ModelID, ValidationOnlyModelID)
 	}
-	if release.Config.ModelPrompt.ModelID == ValidationOnlyModelID {
-		t.Fatal("seed acceptance app must not default to validation-only")
+	raw := &Store{}
+	raw.init()
+	raw.seed()
+	if raw.state.Apps["channel-replenishment"].Draft.ModelPrompt.ModelID != DefaultPublishedModelID {
+		t.Fatalf("raw seed model_id=%q want %q", raw.state.Apps["channel-replenishment"].Draft.ModelPrompt.ModelID, DefaultPublishedModelID)
 	}
 	for _, tool := range []string{
 		"cognitive_execute",

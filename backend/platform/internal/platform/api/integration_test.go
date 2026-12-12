@@ -369,6 +369,7 @@ func TestSQLiteBackedHTTPRecoveryAndFailureClosed(t *testing.T) {
 	}
 	f.server.Store = db
 	f.store = db
+	forceValidationOnlyModel(t, f)
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
 	if e = db.Close(); e != nil {

@@ -41,10 +41,13 @@ func TestTurnHardExitProcessHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	// Seed defaults to the published model; hard-exit recovery exercises the
-	// deterministic validation-only chat branch against real D/E.
-	if err = app.ForceValidationOnlyPublishedApp(context.Background(), store); err != nil {
-		t.Fatal(err)
+	// When the parent did not install a prepared model fixture, keep chat on the
+	// deterministic validation-only branch (JSON/SQLite Open already pin this;
+	// MySQL schema3+ still needs the relational republish path).
+	if os.Getenv("TEST_TURN_MODEL_URL") == "" {
+		if err = app.ForceValidationOnlyPublishedApp(context.Background(), store); err != nil {
+			t.Fatal(err)
+		}
 	}
 	key := []byte("hard-exit-signing-test-only")
 	client := &cognitive.Client{ServiceToken: hardExitToken, SigningKey: key, BaseURL: os.Getenv("TEST_TURN_COGNITIVE_URL"), HTTP: &http.Client{Timeout: 30 * time.Second}}

@@ -93,6 +93,7 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 	loss.lose.Store(true)
 	client.HTTP = &http.Client{Transport: loss}
 	f := &fixture{t, store, host, client, server}
+	forceValidationOnlyModel(t, f)
 	disableValidationMetricRoute(t, f)
 	t.Cleanup(func() { f.store.Close() })
 	restart := func() {
@@ -102,6 +103,7 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 		f.store = open()
 		f.server = &api.Server{AllowDemoIdentities: true, Store: f.store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
 		handler.Store(f.server.Handler())
+		forceValidationOnlyModel(t, f)
 	}
 	return f, loss, restart
 }

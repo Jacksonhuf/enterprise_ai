@@ -398,8 +398,8 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			return soft("plan step correlation is unavailable for this metric call; omit plan_step_key or create a plan first")
 		}
 		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
-			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("metric asset is not selected or not authorized for execution")
+			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
+			return bad(fmt.Errorf("metric asset is not selected or not authorized for execution"))
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {

@@ -12,8 +12,8 @@ func TestForceValidationOnlyPublishedAppJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	if got := store.Read().Apps["channel-replenishment"].Draft.ModelPrompt.ModelID; got != DefaultPublishedModelID {
-		t.Fatalf("seed model_id=%q", got)
+	if got := store.Read().Apps["channel-replenishment"].Draft.ModelPrompt.ModelID; got != ValidationOnlyModelID {
+		t.Fatalf("open model_id=%q want %q", got, ValidationOnlyModelID)
 	}
 	if err = ForceValidationOnlyPublishedApp(context.Background(), store); err != nil {
 		t.Fatal(err)

@@ -251,6 +251,9 @@ func Open(path string) (*Store, error) {
 	s.init()
 	if len(s.state.Apps) == 0 {
 		s.seed()
+		// JSON stores are local/test fixtures: keep chat deterministic unless a
+		// test explicitly republishes onto DefaultPublishedModelID.
+		UseValidationOnlyFixture(&s.state)
 	}
 	return s, nil
 }
