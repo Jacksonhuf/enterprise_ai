@@ -103,7 +103,8 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 		f.store = open()
 		f.server = &api.Server{AllowDemoIdentities: true, Store: f.store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
 		handler.Store(f.server.Handler())
-		forceValidationOnlyModel(t, f)
+		// Do not re-pin validation-only here: reopen must preserve any prepared
+		// model/release the parent test configured before the crash boundary.
 	}
 	return f, loss, restart
 }
