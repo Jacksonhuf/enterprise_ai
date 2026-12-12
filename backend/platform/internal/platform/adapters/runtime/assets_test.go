@@ -44,8 +44,9 @@ func TestAssetDiscoveryRestrictsReleaseAndContextHidesReceipt(t *testing.T) {
 	}
 	count := calls.Load()
 	for _, args := range []string{`{"asset_id":"chip-gap-metric"}`, `{"asset_id":"inventory-policy","tenant_id":"injected"}`, `{"asset_id":"inventory-policy","version":"injected"}`} {
-		if _, e = tool.Execute(context.Background(), json.RawMessage(args)); e == nil {
-			t.Fatal("forbidden input accepted")
+		out, e = tool.Execute(context.Background(), json.RawMessage(args))
+		if e != nil || out == nil || out.Success {
+			t.Fatalf("forbidden input accepted: err=%v out=%+v", e, out)
 		}
 	}
 	if calls.Load() != count {
@@ -147,10 +148,11 @@ func TestA4RuntimeFailureDoesNotFallBackToDE(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
 	tool := &assetTool{kind: "cognitive_discover_assets", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(`{"query":"orders"}`)); err == nil {
-		t.Fatal("A4 outage unexpectedly succeeded")
+	out, err := tool.Execute(context.Background(), json.RawMessage(`{"query":"orders"}`))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 outage unexpectedly succeeded: err=%v out=%+v", err, out)
 	}
-	if deCalls.Load() != 0 || run.failure == nil {
+	if deCalls.Load() != 0 {
 		t.Fatal("A4 mode silently fell back to the D/E bridge")
 	}
 }
@@ -174,10 +176,11 @@ func TestA4ContextBundleFailureDoesNotFallBackToDE(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q,"budget":{"response_bytes":1}}`, asset))); err == nil {
-		t.Fatal("A4 bundle budget failure unexpectedly succeeded")
+	out, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q,"budget":{"response_bytes":1}}`, asset)))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 bundle budget failure unexpectedly succeeded: err=%v out=%+v", err, out)
 	}
-	if deCalls.Load() != 0 || run.failure == nil {
+	if deCalls.Load() != 0 {
 		t.Fatal("A4 bundle failure silently fell back to D/E")
 	}
 }
@@ -231,8 +234,9 @@ func TestA4ContextBundleRevocationBeforeOutputIsDenied(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() },
 	}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q}`, asset))); err == nil {
-		t.Fatal("A4 bundle leaked after revocation")
+	out, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q}`, asset)))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 bundle leaked after revocation: err=%v out=%+v", err, out)
 	}
 	if len(run.resources) != 0 {
 		t.Fatalf("revoked bundle was recorded as authorized: %v", run.resources)
@@ -248,8 +252,9 @@ func TestContextRevocationBeforeOutputIsDenied(t *testing.T) {
 	defer host.Close()
 	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() }, resources: map[string]ResourceCheck{}}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"inventory-policy"}`)); e == nil {
-		t.Fatal("context leaked after revocation")
+	out, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"inventory-policy"}`))
+	if e != nil || out == nil || out.Success {
+		t.Fatalf("context leaked after revocation: err=%v out=%+v", e, out)
 	}
 }
 func TestCognitiveExecuteAcceptsA4MetricAssetID(t *testing.T) {
@@ -311,8 +316,57 @@ func TestNotReadyMetricNeverExecutes(t *testing.T) {
 	defer host.Close()
 	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return true }, resources: map[string]ResourceCheck{}}
 	tool := &assetTool{kind: "cognitive_execute", run: run}
-	if _, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350}}`)); e == nil || executions.Load() != 0 {
-		t.Fatal("not-ready context executed")
+	out, err := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350}}`))
+	if err != nil || out == nil || out.Success || executions.Load() != 0 {
+		t.Fatalf("not-ready context should soft-reject without dispatch: err=%v out=%+v executions=%d", err, out, executions.Load())
+	}
+}
+
+func TestSoftRejectedMetricReleasesPlanStepForRetry(t *testing.T) {
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "chip-gap-metric"}}
+	plan, err := app.BuildPlanRevision(
+		nil,
+		app.PlanRevisionDraft{
+			ExpectedRevision: 0,
+			Reason:           "metric soft reject",
+			Steps: []app.PlanStepDraft{{
+				Key: "metric", Title: "缺口", CapabilityType: "BASIC_METRIC", AssetID: "chip-gap-metric",
+			}},
+		},
+		request.Principal.TenantID, request.Principal.UserID,
+		request.Release.AppID, request.Release.ID, request.Principal.TurnID, "sha256:query",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := app.CloneExecutionPlan(plan)
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"items":[{"asset_id":"chip-gap-metric","resolved_version":"v1","execution_readiness":"NOT_READY"}],"context_receipt":"opaque"}`)
+	}))
+	defer host.Close()
+	run := &serviceTool{
+		client:    &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		request:   request,
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+		resources: map[string]ResourceCheck{},
+		plan:      app.CloneExecutionPlan(plan),
+		savePlanState: func(_ context.Context, next *app.ExecutionPlan) error {
+			saved = app.CloneExecutionPlan(next)
+			return nil
+		},
+	}
+	tool := &assetTool{kind: "cognitive_execute", run: run}
+	out, err := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350},"plan_step_key":"metric"}`))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("expected soft reject: err=%v out=%+v", err, out)
+	}
+	if saved.Steps[0].Status != app.PlanStepReady || saved.Steps[0].ToolCallID != "" {
+		t.Fatalf("soft reject left plan step unusable for retry: %+v", saved.Steps[0])
+	}
+	_, err = run.beginPlanStep(context.Background(), "metric", "BASIC_METRIC", "chip-gap-metric")
+	if err != nil {
+		t.Fatalf("released plan step could not be retried: %v", err)
 	}
 }
 

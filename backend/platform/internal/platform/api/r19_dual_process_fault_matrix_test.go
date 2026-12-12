@@ -157,8 +157,10 @@ func setupR19IntegratedDE(t *testing.T, extraEnv []string, postInitPython string
 		stopDE()
 		fgServer.Close()
 	})
+	f := &fixture{t, st, fgServer, client, srv}
+	forceValidationOnlyModel(t, f)
 	return &r19DualProcessEnv{
-		fixture: &fixture{t, st, fgServer, client, srv},
+		fixture: f,
 		dataDir: dataDir,
 		fgURL:   fgServer.URL,
 		deURL:   deURL,

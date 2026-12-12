@@ -29,6 +29,9 @@ func mysqlSchema8Fixture(t *testing.T) (*fixture, string, *app.Store) {
 	f := setup(t)
 	f.store = store
 	f.server.Store = store
+	// OpenMySQL re-seeds the published default model; keep schema8 chat/SSE
+	// harnesses on the deterministic validation-only chat branch.
+	forceValidationOnlyModel(t, f)
 	return f, dsn, store
 }
 

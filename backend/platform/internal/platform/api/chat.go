@@ -112,7 +112,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	var historyChecks []agentruntime.ResourceCheck
 	var result json.RawMessage
 	var remoteErr error
-	if release.Config.ModelPrompt.ModelID != "validation-only" {
+	if release.Config.ModelPrompt.ModelID != app.ValidationOnlyModelID {
 		if intentHandled {
 			answer.Content = directReply
 		} else {
@@ -257,7 +257,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	if ctx.Err() != nil {
 		return fail(409, "EXECUTION_TIMEOUT", "本次接收已停止；远端执行状态须另行确认")
 	}
-	if release.Config.ModelPrompt.ModelID != "validation-only" && (len(checks) > 0 || answer.PlanID != "") {
+	if release.Config.ModelPrompt.ModelID != app.ValidationOnlyModelID && (len(checks) > 0 || answer.PlanID != "") {
 		if e = s.prepareModelAnswer(ctx, p, session, turn, user, answer, historyChecks, req.DisableTitle); e != nil {
 			return e
 		}

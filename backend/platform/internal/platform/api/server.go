@@ -558,7 +558,7 @@ func (s *Server) listApps(w http.ResponseWriter, r *http.Request) error {
 func blankApplicationConfig(name, description string) app.Config {
 	return app.Config{
 		Basic:                app.Basic{Name: name, Description: description},
-		ModelPrompt:          app.ModelPrompt{ModelID: "validation-only", Prompt: "仅使用已授权能力，明确来源与限制。"},
+		ModelPrompt:          app.ModelPrompt{ModelID: app.ValidationOnlyModelID, Prompt: "仅使用已授权能力，明确来源与限制。"},
 		CapabilityRefs:       app.CapabilityRefs{AssetRefs: []app.AssetRef{}, ServiceRefs: []app.ServiceRef{}, ToolNames: []string{}},
 		ConversationDefaults: app.ConversationDefaults{SuggestedQuestions: []string{}},
 	}
@@ -763,7 +763,7 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	if e = validateConfig(a.Draft); e != nil {
 		return e
 	}
-	if a.Draft.ModelPrompt.ModelID != "validation-only" {
+	if a.Draft.ModelPrompt.ModelID != app.ValidationOnlyModelID {
 		if _, err := s.modelClient(r.Context(), p, a.Draft.ModelPrompt.ModelID); err != nil {
 			return fail(409, "REFERENCE_NOT_READY", "模型配置或凭据不可用")
 		}

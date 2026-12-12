@@ -54,8 +54,10 @@ func newGovernedRegistry(bindings []governedToolBinding) (*agentloop.Registry, e
 		}
 		tools = append(tools, agentloop.Tool{
 			Definition: agentloop.ToolDefinition{
-				Name: binding.tool.Name(), Description: binding.tool.Description(),
-				Mode: binding.mode,
+				Name:        binding.tool.Name(),
+				Description: binding.tool.Description(),
+				Parameters:  binding.tool.Parameters(),
+				Mode:        binding.mode,
 			},
 			Executor: governedToolAdapter{tool: binding.tool, mode: binding.mode},
 		})
@@ -110,8 +112,26 @@ func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest
 			},
 		})
 	}
+	toolChoice := "auto"
+	if len(tools) > 0 {
+		hasToolResult := false
+		for _, message := range messages {
+			if message.Role == "tool" {
+				hasToolResult = true
+				break
+			}
+		}
+		// Formal application turns must organize an authorized tool call before
+		// free-form answers; after tool results land, allow a normal summary.
+		if !hasToolResult {
+			// Require a tool call; release prompt steers toward cognitive_execute.
+			// Do not pin a single function name—models often need one metric call
+			// plus an authorized service call in the same formal turn.
+			toolChoice = "required"
+		}
+	}
 	stream, err := m.inner.ChatStream(ctx, messages, &chat.ChatOptions{
-		Tools: tools, ToolChoice: "auto", MaxCompletionTokens: 24576,
+		Tools: tools, ToolChoice: toolChoice, MaxCompletionTokens: 24576,
 	})
 	if err != nil {
 		return agentloop.ModelResponse{}, err

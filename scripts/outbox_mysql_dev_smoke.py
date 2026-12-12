@@ -86,6 +86,7 @@ def main() -> int:
         [
             str(BINARY),
             "--demo",
+            "--validation-only-model",
             f"--port={peer_port}",
             f"--mock-port={peer_mock_port}",
             "--data",
@@ -109,6 +110,7 @@ def main() -> int:
         [
             str(BINARY),
             "--demo",
+            "--validation-only-model",
             "--storage",
             "mysql",
             f"--port={fg_port}",

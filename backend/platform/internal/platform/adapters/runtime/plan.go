@@ -110,7 +110,9 @@ func (t *serviceTool) beginPlanStep(ctx context.Context, key, capability, assetI
 	t.mu.Lock()
 	if t.plan == nil || t.savePlanState == nil {
 		t.mu.Unlock()
-		return "", fmt.Errorf("plan step correlation is unavailable")
+		// Models often invent plan_step_key before creating a plan. Ignore the
+		// orphan key so authorized tools can still run without correlation.
+		return "", nil
 	}
 	plan := app.CloneExecutionPlan(t.plan)
 	var selected *app.PlanStep
@@ -220,6 +222,48 @@ func (t *serviceTool) finishPlanDispatchError(ctx context.Context, key string, d
 	safeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	_ = t.finishPlanStep(safeCtx, key, status, "", "", "", "", "", errorCode)
+}
+
+// releasePlanStep resets a RUNNING step to READY after a recoverable soft
+// reject that never dispatched. Models may retry the same plan_step_key.
+func (t *serviceTool) releasePlanStep(ctx context.Context, key string) {
+	if key == "" {
+		return
+	}
+	t.mu.Lock()
+	if t.plan == nil || t.savePlanState == nil {
+		t.mu.Unlock()
+		return
+	}
+	plan := app.CloneExecutionPlan(t.plan)
+	var selected *app.PlanStep
+	for index := range plan.Steps {
+		if plan.Steps[index].Key == key {
+			selected = &plan.Steps[index]
+			break
+		}
+	}
+	if selected == nil || selected.Status != app.PlanStepRunning {
+		t.mu.Unlock()
+		return
+	}
+	selected.Status = app.PlanStepReady
+	selected.ToolCallID = ""
+	selected.ErrorCode = ""
+	app.RecomputePlanStatus(plan)
+	save := t.savePlanState
+	t.mu.Unlock()
+	safeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := save(safeCtx, plan); err != nil {
+		t.mu.Lock()
+		t.failure = err
+		t.mu.Unlock()
+		return
+	}
+	t.mu.Lock()
+	t.plan = plan
+	t.mu.Unlock()
 }
 
 // addPlanCorrelation adds the optional public correlation fields accepted by

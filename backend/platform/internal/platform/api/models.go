@@ -3,12 +3,14 @@ package api
 import (
 	"context"
 	"errors"
-	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
-	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
 )
 
 func (s *Server) models(w http.ResponseWriter, r *http.Request) error {
@@ -57,6 +59,9 @@ func mapModelProbeFailure(w http.ResponseWriter, probe agentruntime.ModelProbeRe
 }
 
 func mapChatModelFailure(w http.ResponseWriter, ctx context.Context, err error) error {
+	if err != nil {
+		log.Printf("agent-chat runtime failure: %v", err)
+	}
 	var me *agentruntime.ModelError
 	if errors.As(err, &me) {
 		switch me.Kind {

@@ -131,6 +131,7 @@ func TestCompiledMySQLV2RecoveryPreservesRuntimePermissionsAndUsage(t *testing.T
 		t.Fatal(e)
 	}
 	if e = sourceState.Update(func(st *State) error {
+		UseValidationOnlyFixture(st)
 		application := st.Apps["channel-replenishment"]
 		for index := range application.Releases {
 			tools := application.Releases[index].Config.CapabilityRefs.ToolNames

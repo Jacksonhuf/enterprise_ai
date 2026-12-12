@@ -31,6 +31,7 @@ func main() {
 	modelConfig := flag.String("model-config", "", "non-secret model registry JSON; credentials are environment references")
 	cognitiveURL := flag.String("cognitive-url", "", "external A-E base URL; empty starts the local fixture")
 	demo := flag.Bool("demo", false, "explicitly allow local validation identities")
+	validationOnlyModel := flag.Bool("validation-only-model", false, "force seeded channel-replenishment onto validation-only chat (CI/smoke)")
 	flag.Parse()
 	if !*demo {
 		log.Fatal("This entry is development-only. Pass --demo; use cmd/cognara-server for production.")
@@ -53,6 +54,11 @@ func main() {
 		log.Fatal(e)
 	}
 	defer store.Close()
+	if *validationOnlyModel {
+		if e = app.ForceValidationOnlyPublishedApp(context.Background(), store); e != nil {
+			log.Fatal(e)
+		}
+	}
 	key := make([]byte, 32)
 	if _, e = rand.Read(key); e != nil {
 		log.Fatal(e)
