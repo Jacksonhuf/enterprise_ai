@@ -26,6 +26,7 @@ func TestRestartReplayRedactionAndModelHistoryIsolation(t *testing.T) {
 	}
 	f.store = db
 	f.server.Store = db
+	disableValidationMetricRoute(t, f)
 	session := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+session, map[string]string{"query": "SO1002需求增加到350"}, 200)
 	answer := db.Read().Sessions[session].Messages[1]

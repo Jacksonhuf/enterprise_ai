@@ -10,6 +10,7 @@ import (
 
 func TestValidationChatPrefersB2MetricOverDemoService(t *testing.T) {
 	f := setup(t)
+	enableValidationMetricRoute(t, f)
 	id := f.session()
 	raw := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{
 		"query": "SO1002需求增加到350后，有多少物料缺口？",

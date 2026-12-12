@@ -150,9 +150,7 @@ jobs:
       - name: Platform Go tests
         run: |
           set -euo pipefail
-          # Temporary explicit debt only: remove these skips when #456 closes.
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
-            -skip '^(TestFGChatProjectsEmptyAndPartialServiceResults|TestSessionDirectoryAndPagedHistoryRecheckAuthorization|TestR07Schema8RevokedHistoryRedaction|TestPostgresHTTPSharedPermissionsReplayAndEventRedelivery|TestRestartReplayRedactionAndModelHistoryIsolation|TestTurnRecoveryReopensStoreAndQueriesOriginalServiceOnly|TestTurnRecoveryUnknownDoesNotReleaseOrReplay|TestTurnRecoveryRevocationBlocksProviderLookup|TestTurnRecoveryConcurrentCommitAppendsOnce|TestTurnRecoveryStopDoesNotUnlockUncertainExecution|TestTurnRecoveryRejectsInvalidReceiptsBeforeLookup|TestCompiledMySQLV2RecoveryPreservesRuntimePermissionsAndUsage)$' \
             ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-server ./cmd/cognara-state-export ./cmd/cognara-state-import ./cmd/cognara-migrate-audit \
             ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-grants ./cmd/cognara-migrate-sessions ./cmd/cognara-migrate-settings \
             ./cmd/cognara-migrate-exceptions ./cmd/cognara-migrate-usage ./cmd/cognara-migrate-outbox ./cmd/cognara-migrate-revocations 2>&1 | tee /tmp/platform-go-test.log

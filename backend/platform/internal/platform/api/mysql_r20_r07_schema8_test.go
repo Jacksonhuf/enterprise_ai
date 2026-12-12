@@ -29,6 +29,7 @@ func mysqlSchema8Fixture(t *testing.T) (*fixture, string, *app.Store) {
 	f := setup(t)
 	f.store = store
 	f.server.Store = store
+	disableValidationMetricRoute(t, f)
 	return f, dsn, store
 }
 

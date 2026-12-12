@@ -126,6 +126,37 @@ func TestCompiledMySQLV2RecoveryPreservesRuntimePermissionsAndUsage(t *testing.T
 	if e = MigrateMySQLAudit(context.Background(), source); e != nil {
 		t.Fatal(e)
 	}
+	sourceState, e := OpenMySQL(source)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = sourceState.Update(func(st *State) error {
+		application := st.Apps["channel-replenishment"]
+		for index := range application.Releases {
+			tools := application.Releases[index].Config.CapabilityRefs.ToolNames
+			filtered := make([]string, 0, len(tools))
+			for _, tool := range tools {
+				if tool != "cognitive_execute" {
+					filtered = append(filtered, tool)
+				}
+			}
+			application.Releases[index].Config.CapabilityRefs.ToolNames = filtered
+		}
+		tools := application.Draft.CapabilityRefs.ToolNames
+		filtered := make([]string, 0, len(tools))
+		for _, tool := range tools {
+			if tool != "cognitive_execute" {
+				filtered = append(filtered, tool)
+			}
+		}
+		application.Draft.CapabilityRefs.ToolNames = filtered
+		st.Apps[application.ID] = application
+		return nil
+	}); e != nil {
+		sourceState.Close()
+		t.Fatal(e)
+	}
+	sourceState.Close()
 	base, stop := recoveryHost(t, runtime, source)
 	session := recoveryObject(t, recoveryRequest(t, base, "demo-user", "POST", "/api/v1/cognitive/apps/channel-replenishment/sessions", map[string]any{}, 200))["session_id"].(string)
 	stream := recoveryRequest(t, base, "demo-user", "POST", "/api/v1/agent-chat/"+session, map[string]any{"query": "SO1002需求增加到350"}, 200)

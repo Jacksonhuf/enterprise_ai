@@ -93,6 +93,7 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 	loss.lose.Store(true)
 	client.HTTP = &http.Client{Transport: loss}
 	f := &fixture{t, store, host, client, server}
+	disableValidationMetricRoute(t, f)
 	t.Cleanup(func() { f.store.Close() })
 	restart := func() {
 		if err := f.store.Close(); err != nil {
