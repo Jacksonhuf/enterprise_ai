@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -27,6 +28,7 @@ func NewRegistry(tools []Tool) (*Registry, error) {
 			return nil, fmt.Errorf("%w: duplicate tool %q", ErrInvalidToolCall, name)
 		}
 		tool.Definition.Name = name
+		tool.Definition.Parameters = append(json.RawMessage(nil), tool.Definition.Parameters...)
 		registry.tools[name] = tool
 		registry.definitions = append(registry.definitions, tool.Definition)
 	}
@@ -37,7 +39,12 @@ func (r *Registry) Definitions() []ToolDefinition {
 	if r == nil {
 		return nil
 	}
-	return append([]ToolDefinition(nil), r.definitions...)
+	out := make([]ToolDefinition, len(r.definitions))
+	for i, definition := range r.definitions {
+		out[i] = definition
+		out[i].Parameters = append(json.RawMessage(nil), definition.Parameters...)
+	}
+	return out
 }
 
 func (r *Registry) Tool(name string) (Tool, bool) {

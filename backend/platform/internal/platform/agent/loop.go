@@ -26,14 +26,13 @@ type preparedCall struct {
 }
 
 func (l *Loop) Run(ctx context.Context, messages []Message) (*RunResult, error) {
-	conversation := cloneMessages(messages)
-	result := &RunResult{Messages: conversation}
+	result := &RunResult{Messages: cloneMessages(messages)}
 	usedCalls := 0
 	seenCallIDs := make(map[string]bool)
 
 	for round := 0; round < l.config.MaxRounds; round++ {
 		response, err := l.model.Chat(ctx, ModelRequest{
-			Messages: cloneMessages(conversation),
+			Messages: cloneMessages(result.Messages),
 			Tools:    l.registry.Definitions(),
 			Round:    round,
 		})

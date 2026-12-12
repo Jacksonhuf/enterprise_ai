@@ -133,6 +133,18 @@ jobs:
         run: |
           go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
             ./internal/platform/agent/approval
+      - name: Cognara runtime integration tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/adapters/runtime
+      - name: Cognara production dependency boundary
+        run: |
+          forbidden='github.com/Tencent/WeKnora/internal/(agent|mcp)(/|$)'
+          deps="$(go list -C backend/platform -tags=nomsgpack -deps ./cmd/cognara-server)"
+          if printf '%s\n' "$deps" | grep -E "$forbidden"; then
+            echo "cognara-server still imports a forbidden WeKnora host package" >&2
+            exit 1
+          fi
       - name: Platform Go tests
         run: |
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \

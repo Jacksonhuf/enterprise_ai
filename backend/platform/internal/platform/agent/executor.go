@@ -40,6 +40,7 @@ func (l *Loop) executeOne(ctx context.Context, prepared preparedCall) (Execution
 	}
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	callCtx = WithToolCall(callCtx, prepared.call)
 
 	type outcome struct {
 		result  ToolResult
