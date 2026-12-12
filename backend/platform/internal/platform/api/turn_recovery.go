@@ -36,6 +36,9 @@ func (s *Server) recoverServiceTurn(w http.ResponseWriter, r *http.Request) erro
 		return nil
 	}
 	if session.PendingToolTurn != nil {
+		if _, ok := rejectedToolCall(session.PendingToolTurn); ok {
+			return s.recoverRejectedToolTurn(w, r, p, session)
+		}
 		return s.recoverPreparedModelAnswer(w, r, p, session)
 	}
 	receipt := session.PendingServiceTurn

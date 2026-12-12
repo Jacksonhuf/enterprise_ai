@@ -55,6 +55,10 @@ type FormalPlatformConfig struct {
 	IdentityDirAllowInsecureHTTP bool
 	AuthProviderName             string
 	SSOLoginURL                  string
+	// allowHostIdentityForTests keeps legacy host-identity fixtures working
+	// inside this package. Production callers cannot set this field, so a
+	// formal runtime without standalone AuthKit always fails closed.
+	allowHostIdentityForTests bool
 }
 
 // HostBrowserIdentityResolver translates the verified upstream WeKnora request
@@ -370,11 +374,20 @@ func buildFormalPlatformRuntimeWithAuth(
 		_ = store.Close()
 		return nil, nil, fmt.Errorf("initialize standalone authkit: %w", err)
 	}
-	providerName := strings.TrimSpace(cfg.AuthProviderName)
+	if authKit == nil && !cfg.allowHostIdentityForTests {
+		_ = store.Close()
+		return nil, nil, errors.New(
+			"standalone AuthKit is required when COGNARA_FORMAL_ENABLED=true; set COGNARA_AUTHKIT_ENABLED=true",
+		)
+	}
+	providerName := ""
+	if authKit != nil {
+		providerName = authKit.ProviderName()
+	} else {
+		providerName = strings.TrimSpace(cfg.AuthProviderName)
+	}
 	if providerName == "" {
-		if authKit != nil {
-			providerName = authKit.ProviderName()
-		} else if named, ok := directory.(interface{ SourceName() string }); ok && strings.TrimSpace(named.SourceName()) != "" {
+		if named, ok := directory.(interface{ SourceName() string }); ok && strings.TrimSpace(named.SourceName()) != "" {
 			providerName = named.SourceName()
 		} else if cfg.IdentityDirURL != "" {
 			providerName = "企业共享身份目录"

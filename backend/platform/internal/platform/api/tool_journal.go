@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 
@@ -14,8 +13,13 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 		if record.ID == "" || record.ID != record.IdempotencyKey || record.ToolName == "" || !validRecoveryDigest.MatchString(record.RequestDigest) || record.ResourceID == "" ||
 			len(record.RecoveryRequest) == 0 || len(record.RecoveryRequest) > 64<<10 || !json.Valid(record.RecoveryRequest) ||
 			(record.Operation != "SERVICE_EXECUTION" || record.ResourceType != "SERVICE") && (record.Operation != "DIRECT_EXECUTION" || record.ResourceType != "ASSET") ||
-			record.State != "STARTED" && record.State != "RESPONSE_RECEIVED" && record.State != "UNCERTAIN" {
+			record.State != "STARTED" && record.State != "RESPONSE_RECEIVED" && record.State != "REJECTED" && record.State != "UNCERTAIN" ||
+			record.State == "REJECTED" && (record.ResponseStatus < 400 || record.ResponseStatus >= 500 || record.ErrorCode == "") {
 			return fail(409, "VERSION_INCOMPATIBLE", "工具恢复凭据不完整")
+		}
+		sealed, err := sealRecoveryRequest(s.SigningKey, record)
+		if err != nil {
+			return fail(409, "VERSION_INCOMPATIBLE", "工具恢复凭据无法加密")
 		}
 		return s.applySessionMutation(ctx, func(st *app.State) error {
 			v, ok := st.Sessions[session.ID]
@@ -64,15 +68,17 @@ func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, t
 				if record.State != "STARTED" || len(pending.Calls) >= 8 {
 					return fail(409, "VERSION_INCOMPATIBLE", "工具记录不符合受理顺序")
 				}
+				record.RecoveryRequest = sealed
 				pending.Calls = append(pending.Calls, record)
 				// Keep the last complete model boundary. If this dispatch is
 				// interrupted, recovery may append its authoritative result
 				// after confirming the original request by idempotency key.
 			} else {
 				previous := pending.Calls[found]
-				if previous.State != "STARTED" || record.State == "STARTED" || previous.ToolName != record.ToolName || previous.Operation != record.Operation || previous.RequestDigest != record.RequestDigest || previous.ResourceType != record.ResourceType || previous.ResourceID != record.ResourceID || previous.IdempotencyKey != record.IdempotencyKey || !bytes.Equal(previous.RecoveryRequest, record.RecoveryRequest) {
+				if previous.State != "STARTED" || record.State == "STARTED" || previous.ToolName != record.ToolName || previous.Operation != record.Operation || previous.RequestDigest != record.RequestDigest || previous.ResourceType != record.ResourceType || previous.ResourceID != record.ResourceID || previous.IdempotencyKey != record.IdempotencyKey || !encryptedRecoveryRequestsEqual(s.SigningKey, previous, record) {
 					return fail(409, "VERSION_INCOMPATIBLE", "工具调用关联或状态已变更")
 				}
+				record.RecoveryRequest = sealed
 				pending.Calls[found] = record
 			}
 			v.PendingToolTurn = &pending

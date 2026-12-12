@@ -95,6 +95,41 @@ func TestServiceJournalFailureStopsFurtherDispatch(t *testing.T) {
 	}
 }
 
+func TestServiceJournalRecordsDeterministicRejection(t *testing.T) {
+	var records []app.ToolCallReceipt
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprint(w, `{"error":{"code":"INVALID_REQUEST","message":"unsupported order"}}`)
+	}))
+	defer host.Close()
+	tool := &serviceTool{
+		request: runtimeRequest(t),
+		client:  &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		authorize: func(governance.Principal, string, string, string) bool {
+			return true
+		},
+		cache:     map[string]json.RawMessage{},
+		resources: map[string]ResourceCheck{},
+		recordCall: func(_ context.Context, record app.ToolCallReceipt) error {
+			records = append(records, record)
+			return nil
+		},
+	}
+	args := json.RawMessage(`{"service_id":"replenishment-gap","arguments":{"order_id":"SO1003","target_quantity":500}}`)
+	ctx := agenttools.WithToolExecContext(context.Background(), &agenttools.ToolExecContext{ToolCallID: "rejected-call"})
+	if _, err := tool.Execute(ctx, args); err == nil {
+		t.Fatal("deterministic rejection was accepted")
+	}
+	if len(records) != 2 {
+		t.Fatalf("journal records=%d", len(records))
+	}
+	rejected := records[1]
+	if rejected.State != "REJECTED" || rejected.ResponseStatus != http.StatusBadRequest ||
+		rejected.ErrorCode != "INVALID_REQUEST" || rejected.ID != "rejected-call" {
+		t.Fatalf("invalid rejection journal: %+v", rejected)
+	}
+}
+
 func TestMetricExecutionIsJournaledAfterReadOnlyContext(t *testing.T) {
 	var records []app.ToolCallReceipt
 	var executions atomic.Int32

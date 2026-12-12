@@ -218,7 +218,61 @@
           凭据 {{ index + 1 }}
         </button>
       </nav><t-loading :loading="evidenceLoading"
-        ><template v-if="evidence"
+        ><section v-if="evidenceGraph" class="evidence-graph-section">
+          <div class="evidence-graph-heading">
+            <div>
+              <h2>业务关系图谱</h2>
+              <p class="muted">只读展示本次执行的业务对象、关系与证据引用。</p>
+            </div>
+            <span class="badge">{{ evidenceGraphView.nodes.length }} 个对象 · {{ evidenceGraphView.edges.length }} 条关系</span>
+          </div>
+          <div v-if="evidenceGraphView.nodes.length" class="evidence-graph-nodes">
+            <article v-for="node in evidenceGraphView.nodes" :key="node.id">
+              <span>{{ node.type }}</span>
+              <strong>{{ node.content }}</strong>
+              <details v-if="node.properties.length">
+                <summary>查看属性</summary>
+                <dl>
+                  <div v-for="property in node.properties" :key="property.label">
+                    <dt>{{ property.label }}</dt><dd>{{ property.value }}</dd>
+                  </div>
+                </dl>
+              </details>
+            </article>
+          </div>
+          <p v-else class="muted">本次证据没有可展示的业务对象。</p>
+          <p v-if="evidenceGraphView.truncated" class="muted">
+            图谱较大，当前显示 {{ evidenceGraphView.nodes.length }}/{{ evidenceGraphView.totalNodes }} 个对象、
+            {{ evidenceGraphView.edges.length }}/{{ evidenceGraphView.totalEdges }} 条关系。
+          </p>
+          <div v-if="evidenceGraphView.edges.length" class="evidence-graph-relations">
+            <h3>业务关系</h3>
+            <div v-for="edge in evidenceGraphView.edges" :key="`${edge.source_id}:${edge.type}:${edge.target_id}`">
+              <strong>{{ edge.source }}</strong>
+              <span>{{ edge.type }}</span>
+              <strong>{{ edge.target }}</strong>
+            </div>
+          </div>
+          <div v-if="evidenceGraphView.evidenceRefs.length" class="evidence-graph-refs">
+            <h3>证据引用</h3>
+            <article v-for="ref in evidenceGraphView.evidenceRefs" :key="ref.evidence_id">
+              <code>{{ ref.evidence_id }}</code>
+              <dl>
+                <div><dt>业务对象</dt><dd>{{ ref.asset || "未提供" }}</dd></div>
+                <div><dt>版本</dt><dd>{{ ref.version || "未提供" }}</dd></div>
+                <div><dt>业务时点</dt><dd>{{ ref.as_of || "未提供" }}</dd></div>
+                <div><dt>能力</dt><dd>{{ ref.capability || "未提供" }}</dd></div>
+                <div><dt>任务</dt><dd>{{ ref.task_id || "未提供" }}</dd></div>
+              </dl>
+            </article>
+          </div>
+        </section>
+        <t-alert
+          v-if="evidenceGraphError"
+          theme="error"
+          aria-live="off"
+          :message="evidenceGraphError"
+        /><template v-if="evidence"
           ><t-tag theme="success" variant="light">受权只读投影</t-tag>
           <div class="detail-list">
             <div>
@@ -304,7 +358,15 @@ import { RequestGeneration } from "../requestGeneration";
 import { announceAssertive, announcePolite } from "../liveAnnouncements";
 import { useRoute, onBeforeRouteLeave } from "vue-router";
 import { MessagePlugin } from "tdesign-vue-next/es/message";
-import { api, APIError, prefix, sendTurn, formatAPIError, isFailClosedStatus } from "../api";
+import {
+  api,
+  APIError,
+  prefix,
+  sendTurn,
+  formatAPIError,
+  getEvidenceGraph,
+  isFailClosedStatus,
+} from "../api";
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
@@ -319,6 +381,10 @@ import {
   type EvidenceResponseShape,
 } from "../evidencePresentation";
 import { evidenceExecutionIDs } from "../evidenceExecutions";
+import {
+  evidenceGraphPresentation,
+  type EvidenceGraphResponseShape,
+} from "../evidenceGraphPresentation";
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
   draft = ref(""),
@@ -335,7 +401,9 @@ const route = useRoute(),
   composerArea = ref<HTMLElement | null>(null),
   evidenceVisible = ref(false),
   evidence = ref<EvidenceResponseShape | null>(null),
+  evidenceGraph = ref<EvidenceGraphResponseShape | null>(null),
   evidenceError = ref(""),
+  evidenceGraphError = ref(""),
   evidenceLoading = ref(false),
   evidenceMessage = ref<Message | null>(null),
   evidenceChoices = ref<string[]>([]),
@@ -356,9 +424,11 @@ const metadataRequests = new RequestGeneration();
 const evidenceRequests = new RequestGeneration();
 let evidenceController: AbortController | null = null;
 const evidenceView = computed(() => evidencePresentation(evidence.value));
+const evidenceGraphView = computed(() => evidenceGraphPresentation(evidenceGraph.value));
 async function refreshHistory() {
   if (pageController.signal.aborted) return;
   evidenceVisible.value = false; evidence.value = null;
+  evidenceGraph.value = null;
   await history.refresh(); invalidateSessionHistory(); await bottom();
 }
 async function loadOlder() {
@@ -435,6 +505,9 @@ async function loadSession() {
       application.value = { suggested_questions: [] };
       evidenceVisible.value = false;
       evidence.value = null;
+      evidenceGraph.value = null;
+      evidenceError.value = "";
+      evidenceGraphError.value = "";
       history.invalidate();
       history.items = [];
       history.cursor = null;
@@ -497,6 +570,10 @@ watch(evidenceVisible, visible => {
   evidenceController?.abort();
   evidenceController = null;
   evidenceLoading.value = false;
+  evidence.value = null;
+  evidenceGraph.value = null;
+  evidenceError.value = "";
+  evidenceGraphError.value = "";
   evidenceMessage.value = null;
   evidenceChoices.value = [];
   selectedEvidenceExecution.value = "";
@@ -594,22 +671,47 @@ async function loadEvidenceExecution(executionId: string) {
   evidenceController = currentController;
   selectedEvidenceExecution.value = executionId;
   evidence.value = null;
+  evidenceGraph.value = null;
   evidenceError.value = "";
+  evidenceGraphError.value = "";
   evidenceLoading.value = true;
-  announcePolite("正在读取依据与来源");
+  announcePolite("正在读取依据、来源与业务图谱");
   try {
-    const data = await api(
-      prefix +
-        `/evidence/${encodeURIComponent(executionId)}?session_id=${route.params.sessionId}&message_id=${m.id}`,
-      { signal: currentController.signal },
-    );
+    const [evidenceResult, graphResult] = await Promise.allSettled([
+      api(
+        prefix +
+          `/evidence/${encodeURIComponent(executionId)}?session_id=${route.params.sessionId}&message_id=${m.id}`,
+        { signal: currentController.signal },
+      ),
+      getEvidenceGraph(
+        executionId,
+        String(route.params.sessionId),
+        m.id,
+        currentController.signal,
+      ),
+    ]);
     if (!evidenceRequests.isCurrent(request)) return;
-    evidence.value = data;
-    announcePolite("依据与来源已加载");
-  } catch (e) {
-    if (currentController.signal.aborted || !evidenceRequests.isCurrent(request)) return;
-    evidenceError.value = formatAPIError(e);
-    announceAssertive(evidenceError.value);
+    if (evidenceResult.status === "fulfilled") {
+      evidence.value = evidenceResult.value;
+    } else if (!currentController.signal.aborted) {
+      evidenceError.value = formatAPIError(evidenceResult.reason);
+      announceAssertive(evidenceError.value);
+    }
+    if (graphResult.status === "fulfilled") {
+      evidenceGraph.value = graphResult.value;
+    } else if (!currentController.signal.aborted) {
+      evidenceGraphError.value =
+        `业务图谱暂不可用：${formatAPIError(graphResult.reason)}。` +
+        "未回退到公开业务接口或演示数据。";
+      announceAssertive(evidenceGraphError.value);
+    }
+    if (
+      !currentController.signal.aborted &&
+      (evidenceResult.status === "fulfilled" ||
+        graphResult.status === "fulfilled")
+    ) {
+      announcePolite("依据与业务图谱已加载");
+    }
   } finally {
     if (evidenceController === currentController) {
       evidenceController = null;
@@ -696,6 +798,153 @@ async function copy(text: string) {
   outline:2px solid #3d6cc4;
   outline-offset:2px;
 }
+.evidence-graph-section {
+  margin-bottom:18px;
+  padding:14px;
+  border:1px solid #dfe7f2;
+  border-radius:12px;
+  background:linear-gradient(180deg, #fbfcff 0%, #f6f9fd 100%);
+}
+.evidence-graph-heading {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:12px;
+}
+.evidence-graph-heading > div {
+  min-width:0;
+}
+.evidence-graph-heading h2 {
+  margin:0;
+  color:#26354c;
+  font-size:14px;
+}
+.evidence-graph-heading p {
+  margin:4px 0 0;
+  font-size:11px;
+  line-height:1.6;
+}
+.evidence-graph-heading .badge {
+  flex:0 0 auto;
+  white-space:nowrap;
+}
+.evidence-graph-nodes {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));
+  gap:8px;
+  max-height:280px;
+  overflow:auto;
+}
+.evidence-graph-nodes article,
+.evidence-graph-refs article {
+  min-width:0;
+  padding:10px 11px;
+  border:1px solid #e2e9f3;
+  border-radius:9px;
+  background:#fff;
+  overflow-wrap:anywhere;
+}
+.evidence-graph-nodes article > span {
+  display:block;
+  margin-bottom:4px;
+  color:#64748b;
+  font-size:10px;
+  letter-spacing:.04em;
+}
+.evidence-graph-nodes article > strong {
+  display:block;
+  color:#26354c;
+  font-size:12px;
+  line-height:1.55;
+}
+.evidence-graph-nodes details {
+  margin-top:8px;
+  border-top:1px solid #edf1f7;
+  padding-top:7px;
+}
+.evidence-graph-nodes summary {
+  color:#42639a;
+  cursor:pointer;
+  font-size:10px;
+}
+.evidence-graph-nodes dl,
+.evidence-graph-refs dl {
+  display:grid;
+  gap:5px;
+  margin:7px 0 0;
+}
+.evidence-graph-nodes dl > div,
+.evidence-graph-refs dl > div {
+  display:grid;
+  grid-template-columns:minmax(64px, auto) minmax(0, 1fr);
+  gap:8px;
+}
+.evidence-graph-nodes dt,
+.evidence-graph-refs dt {
+  color:#718096;
+  font-size:10px;
+}
+.evidence-graph-nodes dd,
+.evidence-graph-refs dd {
+  min-width:0;
+  margin:0;
+  color:#344054;
+  font-size:10px;
+  overflow-wrap:anywhere;
+}
+.evidence-graph-relations,
+.evidence-graph-refs {
+  margin-top:12px;
+  padding-top:11px;
+  border-top:1px solid #e3eaf4;
+}
+.evidence-graph-relations h3,
+.evidence-graph-refs h3 {
+  margin:0 0 8px;
+  color:#40516b;
+  font-size:11px;
+}
+.evidence-graph-relations > div {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items:center;
+  gap:8px;
+  padding:8px 9px;
+  border:1px solid #e5ebf4;
+  border-radius:8px;
+  background:#fff;
+  overflow-wrap:anywhere;
+}
+.evidence-graph-relations > div + div {
+  margin-top:6px;
+}
+.evidence-graph-relations strong {
+  min-width:0;
+  color:#26354c;
+  font-size:10px;
+}
+.evidence-graph-relations span {
+  padding:2px 6px;
+  border-radius:999px;
+  background:#edf3ff;
+  color:#315daa;
+  font-size:9px;
+  white-space:nowrap;
+}
+.evidence-graph-refs {
+  display:grid;
+  gap:7px;
+}
+.evidence-graph-refs h3 {
+  margin-bottom:0;
+}
+.evidence-graph-refs code {
+  display:block;
+  color:#315daa;
+  font-size:10px;
+  overflow-wrap:anywhere;
+}
 .evidence-section {
   margin-top:18px;
   padding-top:16px;
@@ -731,6 +980,26 @@ async function copy(text: string) {
 }
 .detail-list code {
   overflow-wrap:anywhere;
+}
+@media (max-width: 560px) {
+  .evidence-graph-heading {
+    display:block;
+  }
+  .evidence-graph-heading .badge {
+    display:inline-block;
+    margin-top:8px;
+  }
+  .evidence-graph-nodes {
+    grid-template-columns:1fr;
+    max-height:240px;
+  }
+  .evidence-graph-relations > div {
+    grid-template-columns:1fr;
+    gap:4px;
+  }
+  .evidence-graph-relations span {
+    justify-self:start;
+  }
 }
 .message-result-alert { margin-top:12px; }
 </style>

@@ -136,7 +136,6 @@ func TestExpiredOriginalChatCannotCommitAfterRecoveryTakeover(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.block.Store(false)
-	p.allowOriginalTools.Store(false)
 	g.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 200)
 	close(p.release)
 	released = true
