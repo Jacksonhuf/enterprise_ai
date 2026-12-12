@@ -248,41 +248,6 @@
               <strong class="badge" :class="evidenceView.statusTone">{{ evidenceView.status }}</strong>
             </div>
           </div>
-          <section class="evidence-section">
-            <h2>计算依据</h2>
-            <div class="detail-list">
-              <div v-if="evidenceView.formula !== '未提供'">
-                <span>计算口径</span>
-                <p>{{ evidenceView.formula }}</p>
-              </div>
-              <div v-for="row in evidenceView.calculationFields" :key="row.label">
-                <span>{{ row.label }}</span>
-                <p>{{ row.value }}</p>
-              </div>
-              <div v-if="evidenceView.formula === '未提供' && !evidenceView.calculationFields.length">
-                <span>计算依据</span>
-                <p>证据未提供可展示的计算口径。</p>
-              </div>
-            </div>
-          </section>
-          <section v-if="evidenceView.dependencies.length" class="evidence-section">
-            <h2>实际依赖</h2>
-            <div class="evidence-dependency-list">
-              <div v-for="dependency in evidenceView.dependencies" :key="`${dependency.type}:${dependency.id}:${dependency.version}`">
-                <strong>{{ dependency.type }}</strong>
-                <code>{{ dependency.id }} · {{ dependency.version }}</code>
-              </div>
-            </div>
-          </section>
-          <section v-if="evidenceView.sources.length" class="evidence-section">
-            <h2>来源引用</h2>
-            <div class="detail-list">
-              <div v-for="row in evidenceView.sources" :key="row.label">
-                <span>{{ row.label }}</span>
-                <p>{{ row.value }}</p>
-              </div>
-            </div>
-          </section>
           <section v-if="evidenceView.redactions.length" class="evidence-section">
             <h2>脱敏说明</h2>
             <div class="detail-list">
@@ -350,6 +315,8 @@ import {
   evidenceGraphPresentation,
   type EvidenceGraphResponseShape,
 } from "../evidenceGraphPresentation";
+import { businessEvidence } from "../businessEvidence";
+const businessEvidenceView = computed(() => businessEvidence(evidence.value, evidenceGraph.value));
 function businessText(value: string | null | undefined): string {
   if (!value) return "";
   return String(value)
@@ -418,30 +385,23 @@ const businessSteps = computed(() => {
     } else if (type.includes("业务规则")) {
       steps.push({ title: "应用业务规则", action: "按已发布的业务规则进行判断",
         reason: "规则决定有缺口时是否需要补货或人工复核，直接影响最终建议",
-        result: ruleContent(node) || content || "规则判断完成" });
+        result: businessEvidenceView.value.ruleResult });
     } else if (type.includes("查询结果")) {
-      const empty = content.includes("0") || content.includes("暂无明细");
+      const empty = /返回\s*0\s*行/.test(String(node.content));
       steps.push({ title: "查询业务数据", action: "读取订单、库存等业务事实",
         reason: "订单和库存是计算缺口的依据；没有事实数据，规则判断无法落地",
         result: empty
-          ? "本次没有查到可展示的明细。汇总计算仍可进行，但无法逐行核对来源，结论可信度需要降级。"
+          ? "这份记录没有返回数据明细，不能仅凭“0 行”判断库存为零或没有缺口；是否影响结论，需要核对计算实际采用的数据。"
           : `${content}；这些明细作为本次结论的业务事实依据。` });
     }
   }
   if (evidence.value) {
-    const facts = evidenceView.value.calculationFields
-      .map((row) => `${businessLabel(row.label)}：${businessText(row.value)}`)
-      .join("；");
-    const hasEmptyQuery = (evidenceGraphView.value?.nodes || []).some((node) =>
-      String(node.content || "").includes("返回 0 行") || String(node.content || "").includes("暂无明细"));
-    const result = facts || businessText(evidenceView.value.formula) || "处理完成";
+    const result = businessEvidenceView.value.conclusion;
     steps.push({
       title: "形成业务结论",
       action: "汇总业务事实、计算口径和限制条件",
-      reason: "把业务事实和规则结果合成一个能直接回答您问题的结论，并说明哪些条件会影响结论",
-      result: hasEmptyQuery
-        ? `${result}；注意：本次没有明细数据，结论只能作为汇总参考，不能逐行核对。`
-        : result,
+      reason: "对比各物料需求与可用库存，确定哪些物料不足、还缺多少；未核实的数据不能当作补货依据",
+      result,
     });
   }
   return steps;
@@ -1070,6 +1030,6 @@ async function copy(text: string) {
 .business-steps dl { margin:0; display:grid; gap:4px; }
 .business-steps dl div { display:grid; grid-template-columns:56px 1fr; gap:8px; }
 .business-steps dt { color:#667085; font-size:12px; }
-.business-steps dd { margin:0; color:#344054; font-size:12px; line-height:1.6; }
+.business-steps dd { white-space:pre-line; margin:0; color:#344054; font-size:12px; line-height:1.6; }
 .message-result-alert { margin-top:12px; }
 </style>
