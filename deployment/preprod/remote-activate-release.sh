@@ -55,8 +55,8 @@ build_cognara_on_host() {
     exit 1
   }
   command -v go >/dev/null || { echo "go toolchain required on host for cognara-server build" >&2; exit 1; }
-  # Free RAM on 2GiB hosts before compiling (services restart later in this script).
-  for unit in cognara-fg-main weknora-server cognara-ui neo4j keycloak ontoexec; do
+  # Free RAM on 2GiB hosts before compiling (Keycloak/gateway restarted before F/G).
+  for unit in cognara-fg-main weknora-server cognara-ui neo4j keycloak keycloak-admin-gateway ontoexec; do
     if systemctl is-active --quiet "$unit" 2>/dev/null; then
       echo "stopping $unit for host go build"
       systemctl stop "$unit" || true
@@ -69,12 +69,25 @@ build_cognara_on_host() {
     export GOMAXPROCS="${GOMAXPROCS:-1}"
     export GOTOOLCHAIN=local
     export GOMEMLIMIT="${GOMEMLIMIT:-700MiB}"
+    # Alibaba Cloud hosts often stall on proxy.golang.org; prefer CN mirror.
+    export GOPROXY="${GOPROXY:-https://goproxy.cn,direct}"
+    export GOSUMDB="${GOSUMDB:-off}"
     modflag=(-mod=mod)
     [[ -d vendor ]] && modflag=(-mod=vendor)
     CGO_ENABLED=1 go build "${modflag[@]}" -tags=nomsgpack -trimpath \
       -ldflags="-s -w" -o "$bin" ./cmd/cognara-server
   )
   chmod +x "$bin"
+  # gojieba resolves dict paths relative to WorkingDirectory (backend/platform).
+  modcache="$(go env GOMODCACHE 2>/dev/null || true)"
+  jieba_src="${modcache}/github.com/yanyiwu/gojieba@v1.4.7/deps/cppjieba/dict"
+  jieba_dst="${platform_src}/github.com/yanyiwu/gojieba@v1.4.7/deps/cppjieba/dict"
+  if [[ -d "$jieba_src" ]]; then
+    mkdir -p "$(dirname "$jieba_dst")"
+    rm -rf "$jieba_dst"
+    cp -a "$jieba_src" "$jieba_dst"
+    echo "installed jieba dicts under $jieba_dst"
+  fi
   rm -f "${RELEASE_DIR}/runtime/bin/BUILD_ON_HOST"
   echo "host build ok: $bin"
 }
@@ -218,12 +231,16 @@ Environment=PYTHONPATH=${HOST_BASE}/abc-runtime-372/ontologymodel/backend/src
 EOF
 
 # --- Stage D/E -------------------------------------------------------------
-sync_python_tree "$DE_CODE" "${HOST_BASE}/enterprise_ai/ontoexec"
-# Keep host SQLite fixtures if present; do not delete data/*.db from live tree.
-rsync -a \
+# Preserve host SQLite fixtures (platform.db etc.); never --delete them away.
+mkdir -p "${HOST_BASE}/enterprise_ai/ontoexec"
+rsync -a --delete \
   --exclude 'data/*.db' \
+  --exclude 'data/**/*.db' \
   --exclude '.pytest_cache' \
   --exclude '__pycache__' \
+  --exclude '*.pyc' \
+  --exclude 'tests' \
+  --exclude 'demo' \
   "$DE_CODE/" "${HOST_BASE}/enterprise_ai/ontoexec/"
 maybe_pip_sync \
   "${DE_CODE}/requirements.txt" \
@@ -268,6 +285,21 @@ fi
 echo "restarting D/E"
 systemctl restart ontoexec.service
 wait_http "$HEALTH_DE" "ontoexec" 30
+
+# AuthKit needs Keycloak + public gateway before cognara-server starts.
+if systemctl list-unit-files keycloak.service >/dev/null 2>&1; then
+  echo "ensuring Keycloak is up before F/G"
+  systemctl start keycloak.service || true
+  wait_http "${KEYCLOAK_HEALTH_URL:-http://127.0.0.1:9000/health/ready}" "keycloak" 60 || true
+fi
+if systemctl list-unit-files keycloak-admin-gateway.service >/dev/null 2>&1; then
+  echo "ensuring Keycloak public gateway is up before F/G"
+  systemctl start keycloak-admin-gateway.service || true
+  sleep 2
+fi
+if systemctl list-unit-files neo4j.service >/dev/null 2>&1; then
+  systemctl start neo4j.service || true
+fi
 
 echo "restarting F/G cognara-server"
 systemctl restart cognara-fg-main.service

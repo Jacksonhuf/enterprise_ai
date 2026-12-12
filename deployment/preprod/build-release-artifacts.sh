@@ -48,6 +48,9 @@ mkdir -p "$OUT/backend"
 rsync -a --delete \
   --exclude '**/node_modules' \
   --exclude '**/.git' \
+  --exclude 'website-docs/public/videos' \
+  --exclude 'docs/poc' \
+  --exclude '.devdata' \
   "$REPO/backend/platform/" "$OUT/backend/platform/"
 
 (

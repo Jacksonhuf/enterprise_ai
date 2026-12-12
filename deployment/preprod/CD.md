@@ -2,7 +2,7 @@
 
 目标：合入 `main` 后，用 GitHub Actions **验证 A–G**，并可将瘦身产物 **SSH 分阶段切流**到阿里云。
 
-**glibc 说明**：GitHub `ubuntu-latest` 的 glibc 新于阿里云主机（常见 2.32），CI 编出的 `cognara-server` 可能无法在预生产直接运行。默认产物只带 `backend/platform` 源码 + `vendor`，由 `remote-activate-release.sh` 在目标机上用本机 Go **低并发**编译（`GOMAXPROCS=1`，编译前临时停 FG/Neo4j/Keycloak 等以腾内存）。前端仍在 CI/`npm run build` 产物中，**不要**在 ECS 上重装完整 `node_modules`。
+**glibc 说明**：GitHub `ubuntu-latest` 的 glibc 新于阿里云主机（常见 2.32），CI 编出的 `cognara-server` 可能无法在预生产直接运行。默认产物只带 `backend/platform` 源码（含 `docs`/`website-docs` 嵌入所需文件，可带 `vendor`），由 `remote-activate-release.sh` 在目标机上用本机 Go **低并发**编译（`GOMAXPROCS=1`，`GOPROXY=https://goproxy.cn,direct`，编译前临时停 FG/Neo4j/Keycloak 等以腾内存；切 F/G 前会重新拉起 Keycloak 与 `keycloak-admin-gateway`，并安装 gojieba 词典到 WorkingDirectory）。前端仍在 CI/`npm run build` 产物中，**不要**在 ECS 上重装完整 `node_modules`。
 
 ## 流水线一览
 
