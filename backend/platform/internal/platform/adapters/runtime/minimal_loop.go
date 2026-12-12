@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 
 	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
 	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
@@ -27,6 +28,7 @@ type governedToolAdapter struct {
 }
 
 func (a governedToolAdapter) Execute(ctx context.Context, call agentloop.ToolCall) (agentloop.ToolResult, error) {
+	log.Printf("governed tool call name=%s args_bytes=%d", call.Name, len(call.Arguments))
 	result, err := a.tool.Execute(ctx, call.Arguments)
 	if err != nil {
 		return agentloop.ToolResult{
@@ -125,6 +127,13 @@ func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest
 		// free-form answers; after tool results land, allow a normal summary.
 		if !hasToolResult {
 			toolChoice = "required"
+			for _, tool := range tools {
+				if tool.Function.Name == "cognitive_execute" {
+					// Prefer the metric/execution path when the release exposes it.
+					toolChoice = "cognitive_execute"
+					break
+				}
+			}
 		}
 	}
 	stream, err := m.inner.ChatStream(ctx, messages, &chat.ChatOptions{

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"sync"
@@ -70,6 +71,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 	// Soft rejects stay in the model loop (no OutcomeUnknown). Use only before a
 	// write dispatch whose side effects cannot be verified locally.
 	soft := func(message string) (*ToolResult, error) {
+		log.Printf("governed tool soft-reject kind=%s message=%s", t.kind, message)
 		return &ToolResult{Success: false, Output: message}, nil
 	}
 	t.run.mu.Lock()
@@ -116,6 +118,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			})
 			if err != nil {
 				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", a4FailureCode(err))
+				log.Printf("governed tool a4 discover failed: %v", err)
 				return soft("asset discovery is temporarily unavailable; retry or call cognitive_execute with the published metric asset_id")
 			}
 			items := make([]map[string]any, 0, len(page.Items))

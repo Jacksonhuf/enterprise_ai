@@ -110,7 +110,9 @@ func (t *serviceTool) beginPlanStep(ctx context.Context, key, capability, assetI
 	t.mu.Lock()
 	if t.plan == nil || t.savePlanState == nil {
 		t.mu.Unlock()
-		return "", fmt.Errorf("plan step correlation is unavailable")
+		// Models often invent plan_step_key before creating a plan. Ignore the
+		// orphan key so authorized tools can still run without correlation.
+		return "", nil
 	}
 	plan := app.CloneExecutionPlan(t.plan)
 	var selected *app.PlanStep
