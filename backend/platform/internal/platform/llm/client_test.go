@@ -158,10 +158,17 @@ func TestChatReturnsTypedHTTPFailuresAndUnknownUsage(t *testing.T) {
 }
 
 func TestChatPreservesTimeoutAndCancellation(t *testing.T) {
+	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
 	}))
-	defer server.Close()
+	defer func() {
+		close(release)
+		server.Close()
+	}()
 	client, err := New(Config{Model: "model-a", BaseURL: server.URL, APIKey: "test-key", HTTP: server.Client()})
 	if err != nil {
 		t.Fatal(err)
