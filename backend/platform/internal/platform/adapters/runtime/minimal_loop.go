@@ -111,20 +111,42 @@ func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest
 			},
 		})
 	}
-	response, err := m.inner.Chat(ctx, messages, &chat.ChatOptions{
+	stream, err := m.inner.ChatStream(ctx, messages, &chat.ChatOptions{
 		Tools: tools, ToolChoice: "auto", MaxCompletionTokens: 24576,
 	})
 	if err != nil {
 		return agentloop.ModelResponse{}, err
 	}
-	if response == nil {
-		return agentloop.ModelResponse{}, fmt.Errorf("model returned no response")
+	if stream == nil {
+		return agentloop.ModelResponse{}, fmt.Errorf("model returned no stream")
 	}
-	out := agentloop.ModelResponse{Content: response.Content, FinishReason: response.FinishReason}
-	for _, call := range response.ToolCalls {
-		out.ToolCalls = append(out.ToolCalls, agentloop.ToolCall{
-			ID: call.ID, Name: call.Function.Name, Arguments: json.RawMessage(call.Function.Arguments),
-		})
+	var content string
+	var calls []agentloop.ToolCall
+	var finishReason string
+	for event := range stream {
+		if event.ResponseType == types.ResponseTypeError {
+			return agentloop.ModelResponse{}, fmt.Errorf("model stream failed: %s", event.Content)
+		}
+		if event.ResponseType == types.ResponseTypeAnswer {
+			content += event.Content
+		}
+		if event.FinishReason != "" {
+			finishReason = event.FinishReason
+		}
+		if event.Done && len(event.ToolCalls) > 0 {
+			calls = calls[:0]
+			for _, call := range event.ToolCalls {
+				calls = append(calls, agentloop.ToolCall{
+					ID: call.ID, Name: call.Function.Name, Arguments: json.RawMessage(call.Function.Arguments),
+				})
+			}
+		}
 	}
-	return out, nil
+	if ctx.Err() != nil {
+		return agentloop.ModelResponse{}, ctx.Err()
+	}
+	if content == "" && len(calls) == 0 {
+		return agentloop.ModelResponse{}, fmt.Errorf("model returned no answer or tool call")
+	}
+	return agentloop.ModelResponse{Content: content, ToolCalls: calls, FinishReason: finishReason}, nil
 }
