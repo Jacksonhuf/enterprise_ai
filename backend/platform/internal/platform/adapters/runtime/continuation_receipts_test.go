@@ -71,6 +71,37 @@ func TestContinuationCountsOnlyDurableExecutionReceipts(t *testing.T) {
 	}
 }
 
+func TestContinuationIgnoresSoftRejectedExecutionCalls(t *testing.T) {
+	raw := []byte(`[
+	  {"role":"system","content":"system"},
+	  {"role":"user","content":"核查 SO1002"},
+	  {"role":"assistant","content":"","tool_calls":[{"id":"soft-1","type":"function","function":{"name":"cognitive_call_service","arguments":"{\"service_id\":\"unselected\",\"arguments\":{\"order_id\":\"SO1002\",\"target_quantity\":350}}"}}]},
+	  {"role":"tool","tool_call_id":"soft-1","content":"service is not referenced by this release or not authorized"},
+	  {"role":"assistant","content":"","tool_calls":[{"id":"tool-1","type":"function","function":{"name":"cognitive_call_service","arguments":"{\"service_id\":\"replenishment-gap\",\"arguments\":{\"order_id\":\"SO1002\",\"target_quantity\":350}}"}}]},
+	  {"role":"tool","tool_call_id":"tool-1","content":"{\"status\":\"SUCCESS\",\"step_executions\":[{\"execution_id\":\"exe-1\"}]}"}
+	]`)
+	c := app.ModelContinuation{
+		Version: 1, Messages: raw, Result: json.RawMessage(`{"status":"SUCCESS","step_executions":[{"execution_id":"exe-1"}]}`),
+		ExecutionID: "exe-1", ExecutionIDs: []string{"exe-1"}, CallCount: 1,
+		Resources: []app.ResourceUse{{Type: "SERVICE", ID: "replenishment-gap", Action: "service.invoke"}},
+	}
+	ids, err := ContinuationExecutionCallIDs(c)
+	if err != nil || len(ids) != 1 || ids[0] != "tool-1" {
+		t.Fatalf("soft reject counted as durable execution call: ids=%v err=%v", ids, err)
+	}
+	calls := []app.ToolCallReceipt{{
+		ID: "tool-1", ToolName: "cognitive_call_service", Operation: "SERVICE_EXECUTION",
+		IdempotencyKey: "tool-1",
+		RequestDigest:  "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		ResourceType: "SERVICE", ResourceID: "replenishment-gap",
+		RecoveryRequest: json.RawMessage(`{"service_ref":{"service_id":"replenishment-gap"}}`),
+		State: "RESPONSE_RECEIVED",
+	}}
+	if err := ValidateContinuationReceipts(c, calls); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestContinuationReceiptsAllowReadOnlyToolsAndBindExecution(t *testing.T) {
 	c := continuationWithReadOnlyTool(t)
 	calls := []app.ToolCallReceipt{{

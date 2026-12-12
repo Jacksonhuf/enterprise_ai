@@ -115,7 +115,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 				UnitKind: in.UnitKind, IncludeRelated: in.IncludeRelated, Limit: in.Limit,
 			})
 			if err != nil {
-				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", a4FailureCode(err))
+				t.run.releasePlanStep(ctx, in.PlanStepKey)
 				return soft("asset discovery is temporarily unavailable; retry or call cognitive_execute with the published metric asset_id")
 			}
 			items := make([]map[string]any, 0, len(page.Items))
@@ -142,13 +142,14 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		}
 		raw, e := t.run.client.Do(ctx, t.run.request.Principal, http.MethodPost, "/internal/v1/assets/discover", map[string]any{"query": in.Query, "limit": 100}, "")
 		if e != nil {
-			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("asset discovery bridge is temporarily unavailable; retry or call cognitive_execute with the published metric asset_id")
 		}
 		var out struct {
 			Items []map[string]any `json:"items"`
 		}
 		if json.Unmarshal(raw, &out) != nil {
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("asset discovery returned an invalid payload; retry with a simpler query")
 		}
 		items := []map[string]any{}
@@ -194,7 +195,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			return soft("plan step correlation is unavailable for asset context; omit plan_step_key or create a plan first")
 		}
 		if !t.allowed(in.ID, "asset.context.read") {
-			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("asset is not selected or not authorized for context read")
 		}
 		if t.run.a4 != nil {
@@ -208,10 +209,11 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 				IncludeRelated: in.IncludeRelated, Budget: in.Budget,
 			})
 			if err != nil {
-				_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", a4FailureCode(err))
+				t.run.releasePlanStep(ctx, in.PlanStepKey)
 				return soft("asset context is temporarily unavailable; retry with a release asset_id or call cognitive_execute")
 			}
 			if !t.allowed(in.ID, "asset.context.read") {
+				t.run.releasePlanStep(ctx, in.PlanStepKey)
 				return soft("asset authorization changed during context read")
 			}
 			output := map[string]any{
@@ -231,16 +233,18 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		}
 		raw, e := t.context(ctx, in.ID, level)
 		if e != nil {
-			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("asset context bridge is temporarily unavailable; retry or call cognitive_execute")
 		}
 		if !t.allowed(in.ID, "asset.context.read") {
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("asset authorization changed during context read")
 		}
 		var response struct {
 			Items []map[string]any `json:"items"`
 		}
 		if json.Unmarshal(raw, &response) != nil || len(response.Items) != 1 || response.Items[0]["asset_id"] != in.ID || response.Items[0]["resolved_version"] == "" {
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("asset context response mismatch; use an authorized READY asset_id from the release")
 		}
 		safe, _ := json.Marshal(map[string]any{"items": response.Items})
@@ -394,12 +398,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			return soft("plan step correlation is unavailable for this metric call; omit plan_step_key or create a plan first")
 		}
 		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
-			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("metric asset is not selected or not authorized for execution")
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
-			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("metric execution context is temporarily unavailable; retry with the published B2 metric asset")
 		}
 		var c struct {
@@ -411,10 +415,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			} `json:"items"`
 		}
 		if json.Unmarshal(contextRaw, &c) != nil || c.Receipt == "" || len(c.Items) != 1 || c.Items[0].ID != in.ID || c.Items[0].Version == "" {
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("metric execution context is incomplete; use a READY B2 metric asset_id from the release")
 		}
 		ready := c.Items[0].Ready
 		if ready != "READY" && ready != "PROFESSIONAL_ONLY" {
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
 			return soft("metric execution context is not ready; choose another authorized READY asset")
 		}
 		id := executionToolCallID(ctx)
