@@ -47,13 +47,14 @@ func fixtureModel(t *testing.T, toolArgs string) (*Registry, *atomic.Int32) {
 		var chunk any
 		if !hasResult {
 			wantTools := map[string]bool{
+				"cognitive_execute":           true,
 				"cognitive_call_service":      true,
 				"cognitive_discover_assets":   true,
 				"cognitive_get_asset_context": true,
 				"cognitive_update_plan":       true,
 			}
 			if len(req.Tools) != len(wantTools) {
-				t.Errorf("expected the four selected controlled tools, got %d", len(req.Tools))
+				t.Errorf("expected the five selected controlled tools, got %d", len(req.Tools))
 			}
 			for _, raw := range req.Tools {
 				tool, _ := raw.(map[string]any)
