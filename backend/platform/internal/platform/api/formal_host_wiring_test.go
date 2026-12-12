@@ -1,3 +1,5 @@
+//go:build weknora_host_bridge
+
 package api
 
 import (
@@ -150,14 +152,14 @@ func TestBuildStandaloneFormalServerRequiresAuthKit(t *testing.T) {
 	storePath := filepath.Join(t.TempDir(), "standalone.sqlite")
 	migrateSQLiteRevocationsForTest(t, storePath)
 	cfg := FormalPlatformConfig{
-		Enabled:       true,
-		StoreDriver:   "sqlite",
-		StorePath:     storePath,
-		CognitiveURL:  "http://127.0.0.1:18081",
-		ServiceToken:  "formal-svc-token",
-		SigningKey:    []byte("0123456789abcdef0123456789abcdef"),
-		DefaultScope:  "east",
-		ListenAddr:    "127.0.0.1:0",
+		Enabled:           true,
+		StoreDriver:       "sqlite",
+		StorePath:         storePath,
+		CognitiveURL:      "http://127.0.0.1:18081",
+		ServiceToken:      "formal-svc-token",
+		SigningKey:        []byte("0123456789abcdef0123456789abcdef"),
+		DefaultScope:      "east",
+		ListenAddr:        "127.0.0.1:0",
 		StartOutboxWorker: false,
 	}
 	t.Setenv("COGNARA_AUTHKIT_ENABLED", "false")

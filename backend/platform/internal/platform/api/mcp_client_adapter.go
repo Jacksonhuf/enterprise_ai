@@ -1,3 +1,5 @@
+//go:build weknora_host_bridge
+
 package api
 
 import (
@@ -20,7 +22,7 @@ func mcpClientForService(ctx context.Context, service *types.MCPService) (mcpToo
 		case types.MCPAuthAPIKey:
 			auth = mcpcore.Auth{
 				Type: mcpcore.AuthAPIKey, APIKey: service.AuthConfig.APIKey,
-				APIKeyHeader: service.AuthConfig.APIKeyHeader,
+				APIKeyHeader:  service.AuthConfig.APIKeyHeader,
 				CustomHeaders: service.AuthConfig.CustomHeaders,
 			}
 		case types.MCPAuthBearer:

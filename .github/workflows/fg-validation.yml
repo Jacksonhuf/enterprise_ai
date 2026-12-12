@@ -85,6 +85,8 @@ jobs:
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-audit ./cmd/cognara-migrate-audit
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-import ./cmd/cognara-state-import
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-dev ./cmd/cognara-dev
+      - name: Cognara legacy host bridge compatibility build
+        run: go build -C backend/platform -tags='nomsgpack weknora_host_bridge' -o /tmp/cognara-dev-host-bridge ./cmd/cognara-dev
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-server ./cmd/cognara-server
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-prepare-schema9 ./cmd/cognara-prepare-schema9
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-export ./cmd/cognara-state-export
@@ -139,7 +141,7 @@ jobs:
             ./internal/platform/adapters/runtime
       - name: Cognara production dependency boundary
         run: |
-          forbidden='github.com/Tencent/WeKnora/internal/(agent|mcp|models/chat)(/|$)'
+          forbidden='github.com/Tencent/WeKnora/internal/(agent|mcp|models/chat|types)(/|$)'
           deps="$(go list -C backend/platform -tags=nomsgpack -deps ./cmd/cognara-server)"
           if printf '%s\n' "$deps" | grep -E "$forbidden"; then
             echo "cognara-server still imports a forbidden WeKnora host package" >&2
