@@ -54,6 +54,17 @@ func freeTCPPort(t *testing.T) int {
 func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string, downstream string) (deURL string, stop func()) {
 	t.Helper()
 	root := repoRoot(t)
+	upstreamDir := filepath.Join(dataDir, "upstream_src")
+	if err := os.MkdirAll(upstreamDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	upstreamSQL, err := os.ReadFile(filepath.Join(root, "ontoexec", "data", "upstream_src", "create-database.sql"))
+	if err != nil {
+		t.Fatalf("read upstream supply-chain SQL fixture: %v", err)
+	}
+	if err = os.WriteFile(filepath.Join(upstreamDir, "create-database.sql"), upstreamSQL, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	port := freeTCPPort(t)
 	if downstream == "" {
 		downstream = "rules"
@@ -62,6 +73,7 @@ func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string
 		"COGNARA_SERVICE_TOKEN="+token,
 		"DE_FG_URL="+strings.TrimRight(fgCallbackURL, "/"),
 		"DE_DATA_DIR="+dataDir,
+		"DE_UPSTREAM_DIR="+dataDir,
 		"DE_FG_DOWNSTREAM="+downstream,
 	)
 	initCommand := exec.Command("python3", "-m", "app.init_db")
@@ -115,6 +127,11 @@ func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string
 
 func setupDE(t *testing.T) *fixture {
 	t.Helper()
+	return setupDEWithDownstream(t, "rules")
+}
+
+func setupDEWithDownstream(t *testing.T, downstream string) *fixture {
+	t.Helper()
 	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
 		t.Skip("D/E integration gated; set COGNARA_REQUIRE_FG_DE_TESTS=1")
 	}
@@ -131,7 +148,7 @@ func setupDE(t *testing.T) *fixture {
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	dataDir := t.TempDir()
-	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, "rules")
+	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, downstream)
 	c.BaseURL = deURL
 	t.Cleanup(func() {
 		stopDE()
