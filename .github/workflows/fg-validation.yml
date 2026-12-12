@@ -112,9 +112,12 @@ jobs:
           FG_PORT: '18082'
           DE_PORT: '18035'
         run: python3 ontoexec/scripts/fg_abc_a4_de_smoke.py
+      - name: Cognara LLM source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/llm ./internal/platform/adapters/runtime
       - name: Platform Go tests
         run: |
-          set -o pipefail
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
             ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-server ./cmd/cognara-state-export ./cmd/cognara-state-import ./cmd/cognara-migrate-audit \
             ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-grants ./cmd/cognara-migrate-sessions ./cmd/cognara-migrate-settings \
