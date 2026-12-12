@@ -14,7 +14,6 @@ import (
 
 	"go.uber.org/dig"
 
-	"github.com/Tencent/WeKnora/internal/mcp"
 	"github.com/Tencent/WeKnora/internal/platform/adapters/host"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
@@ -310,7 +309,6 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 		dig.In
 		MCP           interfaces.MCPServiceService      `optional:"true"`
 		MCPPolicies   interfaces.MCPToolApprovalService `optional:"true"`
-		MCPManager    *mcp.MCPManager                   `optional:"true"`
 		Models        interfaces.ModelService           `optional:"true"`
 		Auth          interfaces.UserService            `optional:"true"`
 		Cleaner       interfaces.ResourceCleaner        `optional:"true"`
@@ -319,8 +317,8 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 	}
 	return container.Provide(func(params provideParams) (*host.ApplicationSessions, error) {
 		var tools *hostMCP
-		if params.MCP != nil && params.MCPPolicies != nil && params.MCPManager != nil {
-			tools = &hostMCP{services: params.MCP, policies: params.MCPPolicies, connect: params.MCPManager.GetOrCreateClient}
+		if params.MCP != nil && params.MCPPolicies != nil {
+			tools = &hostMCP{services: params.MCP, policies: params.MCPPolicies, connect: mcpClientForService}
 		}
 		directory, err := resolveFormalIdentityDirectory(cfg, params.TenantMembers, params.Users)
 		if err != nil {
