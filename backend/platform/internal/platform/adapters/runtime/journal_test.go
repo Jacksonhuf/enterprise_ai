@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	agenttools "github.com/Tencent/WeKnora/internal/agent/tools"
+	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
@@ -33,7 +33,7 @@ func TestServiceJournalPrecedesDispatchAndCacheDoesNotAppend(t *testing.T) {
 	defer host.Close()
 	tool := &serviceTool{request: runtimeRequest(t), client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, authorize: func(governance.Principal, string, string, string) bool { return true }, cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{}, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
 	args := json.RawMessage(`{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":350}}`)
-	ctx := agenttools.WithToolExecContext(context.Background(), &agenttools.ToolExecContext{ToolCallID: "model-tool-call-1"})
+	ctx := agentloop.WithToolCall(context.Background(), agentloop.ToolCall{ID: "model-tool-call-1"})
 	if _, err := tool.Execute(ctx, args); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestServiceJournalRecordsDeterministicRejection(t *testing.T) {
 		},
 	}
 	args := json.RawMessage(`{"service_id":"replenishment-gap","arguments":{"order_id":"SO1003","target_quantity":500}}`)
-	ctx := agenttools.WithToolExecContext(context.Background(), &agenttools.ToolExecContext{ToolCallID: "rejected-call"})
+	ctx := agentloop.WithToolCall(context.Background(), agentloop.ToolCall{ID: "rejected-call"})
 	if _, err := tool.Execute(ctx, args); err == nil {
 		t.Fatal("deterministic rejection was accepted")
 	}

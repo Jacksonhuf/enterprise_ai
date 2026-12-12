@@ -10,7 +10,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Tencent/WeKnora/internal/mcp"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -55,8 +54,6 @@ func TestPublishedMCPToolCallsNativeTransportAndRevokes(t *testing.T) {
 	)
 	peer := httptest.NewServer(sdkserver.NewStreamableHTTPServer(upstream, sdkserver.WithStateLess(true)))
 	t.Cleanup(peer.Close)
-	manager := mcp.NewMCPManager(nil)
-	t.Cleanup(manager.Shutdown)
 	store, err := app.Open(filepath.Join(t.TempDir(), "apps.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +68,7 @@ func TestPublishedMCPToolCallsNativeTransportAndRevokes(t *testing.T) {
 			services: testMCPServices{service: types.MCPService{
 				ID: "inventory", TenantID: 42, Enabled: true, URL: &peer.URL, TransportType: types.MCPTransportHTTPStreamable,
 			}},
-			connect: manager.GetOrCreateClient,
+			connect: mcpClientForService,
 		},
 	}
 	handler := server.Handler()

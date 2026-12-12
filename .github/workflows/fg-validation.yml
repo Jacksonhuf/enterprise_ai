@@ -112,6 +112,39 @@ jobs:
           FG_PORT: '18082'
           DE_PORT: '18035'
         run: python3 ontoexec/scripts/fg_abc_a4_de_smoke.py
+      - name: Cognara LLM source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/llm ./internal/platform/llm/chat ./internal/platform/adapters/runtime
+      - name: Cognara MCP source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/mcp ./internal/platform/api \
+            -run 'Test(StreamableHTTP|SSETransport|ToolDirectory|ToolCallTransport|RejectsUnsupported|MCPPackage|PublishedMCPToolCalls)'
+      - name: Cognara context source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/llm/token ./internal/platform/llm/compaction
+      - name: Cognara agent-loop source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/agent
+      - name: Cognara approval source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/agent/approval
+      - name: Cognara runtime integration tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/adapters/runtime
+      - name: Cognara production dependency boundary
+        run: |
+          forbidden='github.com/Tencent/WeKnora/internal/(agent|mcp|models/chat)(/|$)'
+          deps="$(go list -C backend/platform -tags=nomsgpack -deps ./cmd/cognara-server)"
+          if printf '%s\n' "$deps" | grep -E "$forbidden"; then
+            echo "cognara-server still imports a forbidden WeKnora host package" >&2
+            exit 1
+          fi
       - name: Platform Go tests
         run: |
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \

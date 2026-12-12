@@ -6,9 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	upstream "github.com/Tencent/WeKnora/internal/agent"
-	"github.com/Tencent/WeKnora/internal/agent/tools"
-	"github.com/Tencent/WeKnora/internal/models/chat"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
+	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
@@ -68,7 +67,6 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	if err != nil {
 		return Result{ModelUsage: ProviderUsage{Status: UsageStatusUnknown}}, err
 	}
-	registry := tools.NewToolRegistry()
 	tool := &serviceTool{
 		client: e.Client, a4: e.ABC, plan: app.CloneExecutionPlan(e.Plan),
 		savePlan: e.RecordPlan, savePlanState: e.SavePlanState, request: r, authorize: e.Authorize,
@@ -97,33 +95,28 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	if e.RecordContinuation != nil || e.CheckRun != nil {
 		model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, unsupportedHistory: !safeHistory, check: e.CheckRun}
 	}
-	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
-		if name == tool.Name() {
-			registry.RegisterTool(tool)
-		} else if name == "cognitive_update_plan" {
-			registry.RegisterTool(&planTool{run: tool})
-		} else if name == "cognitive_discover_assets" || name == "cognitive_get_asset_context" || name == "cognitive_execute" || name == "cognitive_execute_relational" {
-			registry.RegisterTool(&assetTool{kind: name, run: tool})
-		} else if name == "cognitive_execute_task" {
-			registry.RegisterTool(&taskTool{run: tool})
-		}
-	}
-	cfg := &types.AgentConfig{MaxIterations: 5, MaxContextTokens: 32000, AllowedTools: append([]string(nil), r.Release.Config.CapabilityRefs.ToolNames...), MultiTurnEnabled: true, UseCustomSystemPrompt: true, SystemPrompt: r.Release.Config.ModelPrompt.Prompt}
 	prompt := runtimePrompt(r.Release.Config.ModelPrompt.Prompt)
-	engine := upstream.NewAgentEngine(cfg, model, registry, nil, nil, nil, r.Session.ID, prompt)
-	if engine == nil {
+	registry, err := newGovernedRegistry(runtimeToolBindings(r.Release.Config.CapabilityRefs.ToolNames, tool))
+	if err != nil {
 		return Result{}, fmt.Errorf("agent initialization failed")
 	}
-	history := []chat.Message{}
+	conversation := []agentloop.Message{{Role: "system", Content: prompt}}
 	for _, m := range r.Session.Messages[historyStart:] {
 		content := m.Content
 		if m.Role == "assistant" && m.AuthorizationProfile != 1 && !m.ContentRedacted {
 			content = "旧版本业务消息缺少完整资源来源，未载入本次模型上下文。"
 		}
-		history = append(history, chat.Message{Role: m.Role, Content: content})
+		conversation = append(conversation, agentloop.Message{Role: m.Role, Content: content})
 	}
-	state, err := engine.Execute(ctx, r.Session.ID, r.MessageID, r.Query, history)
-	if err != nil || state == nil || !state.IsComplete {
+	conversation = append(conversation, agentloop.Message{Role: "user", Content: r.Query})
+	loop, err := agentloop.NewLoop(&chatLoopModel{inner: model}, registry, agentloop.Config{
+		MaxRounds: 5, MaxToolCalls: 8, MaxParallelReadOnly: 4,
+	})
+	if err != nil {
+		return Result{}, fmt.Errorf("agent initialization failed")
+	}
+	runResult, err := loop.Run(ctx, conversation)
+	if err != nil || runResult == nil {
 		tool.mu.Lock()
 		toolFailure := tool.failure
 		tool.mu.Unlock()
@@ -136,6 +129,11 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		}
 		if ctx.Err() != nil {
 			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete: %w", ClassifyModelError(ctx, ctx.Err()))
+		}
+		if errors.Is(err, agentloop.ErrUnknownTool) || errors.Is(err, agentloop.ErrInvalidToolCall) ||
+			errors.Is(err, agentloop.ErrDuplicateCallID) || errors.Is(err, agentloop.ErrToolBudget) ||
+			errors.Is(err, agentloop.ErrMaxRounds) || errors.Is(err, agentloop.ErrToolOutcomeUnknown) {
+			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete: %w", err)
 		}
 		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete")
 	}
@@ -151,7 +149,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") && planID == "" && !r.AllowUnexecutedAnswer {
 		return Result{Content: "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。", ModelUsage: usage.Snapshot()}, nil
 	}
-	if state.FinalAnswer == "" {
+	if runResult.Final.Content == "" {
 		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("empty agent answer")
 	}
 	checks := []ResourceCheck{}
@@ -166,7 +164,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		inherited = append(inherited, c)
 	}
 	return Result{
-		Content: state.FinalAnswer, ServiceResult: tool.last,
+		Content: runResult.Final.Content, ServiceResult: tool.last,
 		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
 		PlanID: planID, PlanRevision: planRevision,
 		CheckedResources: checks,
@@ -195,7 +193,6 @@ func (e *Engine) ContinueRun(
 	if err != nil {
 		return Result{ModelUsage: ProviderUsage{Status: UsageStatusUnknown}}, err
 	}
-	registry := tools.NewToolRegistry()
 	resources := map[string]ResourceCheck{}
 	for _, resource := range c.Resources {
 		if e.Authorize == nil || !e.Authorize(r.Principal, resource.Type, resource.ID, resource.Action) {
@@ -220,32 +217,32 @@ func (e *Engine) ContinueRun(
 		calls:        calls, receiptCalls: c.CallCount,
 	}
 	model = &continuationModel{inner: model, tool: tool, save: e.RecordContinuation, check: e.CheckRun}
-	for _, name := range r.Release.Config.CapabilityRefs.ToolNames {
-		if name == tool.Name() {
-			registry.RegisterTool(tool)
-		} else if name == "cognitive_update_plan" {
-			registry.RegisterTool(&planTool{run: tool})
-		} else if name == "cognitive_discover_assets" ||
-			name == "cognitive_get_asset_context" ||
-			name == "cognitive_execute" || name == "cognitive_execute_relational" {
-			registry.RegisterTool(&assetTool{kind: name, run: tool})
-		} else if name == "cognitive_execute_task" {
-			registry.RegisterTool(&taskTool{run: tool})
-		}
-	}
-	cfg := &types.AgentConfig{
-		MaxIterations: 5 - rounds, MaxContextTokens: 32000,
-		AllowedTools:     append([]string(nil), r.Release.Config.CapabilityRefs.ToolNames...),
-		MultiTurnEnabled: true, UseCustomSystemPrompt: true,
-		SystemPrompt: r.Release.Config.ModelPrompt.Prompt,
-	}
-	prompt := runtimePrompt(r.Release.Config.ModelPrompt.Prompt)
-	engine := upstream.NewAgentEngine(cfg, model, registry, nil, nil, nil, r.Session.ID, prompt)
-	if engine == nil {
+	registry, err := newGovernedRegistry(runtimeToolBindings(r.Release.Config.CapabilityRefs.ToolNames, tool))
+	if err != nil {
 		return Result{}, fmt.Errorf("agent continuation initialization failed")
 	}
-	state, err := engine.Continue(ctx, r.Session.ID, r.MessageID, query, messages)
-	if err != nil || state == nil || !state.IsComplete {
+	conversation := make([]agentloop.Message, 0, len(messages)+1)
+	for _, message := range messages {
+		converted := agentloop.Message{
+			Role: message.Role, Content: message.Content, Name: message.Name,
+			ToolCallID: message.ToolCallID,
+		}
+		for _, call := range message.ToolCalls {
+			converted.ToolCalls = append(converted.ToolCalls, agentloop.ToolCall{
+				ID: call.ID, Name: call.Function.Name, Arguments: json.RawMessage(call.Function.Arguments),
+			})
+		}
+		conversation = append(conversation, converted)
+	}
+	conversation = append(conversation, agentloop.Message{Role: "user", Content: query})
+	loop, err := agentloop.NewLoop(&chatLoopModel{inner: model}, registry, agentloop.Config{
+		MaxRounds: 5 - rounds, MaxToolCalls: 8 - calls, MaxParallelReadOnly: 4,
+	})
+	if err != nil {
+		return Result{}, fmt.Errorf("agent continuation initialization failed")
+	}
+	runResult, err := loop.Run(ctx, conversation)
+	if err != nil || runResult == nil {
 		if lastModelErr := usage.LastError(); lastModelErr != nil {
 			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent continuation incomplete: %w", lastModelErr)
 		}
@@ -257,7 +254,7 @@ func (e *Engine) ContinueRun(
 	if tool.plan != nil {
 		planID, planRevision = tool.plan.ID, tool.plan.Revision
 	}
-	if tool.failure != nil || (len(tool.last) == 0 || tool.executionID == "") && planID == "" || state.FinalAnswer == "" {
+	if tool.failure != nil || (len(tool.last) == 0 || tool.executionID == "") && planID == "" || runResult.Final.Content == "" {
 		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent continuation has no verified result")
 	}
 	checks := make([]ResourceCheck, 0, len(tool.resources))
@@ -268,7 +265,7 @@ func (e *Engine) ContinueRun(
 		checks = append(checks, resource)
 	}
 	return Result{
-		Content: state.FinalAnswer, ServiceResult: append(json.RawMessage(nil), tool.last...),
+		Content: runResult.Final.Content, ServiceResult: append(json.RawMessage(nil), tool.last...),
 		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
 		PlanID: planID, PlanRevision: planRevision,
 		CheckedResources: checks, ModelUsage: usage.Snapshot(),
@@ -420,8 +417,8 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types
 }
 
 func executionToolCallID(ctx context.Context) string {
-	if exec, ok := tools.ToolExecFromContext(ctx); ok && exec.ToolCallID != "" {
-		return exec.ToolCallID
+	if call, ok := agentloop.ToolCallFromContext(ctx); ok && call.ID != "" {
+		return call.ID
 	}
 	return app.ID("tool")
 }

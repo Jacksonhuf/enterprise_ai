@@ -10,21 +10,26 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tencent/WeKnora/internal/mcp"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	mcpcore "github.com/Tencent/WeKnora/internal/platform/mcp"
 	"github.com/Tencent/WeKnora/internal/types"
-	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-type hostMCP struct {
-	services interfaces.MCPServiceService
-	policies interfaces.MCPToolApprovalService
-	connect  func(context.Context, *types.MCPService) (mcp.MCPClient, error)
+type mcpToolClient interface {
+	ListTools(context.Context) ([]mcpcore.Tool, error)
+	CallTool(context.Context, string, map[string]any) (*mcpcore.CallResult, error)
+	Close() error
 }
 
-func (s *Server) openMCPTool(ctx context.Context, p governance.Principal, ref app.MCPToolRef) (mcp.MCPClient, *types.MCPTool, error) {
+type hostMCP struct {
+	services legacyMCPServiceReader
+	policies legacyMCPPolicyReader
+	connect  func(context.Context, *types.MCPService) (mcpToolClient, error)
+}
+
+func (s *Server) openMCPTool(ctx context.Context, p governance.Principal, ref app.MCPToolRef) (mcpToolClient, *mcpcore.Tool, error) {
 	tenant, err := strconv.ParseUint(p.TenantID, 10, 64)
 	if err != nil || tenant == 0 || s.hostMCP == nil || !ref.Valid() {
 		return nil, nil, fail(403, "AUTHORIZATION_DENIED", "当前工具不可用")
@@ -49,14 +54,15 @@ func (s *Server) openMCPTool(ctx context.Context, p governance.Principal, ref ap
 	}
 	tools, err := client.ListTools(ctx)
 	if err != nil {
+		_ = client.Close()
 		return nil, nil, fail(503, "CAPABILITY_UNAVAILABLE", "工具目录暂不可用")
 	}
 	for _, tool := range tools {
-		if tool != nil && tool.Name == ref.ToolName && tool.DeclaresReadOnly() && !tool.RequireApproval &&
-			(tool.Annotations.DestructiveHint == nil || !*tool.Annotations.DestructiveHint) {
-			return client, tool, nil
+		if tool.Name == ref.ToolName && tool.DeclaresReadOnly() && !tool.DeclaresDestructive() {
+			return client, &tool, nil
 		}
 	}
+	_ = client.Close()
 	return nil, nil, fail(403, "AUTHORIZATION_DENIED", "服务当前未声明该工具为只读")
 }
 
@@ -134,6 +140,7 @@ func (s *Server) callPublishedMCPTool(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
+	defer func() { _ = client.Close() }()
 	if req.Arguments == nil {
 		req.Arguments = map[string]any{}
 	}
