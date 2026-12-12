@@ -291,8 +291,30 @@ func (*serviceTool) Name() string { return "cognitive_call_service" }
 func (*serviceTool) Description() string {
 	return "调用当前发布显式引用并获得授权的认知服务。补货缺口分析输入order_id和target_quantity。返回权威结果与证据关联。"
 }
-func (*serviceTool) Parameters() json.RawMessage {
-	return json.RawMessage(`{"type":"object","required":["service_id","arguments"],"additionalProperties":false,"properties":{"service_id":{"type":"string"},"plan_step_key":{"type":"string","maxLength":64},"arguments":{"type":"object","additionalProperties":false,"required":["order_id","target_quantity"],"properties":{"order_id":{"type":"string"},"target_quantity":{"type":"integer","minimum":1,"maximum":100000}}}}}`)
+func (t *serviceTool) Parameters() json.RawMessage {
+	ids := make([]string, 0, len(t.request.Release.Config.CapabilityRefs.ServiceRefs))
+	for _, ref := range t.request.Release.Config.CapabilityRefs.ServiceRefs {
+		if !slices.Contains(ids, ref.ServiceID) {
+			ids = append(ids, ref.ServiceID)
+		}
+	}
+	serviceID := map[string]any{"type": "string", "description": "从已发布服务标识中选择；不要自行翻译或编造。"}
+	if len(ids) > 0 {
+		serviceID["enum"] = ids
+	}
+	properties := map[string]any{
+		"service_id": serviceID,
+		"arguments": map[string]any{
+			"type": "object", "additionalProperties": false, "required": []string{"order_id", "target_quantity"},
+			"properties": map[string]any{"order_id": map[string]any{"type": "string"},
+				"target_quantity": map[string]any{"type": "integer", "minimum": 1, "maximum": 100000}},
+		},
+	}
+	if slices.Contains(t.request.Release.Config.CapabilityRefs.ToolNames, "cognitive_update_plan") || t.plan != nil {
+		properties["plan_step_key"] = map[string]any{"type": "string", "maxLength": 64, "description": "仅当已有计划时，填写该计划中已创建的对应步骤标识；否则省略。"}
+	}
+	schema, _ := json.Marshal(map[string]any{"type": "object", "required": []string{"service_id", "arguments"}, "additionalProperties": false, "properties": properties})
+	return schema
 }
 func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
 	fail := func(err error) (*types.ToolResult, error) {

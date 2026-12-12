@@ -21,6 +21,22 @@ import (
 	"time"
 )
 
+// An explicit shared key is only needed by the externally wired local stack.
+// Without it, keep the isolated development host's ephemeral credential.
+func developmentSigningKey(externalURL, configured string) ([]byte, error) {
+	if externalURL != "" && configured != "" {
+		if len(configured) < 32 {
+			return nil, fmt.Errorf("COGNARA_SIGNING_KEY must be at least 32 bytes for external A/E")
+		}
+		return []byte(configured), nil
+	}
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	return key, nil
+}
+
 func main() {
 	port := flag.Int("port", 8080, "loopback HTTP port")
 	mockPort := flag.Int("mock-port", 8081, "A-E contract fixture port")
@@ -53,9 +69,9 @@ func main() {
 		log.Fatal(e)
 	}
 	defer store.Close()
-	key := make([]byte, 32)
-	if _, e = rand.Read(key); e != nil {
-		log.Fatal(e)
+	key, err := developmentSigningKey(*cognitiveURL, os.Getenv("COGNARA_SIGNING_KEY"))
+	if err != nil {
+		log.Fatal(err)
 	}
 	token := os.Getenv("COGNARA_SERVICE_TOKEN")
 	if *cognitiveURL != "" {

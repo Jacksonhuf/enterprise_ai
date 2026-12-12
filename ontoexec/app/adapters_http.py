@@ -170,7 +170,19 @@ class HttpC2Adapter:
             duration_ms = 0
         generated = meta.get("generated") or {}
         digest = generated.get("sparql_digest") if isinstance(generated, dict) else None
+        submitted_digest = generated.get("submitted_sparql_digest") if isinstance(generated, dict) else None
         config = meta.get("config") if isinstance(meta.get("config"), dict) else {}
+        has_more = meta.get("has_more")
+        scope_ref = meta.get("scope_ref")
+        if "config" in ir and (
+            config != ir["config"]
+            or meta.get("call_id") != ir["call_id"]
+            or type(has_more) is not bool
+            or not isinstance(scope_ref, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,191}", scope_ref)
+        ):
+            raise DeError("EXECUTION_ERROR", "C2 执行回执与请求不匹配", stage="D2",
+                          detail={"adapter": self.adapter_id})
         key = config.get("key") if isinstance(config.get("key"), dict) else {}
         config_ref = (f"{key.get('asset_id', '')}/{key.get('mapping_id', '')}"
                       f"@{config.get('revision', '')}" if key else None)
@@ -181,10 +193,12 @@ class HttpC2Adapter:
             "raw_ref": digest if isinstance(digest, str) and digest else "c2",
             "duration_ms": duration_ms,
             "c2": {
-                "call_id": ir.get("call_id"),
+                "call_id": meta.get("call_id") if "config" in ir else ir.get("call_id"),
                 "config_ref": config_ref,
-                "scope_ref": meta.get("scope_ref"),
-                "has_more": bool(meta.get("has_more", False)),
+                "config": config or None,
+                "scope_ref": scope_ref,
+                "has_more": bool(has_more),
+                "submitted_sparql_digest": submitted_digest if isinstance(submitted_digest, str) else None,
             },
         }
 

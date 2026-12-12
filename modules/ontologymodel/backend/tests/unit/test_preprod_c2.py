@@ -98,6 +98,7 @@ def request(
     object_item: str = "customer-order",
     field_item: str | None = None,
     subject: str | None = SUBJECT,
+    operation: str = "COUNT",
 ) -> QueryRequest:
     return QueryRequest(
         config=ref or config(),
@@ -106,7 +107,7 @@ def request(
             object_item=object_item,
             field_item=field_item,
             subject=subject,
-            operation="COUNT",
+            operation=operation,
         ),
     )
 
@@ -173,6 +174,33 @@ def test_scope_accepts_only_exact_user_application_config_and_subject(tmp_path) 
     manifest_path.write_text(json.dumps(other_tenant), encoding="utf-8")
     mismatched = PreprodC2Ports(manifest_path, lambda: pytest.fail("unexpected database access"))
     assert mismatched.resolve_scope(object(), context(), request()) is None
+
+
+def test_scope_exposes_only_explicit_fields_and_bounded_relationship_targets(tmp_path) -> None:
+    payload = manifest_payload(tmp_path)
+    finished = "urn:fixture:finished-item/A100"
+    payload["scope"]["queries"] = [
+        {"object_item": "customer-order", "operation": "COUNT", "subjects": [SUBJECT]},
+        {"object_item": "customer-order", "operation": "LIST", "field_item": "quantity", "subjects": [SUBJECT]},
+        {"object_item": "customer-order", "operation": "LIST", "field_item": "orders", "subjects": [SUBJECT], "objects": [finished]},
+    ]
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    ports = PreprodC2Ports(path, lambda: pytest.fail("unexpected database access"))
+    scalar = request(field_item="quantity", operation="LIST")
+    edge = request(field_item="orders", operation="LIST")
+    assert ports.resolve_scope(None, context(), scalar).objects == ()
+    assert ports.resolve_scope(None, context(), edge).objects == (finished,)
+    assert ports.resolve_scope(None, context(), request(operation="LIST")) is None
+    assert ports.resolve_scope(None, context(), request(field_item="quantity")) is None
+    assert ports.resolve_scope(None, context(), request(field_item="secret", operation="LIST")) is None
+    assert ports.resolve_scope(None, context(), request(field_item="quantity", operation="LIST", subject=finished)) is None
+    assert ports.resolve_scope(None, context(application="3/foreign"), edge) is None
+    assert ports.resolve_scope(None, context(), request(ref=config(2), operation="LIST", field_item="orders")) is None
+
+    payload["scope"]["queries"].append(payload["scope"]["queries"][0])
+    with pytest.raises(PreprodC2ConfigurationError):
+        write_manifest(tmp_path, payload)
 
 
 def test_execution_references_bind_the_authorized_current_runtime_and_manifest(tmp_path) -> None:

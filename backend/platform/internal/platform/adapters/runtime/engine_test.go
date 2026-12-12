@@ -203,9 +203,16 @@ func TestEnginePreservesExecutionIDsAcrossMultipleControlledCalls(t *testing.T) 
 func TestUnselectedServiceAndIdentityInjectionNeverDispatch(t *testing.T) {
 	for _, args := range []string{`{"service_id":"unselected","arguments":{"order_id":"SO1002","target_quantity":350}}`, `{"service_id":"replenishment-gap","tenant_id":"other","arguments":{"order_id":"SO1002","target_quantity":350}}`} {
 		models, _ := fixtureModel(t, args)
-		engine := &Engine{Models: models, Client: &cognitive.Client{BaseURL: "http://127.0.0.1:1", ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, Authorize: func(governance.Principal, string, string, string) bool { return true }}
-		if _, e := engine.Run(context.Background(), runtimeRequest(t)); e == nil {
-			t.Fatal("unsafe tool call accepted")
+		var dispatched atomic.Int32
+		service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			dispatched.Add(1)
+			w.WriteHeader(http.StatusForbidden)
+		}))
+		engine := &Engine{Models: models, Client: &cognitive.Client{BaseURL: service.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, Authorize: func(governance.Principal, string, string, string) bool { return true }}
+		result, _ := engine.Run(context.Background(), runtimeRequest(t))
+		service.Close()
+		if dispatched.Load() != 0 || result.ExecutionID != "" || len(result.ServiceResult) != 0 {
+			t.Fatal("invalid tool call dispatched or acquired business evidence")
 		}
 	}
 }

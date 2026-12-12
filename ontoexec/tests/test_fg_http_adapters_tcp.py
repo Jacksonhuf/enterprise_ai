@@ -78,6 +78,22 @@ class _Handler(BaseHTTPRequestHandler):
                     },
                 )
                 return
+            if mode in ("bound", "wrong_call", "wrong_config", "missing_scope", "invalid_pagination"):
+                ir = body["query_ir"]
+                meta = {"config": ir["config"], "call_id": ir["call_id"],
+                        "scope_ref": "authorized-scope", "has_more": True,
+                        "generated": {"submitted_sparql_digest": "a" * 64}}
+                if mode == "wrong_call":
+                    meta["call_id"] = "different-call"
+                if mode == "wrong_config":
+                    meta["config"] = {**meta["config"], "digest": "b" * 64}
+                if mode == "missing_scope":
+                    meta.pop("scope_ref")
+                if mode == "invalid_pagination":
+                    meta["has_more"] = "false"
+                self._write(200, {"rows": [{"value": "7"}], "row_count": 1,
+                                  "columns": ["value"], "meta": meta})
+                return
             if body.get("query_ir", {}).get("delay"):
                 time.sleep(0.25)
             payload = {
@@ -189,6 +205,22 @@ class HTTPAdapterTCPTests(unittest.TestCase):
         self.assertEqual(result["row_count"], 1)
         self.assertEqual(result["rows"], [{"value": 7}])
         self.assertEqual(result["raw_ref"], "sha256:tcp-fixture")
+
+    def test_c2_requires_receipt_bound_to_the_exact_governed_query(self):
+        adapter = HttpC2Adapter(self.base, timeout=1)
+        config = {"key": {"asset_id": "a" * 32, "mapping_id": "fixture"},
+                  "revision": 1, "digest": "a" * 64}
+        ctx = {"asset": {"config_ref": config}, "call_id": "test-call"}
+        result = adapter.execute({"query_ir": {"mode": "bound"}}, ctx)
+        self.assertEqual(result["c2"]["config"], config)
+        self.assertEqual(result["c2"]["call_id"], "test-call")
+        self.assertEqual(result["c2"]["scope_ref"], "authorized-scope")
+        self.assertEqual(result["c2"]["submitted_sparql_digest"], "a" * 64)
+        self.assertIs(result["c2"]["has_more"], True)
+        for mode in ("wrong_call", "wrong_config", "missing_scope", "invalid_pagination"):
+            with self.subTest(mode=mode), self.assertRaises(DeError) as error:
+                adapter.execute({"query_ir": {"mode": mode}}, ctx)
+            self.assertEqual(error.exception.code, "EXECUTION_ERROR")
 
     def test_c2_timeout_over_real_tcp_is_controlled(self):
         adapter = HttpC2Adapter(self.base, timeout=0.05)

@@ -136,7 +136,13 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     row_caps = ("RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL")
     row_count = data.get("row_count", 0)
     limit = int(ctx.get("limit", 100))
-    truncated = cap in row_caps and row_count > 0 and row_count >= limit
+    c2_receipt = data.get("c2")
+    if isinstance(c2_receipt, dict) and c2_receipt.get("config") is not None:
+        # The governed provider fetches an extra row to determine completeness.
+        # A page exactly at the row limit can still be complete.
+        truncated = c2_receipt.get("has_more") is True
+    else:
+        truncated = cap in row_caps and row_count > 0 and row_count >= limit
     if truncated:
         data["truncated"] = True
         step["truncated"] = True
