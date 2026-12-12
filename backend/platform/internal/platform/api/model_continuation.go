@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -155,18 +154,13 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	}
 	toolPrincipal := p
 	toolPrincipal.Purpose = "application_turn"
-	allowTools := r.URL.Query().Get("allow_new_tools") == "true"
 	result, err := engine.ContinueRun(ctx, agentruntime.Request{
 		Principal: toolPrincipal, Release: release, Session: session,
 		MessageID: pending.AssistantMessageID, Query: pending.UserMessage.Content,
-	}, *c, pending.UserMessage.Content, allowTools)
+	}, *c, pending.UserMessage.Content)
 	if err != nil {
 		if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
-			var stateContract *Error
-			if errors.As(stateErr, &stateContract) &&
-				(stateContract.Code == "AUTHORIZATION_DENIED" || stateContract.Code == "AUTHENTICATION_REQUIRED") {
-				return stateErr
-			}
+			return stateErr
 		}
 		var contractError *Error
 		if errors.As(err, &contractError) {
@@ -201,7 +195,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	if err = s.completeServiceTurn(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, answer.Resources, pending.DisableTitle, requestID(r)); err != nil {
 		return err
 	}
-	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": allowTools})
+	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": true})
 	return nil
 }
 
@@ -254,15 +248,6 @@ func (s *Server) recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessag
 	if err != nil {
 		return nil, fmt.Errorf("continuation recovery request is unavailable")
 	}
-	return raw, nil
-}
-
-func recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessage, error) {
-	raw, err := openRecoveryRequest(call.RecoveryRequest)
-	if err != nil {
-		return nil, err
-	}
-	call.RecoveryRequest = raw
 	switch call.ToolName {
 	case "cognitive_call_service":
 		var request struct {

@@ -2,22 +2,11 @@ package api
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
-
-const sealedRecoveryPrefix = "base64:"
-
-func sealRecoveryRequest(raw json.RawMessage) json.RawMessage {
-	if len(raw) == 0 {
-		return raw
-	}
-	encoded := base64.StdEncoding.EncodeToString(raw)
-	return json.RawMessage(`{"sealed":"` + encoded + `"}`)
-}
 
 func (s *Server) toolCallRecorder(p governance.Principal, session app.Session, turn string, user app.Message, assistantID string) func(context.Context, app.ToolCallReceipt) error {
 	return func(ctx context.Context, record app.ToolCallReceipt) error {
