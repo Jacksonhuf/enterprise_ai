@@ -503,6 +503,7 @@ func buildFormalServer(
 		CatalogMode:            cfg.CatalogMode,
 		ABCBaseURL:             cfg.ABCBaseURL,
 		CatalogSource:          ResolveCatalogSource(cfg.CatalogMode, cfg.CognitiveURL),
+		WebDir:                 webDirFromEnv(),
 	}
 	if _, err := server.FormalSessionHandler(); err != nil {
 		_ = store.Close()

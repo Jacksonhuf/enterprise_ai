@@ -1,0 +1,189 @@
+name: F-G preprod deploy
+
+# Default: manual. Optional: after F-G validation succeeds on main (still requires
+# GitHub Environment "preprod" secrets; enable auto with repo variable
+# COGNARA_PREPROD_AUTO_DEPLOY=true).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to deploy (branch, tag, or SHA)
+        required: false
+        default: main
+        type: string
+      dry_run:
+        description: Build and upload, but do not switch systemd
+        required: false
+        default: false
+        type: boolean
+      skip_ci_gate:
+        description: Skip waiting for F-G validation success on this ref
+        required: false
+        default: false
+        type: boolean
+  workflow_run:
+    workflows: ["F-G validation"]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: cognara-preprod-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      should_deploy: ${{ steps.decide.outputs.should_deploy }}
+      ref: ${{ steps.decide.outputs.ref }}
+      dry_run: ${{ steps.decide.outputs.dry_run }}
+    steps:
+      - id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WR_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WR_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WR_SHA: ${{ github.event.workflow_run.head_sha }}
+          AUTO: ${{ vars.COGNARA_PREPROD_AUTO_DEPLOY }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_DRY: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          should=false
+          ref=main
+          dry=false
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            should=true
+            ref="${INPUT_REF:-main}"
+            dry="${INPUT_DRY:-false}"
+          elif [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            if [[ "${WR_CONCLUSION}" == "success" && "${WR_BRANCH}" == "main" && "${AUTO}" == "true" ]]; then
+              should=true
+              ref="${WR_SHA}"
+              dry=false
+            fi
+          fi
+          echo "should_deploy=$should" >>"$GITHUB_OUTPUT"
+          echo "ref=$ref" >>"$GITHUB_OUTPUT"
+          echo "dry_run=$dry" >>"$GITHUB_OUTPUT"
+          echo "decide should=$should ref=$ref dry=$dry"
+
+  build:
+    needs: guard
+    if: needs.guard.outputs.should_deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      release_name: ${{ steps.pack.outputs.release_name }}
+      git_sha: ${{ steps.pack.outputs.git_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.guard.outputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache-dependency-path: backend/platform/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build slim release archive
+        id: pack
+        run: |
+          set -euo pipefail
+          chmod +x deployment/preprod/build-release-artifacts.sh deployment/preprod/remote-activate-release.sh
+          deployment/preprod/build-release-artifacts.sh
+          name="$(cat dist/preprod-release/RELEASE_NAME)"
+          sha="$(cat dist/preprod-release/GIT_SHA)"
+          echo "release_name=$name" >>"$GITHUB_OUTPUT"
+          echo "git_sha=$sha" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cognara-preprod-${{ steps.pack.outputs.release_name }}
+          path: dist/${{ steps.pack.outputs.release_name }}.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    needs: [guard, build]
+    if: needs.guard.outputs.should_deploy == 'true'
+    runs-on: ubuntu-latest
+    environment: preprod
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cognara-preprod-${{ needs.build.outputs.release_name }}
+          path: dist
+      - name: Prepare SSH key
+        env:
+          ALIYUN_SSH_KEY: ${{ secrets.ALIYUN_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$ALIYUN_SSH_KEY" | sed 's/\\n/\n/g' >"$HOME/.ssh/aliyun_key"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path.home() / ".ssh" / "aliyun_key"
+          raw = p.read_text().strip()
+          if raw.count("\n") < 5 and "BEGIN" in raw:
+              for a, b in [
+                  ("-----BEGIN OPENSSH PRIVATE KEY-----", "-----BEGIN OPENSSH PRIVATE KEY-----\n"),
+                  ("-----END OPENSSH PRIVATE KEY-----", "\n-----END OPENSSH PRIVATE KEY-----"),
+              ]:
+                  raw = raw.replace(a, b)
+              out = []
+              for line in raw.split("\n"):
+                  if line.startswith("-----"):
+                      out.append(line)
+                  else:
+                      body = "".join(line.split())
+                      for i in range(0, len(body), 70):
+                          out.append(body[i : i + 70])
+              raw = "\n".join(out)
+          p.write_text(raw + ("\n" if not raw.endswith("\n") else ""))
+          PY
+          chmod 600 "$HOME/.ssh/aliyun_key"
+      - name: Upload and activate release
+        env:
+          ALIYUN_SSH_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
+          ALIYUN_SSH_USER: ${{ secrets.ALIYUN_SSH_USER }}
+          ALIYUN_SSH_PORT: ${{ secrets.ALIYUN_SSH_PORT }}
+          DRY_RUN: ${{ needs.guard.outputs.dry_run }}
+          RELEASE_NAME: ${{ needs.build.outputs.release_name }}
+        run: |
+          set -euo pipefail
+          PORT="${ALIYUN_SSH_PORT:-22}"
+          KEY="$HOME/.ssh/aliyun_key"
+          SSH_OPTS=(-i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new)
+          ARCHIVE="dist/${RELEASE_NAME}.tar.gz"
+          test -f "$ARCHIVE"
+          REMOTE_DIR="/opt/cognara/releases/${RELEASE_NAME}"
+          ssh "${SSH_OPTS[@]}" -p "$PORT" "${ALIYUN_SSH_USER}@${ALIYUN_SSH_HOST}" \
+            "mkdir -p /opt/cognara/releases /opt/cognara/incoming /var/lib/cognara"
+          scp "${SSH_OPTS[@]}" -P "$PORT" "$ARCHIVE" \
+            "${ALIYUN_SSH_USER}@${ALIYUN_SSH_HOST}:/opt/cognara/incoming/${RELEASE_NAME}.tar.gz"
+          ssh "${SSH_OPTS[@]}" -p "$PORT" "${ALIYUN_SSH_USER}@${ALIYUN_SSH_HOST}" \
+            "RELEASE_NAME='${RELEASE_NAME}' DRY_RUN='${DRY_RUN}' REMOTE_DIR='${REMOTE_DIR}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          rm -rf "${REMOTE_DIR}"
+          mkdir -p "${REMOTE_DIR}"
+          tar -C "${REMOTE_DIR}" -xzf "/opt/cognara/incoming/${RELEASE_NAME}.tar.gz"
+          chmod +x "${REMOTE_DIR}/runtime/bin/cognara-server" "${REMOTE_DIR}/runtime/remote-activate-release.sh"
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            "${REMOTE_DIR}/runtime/remote-activate-release.sh" "${RELEASE_NAME}" --dry-run
+          else
+            "${REMOTE_DIR}/runtime/remote-activate-release.sh" "${RELEASE_NAME}"
+          fi
+          rm -f "/opt/cognara/incoming/${RELEASE_NAME}.tar.gz"
+          REMOTE
