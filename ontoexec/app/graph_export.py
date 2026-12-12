@@ -21,6 +21,10 @@ ASSET_CN = {
     "supplychain.work_order": "生产工单", "supplychain.material": "物料主数据",
     "supplychain.supplier": "供应商", "supplychain.work_center": "工作中心",
 }
+RULE_CN = {
+    "rule.fg.so1002_replenishment": "当订单需求增加后，先扣除成品可用量，再按 BOM 计算物料需求；出现缺口时提示人工复核。",
+    "rule.demo.so1002-review": "当物料缺口大于 0 时，需要人工复核承诺日；缺口为 0 时不需要复核。",
+}
 WC_CN = {
     "WC_SMT_01": "SMT-01 贴片", "WC_ASM_01": "组装线-01", "WC_TEST_01": "测试线-01",
     "WC_PACK_01": "包装线-01", "WC_MANUAL_01": "手工替代线",
@@ -86,7 +90,8 @@ def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
         decision_id = f"decision:{ev.get('task_id') or eid}"
         for rule in ev.get("rules_applied") or []:
             rid = str((rule or {}).get("id") or "rule")
-            _node(nodes, f"rule:{rid}", "业务规则", f"规则 {rid.split('.')[-1]}")
+            _node(nodes, f"rule:{rid}", "业务规则", f"规则 {rid.split('.')[-1]}",
+                  **{"规则内容": RULE_CN.get(rid)})
             _edge(edges, seen, f"rule:{rid}", f"asset:{asset_id}", "判定依据")
 
         rows = rdata.get("rows")

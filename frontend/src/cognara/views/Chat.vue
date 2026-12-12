@@ -356,6 +356,14 @@ function businessText(value: string | null | undefined): string {
     .replaceAll("chip-gap-metric", "芯片缺口指标")
     .replaceAll("rule_so1002_replenishment", "补货缺口规则")
     .replace(/^规则\s+/, "")
+    .replaceAll("fg_available", "成品可用量")
+    .replaceAll("produce_qty", "需生产数量")
+    .replaceAll("target_quantity", "目标数量")
+    .replaceAll("BOM", "物料清单")
+    .replaceAll("available_qty", "可用数量")
+    .replaceAll("demand_qty", "需求数量")
+    .replaceAll("gap_qty", "缺口数量")
+    .replace(/max\(0,\s*需料量\s*[−-]\s*可用量\)/g, "需求数量减去可用数量，不足部分就是缺口")
     .replace(/查询结果\s+返回\s+0\s+行/g, "查询结果：暂无明细")
     .replace(/查询结果\s+返回\s+(\d+)\s+行/g, "查询结果：共 $1 条");
 }
@@ -368,6 +376,24 @@ function businessType(value: string | null | undefined): string {
     "判定依据": "使用的规则",
   };
   return labels[String(value || "")] || String(value || "业务信息");
+}
+
+function businessLabel(value: string): string {
+  const labels: Record<string, string> = {
+    formula: "计算口径",
+    limitations: "限制条件",
+    demand_qty: "需求数量",
+    available_qty: "可用数量",
+    gap_qty: "缺口数量",
+    order_id: "订单",
+    item_id: "物料",
+  };
+  return labels[value] || value;
+}
+
+function ruleContent(node: { properties?: { label: string; value: string }[] }): string {
+  const row = (node.properties || []).find((item) => item.label === "规则内容" || item.label === "definition");
+  return row?.value || "";
 }
 
 function businessCapability(value: string | null | undefined): string {
@@ -387,24 +413,35 @@ const businessSteps = computed(() => {
     const content = businessText(node.content);
     if (type.includes("业务对象")) {
       steps.push({ title: "读取业务资料", action: "读取本次业务判断使用的资料和口径",
-        reason: "确认使用的指标、规则和数据来源是否就是本次问题需要的", result: content || "资料已读取" });
+        reason: "只有先确认本次使用的指标和口径，才能保证算出的缺口和您问的订单口径一致",
+        result: content || "资料已读取" });
     } else if (type.includes("业务规则")) {
       steps.push({ title: "应用业务规则", action: "按已发布的业务规则进行判断",
-        reason: "把业务资料转成可复核的判断依据", result: content || "规则判断完成" });
+        reason: "规则决定有缺口时是否需要补货或人工复核，直接影响最终建议",
+        result: ruleContent(node) || content || "规则判断完成" });
     } else if (type.includes("查询结果")) {
+      const empty = content.includes("0") || content.includes("暂无明细");
       steps.push({ title: "查询业务数据", action: "读取订单、库存等业务事实",
-        reason: "用真实数据验证规则判断，而不是只依据定义", result: content || "查询完成" });
+        reason: "订单和库存是计算缺口的依据；没有事实数据，规则判断无法落地",
+        result: empty
+          ? "本次没有查到可展示的明细。汇总计算仍可进行，但无法逐行核对来源，结论可信度需要降级。"
+          : `${content}；这些明细作为本次结论的业务事实依据。` });
     }
   }
   if (evidence.value) {
     const facts = evidenceView.value.calculationFields
-      .map((row) => `${row.label}：${row.value}`)
+      .map((row) => `${businessLabel(row.label)}：${businessText(row.value)}`)
       .join("；");
+    const hasEmptyQuery = (evidenceGraphView.value?.nodes || []).some((node) =>
+      String(node.content || "").includes("返回 0 行") || String(node.content || "").includes("暂无明细"));
+    const result = facts || businessText(evidenceView.value.formula) || "处理完成";
     steps.push({
       title: "形成业务结论",
       action: "汇总业务事实、计算口径和限制条件",
-      reason: "让业务人员能看到结论是怎么得出的，以及还受哪些条件限制",
-      result: facts || evidenceView.value.formula || "处理完成",
+      reason: "把业务事实和规则结果合成一个能直接回答您问题的结论，并说明哪些条件会影响结论",
+      result: hasEmptyQuery
+        ? `${result}；注意：本次没有明细数据，结论只能作为汇总参考，不能逐行核对。`
+        : result,
     });
   }
   return steps;
