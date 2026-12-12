@@ -1117,16 +1117,35 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
     result_digest = evidence.get("result_digest", "")
     rules = [dict(rule) if isinstance(rule, dict) else rule
              for rule in (evidence.get("rules_applied") or [])]
-    # Historical records kept the scalar rule outcome but omitted its table.
-    # Restore only from this execution's owned task, never another message.
-    if task and len(rules) == 1 and isinstance(rules[0], dict) and not rules[0].get("detail"):
-        task_result = dict(task).get("result") or {}
-        if isinstance(task_result, str):
-            task_result = loads_json(task_result)
-        data = task_result.get("data") or {} if isinstance(task_result, dict) else {}
-        detail = data.get("detail") if isinstance(data, dict) else None
-        if isinstance(detail, dict):
-            rules[0]["detail"] = detail
+    # Publish only the known validation table, from the authorized task and
+    # the exact result covered by this evidence. Never project arbitrary detail.
+    for rule in rules:
+        if isinstance(rule, dict):
+            rule.pop("detail", None)
+    if (task and len(rules) == 1 and isinstance(rules[0], dict)
+            and rules[0].get("id") == "rule.fg.so1002_replenishment"):
+        from .d3 import _digest
+
+        try:
+            task_result = loads_json(task["result"]) if task.get("result") else {}
+        except ValueError:
+            task_result = {}
+        if (isinstance(task_result, dict) and task_result.get("execution_id") == execution_id
+                and task_result.get("task_id") == evidence.get("task_id")
+                and task_result.get("status") == "SUCCESS"):
+            data = task_result.get("data")
+            detail = data.get("detail") if isinstance(data, dict) and _digest(data) == result_digest else None
+            if isinstance(detail, dict) and detail.get("type") == "TABLE":
+                columns, rows = detail.get("columns"), detail.get("rows")
+                names = ["物料", "需求量", "当前可用", "原始缺口"]
+                if (isinstance(columns, list) and all(isinstance(col, dict) for col in columns)
+                        and [col.get("name") for col in columns] == names
+                        and isinstance(rows, list) and 0 < len(rows) <= 4
+                        and all(isinstance(row, list) and len(row) == 4
+                                and row[0] in ("芯片", "电路板", "外壳", "测试套件")
+                                and all(re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,4})?", str(q)) for q in row[1:])
+                                for row in rows)):
+                    rules[0]["detail"] = {"columns": [{"name": name} for name in names], "rows": rows}
     return {
         "execution_id": execution_id,
         "status": status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS",
@@ -1143,7 +1162,7 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
             "rules_applied": rules,
             "result_digest": result_digest,
             "limitations": [
-                "证据来自 D/E 平台库；不等同于 G2 审计回传",
+                "此处仅展示本次处理记录，不代表已完成独立审计。",
             ],
         },
         "redactions": list(evidence.get("redactions") or []),

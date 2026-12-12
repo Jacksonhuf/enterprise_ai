@@ -95,12 +95,9 @@ def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
             _edge(edges, seen, f"rule:{rid}", f"asset:{asset_id}", "判定依据")
 
         rows = rdata.get("rows")
-        # Rule execution returns its business table in detail. An empty outer
-        # rows list is not an empty database query and must not be labelled one.
-        if isinstance(rdata.get("detail"), dict) and isinstance(rdata["detail"].get("rows"), list):
-            rows = rdata["detail"]["rows"]
-        if isinstance(rows, list) and (rows or (ev.get("capability") or {}).get("type") in
-                                      ("RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL")):
+        # A rule's output is a calculation, not evidence of a data query.
+        if isinstance(rows, list) and (ev.get("capability") or {}).get("type") in (
+                "RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL"):
             first = rows[0] if rows else {}
             summary = "，".join(f"{key} = {value}" for key, value in first.items()) if isinstance(first, dict) else ""
             _node(nodes, f"result:{eid}", "查询结果",

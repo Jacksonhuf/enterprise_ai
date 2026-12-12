@@ -138,6 +138,39 @@ class EvidenceContractTests(unittest.TestCase):
         self.assertEqual(body["execution_id"], EXECUTION_ID)
         self.assertEqual(body["actual_dependencies"][0]["version"], "v1")
 
+    def test_evidence_projects_only_matching_validation_result(self):
+        from app.d3 import _digest
+        from app.fg_support import calculate_so1002_table
+
+        data = {"value": True, "detail": calculate_so1002_table(350), "rows": []}
+        data["detail"]["internal_note"] = "must not appear"
+        rule = {"id": "rule.fg.so1002_replenishment", "result": True}
+        timestamp = "2026-11-29T00:00:00+00:00"
+        task_id = "fg_evidence_task"
+        store.save_evidence("evd_evidence_contract", EXECUTION_ID, {
+            "asset": {"id": "chip-gap-metric", "version": "v1"},
+            "task_id": task_id, "rules_applied": [rule], "result_digest": _digest(data),
+        }, timestamp)
+        for match in (True, False):
+            with self.subTest(match=match):
+                saved = data if match else {**data, "value": False}
+                store.save_task(task_id, {"principal_context": {
+                    "tenant_id": "42", "user_id": "u1", "application_id": "app1",
+                }}, "SUCCESS", EXECUTION_ID, timestamp, result={
+                    "execution_id": EXECUTION_ID, "task_id": task_id, "status": "SUCCESS", "data": saved,
+                })
+                with patch("app.fg_api.httpx.post", side_effect=self.callback):
+                    response = self.client.get(
+                        f"/internal/v1/executions/{EXECUTION_ID}/evidence", headers=self.headers(),
+                    )
+                self.assertEqual(response.status_code, 200, response.text)
+                projected = response.json()["calculation_basis"]["rules_applied"][0]
+                if match:
+                    self.assertEqual(projected["detail"]["rows"], data["detail"]["rows"])
+                    self.assertEqual(set(projected["detail"]), {"columns", "rows"})
+                else:
+                    self.assertNotIn("detail", projected)
+
     def test_evidence_errors_use_formal_envelope(self):
         self.decision = "DENY"
         with patch("app.fg_api.httpx.post", side_effect=self.callback):

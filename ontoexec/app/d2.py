@@ -114,8 +114,7 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
             step["rule_ref"] = ref
             step["ref"] = ref
             rules.append({"id": ref, "version": "1.0.0",
-                          "inputs": payload.get("inputs") or {}, "result": out["value"],
-                           "detail": out.get("detail")})
+                          "inputs": payload.get("inputs") or {}, "result": out["value"]})
             data = {"value": out["value"], "detail": out.get("detail"),
                 "row_count": out.get("row_count", 1), "rows": out.get("rows") or [],
                 "reason": out.get("reason"), "missing": out.get("missing")}

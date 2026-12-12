@@ -241,7 +241,7 @@
           aria-live="off"
           :message="evidenceGraphError"
         /><template v-if="evidence"
-          ><t-tag theme="success" variant="light">受权只读投影</t-tag>
+          >
           <div class="detail-list">
             <div>
               <span>处理状态</span>
@@ -383,8 +383,8 @@ const businessSteps = computed(() => {
         reason: "只有先确认本次使用的指标和口径，才能保证算出的缺口和您问的订单口径一致",
         result: content || "资料已读取" });
     } else if (type.includes("业务规则")) {
-      steps.push({ title: "应用业务规则", action: "按已发布的业务规则进行判断",
-        reason: "规则决定有缺口时是否需要补货或人工复核，直接影响最终建议",
+      steps.push({ title: "应用业务规则", action: "按本次执行记录所用的规则处理业务数据",
+        reason: "确定需求和可用量如何比较，区分算出的缺口与是否补货的决策",
         result: businessEvidenceView.value.ruleResult });
     } else if (type.includes("查询结果")) {
       const empty = /返回\s*0\s*行/.test(String(node.content));
