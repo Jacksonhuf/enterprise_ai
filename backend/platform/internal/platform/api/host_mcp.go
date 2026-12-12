@@ -14,7 +14,6 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	mcpcore "github.com/Tencent/WeKnora/internal/platform/mcp"
 	"github.com/Tencent/WeKnora/internal/types"
-	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -25,8 +24,8 @@ type mcpToolClient interface {
 }
 
 type hostMCP struct {
-	services interfaces.MCPServiceService
-	policies interfaces.MCPToolApprovalService
+	services legacyMCPServiceReader
+	policies legacyMCPPolicyReader
 	connect  func(context.Context, *types.MCPService) (mcpToolClient, error)
 }
 

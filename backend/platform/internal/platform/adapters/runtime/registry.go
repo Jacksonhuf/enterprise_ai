@@ -5,8 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	chat "github.com/Tencent/WeKnora/internal/models/chat"
-	"github.com/Tencent/WeKnora/internal/types"
+	chat "github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	"net/http"
 	"net/url"
 	"os"
@@ -152,7 +151,7 @@ func (r *Registry) TestWithResult(ctx context.Context, id string) (ModelProbeRes
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	var response *types.ChatResponse
+	var response *chat.ChatResponse
 	if err == nil {
 		response, err = client.Chat(probeCtx, []chat.Message{{Role: "user", Content: "Reply with OK."}}, &chat.ChatOptions{})
 		if err == nil && (response == nil || strings.TrimSpace(response.Content) == "") {

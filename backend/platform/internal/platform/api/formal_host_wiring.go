@@ -21,7 +21,6 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"github.com/Tencent/WeKnora/internal/types"
-	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
 
 const (
@@ -307,13 +306,12 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 	}
 	type provideParams struct {
 		dig.In
-		MCP           interfaces.MCPServiceService      `optional:"true"`
-		MCPPolicies   interfaces.MCPToolApprovalService `optional:"true"`
-		Models        interfaces.ModelService           `optional:"true"`
-		Auth          interfaces.UserService            `optional:"true"`
-		Cleaner       interfaces.ResourceCleaner        `optional:"true"`
-		TenantMembers interfaces.TenantMemberRepository `optional:"true"`
-		Users         interfaces.UserRepository         `optional:"true"`
+		MCP           legacyMCPServiceReader    `optional:"true"`
+		MCPPolicies   legacyMCPPolicyReader     `optional:"true"`
+		Auth          legacyUserService         `optional:"true"`
+		Cleaner       legacyResourceCleaner     `optional:"true"`
+		TenantMembers legacyTenantMemberReader  `optional:"true"`
+		Users         legacyUserReader          `optional:"true"`
 	}
 	return container.Provide(func(params provideParams) (*host.ApplicationSessions, error) {
 		var tools *hostMCP
@@ -325,7 +323,7 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 			return nil, err
 		}
 		sessions, cleanup, err := buildFormalPlatformRuntimeWithAuth(
-			cfg, params.Auth, params.Models, tools, directory,
+			cfg, params.Auth, tools, directory,
 		)
 		if err != nil {
 			return nil, err
@@ -339,8 +337,8 @@ func RegisterFormalPlatform(container *dig.Container, cfg FormalPlatformConfig) 
 
 func resolveFormalIdentityDirectory(
 	cfg FormalPlatformConfig,
-	members interfaces.TenantMemberRepository,
-	users interfaces.UserRepository,
+	members legacyTenantMemberReader,
+	users legacyUserReader,
 ) (governance.IdentityDirectory, error) {
 	if cfg.IdentityDirURL != "" {
 		return governance.NewHTTPIdentityDirectory(governance.HTTPDirectoryConfig{
@@ -369,7 +367,7 @@ func BuildStandaloneFormalServer(cfg FormalPlatformConfig) (*Server, types.Clean
 	if err != nil {
 		return nil, nil, err
 	}
-	server, cleanup, err := buildFormalServer(cfg, nil, nil, nil, directory)
+	server, cleanup, err := buildFormalServer(cfg, nil, nil, directory)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -387,17 +385,16 @@ func buildFormalPlatformRuntime(cfg FormalPlatformConfig) (*host.ApplicationSess
 	if err != nil {
 		return nil, nil, err
 	}
-	return buildFormalPlatformRuntimeWithAuth(cfg, nil, nil, nil, directory)
+	return buildFormalPlatformRuntimeWithAuth(cfg, nil, nil, directory)
 }
 
 func buildFormalPlatformRuntimeWithAuth(
 	cfg FormalPlatformConfig,
-	auth interfaces.UserService,
-	hostModels interfaces.ModelService,
+	auth legacyUserService,
 	tools *hostMCP,
 	directory governance.IdentityDirectory,
 ) (*host.ApplicationSessions, types.CleanupFunc, error) {
-	server, cleanup, err := buildFormalServer(cfg, auth, hostModels, tools, directory)
+	server, cleanup, err := buildFormalServer(cfg, auth, tools, directory)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -414,8 +411,7 @@ func buildFormalPlatformRuntimeWithAuth(
 
 func buildFormalServer(
 	cfg FormalPlatformConfig,
-	auth interfaces.UserService,
-	hostModels interfaces.ModelService,
+	auth legacyUserService,
 	tools *hostMCP,
 	directory governance.IdentityDirectory,
 ) (*Server, types.CleanupFunc, error) {
@@ -471,7 +467,7 @@ func buildFormalServer(
 	}
 	identityResolver := HostBrowserIdentityResolver(cfg.DefaultScope)
 	authLoginURL := cfg.SSOLoginURL
-	var hostAuth interfaces.UserService = auth
+	var hostAuth legacyUserService = auth
 	identityDirectory := directory
 	if authKit != nil {
 		identityResolver = AuthKitIdentityResolver(authKit)
@@ -485,7 +481,6 @@ func buildFormalServer(
 		AuthKit:                authKit,
 		HostAuth:               hostAuth,
 		hostMCP:                tools,
-		HostModels:             hostModels,
 		IdentityDirectory:      identityDirectory,
 		RevocationChecker:      revocations,
 		AuthProviderName:       providerName,
