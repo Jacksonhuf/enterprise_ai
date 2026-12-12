@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 import subprocess
 import sys
 from uuid import uuid4
@@ -438,6 +439,26 @@ def prepare(args):
     print(json.dumps({"status": "READY_FOR_ONTOP", "config": state["config"]}, sort_keys=True))
 
 
+def probe_ontop_scope(configuration, scoped, endpoint, *, transport=None):
+    """Validate the actual row shape and scope using the same compiler as C2."""
+    query = scoped.request.query
+    url = urlsplit(endpoint)
+    require(url.scheme == "http" and url.hostname in ("127.0.0.1", "::1", "localhost")
+            and url.path == "/sparql" and url.username is None and url.password is None
+            and not url.query and not url.fragment, "ONTOP_SCOPE_PROBE_REQUIRES_LOOPBACK")
+    compiled = compile_query(configuration, query, scoped, LIMITS)
+    field = next((term for term in configuration.terms if term.item == query.field_item), None)
+    edge = field is not None and field.target is not None
+    with httpx.Client(timeout=8, trust_env=False, follow_redirects=False, transport=transport) as client:
+        response = client.post(endpoint, content=compiled.sparql.encode(), headers={
+            "Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json",
+        })
+        response.raise_for_status()
+        rows = normalize(response.json(), compiled, edge=edge)
+    C2Service._verify_result_scope(scoped, compiled, rows)
+    return rows
+
+
 def activate(args):
     state = json.loads(Path(args.state_file).read_text(encoding="utf-8"))
     config = ConfigRef.model_validate(state["config"])
@@ -483,12 +504,7 @@ def activate(args):
     scoped = security.resolve(security.evidence, security.context,
                               QueryRequest(config=config, call_id="preprod-scope-proof",
                                            query=Query(object_item="customer-order", operation="COUNT")))
-    compiled = compile_query(configuration, scoped.request.query, scoped, LIMITS)
-    response = httpx.post(args.ontop_endpoint, content=compiled.sparql.encode(), headers={
-        "Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json",
-    }, timeout=8, trust_env=False, follow_redirects=False)
-    response.raise_for_status()
-    rows = normalize(response.json(), compiled, edge=False)
+    rows = probe_ontop_scope(configuration, scoped, args.ontop_endpoint)
     require(len(rows) == 1 and int(rows[0]["count"].value) == 4, "SCOPE_PROOF_MISMATCH")
     if active is None:
         active = c2.activate_runtime_config(
