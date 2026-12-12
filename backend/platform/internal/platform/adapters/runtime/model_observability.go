@@ -4,8 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	wire "github.com/Tencent/WeKnora/internal/models/api"
-	"github.com/Tencent/WeKnora/internal/models/api/openaicompletions"
+	"github.com/Tencent/WeKnora/internal/platform/llm"
 	chat "github.com/Tencent/WeKnora/internal/models/chat"
 	"github.com/Tencent/WeKnora/internal/types"
 	"io"
@@ -128,13 +127,13 @@ func ClassifyModelError(ctx context.Context, err error) *ModelError {
 	if errors.Is(err, context.DeadlineExceeded) || (ctx != nil && errors.Is(ctx.Err(), context.DeadlineExceeded)) {
 		return &ModelError{Kind: ModelErrorTimeout, Retryable: true}
 	}
-	var httpErr *wire.HTTPError
+	var httpErr *llm.HTTPError
 	if errors.As(err, &httpErr) {
 		switch {
 		case httpErr.StatusCode == http.StatusUnauthorized || httpErr.StatusCode == http.StatusForbidden:
 			return &ModelError{Kind: ModelErrorAuthFailed, HTTPStatus: httpErr.StatusCode, Retryable: false}
 		case httpErr.StatusCode == http.StatusTooManyRequests:
-			return &ModelError{Kind: ModelErrorRateLimited, HTTPStatus: httpErr.StatusCode, RetryAfter: httpErr.RetryAfter(), Retryable: true}
+			return &ModelError{Kind: ModelErrorRateLimited, HTTPStatus: httpErr.StatusCode, RetryAfter: httpErr.RetryAfter, Retryable: true}
 		case httpErr.StatusCode == http.StatusRequestTimeout || httpErr.StatusCode == http.StatusGatewayTimeout:
 			return &ModelError{Kind: ModelErrorTimeout, HTTPStatus: httpErr.StatusCode, Retryable: true}
 		case httpErr.StatusCode >= 500:
@@ -147,7 +146,7 @@ func ClassifyModelError(ctx context.Context, err error) *ModelError {
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return &ModelError{Kind: ModelErrorTimeout, Retryable: true}
 	}
-	var transportErr *wire.TransportError
+	var transportErr *llm.TransportError
 	if errors.As(err, &transportErr) {
 		if errors.Is(transportErr.Err, context.Canceled) {
 			return &ModelError{Kind: ModelErrorCanceled, Retryable: false}
@@ -294,30 +293,24 @@ func (u *usageAccumulator) Snapshot() ProviderUsage {
 	}
 }
 
-// managedChat wraps openaicompletions with live secret lookup, 401 rotation fallback,
+// managedChat wraps the Cognara-owned OpenAI-compatible client with live
+// secret lookup, 401 rotation fallback,
 // secret-free error classification, and explicit REPORTED/UNKNOWN provider usage tracking.
 type managedChat struct {
 	cfg     ModelConfig
 	tracker *usageAccumulator
 }
 
-func (m *managedChat) openClient(key string) chat.Chat {
-	return openaicompletions.New(openaicompletions.Config{
-		Endpoint: wire.Endpoint{
-			BaseURL: m.cfg.BaseURL,
-			Model:   m.cfg.Model,
-			ModelID: m.cfg.ID,
-			Auth:    wire.BearerAuth(key),
-			Client:  m.cfg.HTTP,
-		},
-		Settings: wire.OpenAICompletionsSettings{
-			SupportsUsageInStreaming: m.cfg.IncludeStreamUsage,
-		},
+func (m *managedChat) openClient(key string) (*llm.Client, error) {
+	return llm.New(llm.Config{
+		ID: m.cfg.ID, Name: m.cfg.Name, Model: m.cfg.Model,
+		BaseURL: m.cfg.BaseURL, APIKey: key, HTTP: m.cfg.HTTP,
+		IncludeStreamUsage: m.cfg.IncludeStreamUsage,
 	})
 }
 
 func isUnauthorizedHTTP(err error) bool {
-	var httpErr *wire.HTTPError
+	var httpErr *llm.HTTPError
 	return errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusUnauthorized
 }
 
@@ -330,12 +323,16 @@ func (m *managedChat) Chat(ctx context.Context, messages []chat.Message, opts *c
 	}
 	var lastErr error
 	for i, key := range keys {
-		resp, err := m.openClient(key).Chat(ctx, messages, opts)
+		client, err := m.openClient(key)
 		if err == nil {
-			if resp != nil {
-				m.tracker.RecordRound(UsageFromTokenUsage(resp.Usage))
+			resp, callErr := client.Chat(ctx, llmMessages(messages), llmOptions(opts))
+			if callErr == nil {
+				if resp != nil {
+					m.tracker.RecordRound(usageFromLLM(resp.Usage))
+				}
+				return llmChatResponse(resp), nil
 			}
-			return resp, nil
+			err = callErr
 		}
 		lastErr = err
 		if i+1 < len(keys) && isUnauthorizedHTTP(err) && ctx.Err() == nil {
@@ -356,11 +353,16 @@ func (m *managedChat) ChatStream(ctx context.Context, messages []chat.Message, o
 		return nil, me
 	}
 	var (
-		upstreamCh <-chan types.StreamResponse
+		upstreamCh <-chan llm.StreamEvent
 		lastErr    error
 	)
 	for i, key := range keys {
-		ch, err := m.openClient(key).ChatStream(ctx, messages, opts)
+		client, err := m.openClient(key)
+		if err != nil {
+			lastErr = err
+			break
+		}
+		ch, err := client.ChatStream(ctx, llmMessages(messages), llmOptions(opts))
 		if err == nil {
 			upstreamCh = ch
 			break
@@ -389,7 +391,7 @@ func (m *managedChat) ChatStream(ctx context.Context, messages []chat.Message, o
 			case <-ctx.Done():
 				m.tracker.RecordError(ClassifyModelError(ctx, ctx.Err()))
 				return
-			case chunk, ok := <-upstreamCh:
+			case event, ok := <-upstreamCh:
 				if !ok {
 					if !hadError && ctx.Err() == nil {
 						m.tracker.RecordRound(roundUsage)
@@ -398,8 +400,9 @@ func (m *managedChat) ChatStream(ctx context.Context, messages []chat.Message, o
 					}
 					return
 				}
-				if chunk.Usage != nil {
-					if u := UsageFromTokenUsage(*chunk.Usage); u.Status == UsageStatusReported {
+				chunk := llmStreamResponse(event)
+				if event.Usage != nil {
+					if u := usageFromLLM(*event.Usage); u.Status == UsageStatusReported {
 						roundUsage = u
 					}
 				}
@@ -429,3 +432,113 @@ func (m *managedChat) ChatStream(ctx context.Context, messages []chat.Message, o
 
 func (m *managedChat) GetModelID() string   { return m.cfg.ID }
 func (m *managedChat) GetModelName() string { return m.cfg.Model }
+
+func llmMessages(messages []chat.Message) []llm.Message {
+	out := make([]llm.Message, 0, len(messages))
+	for _, message := range messages {
+		converted := llm.Message{
+			Role: message.Role, Content: message.Content, Name: message.Name,
+			ToolCallID: message.ToolCallID, ReasoningContent: message.ReasoningContent,
+			ReasoningSignature: message.ReasoningSignature,
+			ReasoningMetadata:  llm.Metadata(message.ReasoningMetadata),
+			Images:             append([]string(nil), message.Images...),
+		}
+		for _, call := range message.ToolCalls {
+			converted.ToolCalls = append(converted.ToolCalls, llm.ToolCall{
+				ID: call.ID, Type: call.Type,
+				Function: llm.FunctionCall{Name: call.Function.Name, Arguments: call.Function.Arguments},
+				ProviderMetadata: llm.Metadata(call.ProviderMetadata),
+			})
+		}
+		out = append(out, converted)
+	}
+	return out
+}
+
+func llmOptions(opts *chat.ChatOptions) *llm.Options {
+	if opts == nil {
+		return nil
+	}
+	out := &llm.Options{
+		MaxCompletionTokens: opts.CompletionBudget(),
+		Temperature:         opts.Temperature,
+		TopP:                opts.TopP,
+		FrequencyPenalty:    opts.FrequencyPenalty,
+		PresencePenalty:     opts.PresencePenalty,
+		Seed:                opts.Seed,
+		ToolChoice:          opts.ToolChoice,
+		ParallelToolCalls:   opts.ParallelToolCalls,
+		RuntimeNotice:       opts.RuntimeNotice,
+		Isolated:            opts.Isolated,
+	}
+	for _, tool := range opts.Tools {
+		out.Tools = append(out.Tools, llm.Tool{
+			Type: tool.Type,
+			Function: llm.FunctionDef{
+				Name: tool.Function.Name, Description: tool.Function.Description,
+				Parameters: tool.Function.Parameters,
+			},
+		})
+	}
+	return out
+}
+
+func llmChatResponse(response *llm.ChatResponse) *types.ChatResponse {
+	if response == nil {
+		return nil
+	}
+	out := &types.ChatResponse{
+		Content: response.Content, ReasoningContent: response.ReasoningContent,
+		ReasoningSignature: response.ReasoningSignature,
+		ReasoningMetadata:  types.ProviderMetadata(response.ReasoningMetadata),
+		FinishReason:       response.FinishReason,
+		Usage:              tokenUsageFromLLM(response.Usage),
+	}
+	for _, call := range response.ToolCalls {
+		out.ToolCalls = append(out.ToolCalls, types.LLMToolCall{
+			ID: call.ID, Type: call.Type,
+			Function:         types.FunctionCall{Name: call.Function.Name, Arguments: call.Function.Arguments},
+			ProviderMetadata: types.ToolCallMetadata(call.ProviderMetadata),
+		})
+	}
+	return out
+}
+
+func llmStreamResponse(event llm.StreamEvent) types.StreamResponse {
+	responseType := types.ResponseTypeAnswer
+	switch event.ResponseType {
+	case llm.ResponseTypeThinking:
+		responseType = types.ResponseTypeThinking
+	case llm.ResponseTypeError:
+		responseType = types.ResponseTypeError
+	}
+	out := types.StreamResponse{
+		ResponseType: responseType, Content: event.Content, Done: event.Done,
+		FinishReason: event.FinishReason,
+	}
+	if event.Usage != nil {
+		usage := tokenUsageFromLLM(*event.Usage)
+		out.Usage = &usage
+	}
+	for _, call := range event.ToolCalls {
+		out.ToolCalls = append(out.ToolCalls, types.LLMToolCall{
+			ID: call.ID, Type: call.Type,
+			Function:         types.FunctionCall{Name: call.Function.Name, Arguments: call.Function.Arguments},
+			ProviderMetadata: types.ToolCallMetadata(call.ProviderMetadata),
+		})
+	}
+	return out
+}
+
+func tokenUsageFromLLM(usage llm.TokenUsage) types.TokenUsage {
+	return types.TokenUsage{
+		PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens,
+		TotalTokens: usage.TotalTokens, CachedTokens: usage.CachedTokens,
+		CacheReadTokens: usage.CacheReadTokens, CacheWriteTokens: usage.CacheWriteTokens,
+		CacheMissTokens: usage.CacheMissTokens,
+	}
+}
+
+func usageFromLLM(usage llm.TokenUsage) ProviderUsage {
+	return UsageFromTokenUsage(tokenUsageFromLLM(usage))
+}
