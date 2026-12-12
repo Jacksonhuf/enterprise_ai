@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"strings"
 	"sync"
@@ -347,7 +346,6 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 		} `json:"arguments"`
 	}
 	soft := func(message string) (*ToolResult, error) {
-		log.Printf("governed tool soft-reject kind=%s message=%s", t.Name(), message)
 		return &ToolResult{Success: false, Output: message}, nil
 	}
 	if err := strictDecode(args, &input); err != nil || input.Arguments.Order == "" ||

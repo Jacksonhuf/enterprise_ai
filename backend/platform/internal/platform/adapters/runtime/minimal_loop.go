@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 
 	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
 	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
@@ -28,7 +27,6 @@ type governedToolAdapter struct {
 }
 
 func (a governedToolAdapter) Execute(ctx context.Context, call agentloop.ToolCall) (agentloop.ToolResult, error) {
-	log.Printf("governed tool call name=%s args_bytes=%d", call.Name, len(call.Arguments))
 	result, err := a.tool.Execute(ctx, call.Arguments)
 	if err != nil {
 		return agentloop.ToolResult{
