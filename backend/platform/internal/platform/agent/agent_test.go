@@ -14,16 +14,18 @@ import (
 type scriptedModel struct {
 	mu        sync.Mutex
 	responses []ModelResponse
+	requests  []ModelRequest
 	calls     int
 }
 
-func (m *scriptedModel) Chat(context.Context, ModelRequest) (ModelResponse, error) {
+func (m *scriptedModel) Chat(_ context.Context, request ModelRequest) (ModelResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.calls >= len(m.responses) {
 		return ModelResponse{}, errors.New("no scripted response")
 	}
 	response := m.responses[m.calls]
+	m.requests = append(m.requests, request)
 	m.calls++
 	return response, nil
 }
@@ -88,6 +90,10 @@ func TestReadToolsRunInParallelBeforeWriteBarrier(t *testing.T) {
 	}
 	if result.Messages[len(result.Messages)-1].Content != "finished" {
 		t.Fatal("loop did not return the final model answer")
+	}
+	if len(model.requests) != 2 || len(model.requests[1].Messages) < 2 ||
+		model.requests[1].Messages[len(model.requests[1].Messages)-1].Role != "tool" {
+		t.Fatal("next model round did not receive the tool result history")
 	}
 }
 
