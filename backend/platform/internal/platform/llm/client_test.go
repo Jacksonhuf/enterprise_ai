@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestChatSendsToolProtocolAndReturnsUsage(t *testing.T) {
@@ -101,5 +102,109 @@ func TestUnauthorizedReturnsTypedHTTPError(t *testing.T) {
 	var httpErr *HTTPError
 	if !errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusUnauthorized || httpErr.RetryAfterSeconds() != 2 {
 		t.Fatalf("unexpected error: %#v", err)
+	}
+}
+
+func TestChatReturnsTypedHTTPFailuresAndUnknownUsage(t *testing.T) {
+	tests := []struct {
+		name       string
+		statusCode int
+		retryAfter string
+		wantRetry  int
+	}{
+		{name: "rate_limited", statusCode: http.StatusTooManyRequests, retryAfter: "3", wantRetry: 3},
+		{name: "upstream_unavailable", statusCode: http.StatusServiceUnavailable},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if test.retryAfter != "" {
+					w.Header().Set("Retry-After", test.retryAfter)
+				}
+				w.WriteHeader(test.statusCode)
+				_, _ = fmt.Fprint(w, `{"error":{"message":"provider detail must not escape"}}`)
+			}))
+			defer server.Close()
+			client, err := New(Config{Model: "model-a", BaseURL: server.URL, APIKey: "test-key", HTTP: server.Client()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = client.Chat(context.Background(), []Message{{Role: "user", Content: "hello"}}, nil)
+			var httpErr *HTTPError
+			if !errors.As(err, &httpErr) || httpErr.StatusCode != test.statusCode || httpErr.RetryAfterSeconds() != test.wantRetry {
+				t.Fatalf("unexpected error: %#v", err)
+			}
+			if strings.Contains(err.Error(), "provider detail") {
+				t.Fatalf("upstream response body leaked in error: %v", err)
+			}
+		})
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+	client, err := New(Config{Model: "model-a", BaseURL: server.URL, APIKey: "test-key", HTTP: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Chat(context.Background(), []Message{{Role: "user", Content: "hello"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Usage != (TokenUsage{}) {
+		t.Fatalf("missing usage must remain zero for runtime UNKNOWN classification: %+v", response.Usage)
+	}
+}
+
+func TestChatPreservesTimeoutAndCancellation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	client, err := New(Config{Model: "model-a", BaseURL: server.URL, APIKey: "test-key", HTTP: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("deadline", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+		defer cancel()
+		_, err := client.Chat(ctx, []Message{{Role: "user", Content: "slow"}}, nil)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected deadline exceeded, got %v", err)
+		}
+	})
+
+	t.Run("cancel", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		_, err := client.Chat(ctx, []Message{{Role: "user", Content: "cancel"}}, nil)
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected canceled, got %v", err)
+		}
+	})
+}
+
+func TestChatStreamReportsMalformedChunkAsInterrupted(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "data: {not-json}\n\n")
+	}))
+	defer server.Close()
+	client, err := New(Config{Model: "model-a", BaseURL: server.URL, APIKey: "test-key", HTTP: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, err := client.ChatStream(context.Background(), []Message{{Role: "user", Content: "stream"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var final StreamEvent
+	for event := range events {
+		final = event
+	}
+	if final.ResponseType != ResponseTypeError || !final.Done || final.Content != "invalid model stream response" {
+		t.Fatalf("unexpected final stream event: %+v", final)
 	}
 }

@@ -21,10 +21,10 @@ type FunctionCall struct {
 }
 
 type ToolCall struct {
-	ID               string   `json:"id"`
-	Type             string   `json:"type"`
+	ID               string       `json:"id"`
+	Type             string       `json:"type"`
 	Function         FunctionCall `json:"function"`
-	ProviderMetadata Metadata `json:"provider_metadata,omitempty"`
+	ProviderMetadata Metadata     `json:"provider_metadata,omitempty"`
 }
 
 type Tool struct {
