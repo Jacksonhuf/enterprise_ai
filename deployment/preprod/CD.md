@@ -1,6 +1,8 @@
 # Cognara 预生产 CI/CD（A–G）
 
-目标：合入 `main` 后，用 GitHub Actions **验证 A–G**，并可将瘦身产物 **SSH 分阶段切流**到阿里云。禁止在 1.8GiB ECS 上现场 `go build` / 重装巨型前端 `node_modules`。
+目标：合入 `main` 后，用 GitHub Actions **验证 A–G**，并可将瘦身产物 **SSH 分阶段切流**到阿里云。
+
+**glibc 说明**：GitHub `ubuntu-latest` 的 glibc 新于阿里云主机（常见 2.32），CI 编出的 `cognara-server` 可能无法在预生产直接运行。默认产物只带 `backend/platform` 源码 + `vendor`，由 `remote-activate-release.sh` 在目标机上用本机 Go **低并发**编译（`GOMAXPROCS=1`，编译前临时停 FG/Neo4j/Keycloak 等以腾内存）。前端仍在 CI/`npm run build` 产物中，**不要**在 ECS 上重装完整 `node_modules`。
 
 ## 流水线一览
 
@@ -27,12 +29,14 @@
 
 ## 产物（瘦身）
 
-- `runtime/bin/cognara-server` + `frontend/dist`
+- `frontend/dist`（CI 预构建）
+- `backend/platform/`（含 `vendor/`，供目标机编译 `cognara-server`）
+- `runtime/bin/BUILD_ON_HOST` 标记（或当 `BUILD_LINUX_BINARY=1` 时直接带二进制）
 - `modules/ontologymodel/`（源码 + requirements；**不含**宿主 venv）
 - `ontoexec/`（源码 + requirements；**不含**本地 `*.db` 夹具）
 - 激活脚本与 F/G unit 模板
 
-不包含：完整 git worktree、Go module cache、jieba、`weknora-server`、Keycloak/Ontop 安装包。
+不包含：完整 git worktree、jieba、`weknora-server`、Keycloak/Ontop 安装包。
 
 ## 切流顺序与健康检查
 
@@ -73,7 +77,7 @@ tar -C /opt/cognara/releases/main-<sha> -xzf main-<sha>.tar.gz
 
 ## 明确边界
 
-- 不在 ECS 上编译 Go / 安装完整 frontend `node_modules`
+- 默认不在 ECS 上安装完整 frontend `node_modules`；`cognara-server` 因 glibc 兼容在目标机低并发编译
 - 不把密钥写入 release override
 - 不自动执行破坏性数据库迁移（迁移仍须显式运维步骤）
 - A/B/C 全量 MySQL integration（带 seed）在 CI 中为 progressive（`continue-on-error`）；connection smoke 为硬门禁

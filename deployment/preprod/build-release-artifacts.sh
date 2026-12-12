@@ -24,11 +24,31 @@ python3 "$REPO/scripts/import-source.py"
 
 echo "go=$(go env GOVERSION || true)"
 
+# GitHub ubuntu-latest glibc is newer than Alibaba Cloud Linux 2.32.
+# Default: ship sources and compile cognara-server on the target host
+# (see remote-activate-release.sh). Set BUILD_LINUX_BINARY=1 to also
+# attempt a CI-local binary for same-glibc targets.
+if [[ "${BUILD_LINUX_BINARY:-0}" == "1" ]]; then
+  (
+    cd "$REPO/backend/platform"
+    CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -tags=nomsgpack -trimpath \
+      -ldflags="-s -w" -o "$OUT/runtime/bin/cognara-server" ./cmd/cognara-server
+  )
+else
+  echo "skipping CI cognara-server binary (will build on target host)"
+  printf '%s\n' "build-on-host" >"$OUT/runtime/bin/BUILD_ON_HOST"
+fi
+# Vendor Go modules so the target host can build offline / without GOPROXY.
 (
   cd "$REPO/backend/platform"
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags=nomsgpack -trimpath \
-    -ldflags="-s -w" -o "$OUT/runtime/bin/cognara-server" ./cmd/cognara-server
+  go mod vendor
 )
+# Ship platform sources needed for on-host go build.
+mkdir -p "$OUT/backend"
+rsync -a --delete \
+  --exclude '**/node_modules' \
+  --exclude '**/.git' \
+  "$REPO/backend/platform/" "$OUT/backend/platform/"
 
 (
   cd "$REPO/frontend"
@@ -74,12 +94,18 @@ printf '%s\n' "$SHA" >"$OUT/GIT_SHA"
 printf '%s\n' "$NAME" >"$OUT/RELEASE_NAME"
 cp -a "$REPO/deployment/preprod/cognara-fg-main.service.template" "$OUT/runtime/"
 cp -a "$REPO/deployment/preprod/remote-activate-release.sh" "$OUT/runtime/"
-chmod +x "$OUT/runtime/bin/cognara-server" "$OUT/runtime/remote-activate-release.sh"
+chmod +x "$OUT/runtime/remote-activate-release.sh"
+if [[ -f "$OUT/runtime/bin/cognara-server" ]]; then
+  chmod +x "$OUT/runtime/bin/cognara-server"
+  ls -lh "$OUT/runtime/bin/cognara-server"
+else
+  ls -lh "$OUT/runtime/bin/BUILD_ON_HOST"
+fi
 
 ARCHIVE="${ARCHIVE_PATH:-$REPO/dist/${NAME}.tar.gz}"
 mkdir -p "$(dirname "$ARCHIVE")"
 tar -C "$OUT" -czf "$ARCHIVE" .
-ls -lh "$OUT/runtime/bin/cognara-server" "$ARCHIVE"
+ls -lh "$ARCHIVE"
 echo "ARTIFACT_ARCHIVE=$ARCHIVE"
 echo "RELEASE_NAME=$NAME"
 echo "GIT_SHA=$SHA"

@@ -30,12 +30,61 @@ bin="${RELEASE_DIR}/runtime/bin/cognara-server"
 dist="${RELEASE_DIR}/frontend/dist/index.html"
 abc_src="${RELEASE_DIR}/modules/ontologymodel/backend/src/cognitive_platform"
 de_app="${RELEASE_DIR}/ontoexec/app"
-[[ -x "$bin" ]] || { echo "missing binary $bin" >&2; exit 1; }
+platform_src="${RELEASE_DIR}/backend/platform"
 [[ -f "$dist" ]] || { echo "missing frontend $dist" >&2; exit 1; }
 [[ -d "$abc_src" ]] || { echo "missing A/B/C tree $abc_src" >&2; exit 1; }
 [[ -d "$de_app" ]] || { echo "missing D/E tree $de_app" >&2; exit 1; }
 
-mkdir -p "$DATA_DIR" "${RELEASE_DIR}/runtime/accept" "${RELEASE_DIR}/backend/platform"
+mkdir -p "$DATA_DIR" "${RELEASE_DIR}/runtime/accept" "${RELEASE_DIR}/backend/platform" "${RELEASE_DIR}/runtime/bin"
+
+build_cognara_on_host() {
+  local marker="${RELEASE_DIR}/runtime/bin/BUILD_ON_HOST"
+  local need=0
+  if [[ -f "$marker" ]]; then
+    need=1
+  elif [[ ! -x "$bin" ]]; then
+    need=1
+  elif ! "$bin" -h >/dev/null 2>&1 && ! ldd "$bin" >/dev/null 2>&1; then
+    need=1
+  fi
+  if [[ "$need" != "1" ]]; then
+    return 0
+  fi
+  [[ -d "$platform_src/cmd/cognara-server" ]] || {
+    echo "missing platform sources for host build: $platform_src" >&2
+    exit 1
+  }
+  command -v go >/dev/null || { echo "go toolchain required on host for cognara-server build" >&2; exit 1; }
+  # Free RAM on 2GiB hosts before compiling (services restart later in this script).
+  for unit in cognara-fg-main weknora-server cognara-ui neo4j keycloak ontoexec; do
+    if systemctl is-active --quiet "$unit" 2>/dev/null; then
+      echo "stopping $unit for host go build"
+      systemctl stop "$unit" || true
+    fi
+  done
+  sync || true
+  echo "building cognara-server on host (glibc-compatible)..."
+  (
+    cd "$platform_src"
+    export GOMAXPROCS="${GOMAXPROCS:-1}"
+    export GOTOOLCHAIN=local
+    export GOMEMLIMIT="${GOMEMLIMIT:-700MiB}"
+    modflag=(-mod=mod)
+    [[ -d vendor ]] && modflag=(-mod=vendor)
+    CGO_ENABLED=1 go build "${modflag[@]}" -tags=nomsgpack -trimpath \
+      -ldflags="-s -w" -o "$bin" ./cmd/cognara-server
+  )
+  chmod +x "$bin"
+  rm -f "${RELEASE_DIR}/runtime/bin/BUILD_ON_HOST"
+  echo "host build ok: $bin"
+}
+
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "DRY_RUN: would ensure cognara-server binary at $bin"
+else
+  build_cognara_on_host
+  [[ -x "$bin" ]] || { echo "missing binary $bin" >&2; exit 1; }
+fi
 
 wait_http() {
   local url="$1" label="$2" n="${3:-30}"
