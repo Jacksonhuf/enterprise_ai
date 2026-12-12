@@ -1,4 +1,4 @@
-﻿"""D2 能力路由。一次任务只跑一种主能力。"""
+"""D2 能力路由。一次任务只跑一种主能力。"""
 from __future__ import annotations
 
 import time
@@ -114,7 +114,8 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
             step["rule_ref"] = ref
             step["ref"] = ref
             rules.append({"id": ref, "version": "1.0.0",
-                          "inputs": payload.get("inputs") or {}, "result": out["value"]})
+                          "inputs": payload.get("inputs") or {}, "result": out["value"],
+                           "detail": out.get("detail")})
             data = {"value": out["value"], "detail": out.get("detail"),
                 "row_count": out.get("row_count", 1), "rows": out.get("rows") or [],
                 "reason": out.get("reason"), "missing": out.get("missing")}

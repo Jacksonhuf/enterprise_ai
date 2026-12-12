@@ -13,6 +13,12 @@ test("supported result table renders quantities as business sentences", () => {
   const view = businessEvidence({calculation_basis: {rules_applied: [{result: {detail: {columns: [{name:"物料"},{name:"需求量"},{name:"当前可用"},{name:"原始缺口"}], rows: [["芯片",336.6,60,276.6]]}}}]}}, {});
   assert.match(view.conclusion, /芯片：需要 336.6，当前可用 60，原始缺口 276.6/);
 });
+test("scalar rule outcome keeps the same business detail used by the answer", () => {
+  const view = businessEvidence({calculation_basis: {rules_applied: [{id:"rule.fg.so1002_replenishment", result:true, detail:{columns:[{name:"物料"},{name:"需求量"},{name:"当前可用"},{name:"原始缺口"}], rows:[["芯片",336.6,60,276.6]]}}]}}, {});
+  assert.match(view.conclusion, /芯片：需要 336.6，当前可用 60，原始缺口 276.6/);
+  assert.doesNotMatch(view.conclusion, /无法|true/);
+});
+
 test("missing rule content or calculation facts never becomes an invented conclusion", () => {
   const view = businessEvidence({calculation_basis: {steps: [{ok:true}], result_digest:"abc"}}, {graph:{nodes:[{type:"业务规则",content:"unknown_rule"}]}});
   assert.match(view.ruleResult, /未提供规则正文/);

@@ -19,7 +19,7 @@ export function businessEvidence(value: unknown, graph: unknown) {
     const qty = number(inputs.target_quantity);
     if (qty !== null) facts.push(`本次按目标订单数量 ${qty} 计算。`);
     const result = record(rule.result);
-    const detail = record(result.detail);
+    const detail = record(rule.detail || result.detail);
     // The registered rule returns its result table in detail; old records may store it directly.
     const table = Array.isArray(detail.rows) ? detail : result;
     const columns = list(table.columns).map(c => String(record(c).name || ""));

@@ -1115,6 +1115,18 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
         )
     upstream = evidence.get("upstream") or {}
     result_digest = evidence.get("result_digest", "")
+    rules = [dict(rule) if isinstance(rule, dict) else rule
+             for rule in (evidence.get("rules_applied") or [])]
+    # Historical records kept the scalar rule outcome but omitted its table.
+    # Restore only from this execution's owned task, never another message.
+    if task and len(rules) == 1 and isinstance(rules[0], dict) and not rules[0].get("detail"):
+        task_result = dict(task).get("result") or {}
+        if isinstance(task_result, str):
+            task_result = loads_json(task_result)
+        data = task_result.get("data") or {} if isinstance(task_result, dict) else {}
+        detail = data.get("detail") if isinstance(data, dict) else None
+        if isinstance(detail, dict):
+            rules[0]["detail"] = detail
     return {
         "execution_id": execution_id,
         "status": status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS",
@@ -1128,7 +1140,7 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
         ],
         "calculation_basis": {
             "steps": evidence.get("steps") or evidence.get("plan") or [],
-            "rules_applied": evidence.get("rules_applied") or [],
+            "rules_applied": rules,
             "result_digest": result_digest,
             "limitations": [
                 "证据来自 D/E 平台库；不等同于 G2 审计回传",
