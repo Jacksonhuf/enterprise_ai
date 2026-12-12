@@ -47,6 +47,7 @@ func TestValidationChatPrefersB2MetricOverDemoService(t *testing.T) {
 }
 
 func TestB2ShortageMetricConsumesTargetQuantityThroughDE(t *testing.T) {
+	t.Setenv("COGNARA_CONTRACT_CAPTURE", "")
 	f := setupDEWithDownstream(t, "integrated")
 	metricAssetID := "6e06968946e1884650d4a753851ec88d"
 	if err := f.store.Update(func(st *app.State) error {
