@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	defaultChatTimeout       = 120 * time.Second
-	defaultStreamIdleTimeout = 90 * time.Second
-	maxResponseBytes         = 4 << 20
+	defaultChatTimeout   = 300 * time.Second
+	defaultStreamTimeout = 600 * time.Second
+	maxResponseBytes     = 4 << 20
 )
 
 type Config struct {
@@ -178,7 +178,7 @@ func (c *Client) Chat(ctx context.Context, messages []Message, opts *Options) (*
 }
 
 func (c *Client) ChatStream(ctx context.Context, messages []Message, opts *Options) (<-chan StreamEvent, error) {
-	ctx, cancel := context.WithTimeout(ctx, defaultStreamIdleTimeout)
+	ctx, cancel := context.WithTimeout(ctx, defaultStreamTimeout)
 	req, err := c.newRequest(ctx, messages, opts, true)
 	if err != nil {
 		cancel()
