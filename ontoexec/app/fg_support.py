@@ -944,30 +944,69 @@ def service_steps_allowed(definition: dict[str, Any]) -> None:
             )
 
 
+REAL_SHORTAGE_METRIC_ASSET_ID = "6e06968946e1884650d4a753851ec88d"
+REAL_SHORTAGE_METRIC_DIGEST = (
+    "8043641b85a3d1c8d7a7eb54a0939faf3237f002c55c4d351e51d04ca6a15704"
+)
+
+
 def asset_context_items(asset_id: str, level: str) -> dict[str, Any]:
     if asset_id == "inventory-policy":
         readiness = "NOT_APPLICABLE"
         definition = "库存可用量口径需核对在途与占用；分析不等于交期承诺。"
-    elif asset_id == "chip-gap-metric":
+        return {
+            "asset_id": asset_id,
+            "resolved_version": "v1",
+            "professional_content": {
+                "definition": definition,
+                "as_of": "2026-04-02",
+            },
+            "execution_readiness": readiness,
+            "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"],
+            "related_refs": [],
+        }
+    if asset_id == "chip-gap-metric":
         # Integrated native D metrics do not implement this F/G catalog metric's
         # parameters/result contract. Enabling C2 alone cannot make it executable.
         readiness = "NOT_READY"
         definition = "原始缺口=max(生产需求×单位用量×损耗系数−当前可用量,0)"
-    else:
-        raise DeError("ASSET_UNAVAILABLE", "Asset not in F/G catalog")
-    return {
-        "asset_id": asset_id,
-        "resolved_version": "v1",
-        "professional_content": {
-            "definition": definition,
-            "as_of": "2026-04-02",
-        },
-        "execution_readiness": readiness,
-        "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"] + (
-            ["该指标尚未接通受支持的执行契约；上下文回执不代表允许执行"]
-            if readiness == "NOT_READY" else []),
-        "related_refs": [],
-    }
+        return {
+            "asset_id": asset_id,
+            "resolved_version": "v1",
+            "professional_content": {
+                "definition": definition,
+                "as_of": "2026-04-02",
+            },
+            "execution_readiness": readiness,
+            "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"] + (
+                ["该指标尚未接通受支持的执行契约；上下文回执不代表允许执行"]
+                if readiness == "NOT_READY" else []),
+            "related_refs": [],
+        }
+    if asset_id == REAL_SHORTAGE_METRIC_ASSET_ID:
+        definition = "max(0, customer_orders.quantity - inventory.available_qty)"
+        return {
+            "asset_id": asset_id,
+            "resolved_version": "v1",
+            "professional_content": {
+                "title": "物料缺口数量",
+                "definition": definition,
+                "definition_digest": REAL_SHORTAGE_METRIC_DIGEST,
+                "object_id": "metric-shortage-qty",
+                "as_of": "2026-04-02",
+            },
+            "execution_readiness": "READY",
+            "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"],
+            "related_refs": [],
+            "asset": {
+                "kind": "B2_METRIC",
+                "status": "EFFECTIVE",
+                "professional_ref": {"object_id": "metric-shortage-qty"},
+                "digest": REAL_SHORTAGE_METRIC_DIGEST,
+                "lifecycle_revision": 1,
+            },
+        }
+    raise DeError("ASSET_UNAVAILABLE", "Asset not in F/G catalog")
 
 
 def resource_projection(resource_id: str) -> dict[str, Any]:
