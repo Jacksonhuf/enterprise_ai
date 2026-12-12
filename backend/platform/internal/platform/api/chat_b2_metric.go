@@ -217,7 +217,11 @@ func (s *Server) executeValidationMetric(
 	}
 	if json.Unmarshal(contextRaw, &contextBody) != nil || contextBody.Receipt == "" ||
 		len(contextBody.Items) != 1 || contextBody.Items[0].ID != assetID ||
-		contextBody.Items[0].Version == "" || contextBody.Items[0].Ready != "READY" {
+		contextBody.Items[0].Version == "" {
+		return false, nil
+	}
+	ready := contextBody.Items[0].Ready
+	if ready != "READY" && ready != "PROFESSIONAL_ONLY" {
 		return false, nil
 	}
 	body := map[string]any{
