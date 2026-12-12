@@ -4,9 +4,9 @@ from dataclasses import dataclass
 import re
 
 from cognitive_platform.domains.b_cognition.b1_model import B1Error, Model, Version
-from cognitive_platform.domains.b_cognition.b2_model import B1Reference, B2Error, B2Reference
+from cognitive_platform.domains.b_cognition.b2_model import B1Reference, B2Error, B2Reference, Logic
 from cognitive_platform.domains.b_cognition.b32_model import (
-    B32Error, B3Reference, ReferenceUse, ResourceReference, SemanticReference,
+    B32Error, B3Reference, ReferenceUse, ResourceReference, SemanticReference, local_positions,
 )
 from cognitive_platform.domains.b_cognition.b32_service import professional_scope
 from cognitive_platform.domains.c_resources.c1_model import C1Error
@@ -103,6 +103,14 @@ class ReferenceReader:
             raise AuthorizationDenied()
         return dict(row, title=text(row["title"], 160))
 
+    def check_condition(self, evidence, basis):
+        contract = self._b2.rule_contract(evidence, basis.rule)
+        expression = contract.expression
+        names = {node.name for node in (*(expression.applies or ()), *expression.decision) if not isinstance(node, Logic)}
+        if (contract.reference != basis.rule or set(basis.inputs) != {item.name for item in expression.inputs}
+                or not set(basis.evidence) <= names):
+            raise B32Error("REFERENCE_UNAVAILABLE")
+
     def check(self, evidence, target):
         try:
             if isinstance(target, SemanticReference):
@@ -120,7 +128,9 @@ class ReferenceReader:
             elif isinstance(target, B3Reference):
                 if self._b3_category is None:
                     raise AuthorizationDenied()
-                self._b3_category(target.kind).exact(evidence, target.object_id, target.revision, target.digest)
+                row = self._b3_category(target.kind).exact(evidence, target.object_id, target.revision, target.digest)
+                if target.local:
+                    local_positions(row.definition, target.local)
             elif isinstance(target, ResourceReference):
                 self.resource(evidence, target)
             else:
@@ -169,6 +179,8 @@ class FormalReferences:
                 versions[ref] = self._effective.resolve(evidence, ref)
             version = versions[ref]
         actual, compatibility = self.match_version(evidence, use, version)
+        if isinstance(actual, B3Reference) and actual.local:
+            self._reader.check(evidence, actual)
         if isinstance(actual, SemanticReference) and actual.iri is not None:
             self._reader.check(evidence, actual)
         return ResolvedReference(version.asset_id, actual, version.lifecycle_revision, compatibility)
@@ -246,14 +258,15 @@ class AnalysisApprovals(ProfessionalApprovals):
         seen, ancestors, resolved = set(), set(), {}
 
         def visit(reference):
-            identity = (reference.kind, reference.object_id)
+            identity = (reference.kind, reference.object_id, reference.revision, reference.digest, reference.local)
             if identity in ancestors or len(seen) + len(ancestors) >= 64:
                 raise AuthorizationDenied()
             if reference in seen:
                 return
             ancestors.add(identity)
             service = self._category(reference.kind)
-            for use in service.dependencies(evidence, reference.object_id, reference.revision, reference.digest):
+            kwargs = {"local": reference.local} if reference.local else {}
+            for use in service.dependencies(evidence, reference.object_id, reference.revision, reference.digest, **kwargs):
                 if use.necessity != "REQUIRED":
                     continue
                 if self._formal is None:

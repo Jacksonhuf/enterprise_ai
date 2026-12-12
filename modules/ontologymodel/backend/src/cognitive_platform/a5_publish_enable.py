@@ -195,7 +195,8 @@ class PublishAndEnableService:
         if request.expires_at <= self._clock():
             raise AuthorizationDenied()
         release = self._a5.publish(evidence, request.key.mapping_id, request.revision,
-                                   expected_generation=request.expected_generation, operation_id=request.operation_id)
+                                   expected_generation=request.expected_generation, operation_id=request.operation_id,
+                                   expected_candidate_digest=request.mapping_digest, expected_asset_id=request.key.asset_id)
         guard = PublicationGuard(operation_id=request.operation_id, before=request.before,
                                  mapping_revision=request.revision, mapping_digest=request.mapping_digest,
                                  approval_ref=release.approval_ref)

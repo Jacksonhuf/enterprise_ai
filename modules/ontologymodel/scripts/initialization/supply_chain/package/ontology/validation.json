@@ -1,0 +1,20 @@
+{
+  "baseline_file_lf_sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+  "baseline_rdf_sha256": "381f7268e121f01dbff15e679667ee3c38de92311213b6002d4a63b221a915b4",
+  "baseline_triples": 1315,
+  "member": "B1_supply_chain_ontology_v1.2.0.ttl",
+  "member_sha256": "b6eb64dd188ea771f868e604fd70d7a6a18847cceb4ed9b4fd442451a4355952",
+  "package_sha256": "00da577501d1257507d3da63dc73b76bf600723d8a977459924b92223d66fc9b",
+  "triples": 1494,
+  "types": {
+    "Class": 40,
+    "DatatypeProperty": 163,
+    "ObjectProperty": 76
+  },
+  "validation_profile": {
+    "1": "PASSED",
+    "2": "PASSED",
+    "3": "PASSED",
+    "4": "NOT_APPLICABLE"
+  }
+}

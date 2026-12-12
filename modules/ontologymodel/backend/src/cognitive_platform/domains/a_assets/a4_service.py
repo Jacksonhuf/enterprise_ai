@@ -20,7 +20,7 @@ from .a123_model import AssetError, AssetKind, B2_TYPES, B3_TYPES, SubjectRef, t
 from .a4_bundle import assemble
 from .a4_model import (
     A4Error, AssociationKind, ConsumerContextQuery, ContextLevel, ContextQuery, DirectAssociation, DiscoverQuery,
-    ExactReference, ExecutionCandidate,
+    ContextBudget, ContextReference, ExactReference, ExecutionCandidate, KnowledgeQuery,
     MAX_CANDIDATES, MAX_LINKS, MAX_RESPONSE_BYTES, OBSERVATION_SECONDS, Status, View, asset_key,
 )
 from .a4_rank import ambiguous, rank, reference
@@ -134,7 +134,8 @@ class A4Service:
     def __init__(self, assets, lifecycle, b1, approvals, *, access, discovery_scope=None,
                  associations=None, execution_references=None, compatibility=None, b2=None, search_sources=None,
                  projection=None, projection_evidence=None, identity_provider=None, cursor_key=None,
-                 b32=None, formal_references=None, b3=None):
+                 b32=None, formal_references=None, b3=None, condition_reader=None):
+        self._condition_reader = condition_reader
         self._assets = assets
         self._lifecycle = lifecycle
         self._b1 = b1
@@ -583,27 +584,6 @@ class A4Service:
         except Exception:
             return None
 
-    def _exact_context(self, observe, asset_id, event, expected):
-        if self._projection is None or self._search_sources is None:
-            raise A4Error("UNAVAILABLE")
-        if asset_id not in self._candidate_ids(observe, View.CONSUMER):
-            raise AuthorizationDenied()
-        observe.authorize("a4.discover", "a4.catalog", _scope(asset_id))
-        observe.authorize("a4.projection.read", "a4.asset", _scope(asset_id))
-        version = event.version
-        if (version.key.version, version.digest, version.lifecycle_revision) != (
-                expected.version, expected.digest, expected.activation_revision):
-            raise AuthorizationDenied()
-        self._professional(observe, version)
-        result = asdict(expected)
-        if expected.iri is not None:
-            if version.key.ref.kind is not AssetKind.B1_MODEL:
-                raise AuthorizationDenied()
-            revision = observe.need(self._search_sources.exact_unit, version, expected.iri, expected.semantic_kind)
-            if revision != expected.annotation_revision:
-                raise AuthorizationDenied()
-        return result
-
     def get_context(self, evidence, asset_id, *, level=ContextLevel.SUMMARY, view=View.CONSUMER, exact=None):
         if not asset_key(asset_id):
             raise AuthorizationDenied()
@@ -611,61 +591,16 @@ class A4Service:
             raise A4Error("INVALID_REQUEST")
         if exact is not None and (type(exact) is not ExactReference or view is not View.CONSUMER):
             raise A4Error("INVALID_REQUEST")
-        observe = _Observation(self._access, evidence)
-        scoped = self._projection is not None and view is View.CONSUMER
-        if scoped and asset_id not in self._candidate_ids(observe, view):
-            raise AuthorizationDenied()
-        event, summary, owner = self._summary(observe, asset_id, level, view)
-        verify_summary = level is ContextLevel.SUMMARY and view is View.CONSUMER and (
-            event.version.key.ref.kind in B2_TYPES or event.version.key.ref.kind in B3_TYPES
-            or self._search_sources is not None
-        )
-        if verify_summary:
-            professional = self._professional(observe, event.version)
-        result = {"level": level.value, "asset": summary}
-        if exact is not None:
-            result["exact_reference"] = self._exact_context(observe, asset_id, event, exact)
-        if level is not ContextLevel.SUMMARY:
-            professional = self._professional(observe, event.version)
-            links = self._links(observe, asset_id)
-            references = self._execution(observe, event.version) if level is ContextLevel.EXECUTION_CONTEXT else None
-            current_links = self._links(observe, asset_id)
-            if current_links["visibility"] == "VISIBLE_ONLY":
-                current_links["items"] = [item for item in current_links["items"] if item in links["items"]]
-            if links["visibility"] == "UNAVAILABLE":
-                current_links = links
-            result.update(professional=professional, associations=current_links)
-            if level is ContextLevel.EXECUTION_CONTEXT:
-                current_references = self._execution(observe, event.version)
-                if (references is None or current_references is None
-                        or current_references["dependency"] != references["dependency"]
-                        or current_references["compatibility_ref"] != references["compatibility_ref"]
-                        or current_references["config_ref"] != references["config_ref"]):
-                    references = None
-                elif current_references["evidence_id"] != references["evidence_id"]:
-                    references["evidence_id"] = None
-                result["execution"] = {
-                    "status": "COMPATIBLE" if references is not None else "NOT_READY",
-                    "references": references,
-                    "hint": "Revalidate authorization and exact dependencies at execution.",
-                }
-            if professional != self._professional(observe, event.version):
-                raise A4Error("UNAVAILABLE")
-        current_event, current_summary, current_owner = self._summary(observe, asset_id, level, view)
-        if event != current_event or summary != current_summary:
-            raise A4Error("UNAVAILABLE")
-        if verify_summary and professional != self._professional(observe, event.version):
-            raise A4Error("UNAVAILABLE")
-        if exact is not None:
-            self._exact_context(observe, asset_id, current_event, exact)
-        if scoped and asset_id not in self._candidate_ids(observe, view):
-            raise AuthorizationDenied()
-        summary["owner"] = owner if owner == current_owner else None
-        self._context_access(observe, asset_id, level, view)
-        return _bound(result)
+        query = ContextQuery((ContextReference(asset_id, exact),), level=level, view=view, depth=0,
+                             budget=ContextBudget(seconds=int(OBSERVATION_SECONDS), response_bytes=MAX_RESPONSE_BYTES))
+        return assemble(self, _Observation, evidence, query, metadata=True)
+
+    def read_context(self, evidence, reference, **options):
+        """Read one professional root under exactly the same policy as a multi-root KnowledgeQuery."""
+        return self.get_context_bundle(evidence, KnowledgeQuery((reference,), **options))
 
     def get_context_bundle(self, evidence, query):
-        if type(query) not in (ContextQuery, ConsumerContextQuery):
+        if type(query) not in (ContextQuery, ConsumerContextQuery, KnowledgeQuery):
             raise A4Error("INVALID_REQUEST")
         return assemble(self, _Observation, evidence, query)
 

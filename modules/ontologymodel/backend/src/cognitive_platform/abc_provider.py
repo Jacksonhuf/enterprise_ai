@@ -33,7 +33,9 @@ from cognitive_platform.domains.b_cognition.b1_model import Version
 from cognitive_platform.domains.b_cognition.b1_mysql import MySQLRepository as B1Repository
 from cognitive_platform.domains.b_cognition.b1_search import B1Search
 from cognitive_platform.domains.b_cognition.b1_service import B1Service
-from cognitive_platform.domains.b_cognition.b2_model import B2Reference
+from cognitive_platform.domains.b_cognition.b2_model import (
+    B2Reference, MetricSlice, MetricSourceSelection, ReviewedMetricSource,
+)
 from cognitive_platform.domains.b_cognition.b2_mysql import MySQLRepository as B2Repository
 from cognitive_platform.domains.b_cognition.b2_service import B2Service
 from cognitive_platform.domains.b_cognition.b32_model import B3Reference
@@ -42,6 +44,8 @@ from cognitive_platform.domains.b_cognition.b3_service import B3Service
 from cognitive_platform.domains.c_resources.c1_mysql import MySQLRepository as C1Repository
 from cognitive_platform.domains.c_resources.c1_service import C1Service
 from cognitive_platform.domains.c_resources.c2_dependencies import PublicDependencies, UpstreamReadiness
+from cognitive_platform.domains.c_resources.c2_fact_evidence import FactRequest, VerifiedFacts
+from cognitive_platform.domains.c_resources.c2_fact_ports import FactPortProviders
 from cognitive_platform.domains.c_resources.c2_model import (
     AuditPort, ConfigRef, ConfirmationAuthority, Limits, QueryProvider, QueryRequest, QueryResult, RuntimeKey,
     RuntimeStatus, ScopeAuthority,
@@ -95,6 +99,9 @@ class AnnotationVerifier(Protocol):
 class B2Dependencies:
     connect: Connect
     reviews: B2Reviews
+    metric_source_reader: Callable[
+        [object, B2Reference, MetricSourceSelection, MetricSlice], ReviewedMetricSource | None,
+    ] | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -125,6 +132,7 @@ class AbcProviders:
     resolve_effective: EffectiveVersionReader
     assets: AssetService
     models: B1Service
+    c2_facts: Callable[[object, FactRequest], VerifiedFacts] | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -178,6 +186,7 @@ def build_abc_providers(
     b3: B3Dependencies | None = None,
     responsibility_directory: ResponsibilityDirectory | None = None,
     execution_references: ExecutionReferences | None = None,
+    fact_providers: FactPortProviders | None = None,
 ) -> AbcProviders:
     """Build read/query services without opening any of the supplied connections."""
     if not isinstance(connections, AbcConnections):
@@ -217,6 +226,10 @@ def build_abc_providers(
         if not isinstance(b2, B2Dependencies) or not callable(b2.connect):
             raise TypeError("b2 must be B2Dependencies with a callable connection factory")
         _require_method("b2.reviews", b2.reviews, "read_approval")
+        if b2.metric_source_reader is not None and not callable(b2.metric_source_reader):
+            raise TypeError("b2.metric_source_reader must be callable")
+    if fact_providers is not None and not isinstance(fact_providers, FactPortProviders):
+        raise TypeError("fact_providers must be FactPortProviders")
     if b3 is not None:
         if not isinstance(b3, B3Dependencies) or not callable(b3.connect):
             raise TypeError("b3 must be B3Dependencies with a callable connection factory")
@@ -236,8 +249,10 @@ def build_abc_providers(
     b1_approval = B1LifecycleAdapter(b1, reviewer_verifier=reviewer_verifier)
     c1 = C1Service(C1Repository(connections.c1), **providers)
     mappings = MappingRepository(connections.a5)
-    a5 = A5Service(mappings, b1=b1, c1=c1, structure=structure_reader, **providers)
-    b2_service = B2Service(B2Repository(b2.connect), access=access, semantic=semantic) if b2 else None
+    a5 = A5Service(mappings, b1=b1, c1=c1, structure=structure_reader,
+                   publication_version=lambda evidence, ref: effective.resolve(evidence, ref), **providers)
+    b2_service = B2Service(B2Repository(b2.connect), access=access, semantic=semantic,
+                           metric_source_reader=b2.metric_source_reader) if b2 else None
     references = ReferenceReader(
         b1=b1, semantic=semantic, b2=b2_service, c1=c1,
         b3_category=(lambda kind: b3_service.for_kind(kind)) if b3 else None,
@@ -279,10 +294,15 @@ def build_abc_providers(
     )
     dependencies = PublicDependencies(a5=a5, b1=b1, c1=c1, a6=lifecycle, approvals=b1_approval,
                                       readiness=resource_readiness)
+    fact_ports = None
+    if fact_providers is not None and b2 is not None and b2.metric_source_reader is not None:
+        fact_ports = fact_providers.bind(b2_service)
     c2 = C2Service(
         MySQLRuntimeRepository(connections.c2), dependencies=dependencies,
         ontop=OntopAdapter(deployment_resolver, c2_limits), access=access, identities=identity_provider,
         confirmations=confirmation_authority, scopes=scope_authority, audit=audit_port, limits=c2_limits,
+        facts=fact_ports,
     )
     return AbcProviders(_A4Consumer(a4), _C2Query(c2), c2.get_runtime_status, access.authorize,
-                        lifecycle.resolve_effective, assets, b1)
+                        lifecycle.resolve_effective, assets, b1,
+                        c2_facts=c2.execute_verified_facts if fact_ports is not None else None)

@@ -17,6 +17,8 @@
 | `./docs/05-engineering/03_platform_technical_decision_and_engineering_reference_v0.3.md` | V0.3 | 技术决策、演进、DEV-REFERENCE、PoC与OPEN | CURRENT_REFERENCE_BASELINE | 总体架构V0.3；修订登记V0.3 |
 | `./docs/06-handoffs/03_technical_architecture_handoff_v0.3.md` | V0.3 | 第三阶段技术→详细设计、工程实施、Codex交接 | CURRENT_HANDOFF | 最新业务、产品、架构、修订和工程参考 |
 
+技术 V0.3 含 2026-12-13 T04 第 15 章增量，范围及独立验证状态见修订登记。[技术架构](./03-architecture/03_platform_technical_architecture_consolidated_v0.3.md) · [修订登记](./03-architecture/03_baseline_revision_guide_v0.3.md)。
+
 ## 2. 权威与读取顺序
 
 1. **第一阶段业务权威**：先读`01_platform_blueprint_v1.2.md`、`01_capability_catalog_v1.2.md`、`01_decision_log_v1.2.md`。保留原业务定义、24项二级能力、CAP与DEC历史。

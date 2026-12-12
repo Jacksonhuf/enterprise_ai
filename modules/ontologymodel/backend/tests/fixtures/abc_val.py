@@ -34,6 +34,7 @@ from cognitive_platform.domains.a_assets.a6_model import ProfessionalVersion
 from cognitive_platform.domains.a_assets.a6_service import (
     B1LifecycleAdapter, LifecycleService, ReviewClaim, ReviewDecision, ReviewerAuthorization,
 )
+from cognitive_platform.domains.a_assets.be11_professional import EffectiveVersions
 from cognitive_platform.domains.b_cognition.b1_service import B1Service
 from cognitive_platform.domains.c_resources.c1_service import C1Service
 from cognitive_platform.domains.c_resources.c2_dependencies import PublicDependencies
@@ -350,7 +351,8 @@ class Scenario:
         store = Memory()
         self.journal = Journal()
         store.mark_operation_published = self.journal.mark_published
-        self.a5 = A5Service(store, b1=self.b1, c1=self.c1, structure=self.proofs, **providers)
+        self.a5 = A5Service(store, b1=self.b1, c1=self.c1, structure=self.proofs,
+                            publication_version=lambda evidence, ref: effective.resolve(evidence, ref), **providers)
         self.assets = AssetService(AssetStore(), ProfessionalSources(b1=self.b1, c1=self.c1, a5=self.a5),
                                    directory=self, **providers)
         self.approval = B1LifecycleAdapter(self.b1, reviewer_verifier=self)
@@ -358,6 +360,7 @@ class Scenario:
         self.compatibility = ExactCompatibility(self.registry)
         self.lifecycle = LifecycleService(LifecycleStore(), self.assets, self.approval,
                                           compatibility=self.compatibility, **providers)
+        effective = EffectiveVersions(self.assets, self.lifecycle, self.approval)
         self.package, asset = register_model(self.b1, self.assets, self.operator)
         security.allowed_scopes.add(f"a1/asset/{asset}")
         self.event = self.lifecycle.activate(self.operator, asset, ProfessionalVersion(ASSET, VERSION.version),

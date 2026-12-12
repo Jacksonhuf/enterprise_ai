@@ -1,9 +1,15 @@
 """Internal application service for C1 professional metadata."""
 
+from datetime import UTC, datetime
+from hashlib import sha256
+import json
+
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
+from cognitive_platform.shared.security_context import CallMode, SecurityContext
 
-from .c1_model import C1Error, DataResource, DataSource, Derivative, text, valid_id
+from .c1_model import C1Error, DataResource, DataSource, Derivative, Relational, text, valid_id
+from .c1_structure import NativeRelation, RelationObservation, RelationReadiness
 
 _SOURCE_KIND = {
     "RELATIONAL": "MYSQL",
@@ -33,10 +39,21 @@ def _detail(rows):
     return rows[0]
 
 
+class _DelegatedIdentity:
+    def __init__(self, provider):
+        self._provider = provider
+
+    def authenticate(self, evidence):
+        context = self._provider.authenticate(evidence) if self._provider is not None else None
+        return context if isinstance(context, SecurityContext) and context.mode is CallMode.DELEGATED else None
+
+
 class C1Service:
-    def __init__(self, repository, *, identity_provider=None, policy_provider=None):
+    def __init__(self, repository, *, identity_provider=None, policy_provider=None, relation_reader=None):
         self._repository = repository
         self._access = AccessControl(identity_provider, policy_provider)
+        self._structure_access = AccessControl(_DelegatedIdentity(identity_provider), policy_provider)
+        self._relation_reader = relation_reader
 
     def _authorize(self, evidence, action, *, sources=(), resources=()):
         scope = frozenset([*(f"c1/source/{key}" for key in sources),
@@ -136,6 +153,76 @@ class C1Service:
         if row["kind"] not in ("RELATIONAL", "GRAPH", "DOCUMENT"):
             raise AuthorizationDenied()
         return {key: row[key] for key in ("resource_id", "kind", "title", "supply_mode", "revision")}
+
+    def read_relation_structure(self, evidence, *, source_id, source_revision, resource_id, revision):
+        """Read precise metadata for candidate inspection without granting runtime access."""
+        return self._observe_relation(evidence, source_id, source_revision, resource_id, revision, probe=False)
+
+    def relation_readiness(self, evidence, *, source_id, source_revision, resource_id, revision):
+        """Recheck availability on every call. This conveys no data or query grant."""
+        return self._observe_relation(evidence, source_id, source_revision, resource_id, revision, probe=True)
+
+    def _observe_relation(self, evidence, source_id, source_revision, resource_id, revision, *, probe):
+        sources = _selectors((source_id,))
+        resources = _selectors((resource_id,))
+        _revision(source_revision)
+        _revision(revision)
+        source_scope, resource_scope = f"c1/source/{source_id}", f"c1/resource/{resource_id}"
+        request = AccessRequest("c1.structure.read", "c1.metadata", frozenset((
+            source_scope, resource_scope, f"{source_scope}/revision/{source_revision}",
+            f"{resource_scope}/revision/{revision}",
+        )))
+        read = AccessRequest("c1.read", "c1.metadata", frozenset((source_scope, resource_scope)))
+
+        def authorize():
+            self._structure_access.authorize(evidence, request)
+            self._structure_access.authorize(evidence, read)
+
+        def binding():
+            authorize()
+            with self._repository.transaction(readonly=True) as store:
+                source = _detail(store.list_sources(sources, None))
+                resource = _detail(store.list_resources(resources, sources, kind=None, mode=None, document_id=None,
+                                                        query=None, primary_only=False))
+            if (source["source_id"], source["revision"], source["kind"], resource["resource_id"],
+                resource["revision"], resource["source_id"], resource["kind"]) != (
+                source_id, source_revision, "MYSQL", resource_id, revision, source_id, "RELATIONAL"
+            ):
+                raise C1Error("STRUCTURE_UNAVAILABLE")
+            return source, resource
+
+        try:
+            source, resource = binding()
+            registered = DataSource(**{key: source[key] for key in (
+                "source_id", "kind", "title", "host", "port", "credential_ref",
+            )})
+            registered.validate()
+            physical = resource["location"]
+            location = Relational(database=physical["database"], schema=physical.get("schema"),
+                                  object_name=physical["object_name"], object_type=physical["object_type"],
+                                  supply_mode=resource["supply_mode"])
+            location.validate()
+            if (not registered.credential_ref or location.schema not in (None, location.database)
+                    or self._relation_reader is None):
+                raise C1Error("STRUCTURE_UNAVAILABLE")
+            read_native = self._relation_reader.read_available if probe else self._relation_reader.read
+            native = read_native(registered, location)
+            observed_at = datetime.now(UTC)
+            if not isinstance(native, NativeRelation) or not native.columns or binding() != (source, resource):
+                raise C1Error("STRUCTURE_UNAVAILABLE")
+            authorize()
+        except AuthorizationDenied:
+            raise
+        except Exception:
+            raise C1Error("STRUCTURE_UNAVAILABLE") from None
+        observation = RelationObservation(source_id, source_revision, resource_id, revision,
+                                          location.database, location.object_name, native, observed_at)
+        if not probe:
+            return observation
+        target = (source_id, source_revision, registered.host, registered.port, registered.credential_ref,
+                  resource_id, revision, location.database, location.object_name, location.object_type,
+                  location.supply_mode, native.digest)
+        return RelationReadiness(observation, "c1.mysql." + sha256(json.dumps(target).encode()).hexdigest())
 
     def _read_resources(self, evidence, resource_ids, source_ids, related_ids, *,
                         catalog, kind=None, mode=None, document_id=None, query=None):

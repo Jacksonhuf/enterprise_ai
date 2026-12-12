@@ -1,5 +1,6 @@
 """Validate A5 declarations without reading source data or inferring facts."""
 
+from dataclasses import dataclass
 from hashlib import sha256
 import json
 import re
@@ -12,17 +13,30 @@ _STEM = re.compile(r"(?:urn:[A-Za-z0-9][A-Za-z0-9:._-]*/|https://[A-Za-z0-9.-]+/
 _SCALARS = frozenset(("string", "integer", "decimal", "boolean", "date", "dateTime", "time"))
 
 
+@dataclass(frozen=True)
+class ObservedRelationStructure(RelationStructure):
+    native_digest: str
+
+
 def structure_digest(relations):
     if not relations:
         return None
-    canonical = sorted((row.source_id, row.source_revision, row.resource_id, row.revision, row.database, row.table,
-                        sorted(row.columns)) for row in relations.values())
+    canonical = []
+    for row in relations.values():
+        binding = (row.source_id, row.source_revision, row.resource_id, row.revision, row.database, row.table,
+                   sorted(row.columns))
+        if isinstance(row, ObservedRelationStructure):
+            binding += (row.native_digest,)
+        canonical.append(binding)
+    canonical.sort()
     return sha256(json.dumps(canonical, separators=(",", ":")).encode()).hexdigest()
 
 
 def structure_matches(structure, ref, location):
     return (
         isinstance(structure, RelationStructure)
+        and (not isinstance(structure, ObservedRelationStructure)
+             or (isinstance(structure.native_digest, str) and re.fullmatch(r"[a-f0-9]{64}", structure.native_digest)))
         and (structure.source_id, structure.source_revision, structure.resource_id, structure.revision)
         == (ref.source_id, ref.source_revision, ref.resource_id, ref.revision)
         and (structure.database, structure.table) == (location["database"], location["object_name"])

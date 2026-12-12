@@ -1,0 +1,167 @@
+{
+  "manifest_id": "T04-SUPPLY-SCENARIOS",
+  "version": 1,
+  "purpose": "A05/A06/A07 离线、后续数据准备及端到端共用的 DEMO 输入。清单中的候选引用须经拥有方读回确认，不能当作已发布资产、已授权事实或运行结果。",
+  "reuse_catalog": {
+    "b1_supply_chain": {
+      "authority": "B1",
+      "path": "backend/resources/ontology/B1_supply_chain_ontology_v1.1.ttl",
+      "key": "abc-val/supply-chain@1.1.0",
+      "selection": ["CustomerOrder", "ATPCommitment", "Inventory"],
+      "sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+      "intent": "复用正式包语义候选，读回实际包摘要和版本"
+    },
+    "be11_definitions": {
+      "authority": "B2",
+      "path": "scripts/poc/be11/sample.py",
+      "key": "seed",
+      "selection": ["TERM:be11-ka", "TERM:be11-otd", "METRIC:be11-otd", "RULE:be11-delivery-exception"],
+      "intent": "保留已有定义及 v1 表达，按批准环境读回版本和摘要；本轮不调用 seed"
+    },
+    "be13_method": {
+      "authority": "B3",
+      "path": "scripts/poc/be13/sample.py",
+      "key": "be13-order-fulfilment-analysis",
+      "selection": ["S1", "S2", "S4"],
+      "intent": "复用履约分析和局部引用，不能代替库存或 CR-03 的专业定义"
+    },
+    "abc_val_example": {
+      "authority": "C1 / 业务事实存储",
+      "path": "scripts/poc/abc_val/fixture.sql",
+      "key": "customer_orders:SO1002",
+      "selection": ["customers", "customer_orders", "finished_items"],
+      "intent": "复用订单、客户和物料的场景连接参考；该夹具缺客户等级及承诺明细，BE-11 另用历史原始行"
+    },
+    "a1_registry": {
+      "authority": "A1/A6",
+      "path": "scripts/seeds/a1_minimum_trusted.py",
+      "key": "abc-val/supply-chain@1.1.0",
+      "intent": "按授权读取现有资产绑定和生效版本，避免重复登记"
+    },
+    "abc_val_mapping": {
+      "authority": "A5 / C1 / C2",
+      "path": "scripts/poc/abc_val/scenario.py",
+      "key": "abc-val-chain",
+      "selection": ["abc-val-source", "customers", "customer_orders", "finished_items"],
+      "intent": "复用来源、Mapping 和派生接缝参考；新事实或结果绑定须按拥有方实际资源证据核对"
+    },
+    "c2_preparation": {
+      "authority": "C2",
+      "path": "scripts/seeds/c2_minimum.py",
+      "key": "prepare/activate",
+      "intent": "后续按批准来源和有效 A5 Mapping 验证派生配置，记录实际配置引用"
+    }
+  },
+  "scenarios": {
+    "A05-BE11": {
+      "version": 1,
+      "basis": "保持 BE-11 原口径：按订单先取最大承诺版本、同版最大承诺 ID，再按选定承诺日期左闭右开统计。缺实际交付日不入可判断分母。",
+      "grain": "客户等级 / 承诺期间 / 订单",
+      "unit": "%",
+      "knowledge_refs": ["b1_supply_chain", "be11_definitions", "be13_method"],
+      "fact_sources": {
+        "customers": ["scripts/data_setup/mysql/create-database.sql"],
+        "customer_orders": ["scripts/data_setup/mysql/create-database.sql", "scripts/poc/be11/fixture.sql"],
+        "atp_commitments": ["scripts/data_setup/mysql/create-database.sql", "scripts/poc/be11/fixture.sql"]
+      },
+      "cases": {
+        "key-april": {"tier": "Key", "start": "2026-04-01", "end": "2026-05-01", "orders": ["SO1002", "BE11-SO-05"]},
+        "key-may": {"tier": "Key", "start": "2026-05-01", "end": "2026-06-01", "orders": ["SO1002", "BE11-SO-05"]},
+        "vip-april": {"tier": "VIP", "start": "2026-04-01", "end": "2026-05-01", "orders": ["SO1001"]},
+        "standard-april-boundary": {"tier": "Standard", "start": "2026-04-01", "end": "2026-05-01", "orders": ["SO1004"]},
+        "standard-may-boundary": {"tier": "Standard", "start": "2026-05-01", "end": "2026-06-01", "orders": ["SO1004"]}
+      },
+      "source": "backend/tests/integration/test_be11_mysql.py::test_be11_demo_expected_results_from_isolated_facts，只读复用已提交 SQL 字面输入，不运行集成用例。"
+    },
+    "A05-RVM": {
+      "version": 1,
+      "metric_ref": {"owner": "B2.2", "key": "DEMO-DELIVERY-RATE", "version": 1, "status": "DEMO_CANDIDATE"},
+      "binding_ref": {"owner": "A5", "key": "reviewed-april-plant-a", "status": "DEMO_CANDIDATE"},
+      "fact_authority": "业务事实存储持有交付数据；C1 标识资源，C2 使用有效 A5 配置供给受控结果和事实。",
+      "request": {"basis": "committed-date", "grain": "monthly-plant", "start": "2026-04-01", "end": "2026-05-01", "plant": "A", "unit": "%"},
+      "as_of": "2026-04-15T00:00:00+00:00",
+      "direct_result": {
+        "key": "RVM-RESULT-A-2026-04",
+        "basis": "committed-date",
+        "grain": "monthly-plant",
+        "start": "2026-04-01",
+        "end": "2026-05-01",
+        "plant": "A",
+        "unit": "%",
+        "value": "80.00",
+        "valid_until": "2026-05-02T00:00:00+00:00",
+        "revoked": false,
+        "contributing_plants": ["A"]
+      },
+      "allowed_plants": ["A"],
+      "delivery_details": {
+        "plant": "A",
+        "key_prefix": "DEMO-RVM-DELIVERY-",
+        "groups": [
+          {"first": 0, "count": 24, "on_time": true},
+          {"first": 24, "count": 6, "on_time": false}
+        ]
+      },
+      "coverage": {
+        "RVM-01": "合法直读；零明细与零重算保留为后续 Provider 调用验收",
+        "RVM-02": "日期口径或单位不匹配",
+        "RVM-03": "周粒度、客户等级粒度或其他期间",
+        "RVM-04": "有效期结束、来源撤销",
+        "RVM-05": "行标签 A 但实际聚合贡献为 A+B，仅授权 A",
+        "RVM-06": "用同口径、同范围明细独立计算"
+      },
+      "source": "B 专题 §8.1；历史 P test_opt_abc_metric_paths.py 的 RVM-01/RVM-06；明细按历史 00–29 的稳定键分组合成。"
+    },
+    "A06": {
+      "version": 1,
+      "metric_ref": {"owner": "B2.2", "key": "DEMO-T04-AVAILABLE-INVENTORY", "status": "DEMO_CANDIDATE"},
+      "fact_authority": "现货、预留、在途事实归业务事实存储；C1/A5/C2 的资源、绑定与范围证明待签。",
+      "grain": "工厂 / 物料 / 观察时点 / 集合内业务键",
+      "scope": {"plant": "A", "item": "DEMO-T04-MATERIAL", "observed_at": "2026-04-01T00:00:00+00:00", "unit": "EA"},
+      "allowed_plants": ["A"],
+      "demand": {"key": "DEMO-T04-DEMAND-1", "quantity": 160},
+      "page_complete": {"stock": true, "reserved": true, "transit": true},
+      "facts": [
+        {"collection": "stock", "key": "stock-1", "quantity": 40, "unit": "EA", "observed_at": "2026-04-01T00:00:00+00:00", "plant": "A", "item": "DEMO-T04-MATERIAL"},
+        {"collection": "stock", "key": "stock-2", "quantity": 60, "unit": "EA", "observed_at": "2026-04-01T00:00:00+00:00", "plant": "A", "item": "DEMO-T04-MATERIAL"},
+        {"collection": "reserved", "key": "reserved-1", "quantity": 5, "unit": "EA", "observed_at": "2026-04-01T00:00:00+00:00", "plant": "A", "item": "DEMO-T04-MATERIAL"},
+        {"collection": "reserved", "key": "reserved-2", "quantity": 15, "unit": "EA", "observed_at": "2026-04-01T00:00:00+00:00", "plant": "A", "item": "DEMO-T04-MATERIAL"},
+        {"collection": "transit", "key": "transit-1", "quantity": 20, "unit": "EA", "observed_at": "2026-04-01T00:00:00+00:00", "plant": "A", "item": "DEMO-T04-MATERIAL"},
+        {"collection": "transit", "key": "transit-2", "quantity": 20, "unit": "EA", "observed_at": "2026-04-01T00:00:00+00:00", "plant": "A", "item": "DEMO-T04-MATERIAL"},
+        {"collection": "transit", "key": "transit-3", "quantity": 20, "unit": "EA", "observed_at": "2026-04-01T00:00:00+00:00", "plant": "A", "item": "DEMO-T04-MATERIAL"}
+      ],
+      "rejected_join": {
+        "stock_to_reserved": {"stock-1": "reserved-1", "stock-2": "reserved-2"},
+        "fan_out_collection": "transit",
+        "grain": "仅按同工厂物料时点把两组现货/预留配对分别与三条在途明细交叉相连，形成六行；仅作拒收反例。"
+      },
+      "negative_coverage": ["重复业务键冲突", "错单位", "跨观察时点", "缺页", "其他工厂事实", "授权范围不全", "空量"],
+      "source": "B 专题 §8.1；历史 P opt_abc_facts.py::FACTS 和 test_opt_abc_b2.py::test_independent_fact_collections_keep_same_amount_on_different_keys；时点、物料键和逐行范围为本轮 DEMO 元数据。"
+    },
+    "A07": {
+      "version": 1,
+      "rule_ref": {"owner": "B2.3", "key": "CR-03", "status": "DEMO_CANDIDATE"},
+      "method_ref": {"owner": "B3", "key": "DEMO-T04-SUBSTITUTION-ANALYSIS", "status": "TO_ADAPT"},
+      "scope": {"plant": "A", "item": "DEMO-T04-MATERIAL", "alternate": "DEMO-T04-ALTERNATE", "observed_at": "2026-04-01T00:00:00+00:00"},
+      "grain": "工厂 / 原物料 / 替代物料 / 观察时点",
+      "conversion_unit": "EA",
+      "applicable": true,
+      "hard_constraint": true,
+      "evidence": {
+        "approved_and_applicable": true,
+        "converted_inventory_sufficient": true,
+        "quality_certified": true,
+        "customer_contract_allows": true
+      },
+      "technical_failure_cases": {
+        "denied": {"failure": "permission_denied"},
+        "timeout": {"failure": "timeout"},
+        "version-conflict": {"failure": "version_conflict"},
+        "unsupported-expression": {"failure": "unsupported_expression"}
+      },
+      "negative_coverage": ["逐项确定反证", "逐项缺证", "不适用", "适用未知", "反证与缺证并存", "技术失败"],
+      "policies": ["STRONG_KLEENE", "REQUIRE_COMPLETE"],
+      "source": "B 专题 §8.2；历史 P test_opt_abc_b2.py::test_cr03_policies_are_revisioned；二值及缺证样本供离线测试，权限、配置和调用证据由后续权威运行。"
+    }
+  }
+}

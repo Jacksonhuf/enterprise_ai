@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from threading import Lock
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -150,6 +150,51 @@ def test_validation_failure_is_published_not_enabled_and_retry_does_not_prepare_
     assert result.formal.revision == 2 and result.candidate.status == "FAILED"
     assert result.pointer.current is None and result.failure_code == "ONTOP_UNAVAILABLE"
     assert execute(rollout) == result
+    rollout.provisioner.load.assert_called_once()
+
+
+@pytest.mark.parametrize("failure", ["no-review", "changed-candidate"])
+def test_a5_denial_preserves_both_pointers_and_retry_never_starts_c2(rollout, boundary, monkeypatch, failure):
+    before = rollout.a5.get_formal_revision(EVIDENCE, rollout.key.mapping_id)
+    before_snapshot = boundary.a5_store.get(rollout.key.mapping_id, before.revision)
+    if failure == "no-review":
+        boundary.reviews.clear()
+    else:
+        claim = rollout.journal.claim
+
+        def change_after_intent_check(operation):
+            draft = rollout.draft
+            changed = draft.candidate.model_copy(update={"name": "Changed after consent"})
+            boundary.a5_store.rows[draft.mapping_id][draft.revision] = draft.model_copy(update={"candidate": changed})
+            return claim(operation)
+
+        monkeypatch.setattr(rollout.journal, "claim", change_after_intent_check)
+    prepare, activate = Mock(), Mock()
+    monkeypatch.setattr(rollout.c2, "prepare_runtime_config", prepare)
+    monkeypatch.setattr(rollout.c2, "activate_runtime_config", activate)
+
+    result = execute(rollout)
+    assert (result.status, result.published, result.finished, result.failure_code) == (
+        "NOT_PUBLISHED", False, True, "AUTHORIZATION_DENIED",
+    )
+    assert execute(rollout) == result
+    assert rollout.service.get_status(EVIDENCE, rollout.request.operation_id) == result
+    assert rollout.a5.get_formal_revision(EVIDENCE, rollout.key.mapping_id) == before
+    assert boundary.a5_store.get(rollout.key.mapping_id, before.revision) == before_snapshot
+    assert rollout.c2.get_runtime_pointer(EVIDENCE, rollout.key) == rollout.request.before
+    prepare.assert_not_called()
+    activate.assert_not_called()
+    rollout.provisioner.load.assert_not_called()
+
+
+def test_retry_of_previously_enabled_operation_cannot_report_current_enablement_after_review_loss(rollout, boundary):
+    before = execute(rollout)
+    assert before.status == "ENABLED"
+    boundary.reviews.append({"revision": 2, "outcome": "REJECTED", "created_at": datetime.now(UTC)})
+    after = execute(rollout)
+    assert after.status == "PUBLISHED_NOT_ENABLED" and after.published and after.finished
+    assert after.formal == before.formal
+    assert rollout.a5.get_formal_revision(EVIDENCE, rollout.key.mapping_id) == before.formal
     rollout.provisioner.load.assert_called_once()
 
 

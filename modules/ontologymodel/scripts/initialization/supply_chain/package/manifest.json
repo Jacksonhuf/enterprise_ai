@@ -1,0 +1,106 @@
+{
+  "approved_structures": false,
+  "evidence": {
+    "fact_rows": 226,
+    "fact_tables": 11,
+    "graph_edges": 227,
+    "graph_nodes": 137,
+    "independent_oracle_sha256": "5aea27c26b255556530e0176475fb5edeae2a4cbed9dac158bbc3144ba0bb915",
+    "knowledge_assets": 41,
+    "local": "NOT_RUN",
+    "metadata_definitions": 29,
+    "model": {
+      "baseline_file_lf_sha256": "e30820ae5e85dcee6ad8dde04e4fc955635ca27badd8612b1a1653af74c33cb3",
+      "baseline_rdf_sha256": "381f7268e121f01dbff15e679667ee3c38de92311213b6002d4a63b221a915b4",
+      "baseline_triples": 1315,
+      "member": "B1_supply_chain_ontology_v1.2.0.ttl",
+      "member_sha256": "b6eb64dd188ea771f868e604fd70d7a6a18847cceb4ed9b4fd442451a4355952",
+      "package_sha256": "00da577501d1257507d3da63dc73b76bf600723d8a977459924b92223d66fc9b",
+      "triples": 1494,
+      "types": {
+        "Class": 40,
+        "DatatypeProperty": 163,
+        "ObjectProperty": 76
+      },
+      "validation_profile": {
+        "1": "PASSED",
+        "2": "PASSED",
+        "3": "PASSED",
+        "4": "NOT_APPLICABLE"
+      }
+    },
+    "source_rows": 392,
+    "source_tables": 31,
+    "test_scope": "OFFLINE_ONLY"
+  },
+  "facts": [
+    "customer_orders",
+    "atp_commitments",
+    "inventory",
+    "purchase_orders",
+    "inventory_inbound",
+    "production_orders",
+    "operations",
+    "work_center_calendar",
+    "work_center_shifts",
+    "work_center_maintenance_schedule",
+    "metric_results"
+  ],
+  "files": {
+    "business_data/00-create-empty-schemas.sql": "84bdba7ca56358622624cc10748c4b708ed7e4dfd48e087f13fb96c1cf28b7ec",
+    "business_data/01-source-schema.sql": "25238df6f8d4dbc09d00c9d7a8ab7b82d0824372ef7ef047aeaa1920fd75ce9b",
+    "business_data/02-source-seed.sql": "b213eb56f6ac1e17e591e3e38d0b42c628afab32270f16fbb2963c49d4f6466c",
+    "business_data/03-facts-schema.sql": "abc222778895085eb040b1af0b91661bcd34b8f4f143e08c8835cb835415707d",
+    "business_data/04-facts-seed.sql": "1bbcf3cef3a583a70e070b92b9c33a260056b019d88102acaec880b729054f6a",
+    "business_data/coverage.json": "77374fa0a67bf438b5f250762a1fcd108b69a1428c4b49b3312785384d4e194d",
+    "graph_data/neo4j-parameters.json": "ac7eb16ffc4a02988514504b43411fa5f14c4d76b0b74977f0676410b5e0f2f2",
+    "graph_data/projection.json": "057ab27e937114e6a0943e9c082ca8438b9f659775571c25464b170ee0c40649",
+    "knowledge/order.json": "ce22d3574920e87b56a1a394d4f2de1a72e250f0e0fae45fc7f2e7add76a39de",
+    "knowledge/seeds.json": "b917b3dcbe4c68da9f2fc1af75fb23d1f12c0f3e96c2deae2d534bc5afbdc166",
+    "mappings/catalog.json": "75e5113143eb2acadc231d056161adb09172398c00e9a5443c7c0e1ade1fb3fc",
+    "metadata/01-create-target.sql": "d6894b73012ef31463afe6e0df3e0764f662f0830001d9d982884489db443647",
+    "metadata/02-reused-migrations.sql": "3554af962345efe8eeb5a5acef0eb7cd17d2796ff9dba68a3fcb45d926f74cd9",
+    "metadata/assets.json": "0e1348607275e5b9eb514c8b321731db24ad93fce1c7970e5f94a5d28d4f5fa5",
+    "metadata/plan.json": "9e74eaf78494739b48dfe60203bcd577223c17a0620fb9afd22a90c86e302444",
+    "metadata/resources.json": "842e4b19fa44194d85e67b5836550716de39d7fd7d7741d23bc89a85ca28227f",
+    "metadata/services.json": "b0667f8efbe309ce422b06d49b7c5616288d8a850817eea2e66bf22233b34c6b",
+    "ontology/B1_supply_chain_ontology_v1.2.0.ttl": "b6eb64dd188ea771f868e604fd70d7a6a18847cceb4ed9b4fd442451a4355952",
+    "ontology/validation.json": "42474ff28a2be6a1766e3497b2bc8151eec519e37ddaf6a42dcf1e07f2f9436a",
+    "scenarios/independent-oracle.json": "5aea27c26b255556530e0176475fb5edeae2a4cbed9dac158bbc3144ba0bb915",
+    "scenarios/scenarios.json": "e6a8b66597ddb207d6f0c1c2a9390bc8c85ca7d47fd6bfd0073af54154882dbf"
+  },
+  "graph": {
+    "container": "manufacturing-neo4j",
+    "database": null
+  },
+  "observation": {
+    "batch": "t04-sc-20260601-v1",
+    "demand_date": "2026-06-10",
+    "end_inclusive": true,
+    "instant": "2026-06-01T00:00:00Z",
+    "timezone": "UTC"
+  },
+  "ontology": {
+    "baseline": "backend/resources/ontology/B1_supply_chain_ontology_v1.1.ttl",
+    "delta": "ontology/v1_2.py",
+    "domain": "supply-chain",
+    "model": "supply-chain",
+    "version": "1.2.0"
+  },
+  "oracle": "scenarios/oracle.json",
+  "oracle_sha256": "5aea27c26b255556530e0176475fb5edeae2a4cbed9dac158bbc3144ba0bb915",
+  "package": "t04-supply-chain",
+  "scenarios": "scenarios/scenarios.json",
+  "schemas": {
+    "facts": "cognitive_platform_data",
+    "metadata": "cognitive_platform_metadata",
+    "source": "ontology_demo_database"
+  },
+  "sources": [
+    "T04_ABC基础数据与B知识资产初始化需求及详细设计_v1.0.md",
+    "docs/07-optimization/05-codex-tasks/T04_ABC标准初始化工程建设_Codex实施任务单_v1.1.md",
+    "docs/07-optimization/06-execution-records/PRE-01_只读核查与实施准入报告.md"
+  ],
+  "state": "OFFLINE_CANDIDATE",
+  "version": "1.0.0"
+}
