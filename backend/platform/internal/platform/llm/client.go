@@ -304,6 +304,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, events chan<- S
 	toolCalls := map[int]*ToolCall{}
 	var usage *TokenUsage
 	finishReason := ""
+	sawDone := false
 	for scanner.Scan() {
 		if ctx.Err() != nil {
 			return
@@ -313,8 +314,12 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, events chan<- S
 			continue
 		}
 		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if data == "" || data == "[DONE]" {
+		if data == "" {
 			continue
+		}
+		if data == "[DONE]" {
+			sawDone = true
+			break
 		}
 		var chunk wireResponse
 		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
@@ -366,7 +371,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, events chan<- S
 		sendEvent(ctx, events, StreamEvent{ResponseType: ResponseTypeError, Content: "model stream interrupted", Done: true, Usage: usage, FinishReason: FinishReasonIncomplete})
 		return
 	}
-	if finishReason == "" {
+	if finishReason == "" && !sawDone {
 		finishReason = FinishReasonIncomplete
 	}
 	sendEvent(ctx, events, StreamEvent{

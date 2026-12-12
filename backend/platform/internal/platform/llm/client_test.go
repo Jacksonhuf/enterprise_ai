@@ -208,3 +208,33 @@ func TestChatStreamReportsMalformedChunkAsInterrupted(t *testing.T) {
 		t.Fatalf("unexpected final stream event: %+v", final)
 	}
 }
+
+func TestChatStreamStopsAtDoneSentinelWithoutWaitingForEOF(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		<-release
+	}))
+	defer func() {
+		close(release)
+		server.Close()
+	}()
+	client, err := New(Config{Model: "model-a", BaseURL: server.URL, APIKey: "test-key", HTTP: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	events, err := client.ChatStream(ctx, []Message{{Role: "user", Content: "stream"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	final, ok := <-events
+	if !ok || !final.Done || final.FinishReason != "" {
+		t.Fatalf("unexpected done event: %+v", final)
+	}
+}
