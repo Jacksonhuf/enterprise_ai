@@ -264,8 +264,20 @@ printf '%s\n' "$UNIT_BODY" >"$UNIT_PATH"
 
 systemctl daemon-reload
 
+# Legacy vite preview on :5173; Cloudflare tunnel still points there.
+# Replace with a durable loopback proxy to cognara-server (:18080).
 if systemctl list-unit-files cognara-ui.service >/dev/null 2>&1; then
   systemctl disable --now cognara-ui.service 2>/dev/null || true
+fi
+ORIGIN_UNIT=/etc/systemd/system/cognara-public-origin.service
+ORIGIN_TEMPLATE="${RELEASE_DIR}/runtime/cognara-public-origin.service.template"
+if [[ ! -f "$ORIGIN_TEMPLATE" ]]; then
+  ORIGIN_TEMPLATE="${HOST_BASE}/enterprise_ai/deployment/preprod/cognara-public-origin.service.template"
+fi
+if [[ -f "$ORIGIN_TEMPLATE" ]] && command -v socat >/dev/null 2>&1; then
+  cp -a "$ORIGIN_TEMPLATE" "$ORIGIN_UNIT"
+  systemctl daemon-reload
+  systemctl enable cognara-public-origin.service >/dev/null 2>&1 || true
 fi
 
 echo "restarting A/B/C public host"
@@ -314,6 +326,12 @@ if ! wait_http "$HEALTH_FG" "cognara-fg-main" 40; then
     systemctl restart cognara-fg-main.service || true
   fi
   exit 1
+fi
+
+if systemctl list-unit-files cognara-public-origin.service >/dev/null 2>&1; then
+  echo "restarting public origin proxy (:5173 -> :18080)"
+  systemctl restart cognara-public-origin.service || true
+  wait_http "${HEALTH_PUBLIC_ORIGIN_URL:-http://127.0.0.1:5173/health}" "cognara-public-origin" 20 || true
 fi
 
 ln -sfn "$RELEASE_DIR" "${HOST_BASE}/current"

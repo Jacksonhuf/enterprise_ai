@@ -44,7 +44,8 @@
    - `http://127.0.0.1:8000/health`  
    - `http://127.0.0.1:18082/health`（或 A4 探活）
 2. **D/E**：同步 `ontoexec`；必要时 pip；重启 `ontoexec` → `http://127.0.0.1:8033/healthz`
-3. **F/G**：切换 `cognara-fg-main` 到 `cognara-server` + SPA → `http://127.0.0.1:18080/health`
+3. **F/G**：切换 `cognara-fg-main` 到 `cognara-server` + SPA → `http://127.0.0.1:18080/health`  
+   - 另启 `cognara-public-origin`：`127.0.0.1:5173` → `:18080`（Cloudflare tunnel 当前仍指向 5173；旧 `cognara-ui` vite preview 停用）
 
 可选：`restart_ontop=true` 时重启 `cognara-abc-ontop`。  
 **默认不重启 Keycloak / MySQL / Neo4j**（身份与数据面基础设施）。

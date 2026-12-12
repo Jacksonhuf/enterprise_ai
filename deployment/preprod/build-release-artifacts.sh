@@ -96,6 +96,7 @@ fi
 printf '%s\n' "$SHA" >"$OUT/GIT_SHA"
 printf '%s\n' "$NAME" >"$OUT/RELEASE_NAME"
 cp -a "$REPO/deployment/preprod/cognara-fg-main.service.template" "$OUT/runtime/"
+cp -a "$REPO/deployment/preprod/cognara-public-origin.service.template" "$OUT/runtime/"
 cp -a "$REPO/deployment/preprod/remote-activate-release.sh" "$OUT/runtime/"
 chmod +x "$OUT/runtime/remote-activate-release.sh"
 if [[ -f "$OUT/runtime/bin/cognara-server" ]]; then
