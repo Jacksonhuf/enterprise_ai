@@ -206,7 +206,7 @@
       ><nav
         v-if="evidenceChoices.length > 1"
         class="evidence-execution-tabs"
-        aria-label="选择执行凭据"
+        aria-label="选择处理记录"
       >
         <button
           v-for="(executionId, index) in evidenceChoices"
@@ -215,64 +215,25 @@
           :aria-pressed="selectedEvidenceExecution === executionId"
           @click="loadEvidenceExecution(executionId)"
         >
-          凭据 {{ index + 1 }}
+          处理 {{ index + 1 }}
         </button>
       </nav><t-loading :loading="evidenceLoading"
-        ><section v-if="evidenceGraph" class="evidence-graph-section">
-          <div class="evidence-graph-heading">
-            <div>
-              <h2>业务关系图谱</h2>
-              <p class="muted">只读展示本次执行的业务对象、关系与证据引用。</p>
-            </div>
-            <span class="badge">{{ evidenceGraphView.nodes.length }} 个对象 · {{ evidenceGraphView.edges.length }} 条关系</span>
-          </div>
-          <div v-if="evidenceGraphView.nodes.length" class="evidence-graph-nodes">
-            <article v-for="node in evidenceGraphView.nodes" :key="node.id">
-              <span>{{ businessType(node.type) }}</span>
-              <strong>{{ businessText(node.content) }}</strong>
-              <details class="technical-details">
-                <summary>技术详情</summary>
-                <p>对象编号：{{ node.id }}</p>
-              </details>
-              <details v-if="node.properties.length">
-                <summary>查看属性</summary>
+        ><section v-if="businessSteps.length" class="evidence-section business-chain">
+          <h2>处理过程</h2>
+          <p class="muted">系统按以下步骤形成本次结论，每一步都说明做了什么、为什么做、结果是什么。</p>
+          <ol class="business-steps">
+            <li v-for="(step, index) in businessSteps" :key="`${index}:${step.title}`">
+              <span class="step-index">{{ index + 1 }}</span>
+              <div>
+                <strong>{{ step.title }}</strong>
                 <dl>
-                  <div v-for="property in node.properties" :key="property.label">
-                    <dt>{{ property.label }}</dt><dd>{{ property.value }}</dd>
-                  </div>
+                  <div><dt>做了什么</dt><dd>{{ step.action }}</dd></div>
+                  <div><dt>为什么做</dt><dd>{{ step.reason }}</dd></div>
+                  <div><dt>结果</dt><dd>{{ step.result }}</dd></div>
                 </dl>
-              </details>
-            </article>
-          </div>
-          <p v-else class="muted">本次证据没有可展示的业务对象。</p>
-          <p v-if="evidenceGraphView.truncated" class="muted">
-            图谱较大，当前显示 {{ evidenceGraphView.nodes.length }}/{{ evidenceGraphView.totalNodes }} 个对象、
-            {{ evidenceGraphView.edges.length }}/{{ evidenceGraphView.totalEdges }} 条关系。
-          </p>
-          <div v-if="evidenceGraphView.edges.length" class="evidence-graph-relations">
-            <h3>业务关系</h3>
-            <div v-for="edge in evidenceGraphView.edges" :key="`${edge.source_id}:${edge.type}:${edge.target_id}`">
-              <strong>{{ businessText(edge.source) }}</strong>
-              <span>{{ businessType(edge.type) }}</span>
-              <strong>{{ businessText(edge.target) }}</strong>
-            </div>
-          </div>
-          <div v-if="evidenceGraphView.evidenceRefs.length" class="evidence-graph-refs">
-            <h3>证据引用</h3>
-            <article v-for="ref in evidenceGraphView.evidenceRefs" :key="ref.evidence_id">
-              <dl>
-                <div><dt>资料名称</dt><dd>{{ businessText(ref.asset) || "未提供" }}</dd></div>
-                <div><dt>版本</dt><dd>{{ ref.version || "未提供" }}</dd></div>
-                <div><dt>数据时点</dt><dd>{{ ref.as_of || "未提供" }}</dd></div>
-                <div><dt>判断类型</dt><dd>{{ businessCapability(ref.capability) }}</dd></div>
-              </dl>
-              <details class="technical-details">
-                <summary>技术详情</summary>
-                <p>依据编号：{{ ref.evidence_id }}</p>
-                <p v-if="ref.task_id">任务编号：{{ ref.task_id }}</p>
-              </details>
-            </article>
-          </div>
+              </div>
+            </li>
+          </ol>
         </section>
         <t-alert
           v-if="evidenceGraphError"
@@ -283,10 +244,7 @@
           ><t-tag theme="success" variant="light">受权只读投影</t-tag>
           <div class="detail-list">
             <div>
-              <span>执行编号</span><code>{{ evidenceView.executionId }}</code>
-            </div>
-            <div>
-              <span>执行状态</span>
+              <span>处理状态</span>
               <strong class="badge" :class="evidenceView.statusTone">{{ evidenceView.status }}</strong>
             </div>
           </div>
@@ -421,6 +379,36 @@ function businessCapability(value: string | null | undefined): string {
   };
   return labels[String(value || "")] || "业务处理";
 }
+
+const businessSteps = computed(() => {
+  const steps: { title: string; action: string; reason: string; result: string }[] = [];
+  for (const node of evidenceGraphView.value?.nodes || []) {
+    const type = String(node.type || "");
+    const content = businessText(node.content);
+    if (type.includes("业务对象")) {
+      steps.push({ title: "读取业务资料", action: "读取本次业务判断使用的资料和口径",
+        reason: "确认使用的指标、规则和数据来源是否就是本次问题需要的", result: content || "资料已读取" });
+    } else if (type.includes("业务规则")) {
+      steps.push({ title: "应用业务规则", action: "按已发布的业务规则进行判断",
+        reason: "把业务资料转成可复核的判断依据", result: content || "规则判断完成" });
+    } else if (type.includes("查询结果")) {
+      steps.push({ title: "查询业务数据", action: "读取订单、库存等业务事实",
+        reason: "用真实数据验证规则判断，而不是只依据定义", result: content || "查询完成" });
+    }
+  }
+  if (evidence.value) {
+    const facts = evidenceView.value.calculationFields
+      .map((row) => `${row.label}：${row.value}`)
+      .join("；");
+    steps.push({
+      title: "形成业务结论",
+      action: "汇总业务事实、计算口径和限制条件",
+      reason: "让业务人员能看到结论是怎么得出的，以及还受哪些条件限制",
+      result: facts || evidenceView.value.formula || "处理完成",
+    });
+  }
+  return steps;
+});
 
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
@@ -1038,5 +1026,13 @@ async function copy(text: string) {
     justify-self:start;
   }
 }
+.business-steps { list-style:none; padding:0; margin:10px 0 0; display:grid; gap:10px; }
+.business-steps li { display:grid; grid-template-columns:26px 1fr; gap:10px; padding:12px; border:1px solid #e4e7ec; border-radius:10px; background:#fff; }
+.step-index { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:#eef2ff; color:#3538cd; font-weight:700; font-size:12px; }
+.business-steps strong { display:block; font-size:13px; margin-bottom:6px; }
+.business-steps dl { margin:0; display:grid; gap:4px; }
+.business-steps dl div { display:grid; grid-template-columns:56px 1fr; gap:8px; }
+.business-steps dt { color:#667085; font-size:12px; }
+.business-steps dd { margin:0; color:#344054; font-size:12px; line-height:1.6; }
 .message-result-alert { margin-top:12px; }
 </style>
