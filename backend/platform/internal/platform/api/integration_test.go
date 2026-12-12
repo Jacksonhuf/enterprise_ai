@@ -81,6 +81,15 @@ func enableValidationMetricRoute(t *testing.T, f *fixture) {
 	setValidationMetricRoute(t, f, true)
 }
 
+// forceValidationOnlyModel keeps unit/integration fixtures on the deterministic
+// chat branch. Seeded acceptance apps default to a real published model id.
+func forceValidationOnlyModel(t *testing.T, f *fixture) {
+	t.Helper()
+	if err := app.ForceValidationOnlyPublishedApp(context.Background(), f.store); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	st, e := app.Open(filepath.Join(t.TempDir(), "state.json"))
@@ -103,6 +112,7 @@ func setup(t *testing.T) *fixture {
 	t.Cleanup(h.Close)
 	t.Cleanup(m.Close)
 	f := &fixture{t, st, h, c, s}
+	forceValidationOnlyModel(t, f)
 	disableValidationMetricRoute(t, f)
 	return f
 }
@@ -359,6 +369,7 @@ func TestSQLiteBackedHTTPRecoveryAndFailureClosed(t *testing.T) {
 	}
 	f.server.Store = db
 	f.store = db
+	forceValidationOnlyModel(t, f)
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
 	if e = db.Close(); e != nil {

@@ -63,6 +63,10 @@ func fixtureModel(t *testing.T, toolArgs string) (*Registry, *atomic.Int32) {
 				if !wantTools[name] {
 					t.Errorf("unexpected controlled tool %q", name)
 				}
+				params, _ := function["parameters"].(map[string]any)
+				if len(params) == 0 {
+					t.Errorf("controlled tool %q missing parameters schema", name)
+				}
 				delete(wantTools, name)
 			}
 			if len(wantTools) != 0 {
@@ -223,9 +227,75 @@ func TestUnselectedServiceAndIdentityInjectionNeverDispatch(t *testing.T) {
 	for _, args := range []string{`{"service_id":"unselected","arguments":{"order_id":"SO1002","target_quantity":350}}`, `{"service_id":"replenishment-gap","tenant_id":"other","arguments":{"order_id":"SO1002","target_quantity":350}}`} {
 		models, _ := fixtureModel(t, args)
 		engine := &Engine{Models: models, Client: &cognitive.Client{BaseURL: "http://127.0.0.1:1", ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, Authorize: func(governance.Principal, string, string, string) bool { return true }}
-		if _, e := engine.Run(context.Background(), runtimeRequest(t)); e == nil {
-			t.Fatal("unsafe tool call accepted")
+		out, e := engine.Run(context.Background(), runtimeRequest(t))
+		if e == nil && (out.ExecutionID != "" || len(out.ServiceResult) != 0) {
+			t.Fatalf("unsafe tool call accepted: %+v", out)
 		}
+		if e == nil && !strings.Contains(out.Content, "尚不能生成业务结论") {
+			t.Fatalf("unsafe call should not yield a verified business answer: %+v", out)
+		}
+	}
+}
+
+func TestSoftRejectedWriteToolAllowsModelRetry(t *testing.T) {
+	t.Setenv("COGNARA_TEST_MODEL_KEY", "local-protocol-fixture-key")
+	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
+	var modelCalls atomic.Int32
+	modelHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		modelCalls.Add(1)
+		toolResults := 0
+		for _, message := range req.Messages {
+			if message["role"] == "tool" {
+				toolResults++
+			}
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		args := `{"service_id":"unselected","arguments":{"order_id":"SO1002","target_quantity":350}}`
+		if toolResults >= 1 {
+			args = `{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":350}}`
+		}
+		if toolResults < 2 {
+			chunk := map[string]any{"choices": []any{map[string]any{
+				"index": 0,
+				"delta": map[string]any{"tool_calls": []any{map[string]any{
+					"index": 0, "id": fmt.Sprintf("retry-call-%d", toolResults+1), "type": "function",
+					"function": map[string]any{"name": "cognitive_call_service", "arguments": args},
+				}}},
+				"finish_reason": "tool_calls",
+			}}}
+			data, _ := json.Marshal(chunk)
+			fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", data)
+			return
+		}
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"已按授权服务完成缺口核对。\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer modelHost.Close()
+	models, err := New([]ModelConfig{{ID: "fixture-model", Name: "fixture", Model: "fixture", BaseURL: modelHost.URL + "/v1", APIKeyEnv: "COGNARA_TEST_MODEL_KEY", HTTP: modelHost.Client()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var serviceCalls atomic.Int32
+	serviceHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serviceCalls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"status":"SUCCESS","result":{"summary":"原始缺口276.6"},"step_executions":[{"execution_id":"execution-retry"}]}`)
+	}))
+	defer serviceHost.Close()
+	engine := &Engine{
+		Models:    models,
+		Client:    &cognitive.Client{BaseURL: serviceHost.URL, ServiceToken: "fixture", SigningKey: []byte("fixture-key")},
+		Authorize: func(governance.Principal, string, string, string) bool { return true },
+	}
+	out, err := engine.Run(context.Background(), runtimeRequest(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if modelCalls.Load() != 3 || serviceCalls.Load() != 1 || out.ExecutionID != "execution-retry" {
+		t.Fatalf("soft reject did not allow a successful retry: model=%d service=%d out=%+v", modelCalls.Load(), serviceCalls.Load(), out)
 	}
 }
 func TestRegistryNoCredentialLeakAndDefaultDeny(t *testing.T) {

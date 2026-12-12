@@ -31,6 +31,9 @@ func mysqlSchema9Fixture(t *testing.T) (*fixture, *app.Store, string) {
 	f := setup(t)
 	f.store = store
 	f.server.Store = store
+	// OpenMySQL re-seeds the published default model; keep these turn/outbox
+	// harnesses on the deterministic validation-only chat branch.
+	forceValidationOnlyModel(t, f)
 	return f, store, dsn
 }
 

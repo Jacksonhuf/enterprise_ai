@@ -154,7 +154,9 @@ func setupDEWithDownstream(t *testing.T, downstream string) *fixture {
 		stopDE()
 		h.Close()
 	})
-	return &fixture{t, st, h, c, s}
+	f := &fixture{t, st, h, c, s}
+	forceValidationOnlyModel(t, f)
+	return f
 }
 
 func runSO1002Chain(t *testing.T, f *fixture) {
@@ -597,6 +599,7 @@ func TestFGDEIntegratedDownstreamSO1002Chain(t *testing.T) {
 	defer stopDE()
 	c.BaseURL = deURL
 	f := &fixture{t, st, h, c, s}
+	forceValidationOnlyModel(t, f)
 	runSO1002Chain(t, f)
 }
 

@@ -213,6 +213,7 @@ def main() -> int:
         [
             str(BINARY),
             "--demo",
+            "--validation-only-model",
             f"--port={fg_port}",
             f"--cognitive-url=http://127.0.0.1:{de_port}",
         ],

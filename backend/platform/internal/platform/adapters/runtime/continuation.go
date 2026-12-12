@@ -64,17 +64,27 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 
 // ContinuationExecutionCallIDs returns only tools that create durable execution
 // receipts. Discovery and context reads may share the transcript without being
-// mistaken for business execution calls.
+// mistaken for business execution calls. Soft-rejected execution attempts stay
+// in the model loop without a receipt and must not count here.
 func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
 	messages, err := ContinuationMessages(c)
 	if err != nil {
 		return nil, err
+	}
+	results := map[string]string{}
+	for _, message := range messages {
+		if message.Role == "tool" && message.ToolCallID != "" {
+			results[message.ToolCallID] = message.Content
+		}
 	}
 	var ids []string
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
 			switch call.Function.Name {
 			case "cognitive_call_service", "cognitive_execute":
+				if !dispatchedExecutionToolResult(results[call.ID]) {
+					continue
+				}
 				ids = append(ids, call.ID)
 			}
 		}
@@ -86,6 +96,16 @@ func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
 		return nil, fmt.Errorf("continuation has no execution tool call")
 	}
 	return ids, nil
+}
+
+func dispatchedExecutionToolResult(content string) bool {
+	var out struct {
+		Status string `json:"status"`
+	}
+	if json.Unmarshal([]byte(content), &out) != nil {
+		return false
+	}
+	return out.Status == "SUCCESS"
 }
 
 func ContinuationBudget(c app.ModelContinuation) (rounds, calls int, err error) {

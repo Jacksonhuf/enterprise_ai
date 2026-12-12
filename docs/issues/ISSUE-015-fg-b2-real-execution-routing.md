@@ -15,7 +15,7 @@
 
 ## 修复方向（本仓）
 
-1. validation-only 对话优先 `cognitive_execute` → `POST /internal/v1/executions`（`capability_type=BASIC_METRIC`）。
+1. `validation-only` 仅作显式测试/演示开关；正式验收应用默认使用已配置主要 LLM（如 `deepseek-chat`）组织意图。validation-only 分支仍优先 `cognitive_execute` → `POST /internal/v1/executions`（`capability_type=BASIC_METRIC`）。
 2. 资产选择顺序：`COGNARA_B2_METRIC_ASSET_ID` → 发布 `AssetRefs`（A4 hex 优先）→ A4 Discover `B2_METRIC` → 遗留 `chip-gap-metric`。
 3. 指标上下文非 READY / 不可用时软回退演示服务，避免打断既有联调夹具。
 4. `cognitive_execute` 接受 A4 32 位 hex 资产 ID，不再写死 `chip-gap-metric`。

@@ -42,6 +42,9 @@ func OpenSQLite(path string) (*Store, error) {
 	s := &Store{db: db}
 	s.init()
 	s.seed()
+	// SQLite is a local/shared-file adapter used by tests and cognara-dev.
+	// Pin the acceptance app to validation-only unless republished explicitly.
+	UseValidationOnlyFixture(&s.state)
 	b, _ := json.Marshal(s.state)
 	if _, e = db.Exec(`INSERT OR IGNORE INTO cognara_fg_state(id,schema_version,body) VALUES(1,1,?)`, string(b)); e != nil {
 		return bad(e)
