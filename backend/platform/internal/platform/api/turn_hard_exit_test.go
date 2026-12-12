@@ -43,10 +43,7 @@ func TestTurnHardExitProcessHelper(t *testing.T) {
 	defer store.Close()
 	// Seed defaults to the published model; hard-exit recovery exercises the
 	// deterministic validation-only chat branch against real D/E.
-	if err = store.Update(func(st *app.State) error {
-		app.UseValidationOnlyFixture(st)
-		return nil
-	}); err != nil {
+	if err = app.ForceValidationOnlyPublishedApp(context.Background(), store); err != nil {
 		t.Fatal(err)
 	}
 	key := []byte("hard-exit-signing-test-only")

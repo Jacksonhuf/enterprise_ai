@@ -55,10 +55,7 @@ func main() {
 	}
 	defer store.Close()
 	if *validationOnlyModel {
-		if e = store.Update(func(st *app.State) error {
-			app.UseValidationOnlyFixture(st)
-			return nil
-		}); e != nil {
+		if e = app.ForceValidationOnlyPublishedApp(context.Background(), store); e != nil {
 			log.Fatal(e)
 		}
 	}

@@ -85,13 +85,7 @@ func enableValidationMetricRoute(t *testing.T, f *fixture) {
 // chat branch. Seeded acceptance apps default to a real published model id.
 func forceValidationOnlyModel(t *testing.T, f *fixture) {
 	t.Helper()
-	if err := f.store.Update(func(st *app.State) error {
-		if _, ok := st.Apps["channel-replenishment"]; !ok {
-			return errors.New("channel-replenishment fixture is missing")
-		}
-		app.UseValidationOnlyFixture(st)
-		return nil
-	}); err != nil {
+	if err := app.ForceValidationOnlyPublishedApp(context.Background(), f.store); err != nil {
 		t.Fatal(err)
 	}
 }
