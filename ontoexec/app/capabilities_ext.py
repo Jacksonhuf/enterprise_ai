@@ -483,6 +483,7 @@ def m_shortage_qty(args: dict[str, Any]) -> dict[str, Any]:
             "demand_qty": round(demand, 4), "available_qty": round(available, 4),
             "formula": "max(0, 需求数量 − 可用数量)",
             "source": "C1/customer_orders + C1/inventory",
+            "c1_resolution": "FALLBACK_LOOKUP",
         },
         "rows": [{"order_id": order_id, "item_id": item_id,
                   "demand_qty": demand, "available_qty": available, "gap_qty": gap}],
