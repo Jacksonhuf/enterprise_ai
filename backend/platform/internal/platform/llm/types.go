@@ -105,7 +105,6 @@ type StreamEvent struct {
 
 type HTTPError struct {
 	StatusCode int
-	Body       string
 	RetryAfter time.Duration
 }
 

@@ -287,8 +287,8 @@ func (c *Client) do(req *http.Request) (*http.Response, error) {
 		return resp, nil
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
-	return nil, &HTTPError{StatusCode: resp.StatusCode, Body: string(raw), RetryAfter: retryAfter(resp)}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 8<<10))
+	return nil, &HTTPError{StatusCode: resp.StatusCode, RetryAfter: retryAfter(resp)}
 }
 
 func (c *Client) readStream(ctx context.Context, body io.Reader, events chan<- StreamEvent) {
