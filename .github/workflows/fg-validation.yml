@@ -149,6 +149,7 @@ jobs:
           fi
       - name: Platform Go tests
         run: |
+          set -euo pipefail
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
             ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-server ./cmd/cognara-state-export ./cmd/cognara-state-import ./cmd/cognara-migrate-audit \
             ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-grants ./cmd/cognara-migrate-sessions ./cmd/cognara-migrate-settings \

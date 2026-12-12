@@ -101,8 +101,10 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	key := app.ID("call")
 	order := orderPattern.FindString(req.Query)
 	quantity := 0
+	quantityPresent := false
 	match := qtyPattern.FindStringSubmatch(req.Query)
 	if len(match) > 1 {
+		quantityPresent = true
 		quantity, _ = strconv.Atoi(match[1])
 	}
 	directReply, intentHandled := deterministicChatReply(req.Query, release)
@@ -158,9 +160,11 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		}
 	} else if intentHandled {
 		answer.Content = directReply
-	} else if order == "" || (quantity == 0 && len(match) == 0) {
+	} else if quantityPresent && (quantity < 1 || quantity > 100000) {
+		answer.Content = "当前验证集只支持SO1002，目标数量必须为1至100000的正整数。本次未执行计算。"
+	} else if order == "" {
 		answer.Content = "请明确订单与目标数量，例如：SO1002需求增加到350后，有多少物料缺口？当前验证只计算需求、库存与原始缺口，不生成交期承诺。"
-	} else if order != "SO1002" || quantity < 1 || quantity > 100000 {
+	} else if order != "SO1002" {
 		answer.Content = "当前验证集只支持SO1002，目标数量必须为1至100000的正整数。本次未执行计算。"
 	} else {
 		permitted := false

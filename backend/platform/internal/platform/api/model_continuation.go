@@ -9,10 +9,10 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 )
 
 func continuationSession(session app.Session, c app.ModelContinuation) app.Session {
@@ -29,6 +29,9 @@ func continuationSession(session app.Session, c app.ModelContinuation) app.Sessi
 		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1, Result: c.Result,
 		ExecutionID: c.ExecutionID, ExecutionIDs: executionIDs,
 		PlanID: planID, PlanRevision: planRevision, Resources: c.Resources}
+	if len(c.HistoryResources) > 0 {
+		pending.HistoryResources = append([]app.ResourceUse(nil), c.HistoryResources...)
+	}
 	pending.ReadOnlyEvidence = c.ExecutionID == "" && c.Plan != nil
 	session.PendingToolTurn = &pending
 	return session

@@ -491,21 +491,37 @@ func TestR19DualProcessFgApiC2HttpFaultsAndPrincipalForwarding(t *testing.T) {
 		_ = json.NewDecoder(r.Body).Decode(&reqBody)
 		mu.Lock()
 		mode := c2Mode
-		lastC2Request = reqBody
+		if principal, ok := reqBody["principal_context"].(map[string]any); ok && len(principal) > 0 {
+			lastC2Request = reqBody
+		}
 		lastC2ReqID = r.Header.Get("X-Request-ID")
 		mu.Unlock()
 
 		switch mode {
 		case "ok_so1003":
 			w.Header().Set("Content-Type", "application/json")
+			queryIR, _ := reqBody["query_ir"].(map[string]any)
+			entity, _ := queryIR["entity_type"].(string)
+			row := map[string]any{}
+			switch entity {
+			case "CustomerOrder":
+				row = map[string]any{
+					"orderId": "SO1003", "itemId": "FG_B200", "quantity": 120,
+					"requestedDate": "2026-04-12", "orderPriority": "HIGH",
+				}
+			case "Inventory":
+				row = map[string]any{
+					"itemId": "FG_B200", "plantId": "PLANT1",
+					"onHand": 200, "inTransit": 0, "reserved": 0,
+				}
+			case "ProductionOrder":
+				row = map[string]any{"orderId": "SO1003", "forecastEnd": "2026-04-10"}
+			default:
+				http.Error(w, "unsupported entity", http.StatusBadRequest)
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"rows": []map[string]any{{
-					"orderId":       "SO1003",
-					"itemId":        "FG_B200",
-					"quantity":      120,
-					"requestedDate": "2026-04-12",
-					"orderPriority": "HIGH",
-				}},
+				"rows":      []map[string]any{row},
 				"row_count": 1,
 				"columns": []map[string]any{
 					{"name": "orderId", "data_type": "STRING"},

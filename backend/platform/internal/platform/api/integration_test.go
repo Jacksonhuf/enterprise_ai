@@ -333,3 +333,17 @@ func TestValidationRejectsNonIntegerQuantityWithoutExecution(t *testing.T) {
 		}
 	}
 }
+
+func TestValidationRejectsExplicitZeroQuantityInFollowUp(t *testing.T) {
+	f := setup(t)
+	id := f.session()
+	out := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{
+		"query": "需求改为0",
+	}, 200)
+	if !bytes.Contains(out, []byte("本次未执行计算")) || bytes.Contains(out, []byte("276.6")) {
+		t.Fatalf("explicit zero quantity was not rejected: %s", out)
+	}
+	if len(f.store.Read().Usage) != 0 {
+		t.Fatal("explicit zero quantity generated usage")
+	}
+}
