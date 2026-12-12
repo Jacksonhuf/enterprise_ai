@@ -156,12 +156,19 @@ class A4AssetResolver:
         professional["asset_name"] = asset.get("name")
         professional["professional_ref"] = asset.get("professional_ref")
         professional["activation_revision"] = version.get("activation_revision")
+        if professional.get("object_id") is None and isinstance(asset.get("professional_ref"), dict):
+            professional["object_id"] = asset["professional_ref"].get("object_id")
         execution = body.get("execution") or {}
-        readiness = (
-            "READY"
-            if isinstance(execution, dict) and execution.get("status") == "COMPATIBLE"
-            else "NOT_READY"
-        )
+        asset_kind = str(asset.get("kind") or "")
+        # B2 指标/规则由 D/E 受控处理器执行，不依赖 C2 Mapping COMPATIBLE。
+        if asset_kind in ("B2_METRIC", "B2_RULE"):
+            readiness = "READY"
+        else:
+            readiness = (
+                "READY"
+                if isinstance(execution, dict) and execution.get("status") == "COMPATIBLE"
+                else "NOT_READY"
+            )
         item = {
             "asset_id": asset_id,
             "resolved_version": resolved,
@@ -171,6 +178,13 @@ class A4AssetResolver:
                 "A/B/C context is read-only; release and execution permission are checked separately."
             ],
             "related_refs": [],
+            "asset": {
+                "kind": asset_kind or None,
+                "status": asset.get("status"),
+                "professional_ref": asset.get("professional_ref"),
+                "digest": professional.get("definition_digest") or asset.get("digest"),
+                "lifecycle_revision": version.get("activation_revision"),
+            },
         }
         config_ref = self._execution_config_ref(execution, asset_id)
         if config_ref is not None:

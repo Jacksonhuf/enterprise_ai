@@ -168,9 +168,9 @@ chk(rule("rule.priority.downgrade_cost",
 
 # ------------------------------------------------------------------ 注册与目录
 print("⑯ 注册表与目录一致性")
-chk(len(M.METRICS) == 11, f"应有 11 个指标，实际 {len(M.METRICS)}")
+chk(len(M.METRICS) == 12, f"应有 12 个指标，实际 {len(M.METRICS)}")
 chk(len(R.RULES) == 12, f"应有 12 条规则，实际 {len(R.RULES)}")
-for ref in ["metric.operation.duration", "metric.wc.overtime_cost",
+for ref in ["metric.shortage-qty.real", "metric.operation.duration", "metric.wc.overtime_cost",
             "metric.order.priority_downgrade_cost", "metric.supplier.lead_time",
             "metric.order.completion_deviation", "metric.supplier.delivery_score",
             "metric.commitment.confidence"]:
