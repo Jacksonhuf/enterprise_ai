@@ -250,7 +250,7 @@ def build_abc_providers(
     approvals = b1_approval
     if b3:
         approvals = AnalysisApprovals(
-            b1_approval, b2_service, b2_reviews=b2.reviews, b32_reviews=b3.method_reviews,
+            b1_approval, b2_service, b32=b3_service.for_kind("B3.2"), b2_reviews=b2.reviews, b32_reviews=b3.method_reviews,
             b3=b3_service, b3_reviews=b3.reviews,
             formal=lambda evidence, use: formal.resolve(evidence, use),
         )
