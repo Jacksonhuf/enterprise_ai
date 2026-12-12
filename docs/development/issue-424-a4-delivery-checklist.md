@@ -2,7 +2,7 @@
 
 - **交付位置** · 团队仓 `main`，修复提交 [1c12a21](https://github.com/Jacksonhuf/enterprise_ai/commit/1c12a217839189b8dabcc8f815737e20e060c7ca)
 - **验收资产** · `62c8b0ca15f840aca61cc627fd7fc2f6`（`ABC-VAL supply chain`，`abc-val/supply-chain`）
-- **状态** · A4 投影维护已完成本地回归。预生产 404 的实际原因及部署验收待核实。
+- **状态** · A4 投影维护已完成本地回归。预生产验收（2026-12-12）**未通过**；详见 [issue-424-preprod-acceptance-failure-2026-12-12.md](./issue-424-preprod-acceptance-failure-2026-12-12.md)。
 
 ### 本次交付
 
