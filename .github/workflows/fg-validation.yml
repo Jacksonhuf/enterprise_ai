@@ -121,6 +121,10 @@ jobs:
           go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
             ./internal/platform/mcp ./internal/platform/api \
             -run 'Test(StreamableHTTP|SSETransport|ToolDirectory|ToolCallTransport|RejectsUnsupported|MCPPackage|PublishedMCPToolCalls)'
+      - name: Cognara context source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/llm/token ./internal/platform/llm/compaction
       - name: Platform Go tests
         run: |
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
