@@ -120,7 +120,8 @@ type PendingServiceTurn struct {
 	DisableTitle       bool    `json:"disable_title,omitempty"`
 }
 
-// ToolCallReceipt keeps request identity, never credentials, arguments or raw results.
+// ToolCallReceipt keeps request identity. RecoveryRequest carries only the
+// encrypted, bounded request needed to reconcile an already dispatched call.
 type ToolCallReceipt struct {
 	ID              string          `json:"tool_call_id"`
 	ToolName        string          `json:"tool_name,omitempty"`
@@ -131,6 +132,8 @@ type ToolCallReceipt struct {
 	ResourceID      string          `json:"resource_id"`
 	RecoveryRequest json.RawMessage `json:"recovery_request,omitempty"`
 	State           string          `json:"state"`
+	ResponseStatus  int             `json:"response_status,omitempty"`
+	ErrorCode       string          `json:"error_code,omitempty"`
 }
 type ModelContinuation struct {
 	Version      int             `json:"version"`

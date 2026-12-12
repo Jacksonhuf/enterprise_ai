@@ -285,7 +285,7 @@ def build_abc_providers(
         assets, lifecycle, b1, approvals, access=access, discovery_scope=discovery_scope,
         search_sources=search, projection=MySQLProjection(connections.a4), identity_provider=identity_provider,
         projection_evidence=projection_evidence,
-        cursor_key=cursor_key, b2=b2_service, b32=b3_service.for_kind("B3.2") if b3 else None, b3=b3_service, formal_references=formal,
+        cursor_key=cursor_key, b2=b2_service, b3=b3_service, formal_references=formal,
         associations=search, execution_references=execution_references, compatibility=version_compatibility,
     )
     dependencies = PublicDependencies(a5=a5, b1=b1, c1=c1, a6=lifecycle, approvals=b1_approval,

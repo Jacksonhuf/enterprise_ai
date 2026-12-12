@@ -249,19 +249,10 @@ func receiptActions(call app.ToolCallReceipt) ([]string, error) {
 	}
 }
 
-func openRecoveryRequest(raw json.RawMessage) (json.RawMessage, error) {
-	var sealed struct {
-		Sealed string `json:"sealed"`
-	}
-	if json.Unmarshal(raw, &sealed) == nil && sealed.Sealed != "" {
-		decoded, err := base64.StdEncoding.DecodeString(sealed.Sealed)
-		if err != nil {
-			return nil, err
-		}
-		raw = json.RawMessage(decoded)
-	}
-	if len(raw) == 0 || !json.Valid(raw) {
-		return nil, fmt.Errorf("continuation recovery request is missing")
+func (s *Server) recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessage, error) {
+	recoveryRequest, err := openRecoveryRequest(s.SigningKey, call)
+	if err != nil {
+		return nil, fmt.Errorf("continuation recovery request is unavailable")
 	}
 	return raw, nil
 }
@@ -277,7 +268,7 @@ func recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessage, error) {
 		var request struct {
 			Arguments json.RawMessage `json:"arguments"`
 		}
-		if json.Unmarshal(call.RecoveryRequest, &request) != nil || len(request.Arguments) == 0 || !json.Valid(request.Arguments) {
+		if json.Unmarshal(recoveryRequest, &request) != nil || len(request.Arguments) == 0 || !json.Valid(request.Arguments) {
 			return nil, fmt.Errorf("invalid service recovery request")
 		}
 		return json.Marshal(map[string]any{
@@ -290,7 +281,7 @@ func recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessage, error) {
 				Parameters json.RawMessage `json:"parameters"`
 			} `json:"payload"`
 		}
-		if json.Unmarshal(call.RecoveryRequest, &request) != nil || len(request.Payload.Parameters) == 0 || !json.Valid(request.Payload.Parameters) {
+		if json.Unmarshal(recoveryRequest, &request) != nil || len(request.Payload.Parameters) == 0 || !json.Valid(request.Payload.Parameters) {
 			return nil, fmt.Errorf("invalid metric recovery request")
 		}
 		return json.Marshal(map[string]any{
@@ -343,7 +334,7 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 			}
 			resources[app.ResourceUse{Type: call.ResourceType, ID: call.ResourceID, Action: action}] = true
 		}
-		args, err := recoveryToolArguments(call)
+		args, err := s.recoveryToolArguments(call)
 		if err != nil {
 			return session, fail(409, "REFERENCE_NOT_READY", "原工具参数快照不完整")
 		}

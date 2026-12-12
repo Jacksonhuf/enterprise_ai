@@ -1,60 +1,72 @@
-import assert from "node:assert/strict";
 import { test } from "node:test";
+import assert from "node:assert/strict";
+import { evidenceGraphPresentation } from "./evidenceGraphPresentation";
 
-import {
-  evidenceGraphPresentation,
-  evidenceNodeLabel,
-} from "./evidenceGraphPresentation";
-
-test("evidence graph presentation keeps nodes, edges and refs", () => {
+test("evidence graph presentation keeps nodes, relations, versions and evidence references", () => {
   const view = evidenceGraphPresentation({
     contract_revision: "de.evidence-graph.v1",
-    execution_id: "exe_1",
+    execution_id: "exe-1",
     read_only: true,
     evidence_refs: [
       {
-        evidence_id: "evd_1",
-        task_id: "tsk_1",
-        asset: "asset:1",
+        evidence_id: "evd-1",
+        task_id: "task-1",
+        asset: "asset-1",
         version: "1.1.0",
         as_of: "2026-04-02T08:00:00+08:00",
+        capability: "RELATIONAL_SEMANTIC_QUERY",
       },
     ],
     graph: {
+      graph_id: "graph-1",
       nodes: [
-        { id: "asset:1", type: "业务对象", content: "成品 A100" },
-        { id: "result:evd_1", type: "查询结果", content: "返回 1 行" },
+        {
+          id: "asset:1",
+          type: "业务对象",
+          content: "客户订单 · 版本 1.1.0",
+          properties: { category: "订单" },
+        },
+        { id: "result:1", type: "查询结果", content: "返回 4 行" },
       ],
       edges: [
-        { source_id: "asset:1", target_id: "result:evd_1", type: "查询结果" },
+        {
+          source_id: "asset:1",
+          target_id: "result:1",
+          type: "查询结果",
+        },
       ],
-      refs: [{ evidence_id: "evd_1" }],
     },
   });
-  assert.ok(view);
-  assert.equal(view.contract, "de.evidence-graph.v1");
-  assert.equal(view.nodeCount, 2);
-  assert.equal(view.edgeCount, 1);
-  assert.equal(view.refs[0].evidence_id, "evd_1");
+
+  assert.equal(view.executionId, "exe-1");
   assert.equal(view.readOnly, true);
-  assert.equal(evidenceNodeLabel(view.nodes[0]), "业务对象 · 成品 A100");
+  assert.deepEqual(view.edges[0], {
+    source_id: "asset:1",
+    target_id: "result:1",
+    type: "查询结果",
+    source: "客户订单 · 版本 1.1.0",
+    target: "返回 4 行",
+  });
+  assert.equal(view.nodes[0].properties[0].label, "category");
+  assert.equal(view.evidenceRefs[0].version, "1.1.0");
+  assert.equal(view.evidenceRefs[0].capability, "RELATIONAL_SEMANTIC_QUERY");
 });
 
-test("evidence graph presentation rejects empty graph", () => {
-  assert.equal(evidenceGraphPresentation({ execution_id: "exe_1" }), null);
-});
-
-test("evidence graph presentation filters malformed nodes and edges", () => {
+test("evidence graph presentation degrades malformed graph without inventing data", () => {
   const view = evidenceGraphPresentation({
+    execution_id: "exe-2",
+    evidence_refs: [{ task_id: "missing-id" }, null],
     graph: {
-      nodes: [{ id: "asset:1", type: "业务对象", content: "A" }, {}],
-      edges: [
-        { source_id: "asset:1", target_id: "result:1", type: "关系" },
-        { source_id: "asset:1" },
+      nodes: [
+        { id: "bad-node" },
+        { id: "ok", type: "业务对象", content: "有效对象" },
       ],
+      edges: [{ source_id: "missing", type: "关系" }],
     },
   });
-  assert.ok(view);
+
   assert.equal(view.nodes.length, 1);
-  assert.equal(view.edges.length, 1);
+  assert.equal(view.edges.length, 0);
+  assert.equal(view.evidenceRefs.length, 0);
+  assert.equal(view.readOnly, false);
 });

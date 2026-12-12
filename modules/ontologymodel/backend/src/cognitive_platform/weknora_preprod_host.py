@@ -22,9 +22,7 @@ from urllib.parse import quote
 
 import mysql.connector
 
-from cognitive_platform.abc_provider import (
-    AbcConnections, AbcProviders, B2Dependencies, B3Dependencies, build_abc_providers,
-)
+from cognitive_platform.abc_provider import AbcConnections, AbcProviders, build_abc_providers
 from cognitive_platform.composition import TrustedHttpRuntime
 from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View, asset_key
 from cognitive_platform.domains.a_assets.a6_service import (

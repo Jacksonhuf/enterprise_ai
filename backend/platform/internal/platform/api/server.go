@@ -1272,6 +1272,7 @@ func (s *Server) evidenceGraph(w http.ResponseWriter, r *http.Request) error {
 	Write(w, b)
 	return nil
 }
+
 func (s *Server) evidence(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
 	v, e := s.owned(p, r.URL.Query().Get("session_id"))
