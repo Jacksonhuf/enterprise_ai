@@ -59,6 +59,7 @@
 | Models | release `runtime/models.json` + `/opt/cognara/models.json` |
 | Listen | `127.0.0.1:18080` |
 | Web | `COGNARA_WEB_DIR=<release>/frontend/dist` |
+| A4 catalog | `ABC_BASE_URL=http://127.0.0.1:18082` + `FG_CATALOG_MODE=abc`（由 `remote-activate-release.sh` 写入 override） |
 
 ## 操作
 
