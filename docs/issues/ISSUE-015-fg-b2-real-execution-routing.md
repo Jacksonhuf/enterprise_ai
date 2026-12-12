@@ -1,0 +1,31 @@
+# ISSUE-015 · F/G 对话未触发真实 B2 资产执行
+
+| 项 | 内容 |
+|---|---|
+| 收件人 | **F/G 责任人** |
+| 提出方 | D/E 联调测试组 |
+| 日期 | 2026-12-12 |
+| GitHub | [#449](https://github.com/Jacksonhuf/enterprise_ai/issues/449) |
+| 类型 | 能力缺口 |
+| 严重度 | 高 |
+
+## 现象
+
+真实 B2 资产与 D/E C1 处理器已可用时，F/G 确定性对话仍走 `replenishment-gap` 演示服务，请求不带 `target.asset_id` / `BASIC_METRIC`。
+
+## 修复方向（本仓）
+
+1. validation-only 对话优先 `cognitive_execute` → `POST /internal/v1/executions`（`capability_type=BASIC_METRIC`）。
+2. 资产选择顺序：`COGNARA_B2_METRIC_ASSET_ID` → 发布 `AssetRefs`（A4 hex 优先）→ A4 Discover `B2_METRIC` → 遗留 `chip-gap-metric`。
+3. 指标上下文非 READY / 不可用时软回退演示服务，避免打断既有联调夹具。
+4. `cognitive_execute` 接受 A4 32 位 hex 资产 ID，不再写死 `chip-gap-metric`。
+
+## 预生产注意
+
+应用发布需包含 `cognitive_execute`，并对真实 B2 `asset_id`（如 `6e06968946e1884650d4a753851ec88d`）授予 `asset.context.read` 与 `execution.invoke`。可选设置环境变量 `COGNARA_B2_METRIC_ASSET_ID`。
+
+## 验收
+
+- 请求含真实 `target.asset_id` 与 `BASIC_METRIC`
+- 证据/消息结果含 `target_asset_id`
+- 真实 C1 快照下缺口与 D/E 一致（当前样板 `gap=180`）

@@ -376,7 +376,8 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			} `json:"parameters"`
 			PlanStepKey string `json:"plan_step_key"`
 		}
-		if strictDecode(args, &in) != nil || len(in.PlanStepKey) > 64 || in.ID != "chip-gap-metric" || in.Parameters.Order == "" || in.Parameters.Quantity < 1 || in.Parameters.Quantity > 100000 {
+		if strictDecode(args, &in) != nil || len(in.PlanStepKey) > 64 || !metricAssetIDAllowed(in.ID) ||
+			in.Parameters.Order == "" || in.Parameters.Quantity < 1 || in.Parameters.Quantity > 100000 {
 			return bad(fmt.Errorf("invalid or unauthorized metric invocation"))
 		}
 		stepID, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "BASIC_METRIC", in.ID)
@@ -448,6 +449,21 @@ func a4FailureCode(err error) string {
 	return "CAPABILITY_UNAVAILABLE"
 }
 
+
+func metricAssetIDAllowed(id string) bool {
+	if id == "chip-gap-metric" {
+		return true
+	}
+	if len(id) != 32 {
+		return false
+	}
+	for _, char := range id {
+		if (char < '0' || char > '9') && (char < 'a' || char > 'f') {
+			return false
+		}
+	}
+	return true
+}
 func (t *assetTool) context(ctx context.Context, id, level string) (json.RawMessage, error) {
 	return t.run.assetContext(ctx, id, level)
 }

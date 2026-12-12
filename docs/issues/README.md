@@ -47,6 +47,7 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 
 | [`ISSUE-013-cost-master-data-gap.md`](ISSUE-013-cost-master-data-gap.md) | [#373](https://github.com/Jacksonhuf/enterprise_ai/issues/373) | D/E | 待补数据 | 成本主数据缺失（加班费率/物料单价） |
 | [`ISSUE-014-a1-asset-seeding.md`](ISSUE-014-a1-asset-seeding.md) | [#374](https://github.com/Jacksonhuf/enterprise_ai/issues/374) | A/B/C | 代码已交付，待真库验收 | A1 资产登记缺失，A4 目录恒为空 |
+| [`ISSUE-015-fg-b2-real-execution-routing.md`](ISSUE-015-fg-b2-real-execution-routing.md) | [#449](https://github.com/Jacksonhuf/enterprise_ai/issues/449) | F/G | 修复中 | 对话应走真实 B2 `BASIC_METRIC`，不再默认 `replenishment-gap` |
 
 ## 每日进展
 

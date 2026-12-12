@@ -51,6 +51,7 @@ func TestSeedEnablesAssetContextAndBoundedPlanning(t *testing.T) {
 		t.Fatal("seed release missing")
 	}
 	for _, tool := range []string{
+		"cognitive_execute",
 		"cognitive_call_service",
 		"cognitive_discover_assets",
 		"cognitive_get_asset_context",
