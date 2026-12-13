@@ -64,7 +64,7 @@ from scripts.poc.abc_val.replenishment_mapping import (
     publish_replenishment_mapping,
     register_replenishment_resources,
 )
-from cognitive_platform.domains.a_assets.a5_model import candidate_digest
+from cognitive_platform.preprod_c2 import QueryScope
 
 
 ONTOP = Path("/opt/ontop")
@@ -153,9 +153,17 @@ class SeedSecurity:
     def resolve(self, evidence, context, request):
         if evidence is not self.evidence or context != self.context:
             return None
-        if request.query.object_item != "customer-order" or request.query.field_item is not None:
-            return None
-        subjects = tuple(sorted(iri("customer-order", row) for row in ("SO1001", "SO1002", "SO1003", "SO1004")))
+        query = request.query
+        if profiles := getattr(self, "query_scopes", None):
+            profile = profiles.get((query.object_item, query.field_item, query.operation))
+            if profile is None:
+                return None
+            subjects, objects = profile.subjects, profile.objects
+        else:
+            if query.object_item != "customer-order" or query.field_item is not None:
+                return None
+            subjects = tuple(sorted(iri("customer-order", row) for row in ("SO1001", "SO1002", "SO1003", "SO1004")))
+            objects = ()
         if request.query.subject is not None and request.query.subject not in subjects:
             return None
         return Scope(
@@ -164,6 +172,7 @@ class SeedSecurity:
             scope_ref="preprod-c2-scope-v1",
             expires_at=datetime.now(UTC) + timedelta(minutes=5),
             subjects=subjects,
+            objects=objects,
         )
 
 
@@ -462,19 +471,45 @@ def probe_ontop_scope(configuration, scoped, endpoint, *, transport=None):
 def activate(args):
     state = json.loads(Path(args.state_file).read_text(encoding="utf-8"))
     config = ConfigRef.model_validate(state["config"])
-    require(state["mapping_id"] == config.key.mapping_id == MAPPING_ID,
-            "ACTIVATION_REQUIRES_MATCHING_ORDER_MAPPING")
+    mapping_id = config.key.mapping_id
+    require(state["mapping_id"] == mapping_id and state["asset_id"] == config.key.asset_id
+            and mapping_id in (MAPPING_ID, REPLENISHMENT_MAPPING_ID), "ACTIVATION_MAPPING_MISMATCH")
+    replenishment = mapping_id == REPLENISHMENT_MAPPING_ID
+    if replenishment:
+        require(args.ontop_endpoint == state["ontop_endpoint"] == "http://127.0.0.1:18731/sparql",
+                "REPLENISHMENT_REQUIRES_ISOLATED_ONTOP")
+        require(args.scope_file is not None, "REPLENISHMENT_SCOPE_FILE_REQUIRED")
+        require(Path(args.manifest_file).resolve() not in (
+            Path("/opt/cognara/manifest.json"), Path("/opt/cognara/abc-c2-runtime/manifest.json"),
+        ), "REPLENISHMENT_REQUIRES_SEPARATE_MANIFEST")
+        queries = json.loads(Path(args.scope_file).read_text(encoding="utf-8"))
+        require(type(queries) is list and 0 < len(queries) <= 32, "INVALID_REPLENISHMENT_SCOPE")
+        profiles = [QueryScope.load(query) for query in queries]
+        by_key = {profile.key: profile for profile in profiles}
+        required = {
+            ("customer-order", None, "COUNT"), ("customer-order", "orders", "LIST"),
+            ("finished-item", "finished-item.bom", "LIST"),
+            ("bom-line", "bom-line.quantity_per", "LIST"),
+            ("bom-line", "bom-line.scrap_factor", "LIST"),
+            ("stock-quantity", "stock-quantity.available_qty", "LIST"),
+        }
+        require(len(by_key) == len(profiles) and required <= by_key.keys(), "INCOMPLETE_REPLENISHMENT_SCOPE")
+    tenant, consumer_user, consumer_app = (env("PREPROD_TENANT_ID", "3"),
+                                          env("PREPROD_USER_ID"), env("PREPROD_APPLICATION_ID"))
     connection_data = state["connection"]
     connection = ConnectionRef(
         connection_data["source_id"], connection_data["source_revision"], connection_data["host"],
         connection_data["port"], connection_data["credential_ref"],
     )
     business_database = state["business_database"]
-    security = SeedSecurity(state["asset_id"], business_database)
-    resources = register_resources(
-        C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security),
-        security.operator, business_database,
-    )
+    security = SeedSecurity(state["asset_id"], business_database, replenishment=replenishment)
+    c1 = C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security)
+    resources = register_resources(c1, security.operator, business_database)
+    if replenishment:
+        inventory, bom_lines = register_replenishment_resources(
+            c1, security.operator, source_id=SOURCE_ID, database=business_database)
+        resources.update(inventory=inventory, bom_lines=bom_lines)
+        security.query_scopes = by_key
     proofs = StructureProofs(security, resources, business_database)
     b1 = B1Service(b1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security)
     approvals = B1LifecycleAdapter(b1, reviewer_verifier=Reviewer(state["review_ref"]))
@@ -490,8 +525,16 @@ def activate(args):
     deployments = Deployments(args.ontop_endpoint, binding)
     deployments.bind(config, connection)
     _, _, _, _, lifecycle, c2 = build_services(security, proofs, approvals, deployments, audit)
-    configuration = c2.export_candidate(security.operator, config)
     candidate_status = c2.get_runtime_status(security.operator, config.key, ref=config)
+    if candidate_status.status == "ACTIVE":
+        # Export is intentionally unavailable after activation. Rebuild from the
+        # current dependencies and use it only if it matches the active bundle.
+        observed = c2._observe(security.operator, config.key)
+        configuration = compile_config(observed, config.revision)
+        require(configuration.ref == config and candidate_status.binding == binding,
+                "ACTIVE_DEPLOYMENT_MISMATCH")
+    else:
+        configuration = c2.export_candidate(security.operator, config)
     if candidate_status.status == "PREPARED":
         validated = c2.validate_runtime_config(security.operator, config)
         active = None
@@ -501,11 +544,25 @@ def activate(args):
         validated, active = candidate_status, candidate_status
     else:
         raise SeedError("C2_CONFIG_NOT_CANDIDATE")
-    scoped = security.resolve(security.evidence, security.context,
-                              QueryRequest(config=config, call_id="preprod-scope-proof",
-                                           query=Query(object_item="customer-order", operation="COUNT")))
-    rows = probe_ontop_scope(configuration, scoped, args.ontop_endpoint)
-    require(len(rows) == 1 and int(rows[0]["count"].value) == 4, "SCOPE_PROOF_MISMATCH")
+    query = Query(object_item="customer-order", operation="COUNT")
+    proof_queries = [query]
+    if replenishment:
+        proof_queries.extend(Query(object_item=profile.object_item, operation=profile.operation,
+                                   field_item=profile.field_item)
+                             for profile in profiles if profile.key != ("customer-order", None, "COUNT"))
+    for index, proof_query in enumerate(proof_queries):
+        scoped = security.resolve(security.evidence, security.context, QueryRequest(
+            config=config, call_id=f"preprod-scope-proof-{index}", query=proof_query))
+        require(scoped is not None, "SCOPE_PROOF_MISSING")
+        rows = probe_ontop_scope(configuration, scoped, args.ontop_endpoint)
+        if proof_query.operation == "COUNT":
+            require(len(rows) == 1 and int(rows[0]["count"].value) == len(scoped.subjects),
+                    "SCOPE_PROOF_MISMATCH")
+        else:
+            require(0 < len(rows) <= LIMITS.rows, "SCOPE_PROOF_EMPTY_OR_TRUNCATED")
+    count_scope = security.resolve(security.evidence, security.context, QueryRequest(
+        config=config, call_id="preprod-count", query=query))
+    expected_count = len(count_scope.subjects)
     if active is None:
         active = c2.activate_runtime_config(
             security.operator, validated.ref, expected_current=None,
@@ -516,11 +573,10 @@ def activate(args):
         QueryRequest(config=active.ref, call_id="preprod-count",
                      query=Query(object_item="customer-order", operation="COUNT")),
     )
-    require(len(result.rows) == 1 and result.rows[0]["count"].value == "4", "C2_QUERY_MISMATCH")
-    query = Query(object_item="customer-order", operation="COUNT")
+    require(len(result.rows) == 1 and result.rows[0]["count"].value == str(expected_count), "C2_QUERY_MISMATCH")
     fixed = FixedQuery("abc-val-order-count", __import__(
         "cognitive_platform.domains.c_resources.c2_model", fromlist=["digest"]
-    ).digest(query.model_dump(mode="json")), (4,))
+    ).digest(query.model_dump(mode="json")), (expected_count,))
 
     class Provider:
         def get_runtime_status(self, evidence, key, *, ref=None):
@@ -537,7 +593,7 @@ def activate(args):
     dependency = snapshot.dependency()
     manifest = {
         "asset_id": state["asset_id"],
-        "mapping_id": MAPPING_ID,
+        "mapping_id": mapping_id,
         "query_id": "abc-val-order-count",
         "config": active.ref.model_dump(mode="json"),
         "binding": binding.model_dump(mode="json"),
@@ -545,10 +601,11 @@ def activate(args):
         "connection": connection_data,
         "dependency_revision": dependency.revision,
         "scope": {
-            "tenant_id": env("PREPROD_TENANT_ID", "3"),
-            "users": [env("PREPROD_USER_ID")],
-            "applications": [env("PREPROD_APPLICATION_ID")],
-            "subject_iris": list(scoped.subjects),
+            "tenant_id": tenant,
+            "users": [consumer_user],
+            "applications": [consumer_app],
+            "subject_iris": list(count_scope.subjects),
+            **({"queries": queries} if replenishment else {}),
         },
         "audit_file": str(Path(args.audit_file)),
         "class_iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerOrder",
@@ -556,7 +613,8 @@ def activate(args):
     manifest_path = Path(args.manifest_file)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ACTIVE", "config": manifest["config"], "query_count": 4}, sort_keys=True))
+    print(json.dumps({"status": "ACTIVE", "config": manifest["config"],
+                      "query_count": expected_count, "validated_query_shapes": len(proof_queries)}, sort_keys=True))
 
 
 def on_top_prepare(args):
@@ -587,6 +645,7 @@ def main():
     prepare_command.add_argument("--expected-revision", type=int)
     prepare_command.add_argument("--reviewed-digest")
     prepare_command.add_argument("--expected-generation", type=int)
+    sub.choices["activate"].add_argument("--scope-file")
     validate = sub.add_parser("validate-ontop")
     validate.add_argument("--bundle-dir", required=True)
     args = parser.parse_args()
