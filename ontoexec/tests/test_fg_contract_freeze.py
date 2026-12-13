@@ -38,20 +38,15 @@ def test_contract_hash_drift_requires_review():
     assert any("canonical hash changed" in error for error in errors)
 
 
-def test_provider_route_ownership_and_fgx06_open_item_are_frozen():
+def test_provider_route_ownership_is_frozen():
     formal, freeze, routes = _documents()
     changed = copy.deepcopy(freeze)
     identity = next(
         item for item in changed["operations"] if item["id"] == "FGX_01"
     )
     identity["provider"] = "DE_PYTHON"
-    execution = next(
-        item for item in changed["operations"] if item["id"] == "FGX_06"
-    )
-    execution.pop("request_profile")
     errors = freeze_gate.validate(formal, changed, routes)
     assert any("D/E route is missing" in error for error in errors)
-    assert any("must retain the reviewed OPEN" in error for error in errors)
 
 
 def test_every_formal_operation_must_be_registered():

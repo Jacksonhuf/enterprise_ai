@@ -23,6 +23,14 @@ func ID(prefix string) string {
 }
 func Now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
 
+// ValidationOnlyModelID keeps the deterministic fixture path that skips LLM
+// intent organization. Use it only in tests or explicit demo switches.
+const ValidationOnlyModelID = "validation-only"
+
+// DefaultPublishedModelID is the seed/runtime default for published acceptance
+// apps. Pre-production and formal hosts should resolve this against models.json.
+const DefaultPublishedModelID = "deepseek-chat"
+
 type Basic struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -120,7 +128,8 @@ type PendingServiceTurn struct {
 	DisableTitle       bool    `json:"disable_title,omitempty"`
 }
 
-// ToolCallReceipt keeps request identity, never credentials, arguments or raw results.
+// ToolCallReceipt keeps request identity. RecoveryRequest carries only the
+// encrypted, bounded request needed to reconcile an already dispatched call.
 type ToolCallReceipt struct {
 	ID              string          `json:"tool_call_id"`
 	ToolName        string          `json:"tool_name,omitempty"`
@@ -131,16 +140,19 @@ type ToolCallReceipt struct {
 	ResourceID      string          `json:"resource_id"`
 	RecoveryRequest json.RawMessage `json:"recovery_request,omitempty"`
 	State           string          `json:"state"`
+	ResponseStatus  int             `json:"response_status,omitempty"`
+	ErrorCode       string          `json:"error_code,omitempty"`
 }
 type ModelContinuation struct {
-	Version      int             `json:"version"`
-	Messages     json.RawMessage `json:"messages"`
-	Result       json.RawMessage `json:"result"`
-	ExecutionID  string          `json:"execution_id"`
-	ExecutionIDs []string        `json:"execution_ids,omitempty"`
-	Resources    []ResourceUse   `json:"resources"`
-	CallCount    int             `json:"call_count"`
-	Plan         *ExecutionPlan  `json:"plan,omitempty"`
+	Version          int             `json:"version"`
+	Messages         json.RawMessage `json:"messages"`
+	Result           json.RawMessage `json:"result"`
+	ExecutionID      string          `json:"execution_id"`
+	ExecutionIDs     []string        `json:"execution_ids,omitempty"`
+	Resources        []ResourceUse   `json:"resources"`
+	HistoryResources []ResourceUse   `json:"history_resources,omitempty"`
+	CallCount        int             `json:"call_count"`
+	Plan             *ExecutionPlan  `json:"plan,omitempty"`
 }
 type PendingToolTurn struct {
 	ResumeLeaseID      string             `json:"resume_lease_id,omitempty"`
@@ -148,6 +160,7 @@ type PendingToolTurn struct {
 	Continuation       *ModelContinuation `json:"continuation,omitempty"`
 	ResumeAttempts     int                `json:"resume_attempts,omitempty"`
 	PreparedAnswer     *Message           `json:"prepared_answer,omitempty"`
+	HistoryResources   []ResourceUse      `json:"history_resources,omitempty"`
 	ReadOnlyEvidence   bool               `json:"read_only_evidence,omitempty"`
 	DisableTitle       bool               `json:"disable_title,omitempty"`
 	TurnID             string             `json:"turn_id"`
@@ -238,6 +251,9 @@ func Open(path string) (*Store, error) {
 	s.init()
 	if len(s.state.Apps) == 0 {
 		s.seed()
+		// JSON stores are local/test fixtures: keep chat deterministic unless a
+		// test explicitly republishes onto DefaultPublishedModelID.
+		UseValidationOnlyFixture(&s.state)
 	}
 	return s, nil
 }
@@ -370,11 +386,63 @@ func (s *Store) updateContext(ctx context.Context, fn func(*State) error, operat
 	return nil
 }
 func (s *Store) seed() {
-	cfg := Config{Basic: Basic{"渠道补货助手", "核对订单需求变化、库存及物料原始缺口，并提供可核查依据。"}, ModelPrompt: ModelPrompt{"validation-only", "先核对业务时点，仅使用授权服务。数据不足明确说明，所有结论附依据，不承诺交期。"}, CapabilityRefs: CapabilityRefs{AssetRefs: []AssetRef{{"inventory-policy"}, {"chip-gap-metric"}}, ServiceRefs: []ServiceRef{{"replenishment-gap", "v1.1"}}, ToolNames: []string{"cognitive_call_service", "cognitive_get_asset_context"}}, ConversationDefaults: ConversationDefaults{"我可以协助核对订单需求变化和补货缺口。", []string{"SO1002需求增加到350后，有多少物料缺口？", "查看本次计算的来源与限制"}}}
+	cfg := Config{
+		Basic: Basic{
+			Name:        "渠道补货助手",
+			Description: "核对订单需求变化、库存及物料原始缺口，并提供可核查依据。",
+		},
+		ModelPrompt: ModelPrompt{
+			ModelID: DefaultPublishedModelID,
+			Prompt:  "先理解业务意图，仅在已授权能力内组织结构化执行：优先 cognitive_execute / BASIC_METRIC 与 A4 资产上下文；指标不可用时再调用已授权补货服务。数据不足明确说明，所有结论附依据，不承诺交期。",
+		},
+		CapabilityRefs: CapabilityRefs{
+			AssetRefs:   []AssetRef{{"inventory-policy"}, {"chip-gap-metric"}},
+			ServiceRefs: []ServiceRef{{"replenishment-gap", "v1.1"}},
+			ToolNames: []string{
+				"cognitive_execute",
+				"cognitive_call_service",
+				"cognitive_discover_assets",
+				"cognitive_get_asset_context",
+				"cognitive_update_plan",
+			},
+		},
+		ConversationDefaults: ConversationDefaults{
+			Welcome: "我可以协助核对订单需求变化和补货缺口。",
+			SuggestedQuestions: []string{
+				"SO1002需求增加到350后，有多少物料缺口？",
+				"查看本次计算的来源与限制",
+			},
+		},
+	}
 	rel := Release{"release-seed-1", "channel-replenishment", cfg, "初始验证场景", Now(), "demo-admin"}
 	rid := rel.ID
 	s.state.Apps["channel-replenishment"] = App{"channel-replenishment", "agent-validation", "42", "demo-engineer", cfg, "draft-1", &rid, []Release{rel}, Now()}
-	s.state.Grants = []Grant{{"grant-metric-context", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "asset.context.read", "east", true}, {"grant-app", "42", "GROUP", "all-users", "APPLICATION", "channel-replenishment", "application.use", "east", true}, {"grant-service", "42", "APPLICATION", "channel-replenishment", "SERVICE", "replenishment-gap", "service.invoke", "east", true}, {"grant-asset-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.context.read", "east", true}, {"grant-asset-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "execution.invoke", "east", true}}
+	s.state.Grants = []Grant{
+		{"grant-metric-context", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "asset.context.read", "east", true},
+		{"grant-app", "42", "GROUP", "all-users", "APPLICATION", "channel-replenishment", "application.use", "east", true},
+		{"grant-service", "42", "APPLICATION", "channel-replenishment", "SERVICE", "replenishment-gap", "service.invoke", "east", true},
+		{"grant-asset-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.context.read", "east", true},
+		{"grant-asset-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "execution.invoke", "east", true},
+		{"grant-rule-context", "42", "APPLICATION", "channel-replenishment", "ASSET", "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "asset.context.read", "east", true},
+		{"grant-rule-execution", "42", "APPLICATION", "channel-replenishment", "ASSET", "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "execution.invoke", "east", true},
+	}
+}
+
+// UseValidationOnlyFixture switches the seeded acceptance app onto the
+// deterministic validation-only chat branch for tests and explicit demos.
+func UseValidationOnlyFixture(st *State) {
+	if st == nil {
+		return
+	}
+	application, ok := st.Apps["channel-replenishment"]
+	if !ok {
+		return
+	}
+	application.Draft.ModelPrompt.ModelID = ValidationOnlyModelID
+	for index := range application.Releases {
+		application.Releases[index].Config.ModelPrompt.ModelID = ValidationOnlyModelID
+	}
+	st.Apps[application.ID] = application
 }
 func Current(a App) (Release, bool) {
 	if a.CurrentReleaseID == nil {

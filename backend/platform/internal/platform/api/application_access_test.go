@@ -186,9 +186,9 @@ func TestFormalApplicationActionsAreIndependentAndTenantScoped(t *testing.T) {
 	f.request("host-builder", "GET", "/api/v1/cognitive/apps/"+primary.ID, nil, 403)
 	f.request("host-builder", "PUT", "/api/v1/cognitive/apps/"+primary.ID, applicationDraftPayload(t, f, primary.ID), 403)
 	f.request("host-builder", "POST", "/api/v1/cognitive/apps/"+primary.ID+"/release-checks", map[string]any{"expected_draft_revision": primary.Revision}, 403)
-	managed := decode(t, f.request("host-builder", "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 200))
-	if len(managed["items"].([]any)) != 0 {
-		t.Fatal("ungranted builder saw managed applications")
+	denied := decode(t, f.request("host-builder", "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 403))
+	if denied["error"].(map[string]any)["code"] != "AUTHORIZATION_DENIED" {
+		t.Fatalf("ungranted builder manage denial=%v", denied)
 	}
 
 	saved := decode(t, f.request("host-editor", "PUT", "/api/v1/cognitive/apps/"+primary.ID, applicationDraftPayload(t, f, primary.ID), 200))

@@ -1,0 +1,20 @@
+[Unit]
+Description=Cognara F/G cognara-server (pre-production)
+After=network-online.target mysqld.service ontoexec.service cognara-abc-trusted.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory={{RELEASE_DIR}}/backend/platform
+EnvironmentFile=/opt/cognara/weknora.env
+EnvironmentFile={{RELEASE_DIR}}/runtime/accept/override.env
+Environment=HOME=/var/lib/cognara
+Environment=GIN_MODE=release
+ExecStart={{RELEASE_DIR}}/runtime/bin/cognara-server
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

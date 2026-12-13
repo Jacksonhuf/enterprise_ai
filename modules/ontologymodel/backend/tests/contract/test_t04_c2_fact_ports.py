@@ -25,7 +25,7 @@ from scripts.poc.be11.sample import anchor
 
 @pytest.fixture
 def composition(monkeypatch, setup_facts, harness):
-    def build(*, generic=False, omit=None):
+    def build(*, generic=False, omit=None, projection_evidence=None):
         state = setup_facts(generic=generic)
         case = state.case
         scene = OfflineScene()
@@ -105,6 +105,7 @@ def composition(monkeypatch, setup_facts, harness):
             connections=abc_provider.AbcConnections(*(connections for _ in range(7))),
             b2=None if omit == "b2" else b2_dependencies,
             fact_providers=None if omit == "explicit_opt_in" else ports,
+            projection_evidence=projection_evidence,
             identity_provider=identity, policy_provider=policy, deployment_resolver=deployment,
             c2_limits=Limits(2, 3, 65_536, 10, 8),
         )))
@@ -139,6 +140,16 @@ def test_composed_c2_reads_reviewed_fact_sets_through_all_three_owners(compositi
     state.connections.assert_not_called()
 
 
+def test_projection_maintenance_is_separate_from_verified_fact_reads(composition):
+    projection_evidence = Mock()
+    state = composition(projection_evidence=projection_evidence)
+    assert callable(state.abc.rebuild_projection)
+    assert not hasattr(state.abc.a4, "rebuild_projection")
+    assert state.abc.c2_facts(EVIDENCE, state.case.request).evidence_ref == "bundle-recorded"
+    projection_evidence.assert_not_called()
+    state.connections.assert_not_called()
+
+
 @pytest.mark.parametrize("omit", ["explicit_opt_in", "b2", "metric_source", "authority", "reader", "recorder"])
 def test_explicit_abc_fact_path_stays_closed_when_any_provider_is_missing(composition, omit):
     state = composition(omit=omit)
@@ -154,6 +165,7 @@ def test_legacy_queries_do_not_depend_on_the_fact_adapter():
     scene = OfflineScene()
     providers = scene.build(fact_providers=FactPortProviders())
     assert providers.c2_facts is None
+    assert providers.rebuild_projection is None
     scene.check_queries(providers)
 
 

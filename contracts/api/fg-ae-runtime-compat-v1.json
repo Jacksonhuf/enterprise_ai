@@ -5,16 +5,10 @@
   "formal_contract": {
     "path": "contracts/api/fg-ae-v0.3.json",
     "version": "0.3.0",
-    "canonical_sha256": "a3157a144ec6863ab1c7ac9dc68f934dbda9bbfe3d488ba3643d201ba12c62e9"
+    "canonical_sha256": "ec23366737f260e654d7185ea98f807c697bec95de9f3dad6963aee99e5b8b7a"
   },
   "error_schema": "ErrorEnvelope",
-  "open_items": [
-    {
-      "id": "FGX_06_FORMAL_EXECUTION_PROFILE",
-      "status": "OPEN",
-      "reason": "The D/E compatibility profile is machine-gated but differs from the formal ExecutionRequest in asset_ref, rule_ref and required preconditions/correlation context. Joint provider sign-off is still required."
-    }
-  ],
+  "open_items": [],
   "operations": [
     {
       "id": "FGX_01",
@@ -47,36 +41,6 @@
       ]
     },
     {
-      "id": "FGX_03",
-      "source": "FORMAL",
-      "provider": "DE_PYTHON",
-      "method": "POST",
-      "path": "/internal/v1/assets/discover",
-      "request_schema": "DiscoverAssetsRequest",
-      "success_status": 200,
-      "success_schema": "DiscoverAssetsResponse",
-      "request_id_required": true,
-      "idempotency_key_required": false,
-      "evidence": [
-        "ontoexec/tests/test_fg_discovery_contract.py"
-      ]
-    },
-    {
-      "id": "FGX_04",
-      "source": "FORMAL",
-      "provider": "DE_PYTHON",
-      "method": "POST",
-      "path": "/internal/v1/assets/context",
-      "request_schema": "AssetContextRequest",
-      "success_status": 200,
-      "success_schema": "AssetContextResponse",
-      "request_id_required": true,
-      "idempotency_key_required": false,
-      "evidence": [
-        "ontoexec/tests/test_fg_asset_context_formal.py"
-      ]
-    },
-    {
       "id": "FGX_05",
       "source": "FORMAL",
       "provider": "DE_PYTHON",
@@ -88,7 +52,7 @@
       "request_id_required": true,
       "idempotency_key_required": false,
       "evidence": [
-        "ontoexec/tests/test_fg_discovery_contract.py"
+        "ontoexec/tests/test_fg_internal_routes.py"
       ]
     },
     {
@@ -98,7 +62,6 @@
       "method": "POST",
       "path": "/internal/v1/executions",
       "request_schema": "ExecutionRequest",
-      "request_profile": "REVIEWED_COMPATIBILITY_OPEN",
       "success_status": 200,
       "success_schema": "ExecutionResponse",
       "request_id_required": true,
@@ -273,23 +236,6 @@
       "idempotency_key_required": false,
       "evidence": [
         "ontoexec/tests/test_fg_reference_validation_contract.py"
-      ]
-    },
-    {
-      "id": "FGX_18",
-      "source": "FORMAL",
-      "provider": "DE_PYTHON",
-      "method": "GET",
-      "path": "/internal/v1/resources/{id}/content-projection",
-      "request_schema": null,
-      "success_status": 200,
-      "success_schema": "ResourceProjectionResponse",
-      "request_id_required": true,
-      "idempotency_key_required": false,
-      "capture_required": false,
-      "capture_exemption": "F/G has no production caller before a bounded projection UI is enabled.",
-      "evidence": [
-        "ontoexec/tests/test_fg_resource_projection_contract.py"
       ]
     },
     {

@@ -6,13 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/Tencent/WeKnora/internal/models/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/authkit"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
-	"github.com/Tencent/WeKnora/internal/types"
 	"io"
 	"net/http"
 	"sort"
@@ -82,12 +80,7 @@ type Server struct {
 	PreviousSigningKeys [][]byte
 	// RevocationChecker optionally verifies that delegations have not been revoked before introspect/authorization.
 	RevocationChecker governance.RevocationChecker
-	HostModels        interface {
-		ListModels(context.Context) ([]*types.Model, error)
-		GetModelByID(context.Context, string) (*types.Model, error)
-		GetChatModel(context.Context, string) (chat.Chat, error)
-	}
-	HostAuth interface {
+	HostAuth          interface {
 		Logout(context.Context, string) error
 	}
 	// IdentityDirectory optionally supplies tenant-scoped users, groups, and roles from a shared identity source.
@@ -101,11 +94,10 @@ type Server struct {
 	PlatformURL string
 	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
 	PeerDeliveryURL string
-	// CatalogMode: bridge (D/E discover) or abc (BE-09 A4 HTTP).
-	CatalogMode string
-	ABCBaseURL  string
-	// CatalogSource: FG_VALIDATION | DE_BRIDGE | ABC_A4 for runtime-status.
-	CatalogSource    string
+	ABCBaseURL      string
+	// WebDir, when set, serves the Cognara frontend SPA for non-API paths so
+	// pre-production can keep a single public origin for UI and API.
+	WebDir           string
 	mu               sync.Mutex
 	running          map[string]context.CancelFunc
 	reconcileState   reconcileState
@@ -475,7 +467,7 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/cognitive/settings/{section}", s.settings)
 	add("PUT /api/v1/cognitive/settings/{section}", s.saveSettings)
 	m.Handle("/internal/v1/", s.InternalHandler())
-	return s.trace(m)
+	return s.withOptionalWebDir(s.trace(m))
 }
 func page[T any](items []T, r *http.Request) (map[string]any, error) {
 	limit := 20
@@ -562,7 +554,7 @@ func (s *Server) listApps(w http.ResponseWriter, r *http.Request) error {
 func blankApplicationConfig(name, description string) app.Config {
 	return app.Config{
 		Basic:                app.Basic{Name: name, Description: description},
-		ModelPrompt:          app.ModelPrompt{ModelID: "validation-only", Prompt: "仅使用已授权能力，明确来源与限制。"},
+		ModelPrompt:          app.ModelPrompt{ModelID: app.ValidationOnlyModelID, Prompt: "仅使用已授权能力，明确来源与限制。"},
 		CapabilityRefs:       app.CapabilityRefs{AssetRefs: []app.AssetRef{}, ServiceRefs: []app.ServiceRef{}, ToolNames: []string{}},
 		ConversationDefaults: app.ConversationDefaults{SuggestedQuestions: []string{}},
 	}
@@ -767,7 +759,7 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	if e = validateConfig(a.Draft); e != nil {
 		return e
 	}
-	if a.Draft.ModelPrompt.ModelID != "validation-only" {
+	if a.Draft.ModelPrompt.ModelID != app.ValidationOnlyModelID {
 		if _, err := s.modelClient(r.Context(), p, a.Draft.ModelPrompt.ModelID); err != nil {
 			return fail(409, "REFERENCE_NOT_READY", "模型配置或凭据不可用")
 		}
@@ -783,27 +775,27 @@ func (s *Server) checkRelease(w http.ResponseWriter, r *http.Request) error {
 	}
 	refs := []map[string]any{}
 	if len(a.Draft.CapabilityRefs.AssetRefs) > 0 {
-		raw, err := s.Client.Do(r.Context(), configurationPrincipal, "POST", "/internal/v1/assets/context", map[string]any{"asset_refs": a.Draft.CapabilityRefs.AssetRefs, "level": "SUMMARY"}, "")
+		client, err := s.runtimeA4Client(configurationPrincipal)
 		if err != nil {
 			return err
 		}
-		var context struct {
-			Items []struct {
-				ID      string `json:"asset_id"`
-				Version string `json:"resolved_version"`
-			} `json:"items"`
-		}
-		if json.Unmarshal(raw, &context) != nil {
-			return fail(503, "CAPABILITY_UNAVAILABLE", "资产上下文无效")
-		}
-		for _, item := range context.Items {
-			if item.Version == "" {
+		for _, asset := range a.Draft.CapabilityRefs.AssetRefs {
+			context, err := client.GetContext(r.Context(), asset.AssetID, "SUMMARY")
+			if err != nil {
+				return a4SelectorError(err)
+			}
+			items, _ := context["items"].([]map[string]any)
+			if len(items) != 1 {
+				return fail(409, "REFERENCE_NOT_READY", "资产引用未唯一解析")
+			}
+			id, _ := items[0]["asset_id"].(string)
+			version, _ := items[0]["resolved_version"].(string)
+			if id != asset.AssetID {
+				return fail(409, "REFERENCE_NOT_READY", "资产引用解析结果不匹配")
+			}
+			if version == "" {
 				return fail(409, "REFERENCE_NOT_READY", "资产版本未确定")
 			}
-			refs = append(refs, map[string]any{"kind": "ASSET", "id": item.ID, "version": item.Version})
-		}
-		if len(context.Items) != len(a.Draft.CapabilityRefs.AssetRefs) {
-			return fail(409, "REFERENCE_NOT_READY", "资产引用未全部解析")
 		}
 	}
 	for _, x := range a.Draft.CapabilityRefs.ServiceRefs {
@@ -1070,45 +1062,15 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	cursor, _ := body["cursor"].(string)
 	query, _ := body["query"].(string)
 	domain, _ := body["domain_ref"].(string)
-	const a4CursorPrefix, deCursorPrefix = "a4:", "de:"
+	const a4CursorPrefix = "a4:"
 	a4Cursor, fromA4 := strings.CutPrefix(cursor, a4CursorPrefix)
-	deCursor, fromDE := strings.CutPrefix(cursor, deCursorPrefix)
-	if (fromA4 && a4Cursor == "") || (fromDE && deCursor == "") {
+	if fromA4 && a4Cursor == "" {
 		return fail(400, "INVALID_REQUEST", "分页游标无效")
 	}
-	switch s.catalogMode() {
-	case catalogModeABC:
-		if cursor != "" && !fromA4 {
-			return fail(400, "INVALID_REQUEST", "分页游标不属于 A4 目录")
-		}
-		return s.discoverA4(w, r, query, domain, a4Cursor, limit, body["asset_types"])
-	case catalogModeBridge:
-		if fromA4 {
-			return fail(400, "INVALID_REQUEST", "分页游标不属于当前资产目录")
-		}
-		if fromDE {
-			body["cursor"] = deCursor
-		}
-		if s.Client == nil {
-			return fail(503, "CAPABILITY_UNAVAILABLE", "D/E 兼容目录未连接")
-		}
-		p.Purpose = "application_configuration"
-		b, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/discover", body, "")
-		if e != nil {
-			return e
-		}
-		payload, err := mergeCatalogSource(b, s.deCatalogSource())
-		if err != nil {
-			return err
-		}
-		if next, ok := payload["next_cursor"].(string); ok && next != "" && fromDE {
-			payload["next_cursor"] = deCursorPrefix + next
-		}
-		Write(w, payload)
-		return nil
-	default:
-		return fail(503, "CAPABILITY_UNAVAILABLE", "资产目录模式配置无效")
+	if cursor != "" && !fromA4 {
+		return fail(400, "INVALID_REQUEST", "分页游标不属于 A4 目录")
 	}
+	return s.discoverA4(w, r, query, domain, a4Cursor, limit, body["asset_types"])
 }
 
 func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) error {
@@ -1129,42 +1091,7 @@ func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) er
 	default:
 		return fail(400, "INVALID_REQUEST", "不支持的上下文级别")
 	}
-	switch s.catalogMode() {
-	case catalogModeABC:
-		return s.readA4Context(w, r, assetID, level)
-	case catalogModeBridge:
-	default:
-		return fail(503, "CAPABILITY_UNAVAILABLE", "资产目录模式配置无效")
-	}
-	if s.Client == nil {
-		return fail(503, "CAPABILITY_UNAVAILABLE", "D/E 兼容目录未连接")
-	}
-	p.Purpose = "application_configuration"
-	raw, e := s.Client.Do(r.Context(), p, "POST", "/internal/v1/assets/context", map[string]any{
-		"asset_refs": []map[string]string{{"asset_id": assetID}},
-		"level":      level,
-	}, "")
-	if e != nil {
-		return e
-	}
-	var de map[string]any
-	if err := json.Unmarshal(raw, &de); err != nil {
-		return fail(503, "CAPABILITY_UNAVAILABLE", "认知服务响应格式错误")
-	}
-	de["catalog_source"] = s.deCatalogSource()
-	if items, ok := de["items"].([]any); ok {
-		for _, row := range items {
-			item, ok := row.(map[string]any)
-			if !ok {
-				continue
-			}
-			if _, ok := item["data_source"]; !ok {
-				item["data_source"] = s.deCatalogSource()
-			}
-		}
-	}
-	Write(w, de)
-	return nil
+	return s.readA4Context(w, r, assetID, level)
 }
 
 func nullableCursor(c string) any {
@@ -1193,25 +1120,6 @@ func filterAssetTypes(items []map[string]any, types any) []map[string]any {
 	return out
 }
 
-func mergeCatalogSource(raw json.RawMessage, source string) (map[string]any, error) {
-	payload := map[string]any{}
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "认知服务响应格式错误")
-	}
-	if items, ok := payload["items"].([]any); ok {
-		for _, item := range items {
-			row, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			if _, ok := row["data_source"]; !ok {
-				row["data_source"] = source
-			}
-		}
-	}
-	payload["catalog_source"] = source
-	return payload, nil
-}
 func (s *Server) services(w http.ResponseWriter, r *http.Request) error {
 	p := Principal(r)
 	if e := s.requireBuild(p); e != nil {

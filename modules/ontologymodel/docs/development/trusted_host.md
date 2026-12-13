@@ -85,6 +85,37 @@ The temporary adapter additionally requires:
 | `ABC_PREPROD_POLICY_FILE` | Exact per-principal A4/B1 grant catalogue |
 | `ABC_PREPROD_APPROVAL_FILE` | Approved Seed evidence used for B1 review verification |
 
+### A4 projection maintenance
+
+Set `ABC_A4_PROJECTION_USER` and `ABC_A4_PROJECTION_PASSWORD` together via the
+host's managed environment to enable maintenance. Grant that database account
+`SELECT`, `INSERT`, and `UPDATE` on `a4_search_projection` only. The host uses
+its existing read account for the authoritative asset, lifecycle and B1 reads.
+
+Add the reserved `a4-projection-maintenance` entry under `principals` in
+`ABC_PREPROD_POLICY_FILE`. Set `assets` to the approved asset IDs and `models`
+to the corresponding approved B1 `domain`, `model`, and `version` records.
+Maintenance evidence is issued in process for one asset. HTTP user and
+application requests continue to use their own grants.
+
+With the same managed environment as the host, run from `modules/ontologymodel`
+using the deployment Python and `PYTHONPATH=backend/src`:
+
+```bash
+python -B -m scripts.poc.be12.rebuild \
+  cognitive_platform.weknora_preprod_host:projection_maintenance_from_env \
+  62c8b0ca15f840aca61cc627fd7fc2f6
+```
+
+Supply up to 32 approved asset IDs per batch. The command reports per-asset
+outcomes. For an effective asset missing its projection, expect `REFRESHED`
+followed by `UNCHANGED` when repeated against the same authority state. Run
+the same command after replacement of the metadata database or when
+recovering deferred updates. A2 metadata changes and A6 lifecycle changes
+through the assembled services refresh after commit. Authorized enhanced
+search can retry a missing or stale projection. Startup requires the existing
+schema and does not run database initialization.
+
 ## Health
 
 - `GET /health` is process liveness.

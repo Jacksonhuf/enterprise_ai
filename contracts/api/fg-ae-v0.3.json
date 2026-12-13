@@ -150,10 +150,7 @@
         "operationId": "FGX_03",
         "summary": "FGX-03 proposed Python A",
         "x-provider": "Python A",
-        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
-        "x-local-evidence": [
-          "ontoexec/tests/test_fg_discovery_contract.py"
-        ],
+        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
         "security": [
           {
             "ServiceAuth": [],
@@ -217,10 +214,7 @@
         "operationId": "FGX_04",
         "summary": "FGX-04 proposed Python A",
         "x-provider": "Python A",
-        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
-        "x-local-evidence": [
-          "ontoexec/tests/test_fg_asset_context_formal.py"
-        ],
+        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
         "security": [
           {
             "ServiceAuth": [],
@@ -286,7 +280,7 @@
         "x-provider": "Python E",
         "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
         "x-local-evidence": [
-          "ontoexec/tests/test_fg_discovery_contract.py"
+          "ontoexec/tests/test_fg_internal_routes.py"
         ],
         "security": [
           {
@@ -1201,10 +1195,7 @@
         "summary": "FGX_18 bounded Python C1 resource projection facade",
         "x-provider": "Python C1 facade",
         "x-feature-gate": "RESOURCE_PROJECTION",
-        "x-implementation-status": "LOCAL_IMPLEMENTED_NOT_PRODUCTION_ACCEPTED",
-        "x-local-evidence": [
-          "ontoexec/tests/test_fg_resource_projection_contract.py"
-        ],
+        "x-implementation-status": "NOT_IMPLEMENTED_IN_AUDITED_FORKS",
         "security": [
           {
             "ServiceAuth": [],
@@ -1304,6 +1295,12 @@
           },
           "tool_call_id": {
             "$ref": "#/components/schemas/ID"
+          },
+          "plan_step_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
           }
         },
         "required": [
@@ -1531,18 +1528,6 @@
           "payload": {
             "type": "object"
           },
-          "preconditions": {
-            "type": "object",
-            "properties": {
-              "context_receipt": {
-                "$ref": "#/components/schemas/ID"
-              }
-            },
-            "required": [
-              "context_receipt"
-            ],
-            "additionalProperties": false
-          },
           "execution_options": {
             "type": "object",
             "properties": {
@@ -1557,6 +1542,37 @@
           },
           "correlation_context": {
             "$ref": "#/components/schemas/Correlation"
+          },
+          "principal_context": {
+            "type": "object",
+            "properties": {
+              "tenant_id": {
+                "$ref": "#/components/schemas/TenantID"
+              },
+              "actor_user_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "application_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "application_release_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "turn_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "tenant_id",
+              "actor_user_id",
+              "application_id"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1564,7 +1580,7 @@
           "target",
           "payload",
           "correlation_context",
-          "preconditions"
+          "principal_context"
         ],
         "additionalProperties": false,
         "allOf": [
@@ -1857,8 +1873,82 @@
           "arguments": {
             "type": "object"
           },
+          "execution_options": {
+            "type": "object",
+            "properties": {
+              "max_rows": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              }
+            },
+            "additionalProperties": false
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "plan_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "plan_id"
+            ],
+            "additionalProperties": false
+          },
+          "step": {
+            "type": "object",
+            "properties": {
+              "step_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "step_id"
+            ],
+            "additionalProperties": false
+          },
           "correlation_context": {
             "$ref": "#/components/schemas/Correlation"
+          },
+          "principal_context": {
+            "type": "object",
+            "properties": {
+              "tenant_id": {
+                "$ref": "#/components/schemas/TenantID"
+              },
+              "actor_user_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "application_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "application_release_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "turn_id": {
+                "$ref": "#/components/schemas/ID"
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "tenant_id",
+              "actor_user_id",
+              "application_id"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

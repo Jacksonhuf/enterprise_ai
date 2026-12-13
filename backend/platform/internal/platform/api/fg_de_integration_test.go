@@ -51,9 +51,20 @@ func freeTCPPort(t *testing.T) int {
 	return port
 }
 
-func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string, downstream string) (deURL string, stop func()) {
+func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string, downstream string, a4URLs ...string) (deURL string, stop func()) {
 	t.Helper()
 	root := repoRoot(t)
+	upstreamDir := filepath.Join(dataDir, "upstream_src")
+	if err := os.MkdirAll(upstreamDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	upstreamSQL, err := os.ReadFile(filepath.Join(root, "ontoexec", "data", "upstream_src", "create-database.sql"))
+	if err != nil {
+		t.Fatalf("read upstream supply-chain SQL fixture: %v", err)
+	}
+	if err = os.WriteFile(filepath.Join(upstreamDir, "create-database.sql"), upstreamSQL, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	port := freeTCPPort(t)
 	if downstream == "" {
 		downstream = "rules"
@@ -62,8 +73,12 @@ func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string
 		"COGNARA_SERVICE_TOKEN="+token,
 		"DE_FG_URL="+strings.TrimRight(fgCallbackURL, "/"),
 		"DE_DATA_DIR="+dataDir,
+		"DE_UPSTREAM_DIR="+dataDir,
 		"DE_FG_DOWNSTREAM="+downstream,
 	)
+	if len(a4URLs) > 0 && strings.TrimSpace(a4URLs[0]) != "" {
+		env = append(env, "DE_A4_MODE=abc", "DE_A4_URL="+a4URLs[0])
+	}
 	initCommand := exec.Command("python3", "-m", "app.init_db")
 	initCommand.Dir = filepath.Join(root, "ontoexec")
 	initCommand.Env = env
@@ -104,16 +119,26 @@ func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string
 		raw, _ := os.ReadFile(log.Name())
 		t.Fatalf("fg_api health timeout: %s", raw)
 	}
+	logName := log.Name()
 	return deURL, func() {
 		if cmd.Process != nil {
 			_ = cmd.Process.Kill()
 			_, _ = cmd.Process.Wait()
 		}
 		log.Close()
+		if t.Failed() {
+			raw, _ := os.ReadFile(logName)
+			t.Logf("fg_api log:\n%s", raw)
+		}
 	}
 }
 
 func setupDE(t *testing.T) *fixture {
+	t.Helper()
+	return setupDEWithDownstream(t, "rules")
+}
+
+func setupDEWithDownstream(t *testing.T, downstream string) *fixture {
 	t.Helper()
 	if os.Getenv("COGNARA_REQUIRE_FG_DE_TESTS") != "1" {
 		t.Skip("D/E integration gated; set COGNARA_REQUIRE_FG_DE_TESTS=1")
@@ -130,14 +155,19 @@ func setupDE(t *testing.T) *fixture {
 	c := &cognitive.Client{ServiceToken: token, SigningKey: key, ContractCaptureProvider: "de-fg-api"}
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
+	a4 := newA4Fixture(t, key, token)
+	s.ABCBaseURL = a4.URL
 	dataDir := t.TempDir()
-	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, "rules")
+	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, downstream, a4.URL)
 	c.BaseURL = deURL
 	t.Cleanup(func() {
 		stopDE()
 		h.Close()
+		a4.Close()
 	})
-	return &fixture{t, st, h, c, s}
+	f := &fixture{t, st, h, c, s}
+	forceValidationOnlyModel(t, f)
+	return f
 }
 
 func runSO1002Chain(t *testing.T, f *fixture) {
@@ -177,11 +207,13 @@ func runExtendedContractCapture(t *testing.T, f *fixture) {
 	p.Purpose = "application_turn"
 	body := map[string]any{
 		"capability_type": "BASIC_RULE",
-		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"target":          map[string]string{"asset_id": validationRuleAssetID},
 		"payload": map[string]any{
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
 		},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
 			"assistant_message_id": "capture-lookup-msg", "tool_call_id": "capture-lookup-tool",
@@ -224,10 +256,10 @@ func TestFGDESO1002ReleaseChatEvidenceChain(t *testing.T) {
 	runSO1002Chain(t, setupDE(t))
 }
 
-func TestFGDEUnsignedInternalDenied(t *testing.T) {
+func TestFGDEUnsignedExecutionDenied(t *testing.T) {
 	f := setupDE(t)
 	body, _ := json.Marshal(map[string]any{})
-	resp, err := http.Post(f.client.BaseURL+"/internal/v1/assets/discover", "application/json", bytes.NewReader(body))
+	resp, err := http.Post(f.client.BaseURL+"/internal/v1/executions", "application/json", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,30 +406,22 @@ func TestFGDEIncompatibleServiceVersionBlocksRelease(t *testing.T) {
 
 func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
 	f := setupDE(t)
-	// Exercises D/E's documented rule_ref compatibility profile (see validate-fg-execution-profile.py)
-	// rather than the frozen v0.3 RulePayload schema.
+	// Exercises the formal B2_RULE A4 asset and its controlled rule handler.
 	f.client.ContractCaptureProvider = ""
 	p, _ := governance.DemoIdentity("demo-user")
 	p.ApplicationID = "channel-replenishment"
 	p.ReleaseID = "release-seed-1"
 	p.TurnID = "de-exec-turn"
 	p.Purpose = "application_turn"
-	ctxRaw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/assets/context", map[string]any{
-		"asset_refs": []map[string]string{{"asset_id": "chip-gap-metric"}},
-		"level":      "EXECUTION_CONTEXT",
-	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	receipt, _ := decode(t, ctxRaw)["context_receipt"].(string)
 	body := map[string]any{
 		"capability_type": "BASIC_RULE",
-		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"target":          map[string]string{"asset_id": validationRuleAssetID},
 		"payload": map[string]any{
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
 		},
-		"preconditions": map[string]string{"context_receipt": receipt},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "msg-de-exec", "tool_call_id": "tool-de-exec",
 		},
@@ -575,11 +599,15 @@ func TestFGDEIntegratedDownstreamSO1002Chain(t *testing.T) {
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	defer h.Close()
+	a4 := newA4Fixture(t, key, token)
+	defer a4.Close()
+	s.ABCBaseURL = a4.URL
 	dataDir := t.TempDir()
 	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, "integrated")
 	defer stopDE()
 	c.BaseURL = deURL
 	f := &fixture{t, st, h, c, s}
+	forceValidationOnlyModel(t, f)
 	runSO1002Chain(t, f)
 }
 
@@ -674,11 +702,13 @@ func TestFGDEContractCaptureCoverage(t *testing.T) {
 	p.Purpose = "application_turn"
 	execBody := map[string]any{
 		"capability_type": "BASIC_RULE",
-		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"target":          map[string]string{"asset_id": validationRuleAssetID},
 		"payload": map[string]any{
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
 		},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "capture-msg", "tool_call_id": "capture-tool",
 		},

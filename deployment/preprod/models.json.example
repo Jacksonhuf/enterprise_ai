@@ -1,0 +1,11 @@
+[
+  {
+    "id": "deepseek-chat",
+    "name": "DeepSeek Chat · 预生产真实模型",
+    "model": "deepseek-chat",
+    "base_url": "https://api.deepseek.com/v1",
+    "api_key_env": "COGNARA_DEEPSEEK_API_KEY",
+    "include_stream_usage": true,
+    "test_timeout_seconds": 30
+  }
+]

@@ -2,7 +2,7 @@
 """F/G abc catalog + real INT-02 build_abc_providers() A4 router + live D/E fg_api smoke.
 
 Mounts the real modules/ontologymodel FastAPI A4 router backed by OfflineScene
-(zero MySQL required), starts cognara-dev with FG_CATALOG_MODE=abc and live
+(zero MySQL required), starts cognara-dev with live
 D/E fg_api, and verifies discovery, SUMMARY/STANDARD/EXECUTION_CONTEXT mapping,
 unknown-asset fail-closed behavior, and D/E service discovery together.
 """
@@ -78,7 +78,6 @@ def main() -> int:
     env = os.environ.copy()
     env["COGNARA_SERVICE_TOKEN"] = token
     env["DE_FG_URL"] = f"http://127.0.0.1:{fg_port}"
-    env["FG_CATALOG_MODE"] = "abc"
     env["ABC_BASE_URL"] = f"http://127.0.0.1:{a4_port}"
     env.setdefault("DE_FG_DOWNSTREAM", "rules")
     env["DE_DATA_DIR"] = tmp_dir.name

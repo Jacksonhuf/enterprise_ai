@@ -54,7 +54,14 @@ Authorization: Bearer <access-jwt>
 
 ## Configuration
 
-AuthKit is disabled unless `COGNARA_AUTHKIT_ENABLED=true`.
+The standalone AuthKit component may be disabled only when
+`COGNARA_FORMAL_ENABLED=false`. When the formal F/G platform is enabled,
+`COGNARA_AUTHKIT_ENABLED=true` and a complete AuthKit configuration are
+mandatory; otherwise startup fails closed. Production formal F/G runs as
+`cmd/cognara-server` (see issue #432); WeKnora `cmd/server` refuses
+`COGNARA_FORMAL_ENABLED=true`. WeKnora host identity is retained only as a
+package-local test fixture and cannot be selected through deployment
+configuration as an F/G login fallback.
 
 | Variable | Required | Meaning |
 |---|---:|---|

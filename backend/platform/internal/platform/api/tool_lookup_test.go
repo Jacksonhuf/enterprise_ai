@@ -158,23 +158,30 @@ func TestToolLookupDirectAndServiceUseOriginalBindings(t *testing.T) {
 			p.ReleaseID = v.PendingToolTurn.ReleaseID
 			p.TurnID = v.ActiveTurnID
 			p.Purpose = "application_turn"
-			raw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/assets/context", map[string]any{"asset_refs": []app.AssetRef{{AssetID: "chip-gap-metric"}}, "level": "EXECUTION_CONTEXT"}, "")
-			if err != nil {
-				t.Fatal(err)
+			body := map[string]any{
+				"capability_type":   "BASIC_METRIC",
+				"target":            map[string]string{"asset_id": "chip-gap-metric"},
+				"payload":           map[string]any{"parameters": map[string]any{"order_id": "SO1002", "target_quantity": 350}},
+				"execution_options": map[string]int{"max_rows": 100},
+				"principal_context": principalContextBody(p),
+				"correlation_context": map[string]string{
+					"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
+					"assistant_message_id": v.PendingToolTurn.AssistantMessageID, "tool_call_id": "metric-checkpoint",
+				},
 			}
-			body := map[string]any{"capability_type": "BASIC_METRIC", "target": map[string]string{"asset_id": "chip-gap-metric"}, "payload": map[string]any{"parameters": map[string]any{"order_id": "SO1002", "target_quantity": 350}}, "preconditions": map[string]any{"context_receipt": decode(t, raw)["context_receipt"]}, "correlation_context": map[string]string{"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": v.PendingToolTurn.AssistantMessageID, "tool_call_id": "metric-checkpoint"}}
 			if realDE {
 				// The rules fixture supports BASIC_RULE; BASIC_METRIC requires an integrated C2 provider.
 				body["capability_type"] = "BASIC_RULE"
+				body["target"] = map[string]string{"asset_id": validationRuleAssetID}
 				body["payload"] = map[string]any{"rule_ref": "rule.fg.so1002_replenishment", "inputs": map[string]any{"order_id": "SO1002", "target_quantity": 350}}
 			}
-			if _, err = f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", body, "metric-checkpoint"); err != nil {
+			if _, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", body, "metric-checkpoint"); err != nil {
 				t.Fatal(err)
 			}
 			encoded, _ := json.Marshal(body)
 			metric := app.ToolCallReceipt{ID: "metric-checkpoint", IdempotencyKey: "metric-checkpoint", Operation: "DIRECT_EXECUTION", RequestDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(encoded)), ResourceType: "ASSET", ResourceID: "chip-gap-metric", State: "RESPONSE_RECEIVED"}
 			// Seed two persisted receipts to exercise lookup independently of the engine's stop-on-uncertainty rule.
-			if err = f.store.Update(func(st *app.State) error {
+			if err := f.store.Update(func(st *app.State) error {
 				v := st.Sessions[id]
 				v.PendingToolTurn.Calls = append([]app.ToolCallReceipt{metric}, v.PendingToolTurn.Calls...)
 				st.Sessions[id] = v

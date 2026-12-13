@@ -9,7 +9,6 @@ def build_operations_status(
     *,
     platform_database_status: str,
     scenario_database_status: str,
-    context_receipt_status: str,
     completion_cache_status: str,
     completion_recovery_pending: int | None,
     sync_journal_status: str,
@@ -24,7 +23,6 @@ def build_operations_status(
 ) -> dict[str, Any]:
     storage_up = platform_database_status == "AVAILABLE"
     scenario_up = scenario_database_status == "AVAILABLE"
-    context_receipts_up = context_receipt_status == "AVAILABLE"
     completion_cache_up = completion_cache_status == "AVAILABLE"
     sync_journal_up = sync_journal_status == "AVAILABLE"
     outbox_healthy = outbox_delivery_status not in (
@@ -44,9 +42,7 @@ def build_operations_status(
         not async_abort_enabled or abort_signal_status == "AVAILABLE"
     )
     d_status = "UP" if storage_up else "DOWN"
-    if d_status == "UP" and not (
-        context_receipts_up and completion_cache_up and sync_journal_up
-    ):
+    if d_status == "UP" and not (completion_cache_up and sync_journal_up):
         d_status = "DEGRADED"
     if d_status == "UP" and integrated and not scenario_up:
         d_status = "DEGRADED"
@@ -74,22 +70,18 @@ def build_operations_status(
                 "D execution stores are unavailable."
                 if not storage_up
                 else (
-                    "D context receipt storage is unavailable."
-                    if not context_receipts_up
+                    "D execution cache storage is unavailable."
+                    if not completion_cache_up
                     else (
-                        "D execution cache storage is unavailable."
-                        if not completion_cache_up
+                        "D synchronous execution journal is unavailable."
+                        if not sync_journal_up
                         else (
-                            "D synchronous execution journal is unavailable."
-                            if not sync_journal_up
+                            "D execution storage is available; downstream business storage is unavailable."
+                            if integrated and not scenario_up
                             else (
-                                "D execution storage is available; downstream business storage is unavailable."
-                                if integrated and not scenario_up
-                                else (
-                                    "D platform and business stores are available; external C2/G1 health is not asserted."
-                                    if integrated
-                                    else "D rules-only execution storage is available."
-                                )
+                                "D platform and business stores are available; external C2/G1 health is not asserted."
+                                if integrated
+                                else "D rules-only execution storage is available."
                             )
                         )
                     )
@@ -169,15 +161,6 @@ def build_operations_status(
             "name": "SERVICE_EXECUTION_CANCEL",
             "enabled": cancel_enabled,
             "reason": cancel_reason,
-        },
-        {
-            "name": "RESOURCE_PROJECTION",
-            "enabled": True,
-            "reason": (
-                "Bounded local F/G resource projection is available for "
-                "inventory-policy; this does not imply full C1 parsing, "
-                "download, or production integration."
-            ),
         },
     ]
     return {

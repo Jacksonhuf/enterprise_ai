@@ -8,21 +8,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.errors import DeError
-from app.fg_support import (
-    DISCOVER_ASSETS_REQUEST,
-    REFERENCE_VALIDATION_REQUEST,
-    validate_request_body,
-)
+from app.fg_support import REFERENCE_VALIDATION_REQUEST, validate_request_body
 
 
 class JSONRequestIntegrityTests(unittest.TestCase):
     def test_nonfinite_numbers_are_rejected_recursively(self):
         bodies = (
-            (
-                DISCOVER_ASSETS_REQUEST,
-                {"limit": float("nan")},
-                "DiscoverAssetsRequest",
-            ),
             (
                 REFERENCE_VALIDATION_REQUEST,
                 {
@@ -52,9 +43,15 @@ class JSONRequestIntegrityTests(unittest.TestCase):
             value = [value]
         with self.assertRaises(DeError) as result:
             validate_request_body(
-                DISCOVER_ASSETS_REQUEST,
-                {"query": value},
-                "DiscoverAssetsRequest",
+                REFERENCE_VALIDATION_REQUEST,
+                {
+                    "references": [
+                        {"kind": "SERVICE", "id": value, "version": "v1"}
+                    ],
+                    "draft_revision": "draft-1",
+                    "purpose": "APPLICATION_RELEASE",
+                },
+                "ReferenceValidationRequest",
             )
         self.assertEqual(result.exception.code, "INVALID_REQUEST")
         self.assertLessEqual(len(result.exception.detail["path"]), 256)

@@ -7,9 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tencent/WeKnora/internal/models/chat"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/types"
 )
 
 type continuationModel struct {
@@ -49,6 +48,9 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 	for _, r := range m.tool.resources {
 		c.Resources = append(c.Resources, r)
 	}
+	for _, r := range m.tool.historyResources {
+		c.HistoryResources = append(c.HistoryResources, r)
+	}
 	// Opaque reasoning/signatures and multimodal state need their own reviewed protocol.
 	if _, err = ContinuationMessages(*c); err != nil || m.unsupportedHistory {
 		c = nil
@@ -62,17 +64,27 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 
 // ContinuationExecutionCallIDs returns only tools that create durable execution
 // receipts. Discovery and context reads may share the transcript without being
-// mistaken for business execution calls.
+// mistaken for business execution calls. Soft-rejected execution attempts stay
+// in the model loop without a receipt and must not count here.
 func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
 	messages, err := ContinuationMessages(c)
 	if err != nil {
 		return nil, err
+	}
+	results := map[string]string{}
+	for _, message := range messages {
+		if message.Role == "tool" && message.ToolCallID != "" {
+			results[message.ToolCallID] = message.Content
+		}
 	}
 	var ids []string
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
 			switch call.Function.Name {
 			case "cognitive_call_service", "cognitive_execute":
+				if !dispatchedExecutionToolResult(results[call.ID]) {
+					continue
+				}
 				ids = append(ids, call.ID)
 			}
 		}
@@ -84,6 +96,16 @@ func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
 		return nil, fmt.Errorf("continuation has no execution tool call")
 	}
 	return ids, nil
+}
+
+func dispatchedExecutionToolResult(content string) bool {
+	var out struct {
+		Status string `json:"status"`
+	}
+	if json.Unmarshal([]byte(content), &out) != nil {
+		return false
+	}
+	return out.Status == "SUCCESS"
 }
 
 func ContinuationBudget(c app.ModelContinuation) (rounds, calls int, err error) {
@@ -140,14 +162,14 @@ func ValidateContinuationReceipts(c app.ModelContinuation, calls []app.ToolCallR
 	return nil
 }
 
-func (m *continuationModel) ChatStream(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (<-chan types.StreamResponse, error) {
+func (m *continuationModel) ChatStream(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (<-chan chat.StreamResponse, error) {
 	if err := m.checkpoint(ctx, messages); err != nil {
 		return nil, err
 	}
 	return m.inner.ChatStream(ctx, messages, opts)
 }
 
-func (m *continuationModel) Chat(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (*types.ChatResponse, error) {
+func (m *continuationModel) Chat(ctx context.Context, messages []chat.Message, opts *chat.ChatOptions) (*chat.ChatResponse, error) {
 	if err := m.checkpoint(ctx, messages); err != nil {
 		return nil, err
 	}
@@ -232,10 +254,10 @@ func (e *Engine) ExplainContinuation(ctx context.Context, modelID string, c app.
 	var answer strings.Builder
 	finished := false
 	for chunk := range stream {
-		if chunk.ResponseType == types.ResponseTypeError || len(chunk.ToolCalls) > 0 || chunk.FinishReason == "tool_calls" || chunk.FinishReason == "length" {
+		if chunk.ResponseType == chat.ResponseTypeError || len(chunk.ToolCalls) > 0 || chunk.FinishReason == "tool_calls" || chunk.FinishReason == "length" {
 			return "", fmt.Errorf("continuation requested more work or was truncated")
 		}
-		if chunk.ResponseType == types.ResponseTypeAnswer {
+		if chunk.ResponseType == chat.ResponseTypeAnswer {
 			answer.WriteString(chunk.Content)
 		}
 		if chunk.Done && chunk.FinishReason == "stop" {

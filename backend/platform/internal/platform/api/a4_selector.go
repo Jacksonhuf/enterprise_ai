@@ -5,31 +5,12 @@ import (
 	"net/http"
 	"strings"
 
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
-func (s *Server) a4SelectorClient(r *http.Request) (*abc.Client, error) {
-	headers := r.Header.Values("Authorization")
-	if len(headers) != 1 || !strings.HasPrefix(headers[0], "Bearer ") ||
-		strings.TrimSpace(strings.TrimPrefix(headers[0], "Bearer ")) == "" {
-		return nil, fail(401, "AUTHENTICATION_REQUIRED", "A4 资产目录需要可验证的登录凭据")
-	}
-	base := s.abcBaseURL()
-	if base == "" {
-		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录未连接")
-	}
-	return &abc.Client{BaseURL: base, Authorization: headers[0]}, nil
-}
-
 func (s *Server) runtimeA4Client(p governance.Principal) (*abc.Client, error) {
-	switch s.catalogMode() {
-	case catalogModeBridge:
-		return nil, nil
-	case catalogModeABC:
-	default:
-		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "资产目录模式配置无效")
-	}
 	base := s.abcBaseURL()
 	if base == "" {
 		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录未连接")
@@ -46,6 +27,16 @@ func (s *Server) runtimeA4Client(p governance.Principal) (*abc.Client, error) {
 		Authorization: "Bearer " + s.ServiceToken,
 		Delegation:    delegation,
 	}, nil
+}
+
+func (s *Server) runtimeA4ClientForRelease(p governance.Principal, release app.Release) (*abc.Client, error) {
+	for _, tool := range release.Config.CapabilityRefs.ToolNames {
+		switch tool {
+		case "cognitive_discover_assets", "cognitive_get_asset_context", "cognitive_execute", "cognitive_execute_relational", "cognitive_execute_task":
+			return s.runtimeA4Client(p)
+		}
+	}
+	return nil, nil
 }
 
 func a4SelectorError(err error) error {
@@ -70,7 +61,9 @@ func a4SelectorError(err error) error {
 }
 
 func (s *Server) discoverA4(w http.ResponseWriter, r *http.Request, query, domain, cursor string, limit int, types any) error {
-	client, err := s.a4SelectorClient(r)
+	p := Principal(r)
+	p.Purpose = "application_configuration"
+	client, err := s.runtimeA4Client(p)
 	if err != nil {
 		return err
 	}
@@ -87,7 +80,9 @@ func (s *Server) discoverA4(w http.ResponseWriter, r *http.Request, query, domai
 }
 
 func (s *Server) readA4Context(w http.ResponseWriter, r *http.Request, assetID, level string) error {
-	client, err := s.a4SelectorClient(r)
+	p := Principal(r)
+	p.Purpose = "application_configuration"
+	client, err := s.runtimeA4Client(p)
 	if err != nil {
 		return err
 	}

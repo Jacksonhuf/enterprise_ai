@@ -29,6 +29,9 @@ func mysqlSchema8Fixture(t *testing.T) (*fixture, string, *app.Store) {
 	f := setup(t)
 	f.store = store
 	f.server.Store = store
+	// OpenMySQL re-seeds the published default model; keep schema8 chat/SSE
+	// harnesses on the deterministic validation-only chat branch.
+	forceValidationOnlyModel(t, f)
 	return f, dsn, store
 }
 
@@ -275,6 +278,17 @@ func TestR20Schema8DualHostApplicationDraftCAS(t *testing.T) {
 
 func TestR07Schema8RevokedHistoryRedaction(t *testing.T) {
 	f, _, _ := mysqlSchema8Fixture(t)
+	grantID := ""
+	for _, grant := range f.store.Read().Grants {
+		if grant.Active && grant.ResourceType == "ASSET" &&
+			grant.ResourceID == "chip-gap-metric" && grant.Action == "execution.invoke" {
+			grantID = grant.ID
+		}
+	}
+	if grantID == "" {
+		t.Fatal("metric execution grant is missing")
+	}
+	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/"+grantID, nil, 200)
 	id := f.session()
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "SO1002需求增加到350"}, 200)
 	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/grant-service", nil, 200)

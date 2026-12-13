@@ -172,14 +172,14 @@ func TestExpiredLeaseReclaimedAndLateWorkerFenced(t *testing.T) {
 
 func TestFailedInferenceReleasesOnlyItsLease(t *testing.T) {
 	f, g, loss, p, id := resumeLeaseFixture(t)
-	p.fail.Store(false)
-	p.moreTools.Store(true)
+	p.fail.Store(true)
+	p.moreTools.Store(false)
 	f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 503)
 	pending := g.store.Read().Sessions[id].PendingToolTurn
 	if pending.ResumeLeaseID != "" || pending.ResumeLeaseUntil != 0 || pending.ResumeAttempts != 1 {
 		t.Fatal("failed inference did not release lease while retaining budget")
 	}
-	p.moreTools.Store(false)
+	p.fail.Store(false)
 	g.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 200)
 	if len(f.store.Read().Sessions[id].Messages) != 2 || loss.serviceCalls.Load() != 1 {
 		t.Fatal("retry after release dispatched business")

@@ -32,7 +32,6 @@ def _health(async_status="DISABLED"):
         "cancel_request_store_status": "AVAILABLE",
         "cancel_intent_store_status": "AVAILABLE",
         "abort_signal_store_status": "DISABLED",
-        "context_receipt_store_status": "AVAILABLE",
         "platform_database_status": "AVAILABLE",
         "scenario_database_status": "NOT_REQUIRED",
     }
@@ -58,7 +57,6 @@ class SmokeHealthGateTests(unittest.TestCase):
             "sync_journal_store_status",
             "cancel_request_store_status",
             "cancel_intent_store_status",
-            "context_receipt_store_status",
             "platform_database_status",
             "scenario_database_status",
         )

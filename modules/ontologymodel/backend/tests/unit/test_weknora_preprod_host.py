@@ -21,7 +21,7 @@ from cognitive_platform.authoring_rest import bind_authoring, router as authorin
 from cognitive_platform.domains.a_assets.a4_model import View
 from cognitive_platform.domains.b_cognition.b1_model import Model
 from cognitive_platform.domains.b_cognition.b1_service import B1Service
-from cognitive_platform.domains.g_governance.access_control import AccessRequest
+from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import Principal, PrincipalKind
 from cognitive_platform.weknora_preprod_host import (
@@ -343,6 +343,52 @@ def test_build_bindings_wires_verified_model_scope(config, monkeypatch) -> None:
     evidence = WeKnoraAuthority(config).request_evidence(Request([f"Bearer {value}"]))
     assert callable(bindings.runtime.model_scope)
     assert bindings.runtime.model_scope(evidence) == (Model("abc-val", "supply-chain"),)
+    assert bindings.providers.rebuild_projection is None
+
+
+def test_projection_maintainer_is_internal_and_asset_scoped(config) -> None:
+    raw = json.loads(config.policy_file.read_text(encoding="utf-8"))
+    entry = raw["principals"][f"3/{OWNER}"]
+    other = "b" * 32
+    raw["principals"]["a4-projection-maintenance"] = entry | {"assets": [ASSET, other]}
+    config.policy_file.write_text(json.dumps(raw), encoding="utf-8")
+    authority = WeKnoraAuthority(config)
+    access = AccessControl(authority, ExplicitGrantPolicy(config.policy_file))
+    evidence = authority.projection_evidence(ASSET)
+    target = AccessRequest("a4.projection.read", "a4.asset", frozenset({f"a1/asset/{ASSET}"}))
+    assert access.authorize(evidence, target) == target
+    assert WeKnoraAuthority(config).authenticate(evidence) is None
+    for denied in (
+        replace(target, scope=frozenset({f"a1/asset/{other}"})),
+        AccessRequest("a4.discover", "a4.catalog", frozenset({"a4/catalog/consumer"})),
+        AccessRequest("a2.update", "a123.asset", frozenset({f"a1/asset/{ASSET}"})),
+    ):
+        with pytest.raises(AuthorizationDenied):
+            access.authorize(evidence, denied)
+    signed = authority.request_evidence(Request([
+        f"Bearer {SERVICE_TOKEN}"
+    ], delegation_token(actor_user_id=f"a4-projection-maintenance:{ASSET}", application_id="")))
+    assert signed is not None
+    with pytest.raises(AuthorizationDenied):
+        access.authorize(signed, target)
+
+
+def test_projection_maintenance_uses_separate_connection(config, monkeypatch) -> None:
+    configured = replace(config, projection_user="a4-test-writer", projection_password="fixture-only")
+    monkeypatch.delenv("ABC_C2_MANIFEST_FILE", raising=False)
+    monkeypatch.setattr(WeKnoraPreprodConfig, "from_environment", classmethod(lambda cls, settings: configured))
+    settings = SimpleNamespace(environment="preprod", adapter=f"{weknora_preprod_host.__name__}:build_bindings")
+    monkeypatch.setattr(weknora_preprod_host.TrustedHostSettings, "from_env", classmethod(lambda cls: settings))
+    factory = Mock(wraps=weknora_preprod_host.build_abc_providers)
+    monkeypatch.setattr(weknora_preprod_host, "build_abc_providers", factory)
+    monkeypatch.setattr(weknora_preprod_host, "_connect", lambda selected: selected.mysql_user)
+    providers = weknora_preprod_host.projection_maintenance_from_env()
+    kwargs = factory.call_args.kwargs
+    assert kwargs["connections"].a4() == "a4-test-writer"
+    assert kwargs["connections"].a123() == config.mysql_user
+    assert kwargs["identity_provider"].authenticate(kwargs["projection_evidence"](ASSET)) is not None
+    assert callable(providers.rebuild_projection)
+    assert not hasattr(providers.a4, "rebuild_projection")
 
 
 def test_review_proof_from_approved_row_must_match_effective_a6_event(config) -> None:

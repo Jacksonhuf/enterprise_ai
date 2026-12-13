@@ -18,12 +18,12 @@ from app import fg_api
 HEADERS = {
     "Authorization": "Bearer authentication-token",
     "X-Delegation-Token": "fixture",
-    "X-Invocation-Purpose": "application_turn",
+    "X-Invocation-Purpose": "application_configuration",
     "X-Request-ID": "authentication-request-1",
 }
 BODY = {
-    "asset_refs": [{"asset_id": "inventory-policy"}],
-    "level": "SUMMARY",
+    "channel": "INTERNAL_APPLICATION",
+    "query": "",
 }
 
 
@@ -76,7 +76,7 @@ class AuthenticationRequiredTests(unittest.TestCase):
                 side_effect=AssertionError("callback must not be called"),
             ):
                 response = self.client.post(
-                    "/internal/v1/assets/context",
+                    "/internal/v1/services/discover",
                     headers=headers,
                     json=BODY,
                 )
@@ -116,7 +116,7 @@ class AuthenticationRequiredTests(unittest.TestCase):
 
         with patch("app.fg_api.httpx.post", side_effect=callback):
             response = self.client.post(
-                "/internal/v1/assets/context",
+                "/internal/v1/services/discover",
                 headers=HEADERS,
                 json=BODY,
             )
@@ -160,7 +160,7 @@ class AuthenticationRequiredTests(unittest.TestCase):
                 side_effect=callback,
             ):
                 response = self.client.post(
-                    "/internal/v1/assets/context",
+                    "/internal/v1/services/discover",
                     headers=HEADERS,
                     json=BODY,
                 )
@@ -198,9 +198,9 @@ class AuthenticationRequiredTests(unittest.TestCase):
 
         with patch("app.fg_api.httpx.post", side_effect=callback):
             response = self.client.post(
-                "/internal/v1/assets/discover",
+                "/internal/v1/services/discover",
                 headers=HEADERS,
-                json={},
+                json=BODY,
             )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(

@@ -118,7 +118,7 @@ func TestR09SharedJWTIdentityKeyRotationAndRevocationEndToEnd(t *testing.T) {
 	if me["actor_user_id"] != "sso-alice" || me["tenant_id"] != "42" || me["role"] != "engineer" {
 		t.Fatalf("unexpected /me principal: %v", me)
 	}
-	f.request(builderTok, "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 200)
+	f.request(builderTok, "GET", "/api/v1/cognitive/apps?purpose=MANAGE", nil, 403)
 
 	outsiderTok := issue("sso-k1", key1, "sso-eve", "43", "sso-user", "jti-eve-1")
 	outsiderApps := decode(t, f.request(outsiderTok, "GET", "/api/v1/cognitive/apps", nil, 200))

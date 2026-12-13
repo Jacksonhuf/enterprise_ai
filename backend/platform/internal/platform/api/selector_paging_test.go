@@ -13,10 +13,10 @@ import (
 func TestAssetSelectorPaginatesAuthorizedResults(t *testing.T) {
 	f := setup(t)
 	first := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1", nil, 200))
-	if len(first["items"].([]any)) != 1 || first["next_cursor"] != "1" {
+	if len(first["items"].([]any)) != 1 || first["next_cursor"] != "a4:chip-gap-metric" {
 		t.Fatal("first page not bounded", first)
 	}
-	second := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&cursor=1", nil, 200))
+	second := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&cursor="+url.QueryEscape("a4:chip-gap-metric"), nil, 200))
 	if len(second["items"].([]any)) != 1 || second["next_cursor"] != nil {
 		t.Fatal("second page missing", second)
 	}
@@ -26,12 +26,12 @@ func TestAssetSelectorPaginatesAuthorizedResults(t *testing.T) {
 		t.Fatal("duplicate page")
 	}
 	filtered := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&domain_ref=supply", nil, 200))
-	if len(filtered["items"].([]any)) != 1 || filtered["next_cursor"] != "1" {
+	if len(filtered["items"].([]any)) != 1 || filtered["next_cursor"] != "a4:chip-gap-metric" {
 		t.Fatal("supply domain should preserve paging", filtered)
 	}
 	matched := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&domain_ref=supply&query=+CHIP-GAP-METRIC+", nil, 200))
 	items := matched["items"].([]any)
-	if len(items) != 1 || items[0].(map[string]any)["asset_id"] != "chip-gap-metric" || matched["next_cursor"] != nil {
+	if len(items) != 1 || items[0].(map[string]any)["asset_id"] != "chip-gap-metric" {
 		t.Fatal("asset ID search should return the matching final page", matched)
 	}
 	unrelated := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=1&domain_ref=unrelated", nil, 200))

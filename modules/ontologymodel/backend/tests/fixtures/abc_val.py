@@ -69,7 +69,9 @@ OPERATOR_ACTIONS = frozenset({
 
 def bootstrap_facts():
     raw = SEED.read_bytes()
-    assert sha256(raw).hexdigest() == SEED_DIGEST
+    canonical = raw.replace(b"\r\n", b"\n")
+    assert raw in (canonical, canonical.replace(b"\n", b"\r\n"))
+    assert sha256(canonical).hexdigest() == SEED_DIGEST
     reference = raw.decode("utf-8")
     db = sqlite3.connect(":memory:")
     try:

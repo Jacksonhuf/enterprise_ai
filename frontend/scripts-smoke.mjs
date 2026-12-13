@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { accessSync, constants } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -17,8 +18,35 @@ const wslBackend=process.env.COGNARA_SMOKE_WSL_BACKEND?.trim()||'';
 const backendData=wslBackend?`/tmp/cognara-browser-${process.pid}-${Date.now()}.json`:join(temp,'state.json');
 const backendArgs=['--demo','--port','18080','--mock-port','18081','--data',backendData];
 if(process.env.COGNARA_SMOKE_COGNITIVE_URL)backendArgs.push('--cognitive-url='+process.env.COGNARA_SMOKE_COGNITIVE_URL);
-const backendEnv={...process.env,FG_CATALOG_MODE:'bridge',ABC_BASE_URL:''};
-const backend=wslBackend?spawn('wsl.exe',['-e','env','FG_CATALOG_MODE=bridge','ABC_BASE_URL=',wslBackend,...backendArgs],{stdio:'ignore'}):spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',backendArgs,{stdio:'ignore',env:backendEnv});
+const a4BaseURL=process.env.ABC_BASE_URL||'http://127.0.0.1:18084';
+let a4Server;
+if(!process.env.ABC_BASE_URL){
+ a4Server=createServer((request,response)=>{
+  const url=new URL(request.url||'/',a4BaseURL);
+  const send=(status,body)=>{response.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});response.end(JSON.stringify(body));};
+  if(request.method!=='GET')return send(405,{error:{code:'METHOD_NOT_ALLOWED'}});
+  if(url.pathname==='/api/a4/assets'){
+   return send(200,{items:[
+    {asset_id:'chip-gap-metric',kind:'B2_METRIC',name:'物料原始缺口',status:'EFFECTIVE',lifecycle_revision:1},
+    {asset_id:'inventory-policy',kind:'B32_METHOD',name:'渠道库存管理制度',status:'EFFECTIVE',lifecycle_revision:1},
+   ],next_after:null,status:'MATCHES',completeness:'COMPLETE'});
+  }
+  const prefix='/api/a4/assets/',suffix='/context';
+  if(url.pathname.startsWith(prefix)&&url.pathname.endsWith(suffix)){
+   const assetID=decodeURIComponent(url.pathname.slice(prefix.length,-suffix.length));
+   const metric=assetID==='chip-gap-metric';
+   return send(200,{
+    level:url.searchParams.get('level')||'STANDARD',
+    asset:{asset_id:assetID,kind:metric?'B2_METRIC':'B32_METHOD',name:metric?'物料原始缺口':'渠道库存管理制度',status:'EFFECTIVE',version:{package_version:'v1',activation_revision:1},professional_ref:{object_id:metric?'metric-shortage-qty':'inventory-policy'}},
+    professional:{object_id:metric?'metric-shortage-qty':'inventory-policy',definition:metric?'max(0, target_quantity - inventory.available_qty)':'库存可用量需核对在途与占用。',definition_digest:'a'.repeat(64)},
+   });
+  }
+  return send(404,{error:{code:'ASSET_UNAVAILABLE'}});
+ });
+ await new Promise((resolve,reject)=>{a4Server.once('error',reject);a4Server.listen(18084,'127.0.0.1',resolve);});
+}
+const backendEnv={...process.env,ABC_BASE_URL:a4BaseURL};
+const backend=wslBackend?spawn('wsl.exe',['-e','env',`ABC_BASE_URL=${a4BaseURL}`,wslBackend,...backendArgs],{stdio:'ignore'}):spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',backendArgs,{stdio:'ignore',env:backendEnv});
 let server,browser;
 const r18CaptureDir=process.env.COGNARA_R18_CAPTURE;
 const r18Manifest=[];
@@ -374,7 +402,7 @@ async function catalogFailureStates(page,path,captureDir){
    results.push({route:path,state:name,viewport:[1280,720],passed:true});
   }finally{await page.unroute(pattern,handler);}
  };
- await run('empty',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'DE_BRIDGE'})}),async()=>{
+ await run('empty',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'ABC_A4'})}),async()=>{
   await page.locator('#main-content').getByText('暂无可引用内容',{exact:true}).waitFor();
  });
  expectedFailureConsole=true;
@@ -394,7 +422,7 @@ async function catalogFailureStates(page,path,captureDir){
  expectedFailureConsole=false;
  let release;
  const gate=new Promise(resolve=>{release=resolve});
- await page.route(pattern,async route=>{await gate;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'DE_BRIDGE'})});});
+ await page.route(pattern,async route=>{await gate;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'ABC_A4'})});});
  try{
   const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
   await page.locator('#main-content section[aria-busy="true"]').waitFor();
@@ -1767,7 +1795,7 @@ try {
  await page.getByText('业务标识',{exact:true}).waitFor();
  const assetDetail=await page.locator('.t-drawer__body, .t-drawer').first().innerText();
  assert.match(assetDetail,/业务标识/);
- assert.match(assetDetail,/渠道库存|物料原始缺口|目录来源|DE_BRIDGE|ABC_A4|FG_VALIDATION/);
+ assert.match(assetDetail,/渠道库存|物料原始缺口|目录来源|ABC_A4/);
  // Change only the draft, then restore through the actual history drawer and dialog.
  const before=await page.evaluate(async()=>{
   const path='/api/v1/cognitive/apps/channel-replenishment',headers={'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('cognara_demo_identity')};
@@ -2144,4 +2172,4 @@ try {
  if(process.env.COGNARA_R02_KEYBOARD_REPORT)await writeFile(process.env.COGNARA_R02_KEYBOARD_REPORT,JSON.stringify({schema:'COGNARA_R02_KEYBOARD_MATRIX_V1',routes:keyboardMatrix},null,2)+'\n');
  if(r18CaptureDir)await writeFile(join(r18CaptureDir,'manifest.json'),JSON.stringify({generated_at:new Date().toISOString(),spots:r18Manifest},null,2)+'\n');
  await Promise.all(diagnostics);assert.deepEqual(failures,[]);console.log('PASS Chromium: login, chat Enter/Shift+Enter, business result, 13 routes, R18 spot pages ('+r18Spots.map(s=>s.slug).join(', ')+'), 7-route keyboard focus matrix, 8 RadioGroup resize/drawer/SPA unmount cycles, literal public notice/reload, service input/output contract and raw definition, historical release restore/reload/live snapshot protection, checked publication diff/unchanged baseline/real publish, independent template selector/preview/versioned copy, reviewed user grant/entry/revocation isolation, real failure/audit trace/20 repeated SPA/detail transitions/exception lifecycle, saved density/timezone/reload/account isolation, no component/runtime errors');
-} finally {await browser?.close();if(server)await new Promise(r=>server.httpServer.close(r));if(wslBackend){const stop=spawn('wsl.exe',['-e','pkill','-f',backendData],{stdio:'ignore'});await new Promise(r=>stop.once('exit',r));}backend.kill('SIGTERM');await new Promise(r=>backend.exitCode!==null?r():backend.once('exit',r));if(wslBackend){const cleanup=spawn('wsl.exe',['-e','rm','-f',backendData],{stdio:'ignore'});await new Promise(r=>cleanup.once('exit',r));}await rm(temp,{recursive:true,force:true});}
+} finally {await browser?.close();if(server)await new Promise(r=>server.httpServer.close(r));if(a4Server)await new Promise(r=>a4Server.close(r));if(wslBackend){const stop=spawn('wsl.exe',['-e','pkill','-f',backendData],{stdio:'ignore'});await new Promise(r=>stop.once('exit',r));}backend.kill('SIGTERM');await new Promise(r=>backend.exitCode!==null?r():backend.once('exit',r));if(wslBackend){const cleanup=spawn('wsl.exe',['-e','rm','-f',backendData],{stdio:'ignore'});await new Promise(r=>cleanup.once('exit',r));}await rm(temp,{recursive:true,force:true});}

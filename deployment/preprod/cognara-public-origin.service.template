@@ -1,0 +1,15 @@
+[Unit]
+Description=Cognara public origin proxy (Cloudflare tunnel :5173 -> cognara-server :18080)
+After=cognara-fg-main.service network-online.target
+Wants=cognara-fg-main.service
+
+[Service]
+Type=simple
+# Token-managed Cloudflare tunnel currently targets http://127.0.0.1:5173.
+# cognara-server serves SPA+API on loopback :18080; this keeps the public origin alive.
+ExecStart=/usr/bin/socat TCP-LISTEN:5173,bind=127.0.0.1,fork,reuseaddr TCP:127.0.0.1:18080
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

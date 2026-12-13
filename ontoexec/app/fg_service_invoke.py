@@ -21,6 +21,7 @@ from .fg_support import (
     optional_validate_delay,
     validate_correlation_binding,
     validate_finite_json_numbers,
+    validate_principal_binding,
     require_application_principal,
     service_correlation_request_id,
     service_steps_allowed,
@@ -62,6 +63,7 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
         auth.principal,
         body.get("correlation_context"),
     )
+    validate_principal_binding(auth.principal, body.get("principal_context"))
     body_digest = request_digest(body)
     owner = owner_key(auth.principal)
     cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
@@ -116,6 +118,21 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                     "request_id": service_correlation_request_id(idem),
                     "execution_namespace": service_execution_id,
                     "application_id": auth.principal.get("application_id", ""),
+                    "application_release_id": auth.principal.get(
+                        "application_release_id"
+                    ),
+                    "turn_id": auth.principal.get("turn_id"),
+                    "assistant_message_id": (
+                        body.get("correlation_context") or {}
+                    ).get("assistant_message_id"),
+                    "tool_call_id": (body.get("correlation_context") or {}).get(
+                        "tool_call_id"
+                    ),
+                    "plan_step_key": (body.get("correlation_context") or {}).get(
+                        "plan_step_key"
+                    ),
+                    "plan": body.get("plan"),
+                    "step": body.get("step"),
                 },
             )
             service_ref = {

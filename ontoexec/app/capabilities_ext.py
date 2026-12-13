@@ -378,7 +378,128 @@ def r_downgrade_cost_limit(inputs: dict[str, Any]) -> dict[str, Any]:
 MetricFn = Callable[[dict[str, Any]], dict[str, Any]]
 RuleFn = Callable[[dict[str, Any]], dict[str, Any]]
 
+
+def _metric_args(args: dict[str, Any]) -> dict[str, Any]:
+    """Flatten optional payload.parameters used by F/G cognitive_execute."""
+    params = args.get("parameters")
+    if isinstance(params, dict):
+        merged = dict(params)
+        merged.update({k: v for k, v in args.items() if k != "parameters"})
+        return merged
+    return args
+
+
+def m_shortage_qty_real(args: dict[str, Any]) -> dict[str, Any]:
+    """B2 真实缺口：max(0, demand − inventory.available_qty)。
+
+    target_quantity 存在时作为假设需求，否则回退订单事实数量。读取 C1/场景库
+    成品可用量；SO1002 / FG_A100 未传目标量时为 gap=180。
+    """
+    from . import scenario
+
+    args = _metric_args(args)
+    order_id = str(args.get("order_id") or args.get("order") or "SO1002")
+    target_quantity = args.get("target_quantity")
+    if target_quantity is not None and (
+        type(target_quantity) is not int
+        or target_quantity < 1
+        or target_quantity > 100_000
+    ):
+        raise DeError(
+            "INVALID_REQUEST",
+            "target_quantity 必须为1至100000的正整数",
+            stage="D2",
+            detail={"field": "target_quantity", "value": target_quantity},
+        )
+    order_table = scenario.table_of("CustomerOrder")
+    inv_table = scenario.table_of("Inventory")
+    order = _one(
+        f'SELECT order_id, item_id, quantity FROM "{order_table}" WHERE order_id = ?',
+        (order_id,),
+    )
+    if not order:
+        return {
+            "value": None,
+            "detail": {
+                "reason": "NO_ORDER",
+                "order_id": order_id,
+                "formula": "max(0, demand - inventory.available_qty)",
+            },
+        }
+    item_id = str(order.get("item_id") or "")
+    order_quantity = _f(order.get("quantity"))
+    if target_quantity is None:
+        demand = order_quantity
+        demand_source = "CUSTOMER_ORDER_QUANTITY"
+        formula = "max(0, customer_orders.quantity - inventory.available_qty)"
+    else:
+        demand = float(target_quantity)
+        demand_source = "TARGET_QUANTITY"
+        formula = "max(0, target_quantity - inventory.available_qty)"
+    inv = _one(
+        f'SELECT item_id, plant_id, available_qty, on_hand_qty, in_transit_qty, reserved_qty '
+        f'FROM "{inv_table}" WHERE item_id = ? ORDER BY plant_id LIMIT 1',
+        (item_id,),
+    )
+    if not inv:
+        available = 0.0
+    else:
+        if inv.get("available_qty") not in (None, ""):
+            available = _f(inv.get("available_qty"))
+        else:
+            available = (
+                _f(inv.get("on_hand_qty"))
+                + _f(inv.get("in_transit_qty"))
+                - _f(inv.get("reserved_qty"))
+            )
+    gap = max(0.0, demand - available)
+    row = {
+        "order_id": order_id,
+        "item_id": item_id,
+        "demand": demand,
+        "order_quantity": order_quantity,
+        "target_quantity": target_quantity,
+        "demand_source": demand_source,
+        "available": available,
+        "gap": gap,
+    }
+    if target_quantity is None:
+        summary = f"物料缺口 {gap:g}（需求 {demand:g}，可用 {available:g}）。"
+    else:
+        summary = (
+            f"物料缺口 {gap:g}（目标需求 {demand:g}，可用 {available:g}；"
+            f"订单原始数量 {order_quantity:g}）。"
+        )
+    return {
+        "value": gap,
+        "gap": gap,
+        "demand": demand,
+        "order_quantity": order_quantity,
+        "target_quantity": target_quantity,
+        "demand_source": demand_source,
+        "available": available,
+        "detail": {
+            "order_id": order_id,
+            "item_id": item_id,
+            "demand": demand,
+            "order_quantity": order_quantity,
+            "target_quantity": target_quantity,
+            "demand_source": demand_source,
+            "available": available,
+            "gap": gap,
+            "formula": formula,
+            "snapshot": f"{order_id} / {item_id} C1 库存时点",
+        },
+        "rows": [row],
+        "summary": summary,
+    }
+
+
 EXT_METRICS: dict[str, dict[str, Any]] = {
+    "metric.shortage-qty.real": {
+        "fn": m_shortage_qty_real, "calc": "B2-SHORTAGE-REAL",
+        "formula": "max(0, COALESCE(target_quantity, customer_orders.quantity) - inventory.available_qty)",
+        "args": ["order_id?", "target_quantity?"], "label": "物料缺口数量（真实 C1）"},
     "metric.operation.duration": {
         "fn": m_operation_duration, "calc": "CALC-002",
         "formula": "setup + process×qty + queue + move",
@@ -448,6 +569,15 @@ EXT_RULES: dict[str, dict[str, Any]] = {
         "fn": r_downgrade_cost_limit, "source": "B2.3 / RULE-011",
         "inputs": ["order", "delayDays", "threshold"], "semantics": "true=不超限",
         "label": "优先级降级代价"},
+}
+
+
+# A4 professional_ref.object_id → 受控指标/规则处理器
+B2_METRIC_HANDLERS = {
+    "metric-shortage-qty": "metric.shortage-qty.real",
+}
+B2_RULE_HANDLERS: dict[str, str] = {
+    "rule.fg.so1002_replenishment": "rule.fg.so1002_replenishment",
 }
 
 

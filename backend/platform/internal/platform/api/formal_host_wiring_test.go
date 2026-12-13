@@ -1,3 +1,5 @@
+//go:build weknora_host_bridge
+
 package api
 
 import (
@@ -129,6 +131,43 @@ func TestHostBrowserIdentityResolverFailClosedAndRoleMapping(t *testing.T) {
 	}
 }
 
+func TestRefuseWeKnoraHostFormalMixing(t *testing.T) {
+	t.Setenv("COGNARA_FORMAL_ENABLED", "")
+	if err := RefuseWeKnoraHostFormalMixing(); err != nil {
+		t.Fatalf("disabled formal must be allowed on WeKnora host: %v", err)
+	}
+	t.Setenv("COGNARA_FORMAL_ENABLED", "true")
+	t.Setenv("COGNARA_STORE_DRIVER", "sqlite")
+	t.Setenv("COGNARA_STORE_PATH", filepath.Join(t.TempDir(), "x.sqlite"))
+	t.Setenv("COGNARA_COGNITIVE_URL", "http://127.0.0.1:18081")
+	t.Setenv("COGNARA_SERVICE_TOKEN", "formal-svc-token")
+	t.Setenv("COGNARA_SIGNING_KEY", "0123456789abcdef0123456789abcdef")
+	err := RefuseWeKnoraHostFormalMixing()
+	if err == nil || !strings.Contains(err.Error(), "cognara-server") {
+		t.Fatalf("enabled formal must refuse WeKnora host mixing: %v", err)
+	}
+}
+
+func TestBuildStandaloneFormalServerRequiresAuthKit(t *testing.T) {
+	storePath := filepath.Join(t.TempDir(), "standalone.sqlite")
+	migrateSQLiteRevocationsForTest(t, storePath)
+	cfg := FormalPlatformConfig{
+		Enabled:           true,
+		StoreDriver:       "sqlite",
+		StorePath:         storePath,
+		CognitiveURL:      "http://127.0.0.1:18081",
+		ServiceToken:      "formal-svc-token",
+		SigningKey:        []byte("0123456789abcdef0123456789abcdef"),
+		DefaultScope:      "east",
+		ListenAddr:        "127.0.0.1:0",
+		StartOutboxWorker: false,
+	}
+	t.Setenv("COGNARA_AUTHKIT_ENABLED", "false")
+	if _, _, err := BuildStandaloneFormalServer(cfg); err == nil || !strings.Contains(err.Error(), "AuthKit") {
+		t.Fatalf("standalone server must require AuthKit: %v", err)
+	}
+}
+
 func TestParseFormalPlatformConfigValidation(t *testing.T) {
 	fromMap := func(m map[string]string) func(string) string {
 		return func(k string) string { return m[k] }
@@ -240,15 +279,16 @@ func TestRegisterFormalPlatformFullLifecycleAndRoutes(t *testing.T) {
 	migrateSQLiteRevocationsForTest(t, storePath)
 
 	cfg := FormalPlatformConfig{
-		Enabled:            true,
-		StoreDriver:        "sqlite",
-		StorePath:          storePath,
-		CognitiveURL:       "http://127.0.0.1:18081",
-		ServiceToken:       "formal-svc-token",
-		SigningKey:         []byte("0123456789abcdef0123456789abcdef"),
-		DefaultScope:       "east",
-		InternalListenAddr: "127.0.0.1:0",
-		StartOutboxWorker:  true,
+		Enabled:                   true,
+		StoreDriver:               "sqlite",
+		StorePath:                 storePath,
+		CognitiveURL:              "http://127.0.0.1:18081",
+		ServiceToken:              "formal-svc-token",
+		SigningKey:                []byte("0123456789abcdef0123456789abcdef"),
+		DefaultScope:              "east",
+		InternalListenAddr:        "127.0.0.1:0",
+		StartOutboxWorker:         true,
+		allowHostIdentityForTests: true,
 	}
 	if err := RegisterFormalPlatform(c, cfg); err != nil {
 		t.Fatalf("RegisterFormalPlatform failed: %v", err)
@@ -399,14 +439,15 @@ func TestFormalPlatformInternalCallbackListenerAuthAndShutdown(t *testing.T) {
 	storePath := filepath.Join(t.TempDir(), "internal-cb.sqlite")
 	migrateSQLiteRevocationsForTest(t, storePath)
 	cfg := FormalPlatformConfig{
-		Enabled:            true,
-		StoreDriver:        "sqlite",
-		StorePath:          storePath,
-		CognitiveURL:       "http://127.0.0.1:18082",
-		ServiceToken:       "internal-cb-token",
-		SigningKey:         []byte("0123456789abcdef0123456789abcdef"),
-		InternalListenAddr: addr,
-		StartOutboxWorker:  false,
+		Enabled:                   true,
+		StoreDriver:               "sqlite",
+		StorePath:                 storePath,
+		CognitiveURL:              "http://127.0.0.1:18082",
+		ServiceToken:              "internal-cb-token",
+		SigningKey:                []byte("0123456789abcdef0123456789abcdef"),
+		InternalListenAddr:        addr,
+		StartOutboxWorker:         false,
+		allowHostIdentityForTests: true,
 	}
 	sessions, cleanup, err := buildFormalPlatformRuntime(cfg)
 	if err != nil {
@@ -455,13 +496,14 @@ func TestFormalPlatformInternalCallbackListenerAuthAndShutdown(t *testing.T) {
 func TestFormalPlatformFailsClosedWithoutExplicitRevocationMigration(t *testing.T) {
 	storePath := filepath.Join(t.TempDir(), "unmigrated-formal.sqlite")
 	cfg := FormalPlatformConfig{
-		Enabled:           true,
-		StoreDriver:       "sqlite",
-		StorePath:         storePath,
-		CognitiveURL:      "http://127.0.0.1:18082",
-		ServiceToken:      "formal-unmigrated-token",
-		SigningKey:        []byte("0123456789abcdef0123456789abcdef"),
-		StartOutboxWorker: false,
+		Enabled:                   true,
+		StoreDriver:               "sqlite",
+		StorePath:                 storePath,
+		CognitiveURL:              "http://127.0.0.1:18082",
+		ServiceToken:              "formal-unmigrated-token",
+		SigningKey:                []byte("0123456789abcdef0123456789abcdef"),
+		StartOutboxWorker:         false,
+		allowHostIdentityForTests: true,
 	}
 	if _, _, err := buildFormalPlatformRuntime(cfg); err == nil {
 		t.Fatal("expected formal platform startup to fail closed when cognara_fg_revocations is unmigrated")
@@ -499,3 +541,20 @@ func TestFormalPlatformFailsClosedWithoutExplicitRevocationMigration(t *testing.
 	}
 }
 
+func TestFormalPlatformRequiresStandaloneAuthKit(t *testing.T) {
+	t.Setenv("COGNARA_AUTHKIT_ENABLED", "false")
+	cfg := FormalPlatformConfig{
+		Enabled:           true,
+		StoreDriver:       "sqlite",
+		StorePath:         filepath.Join(t.TempDir(), "authkit-required.sqlite"),
+		CognitiveURL:      "http://127.0.0.1:18082",
+		ServiceToken:      "formal-authkit-required-token",
+		SigningKey:        []byte("0123456789abcdef0123456789abcdef"),
+		StartOutboxWorker: false,
+	}
+	if _, _, err := buildFormalPlatformRuntime(cfg); err == nil {
+		t.Fatal("expected formal runtime to fail closed without standalone AuthKit")
+	} else if !strings.Contains(err.Error(), "COGNARA_AUTHKIT_ENABLED=true") {
+		t.Fatalf("expected actionable standalone AuthKit error, got %v", err)
+	}
+}
