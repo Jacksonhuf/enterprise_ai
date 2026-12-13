@@ -32,6 +32,22 @@ FIXTURE_ITEMS: list[dict[str, Any]] = [
         "domains": ["supply"],
         "lifecycle_revision": 2,
     },
+    {
+        "asset_id": "inventory-policy",
+        "kind": "B3_METHOD",
+        "name": "渠道库存管理制度",
+        "status": "EFFECTIVE",
+        "domains": ["supply"],
+        "lifecycle_revision": 1,
+    },
+    {
+        "asset_id": "chip-gap-metric",
+        "kind": "B2_METRIC",
+        "name": "物料原始缺口",
+        "status": "EFFECTIVE",
+        "domains": ["supply"],
+        "lifecycle_revision": 1,
+    },
 ]
 
 

@@ -11,6 +11,7 @@
 环境变量（可选）：
   FG_PORT=8080          F/G 监听端口
   DE_PORT=8033          D/E fg_api 端口
+  A4_PORT=18032         A4 contract fixture 端口
   DE_FG_DOWNSTREAM=rules|integrated
   FG_DE_SMOKE_INTEGRATED=1   run smoke with DE_FG_DOWNSTREAM=integrated
   FG_DE_SMOKE_CHAIN=1        with integrated: SO1002 chat + usage/outbox probes (v1.127)
@@ -177,9 +178,11 @@ def main() -> int:
     token = secrets.token_hex(16)
     fg_port = int(os.getenv("FG_PORT", "8080"))
     de_port = int(os.getenv("DE_PORT", "8033"))
+    a4_port = int(os.getenv("A4_PORT", "18032"))
     env = os.environ.copy()
     env["COGNARA_SERVICE_TOKEN"] = token
     env["DE_FG_URL"] = f"http://127.0.0.1:{fg_port}"
+    env["ABC_BASE_URL"] = f"http://127.0.0.1:{a4_port}"
     if os.getenv("FG_DE_SMOKE_INTEGRATED") == "1":
         env["DE_FG_DOWNSTREAM"] = "integrated"
     else:
@@ -204,6 +207,17 @@ def main() -> int:
             check=True,
         )
 
+    a4 = subprocess.Popen(
+        [
+            sys.executable,
+            str(ONTOEXEC / "scripts" / "mock_a4_fixture.py"),
+            "--port",
+            str(a4_port),
+        ],
+        cwd=ONTOEXEC,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     fg = subprocess.Popen(
         [
             str(BINARY),
@@ -234,7 +248,7 @@ def main() -> int:
         stderr=subprocess.STDOUT,
         text=True,
     )
-    procs = [fg, de]
+    procs = [a4, fg, de]
 
     def _stop(*_):
         for p in procs:
@@ -251,13 +265,14 @@ def main() -> int:
 
     try:
         for _ in range(60):
-            if fg.poll() is not None or de.poll() is not None:
+            if a4.poll() is not None or fg.poll() is not None or de.poll() is not None:
                 print("process exited early", fg.stdout.read() if fg.stdout else "", de.stdout.read() if de.stdout else "")
                 return 1
             try:
+                h0 = httpx.get(f"http://127.0.0.1:{a4_port}/health", timeout=1)
                 h1 = httpx.get(f"http://127.0.0.1:{fg_port}/health", timeout=1)
                 h2 = httpx.get(f"http://127.0.0.1:{de_port}/healthz", timeout=1)
-                if h1.status_code == 200 and h2.status_code == 200:
+                if h0.status_code == 200 and h1.status_code == 200 and h2.status_code == 200:
                     break
             except httpx.HTTPError:
                 pass
@@ -266,6 +281,7 @@ def main() -> int:
             print("health check timeout")
             return 1
 
+        print("A4 health:", httpx.get(f"http://127.0.0.1:{a4_port}/health").json())
         print("F/G health:", httpx.get(f"http://127.0.0.1:{fg_port}/health").json())
         de_health = httpx.get(f"http://127.0.0.1:{de_port}/healthz", timeout=10)
         print("D/E health:", de_health.json())
