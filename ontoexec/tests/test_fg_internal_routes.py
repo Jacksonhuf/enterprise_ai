@@ -13,6 +13,7 @@ from app import store
 from app.config import DATA_DIR
 from app.fg_support import (
     calculate_so1002_table,
+    ensure_data_plane,
     evidence_response,
     paginate,
     validate_references,
@@ -39,6 +40,7 @@ class FgInternalTests(unittest.TestCase):
         self.assertEqual(page["next_cursor"], "20")
 
     def test_validate_references_pass(self):
+        ensure_data_plane()
         auth = _AuthStub()
         body = validate_references(
             auth,
