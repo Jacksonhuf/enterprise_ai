@@ -17,9 +17,12 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +30,50 @@ PLATFORM = ROOT / "backend" / "platform"
 DEVDATA = PLATFORM / ".devdata"
 BINARY = Path(os.environ.get("COGNARA_RUNTIME_BINARY", str(DEVDATA / "cognara-dev")))
 PREPARE = Path(os.environ.get("COGNARA_PREPARE_SCHEMA9_BINARY", str(DEVDATA / "cognara-prepare-schema9")))
+
+
+class A4NotReadyFixture(BaseHTTPRequestHandler):
+    """Provide A4 identity/version while keeping asset execution explicitly not ready."""
+
+    def do_GET(self):
+        path = urllib.parse.urlsplit(self.path)
+        prefix = "/api/a4/assets/"
+        suffix = "/context"
+        if not path.path.startswith(prefix) or not path.path.endswith(suffix):
+            self.send_error(404)
+            return
+        asset_id = urllib.parse.unquote(
+            path.path[len(prefix) : -len(suffix)]
+        )
+        level = urllib.parse.parse_qs(path.query).get("level", ["STANDARD"])[0]
+        body = json.dumps(
+            {
+                "level": level,
+                "asset": {
+                    "asset_id": asset_id,
+                    "kind": "B2_METRIC",
+                    "name": "outbox smoke metric",
+                    "status": "EFFECTIVE",
+                    "version": {
+                        "package_version": "v1",
+                        "activation_revision": 1,
+                    },
+                },
+                "professional": {
+                    "object_id": "metric-shortage-qty",
+                    "definition": "outbox smoke fixture",
+                    "definition_digest": "a" * 64,
+                },
+            }
+        ).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_args):
+        return
 
 
 def free_port() -> int:
@@ -73,6 +120,10 @@ def main() -> int:
     )
 
     token = os.environ.get("COGNARA_SERVICE_TOKEN") or secrets.token_hex(16)
+    a4 = ThreadingHTTPServer(("127.0.0.1", 0), A4NotReadyFixture)
+    a4_thread = threading.Thread(target=a4.serve_forever, daemon=True)
+    a4_thread.start()
+    a4_url = f"http://127.0.0.1:{a4.server_port}"
     peer_port = free_port()
     peer_mock_port = free_port()
     fg_port = free_port()
@@ -104,6 +155,7 @@ def main() -> int:
             "COGNARA_PLATFORM_URL": f"http://127.0.0.1:{peer_port}",
             "COGNARA_PEER_DELIVERY_URL": f"http://127.0.0.1:{peer_port}",
             "COGNARA_OUTBOX_FLUSH_INTERVAL_SEC": "1",
+            "ABC_BASE_URL": a4_url,
         }
     )
     fg = subprocess.Popen(
@@ -197,6 +249,8 @@ def main() -> int:
         raise RuntimeError(f"outbox still pending: {last_ready}")
     finally:
         stop()
+        a4.shutdown()
+        a4.server_close()
         if peer_data.exists():
             peer_data.unlink()
     return 1
