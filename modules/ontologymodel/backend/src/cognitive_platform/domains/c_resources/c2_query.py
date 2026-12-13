@@ -63,7 +63,10 @@ def compile_query(config, query, scope, limits):
     columns = ("subject", "value") if field else ("subject",)
     projection = " ".join(f"?{name}" for name in columns)
     direction = "DESC" if query.descending else "ASC"
-    ordering = f"{direction}(?subject)" + (" ASC(?value)" if field else "")
+    # A relationship can have several targets per subject. Scalar fields are
+    # functional; ordering their typed literals also triggers an Ontop/MySQL
+    # DISTINCT projection error for dateTime values.
+    ordering = f"{direction}(?subject)" + (" ASC(?value)" if field and field.target else "")
     size = query.limit or limits.rows
     return CompiledQuery(
         f"SELECT DISTINCT {projection} WHERE {{ {body} }} ORDER BY {ordering} LIMIT {size + 1} "
