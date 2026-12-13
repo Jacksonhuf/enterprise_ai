@@ -7,6 +7,7 @@ const number = (v: unknown): string | null =>
 // These descriptions mirror the registered calculation, not an inference from a rule name.
 const replenishment = "先从目标订单数量中扣除可用成品，得到需要生产的数量；再按物料清单中的用量和损耗计算各物料需求，扣除该物料的可用库存，得到原始缺口。库存足够时缺口为零。本计算不包含替代料、后续到货和交期承诺。";
 export function businessEvidence(value: unknown, graph: unknown) {
+  const governed = list(record(value).source_references).some(source => record(source).source === "GOVERNED_C2");
   const basis = record(record(value).calculation_basis);
   const rules = list(basis.rules_applied).map(record);
   // The browser validation adapter already projects its table directly.
@@ -57,9 +58,10 @@ export function businessEvidence(value: unknown, graph: unknown) {
       const date = typeof detail.snapshot_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(detail.snapshot_date)
         ? `（业务时点 ${detail.snapshot_date}）` : "";
       dataSource = [
-        `本次没有查询实时库存，使用的是本地合成验证数据${date}。`,
+        governed ? `本次从受权数据源查询订单、物料清单和可用库存${date}。库存为业务快照，不是实时库存。`
+          : `本次没有查询实时库存，使用的是本地合成验证数据${date}。`,
         ...(target !== null ? [`订单目标 ${target} 件来自本次提问。`] : []),
-        ...(finished !== null ? [`验证数据中，可用成品 ${finished} 件。`] : []),
+        ...(finished !== null ? [`可用成品 ${finished} 件。`] : []),
         ...(supplies.length ? [`${supplies.join("；")}。`] : []),
         ...(production === null ? ["这条记录没有保存完整的待产数量和物料用量系数，不能复核完整推导。新算一轮可查看完整依据。"] : []),
       ].join("\n");
@@ -88,7 +90,9 @@ export function businessEvidence(value: unknown, graph: unknown) {
     dataSource,
     ruleResult: [...new Set(ruleDescriptions)].join("\n") || "本次记录未提供规则正文，暂时无法说明规则的具体条件。",
     conclusion: hasAmounts
-      ? [...new Set([...facts, ...(isValidationReplenishment ? ["以上使用合成验证数据，不代表实际库存，也不构成交期承诺。"] : [])])].join("\n")
+      ? [...new Set([...facts, ...(isValidationReplenishment ? [governed
+        ? "以上按本次查询的库存快照计算，不构成交期承诺。"
+        : "以上使用合成验证数据，不代表实际库存，也不构成交期承诺。"] : [])])].join("\n")
       : [...new Set([...facts, "本次依据记录没有可核对的需求量、可用量和缺口明细，无法用这份记录复核结论。请重新计算并核对数据来源。"])].join("\n"),
   };
 }

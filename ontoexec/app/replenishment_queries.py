@@ -23,6 +23,9 @@ class ReplenishmentQueries:
             raise DeError('INVALID_REQUEST', '关系查询必须指定源记录', stage='D2')
         return self._read(object_item, field_item, subject=subject, relationship=True).get(subject, ())
 
+    def read_relationships(self, object_item: str, field_item: str) -> dict[str, tuple[str, ...]]:
+        return self._read(object_item, field_item, subject=None, relationship=True)
+
     def _read(self, object_item: str, field_item: str, *, subject: str | None,
               relationship: bool) -> dict[str, tuple[str, ...]]:
         config = (self.context.get('asset') or {}).get('config_ref')

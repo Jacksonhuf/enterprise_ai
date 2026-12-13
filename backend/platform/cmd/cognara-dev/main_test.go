@@ -139,3 +139,20 @@ func TestDevelopmentSigningKey(t *testing.T) {
 		}
 	}
 }
+
+func TestValidCognitiveTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		timeout time.Duration
+		valid   bool
+	}{
+		{time.Second, true},
+		{75 * time.Second, true},
+		{2 * time.Minute, true},
+		{time.Second - 1, false},
+		{2*time.Minute + 1, false},
+	} {
+		if got := validCognitiveTimeout(tc.timeout); got != tc.valid {
+			t.Fatalf("validCognitiveTimeout(%s)=%v want %v", tc.timeout, got, tc.valid)
+		}
+	}
+}

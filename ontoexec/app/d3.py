@@ -164,6 +164,10 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     """记录这次执行引用了上游 A/B/C 的什么——联调时用来对账。"""
     from .fg_context import authorization
     from .fg_support import downstream_integrated
+    detail = (outcome.get("data") or {}).get("detail")
+    if (isinstance(detail, dict) and detail.get("c2_receipts")
+            and (env.get("payload") or {}).get("rule_ref") == "rule.fg.so1002_replenishment"):
+        return {"source": "GOVERNED_C2", "package": "订单、物料清单及可用库存"}
     if authorization.get() is not None and not downstream_integrated():
         return {
             "source": "EXPLICIT_REQUEST_INPUT",

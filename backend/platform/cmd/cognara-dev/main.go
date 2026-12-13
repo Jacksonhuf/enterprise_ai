@@ -37,6 +37,10 @@ func developmentSigningKey(externalURL, configured string) ([]byte, error) {
 	return key, nil
 }
 
+func validCognitiveTimeout(timeout time.Duration) bool {
+	return timeout >= time.Second && timeout <= 2*time.Minute
+}
+
 func main() {
 	port := flag.Int("port", 8080, "loopback HTTP port")
 	mockPort := flag.Int("mock-port", 8081, "A-E contract fixture port")
@@ -46,10 +50,14 @@ func main() {
 	data := flag.String("data", ".devdata/state.json", "local F/G persistence path")
 	modelConfig := flag.String("model-config", "", "non-secret model registry JSON; credentials are environment references")
 	cognitiveURL := flag.String("cognitive-url", "", "external A-E base URL; empty starts the local fixture")
+	cognitiveTimeout := flag.Duration("cognitive-timeout", 15*time.Second, "HTTP timeout for local A-E calls (1s to 2m)")
 	demo := flag.Bool("demo", false, "explicitly allow local validation identities")
 	flag.Parse()
 	if !*demo {
 		log.Fatal("This entry is development-only. Pass --demo; use the upstream host for production integration.")
+	}
+	if !validCognitiveTimeout(*cognitiveTimeout) {
+		log.Fatal("--cognitive-timeout must be between 1s and 2m")
 	}
 	var store *app.Store
 	var e error
@@ -87,7 +95,8 @@ func main() {
 	if *cognitiveURL != "" {
 		baseURL = *cognitiveURL
 	}
-	client := &cognitive.Client{BaseURL: baseURL, ServiceToken: token, SigningKey: key}
+	client := &cognitive.Client{BaseURL: baseURL, ServiceToken: token, SigningKey: key,
+		HTTP: &http.Client{Timeout: *cognitiveTimeout}}
 	models, err := agentruntime.Load(*modelConfig)
 	if err != nil {
 		log.Fatal(err)

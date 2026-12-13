@@ -578,8 +578,17 @@ def activate(args):
         config=config, call_id="preprod-count", query=query))
     expected_count = len(count_scope.subjects)
     if active is None:
+        previous = None
+        try:
+            current_status = c2.get_runtime_status(security.operator, validated.ref.key)
+        except C2Error as exc:
+            if exc.code not in ("CONFIG_NOT_ACTIVE", "CONFIG_NOT_FOUND"):
+                raise
+            current_status = None
+        if current_status is not None:
+            previous = current_status.ref
         active = c2.activate_runtime_config(
-            security.operator, validated.ref, expected_current=None,
+            security.operator, validated.ref, expected_current=previous,
             confirmation="preprod-c2-activate",
         )
     result = c2.execute_semantic_query(

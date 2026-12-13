@@ -674,7 +674,7 @@ def evaluate_so1002_rule(inputs: dict[str, Any], ctx: dict[str, Any] | None = No
             .get("mapping_id") == "abc-val-replenishment"):
         from .replenishment_service import run
 
-        return run(qty, ctx)
+        return run(order, qty, ctx)
     table = calculate_so1002_table(qty)
     return {"value": True, "detail": table}
 
@@ -1134,6 +1134,7 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
             }
         )
     upstream = evidence.get("upstream") or {}
+    governed_source = None
     result_digest = evidence.get("result_digest", "")
     rules = [dict(rule) if isinstance(rule, dict) else rule
              for rule in (evidence.get("rules_applied") or [])]
@@ -1170,7 +1171,8 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
                     if isinstance(inputs, dict):
                         factors = inputs.get("material_factors")
                         quantity_fields = ("target_quantity", "finished_available", "production_quantity")
-                        if (all(type(inputs.get(key)) is int and 0 <= inputs[key] <= 100_000
+                        if (all(type(inputs.get(key)) in (int, str)
+                                and re.fullmatch(r"[0-9]{1,18}(?:\.[0-9]{1,6})?", str(inputs[key]))
                                 for key in quantity_fields)
                                 and isinstance(factors, dict)
                                 and all(isinstance(factors.get(row[0]), str)
@@ -1180,7 +1182,12 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
                                 **{key: inputs[key] for key in quantity_fields},
                                 "material_factors": {row[0]: factors[row[0]] for row in rows},
                             }
-                    as_of = (evidence.get("data_snapshot") or {}).get("as_of")
+                    receipts = detail.get("c2_receipts")
+                    if (isinstance(receipts, list) and receipts and upstream.get("source") == "GOVERNED_C2"):
+                        governed_source = {"source": "GOVERNED_C2", "package": "订单、物料清单及可用库存",
+                                           "as_of": detail.get("snapshot_date")}
+                        projected["c2_query_count"] = len(receipts)
+                    as_of = (governed_source or {}).get("as_of") or (evidence.get("data_snapshot") or {}).get("as_of")
                     if isinstance(as_of, str) and re.match(r"^\d{4}-\d{2}-\d{2}(T|$)", as_of):
                         projected["snapshot_date"] = as_of[:10]
                     rules[0]["detail"] = projected
@@ -1189,7 +1196,7 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
         "status": status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS",
         "actual_dependencies": deps,
         "source_references": [
-            {
+            governed_source or {
                 "source": upstream.get("source", "ontoexec"),
                 "package": upstream.get("package", "D/E execution evidence"),
                 "as_of": upstream.get("b1_class") or evidence.get("executed_at"),
