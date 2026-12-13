@@ -1,6 +1,6 @@
 """A5 candidate extension for shortage facts; publication is a separate step."""
 from cognitive_platform.domains.a_assets.a5_model import (
-    Association, Candidate, ClassItem, DataItem, ObjectItem, Resource, candidate_digest,
+    Anchor, Association, Candidate, ClassItem, DataItem, ObjectItem, Resource, candidate_digest,
 )
 
 from cognitive_platform.domains.c_resources.c1_model import DataResource, Relational
@@ -11,11 +11,11 @@ REPLENISHMENT_MAPPING_ID = "abc-val-replenishment"
 
 
 def prepare_replenishment_mapping(a5, evidence, inventory: Resource, bom_lines: Resource,
-                                  *, expected_revision: int | None):
+                                  *, expected_revision: int | None, identity_anchor: Anchor | None = None):
     """Stage a separate mapping from the published order semantics without replacing it."""
     base_release = a5.get_effective_revision(evidence, MAPPING_ID)
     base = a5.get(evidence, MAPPING_ID, revision=base_release.revision)
-    candidate = extend_replenishment(base.candidate, inventory, bom_lines)
+    candidate = extend_replenishment(base.candidate, inventory, bom_lines, identity_anchor=identity_anchor)
     if expected_revision is None:
         return a5.create(evidence, REPLENISHMENT_MAPPING_ID, candidate)
     return a5.revise(evidence, REPLENISHMENT_MAPPING_ID, candidate,
@@ -64,7 +64,8 @@ def register_replenishment_resources(c1, evidence, *, source_id: str, database: 
     return bindings[0], bindings[1]
 
 
-def extend_replenishment(base: Candidate, inventory: Resource, bom_lines: Resource) -> Candidate:
+def extend_replenishment(base: Candidate, inventory: Resource, bom_lines: Resource,
+                         *, identity_anchor: Anchor | None = None) -> Candidate:
     """Use a reviewed BOM header/line view with one row per bom_item_id.
 
     The extension describes stock and BOM parameters. Item identity and complete
@@ -95,6 +96,15 @@ def extend_replenishment(base: Candidate, inventory: Resource, bom_lines: Resour
         ("bom-line", "effective_from", "effective_from", "date"),
         ("bom-line", "effective_to", "effective_to", "date"),
     )
+    if identity_anchor is not None:
+        if ((identity_anchor.domain, identity_anchor.model) != (base.b1.domain, base.b1.model)
+                or identity_anchor.version == base.b1.version
+                or identity_anchor.digest == base.b1.digest):
+            raise ValueError("material identity requires a distinct approved version of the same model")
+        fields += (
+            ("inventory", "inventory_material_key", "item_id", "string"),
+            ("bom-line", "bom_child_material_key", "child_item_id", "string"),
+        )
     scalars = tuple(DataItem(item_id=f"{subject}.{term}", iri=SC + term, subject=subject,
                              column=column, datatype=datatype)
                     for subject, term, column, datatype in fields)
@@ -107,6 +117,7 @@ def extend_replenishment(base: Candidate, inventory: Resource, bom_lines: Resour
                    object_columns=("bom_item_id",)),
     )
     return Candidate.model_validate(base.model_dump() | {
+        "b1": identity_anchor or base.b1,
         "resources": (*base.resources, inventory, bom_lines),
         "associations": (*base.associations, Association(kind="SOURCE", resource_id=stock),
                          Association(kind="SOURCE", resource_id=bom)),

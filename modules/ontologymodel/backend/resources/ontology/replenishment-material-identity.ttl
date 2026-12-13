@@ -1,0 +1,16 @@
+@prefix sc: <urn:enterprise-cognitive-platform:supply-chain#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Optional local integration vocabulary. These are physical identity keys,
+# not labels, and do not replace the published object's semantic relationships.
+sc:inventory_material_key a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:Inventory ;
+    rdfs:range xsd:string ;
+    rdfs:label "库存记录对应物料编号"@zh .
+
+sc:bom_child_material_key a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sc:BOMLevel ;
+    rdfs:range xsd:string ;
+    rdfs:label "物料清单明细对应组件编号"@zh .

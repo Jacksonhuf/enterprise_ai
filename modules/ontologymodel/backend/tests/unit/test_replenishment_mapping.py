@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -16,10 +17,10 @@ from scripts.poc.abc_val.scenario import COLUMNS, TTL, mapping
 
 def test_replenishment_candidate_uses_declared_b1_terms_and_c1_columns():
     columns = COLUMNS | {
-        'inventory': (('inventory_id', 'string'), ('plant_id', 'string'),
+        'inventory': (('inventory_id', 'string'), ('plant_id', 'string'), ('item_id', 'string'),
                       ('storage_location', 'string'), ('last_updated', 'dateTime'),
                       ('data_source', 'string'), ('available_qty', 'decimal')),
-        'bom_lines': (('bom_item_id', 'string'), ('parent_item_id', 'string'),
+        'bom_lines': (('bom_item_id', 'string'), ('parent_item_id', 'string'), ('child_item_id', 'string'),
                       ('bom_id', 'string'), ('bom_version', 'string'), ('level', 'integer'),
                       ('quantity_per', 'decimal'), ('scrap_factor', 'decimal'),
                       ('effective_from', 'date'), ('effective_to', 'date')),
@@ -38,6 +39,17 @@ def test_replenishment_candidate_uses_declared_b1_terms_and_c1_columns():
         'orders', 'inventory.quantity', 'stock-quantity.available_qty', 'finished-item.bom',
         'bom-line.quantity_per', 'bom-line.scrap_factor',
     }
+    identity_anchor = base.b1.model_copy(update={'version': '1.1.1', 'digest': 'b' * 64})
+    identity_candidate = extend_replenishment(base, resources['inventory'], resources['bom_lines'],
+                                               identity_anchor=identity_anchor)
+    assert {d.item_id for d in inspect(identity_candidate, entities, relations) if d.code == 'INVALID_TERM'} == {
+        'inventory.inventory_material_key', 'bom-line.bom_child_material_key',
+    }
+    graph = Graph().parse(TTL, format='turtle')
+    graph.parse(Path(TTL).with_name('replenishment-material-identity.ttl'), format='turtle')
+    assert inspect(identity_candidate, extract(graph, '1.1.1')['entities'], relations) == ()
+    with pytest.raises(ValueError, match='distinct approved version'):
+        extend_replenishment(base, resources['inventory'], resources['bom_lines'], identity_anchor=base.b1)
 
 
 def test_register_replenishment_resources_uses_caller_authority_and_reconciles():
