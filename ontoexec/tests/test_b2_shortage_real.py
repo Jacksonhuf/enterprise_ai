@@ -6,7 +6,7 @@ import pytest
 from app import capabilities_ext, d1, d2, scenario
 from app.errors import DeError
 from app.fg_context import authorization
-from app.fg_support import REAL_SHORTAGE_METRIC_ASSET_ID, asset_context_items
+from app.fg_support import REAL_SHORTAGE_METRIC_ASSET_ID
 
 
 class _Auth:
@@ -71,13 +71,6 @@ def test_b2_handler_binding():
     assert capabilities_ext.B2_METRIC_HANDLERS["metric-shortage-qty"] == (
         "metric.shortage-qty.real"
     )
-
-
-def test_local_catalog_context_ready():
-    item = asset_context_items(REAL_SHORTAGE_METRIC_ASSET_ID, "EXECUTION_CONTEXT")
-    assert item["execution_readiness"] == "READY"
-    assert item["asset"]["kind"] == "B2_METRIC"
-    assert item["asset"]["professional_ref"]["object_id"] == "metric-shortage-qty"
 
 
 def test_b2_metric_reaches_d2_via_local_asset(monkeypatch):

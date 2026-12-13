@@ -57,7 +57,6 @@ def ready_health(snapshot, async_status="DISABLED"):
         "sync_journal_store_status": "AVAILABLE",
         "cancel_request_store_status": "AVAILABLE",
         "cancel_intent_store_status": "AVAILABLE",
-        "context_receipt_store_status": "AVAILABLE",
         "abort_signal_store_status": "AVAILABLE",
         "platform_database_status": "AVAILABLE",
         "fg_downstream": "rules-only",

@@ -426,39 +426,3 @@ def test_callback_timeout_does_not_dispatch_or_claim_service_request(plane, monk
     assert recovered.status_code == 200, recovered.text
     assert recovered.json()["status"] == "SUCCESS"
     assert recovered.json()["result"]["gap"] == 0
-
-
-def test_asset_discovery_respects_domain_before_pagination(plane):
-    client, calls, _ = plane
-    headers = {
-        "Authorization": "Bearer integrated-orders-test-only",
-        "X-Delegation-Token": "orders-user",
-        "X-Request-ID": "integrated-orders-discover-1",
-        "X-Invocation-Purpose": "application_configuration",
-    }
-
-    def discover(domain, cursor=None, query=""):
-        body = {"domain_ref": domain, "limit": 1, "query": query}
-        if cursor is not None:
-            body["cursor"] = cursor
-        response = client.post("/internal/v1/assets/discover", json=body, headers=headers)
-        assert response.status_code == 200, response.text
-        return response.json()
-
-    before = len(calls)
-    assert discover("unrelated") == {"items": [], "next_cursor": None}
-    assert not any(url.endswith("authorization/check") for url, _ in calls[before:])
-
-    first = discover("supply")
-    assert [row["asset_id"] for row in first["items"]] == ["inventory-policy"]
-    assert first["next_cursor"] == "1"
-
-    second = discover("supply", first["next_cursor"])
-    assert [row["asset_id"] for row in second["items"]] == ["chip-gap-metric"]
-    assert second["next_cursor"] is None
-
-    by_id = discover("supply", query="  CHIP-GAP-METRIC  ")
-    assert by_id == discover("supply", query="不纳入替代料")
-    assert [row["asset_id"] for row in by_id["items"]] == ["chip-gap-metric"]
-    assert by_id["next_cursor"] is None
-    assert discover("unrelated", query="CHIP-GAP-METRIC") == {"items": [], "next_cursor": None}

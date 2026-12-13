@@ -26,23 +26,23 @@ class FGXImplementationStatusTests(unittest.TestCase):
 
     def test_local_status_requires_provider_route(self) -> None:
         contract = copy.deepcopy(self.contract)
-        operation = contract["paths"]["/internal/v1/assets/discover"]["post"]
+        operation = contract["paths"]["/internal/v1/services/discover"]["post"]
         operation["x-implementation-status"] = (
             validator.STATUS_LOCAL
         )
         routes = set(self.routes)
-        routes.remove(("POST", "/internal/v1/assets/discover"))
+        routes.remove(("POST", "/internal/v1/services/discover"))
 
         errors = validator.validate(contract, routes)
 
         self.assertIn(
-            "FGX_03: provider route not found in fg_api.py",
+            "FGX_05: provider route not found in fg_api.py",
             errors,
         )
 
     def test_local_status_rejects_missing_evidence(self) -> None:
         contract = copy.deepcopy(self.contract)
-        operation = contract["paths"]["/internal/v1/assets/discover"]["post"]
+        operation = contract["paths"]["/internal/v1/services/discover"]["post"]
         operation["x-local-evidence"] = [
             "ontoexec/tests/test_missing_fgx03_evidence.py"
         ]
@@ -50,7 +50,7 @@ class FGXImplementationStatusTests(unittest.TestCase):
         errors = validator.validate(contract, self.routes)
 
         self.assertIn(
-            "FGX_03: missing local evidence "
+            "FGX_05: missing local evidence "
             "ontoexec/tests/test_missing_fgx03_evidence.py",
             errors,
         )

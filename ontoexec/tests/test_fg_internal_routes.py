@@ -13,10 +13,10 @@ from app import store
 from app.config import DATA_DIR
 from app.fg_support import (
     calculate_so1002_table,
+    ensure_data_plane,
     evidence_response,
     paginate,
     validate_references,
-    issue_context_receipt,
 )
 from app.errors import DeError
 
@@ -40,18 +40,18 @@ class FgInternalTests(unittest.TestCase):
         self.assertEqual(page["next_cursor"], "20")
 
     def test_validate_references_pass(self):
+        ensure_data_plane()
         auth = _AuthStub()
         body = validate_references(
             auth,
             [
-                {"kind": "ASSET", "id": "inventory-policy", "version": "v1"},
-                {"kind": "ASSET", "id": "chip-gap-metric", "version": "v1"},
+                {"kind": "SERVICE", "id": "replenishment-gap", "version": "v1.1"},
             ],
             "draft-1",
             "APPLICATION_RELEASE",
         )
         self.assertEqual(body["status"], "PASS")
-        self.assertEqual(len(body["items"]), 2)
+        self.assertEqual(len(body["items"]), 1)
 
     def test_validate_references_blocked(self):
         auth = _AuthStub({("SERVICE", "unknown-svc", "reference.validate")})

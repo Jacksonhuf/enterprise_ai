@@ -17,8 +17,6 @@ STATUS_ABSENT = "NOT_IMPLEMENTED_IN_AUDITED_FORKS"
 STATUS_PROPOSED = "PROPOSED_NOT_IMPLEMENTED"
 
 LOCAL_IMPLEMENTATIONS = {
-    "FGX_03": ("POST", "/internal/v1/assets/discover"),
-    "FGX_04": ("POST", "/internal/v1/assets/context"),
     "FGX_05": ("POST", "/internal/v1/services/discover"),
     "FGX_06": ("POST", "/internal/v1/executions"),
     "FGX_07": ("POST", "/internal/v1/service-executions"),
@@ -29,15 +27,17 @@ LOCAL_IMPLEMENTATIONS = {
     "FGX_15": ("POST", "/internal/v1/executions/{id}/cancel"),
     "FGX_16": ("POST", "/internal/v1/service-executions/{id}/cancel"),
     "FGX_17": ("POST", "/internal/v1/references/validate"),
-    "FGX_18": ("GET", "/internal/v1/resources/{id}/content-projection"),
 }
 
 NON_LOCAL_STATUSES = {
     "FGX_01": STATUS_ABSENT,
     "FGX_02": STATUS_ABSENT,
+    "FGX_03": STATUS_ABSENT,
+    "FGX_04": STATUS_ABSENT,
     "FGX_10": STATUS_ABSENT,
     "FGX_12": STATUS_ABSENT,
     "FGX_13": STATUS_ABSENT,
+    "FGX_18": STATUS_ABSENT,
 }
 
 

@@ -576,7 +576,9 @@ EXT_RULES: dict[str, dict[str, Any]] = {
 B2_METRIC_HANDLERS = {
     "metric-shortage-qty": "metric.shortage-qty.real",
 }
-B2_RULE_HANDLERS: dict[str, str] = {}
+B2_RULE_HANDLERS: dict[str, str] = {
+    "rule.fg.so1002_replenishment": "rule.fg.so1002_replenishment",
+}
 
 
 def compute_metric(ref: str, args: dict[str, Any]) -> dict[str, Any]:

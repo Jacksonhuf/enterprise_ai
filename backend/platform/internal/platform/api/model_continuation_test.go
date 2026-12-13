@@ -189,10 +189,10 @@ func continuationFixture(t *testing.T, realDE, sqlite bool) (*fixture, *lostServ
 	loss.lose.Store(false)
 	p := configureContinuationModel(t, f)
 	id := f.session()
-	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]any{"query": "核查SO1002需求350", "disable_title": true}, 503)
+	raw := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]any{"query": "核查SO1002需求350", "disable_title": true}, 503)
 	v := f.store.Read().Sessions[id]
 	if v.PendingToolTurn == nil || v.PendingToolTurn.Continuation == nil || v.PendingToolTurn.PreparedAnswer != nil || len(v.Messages) != 0 {
-		t.Fatal("tool boundary not saved before failing inference")
+		t.Fatalf("tool boundary not saved before failing inference: %s", raw)
 	}
 	return f, loss, p, id, restart
 }

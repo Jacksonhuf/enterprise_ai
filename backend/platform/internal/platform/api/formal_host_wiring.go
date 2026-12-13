@@ -40,7 +40,6 @@ type FormalPlatformConfig struct {
 	ModelConfigPath              string
 	PlatformURL                  string
 	PeerDeliveryURL              string
-	CatalogMode                  string
 	ABCBaseURL                   string
 	DefaultScope                 string
 	ListenAddr                   string
@@ -93,7 +92,6 @@ func parseFormalPlatformConfig(getenv func(string) string) (FormalPlatformConfig
 		ModelConfigPath:    strings.TrimSpace(getenv("COGNARA_MODEL_CONFIG")),
 		PlatformURL:        strings.TrimSpace(getenv("COGNARA_PLATFORM_URL")),
 		PeerDeliveryURL:    strings.TrimSpace(getenv("COGNARA_PEER_DELIVERY_URL")),
-		CatalogMode:        strings.TrimSpace(getenv("FG_CATALOG_MODE")),
 		ABCBaseURL:         strings.TrimSpace(getenv("ABC_BASE_URL")),
 		DefaultScope:       strings.TrimSpace(getenv("COGNARA_DEFAULT_SCOPE")),
 		ListenAddr:         strings.TrimSpace(getenv("COGNARA_LISTEN_ADDR")),
@@ -389,10 +387,8 @@ func buildFormalServer(
 		PreviousSigningKeys:    cfg.PreviousSigningKeys,
 		PlatformURL:            cfg.PlatformURL,
 		PeerDeliveryURL:        cfg.PeerDeliveryURL,
-		CatalogMode:            cfg.CatalogMode,
 		WebDir:                 webDirFromEnv(),
 		ABCBaseURL:             cfg.ABCBaseURL,
-		CatalogSource:          ResolveCatalogSource(cfg.CatalogMode, cfg.CognitiveURL),
 	}
 	if _, err := server.FormalSessionHandler(); err != nil {
 		_ = store.Close()

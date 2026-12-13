@@ -137,12 +137,14 @@ func setupR19IntegratedDE(t *testing.T, extraEnv []string, postInitPython string
 	token := "r19-dual-process-token"
 	key := []byte("r19-dual-process-signing-key")
 	client := &cognitive.Client{ServiceToken: token, SigningKey: key}
+	a4 := newA4Fixture(t, key, token)
 	srv := &api.Server{
 		AllowDemoIdentities: true,
 		Store:               st,
 		Client:              client,
 		ServiceToken:        token,
 		SigningKey:          key,
+		ABCBaseURL:          a4.URL,
 	}
 	fgServer := httptest.NewServer(srv.Handler())
 	dataDir := t.TempDir()
@@ -156,6 +158,7 @@ func setupR19IntegratedDE(t *testing.T, extraEnv []string, postInitPython string
 	t.Cleanup(func() {
 		stopDE()
 		fgServer.Close()
+		a4.Close()
 	})
 	f := &fixture{t, st, fgServer, client, srv}
 	forceValidationOnlyModel(t, f)

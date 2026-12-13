@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 )
 
 func TestPlanToolCreatesBoundedPlan(t *testing.T) {
@@ -159,18 +159,6 @@ func TestBundleDrivenFiveStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence
 	}
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/internal/v1/assets/context":
-			var body struct {
-				AssetRefs []struct {
-					AssetID string `json:"asset_id"`
-				} `json:"asset_refs"`
-			}
-			if json.NewDecoder(r.Body).Decode(&body) != nil || len(body.AssetRefs) != 1 {
-				t.Error("invalid context request")
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"context_receipt":"receipt-%s","items":[{"asset_id":%q,"resolved_version":"1.0.0","execution_readiness":"READY","execution":{"config_ref":{"config_id":"cfg-1"}}}]}`, body.AssetRefs[0].AssetID, body.AssetRefs[0].AssetID)
 		case "/api/a4/context-bundle":
 			var body struct {
 				References []struct {
@@ -200,7 +188,21 @@ func TestBundleDrivenFiveStepPlanExecutesAcrossCapabilitiesAndAggregatesEvidence
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprintf(w, `{"execution_id":"execution-%s","status":"SUCCESS","result":{"value":1,"row_count":1}}`, body.CapabilityType)
 		default:
-			t.Errorf("unexpected request path: %s", r.URL.Path)
+			if !strings.HasPrefix(r.URL.Path, "/api/a4/assets/") || !strings.HasSuffix(r.URL.Path, "/context") {
+				t.Errorf("unexpected request path: %s", r.URL.Path)
+				return
+			}
+			assetID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/a4/assets/"), "/context")
+			digest := strings.Repeat("f", 64)
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{
+				"level":%q,
+				"asset":{"asset_id":%q,"kind":"B1_MODEL","name":"fixture","status":"EFFECTIVE",
+					"version":{"package_version":"1.0.0","activation_revision":1}},
+				"professional":{"definition_digest":%q},
+				"execution":{"status":"COMPATIBLE","references":{"config_ref":
+					{"key":{"asset_id":%q,"mapping_id":"orders"},"revision":1,"digest":%q}}}
+			}`, r.URL.Query().Get("level"), assetID, digest, assetID, digest)
 		}
 	}))
 	defer host.Close()

@@ -118,13 +118,13 @@ class FGCallbackTCPTests(unittest.TestCase):
 
     def test_identity_and_authorization_run_over_real_tcp(self):
         response = self.client.post(
-            "/internal/v1/assets/discover",
+            "/internal/v1/services/discover",
             headers=self.headers(),
-            json={},
+            json={"channel": "INTERNAL_APPLICATION"},
         )
 
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(len(response.json()["items"]), 2)
+        self.assertGreaterEqual(len(response.json()["items"]), 1)
         self.assertTrue(
             any(path.endswith("identity/introspect") for path in self.server.calls)
         )
@@ -132,12 +132,12 @@ class FGCallbackTCPTests(unittest.TestCase):
             any(path.endswith("authorization/check") for path in self.server.calls)
         )
 
-    def test_denied_callback_returns_no_discoverable_assets(self):
+    def test_denied_callback_returns_no_discoverable_services(self):
         self.server.mode = "deny"
         response = self.client.post(
-            "/internal/v1/assets/discover",
+            "/internal/v1/services/discover",
             headers=self.headers("fg-callback-denied-1"),
-            json={},
+            json={"channel": "INTERNAL_APPLICATION"},
         )
 
         self.assertEqual(response.status_code, 200, response.text)
@@ -152,9 +152,9 @@ class FGCallbackTCPTests(unittest.TestCase):
             self.server.mode = mode
             with self.subTest(mode=mode):
                 response = self.client.post(
-                    "/internal/v1/assets/discover",
+                    "/internal/v1/services/discover",
                     headers=self.headers(request_id),
-                    json={},
+                    json={"channel": "INTERNAL_APPLICATION"},
                 )
             expected = (
                 (401, "AUTHENTICATION_REQUIRED")

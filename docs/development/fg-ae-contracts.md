@@ -63,7 +63,10 @@ C1实现可暂留Go宿主以复用知识库与RAG，业务资源身份仍由C1�
 
 事件接收、运行状态和公共配置使用服务身份，不能因为无在线用户而伪造真人。回调G时，委托放X-Delegation-Token，不能当作G登录Bearer；G检查委托原受众、用途与调用服务。
 
-V0.3收紧：直接执行必须提供preconditions.context_receipt；在线应用运行请求须在既有correlation/前置字段中显式绑定application_id、application_release_id和turn_id。身份introspect中的release/turn仅在存在时投影，不能用空字符串占位；应用配置、证据读取及当前直接执行兼容Profile可没有这两个字段，不能把缺失值伪装成已绑定。V0.2调用方需同步更新，不能仅替换文档而保持旧载荷。
+V0.3 收紧：直接执行不再接受 `preconditions.context_receipt`；请求必须携带
+`principal_context` 和 `execution_options`。在线应用运行请求在
+`principal_context` 与 `correlation_context` 中显式绑定 application、release 和
+turn。身份 introspect 中的 release/turn 仅在存在时投影，不能用空字符串占位。
 
 线协议tenant_id使用十进制字符串，并校验uint64范围。其他ID分别使用app_id、asset_id、resource_id、service_id、session_id、release_id、execution_id，不能互换。时间采用UTC RFC3339；D/E/D3运行时间、完成事件和验证服务初始化均固定`+00:00`，不随服务器本地时区变化。精确Decimal采用字符串并携带类型/单位；禁止NaN与Infinity。
 
@@ -93,8 +96,8 @@ D/E结果状态仍为SUCCESS、EMPTY、PARTIAL、FAILED。PARTIAL必须带原因
 |---|---|---|---|
 | FGX-01 | Go G1 | POST /internal/v1/identity/introspect | audience、purpose → active、可信principal_context |
 | FGX-02 | Go G1 | POST /internal/v1/authorization/check | action、resource、context → ALLOW/DENY、decision_id、范围引用 |
-| FGX-03 | Python A | POST /internal/v1/assets/discover | 类型、检索词、cursor → 获权资产摘要及next_cursor |
-| FGX-04 | Python A | POST /internal/v1/assets/context | asset_refs、level → 正式内容、实际版本、就绪状态、context_receipt |
+| FGX-03 | A4 HTTP | `GET /api/a4/assets` | D/E 资产 discover 路由已从主流程移除，F/G 直接读取 A4 |
+| FGX-04 | A4 HTTP | `GET /api/a4/assets/{asset_id}/context` | D/E 资产 context 与 `context_receipt` 已移除，D/E 执行时独立复核 A4 |
 | FGX-05 | Python E | POST /internal/v1/services/discover | INTERNAL_APPLICATION渠道、检索词 → 服务版本及I/O Schema |
 | FGX-06 | Python D | POST /internal/v1/executions | 正式资产引用、受限任务、前置凭据、关联 → 执行结果、实际依赖、证据引用 |
 | FGX-07 | Python E | POST /internal/v1/service-executions | service_id/version、arguments、关联 → 服务结果、快照引用与子执行引用 |
@@ -108,7 +111,7 @@ D/E结果状态仍为SUCCESS、EMPTY、PARTIAL、FAILED。PARTIAL必须带原因
 | FGX-15 新 | Python D | POST /internal/v1/executions/{id}/cancel | 执行ID、取消原因、幂等键 → 受理/已中止/已结束/不支持 |
 | FGX-16 新 | Python E | POST /internal/v1/service-executions/{id}/cancel | 服务执行ID、原因 → 服务级取消状态；由E传播到子执行 |
 | FGX-17 新 | Python A/E引用门面 | POST /internal/v1/references/validate | 固定资产/服务引用、draft_revision → PASS/BLOCKED、检查凭据和有效期 |
-| FGX-18 新 | Python C1门面 | GET /internal/v1/resources/{id}/content-projection | 资源ID、当前范围 → 有界文本预览、来源定位、脱敏说明 |
+| FGX-18 | A4/C1 | 已移除 | D/E resource projection 兼容门面不属于标准链路 |
 
 FGX-14/17采用同一Python业务服务中的薄门面，协调已有模块；不是新增部署服务。FGX-18是可选资源预览，不是重新引入DocReader、文档上传或完整知识库接口。嵌入、解析与原文件下载另行约定；不能拿预览响应代替完整解析链路。
 
@@ -167,7 +170,12 @@ E服务非空SUCCESS输出必须在返回前通过不可变服务定义的output
 服务定义提交时还会用Draft7 check_schema校验input_schema与output_schema本身；
 非法Schema返回INVALID_REQUEST且不写入服务目录，避免运行期才出现未受控SchemaError。
 
-FGX-06直接执行的当前兼容Profile要求capability为RELATIONAL_SEMANTIC_QUERY/BASIC_METRIC/BASIC_RULE，target或asset_ref恰有一个且asset_id为1—128字符，payload为对象，幂等键1—256字符；可选preconditions、execution_options和关联字段须符合已知类型/长度/边界，未知字段拒绝。关系语义查询必须携带A/B/C签发的精确`ConfigRef`和受控查询形状，不接受自由SQL/SPARQL。为了兼容现行Go，preconditions/correlation_context仍可省略，payload.rule_ref和asset_ref别名暂保留；这些差异不构成正式Schema冻结。
+FGX-06 直接执行要求 capability 为 RELATIONAL_SEMANTIC_QUERY / BASIC_METRIC /
+BASIC_RULE，`target.asset_id` 为 1–128 字符，`payload` 为对象，幂等键为 1–256
+字符，并携带 `execution_options`、`principal_context` 和
+`correlation_context`。`asset_ref` 别名与 `preconditions.context_receipt`
+已删除。关系语义查询必须携带 A/B/C 签发的精确 ConfigRef 和受控查询形状，
+不接受自由 SQL/SPARQL。
 
 直接执行`execution_options.max_rows`在进入D前规范化为envelope的`limit`，原请求
 摘要不变；`max_rows`与`limit`同时出现时返回INVALID_REQUEST，避免两个行数口径
@@ -187,25 +195,22 @@ partial_reason；错误只保留code/message/retryable。新结果以该形状�
 直接执行payload按capability分支校验：BASIC_METRIC必须有parameters对象，
 parameters最多64个标量；dimensions为ID数组；filters逐项要求property、
 eq/in operator、value（eq为标量、in为标量数组）且禁止未知字段；
-BASIC_RULE必须有rule_ref
-（`rule.`前缀）和inputs对象；inputs最多64个标量属性，禁止未知/嵌套字段。
-rule_ref为现行Go兼容扩展，正式
-ExecutionRequest RulePayload仍只声明inputs，该差异保持OPEN。
+BASIC_RULE 必须有 `inputs` 对象，inputs 最多 64 个标量属性，禁止未知/嵌套字段。
+正式规则由 `target.asset_id` 定位；`rule_ref` 不再是必需字段。
 
-BASIC_METRIC例外要求preconditions.context_receipt：D/E验证receipt存在、未过期、
-level为EXECUTION_CONTEXT、包含目标asset_id，且tenant/user/application与当前
-委托一致。缺失/未知/过期/目标或级别错误返回INVALID_REQUEST，主体不匹配返回
-AUTHORIZATION_DENIED。receipt存于D/E数据目录的非秘密原子JSON本地验证库，
-默认5分钟过期；签发和校验会清理过期项，进程重启后可继续校验。存储损坏时
-失败关闭，不签发新回执且不返回畸形成功。该实现不等同生产MySQL多实例共享回执、
-分布式过期索引或持久授权；生产迁移仍需独立评审。BASIC_RULE兼容路径不要求receipt。
+`BASIC_METRIC` 不再要求 `context_receipt`。D/E 在派发前通过可信委托独立读取
+A4 `EXECUTION_CONTEXT`，校验目标资产、正式版本和执行准备度；主体与
+trace 关联只来自可信 delegation。A4 不可用、版本不兼容或目标不匹配时失败关闭。
 
 同步/异步服务执行与直接执行的correlation_context若携带turn_id或
 application_release_id，而可信principal_context已有同名值，则两者必须完全匹配。
 不一致返回AUTHORIZATION_DENIED，并在服务/D派发前结束。关联上下文只用于追踪，
 不作为授权依据；assistant_message_id/tool_call_id仍只校验格式和长度。
 
-FGX-17的D/E实现按冻结`ReferenceValidationRequest`校验1—100条固定引用、草稿版本及`APPLICATION_RELEASE`用途；每条引用只含`ASSET`/`SERVICE`类型、1—128字符ID/版本和可选契约版本。未知字段或错误类型在资源授权前返回`INVALID_REQUEST`。直接`/executions`已有受控兼容Profile，但正式`ExecutionRequest`的preconditions/rule_ref/profile仍OPEN，待联合冻结。
+FGX-17 的 D/E 实现按冻结 `ReferenceValidationRequest` 校验服务引用；资产引用
+由 F/G 在发布检查中直接读取 A4 校验。直接 `/executions` 使用唯一正式
+`ExecutionRequest` Profile，不再保留 asset_ref、rule_ref 或 context_receipt
+兼容分支。
 
 FGX-17还强制合法X-Request-ID；PASS/BLOCKED成功结果通过
 ReferenceValidationResponse Schema，错误使用固定ErrorEnvelope，普通Exception返回
@@ -237,20 +242,20 @@ FGX-06/07/08/09路由包装层还捕获普通Exception并返回固定500 INTERNA
 仅含安全ErrorEnvelope，不暴露异常类型、消息、堆栈或路径。该捕获不改变底层业务
 异常处理；直接执行已写入的UNCERTAIN记录继续保留，必须用原键lookup核实。
 
-FGX-04资产上下文强制合法X-Request-ID，成功通过AssetContextResponse Schema，
-错误使用固定ErrorEnvelope，普通Exception返回安全INTERNAL_ERROR。无权限、未知
-资产或回执失败均不签发context_receipt；chip-gap-metric继续为NOT_READY，Schema
-通过不等于允许执行。该收口不代表真实A目录、版本解析或数据范围已完成。
+FGX-04 D/E 资产上下文接口已删除。资产发现和上下文只允许通过 A4 HTTP；
+A4 失败时 F/G 失败关闭，不回退 D/E。
 
-FGX-11的integration_capabilities用于协商REFERENCE_VALIDATION、ATOMIC_IDEMPOTENCY_LOOKUP、EXECUTION_CANCEL、SERVICE_EXECUTION_CANCEL、RESOURCE_PROJECTION。缺少能力声明按不支持处理。FGX-17未实现时发布链路必须采用已验证的等效逐项检查，不能直接PASS；其余可选能力未实现时不展示可用入口。
+FGX-11 的 integration_capabilities 用于协商 REFERENCE_VALIDATION、
+ATOMIC_IDEMPOTENCY_LOOKUP、EXECUTION_CANCEL 和
+SERVICE_EXECUTION_CANCEL。缺少能力声明按不支持处理。FGX-17 未实现时发布链路
+必须采用已验证的等效逐项检查，不能直接 PASS；其余可选能力未实现时不展示可用入口。
 
 FGX-11的D/E实现采用ServiceAuth与必填`X-Request-ID`，不要求用户委托，也不调用
 identity/authorization回调。响应通过冻结`OperationsResponse`；A/B/C无D/E独立探针
 时返回UNKNOWN，D/E按平台存储及集成业务库探针返回UP/DOWN/DEGRADED。能力声明只报告
 可实现事实：REFERENCE_VALIDATION和取消路由依赖可用存储，取消不保证远端终止；
-生产多实例原子幂等与RESOURCE_PROJECTION仍为false。该路由不证明外部C2/G1、真实
-A/B/C服务或生产部署健康，且其Go capture仍待补。执行上下文回执库不可用时，
-D模块报告DEGRADED而非伪造DOWN。可信完成缓存不可用时同样降级D，避免完成结果、
+生产多实例原子幂等仍为 false。该路由不证明外部 C2/G1、真实 A/B/C 服务或
+生产部署健康，且其 Go capture 仍待补。可信完成缓存不可用时降级 D，避免完成结果、
 恢复lookup与幂等查询不可用却仍显示UP。事件outbox不可读或EXHAUSTED时E降级为
 DEGRADED；普通PENDING仍表示可重试，不直接判停。规则执行和服务路由能力声明保持
 既有事实边界。取消请求或取消意图存储不可用时E降级，并关闭
@@ -298,8 +303,13 @@ Go到D/E的四个工具继续为cognitive_discover_assets、cognitive_get_asset_
   "capability_type": "BASIC_METRIC",
   "target": {"asset_id": "asset_demo"},
   "payload": {"parameters": {"period": "2026-10"}, "dimensions": ["warehouse"], "filters": []},
-  "preconditions": {"context_receipt": "context_demo"},
   "execution_options": {"max_rows": 100},
+  "principal_context": {
+    "tenant_id": "42", "actor_user_id": "demo-user",
+    "application_id": "channel-replenishment",
+    "application_release_id": "release_demo", "turn_id": "turn_demo",
+    "purpose": "application_turn"
+  },
   "correlation_context": {
     "turn_id": "turn_demo", "application_release_id": "release_demo",
     "assistant_message_id": "message_demo", "tool_call_id": "call_demo"
@@ -307,7 +317,10 @@ Go到D/E的四个工具继续为cognitive_discover_assets、cognitive_get_asset_
 }
 ```
 
-D检查目标在发布允许引用中、正式定义有效、参数符合专业定义、receipt与主体/目标匹配，并执行当前数据范围。指标/规则未就绪时拒绝，不临时聚合或执行LLM生成规则绕过。服务arguments必须符合所选版本的input_schema；不能因JSON结构合法便允许调用。
+D1检查目标在发布允许引用中、正式定义有效、参数符合专业定义，并通过可信委托
+独立读取 A4 `EXECUTION_CONTEXT`；D2执行当前数据范围。指标/规则未就绪时拒绝，
+不临时聚合或执行LLM生成规则绕过。服务arguments必须符合所选版本的input_schema；
+不能因JSON结构合法便允许调用。
 
 ### 5.2 发布前引用检查样例
 
@@ -498,7 +511,7 @@ Go模型、MCP、存储等14个支撑配置子视图优先复用上游管理API�
 | 不支持取消 | 业务NOT_SUPPORTED或明确受控错误；UI不声称已中止 |
 | 部分成功 | PARTIAL及原因；保留已有执行引用，不能伪装完整成功 |
 
-context_receipt、validation_id、scope_ref、release_id与snapshot_ref各自有不同权威，不得互换。发布快照固定能力引用，不冻结动态业务数据；as_of/数据快照需具体服务定义支持，不能由F假定所有调用自动使用同一数据时点。
+validation_id、scope_ref、release_id与snapshot_ref各自有不同权威，不得互换。发布快照固定能力引用，不冻结动态业务数据；as_of/数据快照需具体服务定义支持，不能由F假定所有调用自动使用同一数据时点。
 
 D/E Python错误目录覆盖正式ErrorDetail全部code。`CANCELLATION_NOT_SUPPORTED`映射为
 409且retryable=false，表示当前目标不支持取消；取消路由仍优先返回正式
@@ -1055,7 +1068,7 @@ MySQL多实例已通过验收。JSON仅单宿主，SQLite双宿主用于本次�
 
 ## 2026-11-26：真实D/E的资产上下文契约与就绪状态校正
 
-POST /internal/v1/assets/context继续使用既有AssetContextRequest/Response，无Schema扩展。
+`POST /internal/v1/assets/context` 已从 D/E 接口移除；资产上下文只由 A4 提供。
 asset_refs为1—20个仅包含asset_id的对象（字符串长度1—128）；level必填，可选SUMMARY、
 STANDARD、EXECUTION_CONTEXT。缺字段、类型不符、未知字段、字符串简写及version字段
 返回400 INVALID_REQUEST。AssetRef没有客户端版本锁定字段；不静默忽略请求版本。
@@ -1227,14 +1240,11 @@ AVAILABLE；损坏、不可读、根节点非对象或记录非对象为UNAVAILA
 
 取消幂等记录、取消意图与协作中止信号同样纳入只读健康检查，分别返回
 `cancel_request_store_status`、`cancel_intent_store_status`和
-`abort_signal_store_status`。执行上下文回执库返回
-`context_receipt_store_status`；文件有效或尚不存在为AVAILABLE，损坏、不可读、
-根节点非对象、记录/principal/versions/level结构错误或到期时间非法为UNAVAILABLE。
+`abort_signal_store_status`。`context_receipt_store_status` 已随兼容链路删除。
 前三者要求记录对象、取消请求body如存在须为对象，
 中止信号值必须为布尔；协作中止关闭时中止信号状态为DISABLED且不读取旧文件，
 启用时结构不符或不可读才使总状态返回503 DEGRADED。健康探针
-不改变取消状态或远端中止语义。回执健康探针只做内存校验，不清理或重写过期记录；
-过期清理仅在签发或执行校验时发生。
+不改变取消状态或远端中止语义。
 
 D/E烟测在启动和SO1002全链结束都要求服务status=UP、outbox CLEAR且五项计数明确
 为零；异步任务存储须为DISABLED或AVAILABLE，完成缓存、同步日志、取消请求、

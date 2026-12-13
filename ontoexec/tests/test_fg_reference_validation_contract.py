@@ -28,7 +28,7 @@ HEADERS = {
 }
 BODY = {
     "references": [
-        {"kind": "ASSET", "id": "inventory-policy", "version": "v1"},
+        {"kind": "SERVICE", "id": "replenishment-gap", "version": "v1.1"},
     ],
     "draft_revision": "draft-1",
     "purpose": "APPLICATION_RELEASE",

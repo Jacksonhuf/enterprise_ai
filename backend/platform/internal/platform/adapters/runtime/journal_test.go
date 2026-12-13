@@ -12,6 +12,7 @@ import (
 
 	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
@@ -134,10 +135,6 @@ func TestMetricExecutionIsJournaledAfterReadOnlyContext(t *testing.T) {
 	var records []app.ToolCallReceipt
 	var executions atomic.Int32
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/internal/v1/assets/context" {
-			fmt.Fprint(w, `{"context_receipt":"receipt","items":[{"asset_id":"chip-gap-metric","resolved_version":"v1","execution_readiness":"READY"}]}`)
-			return
-		}
 		executions.Add(1)
 		if len(records) != 1 || records[0].State != "STARTED" || records[0].Operation != "DIRECT_EXECUTION" {
 			t.Error("metric not journaled before dispatch")
@@ -145,9 +142,11 @@ func TestMetricExecutionIsJournaledAfterReadOnlyContext(t *testing.T) {
 		fmt.Fprint(w, `{"status":"SUCCESS","execution_id":"metric-1","result":{"gap":12}}`)
 	}))
 	defer host.Close()
+	a4 := metricA4Host(t, "chip-gap-metric", "READY", "")
+	defer a4.Close()
 	request := runtimeRequest(t)
 	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "chip-gap-metric"}}
-	run := &serviceTool{request: request, client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, authorize: func(governance.Principal, string, string, string) bool { return true }, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
+	run := &serviceTool{request: request, client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, a4: &abc.Client{BaseURL: a4.URL}, authorize: func(governance.Principal, string, string, string) bool { return true }, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
 	tool := &assetTool{kind: "cognitive_execute", run: run}
 	if _, err := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350}}`)); err != nil {
 		t.Fatal(err)

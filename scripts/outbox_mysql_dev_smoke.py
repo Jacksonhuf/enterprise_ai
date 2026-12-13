@@ -17,10 +17,14 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
+
+from runtime_a4_fixture import A4NotReadyFixture
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM = ROOT / "backend" / "platform"
@@ -73,6 +77,10 @@ def main() -> int:
     )
 
     token = os.environ.get("COGNARA_SERVICE_TOKEN") or secrets.token_hex(16)
+    a4 = ThreadingHTTPServer(("127.0.0.1", 0), A4NotReadyFixture)
+    a4_thread = threading.Thread(target=a4.serve_forever, daemon=True)
+    a4_thread.start()
+    a4_url = f"http://127.0.0.1:{a4.server_port}"
     peer_port = free_port()
     peer_mock_port = free_port()
     fg_port = free_port()
@@ -104,6 +112,7 @@ def main() -> int:
             "COGNARA_PLATFORM_URL": f"http://127.0.0.1:{peer_port}",
             "COGNARA_PEER_DELIVERY_URL": f"http://127.0.0.1:{peer_port}",
             "COGNARA_OUTBOX_FLUSH_INTERVAL_SEC": "1",
+            "ABC_BASE_URL": a4_url,
         }
     )
     fg = subprocess.Popen(
@@ -197,6 +206,8 @@ def main() -> int:
         raise RuntimeError(f"outbox still pending: {last_ready}")
     finally:
         stop()
+        a4.shutdown()
+        a4.server_close()
         if peer_data.exists():
             peer_data.unlink()
     return 1

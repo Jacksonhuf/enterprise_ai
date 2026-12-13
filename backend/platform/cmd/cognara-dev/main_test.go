@@ -34,7 +34,7 @@ func devHostCommand(t *testing.T, args ...string) *exec.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, os.Args[0], append([]string{"-test.run=^TestDevHostProcessHelper$", "--"}, args...)...)
-	cmd.Env = append(os.Environ(), "COGNARA_TEST_DEV_HOST_CHILD=1", "COGNARA_PLATFORM_URL=", "COGNARA_OUTBOX_FLUSH_INTERVAL_SEC=0", "FG_CATALOG_MODE=bridge", "ABC_BASE_URL=")
+	cmd.Env = append(os.Environ(), "COGNARA_TEST_DEV_HOST_CHILD=1", "COGNARA_PLATFORM_URL=", "COGNARA_OUTBOX_FLUSH_INTERVAL_SEC=0")
 	return cmd
 }
 
