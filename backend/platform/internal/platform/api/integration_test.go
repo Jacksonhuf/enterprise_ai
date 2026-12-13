@@ -389,7 +389,17 @@ func TestServiceIdempotencyAndUsageCallbacks(t *testing.T) {
 	p.ReleaseID = "release-seed-1"
 	p.TurnID = "turn-dedup"
 	p.Purpose = "application_turn"
-	body := map[string]any{"service_ref": map[string]string{"service_id": "replenishment-gap", "version": "v1.1"}, "channel": "INTERNAL_APPLICATION", "arguments": map[string]any{"order_id": "SO1002", "target_quantity": 350}, "correlation_context": map[string]string{"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "message-dedup", "tool_call_id": "tool-dedup"}}
+	body := map[string]any{
+		"service_ref":       map[string]string{"service_id": "replenishment-gap", "version": "v1.1"},
+		"channel":           "INTERNAL_APPLICATION",
+		"arguments":         map[string]any{"order_id": "SO1002", "target_quantity": 350},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
+		"correlation_context": map[string]string{
+			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
+			"assistant_message_id": "message-dedup", "tool_call_id": "tool-dedup",
+		},
+	}
 	first, e := f.client.Do(context.Background(), p, "POST", "/internal/v1/service-executions", body, "same-call-key")
 	if e != nil {
 		t.Fatal(e)

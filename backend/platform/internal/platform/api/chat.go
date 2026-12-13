@@ -204,7 +204,16 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 			if !permitted || ref.ServiceID == "" {
 				return fail(403, "AUTHORIZATION_DENIED", "当前发布未选择补货分析服务和受控调用能力")
 			}
-			body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": map[string]any{"order_id": order, "target_quantity": quantity}, "correlation_context": map[string]string{"turn_id": turn, "application_release_id": release.ID, "assistant_message_id": answer.ID, "tool_call_id": key}}
+			body := map[string]any{
+				"service_ref": ref, "channel": "INTERNAL_APPLICATION",
+				"arguments":         map[string]any{"order_id": order, "target_quantity": quantity},
+				"execution_options": map[string]int{"max_rows": 100},
+				"principal_context": executionPrincipalContext(p),
+				"correlation_context": map[string]string{
+					"turn_id": turn, "application_release_id": release.ID,
+					"assistant_message_id": answer.ID, "tool_call_id": key,
+				},
+			}
 			if !s.CanResource(p, "SERVICE", ref.ServiceID, "service.invoke") {
 				return fail(403, "AUTHORIZATION_DENIED", "服务授权已撤销")
 			}

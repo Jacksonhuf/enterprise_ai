@@ -16,6 +16,8 @@ F/G 运行时不再允许通过 `FG_CATALOG_MODE=bridge`、`DE_BRIDGE` 或
 - 删除正式 ExecutionRequest 的 `asset_ref`、`preconditions.context_receipt`；
   请求必须使用 `target`，并携带 `execution_options`、可信
   `principal_context`。
+- 修正确定性验证分支的直接服务调用，统一发送
+  `execution_options` 和 `principal_context`，不再依赖 D/E 对旧请求体的隐式补全。
 - `mockae` 仅保留 D/E 执行契约替身，不再模拟 A/B/C 资产目录或上下文。
 
 ## 当前标准链路
