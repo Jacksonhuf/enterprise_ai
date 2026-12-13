@@ -18,6 +18,10 @@ F/G 运行时不再允许通过 `FG_CATALOG_MODE=bridge`、`DE_BRIDGE` 或
   `principal_context`。
 - 修正确定性验证分支的直接服务调用，统一发送
   `execution_options` 和 `principal_context`，不再依赖 D/E 对旧请求体的隐式补全。
+- D/E 校验器改为单一 `EXECUTION_REQUEST`，与冻结契约一致地强制要求
+  `correlation_context` 和 `principal_context`，并校验请求主体与签名委托一致。
+- SO1002 验证服务改用 32 位正式 A4 `B2_RULE` 资产，并通过 G1 授权、
+  A4 执行上下文和受控规则处理器运行；不再使用旧语义资产 ID。
 - `mockae` 仅保留 D/E 执行契约替身，不再模拟 A/B/C 资产目录或上下文。
 
 ## 当前标准链路

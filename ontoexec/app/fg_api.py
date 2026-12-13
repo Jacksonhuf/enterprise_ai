@@ -45,7 +45,7 @@ from .fg_operations import build_operations_status
 from .fg_support import (
     CANCEL_REQUEST,
     DISCOVER_SERVICES_REQUEST,
-    EXECUTION_REQUEST_COMPAT,
+    EXECUTION_REQUEST,
     EXECUTION_LOOKUP_REQUEST,
     REFERENCE_VALIDATION_REQUEST,
     SERVICE_EXECUTION_REQUEST,
@@ -63,6 +63,7 @@ from .fg_support import (
     validate_service_arguments,
     validate_correlation_binding,
     validate_principal_context,
+    validate_principal_binding,
     require_application_principal,
     service_correlation_request_id,
 )
@@ -652,10 +653,11 @@ def _execute_request(request: Request, body: dict):
         raise DeError("INVALID_REQUEST", "X-Request-ID is required")
     require_application_principal(auth.principal)
     validate_request_body(
-        EXECUTION_REQUEST_COMPAT,
+        EXECUTION_REQUEST,
         body,
-        "ExecutionRequest compatibility profile",
+        "ExecutionRequest",
     )
+    validate_principal_binding(auth.principal, body.get("principal_context"))
     payload = body["payload"]
     guard_capability(body["capability_type"], payload)
     target = body["target"]

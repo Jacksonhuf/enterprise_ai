@@ -14,7 +14,18 @@ from app import config, fg_api, fg_idempotency as ids, fg_in_flight as journal
 
 OWNER = {"tenant_id": "42", "actor_user_id": "u1", "application_id": "app1",
          "application_release_id": "release1", "turn_id": "turn1"}
-BODY = {"capability_type": "BASIC_METRIC", "target": {"asset_id": "metric-1"}, "payload": {"parameters": {"private": 1}}}
+BODY = {
+    "capability_type": "BASIC_METRIC",
+    "target": {"asset_id": "metric-1"},
+    "payload": {"parameters": {"private": 1}},
+    "correlation_context": {
+        "turn_id": "turn1",
+        "application_release_id": "release1",
+        "assistant_message_id": "message1",
+        "tool_call_id": "tool1",
+    },
+    "principal_context": OWNER,
+}
 RESULT = {"status": "SUCCESS", "execution_id": "exe-1", "data": {"value": 7}}
 FORMAL_RESULT = {
     "execution_id": "exe-1",
@@ -67,6 +78,18 @@ def plane(tmp_path, monkeypatch):
 
 def run(client, body=BODY, key="key-1"):
     return client.post("/internal/v1/executions", json=body, headers=headers(key=key))
+
+
+def bound_body(principal, release="release1", turn="turn1"):
+    return {
+        **BODY,
+        "principal_context": dict(principal),
+        "correlation_context": {
+            **BODY["correlation_context"],
+            "turn_id": turn,
+            "application_release_id": release,
+        },
+    }
 
 
 def test_receipt_precedes_direct_dispatch_and_completion_clears_it(plane):
@@ -151,7 +174,10 @@ def test_direct_restart_blocks_even_if_release_or_turn_changes(plane):
         assert journal.record_by_id(target)["state"] == "INTERRUPTED"
         assert run(client).status_code == 409
         plane[0].update(application_release_id="release2", turn_id="turn2")
-        assert run(client).status_code == 409
+        assert run(
+            client,
+            body=bound_body(plane[0], release="release2", turn="turn2"),
+        ).status_code == 409
         lookup = client.post("/internal/v1/execution-requests/lookup", json={
             "operation": "DIRECT_EXECUTION", "idempotency_key": "key-1", "request_digest": ids.request_digest(BODY)},
             headers=headers("execution_recovery"))
@@ -169,8 +195,7 @@ def test_claim_and_completion_are_scoped_to_owner(plane, field):
         original_id = ids.direct_request_id_for(OWNER, "key-1")
         plane[0][field] = {"tenant_id": "43", "actor_user_id": "u2", "application_id": "app2"}[field]
         assert ids.direct_request_id_for(plane[0], "key-1") != original_id
-        second_body = dict(BODY)
-        assert run(client, body=second_body).status_code == 200
+        assert run(client, body=bound_body(plane[0])).status_code == 200
     assert plane[3].call_count == 2
 
 

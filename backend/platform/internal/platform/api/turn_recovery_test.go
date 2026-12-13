@@ -76,7 +76,7 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 	key := []byte("test-key-not-production")
 	client := &cognitive.Client{ServiceToken: "fixture-service", SigningKey: key}
 	server := &api.Server{AllowDemoIdentities: true, Store: store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
-	a4 := newA4Fixture(t, key)
+	a4 := newA4Fixture(t, key, client.ServiceToken)
 	server.ABCBaseURL = a4.URL
 	t.Cleanup(a4.Close)
 	var handler atomic.Value

@@ -172,6 +172,7 @@ func TestToolLookupDirectAndServiceUseOriginalBindings(t *testing.T) {
 			if realDE {
 				// The rules fixture supports BASIC_RULE; BASIC_METRIC requires an integrated C2 provider.
 				body["capability_type"] = "BASIC_RULE"
+				body["target"] = map[string]string{"asset_id": validationRuleAssetID}
 				body["payload"] = map[string]any{"rule_ref": "rule.fg.so1002_replenishment", "inputs": map[string]any{"order_id": "SO1002", "target_quantity": 350}}
 			}
 			if _, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", body, "metric-checkpoint"); err != nil {

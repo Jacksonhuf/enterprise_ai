@@ -423,6 +423,8 @@ func (s *Store) seed() {
 		{"grant-service", "42", "APPLICATION", "channel-replenishment", "SERVICE", "replenishment-gap", "service.invoke", "east", true},
 		{"grant-asset-1", "42", "APPLICATION", "channel-replenishment", "ASSET", "inventory-policy", "asset.context.read", "east", true},
 		{"grant-asset-2", "42", "APPLICATION", "channel-replenishment", "ASSET", "chip-gap-metric", "execution.invoke", "east", true},
+		{"grant-rule-context", "42", "APPLICATION", "channel-replenishment", "ASSET", "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "asset.context.read", "east", true},
+		{"grant-rule-execution", "42", "APPLICATION", "channel-replenishment", "ASSET", "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "execution.invoke", "east", true},
 	}
 }
 

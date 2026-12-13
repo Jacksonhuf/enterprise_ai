@@ -48,6 +48,7 @@ BODY = {
         "assistant_message_id": "message-direct-event",
         "tool_call_id": "tool-direct-event",
     },
+    "principal_context": PRINCIPAL,
 }
 
 

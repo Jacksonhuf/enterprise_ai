@@ -1,4 +1,4 @@
-"""Direct execution validates the current compatibility profile before dispatch."""
+"""Direct execution validates the single formal request profile before dispatch."""
 from __future__ import annotations
 
 import json
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import config, fg_api, fg_idempotency, fg_in_flight
 from app.fg_contract_validation import contract_validator
 from app.errors import DeError
-from app.fg_support import EXECUTION_REQUEST_COMPAT
+from app.fg_support import EXECUTION_REQUEST
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +35,20 @@ BODY = {
     "payload": {
         "rule_ref": "rule.fg.so1002_replenishment",
         "inputs": {"order_id": "SO1002", "target_quantity": 350},
+    },
+    "correlation_context": {
+        "turn_id": "turn-direct-contract",
+        "application_release_id": "release-direct-contract",
+        "assistant_message_id": "message-direct-contract",
+        "tool_call_id": "tool-direct-contract",
+    },
+    "principal_context": {
+        "tenant_id": "42",
+        "actor_user_id": "u1",
+        "application_id": "app1",
+        "application_release_id": "release-direct-contract",
+        "turn_id": "turn-direct-contract",
+        "purpose": "application_turn",
     },
 }
 
@@ -101,7 +115,7 @@ class DirectExecutionContractTests(unittest.TestCase):
         self.temporary.cleanup()
 
     def test_relational_semantic_query_is_a_direct_execution_capability(self):
-        EXECUTION_REQUEST_COMPAT.validate({
+        EXECUTION_REQUEST.validate({
             "capability_type": "RELATIONAL_SEMANTIC_QUERY",
             "target": {"asset_id": "62c8b0ca15f840aca61cc627fd7fc2f6"},
             "payload": {
@@ -118,6 +132,8 @@ class DirectExecutionContractTests(unittest.TestCase):
                     "query": {"object_item": "customer-order", "operation": "COUNT"},
                 }
             },
+            "correlation_context": BODY["correlation_context"],
+            "principal_context": BODY["principal_context"],
         })
 
     def test_invalid_profile_is_rejected_before_authorization_and_dispatch(self):

@@ -119,12 +119,17 @@ func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string
 		raw, _ := os.ReadFile(log.Name())
 		t.Fatalf("fg_api health timeout: %s", raw)
 	}
+	logName := log.Name()
 	return deURL, func() {
 		if cmd.Process != nil {
 			_ = cmd.Process.Kill()
 			_, _ = cmd.Process.Wait()
 		}
 		log.Close()
+		if t.Failed() {
+			raw, _ := os.ReadFile(logName)
+			t.Logf("fg_api log:\n%s", raw)
+		}
 	}
 }
 
@@ -150,7 +155,7 @@ func setupDEWithDownstream(t *testing.T, downstream string) *fixture {
 	c := &cognitive.Client{ServiceToken: token, SigningKey: key, ContractCaptureProvider: "de-fg-api"}
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
-	a4 := newA4Fixture(t, key)
+	a4 := newA4Fixture(t, key, token)
 	s.ABCBaseURL = a4.URL
 	dataDir := t.TempDir()
 	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, downstream, a4.URL)
@@ -202,7 +207,7 @@ func runExtendedContractCapture(t *testing.T, f *fixture) {
 	p.Purpose = "application_turn"
 	body := map[string]any{
 		"capability_type": "BASIC_RULE",
-		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"target":          map[string]string{"asset_id": validationRuleAssetID},
 		"payload": map[string]any{
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
@@ -401,8 +406,7 @@ func TestFGDEIncompatibleServiceVersionBlocksRelease(t *testing.T) {
 
 func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
 	f := setupDE(t)
-	// Exercises D/E's documented rule_ref compatibility profile (see validate-fg-execution-profile.py)
-	// rather than the frozen v0.3 RulePayload schema.
+	// Exercises the formal B2_RULE A4 asset and its controlled rule handler.
 	f.client.ContractCaptureProvider = ""
 	p, _ := governance.DemoIdentity("demo-user")
 	p.ApplicationID = "channel-replenishment"
@@ -411,7 +415,7 @@ func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
 	p.Purpose = "application_turn"
 	body := map[string]any{
 		"capability_type": "BASIC_RULE",
-		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"target":          map[string]string{"asset_id": validationRuleAssetID},
 		"payload": map[string]any{
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
@@ -695,7 +699,7 @@ func TestFGDEContractCaptureCoverage(t *testing.T) {
 	p.Purpose = "application_turn"
 	execBody := map[string]any{
 		"capability_type": "BASIC_RULE",
-		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"target":          map[string]string{"asset_id": validationRuleAssetID},
 		"payload": map[string]any{
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},

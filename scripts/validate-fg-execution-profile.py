@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ontoexec"))
 
 from app.fg_contract_validation import contract_validator  # noqa: E402
-from app.fg_support import EXECUTION_REQUEST_COMPAT  # noqa: E402
+from app.fg_support import EXECUTION_REQUEST  # noqa: E402
 
 SPEC = json.loads((ROOT / "contracts/api/fg-ae-v0.3.json").read_text(encoding="utf-8"))
 FORMAL = {
@@ -54,7 +54,7 @@ def validate_profiles() -> None:
             "Formal ExecutionRequest fixture no longer matches the frozen contract: "
             + ", ".join(sorted(formal_errors))
         )
-    if not EXECUTION_REQUEST_COMPAT.is_valid(FORMAL):
+    if not EXECUTION_REQUEST.is_valid(FORMAL):
         raise SystemExit(
             "D/E execution validator rejects the formal ExecutionRequest profile"
         )

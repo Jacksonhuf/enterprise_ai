@@ -23,6 +23,8 @@ RULE_INPUTS = {
 RULE_STRING_FIELDS = {
     "rule.fg.so1002_replenishment": {"order_id"},
 }
+REAL_SHORTAGE_METRIC_ASSET_ID = "6e06968946e1884650d4a753851ec88d"
+VALIDATION_RULE_ASSET_ID = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
 
 # D/E-only local validation data. This file is never exposed as an asset
 # catalog and is not an A/B/C compatibility path.
@@ -240,7 +242,7 @@ EXECUTION_LOOKUP_REQUEST = Draft7Validator({
     "additionalProperties": False,
 })
 
-EXECUTION_REQUEST_COMPAT = Draft7Validator({
+EXECUTION_REQUEST = Draft7Validator({
     "type": "object",
     "properties": {
         "capability_type": {
@@ -298,7 +300,13 @@ EXECUTION_REQUEST_COMPAT = Draft7Validator({
             "additionalProperties": False,
         },
     },
-    "required": ["capability_type", "target", "payload"],
+    "required": [
+        "capability_type",
+        "target",
+        "payload",
+        "correlation_context",
+        "principal_context",
+    ],
     "additionalProperties": False,
     "allOf": [
         {
@@ -505,6 +513,29 @@ def validate_correlation_binding(
             )
 
 
+def validate_principal_binding(
+    principal: dict[str, Any],
+    supplied: dict[str, Any] | None,
+) -> None:
+    """Reject a request body that changes the trusted delegated identity."""
+    if supplied is None:
+        return
+    validate_principal_context(supplied)
+    for field in (
+        "tenant_id",
+        "actor_user_id",
+        "application_id",
+        "application_release_id",
+        "turn_id",
+    ):
+        trusted = principal.get(field)
+        if trusted and supplied.get(field) != trusted:
+            raise DeError(
+                "AUTHORIZATION_DENIED",
+                f"principal_context.{field} does not match the delegate",
+            )
+
+
 _TENANT_ID_PATTERN = re.compile(r"^[1-9][0-9]{0,19}$")
 _MAX_TENANT_ID = 18446744073709551615
 
@@ -633,7 +664,7 @@ FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
     },
     "output_schema": {"type": "object"},
     "dependencies": {
-        "assets": ["chip-gap-metric"],
+		"assets": [VALIDATION_RULE_ASSET_ID],
         "capabilities": ["BASIC_RULE"],
     },
     "constraints": {"max_steps": 4, "fail_policy": "FAIL_FAST"},
@@ -642,7 +673,7 @@ FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
             "id": "gap-calculation",
             "type": "RULE",
             "rule_ref": "rule.fg.so1002_replenishment",
-            "target_asset": "chip-gap-metric",
+			"target_asset": VALIDATION_RULE_ASSET_ID,
             "inputs": {
                 "order_id": "$input.order_id",
                 "target_quantity": "$input.target_quantity",
@@ -869,7 +900,6 @@ def service_steps_allowed(definition: dict[str, Any]) -> None:
             )
 
 
-REAL_SHORTAGE_METRIC_ASSET_ID = "6e06968946e1884650d4a753851ec88d"
 
 
 def validate_references(

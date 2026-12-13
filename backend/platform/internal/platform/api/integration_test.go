@@ -23,6 +23,8 @@ import (
 	"testing"
 )
 
+const validationRuleAssetID = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+
 type fixture struct {
 	t      *testing.T
 	store  *app.Store
@@ -109,7 +111,7 @@ func setup(t *testing.T) *fixture {
 	h := httptest.NewServer(capture(s.Handler()))
 	m := httptest.NewServer(capture(mockae.New(h.URL, "fixture-service").Handler()))
 	c.BaseURL = m.URL
-	a4 := newA4Fixture(t, key)
+	a4 := newA4Fixture(t, key, "fixture-service")
 	s.ABCBaseURL = a4.URL
 	t.Cleanup(h.Close)
 	t.Cleanup(m.Close)
@@ -120,10 +122,10 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
-func newA4Fixture(t *testing.T, key []byte) *httptest.Server {
+func newA4Fixture(t *testing.T, key []byte, serviceToken string) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer fixture-service" {
+		if r.Header.Get("Authorization") != "Bearer "+serviceToken {
 			http.Error(w, "service auth required", http.StatusUnauthorized)
 			return
 		}
@@ -198,7 +200,10 @@ func newA4Fixture(t *testing.T, key []byte) *httptest.Server {
 			assetID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/a4/assets/"), "/context")
 			kind := "B3_METHOD"
 			objectID := "inventory-policy"
-			if assetID == "chip-gap-metric" {
+			if assetID == validationRuleAssetID {
+				kind = "B2_RULE"
+				objectID = "rule.fg.so1002_replenishment"
+			} else if assetID == "chip-gap-metric" || assetID == "6e06968946e1884650d4a753851ec88d" {
 				kind = "B2_METRIC"
 				objectID = "metric-shortage-qty"
 			}

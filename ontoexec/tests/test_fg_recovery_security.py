@@ -166,6 +166,13 @@ def test_direct_execution_persists_trusted_recovery_binding(plane, monkeypatch, 
                     "inputs": {},
                 }
             ),
+            "correlation_context": {
+                "turn_id": "turn-1",
+                "application_release_id": "release-1",
+                "assistant_message_id": "message-1",
+                "tool_call_id": "tool-1",
+            },
+            "principal_context": dict(plane[1]),
         }
         response = plane[0].post("/internal/v1/executions", json={
             **body,
