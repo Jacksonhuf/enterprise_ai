@@ -663,15 +663,26 @@ def validate_service_arguments(defn: dict[str, Any], arguments: dict[str, Any]) 
     )
 
 
-def evaluate_so1002_rule(inputs: dict[str, Any]) -> dict[str, Any]:
+def evaluate_so1002_rule(inputs: dict[str, Any], ctx: dict[str, Any] | None = None) -> dict[str, Any]:
     order = inputs.get("order_id")
     qty = inputs.get("target_quantity")
     if order != "SO1002":
         raise DeError("INVALID_REQUEST", "验证集未包含该订单")
     if type(qty) is not int:
         raise DeError("INVALID_REQUEST", "数量必须为整数")
+    if ((ctx or {}).get("asset", {}).get("config_ref", {}).get("key", {})
+            .get("mapping_id") == "abc-val-replenishment"):
+        from .replenishment_service import run
+
+        return run(qty, ctx)
     table = calculate_so1002_table(qty)
     return {"value": True, "detail": table}
+
+
+def _replenishment_asset() -> str:
+    import os
+
+    return os.getenv("DE_REPLENISHMENT_ASSET", "chip-gap-metric")
 
 
 FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
@@ -699,7 +710,7 @@ FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
             "id": "gap-calculation",
             "type": "RULE",
             "rule_ref": "rule.fg.so1002_replenishment",
-            "target_asset": "chip-gap-metric",
+            "target_asset": _replenishment_asset(),
             "inputs": {
                 "order_id": "$input.order_id",
                 "target_quantity": "$input.target_quantity",
