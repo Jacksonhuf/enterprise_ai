@@ -39,3 +39,39 @@ func TestMissingServiceInputDoesNotReuseHistoricalParameters(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoryFollowUpAllowsCalculationExplanation(t *testing.T) {
+	prior := app.Message{
+		Role: "assistant", AuthorizationProfile: 1,
+		ExecutionID: "exe_prior", Result: []byte(`{"status":"SUCCESS"}`),
+	}
+	withResources := app.Message{
+		Role: "assistant", AuthorizationProfile: 1,
+		Resources: []app.ResourceUse{{Type: "ASSET", ID: "chip-gap-metric", Action: "execution.invoke"}},
+	}
+	for _, query := range []string{
+		"你怎么计算出来的",
+		"怎么算的？",
+		"如何计算的",
+		"计算口径是什么",
+		"依据是什么",
+		"这个结果的来源与限制",
+	} {
+		if !historyFollowUp(query, []app.Message{prior}) {
+			t.Fatalf("query %q should allow history follow-up with execution evidence", query)
+		}
+		if !historyFollowUp(query, []app.Message{withResources}) {
+			t.Fatalf("query %q should allow history follow-up with resources", query)
+		}
+	}
+	if historyFollowUp("你怎么计算出来的", nil) {
+		t.Fatal("follow-up without prior evidence must stay closed")
+	}
+	if historyFollowUp("SO1002需求增加到350后，有多少物料缺口？", []app.Message{prior}) {
+		t.Fatal("new business query must not be treated as history follow-up")
+	}
+	unauthorized := app.Message{Role: "assistant", AuthorizationProfile: 0, ExecutionID: "exe_x"}
+	if historyFollowUp("你怎么计算出来的", []app.Message{unauthorized}) {
+		t.Fatal("unauthorized prior assistant must not unlock follow-up")
+	}
+}

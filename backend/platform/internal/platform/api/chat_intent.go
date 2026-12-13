@@ -12,7 +12,8 @@ var (
 	identityQuery = regexp.MustCompile(`^(你是谁|你是什么|介绍一下你|你能做什么|你可以做什么)[?？!！。\s]*$`)
 	thanksQuery   = regexp.MustCompile(`^(谢谢|多谢|thanks|thank you)[!！。,.，\s]*$`)
 	queryAction   = regexp.MustCompile(`查询|查一下|核算|计算|分析|看看`)
-	followUpQuery = regexp.MustCompile(`上一轮|刚才|本次|上述|这个结果|该结果|结果|来源|依据|限制|缺口最大`)
+	// Follow-ups that explain or restate a prior authorized turn without requiring a new execution.
+	followUpQuery = regexp.MustCompile(`上一轮|刚才|本次|上述|这个结果|该结果|结果|来源|依据|限制|缺口最大|怎么算|如何计算|怎么计算|如何算出|怎么得出|怎么得到|计算过程|计算公式|口径|公式|解释一下|为什么是`)
 )
 
 func deterministicChatReply(query string, release app.Release) (string, bool) {
@@ -50,10 +51,26 @@ func historyFollowUp(query string, messages []app.Message) bool {
 		return false
 	}
 	for index := len(messages) - 1; index >= 0; index-- {
-		message := messages[index]
-		if message.Role == "assistant" && len(message.Resources) > 0 {
+		if priorAuthorizedEvidence(messages[index]) {
 			return true
 		}
 	}
 	return false
+}
+
+// priorAuthorizedEvidence reports whether an assistant turn already carries
+// authorized execution evidence that a follow-up may restate without a new tool call.
+// Resources may be empty on some persisted model turns that still have ExecutionID/Result
+// (see issue #464); those still count as prior evidence.
+func priorAuthorizedEvidence(message app.Message) bool {
+	if message.Role != "assistant" || message.AuthorizationProfile != 1 {
+		return false
+	}
+	if len(message.Resources) > 0 {
+		return true
+	}
+	if strings.TrimSpace(message.ExecutionID) != "" {
+		return true
+	}
+	return len(message.Result) > 0
 }
