@@ -49,6 +49,19 @@ DE_VALIDATION_ASSETS: dict[str, dict[str, Any]] = {
         "runtime_config_version": "d-e-validation-v1",
         "data_source": "D_E_VALIDATION_FIXTURE",
     },
+    VALIDATION_RULE_ASSET_ID: {
+        "id": VALIDATION_RULE_ASSET_ID,
+        "kind": "B2_RULE",
+        "version": "v1",
+        "status": "EFFECTIVE",
+        "label": "SO1002 补货缺口规则",
+        "b2_object_id": "rule.fg.so1002_replenishment",
+        "handler_ref": "rule.fg.so1002_replenishment",
+        "digest": "a" * 64,
+        "mapping_version": "d-e-validation-v1",
+        "runtime_config_version": "d-e-validation-v1",
+        "data_source": "D_E_VALIDATION_FIXTURE",
+    },
 }
 
 DISCOVER_SERVICES_REQUEST = Draft7Validator({
