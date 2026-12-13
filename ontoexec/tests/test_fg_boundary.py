@@ -24,12 +24,16 @@ class BoundaryTests(unittest.TestCase):
     def test_fg_internal_routes_registered(self):
         paths = {r.path for r in app.routes}
         for required in (
-            "/internal/v1/assets/discover",
-            "/internal/v1/assets/context",
             "/internal/v1/references/validate",
             "/internal/v1/executions/{execution_id}/evidence",
         ):
             self.assertIn(required, paths)
+        for removed in (
+            "/internal/v1/assets/discover",
+            "/internal/v1/assets/context",
+            "/internal/v1/resources/{id}/content-projection",
+        ):
+            self.assertNotIn(removed, paths)
 
     def test_pure_rule_inputs(self):
         rule_only("BASIC_RULE", {"rule_ref": "rule.moq.min_batch",

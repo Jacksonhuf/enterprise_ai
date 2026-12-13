@@ -43,31 +43,24 @@ from .fg_idempotency import (
 )
 from .fg_operations import build_operations_status
 from .fg_support import (
-    ASSET_CONTEXT_REQUEST,
     CANCEL_REQUEST,
-    DISCOVER_ASSETS_REQUEST,
     DISCOVER_SERVICES_REQUEST,
     EXECUTION_REQUEST_COMPAT,
     EXECUTION_LOOKUP_REQUEST,
-    FG_ASSET_CATALOG,
     REFERENCE_VALIDATION_REQUEST,
     SERVICE_EXECUTION_REQUEST,
-    asset_context_items,
     downstream_integrated,
     ensure_data_plane,
     evidence_response,
     guard_capability,
     invocation_purpose,
-    issue_context_receipt,
     paginate,
-    resource_projection,
     rule_only,
     service_discovery_rows,
     service_steps_allowed,
     validate_references,
     validate_request_body,
     validate_service_arguments,
-    validate_execution_context_receipt,
     validate_correlation_binding,
     validate_principal_context,
     require_application_principal,
@@ -390,7 +383,6 @@ _HEALTH_STORES = {
     "cancel_request": "cancel_request_store_status",
     "cancel_intent": "cancel_intent_store_status",
     "abort_signal": "abort_signal_store_status",
-    "context_receipt": "context_receipt_store_status",
     "platform_database": "platform_database_status",
     "scenario_database": "scenario_database_status",
 }
@@ -456,7 +448,6 @@ def health(request: Request):
     from .fg_async_tasks import async_task_store_status, async_tasks_enabled
     from .fg_cancel import cancel_store_status
     from .fg_cancel_intent import intent_store_status
-    from .fg_context_receipt import receipt_store_status
     from .fg_idempotency import (
         completion_recovery_pending_count,
         completion_store_status,
@@ -488,7 +479,6 @@ def health(request: Request):
         if async_abort_enabled()
         else "DISABLED"
     )
-    context_receipt_status = receipt_store_status()
     database_status = store.database_status()
     scenario_database_status = (
         scenario.database_status()
@@ -502,7 +492,6 @@ def health(request: Request):
         cancel_status,
         cancel_intent_status,
         abort_status,
-        context_receipt_status,
         database_status,
         scenario_database_status,
     )
@@ -535,7 +524,6 @@ def health(request: Request):
         "cancel_request_store_status": cancel_status,
         "cancel_intent_store_status": cancel_intent_status,
         "abort_signal_store_status": abort_status,
-        "context_receipt_store_status": context_receipt_status,
         "platform_database_status": database_status,
         "scenario_database_status": scenario_database_status,
     }
@@ -552,7 +540,6 @@ def health(request: Request):
 
 def _operations_status_request(request: Request):
     from .fg_abort_signal import abort_store_status, async_abort_enabled
-    from .fg_context_receipt import receipt_store_status
     from .fg_cancel import cancel_store_status
     from .fg_cancel_intent import intent_store_status
     from .fg_async_tasks import async_task_store_status, async_tasks_enabled
@@ -580,7 +567,6 @@ def _operations_status_request(request: Request):
             if downstream_integrated()
             else "NOT_REQUIRED"
         ),
-        context_receipt_status=receipt_store_status(),
         completion_cache_status=completion_store_status(),
         completion_recovery_pending=completion_recovery_pending_count(),
         sync_journal_status=journal_store_status(),
@@ -599,83 +585,6 @@ def _operations_status_request(request: Request):
 def operations_status(request: Request):
     try:
         return _operations_status_request(request)
-    except DeError as exc:
-        return _contract_error_response(request, exc)
-    except Exception:
-        return _unexpected_error_response(request)
-
-
-def _assets_discover_request(request: Request, body: dict | None):
-    auth = FGAuthorization(request)
-    request_id = request.headers.get("x-request-id", "")
-    if not FG_REQUEST_ID_PATTERN.fullmatch(request_id):
-        raise DeError("INVALID_REQUEST", "X-Request-ID is required")
-    validate_request_body(DISCOVER_ASSETS_REQUEST, body, "DiscoverAssetsRequest")
-    assert body is not None
-    # The built-in validation catalog contains only supply-chain assets.
-    if body.get("domain_ref") not in (None, "", "supply"):
-        return paginate([], body)
-    query = (body.get("query") or "").strip().lower()
-    types = set(body.get("asset_types") or [])
-    rows = []
-    for item in FG_ASSET_CATALOG:
-        if query and not any(query in item[field].lower() for field in ("asset_id", "name", "summary")):
-            continue
-        if types and item["asset_type"] not in types:
-            continue
-        try:
-            auth.check("ASSET", item["asset_id"], "asset.discover")
-        except DeError:
-            continue
-        rows.append(dict(item))
-    return paginate(rows, body)
-
-
-@app.post("/internal/v1/assets/discover")
-def assets_discover(request: Request, body: dict | None = Body(default=None)):
-    try:
-        return _assets_discover_request(request, body)
-    except DeError as exc:
-        return _contract_error_response(request, exc)
-    except Exception:
-        return _unexpected_error_response(request)
-
-
-def _assets_context_request(request: Request, body: dict):
-    auth = FGAuthorization(request)
-    request_id = request.headers.get("x-request-id", "")
-    if not FG_REQUEST_ID_PATTERN.fullmatch(request_id):
-        raise DeError("INVALID_REQUEST", "X-Request-ID is required")
-    if not ASSET_CONTEXT_REQUEST.is_valid(body):
-        raise DeError("INVALID_REQUEST", "Request does not match AssetContextRequest")
-    refs, level = body["asset_refs"], body["level"]
-    items = []
-    versions: dict[str, str] = {}
-    a4 = asset_resolver.configured()
-    for ref in refs:
-        asset_id = ref["asset_id"]
-        auth.check("ASSET", str(asset_id), "asset.context.read")
-        try:
-            if a4 is not None and asset_resolver.ASSET_ID.fullmatch(str(asset_id)):
-                item, resolved_version = a4.context(auth, str(asset_id), level)
-                items.append(item)
-            else:
-                item = asset_context_items(str(asset_id), level)
-                items.append(item)
-                resolved_version = item["resolved_version"]
-        except DeError:
-            raise
-        except Exception as err:
-            raise DeError("ASSET_UNAVAILABLE", "Asset not in F/G catalog") from err
-        versions[str(asset_id)] = resolved_version
-    receipt = issue_context_receipt(auth.principal, versions, level)
-    return {"items": items, "context_receipt": receipt}
-
-
-@app.post("/internal/v1/assets/context")
-def assets_context(request: Request, body: dict = Body(...)):
-    try:
-        return _assets_context_request(request, body)
     except DeError as exc:
         return _contract_error_response(request, exc)
     except Exception:
@@ -705,27 +614,6 @@ def _references_validate_request(request: Request, body: dict):
 def references_validate(request: Request, body: dict = Body(...)):
     try:
         return _references_validate_request(request, body)
-    except DeError as exc:
-        return _contract_error_response(request, exc)
-    except Exception:
-        return _unexpected_error_response(request)
-
-
-def _resource_content_projection_request(request: Request, resource_id: str):
-    auth = FGAuthorization(request)
-    request_id = request.headers.get("x-request-id", "")
-    if not FG_REQUEST_ID_PATTERN.fullmatch(request_id):
-        raise DeError("INVALID_REQUEST", "X-Request-ID is required")
-    if not 1 <= len(resource_id) <= 128:
-        raise DeError("INVALID_REQUEST", "Resource ID must be 1-128 characters")
-    auth.check("ASSET", resource_id, "asset.context.read")
-    return resource_projection(resource_id)
-
-
-@app.get("/internal/v1/resources/{id}/content-projection")
-def resource_content_projection(request: Request, id: str):
-    try:
-        return _resource_content_projection_request(request, id)
     except DeError as exc:
         return _contract_error_response(request, exc)
     except Exception:
@@ -770,7 +658,7 @@ def _execute_request(request: Request, body: dict):
     )
     payload = body["payload"]
     guard_capability(body["capability_type"], payload)
-    target = body.get("target") or body.get("asset_ref") or {}
+    target = body["target"]
     key = request.headers.get("idempotency-key", "")
     if not key or not target.get("asset_id"):
         raise DeError("INVALID_REQUEST", "Idempotency-Key and target.asset_id are required")
@@ -816,11 +704,6 @@ def _execute_request(request: Request, body: dict):
             actions.append("asset.context.read")
             if target["asset_id"] == "chip-gap-metric":
                 raise DeError("CAPABILITY_UNAVAILABLE", "F/G metric execution contract is not connected")
-            validate_execution_context_receipt(
-                auth.principal,
-                target,
-                body.get("preconditions"),
-            )
         previous = store.get_task(task_id)
         if previous and loads_json(previous["envelope"]) != env:
             raise DeError("VERSION_INCOMPATIBLE", "Idempotency key reused with different input")

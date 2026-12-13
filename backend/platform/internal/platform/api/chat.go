@@ -116,7 +116,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		if intentHandled {
 			answer.Content = directReply
 		} else {
-			a4Client, err := s.runtimeA4Client(p)
+			a4Client, err := s.runtimeA4ClientForRelease(p, release)
 			if err != nil {
 				return err
 			}

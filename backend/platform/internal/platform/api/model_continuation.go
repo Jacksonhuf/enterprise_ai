@@ -141,13 +141,9 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		return err
 	}
 	defer s.releaseModelResumeLease(p, session.ID, pending.TurnID, leaseID)
-	a4Client, err := s.runtimeA4Client(p)
-	if err != nil {
-		return err
-	}
 	engine := &agentruntime.Engine{
 		Models: s.Models, ResolveHostModel: s.hostModelResolver(p),
-		Client: s.Client, ABC: a4Client, Authorize: s.CanResource,
+		Client: s.Client, Authorize: s.CanResource,
 	}
 	content, err := engine.ExplainContinuation(ctx, release.Config.ModelPrompt.ModelID, *c)
 	if err != nil {

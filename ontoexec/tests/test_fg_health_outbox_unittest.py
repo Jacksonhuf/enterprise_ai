@@ -20,7 +20,6 @@ from app import (
     fg_api,
     fg_async_tasks,
     fg_cancel,
-    fg_context_receipt,
     fg_events,
     fg_idempotency,
     scenario,
@@ -85,80 +84,6 @@ class HealthOutboxTests(unittest.TestCase):
         self.assertNotIn("outbox_pending", response.json())
         self.assertNotIn("private-", response.text)
         self.assertEqual(path.read_bytes(), raw)
-
-    def test_corrupt_context_receipt_store_degrades_health(self):
-        corrupt_shapes = (
-            {"private": "receipt"},
-            {
-                "ctx_bad": {
-                    "principal": [],
-                    "versions": {"metric-1": "v1"},
-                    "level": "EXECUTION_CONTEXT",
-                    "expires": "2099-01-01T00:00:00+00:00",
-                }
-            },
-            {
-                "ctx_bad": {
-                    "principal": {
-                        "tenant_id": "42",
-                        "actor_user_id": "u1",
-                        "application_id": "app1",
-                    },
-                    "versions": {},
-                    "level": "EXECUTION_CONTEXT",
-                    "expires": "2099-01-01T00:00:00+00:00",
-                }
-            },
-            {
-                "ctx_bad": {
-                    "principal": {
-                        "tenant_id": "42",
-                        "actor_user_id": "u1",
-                        "application_id": "app1",
-                    },
-                    "versions": {"metric-1": "v1"},
-                    "level": "private-level",
-                    "expires": "2099-01-01T00:00:00+00:00",
-                }
-            },
-        )
-        for shape in corrupt_shapes:
-            with self.subTest(shape=shape):
-                fg_context_receipt._path().write_text(
-                    json.dumps(shape),
-                    encoding="utf-8",
-                )
-                response = self.client.get("/healthz")
-                self.assertEqual(response.status_code, 503)
-                self.assertEqual(
-                    response.json()["context_receipt_store_status"],
-                    "UNAVAILABLE",
-                )
-                self.assertNotIn("private", response.text)
-
-    def test_context_receipt_health_check_does_not_prune_file(self):
-        fg_context_receipt._save(
-            {
-                "ctx_expired": {
-                    "principal": {
-                        "tenant_id": "42",
-                        "actor_user_id": "u1",
-                        "application_id": "app1",
-                    },
-                    "versions": {"metric-1": "v1"},
-                    "level": "EXECUTION_CONTEXT",
-                    "expires": "2000-01-01T00:00:00+00:00",
-                }
-            }
-        )
-        raw = fg_context_receipt._path().read_bytes()
-        response = self.client.get("/healthz")
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(
-            response.json()["context_receipt_store_status"],
-            "AVAILABLE",
-        )
-        self.assertEqual(fg_context_receipt._path().read_bytes(), raw)
 
     def test_queue_io_error_is_unavailable_without_path_disclosure(self):
         with patch.object(

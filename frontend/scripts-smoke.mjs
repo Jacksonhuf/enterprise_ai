@@ -17,8 +17,9 @@ const wslBackend=process.env.COGNARA_SMOKE_WSL_BACKEND?.trim()||'';
 const backendData=wslBackend?`/tmp/cognara-browser-${process.pid}-${Date.now()}.json`:join(temp,'state.json');
 const backendArgs=['--demo','--port','18080','--mock-port','18081','--data',backendData];
 if(process.env.COGNARA_SMOKE_COGNITIVE_URL)backendArgs.push('--cognitive-url='+process.env.COGNARA_SMOKE_COGNITIVE_URL);
-const backendEnv={...process.env,FG_CATALOG_MODE:'bridge',ABC_BASE_URL:''};
-const backend=wslBackend?spawn('wsl.exe',['-e','env','FG_CATALOG_MODE=bridge','ABC_BASE_URL=',wslBackend,...backendArgs],{stdio:'ignore'}):spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',backendArgs,{stdio:'ignore',env:backendEnv});
+const a4BaseURL=process.env.ABC_BASE_URL||'http://127.0.0.1:18084';
+const backendEnv={...process.env,ABC_BASE_URL:a4BaseURL};
+const backend=wslBackend?spawn('wsl.exe',['-e','env',`ABC_BASE_URL=${a4BaseURL}`,wslBackend,...backendArgs],{stdio:'ignore'}):spawn(process.env.COGNARA_SMOKE_BINARY||'/tmp/cognara-dev',backendArgs,{stdio:'ignore',env:backendEnv});
 let server,browser;
 const r18CaptureDir=process.env.COGNARA_R18_CAPTURE;
 const r18Manifest=[];
@@ -374,7 +375,7 @@ async function catalogFailureStates(page,path,captureDir){
    results.push({route:path,state:name,viewport:[1280,720],passed:true});
   }finally{await page.unroute(pattern,handler);}
  };
- await run('empty',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'DE_BRIDGE'})}),async()=>{
+ await run('empty',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'ABC_A4'})}),async()=>{
   await page.locator('#main-content').getByText('暂无可引用内容',{exact:true}).waitFor();
  });
  expectedFailureConsole=true;
@@ -394,7 +395,7 @@ async function catalogFailureStates(page,path,captureDir){
  expectedFailureConsole=false;
  let release;
  const gate=new Promise(resolve=>{release=resolve});
- await page.route(pattern,async route=>{await gate;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'DE_BRIDGE'})});});
+ await page.route(pattern,async route=>{await gate;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],next_cursor:null,catalog_source:'ABC_A4'})});});
  try{
   const navigation=page.goto('http://127.0.0.1:14173'+path,{waitUntil:'domcontentloaded'});
   await page.locator('#main-content section[aria-busy="true"]').waitFor();
@@ -1767,7 +1768,7 @@ try {
  await page.getByText('业务标识',{exact:true}).waitFor();
  const assetDetail=await page.locator('.t-drawer__body, .t-drawer').first().innerText();
  assert.match(assetDetail,/业务标识/);
- assert.match(assetDetail,/渠道库存|物料原始缺口|目录来源|DE_BRIDGE|ABC_A4|FG_VALIDATION/);
+ assert.match(assetDetail,/渠道库存|物料原始缺口|目录来源|ABC_A4/);
  // Change only the draft, then restore through the actual history drawer and dialog.
  const before=await page.evaluate(async()=>{
   const path='/api/v1/cognitive/apps/channel-replenishment',headers={'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('cognara_demo_identity')};

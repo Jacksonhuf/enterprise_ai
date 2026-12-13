@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal BE-09-shaped A4 HTTP fixture for F/G FG_CATALOG_MODE=abc local/CI smoke.
+"""Minimal BE-09-shaped A4 HTTP fixture for F/G local/CI smoke.
 
 Does not require cognitive_platform MySQL or trusted a4_request wiring.
 

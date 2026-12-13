@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Freeze the reviewed difference between ExecutionRequest and D/E compatibility."""
+"""Validate the single formal ExecutionRequest profile used by F/G and D/E."""
 from __future__ import annotations
 
-import copy
 import json
 import sys
 from pathlib import Path
@@ -20,8 +19,15 @@ FORMAL = {
     "payload": {
         "inputs": {"order_id": "SO1002", "target_quantity": 350},
     },
-    "preconditions": {"context_receipt": "ctx-execution-profile"},
     "execution_options": {"max_rows": 100},
+    "principal_context": {
+        "tenant_id": "42",
+        "actor_user_id": "demo-user",
+        "application_id": "channel-replenishment",
+        "application_release_id": "release-profile",
+        "turn_id": "turn-profile",
+        "purpose": "application_turn",
+    },
     "correlation_context": {
         "turn_id": "turn-profile",
         "application_release_id": "release-profile",
@@ -29,16 +35,6 @@ FORMAL = {
         "tool_call_id": "tool-profile",
     },
 }
-COMPAT = {
-    "capability_type": "BASIC_RULE",
-    "asset_ref": {"asset_id": "chip-gap-metric"},
-    "payload": {
-        "rule_ref": "rule.fg.so1002_replenishment",
-        "inputs": {"order_id": "SO1002", "target_quantity": 350},
-    },
-}
-
-
 def _formal_validator():
     return contract_validator(SPEC, "ExecutionRequest")
 
@@ -58,37 +54,16 @@ def validate_profiles() -> None:
             "Formal ExecutionRequest fixture no longer matches the frozen contract: "
             + ", ".join(sorted(formal_errors))
         )
-    compat_errors = _errors(formal, COMPAT)
-    if not compat_errors:
+    if not EXECUTION_REQUEST_COMPAT.is_valid(FORMAL):
         raise SystemExit(
-            "Compatibility payload unexpectedly satisfies the formal contract; "
-            "review and remove the documented exception"
-        )
-    if not EXECUTION_REQUEST_COMPAT.is_valid(COMPAT):
-        raise SystemExit("D/E compatibility profile rejects its documented Go-compatible payload")
-    formal_under_compat = _errors(EXECUTION_REQUEST_COMPAT, FORMAL)
-    if "required:payload" not in formal_under_compat:
-        raise SystemExit(
-            "D/E compatibility profile unexpectedly accepts the formal rule payload; "
-            "review and remove the rule_ref exception"
-        )
-
-    normalized = copy.deepcopy(COMPAT)
-    normalized["target"] = normalized.pop("asset_ref")
-    normalized["payload"].pop("rule_ref")
-    normalized["preconditions"] = {"context_receipt": "ctx-execution-profile"}
-    normalized["correlation_context"] = copy.deepcopy(FORMAL["correlation_context"])
-    if not formal.is_valid(normalized):
-        raise SystemExit(
-            "Known compatibility transformations no longer produce a formal ExecutionRequest"
+            "D/E execution validator rejects the formal ExecutionRequest profile"
         )
 
 
 def main() -> int:
     validate_profiles()
     print(
-        "OK: ExecutionRequest profile drift gate "
-        "(formal V0.3 + reviewed rule_ref/asset_ref/required-context exception)"
+        "OK: formal ExecutionRequest profile"
     )
     return 0
 

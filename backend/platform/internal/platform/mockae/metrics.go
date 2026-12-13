@@ -1,25 +1,12 @@
 package mockae
 
 import (
-	"encoding/json"
 	"fmt"
 	api "github.com/Tencent/WeKnora/internal/platform/api"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"net/http"
-	"time"
 )
 
-type contextReceipt struct {
-	Binding  string
-	Versions map[string]string
-	Expires  time.Time
-	Level    string
-}
-
-func contextBinding(p map[string]any) string {
-	b, _ := json.Marshal([]any{p["tenant_id"], p["actor_user_id"], p["application_id"], p["application_release_id"], p["turn_id"]})
-	return string(b)
-}
 func (s *Server) execute(w http.ResponseWriter, r *http.Request, p map[string]any) {
 	var in struct {
 		Capability string       `json:"capability_type"`
@@ -30,9 +17,14 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request, p map[string]an
 				Quantity int    `json:"target_quantity"`
 			} `json:"parameters"`
 		} `json:"payload"`
-		Preconditions struct {
-			Receipt string `json:"context_receipt"`
-		} `json:"preconditions"`
+		Principal struct {
+			Tenant      string `json:"tenant_id"`
+			Actor       string `json:"actor_user_id"`
+			Application string `json:"application_id"`
+			Release     string `json:"application_release_id"`
+			Turn        string `json:"turn_id"`
+			Purpose     string `json:"purpose"`
+		} `json:"principal_context"`
 		Options struct {
 			MaxRows *int `json:"max_rows"`
 		} `json:"execution_options"`
@@ -50,6 +42,12 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request, p map[string]an
 	}
 	if in.Capability != "BASIC_METRIC" || in.Target.AssetID != "chip-gap-metric" {
 		errResponse(w, 503, "CAPABILITY_UNAVAILABLE", "当前只实现验证集的正式缺口指标，不支持任意规则或其他能力")
+		return
+	}
+	if in.Principal.Tenant != fmt.Sprint(p["tenant_id"]) || in.Principal.Actor != fmt.Sprint(p["actor_user_id"]) ||
+		in.Principal.Application != fmt.Sprint(p["application_id"]) || in.Principal.Release != fmt.Sprint(p["application_release_id"]) ||
+		in.Principal.Turn != fmt.Sprint(p["turn_id"]) {
+		errResponse(w, 403, "AUTHORIZATION_DENIED", "主体上下文与可信委托不一致")
 		return
 	}
 	if in.Payload.Parameters.Order != "SO1002" || (in.Options.MaxRows != nil && (*in.Options.MaxRows < 1 || *in.Options.MaxRows > 1000)) || in.Correlation.Turn != p["turn_id"] || in.Correlation.Release != p["application_release_id"] || in.Correlation.Message == "" || in.Correlation.Tool == "" {
@@ -83,11 +81,6 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request, p map[string]an
 		api.Write(w, prior.Result)
 		return
 	}
-	receipt, ok := s.contexts[in.Preconditions.Receipt]
-	if !ok || !receipt.valid(p, in.Target.AssetID, time.Now()) {
-		errResponse(w, 409, "REFERENCE_NOT_READY", "上下文凭据无效、过期或与当前轮次不一致")
-		return
-	}
 	id := app.ID("execution")
 	out := map[string]any{"execution_id": id, "status": "SUCCESS", "result": result, "actual_dependencies": []map[string]string{{"type": "ASSET", "id": in.Target.AssetID, "version": "v1"}, {"type": "RESOURCE", "id": "supplychain-seed-20260402", "version": "seed-v1"}}, "evidence_ref": map[string]string{"execution_id": id}, "error": nil}
 	s.executions[id] = out
@@ -96,8 +89,4 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request, p map[string]an
 	_, _ = s.callback(r, "/internal/v1/audit-events", map[string]any{"event_id": "metric-audit-" + id, "event_type": "metric.execution.completed", "occurred_at": app.Now(), "producer": "E", "subject": map[string]any{"tenant_id": p["tenant_id"], "actor_user_id": p["actor_user_id"], "client_id": p["application_id"]}, "resource": map[string]string{"type": "ASSET", "id": in.Target.AssetID}, "action": "execution.invoke", "outcome": "success", "correlation": map[string]any{"turn_id": p["turn_id"], "execution_id": id}})
 	_, _ = s.callback(r, "/internal/v1/usage-events", map[string]any{"event_id": "metric-usage-" + id, "occurred_at": app.Now(), "producer": "E", "tenant_id": p["tenant_id"], "application_id": p["application_id"], "capability": "chip-gap-metric", "count": 1, "unit": "CALL", "execution_id": id})
 	api.Write(w, out)
-}
-
-func (c contextReceipt) valid(p map[string]any, asset string, now time.Time) bool {
-	return c.Binding == contextBinding(p) && now.Before(c.Expires) && c.Level == "EXECUTION_CONTEXT" && c.Versions[asset] == "v1"
 }

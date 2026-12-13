@@ -82,15 +82,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	catalogMode := os.Getenv("FG_CATALOG_MODE")
 	server := &api.Server{
 		AllowDemoIdentities: *demo,
 		Models:              models, Store: store, Client: client, ServiceToken: token, SigningKey: key,
 		PlatformURL:     os.Getenv("COGNARA_PLATFORM_URL"),
 		PeerDeliveryURL: os.Getenv("COGNARA_PEER_DELIVERY_URL"),
-		CatalogMode:     catalogMode,
 		ABCBaseURL:      os.Getenv("ABC_BASE_URL"),
-		CatalogSource:   api.ResolveCatalogSource(catalogMode, *cognitiveURL),
 	}
 	workerCtx, stopWorker := context.WithCancel(context.Background())
 	workerDone := server.StartOutboxWorker(workerCtx, api.ParseOutboxFlushInterval())

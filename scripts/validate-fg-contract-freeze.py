@@ -88,6 +88,7 @@ def formal_operations(contract: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 "idempotency_key_required": bool(
                     parameters.get("Idempotency-Key", {}).get("required")
                 ),
+                "implementation_status": operation.get("x-implementation-status"),
             }
     return operations
 
@@ -199,14 +200,6 @@ def validate(
         errors.append("freeze status must remain COMPAT_FREEZE_CANDIDATE")
 
     formal_by_id = formal_operations(formal)
-    open_items = {
-        item.get("id")
-        for item in freeze.get("open_items", [])
-        if isinstance(item, dict) and item.get("status") == "OPEN"
-    }
-    if "FGX_06_FORMAL_EXECUTION_PROFILE" not in open_items:
-        errors.append("FGX-06 formal/compatibility profile gap must remain OPEN")
-
     entries = freeze.get("operations")
     if not isinstance(entries, list):
         return errors + ["freeze operations must be a list"]
@@ -288,20 +281,6 @@ def validate(
                 errors.append(
                     f"{operation_id}: default error schema does not match freeze"
                 )
-            if entry.get("request_profile") == "REVIEWED_COMPATIBILITY_OPEN":
-                if operation_id != "FGX_06":
-                    errors.append(
-                        f"{operation_id}: only FGX-06 may use the open compatibility profile"
-                    )
-                if "FGX_06_FORMAL_EXECUTION_PROFILE" not in open_items:
-                    errors.append("FGX-06 open profile is not registered")
-            if (
-                operation_id == "FGX_06"
-                and entry.get("request_profile") != "REVIEWED_COMPATIBILITY_OPEN"
-            ):
-                errors.append(
-                    "FGX-06 must retain the reviewed OPEN compatibility profile"
-                )
             route = (method, normalize_path(path))
             if provider == "DE_PYTHON" and route not in routes:
                 errors.append(f"{operation_id}: D/E route is missing: {method} {path}")
@@ -329,7 +308,13 @@ def validate(
         else:
             errors.append(f"{operation_id}: unknown source {source!r}")
 
-    missing_formal = sorted(set(formal_by_id) - formal_seen)
+    required_formal = {
+        operation_id
+        for operation_id, expected in formal_by_id.items()
+        if expected.get("implementation_status")
+        != "NOT_IMPLEMENTED_IN_AUDITED_FORKS"
+    }
+    missing_formal = sorted(required_formal - formal_seen)
     if missing_formal:
         errors.append(
             "formal operations missing from freeze: " + ", ".join(missing_formal)

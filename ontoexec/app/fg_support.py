@@ -12,10 +12,6 @@ from jsonschema import Draft7Validator
 
 from . import e, store
 from .errors import DeError
-from .fg_context_receipt import (
-    get_context_receipt as _get_context_receipt,
-    issue_context_receipt as _issue_context_receipt,
-)
 from .fg_json_store import loads_json, read_json, write_json
 
 RULE_INPUTS = {
@@ -27,112 +23,6 @@ RULE_INPUTS = {
 RULE_STRING_FIELDS = {
     "rule.fg.so1002_replenishment": {"order_id"},
 }
-
-# F/G 验证集资产摘要（与 mockae 对齐，供 discover/context/validate 使用）
-FG_ASSET_CATALOG: list[dict[str, Any]] = [
-    {
-        "asset_id": "inventory-policy",
-        "asset_type": "KNOWLEDGE",
-        "name": "渠道库存管理制度",
-        "summary": "库存口径、来源与业务边界",
-        "effective_version": "v1",
-    },
-    {
-        "asset_id": "chip-gap-metric",
-        "asset_type": "METRIC",
-        "name": "物料原始缺口",
-        "summary": "需求减去当前可用量，不纳入替代料及后续到货",
-        "effective_version": "v1",
-    },
-]
-
-FG_BRIDGE_ASSETS: dict[str, dict[str, Any]] = {
-    "inventory-policy": {
-        "id": "inventory-policy",
-        "kind": "KNOWLEDGE",
-        "version": "v1",
-        "status": "EFFECTIVE",
-        "label": "渠道库存管理制度",
-        "mapping_version": "fg-bridge-v1",
-        "runtime_config_version": "fg-v1",
-        "data_as_of": "2026-04-02T08:00:00+08:00",
-        "data_source": "FG_VALIDATION",
-    },
-    "chip-gap-metric": {
-        "id": "chip-gap-metric",
-        "kind": "METRIC",
-        "version": "v1",
-        "status": "EFFECTIVE",
-        "label": "物料原始缺口",
-        "mapping_version": "fg-bridge-v1",
-        "runtime_config_version": "fg-v1",
-        "data_as_of": "2026-04-02T08:00:00+08:00",
-        "data_source": "FG_VALIDATION",
-    },
-}
-
-RESOURCE_PROJECTIONS: dict[str, dict[str, Any]] = {
-    "inventory-policy": {
-        "resource_id": "inventory-policy",
-        "resolved_version": "v1",
-        "display_name": "库存管理制度",
-        "projection": {
-            "media_type": "text/plain",
-            "text": "库存可用量口径需核对在途与占用；分析不等于交期承诺。",
-            "truncated": True,
-        },
-        "source_references": [
-            {"source_id": "inventory-policy", "locator": "section:3"}
-        ],
-        "redactions": [],
-    }
-}
-
-# Mirror the frozen AssetContextRequest, without introducing a runtime dependency
-# on the monorepo's contracts directory (the D/E image is built from ontoexec).
-ASSET_CONTEXT_REQUEST = Draft7Validator({
-    "type": "object",
-    "properties": {
-        "asset_refs": {"type": "array", "minItems": 1, "maxItems": 20,
-                       "items": {"type": "object", "properties": {
-                           "asset_id": {"type": "string", "minLength": 1, "maxLength": 128}},
-                           "required": ["asset_id"], "additionalProperties": False}},
-        "level": {"type": "string", "enum": ["SUMMARY", "STANDARD", "EXECUTION_CONTEXT"]},
-    },
-    "required": ["asset_refs", "level"], "additionalProperties": False,
-})
-
-DISCOVER_ASSETS_REQUEST = Draft7Validator({
-    "type": "object",
-    "properties": {
-        "query": {"type": "string", "maxLength": 256},
-        "asset_types": {
-            "type": "array",
-            "items": {
-                "type": "string",
-                "enum": [
-                    "SEMANTIC_MODEL",
-                    "TERM",
-                    "METRIC",
-                    "RULE",
-                    "KNOWLEDGE",
-                    "METHOD",
-                    "DOCUMENT",
-                ],
-            },
-        },
-        "domain_ref": {"type": "string", "minLength": 1, "maxLength": 128},
-        "limit": {"type": "integer", "minimum": 1, "maximum": 100},
-        "cursor": {
-            "anyOf": [
-                {"type": "string", "minLength": 1, "maxLength": 2048},
-                {"type": "null"},
-            ]
-        },
-    },
-    "required": [],
-    "additionalProperties": False,
-})
 
 DISCOVER_SERVICES_REQUEST = Draft7Validator({
     "type": "object",
@@ -165,6 +55,15 @@ SERVICE_EXECUTION_REQUEST = Draft7Validator({
         },
         "channel": {"type": "string", "const": "INTERNAL_APPLICATION"},
         "arguments": {"type": "object"},
+        "execution_options": {
+            "type": "object",
+            "properties": {
+                "max_rows": {"type": "integer", "minimum": 1, "maximum": 1000},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
+                "timeout_ms": {"type": "integer", "minimum": 100},
+            },
+            "additionalProperties": False,
+        },
         "plan": {
             "type": "object",
             "properties": {
@@ -211,6 +110,19 @@ SERVICE_EXECUTION_REQUEST = Draft7Validator({
                 "assistant_message_id",
                 "tool_call_id",
             ],
+            "additionalProperties": False,
+        },
+        "principal_context": {
+            "type": "object",
+            "properties": {
+                "tenant_id": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
+                "actor_user_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "application_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "application_release_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "turn_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "purpose": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            "required": ["tenant_id", "actor_user_id", "application_id"],
             "additionalProperties": False,
         },
     },
@@ -318,27 +230,7 @@ EXECUTION_REQUEST_COMPAT = Draft7Validator({
             "required": ["asset_id"],
             "additionalProperties": False,
         },
-        "asset_ref": {
-            "type": "object",
-            "properties": {
-                "asset_id": {"type": "string", "minLength": 1, "maxLength": 128},
-            },
-            "required": ["asset_id"],
-            "additionalProperties": False,
-        },
         "payload": {"type": "object"},
-        "preconditions": {
-            "type": "object",
-            "properties": {
-                "context_receipt": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 128,
-                },
-            },
-            "required": ["context_receipt"],
-            "additionalProperties": False,
-        },
         "execution_options": {
             "type": "object",
             "properties": {
@@ -367,10 +259,21 @@ EXECUTION_REQUEST_COMPAT = Draft7Validator({
             },
             "additionalProperties": False,
         },
+        "principal_context": {
+            "type": "object",
+            "properties": {
+                "tenant_id": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
+                "actor_user_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "application_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "application_release_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "turn_id": {"type": "string", "minLength": 1, "maxLength": 128},
+                "purpose": {"type": "string", "minLength": 1, "maxLength": 128},
+            },
+            "required": ["tenant_id", "actor_user_id", "application_id"],
+            "additionalProperties": False,
+        },
     },
-    "required": ["capability_type", "payload"],
-    "anyOf": [{"required": ["target"]}, {"required": ["asset_ref"]}],
-    "not": {"required": ["target", "asset_ref"]},
+    "required": ["capability_type", "target", "payload"],
     "additionalProperties": False,
     "allOf": [
         {
@@ -532,7 +435,7 @@ EXECUTION_REQUEST_COMPAT = Draft7Validator({
                                 },
                             },
                         },
-                        "required": ["rule_ref", "inputs"],
+                        "required": ["inputs"],
                         "additionalProperties": False,
                     }
                 }
@@ -781,12 +684,6 @@ def ensure_data_plane() -> None:
         from . import bootstrap
 
         bootstrap.ensure()
-    assets_file = DATA_DIR / "assets.json"
-    existing: dict[str, Any] = {}
-    if assets_file.exists():
-        existing = read_json(assets_file)
-    merged = {**FG_BRIDGE_ASSETS, **existing}
-    write_json(assets_file, merged)
     ensure_fg_validation_services()
 
 
@@ -945,126 +842,6 @@ def service_steps_allowed(definition: dict[str, Any]) -> None:
 
 
 REAL_SHORTAGE_METRIC_ASSET_ID = "6e06968946e1884650d4a753851ec88d"
-REAL_SHORTAGE_METRIC_DIGEST = (
-    "8043641b85a3d1c8d7a7eb54a0939faf3237f002c55c4d351e51d04ca6a15704"
-)
-
-
-def asset_context_items(asset_id: str, level: str) -> dict[str, Any]:
-    if asset_id == "inventory-policy":
-        readiness = "NOT_APPLICABLE"
-        definition = "库存可用量口径需核对在途与占用；分析不等于交期承诺。"
-        return {
-            "asset_id": asset_id,
-            "resolved_version": "v1",
-            "professional_content": {
-                "definition": definition,
-                "as_of": "2026-04-02",
-            },
-            "execution_readiness": readiness,
-            "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"],
-            "related_refs": [],
-        }
-    if asset_id == "chip-gap-metric":
-        # Integrated native D metrics do not implement this F/G catalog metric's
-        # parameters/result contract. Enabling C2 alone cannot make it executable.
-        readiness = "NOT_READY"
-        definition = "原始缺口=max(生产需求×单位用量×损耗系数−当前可用量,0)"
-        return {
-            "asset_id": asset_id,
-            "resolved_version": "v1",
-            "professional_content": {
-                "definition": definition,
-                "as_of": "2026-04-02",
-            },
-            "execution_readiness": readiness,
-            "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"] + (
-                ["该指标尚未接通受支持的执行契约；上下文回执不代表允许执行"]
-                if readiness == "NOT_READY" else []),
-            "related_refs": [],
-        }
-    if asset_id == REAL_SHORTAGE_METRIC_ASSET_ID:
-        definition = "max(0, customer_orders.quantity - inventory.available_qty)"
-        return {
-            "asset_id": asset_id,
-            "resolved_version": "v1",
-            "professional_content": {
-                "title": "物料缺口数量",
-                "definition": definition,
-                "definition_digest": REAL_SHORTAGE_METRIC_DIGEST,
-                "object_id": "metric-shortage-qty",
-                "as_of": "2026-04-02",
-            },
-            "execution_readiness": "READY",
-            "usage_constraints": ["不承诺交期；不纳入替代料与后续到货"],
-            "related_refs": [],
-            "asset": {
-                "kind": "B2_METRIC",
-                "status": "EFFECTIVE",
-                "professional_ref": {"object_id": "metric-shortage-qty"},
-                "digest": REAL_SHORTAGE_METRIC_DIGEST,
-                "lifecycle_revision": 1,
-            },
-        }
-    raise DeError("ASSET_UNAVAILABLE", "Asset not in F/G catalog")
-
-
-def resource_projection(resource_id: str) -> dict[str, Any]:
-    projection = RESOURCE_PROJECTIONS.get(resource_id)
-    if projection is None:
-        raise DeError("ASSET_UNAVAILABLE", "Resource projection is unavailable")
-    return {
-        **projection,
-        "projection": dict(projection["projection"]),
-        "source_references": [
-            dict(reference) for reference in projection["source_references"]
-        ],
-        "redactions": list(projection["redactions"]),
-    }
-
-
-def issue_context_receipt(auth_principal: dict[str, Any], versions: dict[str, str], level: str) -> str:
-    return _issue_context_receipt(auth_principal, versions, level)
-
-
-def validate_execution_context_receipt(
-    auth_principal: dict[str, Any],
-    target: dict[str, Any],
-    preconditions: dict[str, Any] | None,
-) -> None:
-    """Bind an EXECUTION_CONTEXT receipt to principal, target and expiry."""
-    receipt = (preconditions or {}).get("context_receipt")
-    if not isinstance(receipt, str) or not receipt:
-        raise DeError("INVALID_REQUEST", "BASIC_METRIC requires context_receipt")
-    record = _get_context_receipt(receipt)
-    if not isinstance(record, dict):
-        raise DeError("INVALID_REQUEST", "Unknown or expired context_receipt")
-    expected = {
-        key: str(auth_principal.get(key) or "")
-        for key in ("tenant_id", "actor_user_id", "application_id")
-    }
-    bound = record.get("principal") or {}
-    actual = {
-        key: str(bound.get(key) or "")
-        for key in ("tenant_id", "actor_user_id", "application_id")
-    }
-    if actual != expected:
-        raise DeError(
-            "AUTHORIZATION_DENIED",
-            "context_receipt is not bound to the current delegate",
-        )
-    asset_id = str(target.get("asset_id") or "")
-    versions = record.get("versions") or {}
-    if not asset_id or asset_id not in versions:
-        raise DeError(
-            "INVALID_REQUEST",
-            "context_receipt does not cover the execution target",
-        )
-    if record.get("level") != "EXECUTION_CONTEXT":
-        raise DeError(
-            "INVALID_REQUEST",
-            "context_receipt level is not EXECUTION_CONTEXT",
-        )
 
 
 def validate_references(
@@ -1086,7 +863,6 @@ def validate_references(
     )
     status = "PASS"
     items: list[dict[str, Any]] = []
-    fg_assets = {a["asset_id"]: a["effective_version"] for a in FG_ASSET_CATALOG}
     published = (
         {
             (s["service_id"], s["version"])
@@ -1107,8 +883,6 @@ def validate_references(
             and len(rid) == 32
         ):
             st = resolver.validate_asset_reference(auth, ref)
-        elif kind == "ASSET" and rid in fg_assets and version == fg_assets[rid]:
-            st = "VALID"
         elif kind == "SERVICE" and (rid, version) in published:
             st = "VALID"
         else:

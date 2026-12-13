@@ -91,24 +91,12 @@ func TestB2ShortageMetricConsumesTargetQuantityThroughDE(t *testing.T) {
 	p.ReleaseID = release.ID
 	p.TurnID = app.ID("turn")
 	p.Purpose = "application_turn"
-	contextRaw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/assets/context", map[string]any{
-		"asset_refs": []app.AssetRef{{AssetID: metricAssetID}},
-		"level":      "EXECUTION_CONTEXT",
-	}, "")
-	if err != nil {
-		t.Fatalf("B2 metric context preflight failed: %v", err)
-	}
-	var contextBody struct {
-		Receipt string `json:"context_receipt"`
-	}
-	if err := json.Unmarshal(contextRaw, &contextBody); err != nil || contextBody.Receipt == "" {
-		t.Fatalf("B2 metric context preflight is invalid: %s (%v)", contextRaw, err)
-	}
 	executionBody := map[string]any{
-		"capability_type": "BASIC_METRIC",
-		"target":          map[string]string{"asset_id": metricAssetID},
-		"payload":         map[string]any{"parameters": map[string]any{"order_id": "SO1002", "target_quantity": 350}},
-		"preconditions":   map[string]string{"context_receipt": contextBody.Receipt},
+		"capability_type":   "BASIC_METRIC",
+		"target":            map[string]string{"asset_id": metricAssetID},
+		"payload":           map[string]any{"parameters": map[string]any{"order_id": "SO1002", "target_quantity": 350}},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
 			"assistant_message_id": "preflight-message", "tool_call_id": "preflight-tool",

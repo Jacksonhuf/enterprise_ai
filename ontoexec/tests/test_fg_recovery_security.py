@@ -150,22 +150,9 @@ def test_unknown_request_does_not_trust_cancel_hints(plane):
     ("BASIC_METRIC", {"execution.invoke", "asset.context.read"}),
 ])
 def test_direct_execution_persists_trusted_recovery_binding(plane, monkeypatch, capability, actions):
-    from app.fg_support import issue_context_receipt
-
     monkeypatch.setenv("DE_FG_DOWNSTREAM", "integrated")
     with patch("app.fg_api.store.get_task", return_value=None), \
             patch("app.fg_api.d.handle", return_value=({"status": "SUCCESS", "execution_id": "exec-1"}, 200)):
-        preconditions = (
-            {
-                "context_receipt": issue_context_receipt(
-                    OWNER,
-                    {"asset-1": "v1"},
-                    "EXECUTION_CONTEXT",
-                )
-            }
-            if capability == "BASIC_METRIC"
-            else None
-        )
         body = {
             "capability_type": capability,
             "target": {"asset_id": "asset-1"},
@@ -180,8 +167,6 @@ def test_direct_execution_persists_trusted_recovery_binding(plane, monkeypatch, 
                 }
             ),
         }
-        if preconditions is not None:
-            body["preconditions"] = preconditions
         response = plane[0].post("/internal/v1/executions", json={
             **body,
         }, headers={"Authorization": "Bearer test-token", "X-Delegation-Token": "fixture",

@@ -56,8 +56,8 @@ func (s *Server) resolveShortageMetricAsset(ctx context.Context, p governance.Pr
 		}
 	}
 	client, err := s.runtimeA4Client(p)
-	if err != nil || client == nil {
-		return "", nil
+	if err != nil {
+		return "", err
 	}
 	page, err := client.DiscoverCatalog(ctx, abc.DiscoverOptions{
 		Query:       "物料缺口",
@@ -66,7 +66,7 @@ func (s *Server) resolveShortageMetricAsset(ctx context.Context, p governance.Pr
 		Limit:       10,
 	})
 	if err != nil {
-		return "", nil
+		return "", a4SelectorError(err)
 	}
 	var fallback string
 	for _, item := range page.Items {
@@ -197,30 +197,19 @@ func (s *Server) executeValidationMetric(
 	quantity int,
 	disableTitle bool,
 ) (bool, error) {
-	contextRaw, err := s.Client.Do(ctx, p, "POST", "/internal/v1/assets/context", map[string]any{
-		"asset_refs": []app.AssetRef{{AssetID: assetID}},
-		"level":      "EXECUTION_CONTEXT",
-	}, "")
+	client, err := s.runtimeA4Client(p)
 	if err != nil {
-		if softMetricFailure(err) {
-			return false, nil
-		}
 		return false, err
 	}
-	var contextBody struct {
-		Receipt string `json:"context_receipt"`
-		Items   []struct {
-			ID      string `json:"asset_id"`
-			Version string `json:"resolved_version"`
-			Ready   string `json:"execution_readiness"`
-		} `json:"items"`
+	context, err := client.GetContext(ctx, assetID, "EXECUTION_CONTEXT")
+	if err != nil {
+		return false, a4SelectorError(err)
 	}
-	if json.Unmarshal(contextRaw, &contextBody) != nil || contextBody.Receipt == "" ||
-		len(contextBody.Items) != 1 || contextBody.Items[0].ID != assetID ||
-		contextBody.Items[0].Version == "" {
+	items, _ := context["items"].([]map[string]any)
+	if len(items) != 1 || items[0]["asset_id"] != assetID || items[0]["resolved_version"] == "" {
 		return false, nil
 	}
-	ready := contextBody.Items[0].Ready
+	ready, _ := items[0]["execution_readiness"].(string)
 	if ready != "READY" && ready != "PROFESSIONAL_ONLY" {
 		return false, nil
 	}
@@ -230,7 +219,8 @@ func (s *Server) executeValidationMetric(
 		"payload": map[string]any{
 			"parameters": map[string]any{"order_id": order, "target_quantity": quantity},
 		},
-		"preconditions": map[string]string{"context_receipt": contextBody.Receipt},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": executionPrincipalContext(p),
 		"correlation_context": map[string]string{
 			"turn_id": turn, "application_release_id": release.ID,
 			"assistant_message_id": answer.ID, "tool_call_id": key,
@@ -282,6 +272,17 @@ func (s *Server) executeValidationMetric(
 	answer.ExecutionID = projection.ExecutionID
 	answer.ExecutionIDs = []string{projection.ExecutionID}
 	return true, nil
+}
+
+func executionPrincipalContext(p governance.Principal) map[string]any {
+	return map[string]any{
+		"tenant_id":              p.TenantID,
+		"actor_user_id":          p.UserID,
+		"application_id":         p.ApplicationID,
+		"application_release_id": p.ReleaseID,
+		"turn_id":                p.TurnID,
+		"purpose":                p.Purpose,
+	}
 }
 
 func (s *Server) clearPendingToolTurn(ctx context.Context, sessionID, turn string, expected *app.PendingToolTurn) error {

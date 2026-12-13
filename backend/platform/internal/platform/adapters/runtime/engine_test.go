@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -362,20 +363,21 @@ func TestContextOnlyToolCanProduceVerifiedAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	contextHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/internal/v1/assets/context" {
+	a4Host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/a4/context-bundle" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"items":[{"asset_id":"inventory-policy","resolved_version":"v1"}],"context_receipt":"opaque"}`)
+		fmt.Fprint(w, `{"contract_revision":"a4.context-bundle.consumer.v1","status":"OK","view":"CONSUMER","level":"STANDARD","observed_at":"2026-12-13T00:00:00Z","depth":1,"primary":[{"asset_id":"inventory-policy","exact":{"version":"v1","digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","activation_revision":1}}],"contents":[{"reference":{"asset_id":"inventory-policy"},"label":"渠道库存管理制度","asset_kind":"B3_METHOD","source":"B3","content":{"name":"渠道库存管理制度"}}],"relations":[],"followup":[],"completeness":"COMPLETE","limits":[],"truncated":false,"warnings":[]}`)
 	}))
-	defer contextHost.Close()
+	defer a4Host.Close()
 	request := runtimeRequest(t)
 	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "inventory-policy"}}
 	request.Release.Config.CapabilityRefs.ToolNames = []string{"cognitive_get_asset_context"}
 	engine := &Engine{
 		Models:    models,
-		Client:    &cognitive.Client{BaseURL: contextHost.URL, ServiceToken: "fixture", SigningKey: []byte("fixture-key")},
+		Client:    &cognitive.Client{BaseURL: "http://127.0.0.1:1", ServiceToken: "fixture", SigningKey: []byte("fixture-key")},
+		ABC:       &abc.Client{BaseURL: a4Host.URL},
 		Authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
 	result, err := engine.Run(context.Background(), request)

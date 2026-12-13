@@ -17,7 +17,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import config, fg_api, fg_idempotency, fg_in_flight
 from app.fg_contract_validation import contract_validator
 from app.errors import DeError
-from app.fg_support import issue_context_receipt
 from app.fg_support import EXECUTION_REQUEST_COMPAT
 
 
@@ -138,7 +137,6 @@ class DirectExecutionContractTests(unittest.TestCase):
                 {**BODY, "target": {"asset_id": "asset-1", "unknown": True}},
                 {**BODY, "asset_ref": {"asset_id": "asset-1"}},
                 {**BODY, "payload": []},
-                {**BODY, "payload": {"inputs": {}}},
                 {
                     **BODY,
                     "payload": {
@@ -280,7 +278,11 @@ class DirectExecutionContractTests(unittest.TestCase):
                     headers=HEADERS,
                     json=body,
                 )
-            self.assertEqual(response.status_code, 400, response.text)
+            self.assertEqual(
+                response.status_code,
+                400,
+                f"body={body!r} response={response.text}",
+            )
             self.assertEqual(
                 response.json()["error"]["code"],
                 "INVALID_REQUEST",
@@ -291,25 +293,8 @@ class DirectExecutionContractTests(unittest.TestCase):
             )
             handle.assert_not_called()
 
-    def test_valid_legacy_and_current_go_profiles_reach_dispatch(self):
-        legacy = {key: value for key, value in BODY.items() if key != "target"}
-        legacy["asset_ref"] = {"asset_id": "chip-gap-metric"}
-        legacy["execution_options"] = {"limit": 10, "timeout_ms": 5000}
-        legacy["correlation_context"] = {"request_id": "request-1"}
-        valid_bodies = (
-            BODY,
-            legacy,
-            {
-                **BODY,
-                "preconditions": {"context_receipt": "ctx-fixture"},
-                "correlation_context": {
-                    "turn_id": "turn-1",
-                    "application_release_id": "release-1",
-                    "assistant_message_id": "message-1",
-                    "tool_call_id": "tool-1",
-                },
-            },
-        )
+    def test_current_go_profile_reaches_dispatch(self):
+        valid_bodies = (BODY,)
         for index, body in enumerate(valid_bodies):
             calls = []
             with self.subTest(body=body), patch(
@@ -652,55 +637,6 @@ class DirectExecutionContractTests(unittest.TestCase):
                 )
                 self.assertEqual(handle.call_count, 1)
             fg_in_flight._save({})
-
-    def test_metric_requires_bound_execution_context_receipt(self):
-        metric_body = {
-            "capability_type": "BASIC_METRIC",
-            "target": {"asset_id": "metric-1"},
-            "payload": {"parameters": {}},
-        }
-        with patch(
-            "app.fg_api.httpx.post",
-            side_effect=_callback([]),
-        ), patch("app.fg_api.d.handle") as handle:
-            missing = self.client.post(
-                "/internal/v1/executions",
-                headers={**HEADERS, "Idempotency-Key": "metric-missing-receipt"},
-                json=metric_body,
-            )
-        self.assertEqual(missing.status_code, 400, missing.text)
-        self.assertEqual(missing.json()["error"]["code"], "INVALID_REQUEST")
-        handle.assert_not_called()
-
-        receipt = issue_context_receipt(
-            {
-                "tenant_id": "42",
-                "actor_user_id": "u1",
-                "application_id": "app1",
-            },
-            {"metric-1": "v1"},
-            "EXECUTION_CONTEXT",
-        )
-        with patch(
-            "app.fg_api.httpx.post",
-            side_effect=_callback([]),
-        ), patch(
-            "app.fg_api.d.handle",
-            return_value=(
-                {"status": "SUCCESS", "execution_id": "metric-exec"},
-                200,
-            ),
-        ) as handle:
-            valid = self.client.post(
-                "/internal/v1/executions",
-                headers={**HEADERS, "Idempotency-Key": "metric-valid-receipt"},
-                json={
-                    **metric_body,
-                    "preconditions": {"context_receipt": receipt},
-                },
-            )
-        self.assertEqual(valid.status_code, 200, valid.text)
-        handle.assert_called_once()
 
     def test_correlation_mismatch_is_denied_before_dispatch(self):
         def callback(url, **kwargs):

@@ -74,15 +74,14 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 		return fail(err)
 	}
 	var executionContext struct {
-		Receipt string `json:"context_receipt"`
-		Items   []struct {
+		Items []struct {
 			ID      string `json:"asset_id"`
 			Version string `json:"resolved_version"`
 			Ready   string `json:"execution_readiness"`
 		} `json:"items"`
 	}
 	if json.Unmarshal(contextRaw, &executionContext) != nil ||
-		executionContext.Receipt == "" || len(executionContext.Items) != 1 ||
+		len(executionContext.Items) != 1 ||
 		executionContext.Items[0].ID != input.AssetID ||
 		executionContext.Items[0].Version == "" ||
 		executionContext.Items[0].Ready != "READY" {
@@ -91,10 +90,11 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 	}
 	callID := executionToolCallID(ctx)
 	body := map[string]any{
-		"capability_type": input.CapabilityType,
-		"target":          map[string]string{"asset_id": input.AssetID},
-		"payload":         input.Payload,
-		"preconditions":   map[string]string{"context_receipt": executionContext.Receipt},
+		"capability_type":   input.CapabilityType,
+		"target":            map[string]string{"asset_id": input.AssetID},
+		"payload":           input.Payload,
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": executionPrincipalContext(t.run.request.Principal),
 		"correlation_context": map[string]string{
 			"turn_id":                t.run.request.Principal.TurnID,
 			"application_release_id": t.run.request.Release.ID,

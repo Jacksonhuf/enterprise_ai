@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -104,17 +105,128 @@ func setup(t *testing.T) *fixture {
 		Client:              c,
 		ServiceToken:        "fixture-service",
 		SigningKey:          key,
-		CatalogMode:         "bridge",
 	}
 	h := httptest.NewServer(capture(s.Handler()))
 	m := httptest.NewServer(capture(mockae.New(h.URL, "fixture-service").Handler()))
 	c.BaseURL = m.URL
+	a4 := newA4Fixture(t, key)
+	s.ABCBaseURL = a4.URL
 	t.Cleanup(h.Close)
 	t.Cleanup(m.Close)
+	t.Cleanup(a4.Close)
 	f := &fixture{t, st, h, c, s}
 	forceValidationOnlyModel(t, f)
 	disableValidationMetricRoute(t, f)
 	return f
+}
+
+func newA4Fixture(t *testing.T, key []byte) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer fixture-service" {
+			http.Error(w, "service auth required", http.StatusUnauthorized)
+			return
+		}
+		if _, err := governance.Verify(r.Header.Get("X-Delegation-Token"), key); err != nil {
+			http.Error(w, "delegation required", http.StatusUnauthorized)
+			return
+		}
+		switch {
+		case r.URL.Path == "/api/a4/assets":
+			all := []map[string]any{
+				{"asset_id": "chip-gap-metric", "kind": "B2_METRIC", "name": "物料原始缺口", "status": "EFFECTIVE", "lifecycle_revision": 1},
+				{"asset_id": "inventory-policy", "kind": "B3_METHOD", "name": "渠道库存管理制度", "status": "EFFECTIVE", "lifecycle_revision": 1},
+			}
+			if domain := strings.TrimSpace(r.URL.Query().Get("domain")); domain != "" && domain != "supply" {
+				all = nil
+			}
+			if query := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("query"))); query != "" {
+				filtered := make([]map[string]any, 0, len(all))
+				for _, item := range all {
+					if strings.Contains(strings.ToLower(item["asset_id"].(string)), query) ||
+						strings.Contains(strings.ToLower(item["name"].(string)), query) {
+						filtered = append(filtered, item)
+					}
+				}
+				all = filtered
+			}
+			start := 0
+			if after := r.URL.Query().Get("after"); after != "" {
+				for index, item := range all {
+					if item["asset_id"] == after {
+						start = index + 1
+						break
+					}
+				}
+			}
+			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+			if limit < 1 {
+				limit = 20
+			}
+			end := min(len(all), start+limit)
+			next := any(nil)
+			if end < len(all) {
+				next = all[end-1]["asset_id"]
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"items": all[start:end], "next_after": next})
+		case r.URL.Path == "/api/a4/context-bundle":
+			var request struct {
+				References []struct {
+					AssetID string `json:"asset_id"`
+				} `json:"references"`
+				Level string `json:"level"`
+			}
+			if json.NewDecoder(r.Body).Decode(&request) != nil || len(request.References) != 1 {
+				http.Error(w, "invalid bundle request", http.StatusBadRequest)
+				return
+			}
+			assetID := request.References[0].AssetID
+			digest := strings.Repeat("b", 64)
+			body := fmt.Sprintf(`{
+				"contract_revision":"a4.context-bundle.consumer.v1","status":"OK","view":"CONSUMER",
+				"level":%q,"observed_at":"2026-12-13T00:00:00Z","depth":1,
+				"primary":[{"asset_id":%q,"exact":{"version":"v1","digest":%q,"activation_revision":1}}],
+				"contents":[{"reference":{"asset_id":%q,"exact":{"version":"v1","digest":%q,"activation_revision":1}},
+					"roles":["PRIMARY"],"label":"fixture asset","untrusted":true,"asset_kind":"B3_METHOD",
+					"source":"B3","content":{"name":"fixture asset","definition":"fixture definition"}}],
+				"relations":[],"followup":[],"completeness":"COMPLETE","limits":[],"truncated":false,"warnings":[]
+			}`, request.Level, assetID, digest, assetID, digest)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(body))
+		case strings.HasPrefix(r.URL.Path, "/api/a4/assets/") && strings.HasSuffix(r.URL.Path, "/context"):
+			assetID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/a4/assets/"), "/context")
+			kind := "B3_METHOD"
+			objectID := "inventory-policy"
+			if assetID == "chip-gap-metric" {
+				kind = "B2_METRIC"
+				objectID = "metric-shortage-qty"
+			}
+			body := fmt.Sprintf(`{
+				"level":%q,
+				"asset":{"asset_id":%q,"kind":%q,"name":"fixture asset","status":"EFFECTIVE",
+					"version":{"package_version":"v1","activation_revision":1},
+					"professional_ref":{"object_id":%q}},
+				"professional":{"object_id":%q,"definition":"fixture definition","definition_digest":"%s"},
+				"execution":{"status":"COMPATIBLE","references":{"config_ref":null}}
+			}`, r.URL.Query().Get("level"), assetID, kind, objectID, objectID, strings.Repeat("a", 64))
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(body))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+}
+
+func principalContextBody(p governance.Principal) map[string]any {
+	return map[string]any{
+		"tenant_id":              p.TenantID,
+		"actor_user_id":          p.UserID,
+		"application_id":         p.ApplicationID,
+		"application_release_id": p.ReleaseID,
+		"turn_id":                p.TurnID,
+		"purpose":                p.Purpose,
+	}
 }
 func (f *fixture) request(identity, method, path string, body any, want int) []byte {
 	f.t.Helper()

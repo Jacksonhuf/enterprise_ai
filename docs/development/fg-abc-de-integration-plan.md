@@ -35,11 +35,11 @@
 
 ### P2 — F/G ↔ ABC（A4 目录）
 
-- [x] **P2-1** 配置：默认 `FG_CATALOG_MODE=abc`；`ABC_BASE_URL` 指向 cognitive_platform（仅服务端持有，不进前端）。只有显式 `bridge` 才用于 D/E 兼容回滚。
+- [x] **P2-1** 配置：`ABC_BASE_URL` 指向 cognitive_platform（仅服务端持有，不进前端）。D/E bridge 和 `FG_CATALOG_MODE` 已移除。
 - [x] **P2-2** Go selector/handler：默认直连 `GET /api/a4/assets`；映射为现有 `asset_id`、`name`、`summary`、`lifecycle_revision`。
-- [x] **P2-3** Context **STANDARD/EXECUTION** 默认经 `GET .../selectors/assets/{id}/context` 直连 A4；显式 bridge 才读 D/E；release-check 仍 D/E。
+- [x] **P2-3** Context **STANDARD/EXECUTION** 经 `GET .../selectors/assets/{id}/context` 直连 A4；release-check 的资产部分也直接读取 A4。
 - [x] **P2-4** **EXECUTION_CONTEXT**：References 详情展示 `COMPATIBLE`/`NOT_READY` 与 `evidence_id`；执行仍仅经 D/E。
-- [x] **P2-5** A4 错误码 → F/G API 错误与用户文案映射（503 时回退 D/E discover）。
+- [x] **P2-5** A4 错误码 → F/G API 错误与用户文案映射；任何 A4 故障均失败关闭。
 
 ### P3 — F/G 界面产品化
 

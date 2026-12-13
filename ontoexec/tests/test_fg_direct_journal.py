@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import config, fg_api, fg_idempotency as ids, fg_in_flight as journal
-from app.fg_support import issue_context_receipt
 
 OWNER = {"tenant_id": "42", "actor_user_id": "u1", "application_id": "app1",
          "application_release_id": "release1", "turn_id": "turn1"}
@@ -63,13 +62,6 @@ def plane(tmp_path, monkeypatch):
             patch("app.fg_api.store.get_task", return_value=None), \
             patch("app.fg_api.httpx.post", side_effect=callback), \
             patch("app.fg_api.d.handle", return_value=(RESULT, 200)) as execute:
-        BODY["preconditions"] = {
-            "context_receipt": issue_context_receipt(
-                OWNER,
-                {"metric-1": "v1"},
-                "EXECUTION_CONTEXT",
-            )
-        }
         yield principal, denied, checks, execute
 
 
@@ -177,16 +169,7 @@ def test_claim_and_completion_are_scoped_to_owner(plane, field):
         original_id = ids.direct_request_id_for(OWNER, "key-1")
         plane[0][field] = {"tenant_id": "43", "actor_user_id": "u2", "application_id": "app2"}[field]
         assert ids.direct_request_id_for(plane[0], "key-1") != original_id
-        second_body = {
-            **BODY,
-            "preconditions": {
-                "context_receipt": issue_context_receipt(
-                    plane[0],
-                    {"metric-1": "v1"},
-                    "EXECUTION_CONTEXT",
-                )
-            },
-        }
+        second_body = dict(BODY)
         assert run(client, body=second_body).status_code == 200
     assert plane[3].call_count == 2
 

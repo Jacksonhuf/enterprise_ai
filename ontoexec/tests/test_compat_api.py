@@ -80,7 +80,6 @@ def test_both_contract_families_are_published_without_local_mock_routes():
     paths = set(compat_api.app.openapi()["paths"])
     for expected in (
         "/internal/v1/operations/status",
-        "/internal/v1/assets/discover",
         "/internal/v1/services/discover",
         "/internal/v1/executions",
         "/internal/v1/service-executions",
@@ -157,13 +156,13 @@ def test_inactive_delegation_fails_closed_before_discovery(isolated_store):
     with patch("app.fg_api.httpx.post", side_effect=inactive_callback):
         with TestClient(compat_api.app) as client:
             response = client.post(
-                "/internal/v1/assets/discover",
+                    "/internal/v1/services/discover",
                 headers={
                     **INTERNAL_HEADERS,
                     "X-Invocation-Purpose": "application_configuration",
                     "X-Request-ID": "compat-inactive-delegation",
                 },
-                json={},
+                    json={"channel": "INTERNAL_APPLICATION"},
             )
     assert response.status_code == 401, response.text
     assert response.json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
@@ -183,14 +182,6 @@ def test_internal_routes_use_the_fg_callback_identity(isolated_store):
                     "X-Request-ID": "compat-operations-1",
                 },
             )
-            assets = client.post(
-                "/internal/v1/assets/discover",
-                headers={
-                    **INTERNAL_HEADERS,
-                    "X-Invocation-Purpose": "application_configuration",
-                },
-                json={},
-            )
             services = client.post(
                 "/internal/v1/services/discover",
                 headers={
@@ -201,9 +192,7 @@ def test_internal_routes_use_the_fg_callback_identity(isolated_store):
                 json={"channel": "INTERNAL_APPLICATION", "limit": 10},
             )
     assert status.status_code == 200, status.text
-    assert assets.status_code == 200, assets.text
     assert services.status_code == 200, services.text
-    assert len(assets.json()["items"]) == 2
     assert [item["service_id"] for item in services.json()["items"]] == [
         "replenishment-gap"
     ]

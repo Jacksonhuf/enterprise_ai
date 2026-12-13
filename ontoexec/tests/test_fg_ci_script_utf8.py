@@ -39,9 +39,32 @@ class PrimaryCIScriptUTF8Tests(unittest.TestCase):
             record = {
                 "provider": "de-fg-api",
                 "method": "POST",
-                "path": "/internal/v1/assets/discover",
-                "request": {"query": "库存📦"},
-                "response": {"items": [], "next_cursor": None},
+                "path": "/internal/v1/executions",
+                "request": {
+                    "capability_type": "BASIC_METRIC",
+                    "target": {"asset_id": "asset-1"},
+                    "payload": {"parameters": {"query": "库存📦"}},
+                    "execution_options": {"max_rows": 100},
+                    "correlation_context": {
+                        "turn_id": "turn-1",
+                        "application_release_id": "release-1",
+                        "assistant_message_id": "message-1",
+                        "tool_call_id": "tool-1",
+                    },
+                    "principal_context": {
+                        "tenant_id": "42",
+                        "actor_user_id": "u1",
+                        "application_id": "app1",
+                    },
+                },
+                "response": {
+                    "execution_id": "exec-1",
+                    "status": "SUCCESS",
+                    "result": {"value": 1},
+                    "actual_dependencies": [],
+                    "evidence_ref": {"execution_id": "exec-1"},
+                    "error": None,
+                },
                 "status": 200,
             }
             capture.write_text(

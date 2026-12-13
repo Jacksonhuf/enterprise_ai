@@ -51,7 +51,7 @@ func freeTCPPort(t *testing.T) int {
 	return port
 }
 
-func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string, downstream string) (deURL string, stop func()) {
+func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string, downstream string, a4URLs ...string) (deURL string, stop func()) {
 	t.Helper()
 	root := repoRoot(t)
 	upstreamDir := filepath.Join(dataDir, "upstream_src")
@@ -76,6 +76,9 @@ func startFgAPI(t *testing.T, token string, fgCallbackURL string, dataDir string
 		"DE_UPSTREAM_DIR="+dataDir,
 		"DE_FG_DOWNSTREAM="+downstream,
 	)
+	if len(a4URLs) > 0 && strings.TrimSpace(a4URLs[0]) != "" {
+		env = append(env, "DE_A4_MODE=abc", "DE_A4_URL="+a4URLs[0])
+	}
 	initCommand := exec.Command("python3", "-m", "app.init_db")
 	initCommand.Dir = filepath.Join(root, "ontoexec")
 	initCommand.Env = env
@@ -147,12 +150,15 @@ func setupDEWithDownstream(t *testing.T, downstream string) *fixture {
 	c := &cognitive.Client{ServiceToken: token, SigningKey: key, ContractCaptureProvider: "de-fg-api"}
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
+	a4 := newA4Fixture(t, key)
+	s.ABCBaseURL = a4.URL
 	dataDir := t.TempDir()
-	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, downstream)
+	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, downstream, a4.URL)
 	c.BaseURL = deURL
 	t.Cleanup(func() {
 		stopDE()
 		h.Close()
+		a4.Close()
 	})
 	f := &fixture{t, st, h, c, s}
 	forceValidationOnlyModel(t, f)
@@ -201,6 +207,8 @@ func runExtendedContractCapture(t *testing.T, f *fixture) {
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
 		},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
 			"assistant_message_id": "capture-lookup-msg", "tool_call_id": "capture-lookup-tool",
@@ -243,10 +251,10 @@ func TestFGDESO1002ReleaseChatEvidenceChain(t *testing.T) {
 	runSO1002Chain(t, setupDE(t))
 }
 
-func TestFGDEUnsignedInternalDenied(t *testing.T) {
+func TestFGDEUnsignedExecutionDenied(t *testing.T) {
 	f := setupDE(t)
 	body, _ := json.Marshal(map[string]any{})
-	resp, err := http.Post(f.client.BaseURL+"/internal/v1/assets/discover", "application/json", bytes.NewReader(body))
+	resp, err := http.Post(f.client.BaseURL+"/internal/v1/executions", "application/json", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,14 +409,6 @@ func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
 	p.ReleaseID = "release-seed-1"
 	p.TurnID = "de-exec-turn"
 	p.Purpose = "application_turn"
-	ctxRaw, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/assets/context", map[string]any{
-		"asset_refs": []map[string]string{{"asset_id": "chip-gap-metric"}},
-		"level":      "EXECUTION_CONTEXT",
-	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	receipt, _ := decode(t, ctxRaw)["context_receipt"].(string)
 	body := map[string]any{
 		"capability_type": "BASIC_RULE",
 		"target":          map[string]string{"asset_id": "chip-gap-metric"},
@@ -416,7 +416,8 @@ func TestFGDEExecutionRuleDirectInvoke(t *testing.T) {
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
 		},
-		"preconditions": map[string]string{"context_receipt": receipt},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "msg-de-exec", "tool_call_id": "tool-de-exec",
 		},
@@ -699,6 +700,8 @@ func TestFGDEContractCaptureCoverage(t *testing.T) {
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
 		},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "capture-msg", "tool_call_id": "capture-tool",
 		},

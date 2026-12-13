@@ -380,7 +380,15 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 		return soft("plan step correlation is unavailable for this service call; omit plan_step_key or create a plan first")
 	}
 	if raw == nil {
-		body := map[string]any{"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": input.Arguments, "correlation_context": map[string]string{"turn_id": t.request.Principal.TurnID, "application_release_id": t.request.Release.ID, "assistant_message_id": t.request.MessageID, "tool_call_id": id}}
+		body := map[string]any{
+			"service_ref": ref, "channel": "INTERNAL_APPLICATION", "arguments": input.Arguments,
+			"execution_options": map[string]int{"max_rows": 100},
+			"principal_context": executionPrincipalContext(t.request.Principal),
+			"correlation_context": map[string]string{
+				"turn_id": t.request.Principal.TurnID, "application_release_id": t.request.Release.ID,
+				"assistant_message_id": t.request.MessageID, "tool_call_id": id,
+			},
+		}
 		t.addPlanCorrelation(body, stepID, input.PlanStepKey)
 		raw, err = t.dispatchExecution(ctx, "SERVICE_EXECUTION", "SERVICE", ref.ServiceID, "/internal/v1/service-executions", body, id, t.Name())
 		if err != nil {

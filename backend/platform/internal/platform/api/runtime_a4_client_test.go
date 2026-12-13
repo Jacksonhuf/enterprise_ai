@@ -23,7 +23,7 @@ func TestRuntimeA4ClientUsesServiceDelegationAndFailsClosed(t *testing.T) {
 	p.Purpose = "application_turn"
 	key := []byte("test-key-not-production")
 	server := &Server{
-		CatalogMode: "abc", ABCBaseURL: "http://127.0.0.1:18082",
+		ABCBaseURL:   "http://127.0.0.1:18082",
 		ServiceToken: "fixture-service", SigningKey: key,
 	}
 	client, err := server.runtimeA4Client(p)
@@ -40,21 +40,11 @@ func TestRuntimeA4ClientUsesServiceDelegationAndFailsClosed(t *testing.T) {
 		t.Fatalf("unexpected delegated principal: %+v err=%v", delegated, err)
 	}
 
-	server.CatalogMode = "bridge"
-	if client, err = server.runtimeA4Client(p); err != nil || client != nil {
-		t.Fatalf("bridge mode unexpectedly created A4 client: %v %+v", err, client)
-	}
-
-	server.CatalogMode = "abc"
 	server.ABCBaseURL = ""
 	if _, err = server.runtimeA4Client(p); err == nil {
 		t.Fatal("abc mode without A4 URL did not fail closed")
 	}
 
-	server.CatalogMode = "unexpected"
-	if _, err = server.runtimeA4Client(p); err == nil {
-		t.Fatal("invalid catalog mode did not fail closed")
-	}
 }
 
 func TestRuntimeA4BundleKeepsTenantDelegationSeparated(t *testing.T) {
@@ -79,7 +69,7 @@ func TestRuntimeA4BundleKeepsTenantDelegationSeparated(t *testing.T) {
 	}))
 	defer a4.Close()
 	server := &Server{
-		CatalogMode: "abc", ABCBaseURL: a4.URL,
+		ABCBaseURL:   a4.URL,
 		ServiceToken: "fixture-service", SigningKey: key,
 	}
 	for _, identity := range []string{"demo-engineer", "demo-outsider"} {

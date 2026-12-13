@@ -65,7 +65,6 @@ def _assert_outbox_drained(health: dict) -> None:
         "sync_journal_store_status",
         "cancel_request_store_status",
         "cancel_intent_store_status",
-        "context_receipt_store_status",
         "platform_database_status",
     ):
         if health.get(field) != "AVAILABLE":
@@ -181,10 +180,6 @@ def main() -> int:
     env = os.environ.copy()
     env["COGNARA_SERVICE_TOKEN"] = token
     env["DE_FG_URL"] = f"http://127.0.0.1:{fg_port}"
-    # This smoke exercises the legacy D/E context bridge explicitly. A4 direct
-    # catalog behavior is covered by fg_abc_a4_de_smoke.py and the API tests.
-    env["FG_CATALOG_MODE"] = "bridge"
-    env["ABC_BASE_URL"] = ""
     if os.getenv("FG_DE_SMOKE_INTEGRATED") == "1":
         env["DE_FG_DOWNSTREAM"] = "integrated"
     else:
@@ -281,47 +276,11 @@ def main() -> int:
             return 1
 
         # Unsigned call must fail closed on D/E
-        r = httpx.post(f"http://127.0.0.1:{de_port}/internal/v1/assets/discover", json={})
-        print("unsigned assets/discover status:", r.status_code)
+        r = httpx.post(f"http://127.0.0.1:{de_port}/internal/v1/executions", json={})
+        print("unsigned executions status:", r.status_code)
         if r.status_code < 400:
             print("expected denial for unsigned request")
             return 1
-
-        eng = {"Authorization": "Bearer demo-engineer"}
-        rt = httpx.get(
-            f"http://127.0.0.1:{fg_port}/api/v1/cognitive/runtime-status",
-            headers=eng,
-            timeout=10,
-        )
-        rt.raise_for_status()
-        catalog = rt.json().get("catalog_source")
-        if catalog != "DE_BRIDGE":
-            print("unexpected catalog_source", rt.json())
-            return 1
-        print("runtime-status catalog_source:", catalog)
-
-        assets = httpx.get(
-            f"http://127.0.0.1:{fg_port}/api/v1/cognitive/selectors/assets?limit=5",
-            headers=eng,
-            timeout=10,
-        )
-        assets.raise_for_status()
-        asset_body = assets.json()
-        if not asset_body.get("items"):
-            print("asset selector empty", asset_body)
-            return 1
-        first_id = asset_body["items"][0]["asset_id"]
-        ctx = httpx.get(
-            f"http://127.0.0.1:{fg_port}/api/v1/cognitive/selectors/assets/{first_id}/context",
-            params={"level": "STANDARD"},
-            headers=eng,
-            timeout=10,
-        )
-        ctx.raise_for_status()
-        if not ctx.json().get("items"):
-            print("asset context empty", ctx.text)
-            return 1
-        print("asset selector+context OK:", first_id)
 
         downstream = env.get("DE_FG_DOWNSTREAM", "rules")
         run_chain = (
