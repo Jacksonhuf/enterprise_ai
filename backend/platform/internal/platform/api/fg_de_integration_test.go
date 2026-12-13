@@ -599,6 +599,9 @@ func TestFGDEIntegratedDownstreamSO1002Chain(t *testing.T) {
 	s := &api.Server{AllowDemoIdentities: true, Store: st, Client: c, ServiceToken: token, SigningKey: key}
 	h := httptest.NewServer(capture(s.Handler()))
 	defer h.Close()
+	a4 := newA4Fixture(t, key, token)
+	defer a4.Close()
+	s.ABCBaseURL = a4.URL
 	dataDir := t.TempDir()
 	deURL, stopDE := startFgAPI(t, token, h.URL, dataDir, "integrated")
 	defer stopDE()

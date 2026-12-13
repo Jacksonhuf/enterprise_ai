@@ -152,8 +152,6 @@ func setupR19IntegratedDE(t *testing.T, extraEnv []string, postInitPython string
 		"COGNARA_SERVICE_TOKEN=" + token,
 		"DE_FG_URL=" + strings.TrimRight(fgServer.URL, "/"),
 		"DE_FG_DOWNSTREAM=integrated",
-		"DE_A4_MODE=abc",
-		"DE_A4_URL=" + a4.URL,
 	}, extraEnv...)
 	deURL, stopDE := startOntoexecAppWithEnv(t, "app.fg_api:app", dataDir, fgEnv, postInitPython)
 	client.BaseURL = deURL
