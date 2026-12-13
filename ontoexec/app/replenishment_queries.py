@@ -14,6 +14,17 @@ class ReplenishmentQueries:
 
     def read(self, object_item: str, field_item: str, *, subject: str | None = None) -> dict[str, str]:
         """Read one mapped field. Reject partial results or ambiguous values."""
+        values = self._read(object_item, field_item, subject=subject, relationship=False)
+        return {key: rows[0] for key, rows in values.items()}
+
+    def read_relationship(self, object_item: str, field_item: str, *, subject: str) -> tuple[str, ...]:
+        """Read all distinct targets for one source, without collapsing BOM lines."""
+        if not isinstance(subject, str) or not subject:
+            raise DeError('INVALID_REQUEST', '关系查询必须指定源记录', stage='D2')
+        return self._read(object_item, field_item, subject=subject, relationship=True).get(subject, ())
+
+    def _read(self, object_item: str, field_item: str, *, subject: str | None,
+              relationship: bool) -> dict[str, tuple[str, ...]]:
         config = (self.context.get('asset') or {}).get('config_ref')
         call_id = self.context.get('call_id')
         if (not isinstance(config, dict) or not config.get('key')
@@ -30,13 +41,16 @@ class ReplenishmentQueries:
         if (not isinstance(receipt, dict) or receipt.get('config') != config
                 or receipt.get('has_more') is not False or not receipt.get('scope_ref')):
             raise DeError('EXECUTION_ERROR', '补货查询结果不完整或回执不匹配', stage='D2')
-        values = {}
+        values: dict[str, list[str]] = {}
         for row in result['rows']:
             key, value = row.get('subject'), row.get('value')
             if (set(row) != {'subject', 'value'} or not isinstance(key, str) or not key
-                    or not isinstance(value, str) or not value or key in values
+                    or not isinstance(value, str) or not value
                     or (subject is not None and key != subject)):
-                raise DeError('EXECUTION_ERROR', '补货查询返回了无效或不唯一的记录', stage='D2')
-            values[key] = value
+                raise DeError('EXECUTION_ERROR', '补货查询返回了无效记录', stage='D2')
+            targets = values.setdefault(key, [])
+            if (targets and not relationship) or value in targets:
+                raise DeError('EXECUTION_ERROR', '补货查询返回了不唯一的记录', stage='D2')
+            targets.append(value)
         self.receipts.append({'object_item': object_item, 'field_item': field_item, **receipt})
-        return values
+        return {key: tuple(targets) for key, targets in values.items()}
