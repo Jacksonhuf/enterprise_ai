@@ -24,6 +24,31 @@ RULE_STRING_FIELDS = {
     "rule.fg.so1002_replenishment": {"order_id"},
 }
 
+# D/E-only local validation data. This file is never exposed as an asset
+# catalog and is not an A/B/C compatibility path.
+DE_VALIDATION_ASSETS: dict[str, dict[str, Any]] = {
+    "inventory-policy": {
+        "id": "inventory-policy",
+        "kind": "KNOWLEDGE",
+        "version": "v1",
+        "status": "EFFECTIVE",
+        "label": "渠道库存管理制度",
+        "mapping_version": "d-e-validation-v1",
+        "runtime_config_version": "d-e-validation-v1",
+        "data_source": "D_E_VALIDATION_FIXTURE",
+    },
+    "chip-gap-metric": {
+        "id": "chip-gap-metric",
+        "kind": "METRIC",
+        "version": "v1",
+        "status": "EFFECTIVE",
+        "label": "物料原始缺口",
+        "mapping_version": "d-e-validation-v1",
+        "runtime_config_version": "d-e-validation-v1",
+        "data_source": "D_E_VALIDATION_FIXTURE",
+    },
+}
+
 DISCOVER_SERVICES_REQUEST = Draft7Validator({
     "type": "object",
     "properties": {
@@ -684,6 +709,9 @@ def ensure_data_plane() -> None:
         from . import bootstrap
 
         bootstrap.ensure()
+    assets_file = DATA_DIR / "assets.json"
+    existing: dict[str, Any] = read_json(assets_file) if assets_file.exists() else {}
+    write_json(assets_file, {**DE_VALIDATION_ASSETS, **existing})
     ensure_fg_validation_services()
 
 
