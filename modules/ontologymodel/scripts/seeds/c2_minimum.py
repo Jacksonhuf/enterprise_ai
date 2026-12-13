@@ -22,7 +22,8 @@ import mysql.connector
 from cognitive_platform.domains.a_assets import a123_mysql, a5_mysql, a6_mysql
 from cognitive_platform.domains.a_assets.a123_service import AssetService
 from cognitive_platform.domains.a_assets.a123_sources import ProfessionalSources
-from cognitive_platform.domains.a_assets.a5_model import A5Error, RelationStructure, Resource, candidate_digest
+from cognitive_platform.domains.a_assets.a5_model import A5Error, Anchor, RelationStructure, Resource, candidate_digest
+from cognitive_platform.domains.b_cognition.b1_model import Model, Version
 from cognitive_platform.domains.a_assets.a5_service import A5Service
 from cognitive_platform.domains.a_assets.a6_model import CompatibilityProof
 from cognitive_platform.domains.a_assets.a6_service import (
@@ -79,6 +80,7 @@ MYSQL_TYPES = {
 }
 LIMITS = Limits(timeout=8, rows=100, response_bytes=1_000_000, max_offset=10_000, scope_iris=100)
 SOURCE_ID = "abc-val-business-source"
+REPLENISHMENT_MODEL = Model("abc-val-replenishment", "supply-chain-replenishment")
 RESOURCE_IDS = tuple("abc-" + table.replace("_", "-") for table in COLUMNS)
 
 
@@ -114,12 +116,12 @@ def connect(database=None):
 
 class SeedSecurity:
     ACTIONS = frozenset({
-        "a123.read", "a6.read", "a6.resolve", "a5.read", "a5.derive", "a5.create",
+        "a123.read", "a6.read", "a6.resolve", "a5.read", "a5.derive", "a5.create", "a5.revise",
         "a5.publish", "b1.read", "c1.read", "c1.register", "c2.read", "c2.query",
         "c2.prepare", "c2.provision", "c2.validate", "c2.activate",
     })
 
-    def __init__(self, asset_id, business_database, *, replenishment=False):
+    def __init__(self, asset_id, business_database, *, replenishment=False, model_version=None):
         resource_ids = RESOURCE_IDS
         mapping_ids = (MAPPING_ID,)
         if replenishment:
@@ -140,6 +142,9 @@ class SeedSecurity:
         }
         self.business_database = business_database
         self.operator = self.evidence
+
+        if model_version is not None:
+            self.scopes.update((model_version.scope(), model_version.model.scope()))
 
     def authenticate(self, evidence):
         return self.context if evidence is self.evidence else None
@@ -325,36 +330,41 @@ def build_services(security, proofs, approvals, deployments, audit):
     return b1, c1, a5, assets, lifecycle, c2
 
 
-def prepared_inputs(security):
+def prepared_inputs(model):
     with closing(connect()) as connection:
         cursor = connection.cursor()
         try:
             cursor.execute(
                 """SELECT a.asset_id, a.object_id, a.domain_key, l.professional_version,
-                          l.version_digest, l.revision, l.review_ref
+                          l.version_digest, l.revision, l.review_ref, l.asset_status
                      FROM a1_asset a JOIN a6_asset_lifecycle_event l ON l.asset_id=a.asset_id
-                    WHERE a.object_type='MODEL' AND a.domain_key='abc-val' AND a.object_id='supply-chain'
-                      AND l.asset_status='EFFECTIVE'
-                    ORDER BY l.revision DESC LIMIT 1"""
+                    WHERE a.object_type='MODEL' AND a.domain_key=%s AND a.object_id=%s
+                    ORDER BY l.revision DESC LIMIT 1""",
+                (model.domain, model.model),
             )
             row = cursor.fetchone()
         finally:
             cursor.close()
-    require(row is not None, "ACTIVE_ASSET_NOT_FOUND")
-    return row
+    require(row is not None and row[-1] == "EFFECTIVE", "ACTIVE_ASSET_NOT_FOUND")
+    return row[:-1]
 
 
 def prepare(args):
     business_database = env("BUSINESS_DATABASE", "Ontology_Demo_Database")
-    asset_id, _, _, version, digest, lifecycle_revision, review_ref = prepared_inputs(None)
     replenishment = getattr(args, "replenishment", False)
+    model = REPLENISHMENT_MODEL if replenishment else VERSION.model
+    asset_id, _, _, version, digest, lifecycle_revision, review_ref = prepared_inputs(model)
+    model_version = Version(model, version)
+    identity_anchor = Anchor(domain=model.domain, model=model.model, version=version,
+                             digest=digest) if replenishment else None
     mapping_id = REPLENISHMENT_MAPPING_ID if replenishment else MAPPING_ID
     export_bundle = not replenishment or args.reviewed_digest is not None
     ontop_user = env("ONTOP_USER") if export_bundle else None
     if replenishment and export_bundle:
         require(args.expected_revision is not None and args.expected_generation is not None,
                 "REVIEWED_REVISION_AND_GENERATION_REQUIRED")
-    security = SeedSecurity(asset_id, business_database, replenishment=replenishment)
+    security = SeedSecurity(asset_id, business_database, replenishment=replenishment,
+                            model_version=model_version)
     c1 = C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security)
     resources = register_resources(c1, security.operator, business_database)
     if replenishment:
@@ -372,13 +382,13 @@ def prepare(args):
     b1, c1, a5, assets, lifecycle, c2 = build_services(
         security, proofs, approvals, deployments, audit
     )
-    package = b1.read_package(security.operator, VERSION)
+    package = b1.read_package(security.operator, model_version)
     require(package["digest"] == digest, "ACTIVE_ASSET_VERSION_MISMATCH")
     if replenishment:
         if args.reviewed_digest is None:
             snapshot = prepare_replenishment_mapping(
                 a5, security.operator, inventory, bom_lines,
-                expected_revision=args.expected_revision,
+                expected_revision=args.expected_revision, identity_anchor=identity_anchor,
             )
             print(json.dumps({"status": "MAPPING_CANDIDATE", "mapping_id": mapping_id,
                               "revision": snapshot.revision,
@@ -439,6 +449,7 @@ def prepare(args):
         },
         "business_database": business_database,
         "lifecycle_revision": lifecycle_revision,
+        "model_version": version,
         "review_ref": review_ref,
         "ontop_endpoint": args.ontop_endpoint,
     }
@@ -502,7 +513,10 @@ def activate(args):
         connection_data["port"], connection_data["credential_ref"],
     )
     business_database = state["business_database"]
-    security = SeedSecurity(state["asset_id"], business_database, replenishment=replenishment)
+    model_version = (Version(REPLENISHMENT_MODEL, state["model_version"])
+                     if replenishment and "model_version" in state else VERSION)
+    security = SeedSecurity(state["asset_id"], business_database, replenishment=replenishment,
+                            model_version=model_version)
     c1 = C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security)
     resources = register_resources(c1, security.operator, business_database)
     if replenishment:
