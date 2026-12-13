@@ -48,6 +48,10 @@ def test_replenishment_candidate_uses_declared_b1_terms_and_c1_columns():
     graph = Graph().parse(TTL, format='turtle')
     graph.parse(Path(TTL).with_name('replenishment-material-identity.ttl'), format='turtle')
     assert inspect(identity_candidate, extract(graph, '1.1.1')['entities'], relations) == ()
+    isolated = identity_anchor.model_copy(update={'domain': 'abc-val-replenishment',
+                                                   'model': 'supply-chain-replenishment'})
+    assert extend_replenishment(base, resources['inventory'], resources['bom_lines'],
+                                identity_anchor=isolated).b1 == isolated
     with pytest.raises(ValueError, match='distinct approved version'):
         extend_replenishment(base, resources['inventory'], resources['bom_lines'], identity_anchor=base.b1)
 

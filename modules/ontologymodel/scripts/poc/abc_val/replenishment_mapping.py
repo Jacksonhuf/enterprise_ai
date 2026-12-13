@@ -97,10 +97,10 @@ def extend_replenishment(base: Candidate, inventory: Resource, bom_lines: Resour
         ("bom-line", "effective_to", "effective_to", "date"),
     )
     if identity_anchor is not None:
-        if ((identity_anchor.domain, identity_anchor.model) != (base.b1.domain, base.b1.model)
-                or identity_anchor.version == base.b1.version
-                or identity_anchor.digest == base.b1.digest):
-            raise ValueError("material identity requires a distinct approved version of the same model")
+        if identity_anchor.digest == base.b1.digest or (
+                identity_anchor.domain, identity_anchor.model, identity_anchor.version
+        ) == (base.b1.domain, base.b1.model, base.b1.version):
+            raise ValueError("material identity requires a distinct approved version")
         fields += (
             ("inventory", "inventory_material_key", "item_id", "string"),
             ("bom-line", "bom_child_material_key", "child_item_id", "string"),
