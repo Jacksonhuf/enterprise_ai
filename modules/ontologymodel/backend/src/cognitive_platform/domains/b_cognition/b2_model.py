@@ -1,13 +1,13 @@
 """B2 professional definitions and bounded, declarative expression values."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from hashlib import sha256
 import json
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from cognitive_platform.shared.errors import InternalCallError
 
@@ -166,6 +166,26 @@ class Term(Definition):
     aliases: Annotated[tuple[Name, ...], Field(max_length=32)] = ()
 
 
+class QuantityCalculation(Record):
+    """Ordered, bounded decimal requirements for a consumer. No executable formula text."""
+
+    schema_version: Literal[2] = 2
+    operation: Literal["SUM_DIFFERENCE_PLUS_SUM", "POSITIVE_DIFFERENCE", "CONVERT_NET", "SUM_PATH_PRODUCTS"]
+    operands: Annotated[tuple[Token, ...], Field(min_length=2, max_length=4)]
+    scale: Annotated[int, Field(ge=0, le=12)]
+    missing: Literal["UNKNOWN"] = "UNKNOWN"
+
+    @model_validator(mode="after")
+    def validate_slots(self):
+        # Ordered roles: (+,-,+) independent sums, (a-b)+, net × factor,
+        # sum of root quantity × path products of usage × (1 + loss fraction).
+        arity = {"SUM_DIFFERENCE_PLUS_SUM": 3, "POSITIVE_DIFFERENCE": 2,
+                 "CONVERT_NET": 2, "SUM_PATH_PRODUCTS": 3}
+        if len(self.operands) != arity[self.operation] or len(set(self.operands)) != len(self.operands):
+            raise ValueError("Wrong or duplicated quantity operands")
+        return self
+
+
 class Metric(Definition):
     kind: Literal["METRIC"] = "METRIC"
     population: Description
@@ -175,6 +195,122 @@ class Metric(Definition):
     unit: Name
     formula: Description
     expression: MetricExpression | None = None
+    calculation: QuantityCalculation | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def one_calculation(self):
+        if self.calculation and self.expression:
+            raise ValueError("Ambiguous metric calculation")
+        return self
+
+
+class RuleType(Record):
+    datatype: Literal["date", "string", "integer", "decimal", "boolean"]
+    unit: Name | None = None
+    scale: Annotated[int, Field(ge=0, le=12)] | None = None
+
+    @model_validator(mode="after")
+    def numeric_type(self):
+        if (self.datatype == "decimal") != (self.scale is not None):
+            raise ValueError("decimal requires an explicit scale")
+        if self.unit is not None and (self.datatype not in ("integer", "decimal") or _SECRET.search(self.unit)):
+            raise ValueError("invalid unit")
+        return self
+
+    def signature(self):
+        return self.datatype, self.unit, self.scale
+
+
+class RuleInput(RuleType):
+    name: Token
+
+
+class RuleLiteral(RuleType):
+    source: Literal["VALUE"] = "VALUE"
+    value: str | int | bool
+
+    @model_validator(mode="after")
+    def typed_value(self):
+        if self.datatype == "decimal":
+            suffix = rf"\.[0-9]{{{self.scale}}}" if self.scale else ""
+            if type(self.value) is not str or not re.fullmatch(r"-?(?:0|[1-9][0-9]{0,25})" + suffix, self.value):
+                raise ValueError("expected fixed-point decimal string")
+        elif self.datatype == "boolean":
+            if type(self.value) is not bool:
+                raise ValueError("expected boolean")
+        elif not literal_valid(Value(value=self.value, datatype=self.datatype)):
+            raise ValueError("invalid typed literal")
+        return self
+
+
+class RuleFact(RuleInput):
+    """Named requirement on an external evidence provider, never a caller argument."""
+
+    source: Literal["FACT"] = "FACT"
+    scope_inputs: Annotated[tuple[Token, ...], Field(max_length=16)] = ()
+
+
+class RuleAttribute(RuleType):
+    source: Literal["FIELD"] = "FIELD"
+    field: B1Reference
+
+
+Bindings = Annotated[tuple[tuple[Token, Token], ...], Field(max_length=16)]  # target input -> local input
+
+
+class RuleMetric(RuleType):
+    source: Literal["METRIC"] = "METRIC"
+    reference: B2Reference
+    bindings: Bindings = ()
+    scope_inputs: Annotated[tuple[Token, ...], Field(max_length=16)] = ()
+
+
+RuleOperand = Annotated[RuleFact | RuleAttribute | RuleMetric | Parameter | RuleLiteral, Field(discriminator="source")]
+
+
+class Comparison(Record):
+    op: Literal["COMPARE"] = "COMPARE"
+    name: Token
+    left: RuleOperand
+    operator: Literal["EQ", "LT", "LE", "GT", "GE"]
+    right: RuleOperand
+
+
+class RelationExists(Record):
+    op: Literal["EXISTS"] = "EXISTS"
+    name: Token
+    relation: B1Reference
+    target: B1Reference
+    target_key: Token
+
+
+class RuleUse(Record):
+    op: Literal["RULE"] = "RULE"
+    name: Token
+    reference: B2Reference
+    subject_key: Token
+    bindings: Bindings = ()
+
+
+class Logic(Record):
+    op: Literal["AND", "OR", "NOT"]
+    name: Token
+    children: Annotated[tuple[Token, ...], Field(min_length=1, max_length=16)]
+
+
+# Each ordered group consumes previously declared names. The last node is its sole root.
+RuleNode = Annotated[Comparison | RelationExists | RuleUse | Logic, Field(discriminator="op")]
+Clause = Annotated[tuple[RuleNode, ...], Field(min_length=1, max_length=48)]
+
+
+class EvidenceRule(Record):
+    schema_version: Literal[2]
+    subject: B1Reference
+    constraint: Literal["HARD", "SOFT"]
+    policy: Literal["STRONG_KLEENE", "REQUIRE_COMPLETE"] = "STRONG_KLEENE"
+    inputs: Annotated[tuple[RuleInput, ...], Field(max_length=16)] = ()
+    applies: Clause | None = None
+    decision: Clause
 
 
 class Rule(Definition):
@@ -183,7 +319,7 @@ class Rule(Definition):
     decision: Description
     outcomes: Description
     source_note: Description | None = None
-    expression: RuleExpression | None = None
+    expression: RuleExpression | EvidenceRule | None = None
 
 
 DEFINITIONS = {"TERM": Term, "METRIC": Metric, "RULE": Rule}
@@ -203,6 +339,8 @@ class Snapshot:
 
     @property
     def validation(self):
+        if getattr(self.definition, "calculation", None) is not None:
+            return "STATIC_PASSED"
         return "STATIC_PASSED" if getattr(self.definition, "expression", None) is not None else "KNOWLEDGE_ONLY"
 
     @property
@@ -221,3 +359,134 @@ def literal_valid(value):
         except ValueError:
             return False
     return not _SECRET.search(value.value)
+
+
+# 内部规划值对象，与 v1 Definition、Snapshot 和持久化摘要分离。
+class MetricArgument(Value):
+    name: Token
+
+
+class MetricSlice(Record):
+    date_role: Token
+    grain: Token
+    unit: Name
+    start: date
+    end: date
+    arguments: Annotated[tuple[MetricArgument, ...], Field(max_length=16)] = ()
+    observed_at: AwareDatetime | None = None
+
+
+class MetricSlicePolicy(Record):
+    """精确指标版本经专业确认的切片约束，由受信装配读取。"""
+
+    date_role: Token
+    grain: Token
+    unit: Name
+    start: date
+    end: date
+    inputs: Annotated[tuple[Input, ...], Field(max_length=16)] = ()
+    period_field: B1Reference | None = None
+    requires_observation: bool = False
+
+
+class MetricSourceSelection(Record):
+    mode: Literal["RESULT", "FACTS"]
+    binding_id: Token
+
+
+class MetricResourceRef(Record):
+    """A5/C1 的逻辑引用，物理 Mapping 及访问配置仍由拥有方解析。"""
+
+    source_id: Token
+    source_revision: Revision
+    resource_id: Token
+    resource_revision: Revision
+    mapping_id: Token
+    mapping_revision: Revision
+
+
+class MetricResultSource(Record):
+    """结果粒度和参数必须与请求严格一致，贡献范围证明由 C2/G 提供。"""
+
+    resource: MetricResourceRef
+    result_slice: MetricSlice
+    contribution_proof_ref: Token | None = None
+
+
+class MetricFactSet(Record):
+    name: Token
+    resource: MetricResourceRef
+    grain: Token
+    keys: Annotated[tuple[Token, ...], Field(min_length=1, max_length=8)]
+    dimensions: Annotated[tuple[Token, ...], Field(max_length=16)] = ()
+    unit: Name
+    time_role: Token
+
+
+class MetricFactsSource(Record):
+    """各集合按自己的业务键完整读取，实际聚合和组合由执行方完成。"""
+
+    collections: Annotated[tuple[MetricFactSet, ...], Field(min_length=1, max_length=8)]
+    completeness: Literal["REQUIRED"] = "REQUIRED"
+
+    @property
+    def requires_common_observation(self):
+        return len(self.collections) > 1
+
+
+class ReviewedMetricSource(Record):
+    """受信读取返回的生效指标和审核绑定证据。请求方只能指定选择标识。"""
+
+    reference: B2Reference
+    selection: MetricSourceSelection
+    policy: MetricSlicePolicy
+    review_ref: Token
+    valid_from: AwareDatetime
+    valid_until: AwareDatetime
+    source: MetricResultSource | MetricFactsSource
+
+
+@dataclass(frozen=True)
+class MetricAcquisition:
+    """已经校验的内部读取需求，执行点仍须重新核对权限、版本和证据。"""
+
+    snapshot: Snapshot
+    selection: MetricSourceSelection
+    requested_slice: MetricSlice
+    source: MetricResultSource | MetricFactsSource
+    review_ref: str
+    valid_until: datetime
+    dependencies: tuple[B2Reference, ...] = ()
+
+
+class EffectiveMetric(Record):
+    """Projection of an A1/A6 version checked against the B2 professional approval."""
+
+    reference: B2Reference
+    asset_id: Token
+    lifecycle_revision: Revision
+    review_revision: Revision
+    review_ref: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._-]{1,128}$")]
+
+
+class MetricSourceBinding(Record):
+    """Single source selected by the owner. The separate approval covers this entire snapshot."""
+
+    metric: EffectiveMetric
+    reviewed: ReviewedMetricSource
+    generations: Annotated[tuple[tuple[Token, Revision], ...], Field(min_length=1, max_length=8)]
+
+
+class MetricCoverage(Record):
+    """Current owner attestations for the requested slice, not query pages or a seed manifest."""
+
+    binding_digest: Digest
+    releases: Annotated[tuple[tuple[MetricResourceRef, Revision], ...], Field(min_length=1, max_length=8)]
+    requested: MetricSlice
+    user: Name
+    client: Name
+    client_kind: Literal["application", "agent"]
+    valid_until: AwareDatetime
+    contributions: Token | None = None
+    collections: Annotated[tuple[tuple[Token, Token], ...], Field(max_length=8)] = ()
+    observation: Token | None = None

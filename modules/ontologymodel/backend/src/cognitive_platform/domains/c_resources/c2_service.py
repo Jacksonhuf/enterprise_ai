@@ -1,7 +1,7 @@
 """C2 control plane and in-process D2 query provider."""
 
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Protocol
 
@@ -11,9 +11,13 @@ from cognitive_platform.domains.g_governance.access_control import AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import CallMode, SecurityContext
 
+from .c2_fact_evidence import (FactApproval, FactEvidence, FactPorts, FactRead, FactReceipt, FactRequest, FactValue,
+                               VerifiedFacts, VerifiedFactSet, verify_fact_plan, verify_fact_read)
 from .c2_model import (ActivationConfirmation, AuditEvent, AuditReceipt, Binding, C2Error, ConfigRef, OperationId,
-                       PublicationGuard, PublicationPreparation, QueryRequest, QueryResult, Ref, Revision,
-                       RuntimeKey, RuntimePointer, RuntimeStatus, Scope, digest)
+                       MaterializedResultRead, PublicationGuard, PublicationPreparation, QueryRequest, QueryResult,
+                       Ref, ResultEvidence, ResultEvidenceReceipt, ReviewedResult, ReviewedResultApproval,
+                       ReviewedResultPorts, ReviewedResultRequest, Revision,
+                       RuntimeKey, RuntimePointer, RuntimeStatus, Scope, digest, result_context_digest)
 from .c2_obda import compile_config
 from .c2_query import compile_query, normalize, query_terms
 
@@ -44,7 +48,8 @@ def _checked(schema, value):
 
 class C2Service:
     def __init__(self, repository: RuntimeRepository, *, dependencies, ontop, access, identities,
-                 confirmations, scopes, audit, limits, clock=lambda: datetime.now(UTC)):
+                 confirmations, scopes, audit, limits, clock=lambda: datetime.now(UTC),
+                 reviewed_results: ReviewedResultPorts | None = None, facts: FactPorts | None = None):
         self._repository = repository
         self._dependencies = dependencies
         self._ontop = ontop
@@ -55,6 +60,8 @@ class C2Service:
         self._audit = audit
         self._limits = limits
         self._clock = clock
+        self._reviewed_results = reviewed_results
+        self._facts = facts
 
     @contextmanager
     def _slot(self, key, *, readonly=False):
@@ -358,6 +365,266 @@ class C2Service:
 
     def _remaining(self, scope):
         return (scope.expires_at - self._clock()).total_seconds()
+
+    def execute_reviewed_result(self, evidence, request: ReviewedResultRequest) -> ReviewedResult:
+        """Read one reviewed, already materialized value with separate pre-read and read evidence."""
+        request = _checked(ReviewedResultRequest, request)
+        if self._reviewed_results is None:
+            raise C2Error("RESULT_UNAVAILABLE")
+        context = self._identity(evidence)
+        key = request.config.key
+        self._authorize(evidence, "query", key)
+        context_digest = result_context_digest(context)
+
+        # The slot pins the local config during the operation, not the remote fact snapshot.
+        with self._slot(key) as slot:
+            config, status = self._entry(slot, request.config)
+            binding = status.binding
+            if (slot.current != config.ref.revision or status.status != "ACTIVE"
+                    or binding is None or binding.config != config.ref):
+                raise C2Error("CONFIG_NOT_ACTIVE")
+            if not binding.scope_proof_ref:
+                raise C2Error("SCOPE_UNENFORCEABLE")
+            deployment_digest = digest((binding.model_dump(mode="json"), config.obda_digest,
+                                        config.ontology_digest, config.dependencies.connection_digest))
+            approved = self._result_checkpoint(evidence, context, request, config, binding)
+            started_at = self._clock()
+            timeout = min(self._limits.timeout, (approved.valid_until - started_at).total_seconds())
+            if timeout <= 0:
+                raise C2Error("RESULT_DENIED")
+            read = self._read_reviewed_result(evidence, context, request, approved, binding, timeout=timeout)
+            finished_at = self._clock()
+            if finished_at > started_at + timedelta(seconds=timeout):
+                raise C2Error("RESULT_TIMEOUT")
+            value = self._verified_value(read, request, approved, context_digest, deployment_digest,
+                                         started_at, finished_at)
+            self._result_checkpoint(evidence, context, request, config, binding, expected=approved)
+            event = ResultEvidence(
+                call_id=request.call_id, request_digest=request.request_digest, context_digest=context_digest,
+                config=config.ref, deployment_digest=deployment_digest, review_ref=approved.review_ref,
+                contribution_ref=approved.contribution_ref, read_ref=read.read_ref, observed_at=read.observed_at,
+                approval_digest=digest({
+                    **approved.model_dump(mode="json", exclude={"contribution_scopes"}),
+                    "contribution_scopes": sorted(approved.contribution_scopes),
+                }),
+                value_digest=approved.value_digest,
+            )
+            evidence_ref = self._record_result(evidence, context, event)
+            # A receipt attests the read. Recording it does not extend authorization to disclose.
+            self._result_checkpoint(evidence, context, request, config, binding, expected=approved)
+        return ReviewedResult(value=value, evidence_ref=evidence_ref)
+
+    def _result_checkpoint(self, evidence, context, request, config, binding, *, expected=None):
+        if self._identity(evidence) != context:
+            raise AuthorizationDenied()
+        self._authorize(evidence, "query", config.ref.key)
+        try:
+            candidate = self._reviewed_results.resolve(evidence, context, request)
+            if type(candidate) is not ReviewedResultApproval:
+                raise ValueError
+            approved = ReviewedResultApproval.model_validate(candidate)
+        except AuthorizationDenied:
+            raise AuthorizationDenied() from None
+        except Exception:
+            raise C2Error("RESULT_UNAVAILABLE") from None
+        if (approved.request_digest != request.request_digest
+                or approved.context_digest != result_context_digest(context)
+                or (expected is not None and approved != expected)
+                or len(approved.contribution_scopes) > self._limits.scope_iris):
+            raise C2Error("RESULT_DENIED")
+        observed = self._fresh(evidence, config)
+        self._ontop.verify_binding(config, observed.connection, binding)
+        target = approved.target
+        resource = target.resource
+        deps = observed.dependencies
+        # A5's published approval reference includes its generation, even for a repeated revision.
+        if ((resource.mapping_id, resource.mapping_revision, target.mapping_release_ref, target.mapping_digest,
+             resource.source_id, resource.source_revision)
+                != (config.ref.key.mapping_id, deps.mapping_revision, deps.mapping_approval_ref, deps.mapping_digest,
+                    deps.source_id, deps.source_revision)
+                or not any((item.resource_id, item.revision) == (resource.resource_id, resource.resource_revision)
+                           for item in deps.resources)):
+            raise C2Error("RESULT_MISMATCH")
+        # G1 must grant the whole owner-attested contribution set to both trusted principals.
+        metric_scope = f"{request.metric.key().scope()}/version/{request.metric.revision}"
+        access = AccessRequest("c2.result.read", "c2.result", approved.contribution_scopes | {metric_scope})
+        try:
+            if self._access.authorize(evidence, access) != access:
+                raise AuthorizationDenied()
+        except Exception:
+            raise AuthorizationDenied() from None
+        if self._identity(evidence) != context:
+            raise AuthorizationDenied()
+        if not approved.valid_from <= self._clock() < approved.valid_until:
+            raise C2Error("RESULT_DENIED")
+        return approved
+
+    def _read_reviewed_result(self, evidence, context, request, approved, binding, *, timeout):
+        try:
+            read = self._reviewed_results.read(evidence, context, request, approved.target, binding, timeout=timeout)
+        except TimeoutError:
+            raise C2Error("RESULT_TIMEOUT") from None
+        except AuthorizationDenied:
+            raise AuthorizationDenied() from None
+        except Exception:
+            raise C2Error("RESULT_UNAVAILABLE") from None
+        if type(read) is not MaterializedResultRead:
+            raise C2Error("RESULT_MISMATCH")
+        try:
+            return MaterializedResultRead.model_validate(read)
+        except ValidationError:
+            raise C2Error("RESULT_MISMATCH") from None
+
+    @staticmethod
+    def _verified_value(read, request, approved, context_digest, deployment_digest, started_at, finished_at):
+        if ((read.request_digest, read.context_digest, read.deployment_digest, read.contribution_ref)
+                != (request.request_digest, context_digest, deployment_digest, approved.contribution_ref)
+                or not started_at <= read.observed_at <= finished_at or len(read.rows) != 1):
+            raise C2Error("RESULT_MISMATCH")
+        row, = read.rows
+        if ((row.target, row.metric, row.slice_digest, digest(row.value))
+                != (approved.target, request.metric, request.slice_digest, approved.value_digest)):
+            raise C2Error("RESULT_MISMATCH")
+        return row.value
+
+    def _record_result(self, evidence, context, event):
+        try:
+            receipt = self._reviewed_results.record(evidence, context, event)
+            if type(receipt) is ResultEvidenceReceipt and receipt.event == event:
+                return _REF.validate_python(receipt.ref, strict=True)
+        except Exception:
+            pass
+        raise C2Error("RESULT_EVIDENCE_UNAVAILABLE")
+
+    def execute_verified_facts(self, evidence, request: FactRequest) -> VerifiedFacts:
+        """Disclose an entire approved fact bundle only after verification and durable receipt."""
+        request = _checked(FactRequest, request)
+        if self._facts is None:
+            raise C2Error("FACT_UNAVAILABLE")
+        context = self._identity(evidence)
+        self._authorize(evidence, "query", request.config.key)
+        context_digest = result_context_digest(context)
+
+        # This pins only the C2 config. The independent source snapshot binds all facts and pages.
+        with self._slot(request.config.key) as slot:
+            config, status = self._entry(slot, request.config)
+            binding = status.binding
+            if (slot.current != config.ref.revision or status.status != "ACTIVE"
+                    or binding is None or binding.config != config.ref):
+                raise C2Error("CONFIG_NOT_ACTIVE")
+            if not binding.scope_proof_ref:
+                raise C2Error("SCOPE_UNENFORCEABLE")
+            deployment = digest((binding.model_dump(mode="json"), config.obda_digest,
+                                 config.ontology_digest, config.dependencies.connection_digest))
+            approval = self._fact_checkpoint(evidence, context, request, config, binding)
+            start = self._clock()
+            timeout = min(self._limits.timeout, (approval.valid_until - start).total_seconds())
+            if timeout <= 0:
+                raise AuthorizationDenied()
+            read = self._read_facts(evidence, context, request, approval, binding, timeout)
+            end = self._clock()
+            if end > start + timedelta(seconds=timeout):
+                raise C2Error("FACT_TIMEOUT")
+            if ((read.request_digest, read.context_digest, read.deployment_digest)
+                    != (request.request_digest, context_digest, deployment)
+                    or not start <= read.read_at <= end):
+                raise C2Error("FACT_MISMATCH")
+            verified = verify_fact_read(request, approval, read, limits=self._limits)
+            self._fact_checkpoint(evidence, context, request, config, binding, expected=approval)
+            event = FactEvidence(
+                call_id=request.call_id, config=config.ref, deployment_digest=deployment,
+                request_digest=request.request_digest, context_digest=context_digest,
+                review_ref=approval.review_ref, read_ref=read.read_ref, read_at=read.read_at,
+                observation=approval.observation, collections=tuple(summary for _, summary in verified),
+            )
+            bundle_ref, refs = self._record_facts(evidence, context, event)
+            collections = tuple(
+                VerifiedFactSet(name=summary.name, evidence_ref=refs[summary.name],
+                                rows=tuple(FactValue.model_validate(row.model_dump(exclude={"scope"})) for row in rows))
+                for rows, summary in verified
+            )
+            result = VerifiedFacts(collections=collections, evidence_ref=bundle_ref)
+            if len(result.model_dump_json().encode()) > self._limits.response_bytes:
+                raise C2Error("RESULT_BYTES_LIMIT")
+            # Recording certifies the read, and does not extend authorization to disclose.
+            self._fact_checkpoint(evidence, context, request, config, binding, expected=approval)
+        return result
+
+    def _fact_checkpoint(self, evidence, context, request, config, binding, *, expected=None):
+        if self._identity(evidence) != context:
+            raise AuthorizationDenied()
+        self._authorize(evidence, "query", config.ref.key)
+        try:
+            approved = self._facts.resolve(evidence, context, request)
+            if type(approved) is not FactApproval:
+                raise AuthorizationDenied()
+            approved = FactApproval.model_validate(approved)
+        except AuthorizationDenied:
+            raise AuthorizationDenied() from None
+        except Exception:
+            raise C2Error("FACT_UNAVAILABLE") from None
+        if ((approved.request_digest, approved.context_digest) != (request.request_digest, result_context_digest(context))
+                or (expected is not None and approved != expected)):
+            raise AuthorizationDenied()
+        plan_scope = f"c2/plan/{request.plan_ref}/version/{request.plan_revision}"
+        for item in approved.collections:
+            try:
+                grant = AccessRequest("c2.fact.read", "c2.fact", item.scopes | {plan_scope})
+                if len(item.scopes) > self._limits.scope_iris or self._access.authorize(evidence, grant) != grant:
+                    raise AuthorizationDenied()
+            except Exception:
+                raise AuthorizationDenied() from None
+
+        observed = self._fresh(evidence, config)
+        self._ontop.verify_binding(config, observed.connection, binding)
+        verify_fact_plan(request, approved)
+        deps = observed.dependencies
+        resources = {(item.resource_id, item.revision) for item in deps.resources}
+        if ((approved.mapping_release_ref, approved.mapping_digest,
+             approved.observation.source_id, approved.observation.source_revision)
+                != (deps.mapping_approval_ref, deps.mapping_digest, deps.source_id, deps.source_revision)
+                or any((item.resource.mapping_id, item.resource.mapping_revision)
+                       != (config.ref.key.mapping_id, deps.mapping_revision)
+                       or (item.resource.resource_id, item.resource.resource_revision) not in resources
+                       for item in approved.collections)):
+            raise C2Error("FACT_MISMATCH")
+        now = self._clock()
+        if (self._identity(evidence) != context or not approved.valid_from <= now < approved.valid_until
+                or approved.observation.captured_at > now):
+            raise AuthorizationDenied()
+        return approved
+
+    def _read_facts(self, evidence, context, request, approval, binding, timeout):
+        try:
+            read = self._facts.read(evidence, context, request, approval, binding, timeout=timeout, limits=self._limits)
+        except TimeoutError:
+            raise C2Error("FACT_TIMEOUT") from None
+        except AuthorizationDenied:
+            raise AuthorizationDenied() from None
+        except Exception:
+            raise C2Error("FACT_UNAVAILABLE") from None
+        if type(read) is not FactRead:
+            raise C2Error("FACT_MISMATCH")
+        try:
+            read = FactRead.model_validate(read)
+        except ValidationError:
+            raise C2Error("FACT_MISMATCH") from None
+        if len(read.model_dump_json().encode()) > self._limits.response_bytes:
+            raise C2Error("RESULT_BYTES_LIMIT")
+        return read
+
+    def _record_facts(self, evidence, context, event):
+        try:
+            receipt = self._facts.record(evidence, context, event)
+            if type(receipt) is FactReceipt:
+                receipt = FactReceipt.model_validate(receipt)
+                refs = {item.name: item.evidence_ref for item in receipt.collections}
+                if (receipt.event == event and refs.keys() == {item.name for item in event.collections}
+                        and len(refs) == len(receipt.collections) and len({receipt.ref, *refs.values()}) == len(refs) + 1):
+                    return receipt.ref, refs
+        except Exception:
+            pass
+        raise C2Error("FACT_EVIDENCE_UNAVAILABLE")
 
     def execute_semantic_query(self, evidence, request: QueryRequest):
         request = _checked(QueryRequest, request)

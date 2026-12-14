@@ -22,6 +22,19 @@ class UpstreamReadiness(Protocol):
     def resource(self, evidence: object, resource: Resource) -> str | None: ...
 
 
+class C1Readiness:
+    """Adapt live C1 relation checks without caching or treating outages as revocations."""
+
+    def __init__(self, c1):
+        self._c1 = c1
+
+    def resource(self, evidence, resource: Resource):
+        return self._c1.relation_readiness(
+            evidence, source_id=resource.source_id, source_revision=resource.source_revision,
+            resource_id=resource.resource_id, revision=resource.revision,
+        ).availability_ref
+
+
 @dataclass(frozen=True)
 class ConnectionRef:
     source_id: str

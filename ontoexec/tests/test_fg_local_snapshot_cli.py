@@ -146,7 +146,7 @@ class LocalSnapshotCliTests(unittest.TestCase):
             verified_body = json.loads(verified.stdout)
             self.assertTrue(verified_body["snapshot_valid"])
             self.assertEqual(verified_body["sqlite_database_count"], 2)
-            self.assertEqual(verified_body["missing_count"], 7)
+            self.assertEqual(verified_body["missing_count"], 6)
             with closing(sqlite3.connect(platform)) as connection, connection:
                 connection.execute("UPDATE marker SET value='changed'")
             with closing(sqlite3.connect(business)) as connection, connection:

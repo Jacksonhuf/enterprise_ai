@@ -1,4 +1,4 @@
-// Package mockae is a contract fixture for unavailable A-E services. It is never a production data adapter.
+// Package mockae is a test-only contract fixture for the D/E execution surface.
 package mockae
 
 import (
@@ -22,7 +22,6 @@ type Server struct {
 	services                  map[string]map[string]any
 	requests                  map[string]record
 	principals                map[string]string
-	contexts                  map[string]contextReceipt
 }
 type record struct {
 	Digest, Operation, ExecutionID, ServiceID string
@@ -30,7 +29,7 @@ type record struct {
 }
 
 func New(callback, token string) *Server {
-	return &Server{CallbackURL: callback, ServiceToken: token, executions: map[string]map[string]any{}, services: map[string]map[string]any{}, requests: map[string]record{}, principals: map[string]string{}, contexts: map[string]contextReceipt{}}
+	return &Server{CallbackURL: callback, ServiceToken: token, executions: map[string]map[string]any{}, services: map[string]map[string]any{}, requests: map[string]record{}, principals: map[string]string{}}
 }
 func (s *Server) callback(r *http.Request, path string, body any) (map[string]any, error) {
 	b, _ := json.Marshal(body)
@@ -72,11 +71,6 @@ func (s *Server) identity(r *http.Request) (map[string]any, error) {
 	}
 	if strings.HasSuffix(r.URL.Path, "/cancel") {
 		purpose = "execution_cancel"
-	}
-	if r.URL.Path == "/internal/v1/assets/discover" || r.URL.Path == "/internal/v1/assets/context" || strings.HasSuffix(r.URL.Path, "/content-projection") {
-		if hint := r.Header.Get("X-Invocation-Purpose"); hint == "application_configuration" || hint == "application_turn" {
-			purpose = hint
-		}
 	}
 	out, e := s.callback(r, "/internal/v1/identity/introspect", map[string]any{"audience": "cognitive-business", "purpose": purpose})
 	if e != nil || out["active"] != true {
@@ -134,13 +128,11 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		mods := []map[string]any{}
-		for _, name := range []string{"A", "B", "C", "D", "E"} {
+		for _, name := range []string{"D", "E"} {
 			mods = append(mods, map[string]any{"module": name, "status": "UP", "summary": "本地合成验证适配器；不是实际生产服务"})
 		}
-		api.Write(w, map[string]any{"sampled_at": app.Now(), "modules": mods, "integration_capabilities": []map[string]any{{"name": "REFERENCE_VALIDATION", "enabled": true}, {"name": "ATOMIC_IDEMPOTENCY_LOOKUP", "enabled": false, "reason": "验证进程仅有内存执行记录，不具备跨重启原子幂等保证"}, {"name": "EXECUTION_CANCEL", "enabled": false}, {"name": "SERVICE_EXECUTION_CANCEL", "enabled": false}, {"name": "RESOURCE_PROJECTION", "enabled": true}}})
+		api.Write(w, map[string]any{"sampled_at": app.Now(), "modules": mods, "integration_capabilities": []map[string]any{{"name": "REFERENCE_VALIDATION", "enabled": true}, {"name": "ATOMIC_IDEMPOTENCY_LOOKUP", "enabled": false, "reason": "验证进程仅有内存执行记录，不具备跨重启原子幂等保证"}, {"name": "EXECUTION_CANCEL", "enabled": false}, {"name": "SERVICE_EXECUTION_CANCEL", "enabled": false}}})
 	})
-	add("POST /internal/v1/assets/discover", s.assets)
-	add("POST /internal/v1/assets/context", s.assetContext)
 	add("POST /internal/v1/services/discover", s.discover)
 	add("POST /internal/v1/references/validate", s.validate)
 	add("POST /internal/v1/executions", s.execute)
@@ -153,113 +145,9 @@ func (s *Server) Handler() http.Handler {
 			api.Write(w, map[string]any{"cancel_request_id": app.ID("cancel"), "target_id": r.PathValue("id"), "status": "NOT_SUPPORTED", "message": "当前验证计算同步完成，不支持远端取消；不能声称已经中止"})
 		})
 	}
-	add("GET /internal/v1/resources/{id}/content-projection", func(w http.ResponseWriter, r *http.Request, p map[string]any) {
-		if r.PathValue("id") != "inventory-policy" || s.authorize(r, "ASSET", "inventory-policy", "asset.context.read") != nil {
-			errResponse(w, 403, "AUTHORIZATION_DENIED", "无权读取文档")
-			return
-		}
-		api.Write(w, map[string]any{"resource_id": "inventory-policy", "resolved_version": "v1", "display_name": "库存管理制度", "projection": map[string]any{"media_type": "text/plain", "text": "库存可用量口径需核对在途与占用；分析不等于交期承诺。", "truncated": true}, "source_references": []map[string]any{{"source_id": "inventory-policy", "locator": "section:3"}}, "redactions": []string{}})
-	})
 	return m
 }
 
-var assetItems = []map[string]any{{"asset_id": "inventory-policy", "asset_type": "KNOWLEDGE", "name": "渠道库存管理制度", "summary": "库存口径、来源与业务边界", "effective_version": "v1"}, {"asset_id": "chip-gap-metric", "asset_type": "METRIC", "name": "物料原始缺口", "summary": "需求减去当前可用量，不纳入替代料及后续到货", "effective_version": "v1"}}
-
-func (s *Server) assets(w http.ResponseWriter, r *http.Request, p map[string]any) {
-	var req struct {
-		Query  string   `json:"query"`
-		Types  []string `json:"asset_types"`
-		Domain string   `json:"domain_ref"`
-		Limit  *int     `json:"limit"`
-		Cursor *string  `json:"cursor"`
-	}
-	if e := api.Decode(r, &req); e != nil {
-		api.ErrorResponse(w, e)
-		return
-	}
-	rows := []map[string]any{}
-	// The mock catalog mirrors the D/E validation catalog's supply domain.
-	if req.Domain != "" && req.Domain != "supply" {
-		writeDiscoveryPage(w, rows, req.Limit, req.Cursor)
-		return
-	}
-	query := strings.ToLower(strings.TrimSpace(req.Query))
-	for _, a := range assetItems {
-		if query != "" &&
-			!strings.Contains(strings.ToLower(a["asset_id"].(string)), query) &&
-			!strings.Contains(strings.ToLower(a["name"].(string)), query) &&
-			!strings.Contains(strings.ToLower(a["summary"].(string)), query) {
-			continue
-		}
-		if len(req.Types) > 0 {
-			ok := false
-			for _, t := range req.Types {
-				if t == a["asset_type"] {
-					ok = true
-				}
-			}
-			if !ok {
-				continue
-			}
-		}
-		if s.authorize(r, "ASSET", a["asset_id"].(string), "asset.discover") != nil {
-			continue
-		}
-		rows = append(rows, a)
-	}
-	writeDiscoveryPage(w, rows, req.Limit, req.Cursor)
-}
-func (s *Server) assetContext(w http.ResponseWriter, r *http.Request, p map[string]any) {
-	var req struct {
-		Refs  []app.AssetRef `json:"asset_refs"`
-		Level string         `json:"level"`
-	}
-	if e := api.Decode(r, &req); e != nil {
-		api.ErrorResponse(w, e)
-		return
-	}
-	if len(req.Refs) < 1 || len(req.Refs) > 20 || (req.Level != "SUMMARY" && req.Level != "STANDARD" && req.Level != "EXECUTION_CONTEXT") {
-		errResponse(w, 400, "INVALID_REQUEST", "资产引用数量无效")
-		return
-	}
-	items := []map[string]any{}
-	for _, a := range req.Refs {
-		if s.authorize(r, "ASSET", a.AssetID, "asset.context.read") != nil {
-			errResponse(w, 403, "AUTHORIZATION_DENIED", "无权读取资产内容")
-			return
-		}
-		if a.AssetID != "inventory-policy" && a.AssetID != "chip-gap-metric" {
-			errResponse(w, 404, "ASSET_UNAVAILABLE", "资产不存在")
-			return
-		}
-		ready := "READY"
-		definition := "原始缺口=max(生产需求×单位用量×损耗系数−当前可用量,0)"
-		if a.AssetID == "inventory-policy" {
-			ready = "NOT_APPLICABLE"
-			definition = "库存可用量口径需核对在途与占用；分析不等于交期承诺。"
-		}
-		items = append(items, map[string]any{"asset_id": a.AssetID, "resolved_version": "v1", "professional_content": map[string]any{"definition": definition, "as_of": "2026-04-02"}, "execution_readiness": ready, "usage_constraints": []string{"不承诺交期；不纳入替代料与后续到货"}, "related_refs": []any{}})
-	}
-	receipt := app.ID("context")
-	versions := map[string]string{}
-	for _, a := range req.Refs {
-		versions[a.AssetID] = "v1"
-	}
-	s.mu.Lock()
-	for key, old := range s.contexts {
-		if time.Now().After(old.Expires) {
-			delete(s.contexts, key)
-		}
-	}
-	if len(s.contexts) >= 10000 {
-		s.mu.Unlock()
-		errResponse(w, 503, "CAPABILITY_UNAVAILABLE", "上下文凭据容量已满")
-		return
-	}
-	s.contexts[receipt] = contextReceipt{Binding: contextBinding(p), Versions: versions, Expires: time.Now().Add(5 * time.Minute), Level: req.Level}
-	s.mu.Unlock()
-	api.Write(w, map[string]any{"items": items, "context_receipt": receipt})
-}
 func (s *Server) discover(w http.ResponseWriter, r *http.Request, p map[string]any) {
 	var req struct {
 		Channel string  `json:"channel"`
@@ -352,7 +240,9 @@ func (s *Server) executeService(w http.ResponseWriter, r *http.Request, p map[st
 			Order    string `json:"order_id"`
 			Quantity int    `json:"target_quantity"`
 		} `json:"arguments"`
-		Correlation map[string]string `json:"correlation_context"`
+		ExecutionOptions map[string]int    `json:"execution_options"`
+		Principal        map[string]string `json:"principal_context"`
+		Correlation      map[string]string `json:"correlation_context"`
 	}
 	digest, decodeErr := decodeRequest(r, &req)
 	if e := decodeErr; e != nil {
@@ -379,6 +269,12 @@ func (s *Server) executeService(w http.ResponseWriter, r *http.Request, p map[st
 	}
 	if req.Correlation["turn_id"] != p["turn_id"] || req.Correlation["application_release_id"] != p["application_release_id"] {
 		errResponse(w, 403, "AUTHORIZATION_DENIED", "执行关联与委托不一致")
+		return
+	}
+	if req.Principal["tenant_id"] != fmt.Sprint(p["tenant_id"]) ||
+		req.Principal["actor_user_id"] != fmt.Sprint(p["actor_user_id"]) ||
+		req.Principal["application_id"] != fmt.Sprint(p["application_id"]) {
+		errResponse(w, 403, "AUTHORIZATION_DENIED", "主体上下文与可信委托不一致")
 		return
 	}
 	result, e := Calculate(req.Arguments.Quantity)

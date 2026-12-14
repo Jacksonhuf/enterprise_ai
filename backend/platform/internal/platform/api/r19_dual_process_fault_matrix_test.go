@@ -137,12 +137,14 @@ func setupR19IntegratedDE(t *testing.T, extraEnv []string, postInitPython string
 	token := "r19-dual-process-token"
 	key := []byte("r19-dual-process-signing-key")
 	client := &cognitive.Client{ServiceToken: token, SigningKey: key}
+	a4 := newA4Fixture(t, key, token)
 	srv := &api.Server{
 		AllowDemoIdentities: true,
 		Store:               st,
 		Client:              client,
 		ServiceToken:        token,
 		SigningKey:          key,
+		ABCBaseURL:          a4.URL,
 	}
 	fgServer := httptest.NewServer(srv.Handler())
 	dataDir := t.TempDir()
@@ -156,9 +158,12 @@ func setupR19IntegratedDE(t *testing.T, extraEnv []string, postInitPython string
 	t.Cleanup(func() {
 		stopDE()
 		fgServer.Close()
+		a4.Close()
 	})
+	f := &fixture{t, st, fgServer, client, srv}
+	forceValidationOnlyModel(t, f)
 	return &r19DualProcessEnv{
-		fixture: &fixture{t, st, fgServer, client, srv},
+		fixture: f,
 		dataDir: dataDir,
 		fgURL:   fgServer.URL,
 		deURL:   deURL,
@@ -491,21 +496,37 @@ func TestR19DualProcessFgApiC2HttpFaultsAndPrincipalForwarding(t *testing.T) {
 		_ = json.NewDecoder(r.Body).Decode(&reqBody)
 		mu.Lock()
 		mode := c2Mode
-		lastC2Request = reqBody
+		if principal, ok := reqBody["principal_context"].(map[string]any); ok && len(principal) > 0 {
+			lastC2Request = reqBody
+		}
 		lastC2ReqID = r.Header.Get("X-Request-ID")
 		mu.Unlock()
 
 		switch mode {
 		case "ok_so1003":
 			w.Header().Set("Content-Type", "application/json")
+			queryIR, _ := reqBody["query_ir"].(map[string]any)
+			entity, _ := queryIR["entity_type"].(string)
+			row := map[string]any{}
+			switch entity {
+			case "CustomerOrder":
+				row = map[string]any{
+					"orderId": "SO1003", "itemId": "FG_B200", "quantity": 120,
+					"requestedDate": "2026-04-12", "orderPriority": "HIGH",
+				}
+			case "Inventory":
+				row = map[string]any{
+					"itemId": "FG_B200", "plantId": "PLANT1",
+					"onHand": 200, "inTransit": 0, "reserved": 0,
+				}
+			case "ProductionOrder":
+				row = map[string]any{"orderId": "SO1003", "forecastEnd": "2026-04-10"}
+			default:
+				http.Error(w, "unsupported entity", http.StatusBadRequest)
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"rows": []map[string]any{{
-					"orderId":       "SO1003",
-					"itemId":        "FG_B200",
-					"quantity":      120,
-					"requestedDate": "2026-04-12",
-					"orderPriority": "HIGH",
-				}},
+				"rows":      []map[string]any{row},
 				"row_count": 1,
 				"columns": []map[string]any{
 					{"name": "orderId", "data_type": "STRING"},

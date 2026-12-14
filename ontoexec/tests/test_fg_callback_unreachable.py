@@ -35,7 +35,7 @@ class CallbackUnreachableTests(unittest.TestCase):
                 clear=False,
             ):
                 client = TestClient(app)
-                r = client.post("/internal/v1/assets/discover", json={"query": ""}, headers=headers)
+                r = client.post("/internal/v1/services/discover", json={"channel": "INTERNAL_APPLICATION", "query": ""}, headers=headers)
         self.assertEqual(r.status_code, 403)
         self.assertEqual(r.json()["error"]["code"], "AUTHORIZATION_DENIED")
 

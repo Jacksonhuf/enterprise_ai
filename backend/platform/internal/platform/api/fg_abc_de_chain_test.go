@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -40,6 +41,24 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 				"asset":     map[string]any{"asset_id": "abc-live-metric"},
 				"execution": map[string]any{"status": "COMPATIBLE", "references": []any{}},
 			})
+		case "/api/a4/assets/inventory-policy/context", "/api/a4/assets/chip-gap-metric/context", "/api/a4/assets/6e06968946e1884650d4a753851ec88d/context", "/api/a4/assets/" + validationRuleAssetID + "/context":
+			assetID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/a4/assets/"), "/context")
+			kind, objectID := "B3_METHOD", "inventory-policy"
+			if assetID == validationRuleAssetID {
+				kind, objectID = "B2_RULE", "rule.fg.so1002_replenishment"
+			} else if assetID == "chip-gap-metric" || assetID == "6e06968946e1884650d4a753851ec88d" {
+				kind, objectID = "B2_METRIC", "metric-shortage-qty"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"level": r.URL.Query().Get("level"),
+				"asset": map[string]any{
+					"asset_id": assetID, "kind": kind, "name": "fixture asset", "status": "EFFECTIVE",
+					"version":          map[string]any{"package_version": "v1", "activation_revision": 1},
+					"professional_ref": map[string]any{"object_id": objectID},
+				},
+				"professional": map[string]any{"object_id": objectID, "definition": "fixture definition", "definition_digest": strings.Repeat("a", 64)},
+				"execution":    map[string]any{"status": "COMPATIBLE", "references": map[string]any{"config_ref": nil}},
+			})
 		default:
 			http.NotFound(w, r)
 		}
@@ -49,9 +68,7 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 	capture := filepath.Join(t.TempDir(), "abc-de-capture.jsonl")
 	t.Setenv("COGNARA_CONTRACT_CAPTURE", capture)
 	f := setupDE(t)
-	f.server.CatalogMode = "abc"
 	f.server.ABCBaseURL = a4.URL
-	f.server.CatalogSource = "ABC_A4"
 
 	discover := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5&domain_ref=supply&query=abc-live-metric", nil, 200))
 	if discover["catalog_source"] != "ABC_A4" {
@@ -75,10 +92,15 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 	p.Purpose = "application_turn"
 	execBody := map[string]any{
 		"capability_type": "BASIC_RULE",
-		"target":          map[string]string{"asset_id": "chip-gap-metric"},
+		"target":          map[string]string{"asset_id": validationRuleAssetID},
 		"payload": map[string]any{
 			"rule_ref": "rule.fg.so1002_replenishment",
 			"inputs":   map[string]any{"order_id": "SO1002", "target_quantity": 350},
+		},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": map[string]string{
+			"tenant_id": p.TenantID, "actor_user_id": p.UserID, "application_id": p.ApplicationID,
+			"application_release_id": p.ReleaseID, "turn_id": p.TurnID, "purpose": p.Purpose,
 		},
 		"correlation_context": map[string]string{
 			"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "abc-chain-msg", "tool_call_id": "abc-chain-tool",
@@ -87,9 +109,6 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 	if _, err := f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", execBody, "abc-de-exec-key"); err != nil {
 		t.Fatal(err)
 	}
-	f.server.CatalogMode = "bridge"
-	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 200)
-	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=STANDARD", nil, 200)
 	runExtendedContractCapture(t, f)
 
 	root := repoRoot(t)
@@ -126,7 +145,6 @@ func TestFGABCAssetPagesStayWithTheirCatalog(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(page)
 	}))
 	defer a4.Close()
-	f.server.CatalogMode = "abc"
 	f.server.ABCBaseURL = a4.URL
 	const discover = "/api/v1/cognitive/selectors/assets?limit=1"
 	first := decode(t, f.request("demo-engineer", "GET", discover, nil, 200))

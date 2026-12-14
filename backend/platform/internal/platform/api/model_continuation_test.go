@@ -189,10 +189,10 @@ func continuationFixture(t *testing.T, realDE, sqlite bool) (*fixture, *lostServ
 	loss.lose.Store(false)
 	p := configureContinuationModel(t, f)
 	id := f.session()
-	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]any{"query": "核查SO1002需求350", "disable_title": true}, 503)
+	raw := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]any{"query": "核查SO1002需求350", "disable_title": true}, 503)
 	v := f.store.Read().Sessions[id]
 	if v.PendingToolTurn == nil || v.PendingToolTurn.Continuation == nil || v.PendingToolTurn.PreparedAnswer != nil || len(v.Messages) != 0 {
-		t.Fatal("tool boundary not saved before failing inference")
+		t.Fatalf("tool boundary not saved before failing inference: %s", raw)
 	}
 	return f, loss, p, id, restart
 }
@@ -220,7 +220,7 @@ func TestModelContinuationResumesToolFreeAfterReopen(t *testing.T) {
 				p.fail.Store(false)
 				usage := len(f.store.Read().Usage)
 				out := decode(t, f.request("demo-user", "POST", path, map[string]any{}, 200))
-			if out["reasoning_resumed"] != true || out["tools_enabled"] != true || out["message_id"] != pending.AssistantMessageID {
+				if out["reasoning_resumed"] != true || out["tools_enabled"] != false || out["message_id"] != pending.AssistantMessageID {
 					t.Fatal(out)
 				}
 				current := f.store.Read().Sessions[id]
@@ -236,7 +236,7 @@ func TestModelContinuationResumesToolFreeAfterReopen(t *testing.T) {
 	}
 }
 
-func TestModelContinuationCanExecuteNewToolAfterRecovery(t *testing.T) {
+func TestModelContinuationRejectsNewToolAfterRecovery(t *testing.T) {
 	for _, realDE := range []bool{false, true} {
 		for _, sqlite := range []bool{false, true} {
 			t.Run(fmt.Sprintf("de=%t/sqlite=%t", realDE, sqlite), func(t *testing.T) {
@@ -245,14 +245,11 @@ func TestModelContinuationCanExecuteNewToolAfterRecovery(t *testing.T) {
 				p.moreToolsLimit.Store(1)
 				path := "/api/v1/sessions/" + id + "/recover"
 				before := loss.serviceCalls.Load()
-				out := decode(t, f.request("demo-user", "POST", path, map[string]any{}, 200))
-				if out["tools_enabled"] != true || out["reasoning_resumed"] != true {
-					t.Fatal(out)
-				}
+				f.request("demo-user", "POST", path, map[string]any{}, 503)
 				current := f.store.Read().Sessions[id]
-				if loss.serviceCalls.Load() != before+1 || current.PendingToolTurn != nil ||
-					current.ActiveTurnID != "" || len(current.Messages) != 2 {
-					t.Fatalf("recovered tool round did not commit once: calls=%d state=%+v",
+				if loss.serviceCalls.Load() != before || current.PendingToolTurn == nil ||
+					current.PendingToolTurn.PreparedAnswer != nil || current.ActiveTurnID == "" || len(current.Messages) != 0 {
+					t.Fatalf("rejected tool round mutated the original turn: calls=%d state=%+v",
 						loss.serviceCalls.Load(), current)
 				}
 			})

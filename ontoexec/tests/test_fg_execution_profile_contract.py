@@ -19,5 +19,4 @@ def test_execution_request_profile_drift_gate():
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "formal V0.3" in completed.stdout
-    assert "reviewed" in completed.stdout
+    assert "formal ExecutionRequest" in completed.stdout

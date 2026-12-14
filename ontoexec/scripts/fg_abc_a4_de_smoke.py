@@ -34,7 +34,6 @@ def main() -> int:
     env = os.environ.copy()
     env["COGNARA_SERVICE_TOKEN"] = token
     env["DE_FG_URL"] = f"http://127.0.0.1:{fg_port}"
-    env["FG_CATALOG_MODE"] = "abc"
     env["ABC_BASE_URL"] = f"http://127.0.0.1:{a4_port}"
     env.setdefault("DE_FG_DOWNSTREAM", "rules")
     env["DE_DATA_DIR"] = str(ONTOEXEC / ".fg_smoke_abc_data")

@@ -17,10 +17,14 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
+
+from runtime_a4_fixture import A4NotReadyFixture
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM = ROOT / "backend" / "platform"
@@ -64,9 +68,19 @@ def main() -> int:
             cwd=PLATFORM,
             check=True,
         )
-    subprocess.run([str(PREPARE), "--demo"], check=True, env=os.environ)
+    # Shared CI DSN retains PENDING rows from prior -race MySQL package tests;
+    # /ready counts the whole cognara_fg_outbox table, so clear before this smoke.
+    subprocess.run(
+        [str(PREPARE), "--demo", "--clear-pending-outbox"],
+        check=True,
+        env=os.environ,
+    )
 
     token = os.environ.get("COGNARA_SERVICE_TOKEN") or secrets.token_hex(16)
+    a4 = ThreadingHTTPServer(("127.0.0.1", 0), A4NotReadyFixture)
+    a4_thread = threading.Thread(target=a4.serve_forever, daemon=True)
+    a4_thread.start()
+    a4_url = f"http://127.0.0.1:{a4.server_port}"
     peer_port = free_port()
     peer_mock_port = free_port()
     fg_port = free_port()
@@ -80,6 +94,7 @@ def main() -> int:
         [
             str(BINARY),
             "--demo",
+            "--validation-only-model",
             f"--port={peer_port}",
             f"--mock-port={peer_mock_port}",
             "--data",
@@ -97,12 +112,14 @@ def main() -> int:
             "COGNARA_PLATFORM_URL": f"http://127.0.0.1:{peer_port}",
             "COGNARA_PEER_DELIVERY_URL": f"http://127.0.0.1:{peer_port}",
             "COGNARA_OUTBOX_FLUSH_INTERVAL_SEC": "1",
+            "ABC_BASE_URL": a4_url,
         }
     )
     fg = subprocess.Popen(
         [
             str(BINARY),
             "--demo",
+            "--validation-only-model",
             "--storage",
             "mysql",
             f"--port={fg_port}",
@@ -116,6 +133,7 @@ def main() -> int:
     )
     procs = [peer, fg]
     base = f"http://127.0.0.1:{fg_port}"
+    peer_base = f"http://127.0.0.1:{peer_port}"
 
     def stop(*_):
         for p in procs:
@@ -131,6 +149,7 @@ def main() -> int:
 
     try:
         deadline = time.monotonic() + 30
+        readiness: dict[str, str] = {}
         while time.monotonic() < deadline:
             if fg.poll() is not None or peer.poll() is not None:
                 fg_out = fg.stdout.read() if fg.stdout and fg.poll() is not None else ""
@@ -139,14 +158,24 @@ def main() -> int:
                     f"cognara-dev exited early (fg={fg.poll()}, peer={peer.poll()})\n"
                     f"fg output:\n{fg_out}\npeer output:\n{peer_out}"
                 )
-            try:
-                if http_json(base, "/ready").get("status") == "UP":
-                    break
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
-                pass
+            for name, address in (("producer", base), ("peer", peer_base)):
+                try:
+                    readiness[name] = str(
+                        http_json(address, "/ready", bearer="demo-admin").get(
+                            "status", "UNKNOWN"
+                        )
+                    )
+                except (
+                    urllib.error.URLError,
+                    TimeoutError,
+                    json.JSONDecodeError,
+                ):
+                    readiness[name] = "UNREACHABLE"
+            if readiness == {"producer": "UP", "peer": "UP"}:
+                break
             time.sleep(0.15)
         else:
-            raise RuntimeError("FG not ready")
+            raise RuntimeError(f"cognara-dev instances not ready: {readiness}")
 
         sid = http_json(
             base,
@@ -177,6 +206,8 @@ def main() -> int:
         raise RuntimeError(f"outbox still pending: {last_ready}")
     finally:
         stop()
+        a4.shutdown()
+        a4.server_close()
         if peer_data.exists():
             peer_data.unlink()
     return 1

@@ -145,6 +145,42 @@ const de = createServer(async (req, res) => {
 });
 await new Promise((resolve) => de.listen(18035, "127.0.0.1", resolve));
 
+const a4 = createServer((req, res) => {
+  if (req.method !== "GET") {
+    return sendJSON(res, 405, { error: { code: "METHOD_NOT_ALLOWED" } });
+  }
+  const requestURL = new URL(req.url || "/", "http://127.0.0.1:18082");
+  const prefix = "/api/a4/assets/";
+  const suffix = "/context";
+  if (
+    !requestURL.pathname.startsWith(prefix) ||
+    !requestURL.pathname.endsWith(suffix)
+  ) {
+    return sendJSON(res, 404, { error: { code: "ASSET_UNAVAILABLE" } });
+  }
+  const assetID = decodeURIComponent(
+    requestURL.pathname.slice(prefix.length, -suffix.length),
+  );
+  return sendJSON(res, 200, {
+    level: requestURL.searchParams.get("level") || "STANDARD",
+    asset: {
+      asset_id: assetID,
+      kind: "B2_METRIC",
+      name: "r12 smoke metric",
+      status: "EFFECTIVE",
+      version: { package_version: "v1", activation_revision: 1 },
+    },
+    professional: {
+      object_id: "metric-shortage-qty",
+      definition: "r12 smoke fixture",
+      definition_digest: "a".repeat(64),
+    },
+  });
+});
+await new Promise((resolve) =>
+  a4.listen(18082, "127.0.0.1", resolve),
+);
+
 const backendArgs = [
   "--demo",
   "--port",
@@ -162,8 +198,7 @@ const backend = spawn(
       ...process.env,
       COGNARA_SERVICE_TOKEN:
         process.env.COGNARA_SERVICE_TOKEN || "r12-gamma-browser-token",
-      FG_CATALOG_MODE: "bridge",
-      ABC_BASE_URL: "",
+      ABC_BASE_URL: process.env.ABC_BASE_URL || "http://127.0.0.1:18082",
     },
   },
 );
@@ -386,6 +421,7 @@ try {
 } finally {
   await browser?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));
+  await new Promise((resolve) => a4.close(resolve));
   backend.kill("SIGTERM");
   await new Promise((resolve) =>
     backend.exitCode !== null ? resolve() : backend.once("exit", resolve),

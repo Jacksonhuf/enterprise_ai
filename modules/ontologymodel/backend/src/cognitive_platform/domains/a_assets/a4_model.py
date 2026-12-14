@@ -175,6 +175,19 @@ class ContextQuery:
 
 
 @dataclass(frozen=True)
+class KnowledgeQuery(ContextQuery):
+    """Internal professional read. Conditions are supplied by the trusted host, never the request."""
+
+    include_optional: bool = False
+
+    def __post_init__(self):
+        super().__post_init__()
+        if (self.level is not ContextLevel.STANDARD or self.view is not View.CONSUMER
+                or type(self.include_optional) is not bool):
+            raise A4Error("INVALID_REQUEST")
+
+
+@dataclass(frozen=True)
 class ConsumerContextQuery(ContextQuery):
     """Select the HTTP consumer policy and wire projection on the existing reader."""
 

@@ -23,7 +23,6 @@ func TestAssetSelectorABCCatalogMode(t *testing.T) {
 	}))
 	defer a4.Close()
 	f := setup(t)
-	f.server.CatalogMode = "abc"
 	f.server.ABCBaseURL = a4.URL
 	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 200))
 	if out["catalog_source"] != "ABC_A4" {
@@ -35,7 +34,7 @@ func TestAssetSelectorABCCatalogMode(t *testing.T) {
 	}
 }
 
-func TestAssetSelectorDefaultsToA4WithoutCatalogModeOverride(t *testing.T) {
+func TestAssetSelectorUsesA4ByDefault(t *testing.T) {
 	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/a4/assets" {
 			t.Fatal(r.URL.Path)
@@ -44,8 +43,6 @@ func TestAssetSelectorDefaultsToA4WithoutCatalogModeOverride(t *testing.T) {
 	}))
 	defer a4.Close()
 	f := setup(t)
-	t.Setenv("FG_CATALOG_MODE", "")
-	f.server.CatalogMode = ""
 	f.server.ABCBaseURL = a4.URL
 	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 200))
 	if out["catalog_source"] != "ABC_A4" {
@@ -61,7 +58,6 @@ func TestAssetSelectorABCDoesNotFallBackToDE(t *testing.T) {
 			}))
 			defer a4.Close()
 			f := setup(t)
-			f.server.CatalogMode = "abc"
 			f.server.ABCBaseURL = a4.URL
 			f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, status)
 			f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context", nil, status)
@@ -84,7 +80,6 @@ func TestAssetSelectorABCContext(t *testing.T) {
 	}))
 	defer a4.Close()
 	f := setup(t)
-	f.server.CatalogMode = "abc"
 	f.server.ABCBaseURL = a4.URL
 	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/abc-only/context?level=EXECUTION_CONTEXT", nil, 200))
 	if out["execution_readiness"] != "NOT_READY" {
@@ -141,7 +136,6 @@ func TestAssetSelectorUsesAuthKitCookiePrincipalAndServiceDelegation(t *testing.
 			Audience: "cognitive-business",
 		}, nil
 	}
-	f.server.CatalogMode = "abc"
 	f.server.ABCBaseURL = a4.URL
 
 	assets := decode(t, f.requestHeaders("GET", "/api/v1/cognitive/selectors/assets?limit=5", map[string]string{
@@ -168,12 +162,11 @@ func TestAssetSelectorUsesAuthKitCookiePrincipalAndServiceDelegation(t *testing.
 	}
 }
 
-func TestAssetSelectorContextFallsBackDE(t *testing.T) {
+func TestAssetSelectorContextFailsClosedWithoutA4(t *testing.T) {
 	f := setup(t)
-	out := decode(t, f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=EXECUTION_CONTEXT", nil, 200))
-	if len(out["items"].([]any)) != 1 {
-		t.Fatal(out)
-	}
+	f.server.ABCBaseURL = ""
+	t.Setenv("ABC_BASE_URL", "")
+	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=EXECUTION_CONTEXT", nil, 503)
 }
 
 func (f *fixture) requestHeaders(method, path string, headers map[string]string, want int) []byte {
@@ -198,13 +191,6 @@ func (f *fixture) requestHeaders(method, path string, headers map[string]string,
 		f.t.Fatalf("%s %s: status%d want%d: %s", method, path, resp.StatusCode, want, out)
 	}
 	return out
-}
-
-func TestAssetSelectorInvalidCatalogModeFailsClosed(t *testing.T) {
-	f := setup(t)
-	f.server.CatalogMode = "unexpected"
-	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=5", nil, 503)
-	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context", nil, 503)
 }
 
 func TestToolOnlyReleaseSupportsRuntimeA4Discovery(t *testing.T) {
@@ -232,11 +218,11 @@ func TestToolOnlyReleaseSupportsRuntimeA4Discovery(t *testing.T) {
 func TestRuntimeStatusCatalogSource(t *testing.T) {
 	f := setup(t)
 	out := decode(t, f.request("demo-user", "GET", "/api/v1/cognitive/runtime-status", nil, 200))
-	if out["catalog_source"] != "DE_BRIDGE" {
+	if out["catalog_source"] != "ABC_A4" {
 		t.Fatal(out)
 	}
 	obs := out["observability"].(map[string]any)
-	if obs["catalog_source"] != "DE_BRIDGE" {
+	if obs["catalog_source"] != "ABC_A4" {
 		t.Fatal(obs)
 	}
 	if _, ok := obs["cognitive_url"]; !ok {

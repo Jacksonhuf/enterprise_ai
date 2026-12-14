@@ -5,47 +5,10 @@ import (
 	"strings"
 )
 
-const (
-	catalogModeABC    = "abc"
-	catalogModeBridge = "bridge"
-)
-
-func normalizeCatalogMode(mode string) string {
-	mode = strings.ToLower(strings.TrimSpace(mode))
-	if mode == "" {
-		return catalogModeABC
-	}
-	return mode
-}
-
-func envCatalogMode() string {
-	return normalizeCatalogMode(os.Getenv("FG_CATALOG_MODE"))
-}
+const catalogSourceABC = "ABC_A4"
 
 func envABCBaseURL() string {
 	return strings.TrimSpace(os.Getenv("ABC_BASE_URL"))
-}
-
-// ResolveCatalogSource labels the asset catalog authority for runtime-status and UI copy.
-func ResolveCatalogSource(mode, cognitiveURL string) string {
-	switch normalizeCatalogMode(mode) {
-	case catalogModeABC:
-		return "ABC_A4"
-	case catalogModeBridge:
-		if strings.TrimSpace(cognitiveURL) == "" {
-			return "FG_VALIDATION"
-		}
-		return "DE_BRIDGE"
-	default:
-		return "CONFIGURATION_INVALID"
-	}
-}
-
-func (s *Server) catalogMode() string {
-	if strings.TrimSpace(s.CatalogMode) != "" {
-		return normalizeCatalogMode(s.CatalogMode)
-	}
-	return envCatalogMode()
 }
 
 func (s *Server) abcBaseURL() string {
@@ -56,21 +19,5 @@ func (s *Server) abcBaseURL() string {
 }
 
 func (s *Server) effectiveCatalogSource() string {
-	if strings.TrimSpace(s.CatalogSource) != "" {
-		return s.CatalogSource
-	}
-	url := ""
-	if s.Client != nil {
-		url = s.Client.BaseURL
-	}
-	return ResolveCatalogSource(s.catalogMode(), url)
-}
-
-// deCatalogSource is the label when asset rows come from D/E discover.
-func (s *Server) deCatalogSource() string {
-	url := ""
-	if s.Client != nil {
-		url = s.Client.BaseURL
-	}
-	return ResolveCatalogSource(catalogModeBridge, url)
+	return catalogSourceABC
 }

@@ -57,6 +57,19 @@
 - ARCH-CR-024的技术PoC计划及组件选型有未确认项目，已回写可确定的交接索引，不能当作产品功能承诺。
 - 第一、第二阶段原文件及第三阶段V0.2原文件均保留不变。旧状态仅在第2—7章作为历史登记快照出现；任何后续使用者必须先读本章。
 
+### 0.4 T04 受控增量登记（2026-12-13）
+
+按 §8.3 续编，经用户 O-AP2 确认。下表 APPLIED 仅指[技术架构 V0.3 第 15 章](./03_platform_technical_architecture_consolidated_v0.3.md)已增补，NO_CHANGE 保留原职责。原 CAP、DEC 编号、业务 V1.2、产品 V1.1、技术 V0.3 与 §8.2 的历史未决项不变。参见[审定正文和逐项依据](../../modules/ontologymodel/docs/07-optimization/06-execution-records/T04-05O_ABC优化最终收口与正式工程基线交付执行报告.md)及[技术验收证据](../../modules/ontologymodel/docs/07-optimization/06-execution-records/T04-05N_ABC整体测试与跨模块端到端联调执行报告.md)。
+
+| 修订 | 原范围 | 类型及来源 | 设计状态 | 回写 | 独立技术验证 | 影响与待签 |
+|---|---|---|---|---|---|---|
+| ARCH-CR-027 | CAP-004，DEC-004/005/037，产品 §5.2，架构 §6.1 已有目录与按需聚合 | A §2.2～2.7，05K/N，CLARIFY | 目标 CONFIRMED | APPLIED §15.1 | 内部 LOCAL_REAL_VERIFIED | Go 多根消费及外部字段 OPEN，默认预算不变 |
+| ARCH-CR-028 | CAP-005～008，DEC-006/034/037，产品 §5.3、6.2，架构 §4.2～4.4 已分离模型、映射和运行 | 05B/C-R1/D/E，CLARIFY | CONFIRMED | APPLIED §15.2 | 本机三槽 REAL_COMPONENT_VERIFIED | 不放宽组合发布、重试和运行门禁。共享并发 OPEN |
+| ARCH-CR-029 | CAP-009/011/012，DEC-008，产品 §6.3，架构 §6.2 已要求正式定义和验证 | B 专题、05G/H/I/M，ADD | 目标 CONFIRMED | APPLIED §15.3 | 固定供给 LOCAL_REAL_VERIFIED，规则策略 CONTRACT_PASS | decimal、v2、QuantityCalculation 外部表达和 D 状态 OPEN |
+| ARCH-CR-030 | CAP-015～020，DEC-009，产品 §6.4，架构 §6.2 五类知识 | B §1～7、05L/M，CLARIFY | CONFIRMED | APPLIED §15.4 | 局部 LOCAL_REAL_VERIFIED，条件 PENDING | F/D/E 的条件来源、历史兼容与执行 OPEN |
+| ARCH-CR-031 | CAP-021/022，DEC-010～012/033/034，产品 §7，架构 §4.4～4.5、6.3 已区分持有、引用与虚拟访问 | A §2.8、05F/I/M/N，CLARIFY | CONFIRMED | APPLIED §15.5 | 本机限定 REAL_COMPONENT_VERIFIED | 共享来源、图账号级只读、G2/D3 关联 OPEN |
+| ARCH-CR-032 | CAP-013/014，DEC-014/015/019/022/027～029/031，产品 §§2～3、8～11、17，架构 §§6.4～6.7 | 05K～O 延期决定及原职责，NO_CHANGE | 原职责 CONFIRMED，专题 DEFERRED，模板 PROPOSED | APPLIED §15.6 | 真实对端 NOT_RUN | 不替对端签认，不指定知识库存储和产品 |
+
 ## 第1章 原V0.2文档定位与修订原则（历史快照；当前以第0章和第8章为准）
 
 ### 1.1 V0.2当时权威关系（历史）

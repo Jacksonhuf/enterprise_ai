@@ -112,24 +112,11 @@ func (s *Server) runOutboxFlush(ctx context.Context) (delivered int, err error) 
 				}
 				continue
 			}
-			if ctx.Err() != nil {
-				continue // Do not advance unattempted/orphan rows after interruption.
-			}
-			// not ready in plan (missing audit): apply same backoff as FlushOutboxEntries
-			if e.Kind == "audit.mirror" {
-				found := false
-				for _, row := range st.Audit {
-					if row.ID == e.RefEventID {
-						found = true
-						break
-					}
-				}
-				if !found {
-					e.Attempts++
-					backoff := time.Duration(min(60, 1<<min(e.Attempts, 6))) * time.Second
-					e.NextAttemptAt = now.Add(backoff).UTC().Format(time.RFC3339Nano)
-				}
-			}
+			// Planner skipped this row (future NextAttemptAt, missing audit on
+			// the full read, or non-mirror kind). Leave it unchanged: operational
+			// commits omit audit history on MySQL, so a "missing audit" backoff
+			// here falsely bumps Attempts and pushes NextAttemptAt on every
+			// worker tick, starving retries inside short E2E deadlines.
 		}
 		return nil
 	})

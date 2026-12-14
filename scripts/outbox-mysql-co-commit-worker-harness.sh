@@ -10,6 +10,6 @@ if [[ -z "${COGNARA_TEST_MYSQL_DSN:-}" ]]; then
   exit 1
 fi
 go test -p 1 -count=1 ./internal/platform/api/ \
-  -run 'TestMySQLTurnCoCommitOutboxWorkerE2E$|TestMySQLTurnCoCommitOutboxWorkerReconcileE2E$|TestTurnPersistCreatesAuditOutboxMySQLSchema9$' \
+  -run 'TestMySQLTurnCoCommitOutboxWorkerE2E$|TestMySQLTurnCoCommitOutboxWorkerReconcileE2E$|TestMySQLOutboxFlushPreservesFutureBackoff$|TestTurnPersistCreatesAuditOutboxMySQLSchema9$' \
   -timeout 8m
 echo "outbox mysql co-commit worker harness OK"

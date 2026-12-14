@@ -1,3 +1,5 @@
+//go:build weknora_host_bridge
+
 package api
 
 import (
@@ -9,7 +11,6 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 	"github.com/Tencent/WeKnora/internal/types"
-	"github.com/Tencent/WeKnora/internal/types/interfaces"
 )
 
 const (
@@ -37,8 +38,8 @@ var canonicalHostGroups = []hostGroupSpec{
 // into the F/G governance.IdentityDirectory contract. All queries are strictly
 // tenant-scoped and fail closed when a user is inactive, suspended, or missing.
 type HostIdentityDirectory struct {
-	members      interfaces.TenantMemberRepository
-	users        interfaces.UserRepository
+	members      legacyTenantMemberReader
+	users        legacyUserReader
 	defaultScope string
 	sourceName   string
 }
@@ -46,8 +47,8 @@ type HostIdentityDirectory struct {
 // NewHostIdentityDirectory builds a host-backed IdentityDirectory. Both
 // repositories are required so membership and account active state stay in sync.
 func NewHostIdentityDirectory(
-	members interfaces.TenantMemberRepository,
-	users interfaces.UserRepository,
+	members legacyTenantMemberReader,
+	users legacyUserReader,
 	defaultScope string,
 ) (*HostIdentityDirectory, error) {
 	if members == nil {

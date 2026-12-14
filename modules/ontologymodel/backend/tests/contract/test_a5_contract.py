@@ -7,7 +7,8 @@ from mysql.connector import Error
 from pydantic import ValidationError
 import pytest
 
-from backend.tests.unit.test_a5_mapping import APP, EVIDENCE, ROOT, Memory, fixture
+from backend.tests.contract.test_t04_a5_publish_gate import publication_fixture
+from backend.tests.unit.test_a5_mapping import APP, EVIDENCE, ROOT, fixture
 from cognitive_platform.domains.a_assets.a5_model import A5Error, Candidate, FormalRevision
 from cognitive_platform.domains.a_assets.a5_mysql import MySQLRepository
 from cognitive_platform.shared.errors import AuthorizationDenied
@@ -65,8 +66,8 @@ def test_explicit_ddl_is_a5_only():
 
 
 def test_formal_release_is_independent_of_saved_revisions():
-    store = Memory()
-    service, _, _, _, _, candidates = fixture(store)
+    setup = publication_fixture()
+    service, candidates = setup.a5, setup.candidates
     mapping_id = "formal-fixture"
     base = service.create(EVIDENCE, mapping_id, candidates["A"])
     assert service.get_formal_revision(EVIDENCE, mapping_id) is None
@@ -92,7 +93,8 @@ def test_formal_release_is_independent_of_saved_revisions():
 
 
 def test_formal_actions_require_scope_and_publish_revalidates_exact_dependencies():
-    service, _, c1, _, policy, candidates = fixture()
+    setup = publication_fixture()
+    service, c1, policy, candidates = setup.a5, setup.c1, setup.policy, setup.candidates
     mapping_id = "formal-scopes"
     first = service.create(EVIDENCE, mapping_id, candidates["A"])
     resource = first.candidate.resources[0]
@@ -117,8 +119,8 @@ def test_formal_actions_require_scope_and_publish_revalidates_exact_dependencies
 
 
 def test_concurrent_publications_compete_on_the_formal_generation(monkeypatch):
-    store = Memory()
-    service, _, _, _, _, candidates = fixture(store)
+    setup = publication_fixture()
+    store, service, candidates = setup.store, setup.a5, setup.candidates
     mapping_id = "formal-race"
     service.create(EVIDENCE, mapping_id, candidates["A"])
     service.publish(EVIDENCE, mapping_id, 1, expected_generation=0)

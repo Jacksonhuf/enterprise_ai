@@ -1,0 +1,82 @@
+{
+  "status": "PROPOSED_PENDING_AUTHENTICATED_PREFLIGHT_AND_APPROVAL",
+  "release_manifest_sha256": "3d49ed209c43e513714be3bc9615c130562a9b6390facaf9d68c4d5080826125",
+  "mysql": {
+    "host": "127.0.0.1",
+    "port": 3306,
+    "expected_historical_uuid_sha256_prefix": "6b9d0cbbf615",
+    "schemas": [
+      {
+        "schema": "ontology_demo_database",
+        "replace": [
+          "atp_commitments",
+          "bom_alternatives",
+          "bom_headers",
+          "bom_items",
+          "component_items",
+          "customer_orders",
+          "customers",
+          "finished_items",
+          "inventory",
+          "inventory_inbound",
+          "item_suppliers",
+          "operation_dependencies",
+          "operations",
+          "production_orders",
+          "purchase_orders",
+          "routing_alternatives",
+          "routing_operation_dependencies",
+          "routing_operations",
+          "routings",
+          "suppliers",
+          "work_center_calendar",
+          "work_center_maintenance_schedule",
+          "work_center_setup_matrix",
+          "work_center_shifts",
+          "work_centers"
+        ],
+        "create": [
+          "customer_contracts",
+          "items",
+          "metric_results",
+          "plants",
+          "quality_certifications",
+          "storage_locations"
+        ]
+      },
+      {
+        "schema": "cognitive_platform_data",
+        "replace": [
+          "atp_commitments",
+          "inventory",
+          "inventory_inbound",
+          "purchase_orders",
+          "work_center_calendar",
+          "work_center_maintenance_schedule",
+          "work_center_shifts"
+        ],
+        "create": [
+          "customer_orders",
+          "metric_results",
+          "operations",
+          "production_orders"
+        ]
+      }
+    ],
+    "new_metadata_schema": "cognitive_platform_metadata"
+  },
+  "neo4j": {
+    "host": "127.0.0.1",
+    "bolt_port": 7687,
+    "container": "manufacturing-neo4j",
+    "data_volume": "manufacturing_neo4j_data",
+    "database_unconfirmed": "neo4j",
+    "legacy_dataset": "be04-supply-chain",
+    "legacy_batch_unconfirmed": "300edcc0-1f74-423b-9be6-7772443db937",
+    "legacy_node_label": "BE04Entity",
+    "legacy_batch_label": "BE04LoadBatch",
+    "next_label": "T04SupplyChain",
+    "expected_boundary_edges": 0
+  },
+  "historical_test_schemas": "PROTECTED"
+}

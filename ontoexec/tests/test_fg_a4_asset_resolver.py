@@ -107,6 +107,7 @@ def test_context_maps_to_frozen_asset_context_shape() -> None:
             "asset_name": "ABC-VAL supply chain",
             "professional_ref": {"domain": "abc-val", "object_id": "supply-chain"},
             "activation_revision": 1,
+            "object_id": "supply-chain",
         },
         "execution_readiness": "READY",
         "usage_constraints": [
@@ -119,6 +120,13 @@ def test_context_maps_to_frozen_asset_context_shape() -> None:
                 "revision": 1,
                 "digest": CONFIG_DIGEST,
             }
+        },
+        "asset": {
+            "kind": None,
+            "status": "EFFECTIVE",
+            "professional_ref": {"domain": "abc-val", "object_id": "supply-chain"},
+            "digest": None,
+            "lifecycle_revision": 1,
         },
     }
 

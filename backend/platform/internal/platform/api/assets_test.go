@@ -24,16 +24,17 @@ func TestMetricReceiptBindingAndIdempotency(t *testing.T) {
 	p.ReleaseID = "release-seed-1"
 	p.TurnID = "metric-turn"
 	p.Purpose = "application_turn"
-	getContext := func(level string) string {
-		t.Helper()
-		raw, e := f.client.Do(context.Background(), p, "POST", "/internal/v1/assets/context", map[string]any{"asset_refs": []app.AssetRef{{AssetID: "chip-gap-metric"}}, "level": level}, "")
-		if e != nil {
-			t.Fatal(e)
-		}
-		return decode(t, raw)["context_receipt"].(string)
+	body := map[string]any{
+		"capability_type":   "BASIC_METRIC",
+		"target":            map[string]string{"asset_id": "chip-gap-metric"},
+		"payload":           map[string]any{"parameters": map[string]any{"order_id": "SO1002", "target_quantity": 350}},
+		"execution_options": map[string]int{"max_rows": 100},
+		"principal_context": principalContextBody(p),
+		"correlation_context": map[string]string{
+			"turn_id": p.TurnID, "application_release_id": p.ReleaseID,
+			"assistant_message_id": "metric-message", "tool_call_id": "metric-tool",
+		},
 	}
-	receipt := getContext("EXECUTION_CONTEXT")
-	body := map[string]any{"capability_type": "BASIC_METRIC", "target": map[string]string{"asset_id": "chip-gap-metric"}, "payload": map[string]any{"parameters": map[string]any{"order_id": "SO1002", "target_quantity": 350}}, "preconditions": map[string]string{"context_receipt": receipt}, "correlation_context": map[string]string{"turn_id": p.TurnID, "application_release_id": p.ReleaseID, "assistant_message_id": "metric-message", "tool_call_id": "metric-tool"}}
 	run := func(key string) ([]byte, error) {
 		return f.client.Do(context.Background(), p, "POST", "/internal/v1/executions", body, key)
 	}
@@ -69,22 +70,12 @@ func TestMetricReceiptBindingAndIdempotency(t *testing.T) {
 	p.Purpose = "application_turn"
 	body["payload"] = map[string]any{"parameters": map[string]any{"order_id": "SO1002", "target_quantity": 351}}
 	expect("metric-key", 409)
-	p.TurnID = "another-turn"
-	body["correlation_context"].(map[string]string)["turn_id"] = p.TurnID
-	expect("other-turn", 409)
-	p.TurnID = "metric-turn"
-	body["correlation_context"].(map[string]string)["turn_id"] = p.TurnID
-	p.UserID = "demo-engineer"
-	expect("other-user", 409)
-	p.UserID = "demo-user"
-	body["preconditions"] = map[string]string{"context_receipt": "fabricated"}
-	expect("forged", 409)
-	body["preconditions"] = map[string]string{"context_receipt": getContext("STANDARD")}
-	expect("summary-is-not-executable", 409)
-	body["preconditions"] = map[string]string{"context_receipt": receipt}
+	body["principal_context"].(map[string]any)["actor_user_id"] = "spoofed-user"
+	expect("forged", 403)
+	body["principal_context"] = principalContextBody(p)
 	body["execution_options"] = map[string]int{"max_rows": 0}
 	expect("bad-option", 400)
-	delete(body, "execution_options")
+	body["execution_options"] = map[string]int{"max_rows": 100}
 	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/grant-metric-context", nil, 200)
 	expect("revoked-context", 403)
 }

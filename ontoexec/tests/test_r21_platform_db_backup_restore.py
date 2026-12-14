@@ -19,7 +19,6 @@ from app import (
     fg_abort_signal,
     fg_cancel,
     fg_cancel_intent,
-    fg_context_receipt,
     fg_events,
     fg_idempotency,
     fg_in_flight,
@@ -228,11 +227,6 @@ class PlatformDatabaseBackupRestoreTests(unittest.TestCase):
                 "actions": ["service.invoke"],
             },
         )
-        receipt = fg_context_receipt.issue_context_receipt(
-            principal,
-            {"metric-1": "v1"},
-            "EXECUTION_CONTEXT",
-        )
         fg_events.enqueue_outbox(
             "usage-events",
             {},
@@ -268,7 +262,6 @@ class PlatformDatabaseBackupRestoreTests(unittest.TestCase):
         })
         files = (
             fg_idempotency._path(),
-            fg_context_receipt._path(),
             fg_events._outbox_path(),
             fg_cancel._path(),
             fg_cancel_intent._path(),
@@ -302,7 +295,6 @@ class PlatformDatabaseBackupRestoreTests(unittest.TestCase):
             )["execution_id"],
             "exe_snapshot_1",
         )
-        self.assertIn(receipt, fg_context_receipt._load())
         self.assertEqual(
             fg_events._load_outbox()[0]["event"]["event_id"],
             "snapshot-event-1",

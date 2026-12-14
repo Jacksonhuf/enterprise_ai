@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Tencent/WeKnora/internal/models/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -46,8 +47,31 @@ func fixtureModel(t *testing.T, toolArgs string) (*Registry, *atomic.Int32) {
 		}
 		var chunk any
 		if !hasResult {
-			if len(req.Tools) != 2 {
-				t.Errorf("expected only the two selected controlled tools, got %d", len(req.Tools))
+			wantTools := map[string]bool{
+				"cognitive_execute":           true,
+				"cognitive_call_service":      true,
+				"cognitive_discover_assets":   true,
+				"cognitive_get_asset_context": true,
+				"cognitive_update_plan":       true,
+			}
+			if len(req.Tools) != len(wantTools) {
+				t.Errorf("expected the five selected controlled tools, got %d", len(req.Tools))
+			}
+			for _, raw := range req.Tools {
+				tool, _ := raw.(map[string]any)
+				function, _ := tool["function"].(map[string]any)
+				name, _ := function["name"].(string)
+				if !wantTools[name] {
+					t.Errorf("unexpected controlled tool %q", name)
+				}
+				params, _ := function["parameters"].(map[string]any)
+				if len(params) == 0 {
+					t.Errorf("controlled tool %q missing parameters schema", name)
+				}
+				delete(wantTools, name)
+			}
+			if len(wantTools) != 0 {
+				t.Errorf("missing controlled tools: %v", wantTools)
 			}
 			chunk = map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "provider-call", "type": "function", "function": map[string]any{"name": "cognitive_call_service", "arguments": toolArgs}}}}, "finish_reason": "tool_calls"}}}
 		} else {
@@ -209,11 +233,76 @@ func TestUnselectedServiceAndIdentityInjectionNeverDispatch(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 		}))
 		engine := &Engine{Models: models, Client: &cognitive.Client{BaseURL: service.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, Authorize: func(governance.Principal, string, string, string) bool { return true }}
-		result, _ := engine.Run(context.Background(), runtimeRequest(t))
+		result, e := engine.Run(context.Background(), runtimeRequest(t))
 		service.Close()
 		if dispatched.Load() != 0 || result.ExecutionID != "" || len(result.ServiceResult) != 0 {
 			t.Fatal("invalid tool call dispatched or acquired business evidence")
 		}
+		if e == nil && !strings.Contains(result.Content, "尚不能生成业务结论") {
+			t.Fatalf("unsafe call should not yield a verified business answer: %+v", result)
+		}
+	}
+}
+
+func TestSoftRejectedWriteToolAllowsModelRetry(t *testing.T) {
+	t.Setenv("COGNARA_TEST_MODEL_KEY", "local-protocol-fixture-key")
+	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
+	var modelCalls atomic.Int32
+	modelHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		modelCalls.Add(1)
+		toolResults := 0
+		for _, message := range req.Messages {
+			if message["role"] == "tool" {
+				toolResults++
+			}
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		args := `{"service_id":"unselected","arguments":{"order_id":"SO1002","target_quantity":350}}`
+		if toolResults >= 1 {
+			args = `{"service_id":"replenishment-gap","arguments":{"order_id":"SO1002","target_quantity":350}}`
+		}
+		if toolResults < 2 {
+			chunk := map[string]any{"choices": []any{map[string]any{
+				"index": 0,
+				"delta": map[string]any{"tool_calls": []any{map[string]any{
+					"index": 0, "id": fmt.Sprintf("retry-call-%d", toolResults+1), "type": "function",
+					"function": map[string]any{"name": "cognitive_call_service", "arguments": args},
+				}}},
+				"finish_reason": "tool_calls",
+			}}}
+			data, _ := json.Marshal(chunk)
+			fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", data)
+			return
+		}
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"已按授权服务完成缺口核对。\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer modelHost.Close()
+	models, err := New([]ModelConfig{{ID: "fixture-model", Name: "fixture", Model: "fixture", BaseURL: modelHost.URL + "/v1", APIKeyEnv: "COGNARA_TEST_MODEL_KEY", HTTP: modelHost.Client()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var serviceCalls atomic.Int32
+	serviceHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serviceCalls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"status":"SUCCESS","result":{"summary":"原始缺口276.6"},"step_executions":[{"execution_id":"execution-retry"}]}`)
+	}))
+	defer serviceHost.Close()
+	engine := &Engine{
+		Models:    models,
+		Client:    &cognitive.Client{BaseURL: serviceHost.URL, ServiceToken: "fixture", SigningKey: []byte("fixture-key")},
+		Authorize: func(governance.Principal, string, string, string) bool { return true },
+	}
+	out, err := engine.Run(context.Background(), runtimeRequest(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if modelCalls.Load() != 3 || serviceCalls.Load() != 1 || out.ExecutionID != "execution-retry" {
+		t.Fatalf("soft reject did not allow a successful retry: model=%d service=%d out=%+v", modelCalls.Load(), serviceCalls.Load(), out)
 	}
 }
 func TestRegistryNoCredentialLeakAndDefaultDeny(t *testing.T) {
@@ -280,20 +369,21 @@ func TestContextOnlyToolCanProduceVerifiedAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	contextHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/internal/v1/assets/context" {
+	a4Host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/a4/context-bundle" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"items":[{"asset_id":"inventory-policy","resolved_version":"v1"}],"context_receipt":"opaque"}`)
+		fmt.Fprint(w, `{"contract_revision":"a4.context-bundle.consumer.v1","status":"OK","view":"CONSUMER","level":"STANDARD","observed_at":"2026-12-13T00:00:00Z","depth":1,"primary":[{"asset_id":"inventory-policy","exact":{"version":"v1","digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","activation_revision":1}}],"contents":[{"reference":{"asset_id":"inventory-policy"},"label":"渠道库存管理制度","asset_kind":"B3_METHOD","source":"B3","content":{"name":"渠道库存管理制度"}}],"relations":[],"followup":[],"completeness":"COMPLETE","limits":[],"truncated":false,"warnings":[]}`)
 	}))
-	defer contextHost.Close()
+	defer a4Host.Close()
 	request := runtimeRequest(t)
 	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "inventory-policy"}}
 	request.Release.Config.CapabilityRefs.ToolNames = []string{"cognitive_get_asset_context"}
 	engine := &Engine{
 		Models:    models,
-		Client:    &cognitive.Client{BaseURL: contextHost.URL, ServiceToken: "fixture", SigningKey: []byte("fixture-key")},
+		Client:    &cognitive.Client{BaseURL: "http://127.0.0.1:1", ServiceToken: "fixture", SigningKey: []byte("fixture-key")},
+		ABC:       &abc.Client{BaseURL: a4Host.URL},
 		Authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
 	result, err := engine.Run(context.Background(), request)

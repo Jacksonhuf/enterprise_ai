@@ -132,7 +132,7 @@ def _c_asset(env: dict, ctx: dict) -> str:
             if not digest:
                 raise DeError("ASSET_UNAVAILABLE", "B2 专业定义缺少摘要",
                               detail={"asset_id": asset_id, "object_id": object_id})
-            ctx["asset"] = {
+            asset = {
                 "id": asset_id,
                 "version": version,
                 "status": asset_meta.get("status") or "EFFECTIVE",
@@ -146,9 +146,10 @@ def _c_asset(env: dict, ctx: dict) -> str:
                 "handler_ref": handler,
                 "execution_readiness": item.get("execution_readiness") or "PROFESSIONAL_ONLY",
             }
-            if ctx["asset"]["status"] != "EFFECTIVE":
+            if asset["status"] != "EFFECTIVE":
                 raise DeError("ASSET_UNAVAILABLE", "B2 资产未生效",
-                              detail={"asset_id": asset_id, "status": ctx["asset"]["status"]})
+                              detail={"asset_id": asset_id, "status": asset["status"]})
+            ctx["asset"] = asset
             return f"{asset_id}@{version} B2 专业资产已核验"
         if item.get("execution_readiness") != "READY":
             raise DeError(
@@ -192,6 +193,38 @@ def _c_asset(env: dict, ctx: dict) -> str:
         if not asset:
             raise DeError("ASSET_UNAVAILABLE", f"资产不存在：{asset_id}",
                           detail={"asset_id": asset_id, "known": sorted(assets)})
+        asset = dict(asset)
+        asset_kind = str(asset.get("kind") or "")
+        if asset_kind in ("B2_METRIC", "B2_RULE"):
+            from . import capabilities_ext
+
+            expected = "BASIC_METRIC" if asset_kind == "B2_METRIC" else "BASIC_RULE"
+            if env["capability_type"] != expected:
+                raise DeError("CAPABILITY_UNAVAILABLE",
+                              "B2 资产与能力类型不匹配",
+                              detail={"asset_kind": asset_kind,
+                                      "capability_type": env["capability_type"]})
+            object_id = asset.get("b2_object_id") or asset.get("object_id")
+            handler = asset.get("handler_ref") or (
+                capabilities_ext.B2_METRIC_HANDLERS.get(object_id)
+                if asset_kind == "B2_METRIC"
+                else capabilities_ext.B2_RULE_HANDLERS.get(object_id)
+            )
+            if not handler:
+                raise DeError("CAPABILITY_UNAVAILABLE",
+                              "B2 资产尚未绑定受控处理器",
+                              detail={"asset_id": asset_id, "object_id": object_id,
+                                      "asset_kind": asset_kind})
+            digest = asset.get("digest")
+            if not digest:
+                raise DeError("ASSET_UNAVAILABLE", "B2 专业定义缺少摘要",
+                              detail={"asset_id": asset_id, "object_id": object_id})
+            asset.update({
+                "id": asset_id,
+                "b2_object_id": object_id,
+                "handler_ref": handler,
+                "execution_readiness": asset.get("execution_readiness") or "READY",
+            })
 
     if asset.get("status") != "EFFECTIVE":
         raise DeError("ASSET_UNAVAILABLE", f"资产状态为 {asset.get('status')}",

@@ -8,12 +8,21 @@ import (
 	"strings"
 	"time"
 
+	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
 // Persist only an already verified final answer. Intermediate reasoning cannot be resumed from this record.
-func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal, session app.Session, turn string, user, answer app.Message, disableTitle bool) error {
+func (s *Server) prepareModelAnswer(
+	ctx context.Context,
+	p governance.Principal,
+	session app.Session,
+	turn string,
+	user, answer app.Message,
+	history []agentruntime.ResourceCheck,
+	disableTitle bool,
+) error {
 	return s.applySessionMutation(ctx, func(st *app.State) error {
 		v, ok := st.Sessions[session.ID]
 		if !ok || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.AppID != p.ApplicationID || v.ActiveTurnID != turn ||
@@ -42,6 +51,14 @@ func (s *Server) prepareModelAnswer(ctx context.Context, p governance.Principal,
 			}
 		}
 		pending.PreparedAnswer = &answer
+		if len(history) > 0 {
+			pending.HistoryResources = make([]app.ResourceUse, 0, len(history))
+			for _, resource := range history {
+				pending.HistoryResources = append(pending.HistoryResources, app.ResourceUse(resource))
+			}
+		} else if existing := v.PendingToolTurn; existing != nil {
+			pending.HistoryResources = append([]app.ResourceUse(nil), existing.HistoryResources...)
+		}
 		pending.Continuation = nil
 		pending.ResumeLeaseID = ""
 		pending.ResumeLeaseUntil = 0
@@ -109,6 +126,9 @@ func validatePreparedModelAnswer(session app.Session) error {
 			}
 		}
 		return nil
+	}
+	if err := validateHistoricalModelResources(pending.HistoryResources); err != nil {
+		return err
 	}
 	if len(pending.Calls) == 0 || answer.ExecutionID == "" {
 		return bad()
@@ -180,6 +200,25 @@ func (s *Server) authorizePreparedModelAnswer(st app.State, p governance.Princip
 		if !s.canResource(st, p, c.Type, c.ID, c.Action) {
 			return fail(403, "AUTHORIZATION_DENIED", "模型答案资源授权已撤销")
 		}
+	}
+	for _, c := range session.PendingToolTurn.HistoryResources {
+		if !s.canResource(st, p, c.Type, c.ID, c.Action) {
+			return fail(403, "AUTHORIZATION_DENIED", "模型答案历史资源授权已撤销")
+		}
+	}
+	return nil
+}
+
+func validateHistoricalModelResources(resources []app.ResourceUse) error {
+	seen := map[app.ResourceUse]bool{}
+	for _, resource := range resources {
+		if resource.ID == "" || seen[resource] ||
+			(resource.Type != "SERVICE" || resource.Action != "service.invoke") &&
+				(resource.Type != "ASSET" || resource.Action != "execution.invoke" &&
+					resource.Action != "asset.context.read" && resource.Action != "asset.discover") {
+			return fail(409, "REFERENCE_NOT_READY", "模型答案历史资源凭据不完整")
+		}
+		seen[resource] = true
 	}
 	return nil
 }

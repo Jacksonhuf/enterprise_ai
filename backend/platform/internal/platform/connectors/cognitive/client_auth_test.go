@@ -120,7 +120,7 @@ func TestCognitiveClientContractCaptureOptIn(t *testing.T) {
 	p, _ := governance.DemoIdentity("demo-user")
 
 	stubClient := &Client{BaseURL: host.URL, ServiceToken: "configured-token", SigningKey: key}
-	if _, err := stubClient.Do(context.Background(), p, http.MethodPost, "/internal/v1/assets/discover", map[string]any{}, ""); err != nil {
+	if _, err := stubClient.Do(context.Background(), p, http.MethodPost, "/internal/v1/executions", map[string]any{}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(capturePath); !errors.Is(err, os.ErrNotExist) {
@@ -133,7 +133,7 @@ func TestCognitiveClientContractCaptureOptIn(t *testing.T) {
 		SigningKey:              key,
 		ContractCaptureProvider: "de-fg-api",
 	}
-	if _, err := realClient.Do(context.Background(), p, http.MethodPost, "/internal/v1/assets/discover", map[string]any{}, ""); err != nil {
+	if _, err := realClient.Do(context.Background(), p, http.MethodPost, "/internal/v1/executions", map[string]any{}, ""); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(capturePath)
@@ -148,7 +148,7 @@ func TestCognitiveClientContractCaptureOptIn(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
 		t.Fatal(err)
 	}
-	if rec["provider"] != "de-fg-api" || rec["path"] != "/internal/v1/assets/discover" {
+	if rec["provider"] != "de-fg-api" || rec["path"] != "/internal/v1/executions" {
 		t.Fatalf("unexpected capture record: %#v", rec)
 	}
 }

@@ -27,7 +27,7 @@ class RequestValidationErrorTests(unittest.TestCase):
         self.assertEqual(errors, [], [error.message for error in errors])
 
     def test_missing_json_body_is_safe_invalid_request(self):
-        response = TestClient(app).post("/internal/v1/assets/context")
+        response = TestClient(app).post("/internal/v1/service-executions")
         self.assertEqual(response.status_code, 400, response.text)
         body = response.json()
         self.assertRegex(body["request_id"], r"^request_[0-9a-f]{32}$")
@@ -46,7 +46,7 @@ class RequestValidationErrorTests(unittest.TestCase):
         for raw in ('{"private":"unfinished"', '["private-array"]'):
             with self.subTest(raw=raw):
                 response = TestClient(app).post(
-                    "/internal/v1/assets/context",
+                    "/internal/v1/service-executions",
                     content=raw,
                     headers={"Content-Type": "application/json"},
                 )
@@ -60,7 +60,7 @@ class RequestValidationErrorTests(unittest.TestCase):
 
     def test_error_request_id_preserves_valid_and_replaces_invalid_header(self):
         valid = TestClient(app).post(
-            "/internal/v1/assets/context",
+            "/internal/v1/service-executions",
             headers={"X-Request-ID": "safe_request-1"},
         )
         self.assertEqual(valid.status_code, 400, valid.text)
@@ -69,7 +69,7 @@ class RequestValidationErrorTests(unittest.TestCase):
         self.assert_error_envelope(valid.json())
 
         invalid = TestClient(app).post(
-            "/internal/v1/assets/context",
+            "/internal/v1/service-executions",
             headers={"X-Request-ID": "private value!"},
         )
         self.assertEqual(invalid.status_code, 400, invalid.text)

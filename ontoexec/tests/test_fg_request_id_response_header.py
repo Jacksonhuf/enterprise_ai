@@ -20,7 +20,7 @@ class RequestIDResponseHeaderTests(unittest.TestCase):
         self.client.close()
 
     def test_valid_success_and_error_ids_are_echoed(self):
-        for path in ("/healthz", "/internal/v1/assets/context"):
+        for path in ("/healthz", "/internal/v1/operations/status"):
             with self.subTest(path=path):
                 response = self.client.get(
                     path,

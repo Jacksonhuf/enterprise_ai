@@ -8,7 +8,6 @@ import (
 	"time"
 
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/types"
 )
 
 func resultDigest(raw []byte) string {
@@ -30,7 +29,7 @@ func (*planTool) Parameters() json.RawMessage {
 	return json.RawMessage(`{"type":"object","additionalProperties":false,"required":["expected_revision","reason","steps"],"properties":{"expected_revision":{"type":"integer","minimum":0,"maximum":3},"reason":{"type":"string","minLength":1,"maxLength":200},"steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","additionalProperties":false,"required":["key","title","capability_type"],"properties":{"key":{"type":"string","minLength":1,"maxLength":64},"title":{"type":"string","minLength":1,"maxLength":160},"capability_type":{"type":"string","enum":["ASSET_DISCOVERY","ASSET_CONTEXT","RELATIONAL_SEMANTIC_QUERY","BASIC_METRIC","BASIC_RULE","GRAPH_QUERY","DOCUMENT_RETRIEVAL","SERVICE_EXECUTION"]},"asset_id":{"type":"string","maxLength":128},"depends_on":{"type":"array","maxItems":8,"items":{"type":"string","maxLength":64}},"input_refs":{"type":"array","maxItems":8,"items":{"type":"string","maxLength":128}},"logical_inputs":{"type":"object"}}}}}}`)
 }
 
-func (t *planTool) Execute(ctx context.Context, args json.RawMessage) (*types.ToolResult, error) {
+func (t *planTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResult, error) {
 	var draft app.PlanRevisionDraft
 	if strictDecode(args, &draft) != nil {
 		return t.fail(fmt.Errorf("invalid plan arguments"))
@@ -76,10 +75,10 @@ func (t *planTool) Execute(ctx context.Context, args json.RawMessage) (*types.To
 	if err != nil {
 		return t.fail(err)
 	}
-	return &types.ToolResult{Success: true, Output: string(output)}, nil
+	return &ToolResult{Success: true, Output: string(output)}, nil
 }
 
-func (t *planTool) fail(err error) (*types.ToolResult, error) {
+func (t *planTool) fail(err error) (*ToolResult, error) {
 	t.run.mu.Lock()
 	t.run.failure = err
 	t.run.mu.Unlock()
@@ -111,7 +110,9 @@ func (t *serviceTool) beginPlanStep(ctx context.Context, key, capability, assetI
 	t.mu.Lock()
 	if t.plan == nil || t.savePlanState == nil {
 		t.mu.Unlock()
-		return "", fmt.Errorf("plan step correlation is unavailable")
+		// Models often invent plan_step_key before creating a plan. Ignore the
+		// orphan key so authorized tools can still run without correlation.
+		return "", nil
 	}
 	plan := app.CloneExecutionPlan(t.plan)
 	var selected *app.PlanStep
@@ -221,6 +222,48 @@ func (t *serviceTool) finishPlanDispatchError(ctx context.Context, key string, d
 	safeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	_ = t.finishPlanStep(safeCtx, key, status, "", "", "", "", "", errorCode)
+}
+
+// releasePlanStep resets a RUNNING step to READY after a recoverable soft
+// reject that never dispatched. Models may retry the same plan_step_key.
+func (t *serviceTool) releasePlanStep(ctx context.Context, key string) {
+	if key == "" {
+		return
+	}
+	t.mu.Lock()
+	if t.plan == nil || t.savePlanState == nil {
+		t.mu.Unlock()
+		return
+	}
+	plan := app.CloneExecutionPlan(t.plan)
+	var selected *app.PlanStep
+	for index := range plan.Steps {
+		if plan.Steps[index].Key == key {
+			selected = &plan.Steps[index]
+			break
+		}
+	}
+	if selected == nil || selected.Status != app.PlanStepRunning {
+		t.mu.Unlock()
+		return
+	}
+	selected.Status = app.PlanStepReady
+	selected.ToolCallID = ""
+	selected.ErrorCode = ""
+	app.RecomputePlanStatus(plan)
+	save := t.savePlanState
+	t.mu.Unlock()
+	safeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := save(safeCtx, plan); err != nil {
+		t.mu.Lock()
+		t.failure = err
+		t.mu.Unlock()
+		return
+	}
+	t.mu.Lock()
+	t.plan = plan
+	t.mu.Unlock()
 }
 
 // addPlanCorrelation adds the optional public correlation fields accepted by

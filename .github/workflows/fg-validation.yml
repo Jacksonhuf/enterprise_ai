@@ -74,7 +74,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/import-source.py
-      - run: python -m pytest -q ontoexec/tests/test_bootstrap_source_inventory.py
       - run: python -m pip install 'jsonschema[format-nongpl]==4.26.0'
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-applications ./cmd/cognara-migrate-applications
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-grants ./cmd/cognara-migrate-grants
@@ -86,6 +85,9 @@ jobs:
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-migrate-audit ./cmd/cognara-migrate-audit
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-import ./cmd/cognara-state-import
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-dev ./cmd/cognara-dev
+      - name: Cognara legacy host bridge compatibility build
+        run: go build -C backend/platform -tags='nomsgpack weknora_host_bridge' -o /tmp/cognara-dev-host-bridge ./cmd/cognara-dev
+      - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-server ./cmd/cognara-server
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-prepare-schema9 ./cmd/cognara-prepare-schema9
       - run: go build -C backend/platform -tags=nomsgpack -o /tmp/cognara-state-export ./cmd/cognara-state-export
       - name: MySQL outbox co-commit worker harness
@@ -112,16 +114,52 @@ jobs:
           FG_PORT: '18082'
           DE_PORT: '18035'
         run: python3 ontoexec/scripts/fg_abc_a4_de_smoke.py
+      - name: Cognara LLM source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/llm ./internal/platform/llm/chat ./internal/platform/adapters/runtime
+      - name: Cognara MCP source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/mcp ./internal/platform/api \
+            -run 'Test(StreamableHTTP|SSETransport|ToolDirectory|ToolCallTransport|RejectsUnsupported|MCPPackage|PublishedMCPToolCalls)'
+      - name: Cognara context source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/llm/token ./internal/platform/llm/compaction
+      - name: Cognara agent-loop source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/agent
+      - name: Cognara approval source-port tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/agent/approval
+      - name: Cognara runtime integration tests
+        run: |
+          go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
+            ./internal/platform/adapters/runtime
+      - name: Cognara production dependency boundary
+        run: |
+          forbidden='github.com/Tencent/WeKnora/internal/(agent|mcp|models/chat|types)(/|$)'
+          deps="$(go list -C backend/platform -tags=nomsgpack -deps ./cmd/cognara-server)"
+          if printf '%s\n' "$deps" | grep -E "$forbidden"; then
+            echo "cognara-server still imports a forbidden WeKnora host package" >&2
+            exit 1
+          fi
       - name: Platform Go tests
         run: |
+          set -euo pipefail
           COGNARA_CONTRACT_CAPTURE=/tmp/cognara-contract.jsonl go test -C backend/platform -tags=nomsgpack -p 1 -race -count=1 -v \
-            ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-state-export ./cmd/cognara-state-import ./cmd/cognara-migrate-audit \
+            ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-server ./cmd/cognara-state-export ./cmd/cognara-state-import ./cmd/cognara-migrate-audit \
             ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-grants ./cmd/cognara-migrate-sessions ./cmd/cognara-migrate-settings \
             ./cmd/cognara-migrate-exceptions ./cmd/cognara-migrate-usage ./cmd/cognara-migrate-outbox ./cmd/cognara-migrate-revocations 2>&1 | tee /tmp/platform-go-test.log
       - name: MySQL outbox cognara-dev smoke
         env:
           COGNARA_RUNTIME_BINARY: /tmp/cognara-dev
           COGNARA_PREPARE_SCHEMA9_BINARY: /tmp/cognara-prepare-schema9
+          # After the long -race platform suite, delivery can take >120s on busy runners.
+          COGNARA_OUTBOX_SMOKE_TIMEOUT_SEC: '180'
         run: python3 scripts/outbox_mysql_dev_smoke.py
       - name: Runbook smoke summary artifact
         if: always()

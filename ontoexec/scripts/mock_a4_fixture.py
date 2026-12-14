@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal BE-09-shaped A4 HTTP fixture for F/G FG_CATALOG_MODE=abc local/CI smoke.
+"""Minimal BE-09-shaped A4 HTTP fixture for F/G local/CI smoke.
 
 Does not require cognitive_platform MySQL or trusted a4_request wiring.
 
@@ -31,6 +31,22 @@ FIXTURE_ITEMS: list[dict[str, Any]] = [
         "status": "EFFECTIVE",
         "domains": ["supply"],
         "lifecycle_revision": 2,
+    },
+    {
+        "asset_id": "inventory-policy",
+        "kind": "B3_METHOD",
+        "name": "渠道库存管理制度",
+        "status": "EFFECTIVE",
+        "domains": ["supply"],
+        "lifecycle_revision": 1,
+    },
+    {
+        "asset_id": "chip-gap-metric",
+        "kind": "B2_METRIC",
+        "name": "物料原始缺口",
+        "status": "EFFECTIVE",
+        "domains": ["supply"],
+        "lifecycle_revision": 1,
     },
 ]
 

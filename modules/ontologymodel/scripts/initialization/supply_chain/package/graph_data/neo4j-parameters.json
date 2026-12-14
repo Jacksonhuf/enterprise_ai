@@ -1,0 +1,3624 @@
+{
+  "schema": [
+    {
+      "parameters": {},
+      "query": "CREATE CONSTRAINT t04_supply_chain_iri IF NOT EXISTS FOR (n:T04SupplyChain) REQUIRE n.iri IS UNIQUE"
+    }
+  ],
+  "transaction": [
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-01",
+            "properties": {
+              "alternate_item_id": "M005",
+              "alternative_id": "ALT-01",
+              "bom_line_id": "BL-02",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "plant_id": "P-N",
+              "status": "APPROVED",
+              "substitution_ratio": "0.5000",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-02",
+            "properties": {
+              "alternate_item_id": "M006",
+              "alternative_id": "ALT-02",
+              "bom_line_id": "BL-02",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "plant_id": "P-N",
+              "status": "REJECTED",
+              "substitution_ratio": "1",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-03",
+            "properties": {
+              "alternate_item_id": "M006",
+              "alternative_id": "ALT-03",
+              "bom_line_id": "BL-04",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "plant_id": "P-N",
+              "status": "APPROVED",
+              "substitution_ratio": "1",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-04",
+            "properties": {
+              "alternate_item_id": "M007",
+              "alternative_id": "ALT-04",
+              "bom_line_id": "BL-05",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "plant_id": "P-N",
+              "status": "APPROVED",
+              "substitution_ratio": "1",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-05",
+            "properties": {
+              "alternate_item_id": "M008",
+              "alternative_id": "ALT-05",
+              "bom_line_id": "BL-03",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "plant_id": "P-N",
+              "status": "APPROVED",
+              "substitution_ratio": "1",
+              "unit": "EA"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:AlternativeItem, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 7,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMHeader/BH-01",
+            "properties": {
+              "bom_id": "BH-01",
+              "bom_version": "V2",
+              "effective_from": "2026-06-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "status": "RELEASED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMHeader/BH-02",
+            "properties": {
+              "bom_id": "BH-02",
+              "bom_version": "V1",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "M001",
+              "plant_id": "P-N",
+              "status": "RELEASED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMHeader/BH-OLD",
+            "properties": {
+              "bom_id": "BH-OLD",
+              "bom_version": "V1",
+              "effective_from": "2026-01-01",
+              "effective_to": "2026-06-01",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "status": "RELEASED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMHeader/BH-S1",
+            "properties": {
+              "bom_id": "BH-S1",
+              "bom_version": "V1",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P001",
+              "plant_id": "P-S",
+              "status": "RELEASED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "properties": {
+              "bom_id": "BH-P2",
+              "bom_version": "V1",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P002",
+              "plant_id": "P-N",
+              "status": "RELEASED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "properties": {
+              "bom_id": "BH-P3",
+              "bom_version": "V1",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P003",
+              "plant_id": "P-N",
+              "status": "RELEASED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "properties": {
+              "bom_id": "BH-P4",
+              "bom_version": "V1",
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P004",
+              "plant_id": "P-N",
+              "status": "RELEASED"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:BOMHeader, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 25,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-01",
+            "properties": {
+              "bom_id": "BH-01",
+              "bom_line_id": "BL-01",
+              "component_item_id": "M001",
+              "line_no": 1,
+              "quantity_per": "1",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-02",
+            "properties": {
+              "bom_id": "BH-01",
+              "bom_line_id": "BL-02",
+              "component_item_id": "M002",
+              "line_no": 2,
+              "quantity_per": "3",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-03",
+            "properties": {
+              "bom_id": "BH-01",
+              "bom_line_id": "BL-03",
+              "component_item_id": "M004",
+              "line_no": 3,
+              "quantity_per": "1",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-04",
+            "properties": {
+              "bom_id": "BH-02",
+              "bom_line_id": "BL-04",
+              "component_item_id": "M003",
+              "line_no": 4,
+              "quantity_per": "2",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-05",
+            "properties": {
+              "bom_id": "BH-02",
+              "bom_line_id": "BL-05",
+              "component_item_id": "M004",
+              "line_no": 5,
+              "quantity_per": "1",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-06",
+            "properties": {
+              "bom_id": "BH-OLD",
+              "bom_line_id": "BL-06",
+              "component_item_id": "M002",
+              "line_no": 6,
+              "quantity_per": "2",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-07",
+            "properties": {
+              "bom_id": "BH-S1",
+              "bom_line_id": "BL-07",
+              "component_item_id": "M002",
+              "line_no": 7,
+              "quantity_per": "1",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-1",
+            "properties": {
+              "bom_id": "BH-P2",
+              "bom_line_id": "BL-P2-1",
+              "component_item_id": "M006",
+              "line_no": 1,
+              "quantity_per": "1",
+              "scrap_rate": "0.0500",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-2",
+            "properties": {
+              "bom_id": "BH-P2",
+              "bom_line_id": "BL-P2-2",
+              "component_item_id": "M007",
+              "line_no": 2,
+              "quantity_per": "2",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-3",
+            "properties": {
+              "bom_id": "BH-P2",
+              "bom_line_id": "BL-P2-3",
+              "component_item_id": "M008",
+              "line_no": 3,
+              "quantity_per": "3",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-4",
+            "properties": {
+              "bom_id": "BH-P2",
+              "bom_line_id": "BL-P2-4",
+              "component_item_id": "M009",
+              "line_no": 4,
+              "quantity_per": "4",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-5",
+            "properties": {
+              "bom_id": "BH-P2",
+              "bom_line_id": "BL-P2-5",
+              "component_item_id": "M010",
+              "line_no": 5,
+              "quantity_per": "5",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-6",
+            "properties": {
+              "bom_id": "BH-P2",
+              "bom_line_id": "BL-P2-6",
+              "component_item_id": "M011",
+              "line_no": 6,
+              "quantity_per": "6",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-1",
+            "properties": {
+              "bom_id": "BH-P3",
+              "bom_line_id": "BL-P3-1",
+              "component_item_id": "M007",
+              "line_no": 1,
+              "quantity_per": "1",
+              "scrap_rate": "0.0500",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-2",
+            "properties": {
+              "bom_id": "BH-P3",
+              "bom_line_id": "BL-P3-2",
+              "component_item_id": "M008",
+              "line_no": 2,
+              "quantity_per": "2",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-3",
+            "properties": {
+              "bom_id": "BH-P3",
+              "bom_line_id": "BL-P3-3",
+              "component_item_id": "M009",
+              "line_no": 3,
+              "quantity_per": "3",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-4",
+            "properties": {
+              "bom_id": "BH-P3",
+              "bom_line_id": "BL-P3-4",
+              "component_item_id": "M010",
+              "line_no": 4,
+              "quantity_per": "4",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-5",
+            "properties": {
+              "bom_id": "BH-P3",
+              "bom_line_id": "BL-P3-5",
+              "component_item_id": "M011",
+              "line_no": 5,
+              "quantity_per": "5",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-6",
+            "properties": {
+              "bom_id": "BH-P3",
+              "bom_line_id": "BL-P3-6",
+              "component_item_id": "M012",
+              "line_no": 6,
+              "quantity_per": "6",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-1",
+            "properties": {
+              "bom_id": "BH-P4",
+              "bom_line_id": "BL-P4-1",
+              "component_item_id": "M008",
+              "line_no": 1,
+              "quantity_per": "1",
+              "scrap_rate": "0.0500",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-2",
+            "properties": {
+              "bom_id": "BH-P4",
+              "bom_line_id": "BL-P4-2",
+              "component_item_id": "M009",
+              "line_no": 2,
+              "quantity_per": "2",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-3",
+            "properties": {
+              "bom_id": "BH-P4",
+              "bom_line_id": "BL-P4-3",
+              "component_item_id": "M010",
+              "line_no": 3,
+              "quantity_per": "3",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-4",
+            "properties": {
+              "bom_id": "BH-P4",
+              "bom_line_id": "BL-P4-4",
+              "component_item_id": "M011",
+              "line_no": 4,
+              "quantity_per": "4",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-5",
+            "properties": {
+              "bom_id": "BH-P4",
+              "bom_line_id": "BL-P4-5",
+              "component_item_id": "M012",
+              "line_no": 5,
+              "quantity_per": "5",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-6",
+            "properties": {
+              "bom_id": "BH-P4",
+              "bom_line_id": "BL-P4-6",
+              "component_item_id": "M013",
+              "line_no": 6,
+              "quantity_per": "6",
+              "scrap_rate": "0",
+              "unit": "EA"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:BOMLevel, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Customer/C01",
+            "properties": {
+              "customer_id": "C01",
+              "customer_name": "样板客户 1",
+              "priority_level": "STRATEGIC"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Customer/C02",
+            "properties": {
+              "customer_id": "C02",
+              "customer_name": "样板客户 2",
+              "priority_level": "STRATEGIC"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Customer/C03",
+            "properties": {
+              "customer_id": "C03",
+              "customer_name": "样板客户 3",
+              "priority_level": "STANDARD"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Customer/C04",
+            "properties": {
+              "customer_id": "C04",
+              "customer_name": "样板客户 4",
+              "priority_level": "STANDARD"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Customer/C05",
+            "properties": {
+              "customer_id": "C05",
+              "customer_name": "样板客户 5",
+              "priority_level": "STANDARD"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:Customer, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/CustomerContract/CV-01",
+            "properties": {
+              "allows_substitution": 1,
+              "contract_id": "CT-01",
+              "contract_version_id": "CV-01",
+              "customer_id": "C01",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "status": "EFFECTIVE",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01",
+              "version": 1
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/CustomerContract/CV-02",
+            "properties": {
+              "allows_substitution": 0,
+              "contract_id": "CT-02",
+              "contract_version_id": "CV-02",
+              "customer_id": "C02",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "status": "EFFECTIVE",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01",
+              "version": 1
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/CustomerContract/CV-03",
+            "properties": {
+              "allows_substitution": 0,
+              "contract_id": "CT-03",
+              "contract_version_id": "CV-03",
+              "customer_id": "C03",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "status": "EFFECTIVE",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01",
+              "version": 1
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/CustomerContract/CV-04",
+            "properties": {
+              "allows_substitution": 0,
+              "contract_id": "CT-04",
+              "contract_version_id": "CV-04",
+              "customer_id": "C04",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "status": "EFFECTIVE",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01",
+              "version": 1
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/CustomerContract/CV-05",
+            "properties": {
+              "allows_substitution": 0,
+              "contract_id": "CT-05",
+              "contract_version_id": "CV-05",
+              "customer_id": "C05",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "status": "EFFECTIVE",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01",
+              "version": 1
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:CustomerContract, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 14,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M002",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M002",
+              "item_id": "M002",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M003",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M003",
+              "item_id": "M003",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M004",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M004",
+              "item_id": "M004",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M005",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M005",
+              "item_id": "M005",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M006",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M006",
+              "item_id": "M006",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M007",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M007",
+              "item_id": "M007",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M008",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M008",
+              "item_id": "M008",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M009",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M009",
+              "item_id": "M009",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M010",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M010",
+              "item_id": "M010",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M011",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M011",
+              "item_id": "M011",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M012",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M012",
+              "item_id": "M012",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M013",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M013",
+              "item_id": "M013",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M014",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M014",
+              "item_id": "M014",
+              "procurement_mode": "BUY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M015",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 0,
+              "item_category": "COMPONENT",
+              "item_description": "供应链物料 M015",
+              "item_id": "M015",
+              "procurement_mode": "BUY"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:Item:ComponentItem, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 4,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/P001",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 0,
+              "is_finished": 1,
+              "item_category": "MTO",
+              "item_description": "供应链物料 P001",
+              "item_id": "P001",
+              "procurement_mode": "MAKE"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/P002",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 0,
+              "is_finished": 1,
+              "item_category": "MTO",
+              "item_description": "供应链物料 P002",
+              "item_id": "P002",
+              "procurement_mode": "MAKE"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/P003",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 0,
+              "is_finished": 1,
+              "item_category": "MTO",
+              "item_description": "供应链物料 P003",
+              "item_id": "P003",
+              "procurement_mode": "MAKE"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/P004",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 0,
+              "is_finished": 1,
+              "item_category": "MTO",
+              "item_description": "供应链物料 P004",
+              "item_id": "P004",
+              "procurement_mode": "MAKE"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:Item:FinishedItem, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 1,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Item/M001",
+            "properties": {
+              "base_unit": "EA",
+              "is_component": 1,
+              "is_finished": 1,
+              "item_category": "MTO",
+              "item_description": "供应链物料 M001",
+              "item_id": "M001",
+              "procurement_mode": "MAKE"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:Item:FinishedItem:ComponentItem, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 9,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-01",
+            "properties": {
+              "item_id": "M005",
+              "plant_id": "P-N",
+              "qualification_id": "QUAL-01",
+              "status": "APPROVED",
+              "supplier_id": "S01",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-02",
+            "properties": {
+              "item_id": "M002",
+              "plant_id": "P-N",
+              "qualification_id": "QUAL-02",
+              "status": "APPROVED",
+              "supplier_id": "S02",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-03",
+            "properties": {
+              "item_id": "M003",
+              "plant_id": "P-N",
+              "qualification_id": "QUAL-03",
+              "status": "APPROVED",
+              "supplier_id": "S03",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-04",
+            "properties": {
+              "item_id": "M004",
+              "plant_id": "P-N",
+              "qualification_id": "QUAL-04",
+              "status": "APPROVED",
+              "supplier_id": "S04",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-05",
+            "properties": {
+              "item_id": "M006",
+              "plant_id": "P-N",
+              "qualification_id": "QUAL-05",
+              "status": "APPROVED",
+              "supplier_id": "S05",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-06",
+            "properties": {
+              "item_id": "M007",
+              "plant_id": "P-N",
+              "qualification_id": "QUAL-06",
+              "status": "APPROVED",
+              "supplier_id": "S01",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-07",
+            "properties": {
+              "item_id": "M008",
+              "plant_id": "P-N",
+              "qualification_id": "QUAL-07",
+              "status": "APPROVED",
+              "supplier_id": "S02",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-08",
+            "properties": {
+              "item_id": "M009",
+              "plant_id": "P-N",
+              "qualification_id": "QUAL-08",
+              "status": "APPROVED",
+              "supplier_id": "S03",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-S02",
+            "properties": {
+              "item_id": "M002",
+              "plant_id": "P-S",
+              "qualification_id": "QUAL-S02",
+              "status": "APPROVED",
+              "supplier_id": "S02",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:ItemSupplier, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 18,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-1",
+            "properties": {
+              "operation_name": "工序模板 1-1",
+              "operation_sequence": 1,
+              "routing_id": "RT-01",
+              "routing_operation_id": "RO-1-1",
+              "standard_hours": "1",
+              "wc_id": "WC-N1"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-2",
+            "properties": {
+              "operation_name": "工序模板 1-2",
+              "operation_sequence": 2,
+              "routing_id": "RT-01",
+              "routing_operation_id": "RO-1-2",
+              "standard_hours": "2",
+              "wc_id": "WC-N2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-3",
+            "properties": {
+              "operation_name": "工序模板 1-3",
+              "operation_sequence": 3,
+              "routing_id": "RT-01",
+              "routing_operation_id": "RO-1-3",
+              "standard_hours": "3",
+              "wc_id": "WC-N3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-1",
+            "properties": {
+              "operation_name": "工序模板 2-1",
+              "operation_sequence": 1,
+              "routing_id": "RT-02",
+              "routing_operation_id": "RO-2-1",
+              "standard_hours": "1",
+              "wc_id": "WC-N1"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-2",
+            "properties": {
+              "operation_name": "工序模板 2-2",
+              "operation_sequence": 2,
+              "routing_id": "RT-02",
+              "routing_operation_id": "RO-2-2",
+              "standard_hours": "2",
+              "wc_id": "WC-N2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-3",
+            "properties": {
+              "operation_name": "工序模板 2-3",
+              "operation_sequence": 3,
+              "routing_id": "RT-02",
+              "routing_operation_id": "RO-2-3",
+              "standard_hours": "3",
+              "wc_id": "WC-N3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-1",
+            "properties": {
+              "operation_name": "工序模板 3-1",
+              "operation_sequence": 1,
+              "routing_id": "RT-03",
+              "routing_operation_id": "RO-3-1",
+              "standard_hours": "1",
+              "wc_id": "WC-N1"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-2",
+            "properties": {
+              "operation_name": "工序模板 3-2",
+              "operation_sequence": 2,
+              "routing_id": "RT-03",
+              "routing_operation_id": "RO-3-2",
+              "standard_hours": "2",
+              "wc_id": "WC-N2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-3",
+            "properties": {
+              "operation_name": "工序模板 3-3",
+              "operation_sequence": 3,
+              "routing_id": "RT-03",
+              "routing_operation_id": "RO-3-3",
+              "standard_hours": "3",
+              "wc_id": "WC-N3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-1",
+            "properties": {
+              "operation_name": "工序模板 4-1",
+              "operation_sequence": 1,
+              "routing_id": "RT-04",
+              "routing_operation_id": "RO-4-1",
+              "standard_hours": "1",
+              "wc_id": "WC-N1"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-2",
+            "properties": {
+              "operation_name": "工序模板 4-2",
+              "operation_sequence": 2,
+              "routing_id": "RT-04",
+              "routing_operation_id": "RO-4-2",
+              "standard_hours": "2",
+              "wc_id": "WC-N2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-3",
+            "properties": {
+              "operation_name": "工序模板 4-3",
+              "operation_sequence": 3,
+              "routing_id": "RT-04",
+              "routing_operation_id": "RO-4-3",
+              "standard_hours": "3",
+              "wc_id": "WC-N3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-1",
+            "properties": {
+              "operation_name": "工序模板 5-1",
+              "operation_sequence": 1,
+              "routing_id": "RT-05",
+              "routing_operation_id": "RO-5-1",
+              "standard_hours": "1",
+              "wc_id": "WC-N1"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-2",
+            "properties": {
+              "operation_name": "工序模板 5-2",
+              "operation_sequence": 2,
+              "routing_id": "RT-05",
+              "routing_operation_id": "RO-5-2",
+              "standard_hours": "2",
+              "wc_id": "WC-N2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-3",
+            "properties": {
+              "operation_name": "工序模板 5-3",
+              "operation_sequence": 3,
+              "routing_id": "RT-05",
+              "routing_operation_id": "RO-5-3",
+              "standard_hours": "3",
+              "wc_id": "WC-N3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-1",
+            "properties": {
+              "operation_name": "工序模板 6-1",
+              "operation_sequence": 1,
+              "routing_id": "RT-06",
+              "routing_operation_id": "RO-6-1",
+              "standard_hours": "1",
+              "wc_id": "WC-N1"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-2",
+            "properties": {
+              "operation_name": "工序模板 6-2",
+              "operation_sequence": 2,
+              "routing_id": "RT-06",
+              "routing_operation_id": "RO-6-2",
+              "standard_hours": "2",
+              "wc_id": "WC-N2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-3",
+            "properties": {
+              "operation_name": "工序模板 6-3",
+              "operation_sequence": 3,
+              "routing_id": "RT-06",
+              "routing_operation_id": "RO-6-3",
+              "standard_hours": "3",
+              "wc_id": "WC-N3"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:OperationTemplate, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 2,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "properties": {
+              "plant_id": "P-N",
+              "plant_name": "北厂"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Plant/P-S",
+            "properties": {
+              "plant_id": "P-S",
+              "plant_name": "南厂"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:Plant, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 8,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-01",
+            "properties": {
+              "cert_id": "CERT-01",
+              "purpose": "SUBSTITUTION",
+              "qualification_id": "QUAL-01",
+              "status": "APPROVED",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-02",
+            "properties": {
+              "cert_id": "CERT-02",
+              "purpose": "SUBSTITUTION",
+              "qualification_id": "QUAL-02",
+              "status": "APPROVED",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-03",
+            "properties": {
+              "cert_id": "CERT-03",
+              "purpose": "SUBSTITUTION",
+              "qualification_id": "QUAL-03",
+              "status": "APPROVED",
+              "valid_from": "2026-01-01",
+              "valid_to": "2026-05-31"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-04",
+            "properties": {
+              "cert_id": "CERT-04",
+              "purpose": "SUBSTITUTION",
+              "qualification_id": "QUAL-04",
+              "status": "APPROVED",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-05",
+            "properties": {
+              "cert_id": "CERT-05",
+              "purpose": "SUBSTITUTION",
+              "qualification_id": "QUAL-05",
+              "status": "APPROVED",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-06",
+            "properties": {
+              "cert_id": "CERT-06",
+              "purpose": "SUBSTITUTION",
+              "qualification_id": "QUAL-06",
+              "status": "APPROVED",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-07",
+            "properties": {
+              "cert_id": "CERT-07",
+              "purpose": "SUBSTITUTION",
+              "qualification_id": "QUAL-07",
+              "status": "APPROVED",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-08",
+            "properties": {
+              "cert_id": "CERT-08",
+              "purpose": "SUBSTITUTION",
+              "qualification_id": "QUAL-08",
+              "status": "APPROVED",
+              "valid_from": "2026-01-01",
+              "valid_to": "2027-01-01"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:QualityCertification, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 6,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "properties": {
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "routing_id": "RT-01",
+              "routing_version": "V2",
+              "status": "APPROVED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "properties": {
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P001",
+              "plant_id": "P-N",
+              "routing_id": "RT-02",
+              "routing_version": "V1",
+              "status": "APPROVED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Routing/RT-03",
+            "properties": {
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P002",
+              "plant_id": "P-N",
+              "routing_id": "RT-03",
+              "routing_version": "V1",
+              "status": "APPROVED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Routing/RT-04",
+            "properties": {
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P003",
+              "plant_id": "P-N",
+              "routing_id": "RT-04",
+              "routing_version": "V1",
+              "status": "APPROVED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Routing/RT-05",
+            "properties": {
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "P004",
+              "plant_id": "P-N",
+              "routing_id": "RT-05",
+              "routing_version": "V1",
+              "status": "APPROVED"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Routing/RT-06",
+            "properties": {
+              "effective_from": "2026-01-01",
+              "effective_to": "2027-01-01",
+              "item_id": "M001",
+              "plant_id": "P-N",
+              "routing_id": "RT-06",
+              "routing_version": "V1",
+              "status": "APPROVED"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:Routing, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 1,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingAlternative/RA-01",
+            "properties": {
+              "alternative_routing_id": "RT-02",
+              "routing_alternative_id": "RA-01",
+              "routing_id": "RT-01",
+              "status": "APPROVED"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:RoutingAlternative, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 12,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-1-2",
+            "properties": {
+              "dependency_id": "RD-1-2",
+              "predecessor_id": "RO-1-1",
+              "routing_id": "RT-01",
+              "successor_id": "RO-1-2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-1-3",
+            "properties": {
+              "dependency_id": "RD-1-3",
+              "predecessor_id": "RO-1-2",
+              "routing_id": "RT-01",
+              "successor_id": "RO-1-3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-2-2",
+            "properties": {
+              "dependency_id": "RD-2-2",
+              "predecessor_id": "RO-2-1",
+              "routing_id": "RT-02",
+              "successor_id": "RO-2-2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-2-3",
+            "properties": {
+              "dependency_id": "RD-2-3",
+              "predecessor_id": "RO-2-2",
+              "routing_id": "RT-02",
+              "successor_id": "RO-2-3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-3-2",
+            "properties": {
+              "dependency_id": "RD-3-2",
+              "predecessor_id": "RO-3-1",
+              "routing_id": "RT-03",
+              "successor_id": "RO-3-2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-3-3",
+            "properties": {
+              "dependency_id": "RD-3-3",
+              "predecessor_id": "RO-3-2",
+              "routing_id": "RT-03",
+              "successor_id": "RO-3-3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-4-2",
+            "properties": {
+              "dependency_id": "RD-4-2",
+              "predecessor_id": "RO-4-1",
+              "routing_id": "RT-04",
+              "successor_id": "RO-4-2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-4-3",
+            "properties": {
+              "dependency_id": "RD-4-3",
+              "predecessor_id": "RO-4-2",
+              "routing_id": "RT-04",
+              "successor_id": "RO-4-3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-5-2",
+            "properties": {
+              "dependency_id": "RD-5-2",
+              "predecessor_id": "RO-5-1",
+              "routing_id": "RT-05",
+              "successor_id": "RO-5-2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-5-3",
+            "properties": {
+              "dependency_id": "RD-5-3",
+              "predecessor_id": "RO-5-2",
+              "routing_id": "RT-05",
+              "successor_id": "RO-5-3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-6-2",
+            "properties": {
+              "dependency_id": "RD-6-2",
+              "predecessor_id": "RO-6-1",
+              "routing_id": "RT-06",
+              "successor_id": "RO-6-2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-6-3",
+            "properties": {
+              "dependency_id": "RD-6-3",
+              "predecessor_id": "RO-6-2",
+              "routing_id": "RT-06",
+              "successor_id": "RO-6-3"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:RoutingTemplateDependency, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 1,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/SetupTimeMatrix/SET-01",
+            "properties": {
+              "from_item_id": "P001",
+              "setup_hours": "0.50",
+              "setup_id": "SET-01",
+              "to_item_id": "P002",
+              "wc_id": "WC-N1"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:SetupTimeMatrix, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 4,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/StorageLocation/N-A",
+            "properties": {
+              "location_name": "北厂主库",
+              "plant_id": "P-N",
+              "storage_location": "N-A"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/StorageLocation/N-B",
+            "properties": {
+              "location_name": "北厂备库",
+              "plant_id": "P-N",
+              "storage_location": "N-B"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/StorageLocation/S-A",
+            "properties": {
+              "location_name": "南厂主库",
+              "plant_id": "P-S",
+              "storage_location": "S-A"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/StorageLocation/S-B",
+            "properties": {
+              "location_name": "南厂备库",
+              "plant_id": "P-S",
+              "storage_location": "S-B"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:StorageLocation, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Supplier/S01",
+            "properties": {
+              "supplier_id": "S01",
+              "supplier_name": "样板供应商 1"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Supplier/S02",
+            "properties": {
+              "supplier_id": "S02",
+              "supplier_name": "样板供应商 2"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Supplier/S03",
+            "properties": {
+              "supplier_id": "S03",
+              "supplier_name": "样板供应商 3"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Supplier/S04",
+            "properties": {
+              "supplier_id": "S04",
+              "supplier_name": "样板供应商 4"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/Supplier/S05",
+            "properties": {
+              "supplier_id": "S05",
+              "supplier_name": "样板供应商 5"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:Supplier, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "iri": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "properties": {
+              "plant_id": "P-N",
+              "standard_capacity_per_day": "8",
+              "wc_id": "WC-N1",
+              "wc_name": "工作中心 WC-N1",
+              "wc_type": "ASSEMBLY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N2",
+            "properties": {
+              "plant_id": "P-N",
+              "standard_capacity_per_day": "8",
+              "wc_id": "WC-N2",
+              "wc_name": "工作中心 WC-N2",
+              "wc_type": "ASSEMBLY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N3",
+            "properties": {
+              "plant_id": "P-N",
+              "standard_capacity_per_day": "8",
+              "wc_id": "WC-N3",
+              "wc_name": "工作中心 WC-N3",
+              "wc_type": "ASSEMBLY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/WorkCenter/WC-S1",
+            "properties": {
+              "plant_id": "P-S",
+              "standard_capacity_per_day": "8",
+              "wc_id": "WC-S1",
+              "wc_name": "工作中心 WC-S1",
+              "wc_type": "ASSEMBLY"
+            }
+          },
+          {
+            "iri": "https://example.invalid/t04/supply-chain/WorkCenter/WC-S2",
+            "properties": {
+              "plant_id": "P-S",
+              "standard_capacity_per_day": "8",
+              "wc_id": "WC-S2",
+              "wc_name": "工作中心 WC-S2",
+              "wc_type": "ASSEMBLY"
+            }
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MERGE (n:T04SupplyChain {iri: row.iri}) ON CREATE SET n.projection_sha256 = $projection_sha256 WITH n, row WHERE n.projection_sha256 = $projection_sha256 SET n += row.properties SET n:WorkCenter, n.dataset = $dataset, n.batch = $batch, n.model_version = $model_version RETURN count(n) AS applied"
+    },
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M005",
+            "iri": "https://example.invalid/t04/supply-chain/edge/alt_item_ref/bom_alternatives/ALT-01",
+            "key": "ALT-01",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-01",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M006",
+            "iri": "https://example.invalid/t04/supply-chain/edge/alt_item_ref/bom_alternatives/ALT-02",
+            "key": "ALT-02",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-02",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M006",
+            "iri": "https://example.invalid/t04/supply-chain/edge/alt_item_ref/bom_alternatives/ALT-03",
+            "key": "ALT-03",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-03",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M007",
+            "iri": "https://example.invalid/t04/supply-chain/edge/alt_item_ref/bom_alternatives/ALT-04",
+            "key": "ALT-04",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-04",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M008",
+            "iri": "https://example.invalid/t04/supply-chain/edge/alt_item_ref/bom_alternatives/ALT-05",
+            "key": "ALT-05",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-05",
+            "table": "bom_alternatives"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:alt_item_ref {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 1,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/alternative_route/routing_alternatives/RA-01",
+            "key": "RA-01",
+            "start": "https://example.invalid/t04/supply-chain/RoutingAlternative/RA-01",
+            "table": "routing_alternatives"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:alternative_route {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 37,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/customer_contracts/CV-01",
+            "key": "CV-01",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-01",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/customer_contracts/CV-02",
+            "key": "CV-02",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-02",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/customer_contracts/CV-03",
+            "key": "CV-03",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-03",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/customer_contracts/CV-04",
+            "key": "CV-04",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-04",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/customer_contracts/CV-05",
+            "key": "CV-05",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-05",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-01",
+            "key": "QUAL-01",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-01",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-02",
+            "key": "QUAL-02",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-02",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-03",
+            "key": "QUAL-03",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-03",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-04",
+            "key": "QUAL-04",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-04",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-05",
+            "key": "QUAL-05",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-05",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-06",
+            "key": "QUAL-06",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-06",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-07",
+            "key": "QUAL-07",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-07",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-08",
+            "key": "QUAL-08",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-08",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-S",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/item_suppliers/QUAL-S02",
+            "key": "QUAL-S02",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-S02",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_headers/BH-01",
+            "key": "BH-01",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-01",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_headers/BH-02",
+            "key": "BH-02",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-02",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_headers/BH-OLD",
+            "key": "BH-OLD",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-OLD",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-S",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_headers/BH-S1",
+            "key": "BH-S1",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-S1",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_headers/BH-P2",
+            "key": "BH-P2",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_headers/BH-P3",
+            "key": "BH-P3",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_headers/BH-P4",
+            "key": "BH-P4",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_alternatives/ALT-01",
+            "key": "ALT-01",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-01",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_alternatives/ALT-02",
+            "key": "ALT-02",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-02",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_alternatives/ALT-03",
+            "key": "ALT-03",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-03",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_alternatives/ALT-04",
+            "key": "ALT-04",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-04",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/bom_alternatives/ALT-05",
+            "key": "ALT-05",
+            "start": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-05",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/work_centers/WC-N1",
+            "key": "WC-N1",
+            "start": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "table": "work_centers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/work_centers/WC-N2",
+            "key": "WC-N2",
+            "start": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N2",
+            "table": "work_centers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/work_centers/WC-N3",
+            "key": "WC-N3",
+            "start": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N3",
+            "table": "work_centers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-S",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/work_centers/WC-S1",
+            "key": "WC-S1",
+            "start": "https://example.invalid/t04/supply-chain/WorkCenter/WC-S1",
+            "table": "work_centers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-S",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/work_centers/WC-S2",
+            "key": "WC-S2",
+            "start": "https://example.invalid/t04/supply-chain/WorkCenter/WC-S2",
+            "table": "work_centers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/routings/RT-01",
+            "key": "RT-01",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/routings/RT-02",
+            "key": "RT-02",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/routings/RT-03",
+            "key": "RT-03",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-03",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/routings/RT-04",
+            "key": "RT-04",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-04",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/routings/RT-05",
+            "key": "RT-05",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-05",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/applicable_plant/routings/RT-06",
+            "key": "RT-06",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-06",
+            "table": "routings"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:applicable_plant {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 8,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/certification_for/quality_certifications/CERT-01",
+            "key": "CERT-01",
+            "start": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-01",
+            "table": "quality_certifications"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/certification_for/quality_certifications/CERT-02",
+            "key": "CERT-02",
+            "start": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-02",
+            "table": "quality_certifications"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-03",
+            "iri": "https://example.invalid/t04/supply-chain/edge/certification_for/quality_certifications/CERT-03",
+            "key": "CERT-03",
+            "start": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-03",
+            "table": "quality_certifications"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-04",
+            "iri": "https://example.invalid/t04/supply-chain/edge/certification_for/quality_certifications/CERT-04",
+            "key": "CERT-04",
+            "start": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-04",
+            "table": "quality_certifications"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-05",
+            "iri": "https://example.invalid/t04/supply-chain/edge/certification_for/quality_certifications/CERT-05",
+            "key": "CERT-05",
+            "start": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-05",
+            "table": "quality_certifications"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-06",
+            "iri": "https://example.invalid/t04/supply-chain/edge/certification_for/quality_certifications/CERT-06",
+            "key": "CERT-06",
+            "start": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-06",
+            "table": "quality_certifications"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-07",
+            "iri": "https://example.invalid/t04/supply-chain/edge/certification_for/quality_certifications/CERT-07",
+            "key": "CERT-07",
+            "start": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-07",
+            "table": "quality_certifications"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-08",
+            "iri": "https://example.invalid/t04/supply-chain/edge/certification_for/quality_certifications/CERT-08",
+            "key": "CERT-08",
+            "start": "https://example.invalid/t04/supply-chain/QualityCertification/CERT-08",
+            "table": "quality_certifications"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:certification_for {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 25,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-01",
+            "key": "BL-01",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-01",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M002",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-02",
+            "key": "BL-02",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-02",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M004",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-03",
+            "key": "BL-03",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-03",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M003",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-04",
+            "key": "BL-04",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-04",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M004",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-05",
+            "key": "BL-05",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-05",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M002",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-06",
+            "key": "BL-06",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-06",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M002",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-07",
+            "key": "BL-07",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-07",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M006",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P2-1",
+            "key": "BL-P2-1",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-1",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M007",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P2-2",
+            "key": "BL-P2-2",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M008",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P2-3",
+            "key": "BL-P2-3",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M009",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P2-4",
+            "key": "BL-P2-4",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-4",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M010",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P2-5",
+            "key": "BL-P2-5",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-5",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M011",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P2-6",
+            "key": "BL-P2-6",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-6",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M007",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P3-1",
+            "key": "BL-P3-1",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-1",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M008",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P3-2",
+            "key": "BL-P3-2",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M009",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P3-3",
+            "key": "BL-P3-3",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M010",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P3-4",
+            "key": "BL-P3-4",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-4",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M011",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P3-5",
+            "key": "BL-P3-5",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-5",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M012",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P3-6",
+            "key": "BL-P3-6",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-6",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M008",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P4-1",
+            "key": "BL-P4-1",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-1",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M009",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P4-2",
+            "key": "BL-P4-2",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M010",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P4-3",
+            "key": "BL-P4-3",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M011",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P4-4",
+            "key": "BL-P4-4",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-4",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M012",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P4-5",
+            "key": "BL-P4-5",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-5",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M013",
+            "iri": "https://example.invalid/t04/supply-chain/edge/child_item/bom_items/BL-P4-6",
+            "key": "BL-P4-6",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-6",
+            "table": "bom_items"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:child_item {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 25,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-01",
+            "key": "BL-01",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-01",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-02",
+            "key": "BL-02",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-01",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-03",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-03",
+            "key": "BL-03",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-01",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-04",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-04",
+            "key": "BL-04",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-02",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-05",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-05",
+            "key": "BL-05",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-02",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-06",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-06",
+            "key": "BL-06",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-OLD",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-07",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-07",
+            "key": "BL-07",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-S1",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P2-1",
+            "key": "BL-P2-1",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P2-2",
+            "key": "BL-P2-2",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P2-3",
+            "key": "BL-P2-3",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-4",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P2-4",
+            "key": "BL-P2-4",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-5",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P2-5",
+            "key": "BL-P2-5",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P2-6",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P2-6",
+            "key": "BL-P2-6",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P3-1",
+            "key": "BL-P3-1",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P3-2",
+            "key": "BL-P3-2",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P3-3",
+            "key": "BL-P3-3",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-4",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P3-4",
+            "key": "BL-P3-4",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-5",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P3-5",
+            "key": "BL-P3-5",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P3-6",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P3-6",
+            "key": "BL-P3-6",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P4-1",
+            "key": "BL-P4-1",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P4-2",
+            "key": "BL-P4-2",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P4-3",
+            "key": "BL-P4-3",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-4",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P4-4",
+            "key": "BL-P4-4",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-5",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P4-5",
+            "key": "BL-P4-5",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "table": "bom_items"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMLevel/BL-P4-6",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contains_bom_line/bom_items/BL-P4-6",
+            "key": "BL-P4-6",
+            "start": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "table": "bom_items"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:contains_bom_line {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Customer/C01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_customer/customer_contracts/CV-01",
+            "key": "CV-01",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-01",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Customer/C02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_customer/customer_contracts/CV-02",
+            "key": "CV-02",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-02",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Customer/C03",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_customer/customer_contracts/CV-03",
+            "key": "CV-03",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-03",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Customer/C04",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_customer/customer_contracts/CV-04",
+            "key": "CV-04",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-04",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Customer/C05",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_customer/customer_contracts/CV-05",
+            "key": "CV-05",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-05",
+            "table": "customer_contracts"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:contract_customer {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_item/customer_contracts/CV-01",
+            "key": "CV-01",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-01",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_item/customer_contracts/CV-02",
+            "key": "CV-02",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-02",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_item/customer_contracts/CV-03",
+            "key": "CV-03",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-03",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_item/customer_contracts/CV-04",
+            "key": "CV-04",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-04",
+            "table": "customer_contracts"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/contract_item/customer_contracts/CV-05",
+            "key": "CV-05",
+            "start": "https://example.invalid/t04/supply-chain/CustomerContract/CV-05",
+            "table": "customer_contracts"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:contract_item {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 7,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMHeader/BH-01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_bom_header/bom_headers/BH-01",
+            "key": "BH-01",
+            "start": "https://example.invalid/t04/supply-chain/Item/P001",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMHeader/BH-02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_bom_header/bom_headers/BH-02",
+            "key": "BH-02",
+            "start": "https://example.invalid/t04/supply-chain/Item/M001",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMHeader/BH-OLD",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_bom_header/bom_headers/BH-OLD",
+            "key": "BH-OLD",
+            "start": "https://example.invalid/t04/supply-chain/Item/P001",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMHeader/BH-S1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_bom_header/bom_headers/BH-S1",
+            "key": "BH-S1",
+            "start": "https://example.invalid/t04/supply-chain/Item/P001",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_bom_header/bom_headers/BH-P2",
+            "key": "BH-P2",
+            "start": "https://example.invalid/t04/supply-chain/Item/P002",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_bom_header/bom_headers/BH-P3",
+            "key": "BH-P3",
+            "start": "https://example.invalid/t04/supply-chain/Item/P003",
+            "table": "bom_headers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/BOMHeader/BH-P4",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_bom_header/bom_headers/BH-P4",
+            "key": "BH-P4",
+            "start": "https://example.invalid/t04/supply-chain/Item/P004",
+            "table": "bom_headers"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:has_bom_header {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 5,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_line_alternative/bom_alternatives/ALT-01",
+            "key": "ALT-01",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-02",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_line_alternative/bom_alternatives/ALT-02",
+            "key": "ALT-02",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-02",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-03",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_line_alternative/bom_alternatives/ALT-03",
+            "key": "ALT-03",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-04",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-04",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_line_alternative/bom_alternatives/ALT-04",
+            "key": "ALT-04",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-05",
+            "table": "bom_alternatives"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/AlternativeItem/ALT-05",
+            "iri": "https://example.invalid/t04/supply-chain/edge/has_line_alternative/bom_alternatives/ALT-05",
+            "key": "ALT-05",
+            "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-03",
+            "table": "bom_alternatives"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:has_line_alternative {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 1,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/main_route/routing_alternatives/RA-01",
+            "key": "RA-01",
+            "start": "https://example.invalid/t04/supply-chain/RoutingAlternative/RA-01",
+            "table": "routing_alternatives"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:main_route {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 9,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M005",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-01",
+            "key": "QUAL-01",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-01",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M002",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-02",
+            "key": "QUAL-02",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-02",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M003",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-03",
+            "key": "QUAL-03",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-03",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M004",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-04",
+            "key": "QUAL-04",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-04",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M006",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-05",
+            "key": "QUAL-05",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-05",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M007",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-06",
+            "key": "QUAL-06",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-06",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M008",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-07",
+            "key": "QUAL-07",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-07",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M009",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-08",
+            "key": "QUAL-08",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-08",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M002",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_item/item_suppliers/QUAL-S02",
+            "key": "QUAL-S02",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-S02",
+            "table": "item_suppliers"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:qualification_item {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 9,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-01",
+            "key": "QUAL-01",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-01",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-02",
+            "key": "QUAL-02",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-02",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S03",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-03",
+            "key": "QUAL-03",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-03",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S04",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-04",
+            "key": "QUAL-04",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-04",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S05",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-05",
+            "key": "QUAL-05",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-05",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-06",
+            "key": "QUAL-06",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-06",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-07",
+            "key": "QUAL-07",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-07",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S03",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-08",
+            "key": "QUAL-08",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-08",
+            "table": "item_suppliers"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Supplier/S02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/qualification_supplier/item_suppliers/QUAL-S02",
+            "key": "QUAL-S02",
+            "start": "https://example.invalid/t04/supply-chain/ItemSupplier/QUAL-S02",
+            "table": "item_suppliers"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:qualification_supplier {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 6,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_item/routings/RT-01",
+            "key": "RT-01",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_item/routings/RT-02",
+            "key": "RT-02",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P002",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_item/routings/RT-03",
+            "key": "RT-03",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-03",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P003",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_item/routings/RT-04",
+            "key": "RT-04",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-04",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P004",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_item/routings/RT-05",
+            "key": "RT-05",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-05",
+            "table": "routings"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/M001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_item/routings/RT-06",
+            "key": "RT-06",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-06",
+            "table": "routings"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:routing_item {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 18,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-1-1",
+            "key": "RO-1-1",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-1-2",
+            "key": "RO-1-2",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-1-3",
+            "key": "RO-1-3",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-2-1",
+            "key": "RO-2-1",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-2-2",
+            "key": "RO-2-2",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-2-3",
+            "key": "RO-2-3",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-3-1",
+            "key": "RO-3-1",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-03",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-3-2",
+            "key": "RO-3-2",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-03",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-3-3",
+            "key": "RO-3-3",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-03",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-4-1",
+            "key": "RO-4-1",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-04",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-4-2",
+            "key": "RO-4-2",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-04",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-4-3",
+            "key": "RO-4-3",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-04",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-5-1",
+            "key": "RO-5-1",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-05",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-5-2",
+            "key": "RO-5-2",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-05",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-5-3",
+            "key": "RO-5-3",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-05",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-6-1",
+            "key": "RO-6-1",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-06",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-6-2",
+            "key": "RO-6-2",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-06",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/routing_operations/routing_operations/RO-6-3",
+            "key": "RO-6-3",
+            "start": "https://example.invalid/t04/supply-chain/Routing/RT-06",
+            "table": "routing_operations"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:routing_operations {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 1,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P001",
+            "iri": "https://example.invalid/t04/supply-chain/edge/setup_from_item/work_center_setup_matrix/SET-01",
+            "key": "SET-01",
+            "start": "https://example.invalid/t04/supply-chain/SetupTimeMatrix/SET-01",
+            "table": "work_center_setup_matrix"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:setup_from_item {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 1,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/SetupTimeMatrix/SET-01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/setup_matrix/work_center_setup_matrix/SET-01",
+            "key": "SET-01",
+            "start": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "table": "work_center_setup_matrix"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:setup_matrix {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 1,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Item/P002",
+            "iri": "https://example.invalid/t04/supply-chain/edge/setup_to_item/work_center_setup_matrix/SET-01",
+            "key": "SET-01",
+            "start": "https://example.invalid/t04/supply-chain/SetupTimeMatrix/SET-01",
+            "table": "work_center_setup_matrix"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:setup_to_item {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 4,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/storage_plant/storage_locations/N-A",
+            "key": "N-A",
+            "start": "https://example.invalid/t04/supply-chain/StorageLocation/N-A",
+            "table": "storage_locations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-N",
+            "iri": "https://example.invalid/t04/supply-chain/edge/storage_plant/storage_locations/N-B",
+            "key": "N-B",
+            "start": "https://example.invalid/t04/supply-chain/StorageLocation/N-B",
+            "table": "storage_locations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-S",
+            "iri": "https://example.invalid/t04/supply-chain/edge/storage_plant/storage_locations/S-A",
+            "key": "S-A",
+            "start": "https://example.invalid/t04/supply-chain/StorageLocation/S-A",
+            "table": "storage_locations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Plant/P-S",
+            "iri": "https://example.invalid/t04/supply-chain/edge/storage_plant/storage_locations/S-B",
+            "key": "S-B",
+            "start": "https://example.invalid/t04/supply-chain/StorageLocation/S-B",
+            "table": "storage_locations"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:storage_plant {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 12,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-1-2",
+            "key": "RD-1-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-1-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-01",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-1-3",
+            "key": "RD-1-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-1-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-2-2",
+            "key": "RD-2-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-2-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-02",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-2-3",
+            "key": "RD-2-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-2-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-03",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-3-2",
+            "key": "RD-3-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-3-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-03",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-3-3",
+            "key": "RD-3-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-3-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-04",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-4-2",
+            "key": "RD-4-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-4-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-04",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-4-3",
+            "key": "RD-4-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-4-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-05",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-5-2",
+            "key": "RD-5-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-5-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-05",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-5-3",
+            "key": "RD-5-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-5-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-06",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-6-2",
+            "key": "RD-6-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-6-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/Routing/RT-06",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_dependency_route/routing_operation_dependencies/RD-6-3",
+            "key": "RD-6-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-6-3",
+            "table": "routing_operation_dependencies"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:template_dependency_route {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 12,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-1-2",
+            "key": "RD-1-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-1-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-1-3",
+            "key": "RD-1-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-1-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-2-2",
+            "key": "RD-2-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-2-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-2-3",
+            "key": "RD-2-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-2-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-3-2",
+            "key": "RD-3-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-3-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-3-3",
+            "key": "RD-3-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-3-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-4-2",
+            "key": "RD-4-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-4-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-4-3",
+            "key": "RD-4-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-4-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-5-2",
+            "key": "RD-5-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-5-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-5-3",
+            "key": "RD-5-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-5-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-6-2",
+            "key": "RD-6-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-6-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_predecessor/routing_operation_dependencies/RD-6-3",
+            "key": "RD-6-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-6-3",
+            "table": "routing_operation_dependencies"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:template_predecessor {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 18,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-1-1",
+            "key": "RO-1-1",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-1",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-1-2",
+            "key": "RO-1-2",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-2",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-1-3",
+            "key": "RO-1-3",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-3",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-2-1",
+            "key": "RO-2-1",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-1",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-2-2",
+            "key": "RO-2-2",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-2",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-2-3",
+            "key": "RO-2-3",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-3",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-3-1",
+            "key": "RO-3-1",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-1",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-3-2",
+            "key": "RO-3-2",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-2",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-3-3",
+            "key": "RO-3-3",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-3",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-4-1",
+            "key": "RO-4-1",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-1",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-4-2",
+            "key": "RO-4-2",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-2",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-4-3",
+            "key": "RO-4-3",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-3",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-5-1",
+            "key": "RO-5-1",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-1",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-5-2",
+            "key": "RO-5-2",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-2",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-5-3",
+            "key": "RO-5-3",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-3",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N1",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-6-1",
+            "key": "RO-6-1",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-1",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-6-2",
+            "key": "RO-6-2",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-2",
+            "table": "routing_operations"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/WorkCenter/WC-N3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_resource/routing_operations/RO-6-3",
+            "key": "RO-6-3",
+            "start": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-3",
+            "table": "routing_operations"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:template_resource {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    },
+    {
+      "expected": 12,
+      "parameters": {
+        "batch": "t04-sc-20260601-v1",
+        "dataset": "1.0.0",
+        "model_version": "1.2.0",
+        "projection_sha256": "9f23b5ce7a402abd381de31f0b930af51aac341ed826f9cb7ac05b3b543cac65",
+        "rows": [
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-1-2",
+            "key": "RD-1-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-1-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-1-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-1-3",
+            "key": "RD-1-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-1-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-2-2",
+            "key": "RD-2-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-2-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-2-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-2-3",
+            "key": "RD-2-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-2-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-3-2",
+            "key": "RD-3-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-3-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-3-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-3-3",
+            "key": "RD-3-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-3-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-4-2",
+            "key": "RD-4-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-4-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-4-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-4-3",
+            "key": "RD-4-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-4-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-5-2",
+            "key": "RD-5-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-5-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-5-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-5-3",
+            "key": "RD-5-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-5-3",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-2",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-6-2",
+            "key": "RD-6-2",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-6-2",
+            "table": "routing_operation_dependencies"
+          },
+          {
+            "end": "https://example.invalid/t04/supply-chain/OperationTemplate/RO-6-3",
+            "iri": "https://example.invalid/t04/supply-chain/edge/template_successor/routing_operation_dependencies/RD-6-3",
+            "key": "RD-6-3",
+            "start": "https://example.invalid/t04/supply-chain/RoutingTemplateDependency/RD-6-3",
+            "table": "routing_operation_dependencies"
+          }
+        ]
+      },
+      "query": "UNWIND $rows AS row MATCH (a:T04SupplyChain {iri: row.start}), (b:T04SupplyChain {iri: row.end}) MERGE (a)-[r:template_successor {iri: row.iri}]->(b) ON CREATE SET r.projection_sha256 = $projection_sha256 WITH r, row WHERE r.projection_sha256 = $projection_sha256 SET r.dataset = $dataset, r.batch = $batch, r.model_version = $model_version, r.source_table = row.table, r.source_key = row.key RETURN count(r) AS applied"
+    }
+  ]
+}

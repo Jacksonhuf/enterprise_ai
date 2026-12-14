@@ -76,12 +76,15 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 	key := []byte("test-key-not-production")
 	client := &cognitive.Client{ServiceToken: "fixture-service", SigningKey: key}
 	server := &api.Server{AllowDemoIdentities: true, Store: store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
+	a4 := newA4Fixture(t, key, client.ServiceToken)
+	server.ABCBaseURL = a4.URL
+	t.Cleanup(a4.Close)
 	var handler atomic.Value
 	handler.Store(server.Handler())
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.Load().(http.Handler).ServeHTTP(w, r) }))
 	t.Cleanup(host.Close)
 	if realDE {
-		base, stop := startFgAPI(t, client.ServiceToken, host.URL, t.TempDir(), "rules")
+		base, stop := startFgAPI(t, client.ServiceToken, host.URL, t.TempDir(), "rules", a4.URL)
 		client.BaseURL = base
 		t.Cleanup(stop)
 	} else {
@@ -93,14 +96,18 @@ func recoveryFixtureAt(t *testing.T, realDE, sqlite bool, path string) (*fixture
 	loss.lose.Store(true)
 	client.HTTP = &http.Client{Transport: loss}
 	f := &fixture{t, store, host, client, server}
+	forceValidationOnlyModel(t, f)
+	disableValidationMetricRoute(t, f)
 	t.Cleanup(func() { f.store.Close() })
 	restart := func() {
 		if err := f.store.Close(); err != nil {
 			t.Fatal(err)
 		}
 		f.store = open()
-		f.server = &api.Server{AllowDemoIdentities: true, Store: f.store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key}
+		f.server = &api.Server{AllowDemoIdentities: true, Store: f.store, Client: client, ServiceToken: client.ServiceToken, SigningKey: key, ABCBaseURL: a4.URL}
 		handler.Store(f.server.Handler())
+		// Do not re-pin validation-only here: reopen must preserve any prepared
+		// model/release the parent test configured before the crash boundary.
 	}
 	return f, loss, restart
 }

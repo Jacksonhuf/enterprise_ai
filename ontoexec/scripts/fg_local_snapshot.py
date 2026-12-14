@@ -20,7 +20,6 @@ SCHEMA_VERSION = 1
 MANIFEST_NAME = "manifest.json"
 CRITICAL_FILES = (
     "fg_idempotency.json",
-    "fg_context_receipts.json",
     "fg_event_outbox.jsonl",
     "fg_cancel_requests.json",
     "fg_cancel_intents.json",
