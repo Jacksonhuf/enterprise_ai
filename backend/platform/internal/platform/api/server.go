@@ -467,7 +467,7 @@ func (s *Server) Handler() http.Handler {
 	add("GET /api/v1/cognitive/settings/{section}", s.settings)
 	add("PUT /api/v1/cognitive/settings/{section}", s.saveSettings)
 	m.Handle("/internal/v1/", s.InternalHandler())
-	return s.withOptionalWebDir(s.trace(m))
+	return s.withOptionalWebDir(s.trace(s.moduleTrace(m)))
 }
 func page[T any](items []T, r *http.Request) (map[string]any, error) {
 	limit := 20

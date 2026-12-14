@@ -265,5 +265,9 @@ D/E 已落地的内部追踪日志位于 `DE_MODULE_TRACE_LOG`（默认 `data/mo
 当前覆盖 `D/E` 服务调用、`A4` 上下文读取和 `C2` 语义查询；写入前自动脱敏
 `token`、`password`、`secret`、`authorization`、`credential` 等字段。日志写入失败不影响业务执行。
 
+F/G 网关的聊天轮次日志由 `COGNARA_MODULE_TRACE_LOG`（缺省读取 `DE_MODULE_TRACE_LOG`）启用，
+记录会话、用户问题摘要、请求标识、HTTP 状态与结果判定；它不读取或记录凭据。F/G 与 D/E
+可通过同一份 JSONL 文件按 `request_id` / `trace_id` 关联，便于输出完整的模块对照表。
+
 端到端验收记录应包含一张“模块 → 输入 → 输出 → 判定”对照表，并与页面答案、证据和数据库事实使用同一个
 `execution_id` 关联。
