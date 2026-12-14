@@ -273,5 +273,10 @@ A/B/C 可信宿主在设置 `ABC_MODULE_TRACE_LOG` 后也会记录边界请求�
 并使用 `X-Trace-ID` 与 D/E 发起的 A4/C2 请求关联。F/G Go 网关不记录请求体中的凭据，D/E 追踪日志
 不记录 token/password/secret/authorization；日志均采用失败不阻断业务的写入方式。
 
+本地 MCP 适配器位于 `ontoexec/app/mcp_server.py`，以 stdio JSON-RPC 提供
+`list_business_capabilities`、`invoke_business_service`、`get_execution_trace` 三个工具；
+执行结果附带同一执行的 `business_evidence`，查询执行证据也返回同一契约。该适配器当前使用本地
+服务身份与共享签名配置，生产接入应替换为平台身份委托，不改变工具语义。
+
 端到端验收记录应包含一张“模块 → 输入 → 输出 → 判定”对照表，并与页面答案、证据和数据库事实使用同一个
 `execution_id` 关联。
