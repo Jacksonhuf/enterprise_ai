@@ -39,7 +39,20 @@ def test_unknown_rule_does_not_invent_a_flow(tmp_path, monkeypatch):
     path.write_text('{"rules": {}}', encoding="utf-8")
     monkeypatch.setenv("DE_BUSINESS_DESCRIPTORS", str(path))
     result = business_evidence(
-        execution_id="exe_1", status="SUCCESS", rules=[{"id": "rule.unknown"}],
+        execution_id="exe_1", status="SUCCESS", rules=[{"id": "rule.unknown", "detail": {
+            "columns": [{"name": "private"}], "rows": [["internal-only"]],
+        }}],
+        source_reference={}, result_digest="sha256:x",
+    )
+    assert result["flow"] == []
+    assert result["answer"] is None
+
+
+def test_failed_execution_does_not_project_a_saved_table():
+    result = business_evidence(
+        execution_id="exe_1", status="FAILED", rules=[{"id": "rule.fg.so1002_replenishment", "detail": {
+            "columns": [{"name": "物料"}], "rows": [["芯片"]],
+        }}],
         source_reference={}, result_digest="sha256:x",
     )
     assert result["flow"] == []

@@ -32,7 +32,7 @@ def business_evidence(
     detail = rule.get("detail") if isinstance(rule.get("detail"), dict) else {}
     table = _table(detail)
     answer = None
-    if table and descriptor.get("answer_type", "table") == "table":
+    if status == "SUCCESS" and table and descriptor and descriptor.get("answer_type", "table") == "table":
         answer = {
             "type": "table",
             "columns": table["columns"],
@@ -144,5 +144,8 @@ def _date(value: Any) -> str | None:
 
 
 def _source(reference: dict[str, Any]) -> dict[str, Any]:
-    name = reference.get("package") if isinstance(reference.get("package"), str) else "受权业务数据"
+    name = {
+        "GOVERNED_C2": "受权订单、物料清单及可用库存",
+        "EXPLICIT_REQUEST_INPUT": "本地验证数据",
+    }.get(str(reference.get("source")), "来源未核实的数据")
     return {"name": name}
