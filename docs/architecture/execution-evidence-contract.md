@@ -231,3 +231,37 @@ flowchart LR
 3. 现有 `evidence_response`、`graph_export` 与契约的字段映射及兼容层；
 4. MCP 工具名称、资源形式、权限委托与调用限制；
 5. 证明强度：仅结构化回执，还是增加可签名校验；签名信息如何在不暴露内部实现的前提下提供。
+
+## 10. 联调可追溯日志
+
+端到端联调时，除了最终业务证据，每个模块边界都要留下**输入摘要、输出摘要、结果判定**
+的机器可读日志，便于回放、对账和定位失败点。日志是内部追溯数据，不直接展示给业务用户。
+
+```mermaid
+flowchart LR
+    F[ F/G 请求\n会话/应用/问题 ] -->|trace_id| D[D/E 执行\n服务/参数/状态]
+    D -->|trace_id| A4[A4 资产上下文\n资产/级别/就绪判定]
+    D -->|trace_id| ABC[A/B/C 查询\n对象/字段/范围/行数/完整性]
+    D -->|trace_id| OUT[业务结果与证据\n状态/结果摘要/证据引用]
+```
+
+日志字段建议固定为：
+
+| 字段 | 说明 |
+|---|---|
+| `at` | UTC 时间 |
+| `module` | 模块边界：`F/G`、`D/E`、`A4`、`A/B/C` |
+| `action` | 动作，例如 `service_invoke`、`asset_context`、`semantic_query` |
+| `input` | 输入摘要（业务对象、参数、范围；禁止凭据与完整请求头） |
+| `output` | 输出摘要（状态、数量、数据时点、完整性、版本） |
+| `result` | 判定：`OK` / `DENIED` / `NOT_FOUND` / `EMPTY` / `PARTIAL` / `ERROR` |
+| `error` | 失败时的公开错误码与简要原因 |
+| `duration_ms` | 模块耗时 |
+| `execution_id` / `call_id` | 关联同一次业务执行和具体调用 |
+
+D/E 已落地的内部追踪日志位于 `DE_MODULE_TRACE_LOG`（默认 `data/module_trace.jsonl`），
+当前覆盖 `D/E` 服务调用、`A4` 上下文读取和 `C2` 语义查询；写入前自动脱敏
+`token`、`password`、`secret`、`authorization`、`credential` 等字段。日志写入失败不影响业务执行。
+
+端到端验收记录应包含一张“模块 → 输入 → 输出 → 判定”对照表，并与页面答案、证据和数据库事实使用同一个
+`execution_id` 关联。

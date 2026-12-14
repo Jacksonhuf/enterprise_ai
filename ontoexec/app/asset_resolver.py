@@ -75,6 +75,23 @@ class A4AssetResolver:
         return cls(_base_url(), float(os.getenv("DE_A4_TIMEOUT_SECONDS", "8")))
 
     def _context(self, auth, asset_id: str, level: str) -> dict[str, Any]:
+        from .module_trace import record, timed
+
+        clock = timed()
+        try:
+            body = self._context_impl(auth, asset_id, level)
+        except DeError as error:
+            record("A4", "asset_context", input={"asset_id": asset_id, "level": level},
+                   result="ERROR", error={"code": error.code}, duration_ms=clock.elapsed_ms)
+            raise
+        record("A4", "asset_context", input={"asset_id": asset_id, "level": level},
+               output={"asset": (body.get("asset") or {}).get("asset_id"),
+                       "version": (body.get("asset") or {}).get("version", {}).get("professional_version"),
+                       "execution_status": (body.get("execution") or {}).get("status")},
+               result="OK", duration_ms=clock.elapsed_ms)
+        return body
+
+    def _context_impl(self, auth, asset_id: str, level: str) -> dict[str, Any]:
         if not ASSET_ID.fullmatch(asset_id) or level not in _LEVELS:
             raise DeError("INVALID_REQUEST", "A4 asset or context level is invalid")
         url = (

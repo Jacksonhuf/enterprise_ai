@@ -37,12 +37,23 @@ class ReplenishmentQueries:
         query = {'object_item': object_item, 'field_item': field_item, 'operation': 'LIST'}
         if subject is not None:
             query['subject'] = subject
-        result = self.adapter.execute({'query_ir': {'query': query}}, {
-            **self.context, 'call_id': f'{call_id}-replenishment-{len(self.receipts) + 1}',
-        })
+        from .module_trace import record, timed
+
+        clock = timed()
+        request_call_id = f'{call_id}-replenishment-{len(self.receipts) + 1}'
+        try:
+            result = self.adapter.execute({'query_ir': {'query': query}}, {
+                **self.context, 'call_id': request_call_id,
+            })
+        except DeError as error:
+            record("C2", "semantic_query", input={"query": query, "call_id": request_call_id},
+                   result="ERROR", error={"code": error.code}, duration_ms=clock.elapsed_ms)
+            raise
         receipt = result.get('c2')
         if (not isinstance(receipt, dict) or receipt.get('config') != config
                 or receipt.get('has_more') is not False or not receipt.get('scope_ref')):
+            record("C2", "semantic_query", input={"query": query, "call_id": request_call_id},
+                   result="ERROR", error={"code": "RECEIPT_MISMATCH"}, duration_ms=clock.elapsed_ms)
             raise DeError('EXECUTION_ERROR', '补货查询结果不完整或回执不匹配', stage='D2')
         values: dict[str, list[str]] = {}
         for row in result['rows']:
@@ -56,4 +67,8 @@ class ReplenishmentQueries:
                 raise DeError('EXECUTION_ERROR', '补货查询返回了不唯一的记录', stage='D2')
             targets.append(value)
         self.receipts.append({'object_item': object_item, 'field_item': field_item, **receipt})
+        record("C2", "semantic_query", input={"query": query, "call_id": request_call_id},
+               output={"row_count": result.get("row_count"), "has_more": receipt.get("has_more"),
+                       "scope_ref": receipt.get("scope_ref")},
+               result="OK", duration_ms=clock.elapsed_ms)
         return {key: tuple(targets) for key, targets in values.items()}

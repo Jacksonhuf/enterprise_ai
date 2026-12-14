@@ -108,7 +108,11 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                 from .fg_abort_signal import clear_abort
 
                 clear_abort(service_execution_id)
-            result = e.invoke(
+            from .module_trace import record, timed
+
+            clock = timed()
+            try:
+                result = e.invoke(
                 service_id,
                 version,
                 body.get("arguments") or {},
@@ -134,7 +138,22 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                     "plan": body.get("plan"),
                     "step": body.get("step"),
                 },
-            )
+                )
+            except DeError as error:
+                record("D/E", "service_invoke",
+                       input={"service_id": service_id, "version": version,
+                              "arguments": body.get("arguments") or {}},
+                       result="ERROR", error={"code": error.code},
+                       call_id=service_execution_id, duration_ms=clock.elapsed_ms)
+                raise
+            record("D/E", "service_invoke",
+                   input={"service_id": service_id, "version": version,
+                          "arguments": body.get("arguments") or {}},
+                   output={"status": result.get("status"),
+                           "steps": [step.get("status") for step in (result.get("steps") or [])],
+                           "execution_ids": result.get("execution_ids") or []},
+                   result=result.get("status") or "SUCCESS",
+                   call_id=service_execution_id, duration_ms=clock.elapsed_ms)
             service_ref = {
                 "service_id": service_id,
                 "version": version,
