@@ -84,7 +84,7 @@
         <t-tag v-if="m.content_redacted" theme="warning" variant="light"
           >访问受限</t-tag
         >
-        <div class="message-content">{{ m.content }}</div>
+        <div v-if="!replenishmentAnswers.get(m.id)" class="message-content">{{ m.content }}</div>
         <t-alert
           v-if="resultNotice(m)"
           class="message-result-alert"
@@ -92,6 +92,11 @@
           :message="resultNotice(m)?.message"
         />
         <div v-if="m.result?.result?.rows && m.result?.result?.columns" class="result-card">
+          <header v-if="replenishmentAnswers.get(m.id)" class="replenishment-conclusion">
+            <h3>结论</h3>
+            <p><strong>{{ replenishmentAnswers.get(m.id)?.conclusion }}</strong></p>
+            <p v-if="replenishmentAnswers.get(m.id)?.basis">{{ replenishmentAnswers.get(m.id)?.basis }}</p>
+          </header>
           <div class="result-title">
             物料原始缺口 <span class="badge">单位：件</span>
           </div>
@@ -120,6 +125,10 @@
               </tr>
             </tbody>
           </table>
+          <footer v-if="replenishmentAnswers.get(m.id)" class="replenishment-limitations">
+            <h3>口径与限制</h3>
+            <p>{{ replenishmentAnswers.get(m.id)?.limitation }}</p>
+          </footer>
         </div>
         <div v-if="m.role === 'assistant'" class="message-actions">
           <t-button
@@ -133,7 +142,7 @@
           ><t-button
             variant="text"
             size="small"
-            @click="copy(messageClipboardText(m))"
+            @click="copy(messageClipboardText(m, replenishmentAnswers.get(m.id)))"
             >复制回答</t-button
           ><span class="meta">{{
             formatDateTime(m.created_at, preferences.timezone, true)
@@ -300,6 +309,7 @@ import {
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
+import { replenishmentAnswer } from "../replenishmentAnswer";
 import { serviceResultNotice } from "../serviceResultNotice";
 import {
   remoteCancelNotice,
@@ -333,6 +343,12 @@ function businessText(value: string | null | undefined): string {
     .replace(/max\(0,\s*需料量\s*[−-]\s*可用量\)/g, "需求数量减去可用数量，不足部分就是缺口")
     .replace(/查询结果\s+返回\s+0\s+行/g, "查询结果：暂无明细")
     .replace(/查询结果\s+返回\s+(\d+)\s+行/g, "查询结果：共 $1 条");
+}
+
+function businessMaterialSummary(value: unknown): string {
+  const raw = String(value || "");
+  const match = raw.match(/版本\s+([^\s·]+)/);
+  return match ? raw.slice(0, match.index).trim() : (/^[0-9a-f]{32} · 版本 /.test(raw) ? "本次供应链补货模型" : raw);
 }
 
 function businessType(value: string | null | undefined): string {
@@ -375,13 +391,17 @@ function businessCapability(value: string | null | undefined): string {
 
 const businessSteps = computed(() => {
   const steps: { title: string; action: string; reason: string; result: string }[] = [];
+  const materials = businessEvidenceView.value.businessMaterials;
+  if (materials) steps.push({ title: "读取业务资料", action: "核对订单及其关联的成品、物料清单和库存",
+    reason: "确认物料需求和可用库存都对应本次测算的订单", result: materials });
   for (const node of evidenceGraphView.value?.nodes || []) {
     const type = String(node.type || "");
     const content = businessText(node.content);
-    if (type.includes("业务对象")) {
+    if (type.includes("业务对象") && !materials) {
+      const label = businessMaterialSummary(content);
       steps.push({ title: "读取业务资料", action: "读取本次业务判断使用的资料和口径",
         reason: "只有先确认本次使用的指标和口径，才能保证算出的缺口和您问的订单口径一致",
-        result: content || "资料已读取" });
+        result: /[\u4e00-\u9fff]/.test(label) ? label : "本次记录未提供业务资料名称。" });
     } else if (type.includes("业务规则")) {
       steps.push({ title: "应用业务规则", action: "按本次执行记录所用的规则处理业务数据",
         reason: "确定需求和可用量如何比较，区分算出的缺口与是否补货的决策",
@@ -399,7 +419,7 @@ const businessSteps = computed(() => {
     steps.push({
       title: "核对数据来源",
       action: "区分订单目标、用于计算的库存和物料用量",
-      reason: "确认哪些数值来自您的问题，哪些来自验证数据，避免把测算结果当作实际库存缺口",
+      reason: "区分您指定的目标和计算所用的数据，避免把历史快照误当成实时库存",
       result: businessEvidenceView.value.dataSource,
     });
   }
@@ -447,6 +467,7 @@ const history = reactive(new MessageHistory(cursor => {
   });
 }));
 const messages = computed(() => history.items);
+const replenishmentAnswers = computed(() => new Map(messages.value.map(m => [m.id, replenishmentAnswer(m)])));
 const initialLoading = ref(true);
 const sendBlocked = computed(() => initialLoading.value || !!loadError.value || running.value ||
   stopping.value || recovering.value || recoveryPending.value);

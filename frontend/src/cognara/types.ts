@@ -47,6 +47,7 @@ export interface Message {
 }
 export interface ServiceResult {
   service_execution_id: string;
+  service_ref?: { service_id: string; version: string };
   status: "SUCCESS" | "EMPTY" | "PARTIAL" | "FAILED";
   result: {
     summary?: string;

@@ -39,14 +39,15 @@ test("source distinguishes no live lookup from an empty query and explains quant
 
 test("governed C2 evidence is not described as synthetic and keeps same-turn source", () => {
   const view = businessEvidence({source_references:[{source:"GOVERNED_C2",package:"订单、物料清单及可用库存",as_of:"2026-04-02"}],calculation_basis:{rules_applied:[{
-    id:"rule.fg.so1002_replenishment",result:true,detail:{
+    id:"rule.fg.so1002_replenishment",inputs:{order_id:"SO1002"},result:true,detail:{
       columns:[{name:"物料"},{name:"需求量"},{name:"当前可用"},{name:"原始缺口"}],
       rows:[["芯片","336.6","60","276.6"]],snapshot_date:"2026-04-02",
-      c2_query_count:11,calculation_inputs:{target_quantity:350,finished_available:"20.0000",
+      c2_query_count:11,finished_item_id:"FG_A100",calculation_inputs:{target_quantity:350,finished_available:"20.0000",
         production_quantity:"330.0000",material_factors:{芯片:"1.02"}},
     },
   }] }},{});
   assert.match(view.dataSource ?? "",/受权数据源/);
+  assert.match(view.businessMaterials ?? "",/订单 SO1002.*成品物料编号为 FG_A100.*物料清单和可用库存/);
   assert.doesNotMatch(view.dataSource ?? "",/合成验证数据/);
   assert.match(view.conclusion,/330\.0000 × 1\.02 = 336\.6/);
   assert.doesNotMatch(view.conclusion,/合成验证数据/);

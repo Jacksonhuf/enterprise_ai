@@ -144,12 +144,15 @@ class EvidenceContractTests(unittest.TestCase):
 
         data = {"value": True, "detail": calculate_so1002_table(350), "rows": []}
         data["detail"]["internal_note"] = "must not appear"
+        data["detail"].update({"finished_item_id": "FG_A100", "snapshot_date": "2026-04-02",
+                               "c2_receipts": [{"call_id": "must remain internal"}]})
         rule = {"id": "rule.fg.so1002_replenishment", "result": True}
         timestamp = "2026-11-29T00:00:00+00:00"
         task_id = "fg_evidence_task"
         store.save_evidence("evd_evidence_contract", EXECUTION_ID, {
             "asset": {"id": "chip-gap-metric", "version": "v1"},
             "task_id": task_id, "rules_applied": [rule], "result_digest": _digest(data),
+            "upstream": {"source": "GOVERNED_C2"},
         }, timestamp)
         for match in (True, False):
             with self.subTest(match=match):
@@ -167,7 +170,9 @@ class EvidenceContractTests(unittest.TestCase):
                 projected = response.json()["calculation_basis"]["rules_applied"][0]
                 if match:
                     self.assertEqual(projected["detail"]["rows"], data["detail"]["rows"])
-                    self.assertEqual(set(projected["detail"]), {"columns", "rows", "calculation_inputs"})
+                    self.assertEqual(set(projected["detail"]), {"columns", "rows", "calculation_inputs",
+                                     "finished_item_id", "snapshot_date", "c2_query_count"})
+                    self.assertEqual(projected["detail"]["finished_item_id"], "FG_A100")
                     self.assertEqual(projected["detail"]["calculation_inputs"], {
                         "target_quantity": 350, "finished_available": 20, "production_quantity": 330,
                         "material_factors": {"芯片": "1.02", "电路板": "1.01", "外壳": "1", "测试套件": "1"},

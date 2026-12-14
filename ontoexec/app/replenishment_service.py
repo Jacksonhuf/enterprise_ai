@@ -95,6 +95,7 @@ def run(order: str, target: int, ctx: dict):
                                "material_factors": {LABELS.get(lines[p].item_id, lines[p].item_id):
                                                      f"{(lines[p].quantity_per * lines[p].scrap_factor).normalize():f}"
                                                     for p in bom_paths}},
+        "finished_item_id": finished_id,
         "snapshot_date": as_of.date().isoformat(),
         "c2_receipts": reader.receipts,
     }}

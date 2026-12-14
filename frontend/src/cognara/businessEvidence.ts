@@ -13,11 +13,14 @@ export function businessEvidence(value: unknown, graph: unknown) {
   // The browser validation adapter already projects its table directly.
   if (Array.isArray(record(basis.result).rows)) rules.push({ result: basis.result });
   const nodes = list(record(record(graph).graph).nodes).map(record);
+  const governedSource = list(record(value).source_references)
+    .some(source => record(source).source === "GOVERNED_C2");
   const ruleDescriptions: string[] = [];
   const facts: string[] = [];
   let hasAmounts = false;
   let dataSource: string | null = null;
-  const isValidationReplenishment = rules.some(rule => rule.id === "rule.fg.so1002_replenishment");
+  let businessMaterials: string | null = null;
+  const isValidationReplenishment = governedSource || rules.some(rule => rule.id === "rule.fg.so1002_replenishment");
   for (const rule of rules) {
     const id = String(rule.id || "");
     if (id === "rule.fg.so1002_replenishment") ruleDescriptions.push(replenishment);
@@ -54,11 +57,16 @@ export function businessEvidence(value: unknown, graph: unknown) {
           : amounts);
       }
     }
-    if (id === "rule.fg.so1002_replenishment") {
+    if (id === "rule.fg.so1002_replenishment" || governedSource && detail.c2_query_count !== undefined) {
+      const order = typeof inputs.order_id === "string" && /^[A-Z0-9_-]{1,32}$/.test(inputs.order_id)
+        ? `订单 ${inputs.order_id}` : "本次订单";
+      const finishedItem = typeof detail.finished_item_id === "string" && /^[A-Z0-9_-]{1,48}$/.test(detail.finished_item_id)
+        ? `，确认其成品物料编号为 ${detail.finished_item_id}` : "";
+      if (governed) businessMaterials = `按供应链补货模型核对${order}${finishedItem}，并读取用于计算的物料清单和可用库存。`;
       const date = typeof detail.snapshot_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(detail.snapshot_date)
         ? `（业务时点 ${detail.snapshot_date}）` : "";
       dataSource = [
-        governed ? `本次从受权数据源查询订单、物料清单和可用库存${date}。库存为业务快照，不是实时库存。`
+        governedSource || governed ? `本次从受权数据源查询订单、物料清单和可用库存${date}。库存为业务快照，不是实时库存。`
           : `本次没有查询实时库存，使用的是本地合成验证数据${date}。`,
         ...(target !== null ? [`订单目标 ${target} 件来自本次提问。`] : []),
         ...(finished !== null ? [`可用成品 ${finished} 件。`] : []),
@@ -88,9 +96,10 @@ export function businessEvidence(value: unknown, graph: unknown) {
     rules: [...new Set(ruleDescriptions)],
     facts: [...new Set(facts)],
     dataSource,
+    businessMaterials,
     ruleResult: [...new Set(ruleDescriptions)].join("\n") || "本次记录未提供规则正文，暂时无法说明规则的具体条件。",
     conclusion: hasAmounts
-      ? [...new Set([...facts, ...(isValidationReplenishment ? [governed
+      ? [...new Set([...facts, ...(isValidationReplenishment ? [governedSource || governed
         ? "以上按本次查询的库存快照计算，不构成交期承诺。"
         : "以上使用合成验证数据，不代表实际库存，也不构成交期承诺。"] : [])])].join("\n")
       : [...new Set([...facts, "本次依据记录没有可核对的需求量、可用量和缺口明细，无法用这份记录复核结论。请重新计算并核对数据来源。"])].join("\n"),

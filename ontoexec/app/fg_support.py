@@ -1187,6 +1187,9 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
                         governed_source = {"source": "GOVERNED_C2", "package": "订单、物料清单及可用库存",
                                            "as_of": detail.get("snapshot_date")}
                         projected["c2_query_count"] = len(receipts)
+                        finished_item = detail.get("finished_item_id")
+                        if isinstance(finished_item, str) and re.fullmatch(r"[A-Z0-9_-]{1,48}", finished_item):
+                            projected["finished_item_id"] = finished_item
                     as_of = (governed_source or {}).get("as_of") or (evidence.get("data_snapshot") or {}).get("as_of")
                     if isinstance(as_of, str) and re.match(r"^\d{4}-\d{2}-\d{2}(T|$)", as_of):
                         projected["snapshot_date"] = as_of[:10]
