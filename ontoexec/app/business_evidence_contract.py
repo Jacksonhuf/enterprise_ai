@@ -1,23 +1,20 @@
 """Stable, business-readable execution evidence contract.
 
-The contract is produced from projected evidence and the exact task result; it
-never asks a model to reconstruct steps, sources, or numbers.
+Business step descriptions are data, not renderer branches: modules publish a
+descriptor keyed by business rule/service id. Updating a descriptor changes the
+business flow without changing the contract or frontend code.
 """
 from __future__ import annotations
 
+import json
+import os
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 CONTRACT = "de.business-evidence/1.0"
-
-REPLENISHMENT_RULE = "rule.fg.so1002_replenishment"
-REPLENISHMENT_SUMMARY = (
-    "先从目标订单数量中扣除可用成品，得到需要生产的数量；"
-    "再按物料清单中的用量和损耗计算各物料需求，扣除该物料的可用库存，得到原始缺口。"
-)
-REPLENISHMENT_LIMITS = [
-    "未纳入替代料、后续到货和采购取整",
-    "原始缺口不等于下单数量，也不构成交期承诺",
-]
+DEFAULT_DESCRIPTOR_PATH = Path(__file__).resolve().parents[1] / "config" / "business_evidence_descriptors.json"
+DEFAULT_LIMITS = ["此处仅展示本次处理记录，不代表已完成独立审计。"]
 
 
 def business_evidence(
@@ -30,72 +27,20 @@ def business_evidence(
 ) -> dict[str, Any]:
     """Build the common envelope; unknown business rules never invent a flow."""
     rule = rules[0] if len(rules) == 1 and isinstance(rules[0], dict) else {}
+    rule_id = str(rule.get("id") or "")
+    descriptor = _descriptor(rule_id)
     detail = rule.get("detail") if isinstance(rule.get("detail"), dict) else {}
     table = _table(detail)
     answer = None
-    if table and rule.get("id") == REPLENISHMENT_RULE:
+    if table and descriptor.get("answer_type", "table") == "table":
         answer = {
             "type": "table",
             "columns": table["columns"],
             "rows": table["rows"],
             "summary": _summary(detail),
         }
-    flow: list[dict[str, Any]] = []
-    limits = ["此处仅展示本次处理记录，不代表已完成独立审计。"]
-    if rule.get("id") == REPLENISHMENT_RULE and answer is not None:
-        order = _order(rule)
-        inputs = detail.get("calculation_inputs") if isinstance(detail.get("calculation_inputs"), dict) else {}
-        finished = _text(inputs.get("finished_available"))
-        production = _text(inputs.get("production_quantity"))
-        snapshot = _date(detail.get("snapshot_date"))
-        source = _source(source_reference)
-        sources = [{"name": source["name"], **({"as_of": snapshot} if snapshot else {})}]
-        materials_result = f"核对订单 {order}" if order else "核对本次业务资料"
-        if finished is not None:
-            materials_result += f"，确认可用成品 {finished} 件"
-        if snapshot:
-            materials_result += f"（业务时点 {snapshot}）"
-        flow = [
-            {
-                "order": 1,
-                "business_step": "读取业务资料",
-                "what": "核对订单及其关联的成品、物料清单和可用库存",
-                "why": "确认物料需求和可用库存对应本次测算的订单口径",
-                "result": f"{materials_result}。",
-                "data_sources": sources,
-            },
-            {
-                "order": 2,
-                "business_step": "应用业务规则",
-                "what": "按业务口径计算物料需求和原始缺口",
-                "why": "先明确怎么计算，再核对结果是否覆盖了用户关心的问题",
-                "result": REPLENISHMENT_SUMMARY,
-            },
-            {
-                "order": 3,
-                "business_step": "核对数据来源",
-                "what": "确认数据时点、使用范围和未纳入的因素",
-                "why": "避免把业务快照误当成实时库存，也说明哪些情况不能据此推断",
-                "result": (
-                    f"本次使用{source['name']}"
-                    + (f"（业务时点 {snapshot}）" if snapshot else "")
-                    + "。库存是业务快照，不是实时库存。"
-                ),
-            },
-        ]
-        if production is not None:
-            flow.append({
-                "order": 4,
-                "business_step": "形成业务结论",
-                "what": "汇总待生产数量、各物料原始缺口和限制条件",
-                "why": "把计算结果还原成可核对的业务结论，而不是只给一段解释",
-                "result": (
-                    f"目标 {_text(inputs.get('target_quantity')) or order} 件，"
-                    f"可用成品 {finished} 件，待生产 {production} 件；"
-                    f"材料清单共 {len(table['rows'])} 种。"
-                ),
-            })
-        limits = REPLENISHMENT_LIMITS + limits
+    flow = _flow(rule, detail, descriptor, source_reference) if answer is not None else []
+    limits = [item for item in descriptor.get("limits", []) if isinstance(item, str)] + DEFAULT_LIMITS
     return {
         "contract": CONTRACT,
         "execution_id": execution_id,
@@ -105,6 +50,64 @@ def business_evidence(
         "basis": {"limits": limits},
         "verification": {"result_digest": result_digest},
     }
+
+
+def _flow(rule: dict[str, Any], detail: dict[str, Any], descriptor: dict[str, Any],
+          source_reference: dict[str, Any]) -> list[dict[str, Any]]:
+    steps = descriptor.get("steps")
+    if not isinstance(steps, list):
+        return []
+    source = _source(source_reference)
+    snapshot = _date(detail.get("snapshot_date"))
+    inputs = detail.get("calculation_inputs") if isinstance(detail.get("calculation_inputs"), dict) else {}
+    values = {
+        "order": _order(rule) or "本次订单",
+        "target": _text(inputs.get("target_quantity")) or "本次目标",
+        "finished": _text(inputs.get("finished_available")) or "未提供",
+        "production": _text(inputs.get("production_quantity")) or "未提供",
+        "snapshot": snapshot or "业务时点未提供",
+        "source_name": source["name"],
+        "rule_summary": str(descriptor.get("rule_summary") or ""),
+        "material_count": str(len(_table(detail)["rows"])) if _table(detail) else "0",
+    }
+    result = []
+    for index, raw in enumerate(steps[:12], 1):
+        if not isinstance(raw, dict):
+            continue
+        template = raw.get("result_template")
+        if not isinstance(template, str):
+            template = ""
+        try:
+            text = template.format(**values)
+        except (KeyError, ValueError, IndexError):
+            text = ""
+        item: dict[str, Any] = {
+            "order": index,
+            "business_step": str(raw.get("business_step") or "业务处理"),
+            "what": str(raw.get("what") or ""),
+            "why": str(raw.get("why") or ""),
+            "result": text.strip() or "本次记录未提供该步骤的结果说明。",
+        }
+        if raw.get("data_sources"):
+            item["data_sources"] = [{"name": source["name"], **({"as_of": snapshot} if snapshot else {})}]
+        result.append(item)
+    return result
+
+
+@lru_cache(maxsize=4)
+def _load(path: str) -> dict[str, Any]:
+    try:
+        value = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _descriptor(rule_id: str) -> dict[str, Any]:
+    path = os.getenv("DE_BUSINESS_DESCRIPTORS", str(DEFAULT_DESCRIPTOR_PATH))
+    rules = _load(path).get("rules")
+    raw = rules.get(rule_id) if isinstance(rules, dict) else None
+    return raw if isinstance(raw, dict) else {}
 
 
 def _table(detail: dict[str, Any]) -> dict[str, Any] | None:
