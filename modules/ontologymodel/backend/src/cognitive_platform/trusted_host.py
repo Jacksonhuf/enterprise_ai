@@ -11,8 +11,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 import importlib
+import json
 import os
 import re
+import time
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -191,6 +194,52 @@ def create_app(
     app.state.trusted_host_environment = resolved.environment
     app.state.trusted_host_audience = resolved.audience
     app.state.trusted_host_routes = compose_route_inventory(app)
+
+    trace_path = (
+        os.getenv("ABC_MODULE_TRACE_LOG", "").strip()
+        or os.getenv("COGNARA_MODULE_TRACE_LOG", "").strip()
+    )
+    if trace_path:
+        @app.middleware("http")
+        async def module_trace(request: Request, call_next):
+            started = time.perf_counter()
+            response = await call_next(request)
+            status = response.status_code
+            if status in (401, 403):
+                result = "DENIED"
+            elif status == 404:
+                result = "NOT_FOUND"
+            elif status >= 500:
+                result = "ERROR"
+            elif status >= 400:
+                result = "INVALID"
+            else:
+                result = "OK"
+            entry = {
+                "at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+                "module": "A/B/C",
+                "action": request.url.path,
+                "input": {
+                    "method": request.method,
+                    "path": request.url.path,
+                    **({"asset_id": request.url.path.split("/")[4]}
+                       if request.url.path.startswith("/api/a4/assets/") else {}),
+                    **({"query": dict(request.query_params)} if request.query_params else {}),
+                },
+                "output": {"http_status": status},
+                "result": result,
+                "duration_ms": int((time.perf_counter() - started) * 1000),
+                **({"call_id": request.headers.get("X-Request-ID")}
+                   if request.headers.get("X-Request-ID") else {}),
+                **({"trace_id": request.headers.get("X-Trace-ID")}
+                   if request.headers.get("X-Trace-ID") else {}),
+            }
+            try:
+                with open(trace_path, "a", encoding="utf-8") as stream:
+                    stream.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+            except OSError:
+                pass
+            return response
 
     @app.get("/readyz")
     def readiness() -> JSONResponse:

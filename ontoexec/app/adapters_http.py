@@ -60,6 +60,13 @@ class HttpC2Adapter:
             "X-Request-ID": _request_id(ctx),
             **(ctx.get("auth_headers") if isinstance(ctx.get("auth_headers"), dict) else {}),
         }
+        try:
+            from .module_trace import current_trace_id
+
+            if current_trace_id():
+                headers.setdefault("X-Trace-ID", current_trace_id())
+        except ImportError:
+            pass
         body = {
             "query_ir": ir,
             "limit": ctx.get("limit", 100),

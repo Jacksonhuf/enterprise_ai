@@ -32,6 +32,10 @@ def trace_scope(trace_id: str | None):
         _TRACE_ID.reset(token)
 
 
+def current_trace_id() -> str | None:
+    return _TRACE_ID.get()
+
+
 def _safe(value: Any, depth: int = 0) -> Any:
     if depth > 4:
         return "..."

@@ -75,12 +75,15 @@ class A4AssetResolver:
         return cls(_base_url(), float(os.getenv("DE_A4_TIMEOUT_SECONDS", "8")))
 
     def _context(self, auth, asset_id: str, level: str) -> dict[str, Any]:
-        from .module_trace import record, timed
+        from .module_trace import current_trace_id, record, timed
 
         clock = timed()
         call_id = (getattr(auth, "headers", {}) or {}).get("X-Request-ID")
+        headers = dict(getattr(auth, "headers", {}) or {})
+        if current_trace_id():
+            headers.setdefault("X-Trace-ID", current_trace_id())
         try:
-            body = self._context_impl(auth, asset_id, level)
+            body = self._context_impl(auth, asset_id, level, headers=headers)
         except DeError as error:
             record("A4", "asset_context", input={"asset_id": asset_id, "level": level},
                    result="ERROR", error={"code": error.code}, call_id=call_id,
@@ -93,7 +96,7 @@ class A4AssetResolver:
                result="OK", call_id=call_id, duration_ms=clock.elapsed_ms)
         return body
 
-    def _context_impl(self, auth, asset_id: str, level: str) -> dict[str, Any]:
+    def _context_impl(self, auth, asset_id: str, level: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]:
         if not ASSET_ID.fullmatch(asset_id) or level not in _LEVELS:
             raise DeError("INVALID_REQUEST", "A4 asset or context level is invalid")
         url = (
@@ -103,7 +106,7 @@ class A4AssetResolver:
             response = httpx.get(
                 url,
                 params={"level": level, "view": "CONSUMER"},
-                headers=auth.headers,
+                headers=headers if headers is not None else auth.headers,
                 timeout=self.timeout,
             )
         except httpx.TimeoutException as error:
