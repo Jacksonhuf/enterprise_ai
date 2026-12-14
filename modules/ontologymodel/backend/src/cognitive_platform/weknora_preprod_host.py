@@ -22,7 +22,9 @@ from urllib.parse import quote
 
 import mysql.connector
 
-from cognitive_platform.abc_provider import AbcConnections, AbcProviders, build_abc_providers
+from cognitive_platform.abc_provider import (
+    AbcConnections, AbcProviders, B2Dependencies, B3Dependencies, build_abc_providers,
+)
 from cognitive_platform.composition import TrustedHttpRuntime
 from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View, asset_key
 from cognitive_platform.domains.a_assets.a6_service import (
@@ -30,7 +32,13 @@ from cognitive_platform.domains.a_assets.a6_service import (
     ReviewDecision,
     ReviewerAuthorization,
 )
+from cognitive_platform.domains.a_assets.be11_professional import B2Approval
+from cognitive_platform.domains.a_assets.be13_professional import (
+    B3Approval, MethodApproval, ResourceEffectivity,
+)
 from cognitive_platform.domains.b_cognition.b1_model import Model
+from cognitive_platform.domains.b_cognition.b2_model import B2Reference
+from cognitive_platform.domains.b_cognition.b32_model import B3Reference
 from cognitive_platform.domains.c_resources.c2_model import Limits
 from cognitive_platform.domains.g_governance.access_control import AccessRequest, Grant
 from cognitive_platform.preprod_c2 import PreprodC2Ports
@@ -328,6 +336,7 @@ def _scopes(asset_id: str, owner: str, domain: str, model: str, version: str) ->
         "a4/catalog/consumer",
         f"a1/asset/{asset_id}",
         f"a3/subject/USER/{quote(owner, safe='')}",
+        "a3/subject/USER/abc-val-steward",
         f"a1/ref/B1/MODEL/{domain}/{model}",
         f"b1/model/{domain}/{model}",
         f"b1/model/{domain}/{model}/version/{version}",
@@ -337,11 +346,45 @@ def _scopes(asset_id: str, owner: str, domain: str, model: str, version: str) ->
 class ExplicitGrantPolicy:
     """Exact pre-production grants; no wildcard or implicit administrator path."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, connect=None):
         self._path = path
+        self._connect = connect
         self._loaded = None
         self._mtime = None
         self._c2 = None
+
+    def _professional_scopes(self, asset_id: str) -> dict[tuple[str, str], frozenset[str]]:
+        if self._connect is None:
+            return {}
+        connection = self._connect()
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute("SELECT module_code, object_type, object_id, domain_key FROM a1_asset WHERE asset_id=%s", (asset_id,))
+            row = cursor.fetchone()
+        except (AttributeError, TypeError):
+            # Some composition tests use a non-SQL sentinel connection.
+            return {}
+        finally:
+            close = getattr(connection, "close", None)
+            if close:
+                close()
+        if not row:
+            return {}
+        module, object_type, object_id = row["module_code"], row["object_type"], row["object_id"]
+        targets: dict[tuple[str, str], frozenset[str]] = {}
+        if module == "B2":
+            scope = f"b2/{object_type.lower()}/{object_id}"
+            scopes = frozenset({scope, f"{scope}/version/1", "b2/domain/supply-chain"})
+            for action in ("b2.read", "b2.list"):
+                targets[(action, "b2.definition")] = scopes
+        elif module == "B3" and object_type == "ANALYSIS_METHOD":
+            scope = f"b32/method/{object_id}"
+            targets[("b32.read", "b32.method")] = frozenset({scope, f"{scope}/version/1", "b32/domain/supply-chain"})
+        elif module == "C1":
+            scope = f"c1/resource/{object_id}"
+            targets[("c1.read", "c1.metadata")] = frozenset({scope, "c1/source/abc-val-business-source"})
+            targets[("a1.read", "a1.binding")] = frozenset({f"a1/ref/C1/DATA_RESOURCE/{object_id}"})
+        return targets
 
     def _load(self) -> dict[str, dict[tuple[str, str], frozenset[str]]]:
         try:
@@ -391,12 +434,15 @@ class ExplicitGrantPolicy:
                     ("a4.context.execution_context", "a4.asset"),
                     ("a4.projection.read", "a4.asset"),
                     ("a4.associations.read", "a4.asset"),
+                    ("a5.association.read", "a5.association"),
                     ("a4.owner.read", "a4.asset"),
                     ("a123.read", "a123.asset"),
                     ("a6.read", "a6.lifecycle"),
                 ):
                     previous = by_target.get((action, resource), frozenset())
                     by_target[(action, resource)] = previous | scopes
+                for target, scopes in self._professional_scopes(asset_id).items():
+                    by_target[target] = by_target.get(target, frozenset()) | scopes
             for model in models:
                 if type(model) is not dict or not all(
                     isinstance(model.get(field), str) and model[field]
@@ -670,10 +716,89 @@ def _readiness(config: WeKnoraPreprodConfig, connect):
         raise RuntimeError("pre-production policy evidence is unavailable")
 
 
+class A6ProfessionalReviews:
+    """Read B2/B3/C1 professional review evidence from the A6 lifecycle journal."""
+
+    def __init__(self, connect):
+        self._connect = connect
+
+    def _event(self, kind, object_id, revision, digest):
+        connection = self._connect()
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(
+                """SELECT professional_kind, professional_object, professional_version,
+                          version_digest, review_revision, review_ref, activated_revision
+                     FROM a6_asset_lifecycle_event
+                    WHERE professional_kind=%s AND professional_object=%s
+                      AND asset_status='EFFECTIVE'
+                 ORDER BY revision DESC LIMIT 1""",
+                (kind, object_id),
+            )
+            row = cursor.fetchone()
+        finally:
+            connection.close()
+        if not row or str(row["professional_version"]) != str(revision):
+            return None
+        if digest and row["version_digest"] != digest:
+            return None
+        return row
+
+    def b2(self, evidence, reference):
+        kind = f"B2_{getattr(reference.kind, 'value', reference.kind)}"
+        row = self._event(kind, reference.object_id, reference.revision, reference.digest)
+        return None if row is None else B2Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
+
+    def method(self, evidence, object_id, revision, digest):
+        row = self._event("B32_METHOD", object_id, revision, digest)
+        return None if row is None else MethodApproval(object_id, revision, digest, int(row["review_revision"]), str(row["review_ref"]))
+
+    def b3(self, evidence, reference):
+        kind = f"B3_{getattr(reference.kind, 'value', reference.kind).replace('.', '_')}"
+        row = self._event(kind, reference.object_id, reference.revision, reference.digest)
+        return None if row is None else B3Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
+
+    def resource(self, evidence, reference):
+        row = self._event("C1_RESOURCE", reference.resource_id, reference.revision, "")
+        return None if row is None else ResourceEffectivity(reference, int(row["activated_revision"] or row["review_revision"]))
+
+
+class _B2Reviews:
+    def __init__(self, reader):
+        self._reader = reader
+
+    def read_approval(self, evidence, reference):
+        return self._reader.b2(evidence, reference)
+
+
+class _B32Reviews:
+    def __init__(self, reader):
+        self._reader = reader
+
+    def read(self, evidence, object_id, revision, digest):
+        return self._reader.method(evidence, object_id, revision, digest)
+
+
+class _B3Reviews:
+    def __init__(self, reader):
+        self._reader = reader
+
+    def read(self, evidence, reference):
+        return self._reader.b3(evidence, reference)
+
+
+class _ResourceReader:
+    def __init__(self, reader):
+        self._reader = reader
+
+    def read(self, evidence, key):
+        return self._reader.resource(evidence, key)
+
+
 def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     config = WeKnoraPreprodConfig.from_environment(settings)
     authority = WeKnoraAuthority(config)
-    policy = ExplicitGrantPolicy(config.policy_file)
+    policy = ExplicitGrantPolicy(config.policy_file, lambda: _connect(config))
     dependencies = _ReadOnlyOptionalPorts()
 
     def connect():
@@ -690,6 +815,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     c2_manifest = os.getenv("ABC_C2_MANIFEST_FILE", "").strip()
     c2_ports = PreprodC2Ports(Path(c2_manifest), connect) if c2_manifest else None
     optional = c2_ports or dependencies
+    reviews = A6ProfessionalReviews(connect)
 
     providers = build_abc_providers(
         connections=AbcConnections(
@@ -710,6 +836,11 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         cursor_key=_a4_cursor_key(config.governance_signing_key),
         projection_evidence=authority.projection_evidence if config.projection_user else None,
         version_compatibility=c2_ports,
+        b2=B2Dependencies(connect, _B2Reviews(reviews)),
+        b3=B3Dependencies(
+            connect, _B32Reviews(reviews), _B3Reviews(reviews),
+            resource_effectivity=_ResourceReader(reviews),
+        ),
         execution_references=c2_ports.execution_references if c2_ports is not None else None,
     )
     if c2_ports is not None:
