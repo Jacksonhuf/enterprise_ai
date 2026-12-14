@@ -1,0 +1,164 @@
+{
+  "changes": [
+    {
+      "creates": [
+        "a1_asset",
+        "a2_asset_metadata",
+        "a3_asset_responsibility",
+        "a3_asset_responsibility_history"
+      ],
+      "file": "scripts/migrations/a1_a2_a3/001_create_a123_assets.sql",
+      "requires": [],
+      "sha256": "217f995fa4bbc17751a0a7bda5c618f0cfdca6bc8f08da8d1608b53e95da4d86"
+    },
+    {
+      "creates": [],
+      "file": "scripts/migrations/a1_a2_a3/002_allow_b2_binding.sql",
+      "requires": [
+        "a1_asset"
+      ],
+      "sha256": "58c8846027b41ddfd80e73dcbe5740de24e14e65adaa4fe735d395f4c08b51c1"
+    },
+    {
+      "creates": [],
+      "file": "scripts/migrations/a1_a2_a3/003_allow_b32_binding.sql",
+      "requires": [
+        "a1_asset"
+      ],
+      "sha256": "f8fd7357fb6eecbb34c26a1f0eb61077b3222f3635f79b9200ff1886a8ccce17"
+    },
+    {
+      "creates": [],
+      "file": "scripts/migrations/a1_a2_a3/004_allow_b3_bindings.sql",
+      "requires": [
+        "a1_asset"
+      ],
+      "sha256": "2a388900c22e1d5b85ea1e96c978769d7ee9c535dd906156b79498c4c0c6d65e"
+    },
+    {
+      "creates": [
+        "a6_asset_lifecycle_event"
+      ],
+      "file": "scripts/migrations/a6/001_create_a6_lifecycle.sql",
+      "requires": [
+        "a1_asset"
+      ],
+      "sha256": "ab29f995164ba99023d83e1dd457c396d2ba6545dc467d248199d08d5edc37f8"
+    },
+    {
+      "creates": [
+        "b1_model",
+        "b1_version",
+        "b1_member",
+        "b1_entity",
+        "b1_annotation",
+        "b1_review",
+        "b1_reference"
+      ],
+      "file": "scripts/migrations/b1/001_create_b1_semantic_assets.sql",
+      "requires": [],
+      "sha256": "776fbbeee7c26dafdda888d677ffceb68d5b8b94865236b23b405a7c57cfaf74"
+    },
+    {
+      "creates": [
+        "b2_object",
+        "b2_version",
+        "b2_term_guard"
+      ],
+      "file": "scripts/migrations/b2/001_create_b2_definitions.sql",
+      "requires": [],
+      "sha256": "fd488718b854cb0bd3cc907988876593b3df3be047837b48ac16446061325e17"
+    },
+    {
+      "creates": [
+        "b32_version"
+      ],
+      "file": "scripts/migrations/b32/001_create_b32_versions.sql",
+      "requires": [],
+      "sha256": "2f6a0aa708a82e38593c67cf6f8da114c0bfb4565d2b89809f355ef68f12d1c0"
+    },
+    {
+      "creates": [
+        "b3_version"
+      ],
+      "file": "scripts/migrations/b3/001_create_b3_versions.sql",
+      "requires": [],
+      "sha256": "b711f4e5c95c7cc614c4fd974e6c9a18b36ff1f207947558ca5a89466c19f0e4"
+    },
+    {
+      "creates": [
+        "c1_source",
+        "c1_resource",
+        "c1_resource_origin"
+      ],
+      "file": "scripts/migrations/c1/001_create_c1_metadata.sql",
+      "requires": [],
+      "sha256": "3aad28b469a3f8083f0faffa3453234c19e433b4c2489e1ec97ee04e14afefcc"
+    },
+    {
+      "creates": [
+        "a5_mapping",
+        "a5_mapping_revision"
+      ],
+      "file": "scripts/migrations/a5/001_create_a5_mapping.sql",
+      "requires": [],
+      "sha256": "206bf2fb9902a9864ee6e250de5d3b883b4349955725c724819ecd6ff42615c2"
+    },
+    {
+      "creates": [
+        "a5_mapping_formal"
+      ],
+      "file": "scripts/migrations/a5/002_add_a5_release.sql",
+      "requires": [
+        "a5_mapping_revision"
+      ],
+      "sha256": "9188756a89b7875286ab821b2209d9bb25ac55167a5043d5184ca2bcee6e48e7"
+    },
+    {
+      "creates": [
+        "a5_publish_operation"
+      ],
+      "file": "scripts/migrations/a5/003_add_a5_publish_operation.sql",
+      "requires": [
+        "a5_mapping_revision"
+      ],
+      "sha256": "615285382014c312247c58e6ff23f56ecba6e8ab7fa970743967e382be9fae36"
+    },
+    {
+      "creates": [
+        "a5_ordinary_association"
+      ],
+      "file": "scripts/migrations/a5/004_create_a5_ordinary_association.sql",
+      "requires": [],
+      "sha256": "715511d2c22015ace43e665184f0324c5f6a4fdd6876ac5244b8c548114c7fed"
+    },
+    {
+      "creates": [
+        "a4_search_projection"
+      ],
+      "file": "scripts/migrations/a4/001_create_a4_search_projection.sql",
+      "requires": [],
+      "sha256": "896b9dc7e2ba54c46ca11c5a4a1b1a1d56a5e376d7311f10e3b037dbd5b3b203"
+    },
+    {
+      "creates": [
+        "c2_runtime_slot",
+        "c2_runtime_config"
+      ],
+      "file": "scripts/migrations/c2/001_create_c2_runtime.sql",
+      "requires": [],
+      "sha256": "eb50657ecd998571e9ece1a0f946a600b2fbd2f0ff4cd0df7ce3bb2d8aada057"
+    },
+    {
+      "creates": [
+        "be08_runtime_evidence"
+      ],
+      "file": "scripts/migrations/be08/001_create_be08_runtime_evidence.sql",
+      "requires": [],
+      "sha256": "7dc84799ff1962dcc19051d6f55c59e880a2ca5b0bfd4d3b91046e8597577ecb"
+    }
+  ],
+  "state": "NOT_RUN",
+  "table_count": 29,
+  "target": "cognitive_platform_metadata"
+}

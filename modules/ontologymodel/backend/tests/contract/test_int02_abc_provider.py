@@ -42,6 +42,33 @@ def test_real_constructor_is_lazy_and_exports_only_consumers(scene):
     assert not hasattr(providers.c2_query, "export_candidate")
 
 
+@pytest.mark.parametrize("latest_review_approved", [True, False])
+def test_actual_abc_assembly_enforces_formal_publication(scene, latest_review_approved):
+    mappings = []
+
+    def capture(*args, **kwargs):
+        service = A5Service(*args, **kwargs)
+        mappings.append(service)
+        return service
+
+    with patch.object(abc_provider, "A5Service", side_effect=capture):
+        providers = scene.build()
+    a5, = mappings
+    evidence = scene.security.first
+    before = a5.get_formal_revision(evidence, KEY.mapping_id)
+    base = a5.get(evidence, KEY.mapping_id, revision=before.revision)
+    draft = a5.revise(evidence, KEY.mapping_id, base.candidate, expected_revision=before.revision)
+    if latest_review_approved:
+        after = a5.publish(evidence, KEY.mapping_id, draft.revision, expected_generation=before.generation)
+        assert (after.revision, after.generation) == (draft.revision, before.generation + 1)
+    else:
+        scene.reviews.append({"revision": 2, "outcome": "REJECTED", "created_at": datetime.now(UTC)})
+        with pytest.raises(AuthorizationDenied):
+            a5.publish(evidence, KEY.mapping_id, draft.revision, expected_generation=before.generation)
+        assert a5.get_formal_revision(evidence, KEY.mapping_id) == before
+        assert providers.c2_status(evidence, KEY).status == "INVALIDATED"
+
+
 @pytest.mark.parametrize(("option", "value", "error"), [
     ("identity_provider", None, TypeError), ("policy_provider", object(), TypeError),
     ("scope_authority", None, TypeError), ("confirmation_authority", None, TypeError),

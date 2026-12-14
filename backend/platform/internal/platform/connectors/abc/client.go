@@ -595,7 +595,7 @@ func MapContextResponse(a4 map[string]any) map[string]any {
 		out["exact_reference"] = exact
 	}
 	if exec, ok := a4["execution"].(map[string]any); ok {
-		out["execution"] = exec
+		out["execution"] = normalizeContextExecution(exec)
 		status, _ := exec["status"].(string)
 		out["execution_readiness"] = MapExecutionReadiness(status)
 		if refs, ok := exec["references"].([]any); ok {
@@ -723,6 +723,7 @@ func MapContextItem(assetID string, a4 map[string]any) map[string]any {
 		item["exact_reference"] = exact
 	}
 	if exec, ok := a4["execution"].(map[string]any); ok {
+		item["execution"] = normalizeContextExecution(exec)
 		status, _ := exec["status"].(string)
 		item["execution_readiness"] = MapExecutionReadiness(status)
 		item["execution_status"] = status
@@ -741,6 +742,21 @@ func MapContextItem(assetID string, a4 map[string]any) map[string]any {
 		}
 	}
 	return item
+}
+
+func normalizeContextExecution(exec map[string]any) map[string]any {
+	out := make(map[string]any, len(exec)+1)
+	for key, value := range exec {
+		out[key] = value
+	}
+	if _, ok := out["config_ref"]; !ok {
+		if references, ok := exec["references"].(map[string]any); ok {
+			if configRef, ok := references["config_ref"]; ok {
+				out["config_ref"] = configRef
+			}
+		}
+	}
+	return out
 }
 
 func MapExecutionReadiness(a4Status string) string {

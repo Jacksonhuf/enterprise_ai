@@ -5,18 +5,12 @@ import (
 	"net/http"
 	"strings"
 
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
 func (s *Server) runtimeA4Client(p governance.Principal) (*abc.Client, error) {
-	switch s.catalogMode() {
-	case catalogModeBridge:
-		return nil, nil
-	case catalogModeABC:
-	default:
-		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "资产目录模式配置无效")
-	}
 	base := s.abcBaseURL()
 	if base == "" {
 		return nil, fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录未连接")
@@ -33,6 +27,16 @@ func (s *Server) runtimeA4Client(p governance.Principal) (*abc.Client, error) {
 		Authorization: "Bearer " + s.ServiceToken,
 		Delegation:    delegation,
 	}, nil
+}
+
+func (s *Server) runtimeA4ClientForRelease(p governance.Principal, release app.Release) (*abc.Client, error) {
+	for _, tool := range release.Config.CapabilityRefs.ToolNames {
+		switch tool {
+		case "cognitive_discover_assets", "cognitive_get_asset_context", "cognitive_execute", "cognitive_execute_relational", "cognitive_execute_task":
+			return s.runtimeA4Client(p)
+		}
+	}
+	return nil, nil
 }
 
 func a4SelectorError(err error) error {

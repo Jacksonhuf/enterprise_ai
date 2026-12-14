@@ -63,9 +63,8 @@ F/G 前端只能经 Go BFF 访问 `/internal/v1/*`，不得直接调用公开 A�
 调用方提交的 principal 不作为身份依据。D 缓存读取前重新鉴权，直接执行的幂等键绑定企业、用户、应用、发布和轮次，输入变化返回冲突。
 FGX-06/07在认证后、请求体/幂等与业务派发前强制`X-Request-ID`；非法值返回
 固定`INVALID_REQUEST`，不写入执行日志或触发授权/执行。
-`BASIC_METRIC`的`context_receipt`已持久到D/E数据目录的原子JSON验证库，默认5分钟
-过期。`/healthz`以`context_receipt_store_status`失败关闭；该本地库不等同生产
-MySQL多实例共享回执或持久授权。FGX-11在该库不可用时将D报告为DEGRADED。
+`BASIC_METRIC` 不再接收 F/G 签发的 `context_receipt`。D/E 在派发前使用可信委托
+独立读取 A4 `EXECUTION_CONTEXT`，并以 D1/D3 结果作为运行证据。
 G1 obligations必须能下推到数据层；当前支持ROW_FILTER，未知/畸形/不可下推约束
 直接AUTHORIZATION_DENIED，不以skipped降级放行。
 FGX-15/16取消成功响应使用正式`ACCEPTED/CANCELED/ALREADY_TERMINAL/NOT_SUPPORTED`
@@ -80,8 +79,6 @@ FGX-15/16取消成功响应使用正式`ACCEPTED/CANCELED/ALREADY_TERMINAL/NOT_S
 
 | 路由 | 说明 |
 |------|------|
-| `POST /internal/v1/assets/discover` | F/G 资产选择器 |
-| `POST /internal/v1/assets/context` | 发布前引用解析 / 运行时资产上下文 |
 | `POST /internal/v1/references/validate` | 草稿引用版本与 `reference.validate` 授权 |
 | `POST /internal/v1/services/discover` | E 服务目录（授权过滤） |
 | `POST /internal/v1/executions` | 直接 D 执行 |
@@ -100,7 +97,7 @@ FGX-15/16取消成功响应使用正式`ACCEPTED/CANCELED/ALREADY_TERMINAL/NOT_S
 | `DE_G1_MODE` / `DE_G1_URL` | `mock` / 未配置 | `http`时必须显式提供HTTP(S) base URL，无本机默认地址 |
 | `DE_FG_URL` | 必填 | D/E → F/G 回调基址 |
 
-已具备审计/用量回传、执行lookup、受控取消和异步任务恢复的验证实现；跨重启原子受理、生产多实例恢复与content-projection仍未完成。
+已具备审计/用量回传、执行lookup、受控取消和异步任务恢复的验证实现；跨重启原子受理与生产多实例恢复仍未完成。
 本入口不是全量替代 A—E 网关；未实现路由仍 404，不回退 Mock。
 
 验证：

@@ -6,9 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Tencent/WeKnora/internal/models/chat"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/types"
 )
 
 func plainContinuation() app.ModelContinuation {
@@ -28,7 +27,7 @@ func TestContinuationRejectsIncompleteOrOpaqueProtocol(t *testing.T) {
 			case "signature":
 				messages[2].ReasoningSignature = "opaque"
 			case "metadata":
-				messages[2].ToolCalls[0].ProviderMetadata = types.ToolCallMetadata{"vendor": json.RawMessage(`{"signature":"opaque"}`)}
+				messages[2].ToolCalls[0].ProviderMetadata = chat.ToolCallMetadata{"vendor": json.RawMessage(`{"signature":"opaque"}`)}
 			case "images":
 				messages[1].Images = []string{"https://invalid.test/image"}
 			case "unknown_tool":
@@ -54,13 +53,13 @@ func TestContinuationRejectsIncompleteOrOpaqueProtocol(t *testing.T) {
 
 type checkpointModel struct{ calls int }
 
-func (m *checkpointModel) Chat(context.Context, []chat.Message, *chat.ChatOptions) (*types.ChatResponse, error) {
+func (m *checkpointModel) Chat(context.Context, []chat.Message, *chat.ChatOptions) (*chat.ChatResponse, error) {
 	m.calls++
 	return nil, nil
 }
-func (m *checkpointModel) ChatStream(context.Context, []chat.Message, *chat.ChatOptions) (<-chan types.StreamResponse, error) {
+func (m *checkpointModel) ChatStream(context.Context, []chat.Message, *chat.ChatOptions) (<-chan chat.StreamResponse, error) {
 	m.calls++
-	ch := make(chan types.StreamResponse)
+	ch := make(chan chat.StreamResponse)
 	close(ch)
 	return ch, nil
 }

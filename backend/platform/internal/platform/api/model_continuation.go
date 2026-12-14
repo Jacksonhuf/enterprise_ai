@@ -9,10 +9,10 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/Tencent/WeKnora/internal/models/chat"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
 	"github.com/Tencent/WeKnora/internal/platform/governance"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 )
 
 func continuationSession(session app.Session, c app.ModelContinuation) app.Session {
@@ -29,6 +29,9 @@ func continuationSession(session app.Session, c app.ModelContinuation) app.Sessi
 		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1, Result: c.Result,
 		ExecutionID: c.ExecutionID, ExecutionIDs: executionIDs,
 		PlanID: planID, PlanRevision: planRevision, Resources: c.Resources}
+	if len(c.HistoryResources) > 0 {
+		pending.HistoryResources = append([]app.ResourceUse(nil), c.HistoryResources...)
+	}
 	pending.ReadOnlyEvidence = c.ExecutionID == "" && c.Plan != nil
 	session.PendingToolTurn = &pending
 	return session
@@ -45,13 +48,18 @@ func (s *Server) modelContinuationRecorder(p governance.Principal, session app.S
 				return err
 			}
 			pending := *v.PendingToolTurn
-			pending.Continuation = c
 			pending.DisableTitle = disableTitle
-			v.PendingToolTurn = &pending
 			if c != nil {
 				if err := agentruntime.ValidateContinuationReceipts(*c, pending.Calls); err != nil {
-					return fail(409, "REFERENCE_NOT_READY", "模型上下文不完整")
+					// Incomplete boundaries are skipped the same way unsupported
+					// transcripts are; aborting the live turn here blocks formal
+					// LLM answers after a successful controlled execution.
+					c = nil
 				}
+			}
+			pending.Continuation = c
+			v.PendingToolTurn = &pending
+			if c != nil {
 				check := continuationSession(v, *c)
 				if err := validatePreparedModelAnswer(check); err != nil {
 					return err
@@ -133,31 +141,11 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		return err
 	}
 	defer s.releaseModelResumeLease(p, session.ID, pending.TurnID, leaseID)
-	a4Client, err := s.runtimeA4Client(p)
-	if err != nil {
-		return err
-	}
 	engine := &agentruntime.Engine{
-		Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource,
-		Plan:          session.ActivePlan,
-		RecordPlan:    s.planRevisionRecorder(p, session, pending.TurnID, pending.UserMessage, pending.AssistantMessageID),
-		SavePlanState: s.savePlanState(p, session, pending.TurnID),
-		RecordCall: s.toolCallRecorder(
-			p, session, pending.TurnID, pending.UserMessage, pending.AssistantMessageID,
-		),
-		RecordContinuation: s.modelContinuationRecorder(
-			p, session, pending.TurnID, pending.DisableTitle,
-		),
-		CheckRun: func(checkCtx context.Context) error {
-			return s.checkChatLease(checkCtx, p, session, pending.TurnID)
-		},
+		Models: s.Models, ResolveHostModel: s.hostModelResolver(p),
+		Client: s.Client, Authorize: s.CanResource,
 	}
-	toolPrincipal := p
-	toolPrincipal.Purpose = "application_turn"
-	result, err := engine.ContinueRun(ctx, agentruntime.Request{
-		Principal: toolPrincipal, Release: release, Session: session,
-		MessageID: pending.AssistantMessageID, Query: pending.UserMessage.Content,
-	}, *c, pending.UserMessage.Content)
+	content, err := engine.ExplainContinuation(ctx, release.Config.ModelPrompt.ModelID, *c)
 	if err != nil {
 		if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
 			return stateErr
@@ -167,6 +155,17 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 			return contractError
 		}
 		return fail(503, "CAPABILITY_UNAVAILABLE", "模型恢复未完成，原执行仍需核对")
+	}
+	result := agentruntime.Result{
+		Content: content, ServiceResult: append(json.RawMessage(nil), c.Result...),
+		ExecutionID: c.ExecutionID, ExecutionIDs: append([]string(nil), c.ExecutionIDs...),
+		CheckedResources: append([]agentruntime.ResourceCheck(nil), c.Resources...),
+	}
+	if len(result.ExecutionIDs) == 0 && result.ExecutionID != "" {
+		result.ExecutionIDs = []string{result.ExecutionID}
+	}
+	if c.Plan != nil {
+		result.PlanID, result.PlanRevision = c.Plan.ID, c.Plan.Revision
 	}
 	if stateErr := s.validateRecoveredContinuationState(p, session.ID, pending.TurnID, leaseID); stateErr != nil {
 		return stateErr
@@ -184,7 +183,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	if err != nil {
 		return err
 	}
-	if err = s.prepareModelAnswer(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, pending.DisableTitle); err != nil {
+	if err = s.prepareModelAnswer(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, pending.HistoryResources, pending.DisableTitle); err != nil {
 		return err
 	}
 	// Re-read the prepared record and use the same CAS completion path as ordinary prepared recovery.
@@ -195,7 +194,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	if err = s.completeServiceTurn(ctx, p, prepared, pending.TurnID, pending.UserMessage, answer, answer.Resources, pending.DisableTitle, requestID(r)); err != nil {
 		return err
 	}
-	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": true})
+	Write(w, map[string]any{"state": "COMPLETED", "turn_id": pending.TurnID, "message_id": answer.ID, "reasoning_resumed": true, "safe_to_resubmit_same_key": false, "tools_enabled": false})
 	return nil
 }
 

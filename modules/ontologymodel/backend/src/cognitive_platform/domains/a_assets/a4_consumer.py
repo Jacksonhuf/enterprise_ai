@@ -414,7 +414,13 @@ def _professional(kind, row):
     _, body_type = PROFESSIONAL[kind]
     body = _fields(definition, body_type.model_fields)
     if kind in ("B2_METRIC", "B2_RULE"):
+        if definition.get("calculation"):
+            raise A4Error("UNAVAILABLE")
         expression = definition["expression"]
+        if expression and (expression.get("schema_version") == 2 or any(
+                p["datatype"] not in ("integer", "string", "date") for p in expression["inputs"])):
+            # v1 cannot express policy, fixed-point scale, units or four-state outcomes.
+            raise A4Error("UNAVAILABLE")
         body["parameters"] = [_fields(p, Parameter.model_fields) for p in expression["inputs"]] if expression else []
         if kind == "B2_METRIC":
             body["grain"] = expression["grain"]["iri"] if expression else None

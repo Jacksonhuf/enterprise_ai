@@ -5,14 +5,18 @@ from datetime import UTC, datetime
 import json
 
 from cognitive_platform.domains.b_cognition.b1_model import Model, Version
-from cognitive_platform.domains.b_cognition.b2_model import B1Reference
-from cognitive_platform.domains.b_cognition.b32_model import ReferenceUse, ResourceReference, SemanticReference
+from cognitive_platform.domains.b_cognition.b2_model import B1Reference, B2Reference, EvidenceRule
+from cognitive_platform.domains.b_cognition.b2_rules import RuleContract
+from cognitive_platform.domains.b_cognition.b2_validation import expression_references
+from cognitive_platform.domains.b_cognition.b32_model import (
+    B32Error, B3Reference, LocalUnit, ReferenceUse, ResourceReference, SemanticReference, local_positions, method_scope,
+)
 from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import CallMode
 
 from .a123_model import AssetKind, B2_TYPES, B3_TYPES
 from .a4_consumer import project
-from .a4_model import A4Error, ConsumerContextQuery, ContextLevel, ExactReference, MAX_LINKS, View
+from .a4_model import A4Error, ConsumerContextQuery, ContextLevel, ExactReference, KnowledgeQuery, MAX_LINKS, View
 from .be11_professional import b2_version
 
 
@@ -24,10 +28,15 @@ class _Fragment:
     visited: set = field(default_factory=set, compare=False)
 
     def merge(self, other):
+        knowledge = dict(self.knowledge)
+        for key, (kind, definition, positions) in other.knowledge.items():
+            if key in knowledge:
+                positions = positions | knowledge[key][2]
+            knowledge[key] = (kind, definition, positions)
         return _Fragment(self.contents | other.contents, self.relations | {
             key: value for key, value in other.relations.items()
             if key not in self.relations or value["included"]
-        }, self.knowledge | other.knowledge)
+        }, knowledge)
 
 
 def _reference(key):
@@ -39,31 +48,36 @@ def _selector(version, *, iri=None, kind=None, annotation=None):
     return ExactReference(version.key.version, version.digest, version.lifecycle_revision, iri, kind, annotation)
 
 
-def _method_scope(definition, ref):
-    steps = {step.id: step for step in definition.steps}
-    views = {item.id for item in definition.perspectives}
-    explicit_steps, explicit_views = (set(ref.steps), set(ref.perspectives)) if ref else (set(), set())
-    if not explicit_steps <= steps.keys() or not explicit_views <= views:
-        raise A4Error("INVALID_REQUEST")
-    selected_steps = explicit_steps | {key for key, step in steps.items() if step.perspective in explicit_views}
-    selected_views = explicit_views | {steps[key].perspective for key in selected_steps}
-    selected = selected_views | selected_steps
-    return selected, selected if selected else views | steps.keys()
+def _method_scope(definition, ref, *, prerequisites=False):
+    try:
+        return method_scope(definition, ref.steps if ref else (), ref.perspectives if ref else (),
+                            prerequisites=prerequisites)
+    except B32Error:
+        raise A4Error("INVALID_REQUEST") from None
 
 
 class _Read:
-    def __init__(self, service, observe, query):
+    def __init__(self, service, observe, query, metadata):
         self.service, self.observe, self.query = service, observe, query
         self.level = query.level
         self.consumer = type(query) is ConsumerContextQuery
-        if self.consumer:
+        self.metadata = metadata
+        self.internal = type(query) is KnowledgeQuery
+        if self.consumer or self.internal:
             if service._identity is None or service._discovery_scope is None:
                 raise A4Error("UNAVAILABLE")
             self.identity = self._consumer_identity()
         else:
-            self.identity = service._search_identity(observe) if service._identity is not None else None
-        self.candidates = (service._candidate_ids(observe, query.view)
-                           if service._discovery_scope is not None else None)
+            try:
+                self.identity = service._search_identity(observe) if service._identity is not None else None
+            except A4Error:
+                observe.finish()
+                if metadata:  # Legacy GET hides authentication failures like any access denial.
+                    raise AuthorizationDenied() from None
+                raise
+        scoped = (service._projection is not None and query.view is View.CONSUMER
+                  if metadata else service._discovery_scope is not None)
+        self.candidates = service._candidate_ids(observe, query.view) if scoped else None
         self.summaries, self.packages, self.professionals, self.resolutions = {}, {}, {}, {}
         self.versions, self.annotations = {}, {}
         self.exact_access, self.relation_access = set(), set()
@@ -71,6 +85,9 @@ class _Read:
         self.optional, self.primary, self.primary_scope = {}, [], {}
         self.required = _Fragment()
         self.related_window = False
+        self.links = None
+        self.conditions, self.snapshot = {}, {}
+        self.expansions = 0
 
     def _consumer_identity(self):
         try:
@@ -102,7 +119,9 @@ class _Read:
     def _professional(self, version):
         if version.asset_id not in self.professionals:
             service = self.service
-            if version.key.ref.kind in B3_TYPES:
+            if self.metadata:
+                row = service._professional(self.observe, version)
+            elif version.key.ref.kind in B3_TYPES:
                 row = service._knowledge(self.observe, version)
             elif version.key.ref.kind in B2_TYPES:
                 row = service._b2_snapshot(self.observe, version)
@@ -117,6 +136,10 @@ class _Read:
             return (asset_id, None), None, summary, None
         version = event.version
         actual = _selector(version)
+        if self.internal:
+            prior = self.snapshot.setdefault(version.key.ref, version)
+            if version != prior:
+                raise A4Error("UNAVAILABLE")
         if exact is not None:
             if (exact.version, exact.digest, exact.activation_revision) != (
                     actual.version, actual.digest, actual.activation_revision):
@@ -128,7 +151,10 @@ class _Read:
             if exact.iri is not None and version.key.ref.kind is not AssetKind.B1_MODEL:
                 raise AuthorizationDenied()
             actual = exact
-        professional = self._professional(version)
+        # The original unindexed GET summary requires no B1 content permission.
+        minimal = (self.metadata and level is ContextLevel.SUMMARY and exact is None
+                   and version.key.ref.kind is AssetKind.B1_MODEL and self.service._search_sources is None)
+        professional = None if minimal else self._professional(version)
         if actual.iri is not None:
             sources = self.service._search_sources
             if sources is None:
@@ -149,7 +175,10 @@ class _Read:
         if level is ContextLevel.SUMMARY:
             return result
         kind = version.key.ref.kind
-        if kind is AssetKind.B1_MODEL:
+        if self.metadata:
+            result["professional"] = professional
+            self.links = self.service._links(self.observe, version.asset_id)
+        elif kind is AssetKind.B1_MODEL:
             ref = version.key.ref
             package = Version(Model(ref.domain, ref.object_id), version.key.version)
             if self.service._search_sources is None:
@@ -161,11 +190,24 @@ class _Read:
                 professional["model_label"], key[1],
             )
         elif kind in B2_TYPES:
+            expression = getattr(professional.definition, "expression", None)
             data = professional.definition.model_dump(mode="json")
             data.pop("references")
             result["professional"] = {"source": "B2/definition", "definition": data,
                                       "technical_validation": professional.validation,
                                       "readiness": professional.readiness}
+            if self.internal and isinstance(expression, EvidenceRule):
+                ref = B2Reference(kind="RULE", object_id=professional.key.object_id,
+                                  revision=professional.revision, digest=professional.digest)
+                contract = self.observe.need(self.service._b2.rule_contract, ref)
+                if contract.reference != ref or contract.expression != expression:
+                    raise AuthorizationDenied()
+                # B2's static contract includes transitive targets. A4 discloses dependencies
+                # exclusively through the separately authorized, depth-bounded relations below.
+                projection = project_rule(contract)
+                projection.pop("dependencies")
+                data.pop("expression")
+                result["professional"]["rule_contract"] = projection
         if level is ContextLevel.EXECUTION_CONTEXT:
             if version.asset_id not in self.execution:
                 self.execution[version.asset_id] = self.service._execution(self.observe, version)
@@ -185,6 +227,12 @@ class _Read:
             self.observe.authorize("a4.associations.read", "a4.asset", *scopes)
             self.relation_access.add(scopes)
         target = item.target
+        if self.internal and target != use.target:
+            # A compatibility proof cannot change an immutable version in place.
+            coordinate = "version" if isinstance(target, SemanticReference) else "revision"
+            if (use.mode != "LATEST_COMPATIBLE" or not item.compatibility_ref
+                    or getattr(target, coordinate) == getattr(use.target, coordinate)):
+                raise AuthorizationDenied()
         if isinstance(target, ResourceReference):
             self._within_scope(item.asset_id)
             self.service._context_access(self.observe, item.asset_id, level, self.query.view)
@@ -205,14 +253,40 @@ class _Read:
         return key, _reference(key), (version, summary, row), version, item.compatibility_ref
 
     def _add_dependency(self, fragment, source, use, depth, *, authority, expand=True, ancestors=()):
+        if self.internal:
+            self.expansions += 1
+            if self.expansions > 64:
+                raise A4Error("RESPONSE_LIMIT")
+        local = use.target.local if isinstance(use.target, B3Reference) else None
         within = expand and depth <= self.query.depth
         level = self.level if within else ContextLevel.STANDARD
         key, reference, data, version, proof = self._resolve(use, source, level)
-        if version is not None and version.key.ref.kind in B3_TYPES and key[0] in ancestors:
+        condition = None
+        if self.internal and use.necessity == "CONDITIONAL":
+            if not use.condition:
+                raise A4Error("UNAVAILABLE")
+            if (source, use) not in self.conditions:
+                reader = self.service._condition_reader
+                event, _ = self._summary(source[0], self.level)
+                decision = None if reader is None else self.observe.need(reader.read, event.version, use)
+                if decision is not None and type(decision) is not bool:
+                    raise A4Error("UNAVAILABLE")
+                self.conditions[source, use] = decision
+            condition = {None: "PENDING", True: "REQUIRED", False: "NOT_TRIGGERED"}[self.conditions[source, use]]
+            within = within and condition == "REQUIRED"
+        if not self.internal and version is not None and version.key.ref.kind in B3_TYPES and key[0] in ancestors:
             raise AuthorizationDenied()
         relation = {"authority": authority, "kind": "PROFESSIONAL_REFERENCE", "source": _reference(source),
                     "target": reference, "position": use.position, "purpose": use.purpose, "necessity": use.necessity,
                     "compatibility_ref": proof, "included": within, "role": "PROFESSIONAL_DEPENDENCY"}
+        if self.internal:
+            if local:
+                relation["target_local"] = local.model_dump(mode="json")
+            if use.basis:
+                relation["basis"] = use.basis.model_dump(mode="json")
+            relation["mode"] = use.mode
+            if condition:
+                relation["condition_state"] = condition
         if not expand:
             relation["selection"] = "REFERENCE_ONLY"
         if use.condition is not None:
@@ -233,10 +307,10 @@ class _Read:
         if version.key.ref.kind in B2_TYPES:
             self._walk_b2(fragment, key, version, depth)
         elif version.key.ref.kind in B3_TYPES:
-            self._walk_knowledge(fragment, key, version, data[2], depth, ancestors)
+            self._walk_knowledge(fragment, key, version, data[2], depth, ancestors, local=local)
 
-    def _walk_knowledge(self, fragment, key, version, row, depth, ancestors=()):
-        visit = (key, depth)
+    def _walk_knowledge(self, fragment, key, version, row, depth, ancestors=(), *, local=None):
+        visit = (key, depth, local)
         if visit in fragment.visited:
             return
         fragment.visited.add(visit)
@@ -244,16 +318,31 @@ class _Read:
         kind = B3_TYPES[version.key.ref.kind]
         definition = row.definition
         if kind == "B3.2":
-            selected, positions = _method_scope(definition, self.primary_scope.get(key))
+            if local:
+                try:
+                    selected = positions = local_positions(definition, local)
+                except B32Error:
+                    raise AuthorizationDenied() from None
+            else:
+                scope = self.primary_scope.get(key) if not self.internal or depth == 0 else None
+                selected, positions = _method_scope(definition, scope, prerequisites=self.internal)
             eligible = positions | {"method", "inputs", "outputs"}
         else:
             selected, positions = set(), definition.content_fields()
             eligible = positions | {"asset"}
-        fragment.knowledge[key] = (kind, definition, positions)
+        previous = fragment.knowledge.get(key)
+        fragment.knowledge[key] = (kind, definition, positions | previous[2] if previous else positions)
         for use in definition.references:
+            if not self.internal and (use.basis or isinstance(use.target, B3Reference) and use.target.local):
+                raise A4Error("UNAVAILABLE")
             if use.position not in eligible:
                 continue
-            if use.necessity == "REQUIRED":
+            if use.basis:
+                self._add_dependency(fragment, key, use.criterion(), depth + 1, authority=f"{kind}/definition",
+                                     ancestors=ancestors)
+            if self.internal and use.necessity == "OPTIONAL" and not self.query.include_optional:
+                continue
+            if use.necessity == "REQUIRED" or (self.internal and use.necessity == "CONDITIONAL"):
                 self._add_dependency(fragment, key, use, depth + 1, authority=f"{kind}/definition", ancestors=ancestors)
             elif fragment is self.required:
                 spec = (use.necessity == "OPTIONAL" or use.position in selected, depth + 1, kind, ancestors)
@@ -267,15 +356,35 @@ class _Read:
             return
         fragment.visited.add(visit)
         obj, revision = b2_version(version.key)
-        for target in self.observe.need(self.service._b2.dependencies, obj, revision):
+        targets = self.observe.need(self.service._b2.dependencies, obj, revision)
+        if self.internal:
+            definition = self.professionals[version.asset_id].definition
+            declared = (*definition.references, *expression_references(getattr(definition, "expression", None)))
+            if tuple(dict.fromkeys(declared)) != targets:
+                raise A4Error("UNAVAILABLE")
+        for target in targets:
             if isinstance(target, B1Reference):
                 target = SemanticReference(**target.model_dump())
             use = ReferenceUse(target=target, purpose="Professional definition or expression", mode="EXACT")
             self._add_dependency(fragment, key, use, depth + 1, authority="B2/definition")
 
     def _read_primary(self, ref):
+        if self.metadata and ref.exact and (self.service._projection is None or self.service._search_sources is None):
+            raise A4Error("UNAVAILABLE")
         key, version, summary, professional = self._load(ref.asset_id, ref.exact, self.level)
         if key in self.primary:
+            if self.internal and version.key.ref.kind is AssetKind.B32_METHOD:
+                prior = self.primary_scope[key]
+                # Validate both selections even when a whole-asset root subsumes a local root.
+                for selection in (prior, ref):
+                    _method_scope(professional.definition, selection)
+                if not ref.steps and not ref.perspectives:
+                    self.primary_scope[key] = ref
+                elif prior.steps or prior.perspectives:
+                    self.primary_scope[key] = replace(prior, steps=tuple(dict.fromkeys(prior.steps + ref.steps)),
+                                                      perspectives=tuple(dict.fromkeys(prior.perspectives + ref.perspectives)))
+            elif ref.steps or ref.perspectives:
+                raise A4Error("INVALID_REQUEST")
             return
         self.primary.append(key)
         self.primary_scope[key] = ref
@@ -286,7 +395,8 @@ class _Read:
             return
         if version.key.ref.kind is not AssetKind.B32_METHOD and (ref.steps or ref.perspectives):
             raise A4Error("INVALID_REQUEST")
-        return key, version, professional
+        if not self.metadata:
+            return key, version, professional
 
     def _auxiliary(self):
         sources = self.service._search_sources
@@ -335,7 +445,7 @@ class _Read:
         roots = []
         for ref in self.query.references:
             scope = (frozenset(ref.steps), frozenset(ref.perspectives))
-            if ref.asset_id in scopes and scopes[ref.asset_id] != scope:
+            if not self.internal and ref.asset_id in scopes and scopes[ref.asset_id] != scope:
                 raise A4Error("INVALID_REQUEST")
             scopes[ref.asset_id] = scope
             loaded = self._read_primary(ref)
@@ -393,8 +503,8 @@ def _document(fragment, before, after, observed_at, *, trimmed=False):
     excluded = {key: {use.position for use in definition.references if (key, use) not in fragment.relations}
                 for key, (_, definition, _) in fragment.knowledge.items()}
     visible_relations = [edge for (source, _), edge in fragment.relations.items()
-                         if edge.get("position") not in excluded.get(source, ())
-                         and ("asset" not in excluded.get(source, ()) or edge.get("position") is None)]
+                         if (before.internal or edge.get("position") not in excluded.get(source, ()))
+                         and (before.internal or "asset" not in excluded.get(source, ()) or edge.get("position") is None)]
     contents = []
     for key in dict.fromkeys((*before.primary, *fragment.contents)):
         row = fragment.contents[key]
@@ -425,35 +535,111 @@ def _document(fragment, before, after, observed_at, *, trimmed=False):
             item["execution"] = {"status": "COMPATIBLE" if execution else "NOT_READY", "references": execution}
         contents.append(item)
     content_refs = [item["reference"] for item in contents]
-    relations = [dict(edge, included=True) if edge["kind"] == "PROFESSIONAL_REFERENCE" and edge["target"] in content_refs
-                 else edge for edge in visible_relations]
+    methods = {key[0]: (definition, positions) for key, (kind, definition, positions) in fragment.knowledge.items()
+               if kind == "B3.2" and before.internal}
+    relations = []
+    for edge in visible_relations:
+        if edge["kind"] == "PROFESSIONAL_REFERENCE" and edge["target"] in content_refs:
+            included = True
+            if edge["target"]["asset_id"] in methods:
+                definition, positions = methods[edge["target"]["asset_id"]]
+                needed = (local_positions(definition, LocalUnit.model_validate(edge["target_local"]))
+                          if "target_local" in edge else method_scope(definition)[1])
+                included = needed <= positions
+            edge = dict(edge, included=included)
+        relations.append(edge)
     followup = []
     for edge in relations:
         target = edge["target"]
+        if edge.get("condition_state") == "NOT_TRIGGERED":
+            continue
         if not edge["included"] and target not in content_refs and target not in followup:
             followup.append(target)
     limits = []
     if before.level is ContextLevel.SUMMARY:
         limits.append("SUMMARY_ONLY")
     elif any(not edge["included"] and edge["kind"] == "PROFESSIONAL_REFERENCE"
-             and edge.get("selection") is None for edge in relations):
+             and edge.get("selection") is None and edge.get("condition_state") not in ("PENDING", "NOT_TRIGGERED")
+             for edge in relations):
         limits.append("DEPENDENCY_DEPTH")
     if any(edge.get("selection") == "REFERENCE_ONLY" and not edge["included"] for edge in relations):
         limits.append("CONDITIONAL_SCOPE")
     scope = [{"asset_id": ref.asset_id, "steps": list(ref.steps), "perspectives": list(ref.perspectives)}
              for ref in before.query.references if ref.steps or ref.perspectives]
-    if scope:
+    if scope or any("target_local" in edge for edge in relations):
         limits.append("METHOD_SCOPE")
     if any(item.get("professional", {}).get("local_structure_limited") for item in contents):
         limits.append("LOCAL_STRUCTURE")
-    if before.consumer and before.related_window and after.related_window:
+    if (before.consumer or before.internal) and before.related_window and after.related_window:
         limits.append("RELATED_WINDOW")
     if trimmed:
         limits.append("BUDGET")
-    return {"status": "OK", "level": before.level.value, "view": before.query.view.value, "observed_at": observed_at,
+    document = {"status": "OK", "level": before.level.value, "view": before.query.view.value, "observed_at": observed_at,
             "depth": before.query.depth, "scope": scope, "completeness": "LIMITED" if limits or followup else "COMPLETE",
             "limits": limits, "primary": [_reference(key) for key in before.primary],
             "contents": contents, "relations": relations, "followup": followup}
+    if before.internal:
+        _coverage(document, methods)
+    return document
+
+
+def project_rule(contract: RuleContract, parameters=None):
+    """Internal projection of a B2-authorized static contract. No rule evaluation or readiness claim."""
+    if type(contract) is not RuleContract or not isinstance(contract.expression, EvidenceRule):
+        raise A4Error("UNAVAILABLE")
+    expression = contract.expression
+    inputs = [item.model_dump(mode="json") for item in expression.inputs]
+    for item in inputs:
+        if item["datatype"] == "decimal":
+            # RuleLiteral accepts up to 26 integral digits. This is the encoding bound, not business precision.
+            item["max_precision"] = 26 + item["scale"]
+    body = {"reference": contract.reference.model_dump(mode="json"),
+            "dependencies": [ref.model_dump(mode="json") for ref in contract.dependencies],
+            "expression": expression.model_dump(mode="json"), "inputs": inputs,
+            "outcomes": ["SATISFIED", "UNSATISFIED", "NOT_APPLICABLE", "UNKNOWN"],
+            "technical_failure": "NO_CONCLUSION"}
+    if parameters is not None:
+        bound = contract.bind(parameters)
+        body["bindings"] = {name: value.model_dump(mode="json") for name, value in bound.items()}
+    return body
+
+
+def _coverage(document, methods=None):
+    """Only authorized forward edges may contribute inverse navigation or dependency coverage."""
+    graph = {}
+    # Each asset has one pinned revision per request. Only traverse the selected target's positions.
+    pending = missing = False
+    for edge in document["relations"]:
+        if edge["role"] != "PROFESSIONAL_DEPENDENCY":
+            continue
+        state = edge.get("condition_state", edge["necessity"])
+        pending |= state == "PENDING"
+        if state == "REQUIRED":
+            missing |= not edge["included"]
+            source, target = edge["source"]["asset_id"], edge["target"]["asset_id"]
+            position = edge.get("position") if methods and source in methods else None
+            targets = {None}
+            if methods and target in methods:
+                definition, selected = methods[target]
+                local = edge.get("target_local")
+                positions = local_positions(definition, LocalUnit.model_validate(local)) if local else selected
+                targets = positions | {"method", "inputs", "outputs"}
+            graph.setdefault((source, position), set()).update((target, key) for key in targets)
+    # A second primary can close a cycle even if each traversal stopped at its depth limit.
+    while graph:
+        leaves = {key for key, targets in graph.items() if targets.isdisjoint(graph)}
+        if not leaves:
+            raise A4Error("UNAVAILABLE")
+        for key in leaves:
+            del graph[key]
+    for item in document["contents"]:
+        item["incoming"] = [i for i, edge in enumerate(document["relations"]) if edge["target"] == item["reference"]]
+    if pending:
+        document["limits"].append("CONDITION_PENDING")
+        document["completeness"] = "LIMITED"
+    document.update(projection="AUTHORIZED_ONLY",
+                    dependency_coverage="INCOMPLETE" if missing else "PENDING" if pending else "COVERED",
+                    execution_readiness="UNKNOWN")
 
 
 def _fits(document, budget):
@@ -462,13 +648,51 @@ def _fits(document, budget):
             <= budget.response_bytes)
 
 
-def assemble(service, observation, evidence, query):
+def _metadata(before, after):
+    """Compatibility view of one root, with no professional dependency expansion."""
+    key, = before.primary
+    asset_id, _ = key
+    row = before.required.contents[key]
+    owner = before.owners[asset_id]
+    result = {"level": before.level.value, "asset": dict(
+        row["asset"], owner=owner if owner == after.owners[asset_id] else None)}
+    if before.query.references[0].exact:
+        result["exact_reference"] = row["reference"]["exact_reference"]
+    if before.level is not ContextLevel.SUMMARY:
+        links = after.links
+        if before.links["visibility"] == "UNAVAILABLE":
+            links = before.links
+        elif links["visibility"] == "VISIBLE_ONLY":
+            links["items"] = [item for item in links["items"] if item in before.links["items"]]
+        result.update(professional=row["professional"], associations=links)
+    if before.level is ContextLevel.EXECUTION_CONTEXT:
+        refs, current = before.execution[asset_id], after.execution[asset_id]
+        if not refs or not current or any(refs[k] != current[k] for k in ("dependency", "compatibility_ref", "config_ref")):
+            refs = None
+        elif refs["evidence_id"] != current["evidence_id"]:
+            refs = dict(refs, evidence_id=None)
+        result["execution"] = {"status": "COMPATIBLE" if refs else "NOT_READY", "references": refs,
+                               "hint": "Revalidate authorization and exact dependencies at execution."}
+    return result
+
+
+def assemble(service, observation, evidence, query, *, metadata=False):
     observed_at = datetime.now(UTC).isoformat()
     observe = observation(service._access, evidence, timeout=query.budget.seconds)
-    before = _Read(service, observe, query).read()
-    after = _Read(service, observe, query).read()
+    before = _Read(service, observe, query, metadata).read()
+    after = _Read(service, observe, query, metadata).read()
     if before.primary != after.primary or before.required != after.required or before.identity != after.identity:
         raise A4Error("UNAVAILABLE")
+
+    if metadata:
+        if before.summaries != after.summaries or before.professionals != after.professionals:
+            raise A4Error("UNAVAILABLE")
+        service._context_access(observe, before.primary[0][0], query.level, query.view)
+        result = _metadata(before, after)
+        if len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode()) > query.budget.response_bytes:
+            raise A4Error("RESPONSE_LIMIT")
+        observe.finish()
+        return result
 
     def response(fragment, *, trimmed=False):
         document = _document(fragment, before, after, observed_at, trimmed=trimmed)
@@ -494,7 +718,20 @@ def assemble(service, observation, evidence, query):
             document = limited
         else:
             raise A4Error("RESPONSE_LIMIT")
-    if before.consumer and after._consumer_identity() != before.identity:
+    if before.internal:
+        if before.expansions > 64 or after.expansions > 64:
+            raise A4Error("RESPONSE_LIMIT")
+        # Last disclosure gate. No dependency or identity decision is cached across requests.
+        if service._candidate_ids(observe, query.view) != after.candidates:
+            raise A4Error("UNAVAILABLE")
+        for item in document["contents"]:
+            service._context_access(observe, item["reference"]["asset_id"], query.level, query.view)
+        for edge in document["relations"]:
+            if edge["role"] == "PROFESSIONAL_DEPENDENCY":
+                source, target = edge["source"]["asset_id"], edge["target"]["asset_id"]
+                observe.authorize("a4.associations.read", "a4.asset", f"a1/asset/{source}", f"a1/asset/{target}",
+                                  f"a4/link/{source}/PROFESSIONAL_REFERENCE/{target}")
+    if (before.consumer or before.internal) and after._consumer_identity() != before.identity:
         raise A4Error("UNAVAILABLE")
     observe.finish()
     return document

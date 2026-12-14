@@ -49,12 +49,42 @@ class ResourceReference(Record):
 B3Kind = Literal["B3.1", "B3.2", "B3.3", "B3.4", "B3.5"]
 
 
+class LocalUnit(Record):
+    """Within one immutable B3.2 revision. Never resolved by display label or list position."""
+
+    schema_version: Literal[1] = 1
+    kind: Literal["STEP", "PERSPECTIVE"]
+    local_id: Token
+
+
 class B3Reference(Record):
     source: Literal["B3"] = "B3"
     kind: B3Kind
     object_id: Token
     revision: Revision
     digest: Digest
+    local: LocalUnit | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def local_owner(self):
+        if self.local is not None and self.kind != "B3.2":
+            raise ValueError("Only structured methods have local units")
+        return self
+
+
+class ConditionBasis(Record):
+    """An exact rule and its required input/evidence names, never an evaluation result."""
+
+    schema_version: Literal[1] = 1
+    rule: B2Reference
+    inputs: Annotated[tuple[Token, ...], Field(min_length=1, max_length=16)]
+    evidence: Annotated[tuple[Token, ...], Field(min_length=1, max_length=32)]
+
+    @model_validator(mode="after")
+    def validate_basis(self):
+        if self.rule.kind != "RULE" or any(len(set(group)) != len(group) for group in (self.inputs, self.evidence)):
+            raise ValueError("Expected an exact rule with unique bindings")
+        return self
 
 
 Target = Annotated[SemanticReference | B2Reference | ResourceReference | B3Reference, Field(discriminator="source")]
@@ -69,6 +99,23 @@ class ReferenceUse(Record):
     necessity: Necessity = "REQUIRED"
     mode: Literal["LATEST_COMPATIBLE", "EXACT"] = "LATEST_COMPATIBLE"
     condition: Description | None = Field(default=None, exclude_if=lambda value: value is None)
+    basis: ConditionBasis | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def scoped_reference(self):
+        if isinstance(self.target, B3Reference) and self.target.local:
+            if self.mode != "EXACT":
+                raise ValueError("A local unit must be re-reviewed for a different revision")
+            if self.necessity == "CONDITIONAL" and self.basis is None:
+                raise ValueError("A conditional local target requires an exact criterion")
+        if self.basis and (self.necessity != "CONDITIONAL" or not self.condition):
+            raise ValueError("A criterion belongs to a conditional declaration")
+        return self
+
+    def criterion(self):
+        if self.basis:
+            return ReferenceUse(target=self.basis.rule, position=self.position, mode="EXACT",
+                                purpose="Applicability criterion")
 
 
 class Perspective(Record):
@@ -127,6 +174,28 @@ class Definition(Record):
                        for use in self.references) or len(set(self.references)) != len(self.references)):
             raise ValueError("Invalid analysis path or reference position")
         return self
+
+
+def method_scope(definition, steps=(), perspectives=(), *, prerequisites=True):
+    """Resolve stable IDs within this definition and close only their ordered prerequisites."""
+    by_id = {row.id: row for row in definition.steps}
+    views = {row.id for row in definition.perspectives}
+    if not set(steps) <= by_id.keys() or not set(perspectives) <= views:
+        raise B32Error("INVALID_REFERENCE")
+    chosen = set(steps) | {row.id for row in definition.steps if row.perspective in perspectives}
+    if prerequisites:
+        for row in sorted(definition.steps, key=lambda item: -item.order):
+            if row.id in chosen:
+                chosen.update(row.prerequisites)
+    selected = chosen | set(perspectives) | {by_id[key].perspective for key in chosen}
+    return selected, selected or views | by_id.keys()
+
+
+def local_positions(definition, local):
+    if type(definition) is not Definition or type(local) is not LocalUnit:
+        raise B32Error("INVALID_REFERENCE")
+    return method_scope(definition, (local.local_id,) if local.kind == "STEP" else (),
+                        (local.local_id,) if local.kind == "PERSPECTIVE" else ())[1]
 
 
 def fingerprint(definition, *, kind=None):

@@ -1,0 +1,51 @@
+{
+  "authorization": "LOCAL_ONLY",
+  "status": "NOT_RUN",
+  "steps": [
+    [
+      "B1",
+      "POST /api/b1/model-imports or B1Service.import_package",
+      "import exact candidate member; record digest"
+    ],
+    [
+      "C1",
+      "C1Service.register_source/register_resource/describe_resource",
+      "reserve logical IDs through approved host, record successful real IDs/revisions and structure proofs"
+    ],
+    [
+      "A1-A3",
+      "AssetService.register_asset/update_metadata/update_responsibility",
+      "register B1, selected C1 resources, mappings and published knowledge by professional references; bind actual owner"
+    ],
+    [
+      "A6",
+      "LifecycleService.activate/resolve_effective",
+      "check professional review, version and dependency compatibility"
+    ],
+    [
+      "A5",
+      "A5Service.validate/create/revise/publish/derivation_input",
+      "resolve exact C1 structures, graph manifest and B1 digest; review three SQL and three graph mappings"
+    ],
+    [
+      "C2",
+      "C2Service.prepare_runtime_config/validate_runtime_config/activate_runtime_config",
+      "derive from effective A5/B1/C1; provision approved endpoint; check deployment and last-good"
+    ],
+    [
+      "B2",
+      "B2Service.create/edit/get/content/plan_metric_acquisition",
+      "reuse formal versions where applicable; attach approved exact source; B2.4/2.5 blocked"
+    ],
+    [
+      "B3",
+      "B3Service.for_kind(...).create/edit/exact/dependencies",
+      "resolve professional references in topological order; record real digests and A6 status"
+    ],
+    [
+      "A4",
+      "GET /api/a4/assets; GET /api/a4/assets/{asset_id}/context; POST /api/a4/context-bundle",
+      "test allowed and denied consumers, exact local version and reference integrity"
+    ]
+  ]
+}

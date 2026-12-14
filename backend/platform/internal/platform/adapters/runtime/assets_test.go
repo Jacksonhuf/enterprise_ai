@@ -15,44 +15,6 @@ import (
 	"testing"
 )
 
-func TestAssetDiscoveryRestrictsReleaseAndContextHidesReceipt(t *testing.T) {
-	var calls atomic.Int32
-	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		switch r.URL.Path {
-		case "/internal/v1/assets/discover":
-			fmt.Fprint(w, `{"items":[{"asset_id":"inventory-policy","name":"库存制度"},{"asset_id":"chip-gap-metric","name":"未引用指标"}],"next_cursor":null}`)
-		case "/internal/v1/assets/context":
-			fmt.Fprint(w, `{"items":[{"asset_id":"inventory-policy","resolved_version":"v1","professional_content":{"definition":"先核对库存口径"},"execution_readiness":"NOT_APPLICABLE","usage_constraints":[],"related_refs":[]}],"context_receipt":"do-not-expose-this-receipt"}`)
-		default:
-			t.Error("unexpected request")
-		}
-	}))
-	defer host.Close()
-	request := runtimeRequest(t)
-	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "inventory-policy"}}
-	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: request, authorize: func(governance.Principal, string, string, string) bool { return true }, resources: map[string]ResourceCheck{}}
-	discover := &assetTool{kind: "cognitive_discover_assets", run: run}
-	out, e := discover.Execute(context.Background(), json.RawMessage(`{"query":""}`))
-	if e != nil || strings.Contains(out.Output, "chip-gap-metric") || !strings.Contains(out.Output, "inventory-policy") {
-		t.Fatalf("discovery leaked an unselected asset: %v %+v", e, out)
-	}
-	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	out, e = tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"inventory-policy"}`))
-	if e != nil || strings.Contains(out.Output, "context_receipt") || strings.Contains(out.Output, "do-not-expose") {
-		t.Fatal("context credential exposed", e)
-	}
-	count := calls.Load()
-	for _, args := range []string{`{"asset_id":"chip-gap-metric"}`, `{"asset_id":"inventory-policy","tenant_id":"injected"}`, `{"asset_id":"inventory-policy","version":"injected"}`} {
-		if _, e = tool.Execute(context.Background(), json.RawMessage(args)); e == nil {
-			t.Fatal("forbidden input accepted")
-		}
-	}
-	if calls.Load() != count {
-		t.Fatal("forbidden input reached backend")
-	}
-}
-
 func TestA4RuntimeDiscoveryAndContextBypassLegacyCatalog(t *testing.T) {
 	asset := strings.Repeat("a", 32)
 	var calls atomic.Int32
@@ -147,10 +109,11 @@ func TestA4RuntimeFailureDoesNotFallBackToDE(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
 	tool := &assetTool{kind: "cognitive_discover_assets", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(`{"query":"orders"}`)); err == nil {
-		t.Fatal("A4 outage unexpectedly succeeded")
+	out, err := tool.Execute(context.Background(), json.RawMessage(`{"query":"orders"}`))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 outage unexpectedly succeeded: err=%v out=%+v", err, out)
 	}
-	if deCalls.Load() != 0 || run.failure == nil {
+	if deCalls.Load() != 0 {
 		t.Fatal("A4 mode silently fell back to the D/E bridge")
 	}
 }
@@ -174,10 +137,11 @@ func TestA4ContextBundleFailureDoesNotFallBackToDE(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q,"budget":{"response_bytes":1}}`, asset))); err == nil {
-		t.Fatal("A4 bundle budget failure unexpectedly succeeded")
+	out, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q,"budget":{"response_bytes":1}}`, asset)))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 bundle budget failure unexpectedly succeeded: err=%v out=%+v", err, out)
 	}
-	if deCalls.Load() != 0 || run.failure == nil {
+	if deCalls.Load() != 0 {
 		t.Fatal("A4 bundle failure silently fell back to D/E")
 	}
 }
@@ -231,40 +195,135 @@ func TestA4ContextBundleRevocationBeforeOutputIsDenied(t *testing.T) {
 		authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() },
 	}
 	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q}`, asset))); err == nil {
-		t.Fatal("A4 bundle leaked after revocation")
+	out, err := tool.Execute(context.Background(), json.RawMessage(fmt.Sprintf(`{"asset_id":%q}`, asset)))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("A4 bundle leaked after revocation: err=%v out=%+v", err, out)
 	}
 	if len(run.resources) != 0 {
 		t.Fatalf("revoked bundle was recorded as authorized: %v", run.resources)
 	}
 }
 
-func TestContextRevocationBeforeOutputIsDenied(t *testing.T) {
-	var revoked atomic.Bool
-	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		revoked.Store(true)
-		fmt.Fprint(w, `{"items":[{"asset_id":"inventory-policy","resolved_version":"v1"}],"context_receipt":"opaque"}`)
+func TestCognitiveExecuteAcceptsA4MetricAssetID(t *testing.T) {
+	asset := strings.Repeat("a", 32)
+	var executions atomic.Int32
+	de := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/v1/executions" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+			return
+		}
+		executions.Add(1)
+		var body struct {
+			Capability string `json:"capability_type"`
+			Target     struct {
+				ID string `json:"asset_id"`
+			} `json:"target"`
+			ExecutionOptions map[string]any `json:"execution_options"`
+			PrincipalContext map[string]any `json:"principal_context"`
+			Preconditions    any            `json:"preconditions"`
+		}
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body.Capability != "BASIC_METRIC" || body.Target.ID != asset ||
+			body.ExecutionOptions["max_rows"] != float64(100) || body.PrincipalContext["actor_user_id"] != "demo-user" ||
+			body.Preconditions != nil {
+			t.Errorf("unexpected metric body for A4 asset: %+v", body)
+		}
+		fmt.Fprint(w, `{"status":"SUCCESS","execution_id":"metric-a4","result":{"value":180,"detail":{"gap":180}}}`)
 	}))
-	defer host.Close()
-	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return !revoked.Load() }, resources: map[string]ResourceCheck{}}
-	tool := &assetTool{kind: "cognitive_get_asset_context", run: run}
-	if _, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"inventory-policy"}`)); e == nil {
-		t.Fatal("context leaked after revocation")
+	defer de.Close()
+	a4 := metricA4Host(t, asset, "READY", "")
+	defer a4.Close()
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: asset}}
+	run := &serviceTool{
+		client:    &cognitive.Client{BaseURL: de.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		a4:        &abc.Client{BaseURL: a4.URL},
+		request:   request,
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+		resources: map[string]ResourceCheck{},
+	}
+	tool := &assetTool{kind: "cognitive_execute", run: run}
+	args, _ := json.Marshal(map[string]any{
+		"asset_id": asset,
+		"parameters": map[string]any{
+			"order_id":        "SO1002",
+			"target_quantity": 350,
+		},
+	})
+	if _, err := tool.Execute(context.Background(), args); err != nil {
+		t.Fatal(err)
+	}
+	if executions.Load() != 1 {
+		t.Fatalf("A4 metric asset was not executed: %d", executions.Load())
 	}
 }
+
 func TestNotReadyMetricNeverExecutes(t *testing.T) {
 	var executions atomic.Int32
-	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/internal/v1/executions" {
-			executions.Add(1)
-		}
-		fmt.Fprint(w, `{"items":[{"asset_id":"chip-gap-metric","resolved_version":"v1","execution_readiness":"NOT_READY"}],"context_receipt":"opaque"}`)
+	de := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		executions.Add(1)
+		http.Error(w, "must not dispatch", http.StatusInternalServerError)
 	}))
-	defer host.Close()
-	run := &serviceTool{client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, request: runtimeRequest(t), authorize: func(governance.Principal, string, string, string) bool { return true }, resources: map[string]ResourceCheck{}}
+	defer de.Close()
+	a4 := metricA4Host(t, "chip-gap-metric", "NOT_READY", "")
+	defer a4.Close()
+	run := &serviceTool{
+		client:    &cognitive.Client{BaseURL: de.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		a4:        &abc.Client{BaseURL: a4.URL},
+		request:   runtimeRequest(t),
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+		resources: map[string]ResourceCheck{},
+	}
 	tool := &assetTool{kind: "cognitive_execute", run: run}
-	if _, e := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350}}`)); e == nil || executions.Load() != 0 {
-		t.Fatal("not-ready context executed")
+	out, err := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350}}`))
+	if err != nil || out == nil || out.Success || executions.Load() != 0 {
+		t.Fatalf("not-ready context should soft-reject without dispatch: err=%v out=%+v executions=%d", err, out, executions.Load())
+	}
+}
+
+func TestSoftRejectedMetricReleasesPlanStepForRetry(t *testing.T) {
+	request := runtimeRequest(t)
+	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "chip-gap-metric"}}
+	plan, err := app.BuildPlanRevision(
+		nil,
+		app.PlanRevisionDraft{
+			ExpectedRevision: 0,
+			Reason:           "metric soft reject",
+			Steps: []app.PlanStepDraft{{
+				Key: "metric", Title: "缺口", CapabilityType: "BASIC_METRIC", AssetID: "chip-gap-metric",
+			}},
+		},
+		request.Principal.TenantID, request.Principal.UserID,
+		request.Release.AppID, request.Release.ID, request.Principal.TurnID, "sha256:query",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := app.CloneExecutionPlan(plan)
+	a4 := metricA4Host(t, "chip-gap-metric", "NOT_READY", "")
+	defer a4.Close()
+	run := &serviceTool{
+		client:    &cognitive.Client{BaseURL: "http://127.0.0.1:1", ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		a4:        &abc.Client{BaseURL: a4.URL},
+		request:   request,
+		authorize: func(governance.Principal, string, string, string) bool { return true },
+		resources: map[string]ResourceCheck{},
+		plan:      app.CloneExecutionPlan(plan),
+		savePlanState: func(_ context.Context, next *app.ExecutionPlan) error {
+			saved = app.CloneExecutionPlan(next)
+			return nil
+		},
+	}
+	tool := &assetTool{kind: "cognitive_execute", run: run}
+	out, err := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350},"plan_step_key":"metric"}`))
+	if err != nil || out == nil || out.Success {
+		t.Fatalf("expected soft reject: err=%v out=%+v", err, out)
+	}
+	if saved.Steps[0].Status != app.PlanStepReady || saved.Steps[0].ToolCallID != "" {
+		t.Fatalf("soft reject left plan step unusable for retry: %+v", saved.Steps[0])
+	}
+	_, err = run.beginPlanStep(context.Background(), "metric", "BASIC_METRIC", "chip-gap-metric")
+	if err != nil {
+		t.Fatalf("released plan step could not be retried: %v", err)
 	}
 }
 
@@ -272,46 +331,48 @@ func TestRelationalAssetExecutesOnlyBoundQueryIR(t *testing.T) {
 	asset := strings.Repeat("a", 32)
 	configDigest := strings.Repeat("b", 64)
 	var executions atomic.Int32
-	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/internal/v1/assets/context":
-			fmt.Fprintf(w, `{"items":[{"asset_id":%q,"resolved_version":"1.1.0","execution_readiness":"READY","execution":{"config_ref":{"key":{"asset_id":%q,"mapping_id":"orders"},"revision":1,"digest":%q}}}],"context_receipt":"opaque"}`, asset, asset, configDigest)
-		case "/internal/v1/executions":
-			executions.Add(1)
-			var body struct {
-				Capability string `json:"capability_type"`
-				Target     struct {
-					ID string `json:"asset_id"`
-				} `json:"target"`
-				ExecutionOptions struct {
-					TimeoutMS int `json:"timeout_ms"`
-				} `json:"execution_options"`
-				Payload struct {
-					QueryIR struct {
-						Config map[string]any `json:"config"`
-						CallID string         `json:"call_id"`
-						Query  map[string]any `json:"query"`
-					} `json:"query_ir"`
-				} `json:"payload"`
-			}
-			if json.NewDecoder(r.Body).Decode(&body) != nil || body.Capability != "RELATIONAL_SEMANTIC_QUERY" ||
-				body.Target.ID != asset || body.Payload.QueryIR.CallID == "" ||
-				body.Payload.QueryIR.Config["digest"] != configDigest ||
-				body.Payload.QueryIR.Query["object_item"] != "customer-order" ||
-				body.Payload.QueryIR.Query["operation"] != "COUNT" ||
-				body.ExecutionOptions.TimeoutMS != relationalExecutionTimeoutMS {
-				t.Error("relational request was not bound to the selected asset and ConfigRef")
-			}
-			fmt.Fprint(w, `{"execution_id":"execution-relational","status":"SUCCESS","result":{"rows":[{"count":"4"}],"row_count":1}}`)
-		default:
+	de := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/internal/v1/executions" {
 			t.Errorf("unexpected request path %s", r.URL.Path)
+			return
 		}
+		executions.Add(1)
+		var body struct {
+			Capability string `json:"capability_type"`
+			Target     struct {
+				ID string `json:"asset_id"`
+			} `json:"target"`
+			ExecutionOptions struct {
+				TimeoutMS int `json:"timeout_ms"`
+			} `json:"execution_options"`
+			PrincipalContext map[string]any `json:"principal_context"`
+			Payload          struct {
+				QueryIR struct {
+					Config map[string]any `json:"config"`
+					CallID string         `json:"call_id"`
+					Query  map[string]any `json:"query"`
+				} `json:"query_ir"`
+			} `json:"payload"`
+		}
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body.Capability != "RELATIONAL_SEMANTIC_QUERY" ||
+			body.Target.ID != asset || body.Payload.QueryIR.CallID == "" ||
+			body.Payload.QueryIR.Config["digest"] != configDigest ||
+			body.Payload.QueryIR.Query["object_item"] != "customer-order" ||
+			body.Payload.QueryIR.Query["operation"] != "COUNT" ||
+			body.PrincipalContext["actor_user_id"] != "demo-user" ||
+			body.ExecutionOptions.TimeoutMS != relationalExecutionTimeoutMS {
+			t.Error("relational request was not bound to the selected asset and ConfigRef")
+		}
+		fmt.Fprint(w, `{"execution_id":"execution-relational","status":"SUCCESS","result":{"rows":[{"count":"4"}],"row_count":1}}`)
 	}))
-	defer host.Close()
+	defer de.Close()
+	a4 := metricA4Host(t, asset, "READY", configDigest)
+	defer a4.Close()
 	request := runtimeRequest(t)
 	request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: asset}}
 	run := &serviceTool{
-		client:  &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		client:  &cognitive.Client{BaseURL: de.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")},
+		a4:      &abc.Client{BaseURL: a4.URL},
 		request: request, resources: map[string]ResourceCheck{},
 		authorize: func(governance.Principal, string, string, string) bool { return true },
 	}
@@ -336,4 +397,32 @@ func TestRelationalAssetExecutesOnlyBoundQueryIR(t *testing.T) {
 		len(saved.Steps) != 1 || saved.Steps[0].ID != "execution-relational" {
 		t.Fatalf("relational recovery evidence was not normalized: %s", run.last)
 	}
+}
+
+func metricA4Host(t *testing.T, asset, readiness, configDigest string) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/a4/assets/"+asset+"/context" {
+			t.Errorf("unexpected A4 path %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		status := "NOT_READY"
+		if readiness == "READY" {
+			status = "COMPATIBLE"
+		}
+		configRef := "null"
+		if configDigest != "" {
+			configRef = fmt.Sprintf(`{"key":{"asset_id":%q,"mapping_id":"orders"},"revision":1,"digest":%q}`, asset, configDigest)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{
+			"level":"EXECUTION_CONTEXT",
+			"asset":{"asset_id":%q,"kind":"B2_METRIC","name":"物料原始缺口","status":"EFFECTIVE",
+				"version":{"package_version":"1.1.0","activation_revision":1},
+				"professional_ref":{"object_id":"metric-shortage-qty"}},
+			"professional":{"object_id":"metric-shortage-qty","definition_digest":%q},
+			"execution":{"status":%q,"references":{"config_ref":%s}}
+		}`, asset, strings.Repeat("a", 64), status, configRef)
+	}))
 }

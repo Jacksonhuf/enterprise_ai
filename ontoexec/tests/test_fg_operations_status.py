@@ -134,8 +134,6 @@ class OperationsStatusTests(unittest.TestCase):
             capability["name"]: capability
             for capability in body["integration_capabilities"]
         }
-        self.assertTrue(capabilities["RESOURCE_PROJECTION"]["enabled"])
-        self.assertIn("inventory-policy", capabilities["RESOURCE_PROJECTION"]["reason"])
 
     def test_missing_request_id_and_invalid_service_identity_are_rejected(self):
         with patch("app.fg_api.httpx.post") as callback:
@@ -249,27 +247,6 @@ class OperationsStatusTests(unittest.TestCase):
         self.assert_contract(body)
         modules = {module["module"]: module for module in body["modules"]}
         self.assertEqual(modules["D"]["status"], "DEGRADED")
-        self.assertEqual(modules["E"]["status"], "UP")
-
-    def test_context_receipt_store_failure_degrades_d_without_down_claim(self):
-        with patch(
-            "app.fg_api.store.database_status",
-            return_value="AVAILABLE",
-        ), patch(
-            "app.fg_context_receipt.receipt_store_status",
-            return_value="UNAVAILABLE",
-        ):
-            response = self.client.get(
-                "/internal/v1/operations/status",
-                headers=HEADERS,
-            )
-
-        self.assertEqual(response.status_code, 200, response.text)
-        body = response.json()
-        self.assert_contract(body)
-        modules = {module["module"]: module for module in body["modules"]}
-        self.assertEqual(modules["D"]["status"], "DEGRADED")
-        self.assertIn("context receipt", modules["D"]["summary"])
         self.assertEqual(modules["E"]["status"], "UP")
 
     def test_completion_cache_failure_degrades_d_without_down_claim(self):

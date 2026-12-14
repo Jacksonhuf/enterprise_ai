@@ -84,14 +84,17 @@ check-host-session-live-fg: bootstrap
 	cd backend/platform && $(GO) test -tags=nomsgpack -c -o .devdata/r15-weknora-host-fixture ./cmd/server
 	python3 scripts/check-weknora-host-session.py --fg-fixture backend/platform/.devdata/r15-weknora-host-fixture
 
-# Build and exercise the real production cmd/server binary in both default
-# fail-closed mode and COGNARA_FORMAL_ENABLED=true formal DI wiring mode.
+# Build and exercise the WeKnora cmd/server binary in default (non-mixed) mode.
+# Cognara formal production is cmd/cognara-server (see check-cognara-server).
 check-host-formal-live: bootstrap
 	mkdir -p backend/platform/.devdata
 	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/r15-weknora-server ./cmd/server
-	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/r15-cognara-migrate-revocations ./cmd/cognara-migrate-revocations
 	python3 scripts/check-weknora-host-session.py backend/platform/.devdata/r15-weknora-server
-	python3 scripts/check-weknora-host-session.py --formal-env --revocation-migrator backend/platform/.devdata/r15-cognara-migrate-revocations backend/platform/.devdata/r15-weknora-server
+
+.PHONY: check-cognara-server
+check-cognara-server: bootstrap
+	cd backend/platform && $(GO) test -tags=nomsgpack -count=1 ./cmd/cognara-server
+	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/cognara-server ./cmd/cognara-server
 
 .PHONY: check-r14-hard-exit check-r19-dual-process
 check-r14-hard-exit: bootstrap
@@ -106,7 +109,7 @@ dev-ui: bootstrap
 	cd frontend && npm ci && npm run dev
 
 check: bootstrap check-de
-	cd backend/platform && GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-revocations
+	cd backend/platform && GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-server ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-revocations
 	cd frontend && npm run test:cognara && npx vue-tsc --noEmit -p tsconfig.cognara.json && npm run build
 
 .PHONY: check-postgres check-mysql-outbox-e2e build-dev verify-runtime verify-postgres rehearse-mysql-pitr rehearse-prometheus-scrape rehearse-alertmanager-notification
@@ -120,11 +123,12 @@ outbox-mysql-dev-smoke: bootstrap
 	python3 scripts/outbox_mysql_dev_smoke.py
 check-postgres: bootstrap
 	@test -n "$${COGNARA_TEST_POSTGRES_DSN}" || (echo 'Set a dedicated COGNARA_TEST_POSTGRES_DSN' >&2; exit 1)
-	cd backend/platform && COGNARA_REQUIRE_POSTGRES_TESTS=1 GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-revocations
+	cd backend/platform && COGNARA_REQUIRE_POSTGRES_TESTS=1 GOGC=30 GOMAXPROCS=2 $(GO) test -tags=nomsgpack -p 1 -race -count=1 ./internal/platform/... ./cmd/cognara-dev ./cmd/cognara-server ./cmd/cognara-migrate-applications ./cmd/cognara-migrate-revocations
 
 build-dev: bootstrap
 	mkdir -p backend/platform/.devdata
 	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/cognara-dev ./cmd/cognara-dev
+	cd backend/platform && $(GO) build -tags=nomsgpack -o .devdata/cognara-server ./cmd/cognara-server
 
 verify-runtime: build-dev
 	python3 scripts/verify-runtime.py --binary backend/platform/.devdata/cognara-dev --storage json

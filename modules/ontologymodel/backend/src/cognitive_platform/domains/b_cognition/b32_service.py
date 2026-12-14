@@ -4,6 +4,7 @@ from cognitive_platform.domains.g_governance.access_control import AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 
 from .b1_model import token
+from .b32_model import local_positions
 from .b3_model import DEFINITIONS, B3Error, fingerprint, snapshot
 
 
@@ -59,8 +60,13 @@ class CategoryService:
             raise AuthorizationDenied()
         return row
 
-    def dependencies(self, evidence, object_id, revision, digest):
-        return self.exact(evidence, object_id, revision, digest).definition.references
+    def dependencies(self, evidence, object_id, revision, digest, *, local=None):
+        definition = self.exact(evidence, object_id, revision, digest).definition
+        uses = definition.references
+        if local is not None:
+            positions = local_positions(definition, local) | {"method", "inputs", "outputs"}
+            uses = tuple(use for use in uses if use.position in positions)
+        return tuple(dict.fromkeys(item for use in uses for item in (use.criterion(), use) if item))
 
     def _page(self, evidence, rows, limit, match):
         visible = []
@@ -118,6 +124,9 @@ class CategoryService:
         self._allow(evidence, action, self._scope(object_id), self._domain(definition.domain))
         for target in dict.fromkeys(use.target for use in definition.references):
             self._references.check(evidence, target)
+        for use in definition.references:
+            if use.basis:
+                self._references.check_condition(evidence, use.basis)
         return definition, digest
 
     def create(self, evidence, object_id, definition):

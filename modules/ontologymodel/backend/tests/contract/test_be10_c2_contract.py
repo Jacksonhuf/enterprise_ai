@@ -17,6 +17,7 @@ from cognitive_platform.domains.a_assets.a6_model import ProfessionalVersion
 from cognitive_platform.domains.a_assets.a6_service import (
     B1LifecycleAdapter, LifecycleService, ReviewDecision, ReviewerAuthorization,
 )
+from cognitive_platform.domains.a_assets.be11_professional import EffectiveVersions
 from cognitive_platform.domains.b_cognition.b1_model import level
 from cognitive_platform.domains.b_cognition.b1_service import B1Service
 from cognitive_platform.domains.c_resources.c1_service import C1Service
@@ -29,7 +30,9 @@ from cognitive_platform.shared.errors import AuthorizationDenied
 @pytest.fixture
 def boundary():
     a5_store = Memory()
-    a5, b1_store, c1_store, structure, policy, candidates = fixture(a5_store)
+    a5, b1_store, c1_store, structure, policy, candidates = fixture(
+        a5_store, publication_version=lambda evidence, ref: effective.resolve(evidence, ref),
+    )
     for source in c1_store.sources.values():
         source.update(credential_ref="TEST_ONLY_REFERENCE", host="127.0.0.1", port=3306)
     b1_version = b1_store.version
@@ -53,11 +56,13 @@ def boundary():
     model = b1_store.anchor
     ref = ProfessionalRef(AssetKind.B1_MODEL, model.model, model.domain)
     assets = Mock()
+    assets.find_by_professional_ref.side_effect = lambda _, candidate: KEY.asset_id if candidate == ref else None
     assets.get_asset.return_value = SimpleNamespace(asset_id=KEY.asset_id, snapshot=SimpleNamespace(ref=ref))
     lifecycle_repo = Memory()
     lifecycle_repo.latest = lambda asset_id: lifecycle_repo.rows.get(asset_id)
     lifecycle_repo.append = lambda event: lifecycle_repo.rows.update({event.version.asset_id: event})
     lifecycle = LifecycleService(lifecycle_repo, assets, approval, **providers)
+    effective = EffectiveVersions(assets, lifecycle, approval)
     lifecycle.activate(EVIDENCE, KEY.asset_id, ProfessionalVersion(ref, model.version),
                        expected_revision=0, reason="TEST_FIXTURE")
     a5.create(EVIDENCE, KEY.mapping_id, candidates["A"])

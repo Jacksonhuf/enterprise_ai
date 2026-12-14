@@ -25,6 +25,7 @@ from cognitive_platform.domains.a_assets.a6_model import ProfessionalVersion
 from cognitive_platform.domains.a_assets.a6_service import (
     B1LifecycleAdapter, LifecycleService, ReviewClaim, ReviewDecision, ReviewerAuthorization,
 )
+from cognitive_platform.domains.a_assets.be11_professional import EffectiveVersions
 from cognitive_platform.domains.b_cognition.b1_model import Limits, Member, Model, Version, level, package
 from cognitive_platform.domains.b_cognition.b1_service import B1Service
 from cognitive_platform.domains.c_resources.c1_service import C1Service
@@ -63,6 +64,7 @@ def boundary():
     config_scope = "c2/config/config-fixture"
     query_scope = f"c2/query/{QUERY.query_id}"
     allowed = {
+        ("a1.read", "a1.binding"): {REF.scope()},
         ("a123.read", "a123.asset"): {asset_scope},
         ("a6.read", "a6.lifecycle"): {asset_scope},
         ("a6.activate", "a6.lifecycle"): {asset_scope, KEY.scope()},
@@ -87,6 +89,7 @@ def boundary():
     policy.grant.side_effect = grant
     providers = dict(identity_provider=identity, policy_provider=policy)
     asset_store, b1_store, a6_store, c1_store = (Mock() for _ in range(4))
+    asset_store.find.side_effect = lambda ref: ASSET_ID if ref == REF else None
     recorded = datetime.now(UTC)
     asset_store.get.side_effect = lambda asset_id: (Asset(
         ASSET_ID, ProfessionalSnapshot(REF, "Synthetic model", "SEMANTIC_MODEL"), recorded, recorded,
@@ -113,7 +116,8 @@ def boundary():
     compatibility = ExactCompatibility(registry)
     a6_store.latest.return_value = None
     a6_store.append.side_effect = lambda event: setattr(a6_store.latest, "return_value", event)
-    lifecycle = LifecycleService(repository(a6_store), assets, B1LifecycleAdapter(b1, reviewer_verifier=reviewer),
+    approval = B1LifecycleAdapter(b1, reviewer_verifier=reviewer)
+    lifecycle = LifecycleService(repository(a6_store), assets, approval,
                                  compatibility=compatibility, **providers)
     event = lifecycle.activate(EVIDENCE, ASSET_ID, PROFESSIONAL_KEY, expected_revision=0, reason="TEST_FIXTURE")
 
@@ -130,7 +134,8 @@ def boundary():
     structure.read.return_value = RelationStructure(RESOURCE.source_id, RESOURCE.source_revision, RESOURCE.resource_id,
                                                     RESOURCE.revision, "synthetic", "orders", (("id", "integer"),))
     a5_store = Memory()
-    a5 = A5Service(a5_store, b1=b1, c1=c1, structure=structure, **providers)
+    a5 = A5Service(a5_store, b1=b1, c1=c1, structure=structure,
+                   publication_version=EffectiveVersions(assets, lifecycle, approval).resolve, **providers)
     mapping = a5.create(EVIDENCE, MAPPING_ID, Candidate(
         name="Synthetic mapping", kind="RELATIONAL",
         b1=Anchor(domain=KEY.model.domain, model=KEY.model.model, version=KEY.version, digest=DIGEST),

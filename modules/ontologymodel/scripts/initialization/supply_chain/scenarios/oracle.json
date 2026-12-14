@@ -1,0 +1,106 @@
+{
+  "version": "1.0.0",
+  "basis": "Independently specified from §10 and fixed domain keys before testing. Edit only with a new reviewed fixture version.",
+  "SC-01": {
+    "eligible": [
+      "SO-001",
+      "SO-002",
+      "SO-003",
+      "SO-004"
+    ],
+    "winning": [
+      "ATP-001-B",
+      "ATP-002",
+      "ATP-003",
+      "ATP-004"
+    ],
+    "late": [
+      "SO-004"
+    ],
+    "value": "75.00",
+    "denominator": 4,
+    "detail_reads_for_direct": 0
+  },
+  "SC-02": {
+    "on_hand_keys": [
+      "INV-01",
+      "INV-02"
+    ],
+    "reserved_keys": [
+      "INV-01",
+      "INV-02"
+    ],
+    "inbound_keys": [
+      "IN-01",
+      "IN-02",
+      "IN-03"
+    ],
+    "on_hand": 120,
+    "reserved": 30,
+    "inbound": 70,
+    "current": 90,
+    "projected": 160,
+    "short": 20,
+    "invalid_join": 410
+  },
+  "SC-03": {
+    "base": "SATISFIED",
+    "alternative_unit": "EA",
+    "converted_stock": 24,
+    "one_missing": "UNKNOWN",
+    "one_false": "UNSATISFIED",
+    "mixed_kleene": "UNSATISFIED",
+    "mixed_require_complete": "UNKNOWN",
+    "not_applicable": "NOT_APPLICABLE",
+    "unknown_applicability": "UNKNOWN"
+  },
+  "SC-04": {
+    "leaves": {
+      "M002": 180,
+      "M003": 120,
+      "M004": 120
+    },
+    "short": {
+      "M002": 20,
+      "M003": 0,
+      "M004": 0
+    },
+    "baseline": "UNSATISFIED",
+    "conditional_candidate": "ALT-01"
+  },
+  "SC-05": {
+    "local_steps": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06"
+    ],
+    "conditional": "cr03",
+    "public": [
+      "bom-validity",
+      "projected-availability",
+      "shortfall",
+      "stock-sufficient"
+    ]
+  },
+  "SC-06": {
+    "independent_domain": "facilities",
+    "expected_term": "Room occupancy"
+  },
+  "SC-07": {
+    "net_hours": 7,
+    "ordered_operations": [
+      "OP-01",
+      "OP-02"
+    ],
+    "route": "RT-01"
+  },
+  "SC-08": {
+    "absent_identity": "DENY",
+    "unavailable_authority": "FAIL_CLOSED",
+    "old_fallback": false,
+    "mock_claims_live": false
+  }
+}

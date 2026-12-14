@@ -19,7 +19,6 @@ from app import (
     fg_abort_signal,
     fg_cancel,
     fg_cancel_intent,
-    fg_context_receipt,
     fg_async_tasks,
     fg_idempotency,
     fg_in_flight,
@@ -135,23 +134,6 @@ class JSONStoreIntegrityTests(unittest.TestCase):
 
             self.assertEqual(
                 fg_idempotency.completion_store_status(),
-                "UNAVAILABLE",
-            )
-
-    def test_context_receipt_nonfinite_value_is_unavailable(self):
-        with tempfile.TemporaryDirectory() as temporary, patch.object(
-            fg_context_receipt.config,
-            "DATA_DIR",
-            Path(temporary),
-        ):
-            (Path(temporary) / fg_context_receipt._STORE).write_text(
-                '{"receipt":{"expires":"2026-11-29T00:00:00+00:00",'
-                '"unexpected":NaN}}',
-                encoding="utf-8",
-            )
-
-            self.assertEqual(
-                fg_context_receipt.receipt_store_status(),
                 "UNAVAILABLE",
             )
 

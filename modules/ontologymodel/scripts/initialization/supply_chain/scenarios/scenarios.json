@@ -1,0 +1,117 @@
+{
+  "SC-01": {
+    "plant": "P-N",
+    "grade": "STRATEGIC",
+    "start": "2026-06-01",
+    "end": "2026-07-01",
+    "negative": [
+      "same_version_tie",
+      "choose_version_before_period",
+      "undelivered",
+      "right_boundary",
+      "other_plant",
+      "no_denominator",
+      "wrong_slice",
+      "unauthorized_contributor"
+    ],
+    "direct": "OTD-JUNE-N"
+  },
+  "SC-02": {
+    "item": "M002",
+    "plant": "P-N",
+    "unit": "EA",
+    "observation": "2026-06-01T00:00:00Z",
+    "need_date": "2026-06-10",
+    "need": 180,
+    "reservations": "other_demands_only",
+    "negative": [
+      "late",
+      "cancelled",
+      "other_observation",
+      "other_plant",
+      "duplicate_key",
+      "missing_page",
+      "wrong_unit",
+      "unauthorized_contributor",
+      "join_fanout"
+    ]
+  },
+  "SC-03": {
+    "line": "BL-02",
+    "alternative": "ALT-01",
+    "order": "SO-001",
+    "plant": "P-N",
+    "at": "2026-06-10",
+    "need": 20,
+    "negative": [
+      "approval_false",
+      "quantity_false",
+      "cert_false",
+      "contract_false",
+      "missing_each",
+      "not_applicable",
+      "unknown_applicability",
+      "deny",
+      "timeout",
+      "error"
+    ],
+    "policies": [
+      "STRONG_KLEENE",
+      "REQUIRE_COMPLETE"
+    ]
+  },
+  "SC-04": {
+    "item": "P001",
+    "quantity": 60,
+    "plant": "P-N",
+    "at": "2026-06-10",
+    "unit": "EA",
+    "negative": [
+      "cycle",
+      "missing_bom",
+      "overlapping_version",
+      "budget",
+      "shared_leaf",
+      "approved_alternative_only"
+    ]
+  },
+  "SC-05": {
+    "query": "物料齐套",
+    "method": "readiness-method",
+    "local": "S04",
+    "negative": [
+      "cycle",
+      "budget",
+      "deny",
+      "wrong_revision"
+    ]
+  },
+  "SC-06": {
+    "domain": "facilities",
+    "class": "Room",
+    "negative": [
+      "no_supply_chain_dependency",
+      "no_persistent_test_schema"
+    ]
+  },
+  "SC-07": {
+    "center": "WC-N1",
+    "day": "2026-06-10",
+    "order": "WO-01",
+    "negative": [
+      "overlapping_maintenance",
+      "hours_are_not_full_ATP"
+    ]
+  },
+  "SC-08": {
+    "negative": [
+      "dual_identity_required",
+      "revoke",
+      "stale",
+      "timeout",
+      "truncated",
+      "no_fallback",
+      "durable_receipt_required"
+    ]
+  }
+}

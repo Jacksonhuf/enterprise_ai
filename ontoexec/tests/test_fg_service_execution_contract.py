@@ -188,6 +188,15 @@ class ServiceExecutionContractTests(unittest.TestCase):
             execute.assert_not_called()
 
     def test_valid_request_reaches_the_service_execution_facade_unchanged(self):
+        body = {
+            **BODY,
+            "plan": {"plan_id": "plan-1", "revision": 2},
+            "step": {"step_id": "step-service", "index": 3},
+            "correlation_context": {
+                **BODY["correlation_context"],
+                "plan_step_key": "service-step",
+            },
+        }
         calls = []
         with patch("app.fg_api.httpx.post", side_effect=_callback(calls)), patch(
             "app.fg_service_invoke.execute_service_execution",
@@ -196,13 +205,36 @@ class ServiceExecutionContractTests(unittest.TestCase):
             response = self.client.post(
                 "/internal/v1/service-executions",
                 headers=HEADERS,
-                json=BODY,
+                json=body,
             )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json(), {"status": "SUCCESS"})
         execute.assert_called_once()
         self.assertEqual(execute.call_args.args[1], HEADERS["Idempotency-Key"])
-        self.assertEqual(execute.call_args.args[2], BODY)
+        self.assertEqual(execute.call_args.args[2], body)
+
+    def test_plan_correlation_shape_is_strict(self):
+        invalid_cases = (
+            {**BODY, "plan": {"revision": 1}},
+            {**BODY, "plan": {"plan_id": "plan-1", "revision": 0}},
+            {**BODY, "step": {"index": 1}},
+            {**BODY, "step": {"step_id": "step-1", "index": 0}},
+            {
+                **BODY,
+                "correlation_context": {
+                    **BODY["correlation_context"],
+                    "plan_step_key": "bad key",
+                },
+            },
+        )
+        for body in invalid_cases:
+            with self.subTest(body=body):
+                response, _, execute = self._post(body)
+                self.assertEqual(response.status_code, 400, response.text)
+                self.assertEqual(
+                    response.json()["error"]["code"], "INVALID_REQUEST"
+                )
+                execute.assert_not_called()
 
     def test_protocol_error_uses_frozen_error_envelope(self):
         calls = []

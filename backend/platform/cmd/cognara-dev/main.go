@@ -31,9 +31,10 @@ func main() {
 	modelConfig := flag.String("model-config", "", "non-secret model registry JSON; credentials are environment references")
 	cognitiveURL := flag.String("cognitive-url", "", "external A-E base URL; empty starts the local fixture")
 	demo := flag.Bool("demo", false, "explicitly allow local validation identities")
+	validationOnlyModel := flag.Bool("validation-only-model", false, "force seeded channel-replenishment onto validation-only chat (CI/smoke)")
 	flag.Parse()
 	if !*demo {
-		log.Fatal("This entry is development-only. Pass --demo; use the upstream host for production integration.")
+		log.Fatal("This entry is development-only. Pass --demo; use cmd/cognara-server for production.")
 	}
 	var store *app.Store
 	var e error
@@ -53,6 +54,11 @@ func main() {
 		log.Fatal(e)
 	}
 	defer store.Close()
+	if *validationOnlyModel {
+		if e = app.ForceValidationOnlyPublishedApp(context.Background(), store); e != nil {
+			log.Fatal(e)
+		}
+	}
 	key := make([]byte, 32)
 	if _, e = rand.Read(key); e != nil {
 		log.Fatal(e)
@@ -76,15 +82,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	catalogMode := os.Getenv("FG_CATALOG_MODE")
 	server := &api.Server{
 		AllowDemoIdentities: *demo,
 		Models:              models, Store: store, Client: client, ServiceToken: token, SigningKey: key,
 		PlatformURL:     os.Getenv("COGNARA_PLATFORM_URL"),
 		PeerDeliveryURL: os.Getenv("COGNARA_PEER_DELIVERY_URL"),
-		CatalogMode:     catalogMode,
 		ABCBaseURL:      os.Getenv("ABC_BASE_URL"),
-		CatalogSource:   api.ResolveCatalogSource(catalogMode, *cognitiveURL),
 	}
 	workerCtx, stopWorker := context.WithCancel(context.Background())
 	workerDone := server.StartOutboxWorker(workerCtx, api.ParseOutboxFlushInterval())

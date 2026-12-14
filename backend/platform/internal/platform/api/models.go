@@ -3,14 +3,14 @@ package api
 import (
 	"context"
 	"errors"
-	"github.com/Tencent/WeKnora/internal/models/chat"
-	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
-	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/types"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
+	app "github.com/Tencent/WeKnora/internal/platform/applications"
 )
 
 func (s *Server) models(w http.ResponseWriter, r *http.Request) error {
@@ -30,25 +30,6 @@ func (s *Server) testModel(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	id := r.PathValue("id")
-	if strings.HasPrefix(id, hostModelPrefix) {
-		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-		defer cancel()
-		model, err := s.modelClient(ctx, p, id)
-		if err == nil {
-			var response *types.ChatResponse
-			response, err = model.Chat(ctx, []chat.Message{{Role: "user", Content: "Reply with OK."}}, &chat.ChatOptions{})
-			if err == nil && (response == nil || strings.TrimSpace(response.Content) == "") {
-				err = errors.New("empty model response")
-			}
-		}
-		if err != nil {
-			s.event(p, "model.connection.test", id, "failed", "")
-			return mapModelProbeFailure(w, agentruntime.ModelProbeResult{}, agentruntime.ClassifyModelError(ctx, err))
-		}
-		s.event(p, "model.connection.test", id, "success", "")
-		Write(w, map[string]any{"status": "VERIFIED", "usage": agentruntime.ProviderUsage{Status: agentruntime.UsageStatusUnknown}})
-		return nil
-	}
 	probe, err := s.Models.TestWithResult(r.Context(), id)
 	if err != nil {
 		s.event(p, "model.connection.test", id, "failed", "")
@@ -78,6 +59,9 @@ func mapModelProbeFailure(w http.ResponseWriter, probe agentruntime.ModelProbeRe
 }
 
 func mapChatModelFailure(w http.ResponseWriter, ctx context.Context, err error) error {
+	if err != nil {
+		log.Printf("agent-chat runtime failure: %v", err)
+	}
 	var me *agentruntime.ModelError
 	if errors.As(err, &me) {
 		switch me.Kind {
@@ -109,7 +93,7 @@ func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) error {
 		"mode": "validation", "agent_engine": "weknora-react", "models_configured": enabled,
 		"host_knowledge_enabled": s.HostAuth != nil,
 		"host_mcp_enabled":       s.hostMCP != nil,
-		"host_models_enabled":    s.HostModels != nil,
+		"host_models_enabled":    false,
 		"outbox_pending":         app.CountPendingOutbox(st),
 		"catalog_source":         s.effectiveCatalogSource(),
 	}

@@ -1,0 +1,1006 @@
+{
+  "version": "1.0.0",
+  "assets": [
+    {
+      "id": "otd-term",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "履约及时率",
+      "definition": "订单选定有效承诺后，准时或提前交付订单占有效已交付订单的百分比。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "CustomerOrder",
+      "aliases": [
+        "OTD",
+        "On-time delivery"
+      ],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "atp-term",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "可承诺交期",
+      "definition": "针对客户订单正式确认的交付日期或数量；存在多个版本时按正式选择规则使用。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "ATPCommitment",
+      "aliases": [
+        "ATP"
+      ],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "bom-term",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "物料清单",
+      "definition": "指定工厂时点采用的产品结构；版本头和独立行分别识别。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "BOMHeader",
+      "aliases": [
+        "BOM"
+      ],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "readiness-term",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "物料齐套",
+      "definition": "受同一版本和观察点约束的全部必需叶子物料需求均已满足。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Item",
+      "aliases": [
+        "齐套"
+      ],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "customer-grade",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "客户等级",
+      "definition": "客户战略分组，用于订单履约分层统计；示例仅传递订单上的受控维度。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Customer",
+      "aliases": [],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "on-hand-term",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "现货",
+      "definition": "同一观察点在库数量，按物料、工厂、库位和基本单位识别。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "aliases": [],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "reservation-term",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "预留",
+      "definition": "已锁定给其他需求的库存数量，当前需求已归属的数量不重复扣减。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "aliases": [],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "inbound-term",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "有效在途",
+      "definition": "观察点尚未到货且预计不晚于需求日、状态有效的明细余额。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "InTransitItem",
+      "aliases": [
+        "预计到货"
+      ],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "available-term",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "预计可用",
+      "definition": "同一切片现货减预留，加上截至需求日有效的在途余额。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "aliases": [],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "safety-stock",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "安全库存",
+      "definition": "用于补给预警的下限；本轮不计为硬性扣减。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "aliases": [],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "bottleneck",
+      "category": "B2.1",
+      "version": "1.0.0",
+      "name": "瓶颈资源",
+      "definition": "在所查工艺与日期范围中，可用能力相对负荷最紧张的工作中心。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "WorkCenter",
+      "aliases": [],
+      "support": "TERM_DRAFT"
+    },
+    {
+      "id": "otd",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "履约及时率",
+      "definition": "沿用 BE-11 口径；同一订单先选最大承诺版本，同版最大承诺 ID，再按承诺交付日筛选；缺实际日不进分母。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "CustomerOrder",
+      "formula": "准时订单数 ÷ 有效已交付订单数 × 100",
+      "unit": "%",
+      "dimensions": [
+        "工厂",
+        "客户等级",
+        "周期"
+      ],
+      "time": "选定承诺日期 [开始,结束)",
+      "mode": "REVIEWED_RESULT",
+      "scenarios": [
+        "SC-01"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "delivery-deviation",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "交付偏差",
+      "definition": "按有效承诺比较实际交付，缺实际日期时返回未知。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "ATPCommitment",
+      "formula": "实际交付日 − 有效承诺交付日",
+      "unit": "DAY",
+      "dimensions": [
+        "订单"
+      ],
+      "time": "有效承诺日与实际交付日",
+      "mode": "CANDIDATE_COMPUTE",
+      "scenarios": [
+        "SC-01"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "on-hand",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "观察点现货",
+      "definition": "按独立库存主键汇总。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "formula": "SUM(on_hand_qty)",
+      "unit": "EA",
+      "dimensions": [
+        "物料",
+        "工厂",
+        "库位"
+      ],
+      "time": "库存观察时点",
+      "mode": "FACTS",
+      "scenarios": [
+        "SC-02"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "reserved",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "观察点他单预留",
+      "definition": "只扣属于其他需求的有效锁定量。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "formula": "SUM(reserved_qty)",
+      "unit": "EA",
+      "dimensions": [
+        "物料",
+        "工厂",
+        "库位"
+      ],
+      "time": "库存观察时点",
+      "mode": "FACTS",
+      "scenarios": [
+        "SC-02"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "effective-inbound",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "需求日前有效在途",
+      "definition": "同观察点下按独立在途键聚合已发货/确认且 ETA 不晚于需求日的余额。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "InTransitItem",
+      "formula": "SUM(未到货余额)",
+      "unit": "EA",
+      "dimensions": [
+        "物料",
+        "工厂",
+        "库位"
+      ],
+      "time": "观察时点 / 需求日",
+      "mode": "FACTS",
+      "scenarios": [
+        "SC-02"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "current-availability",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "当前可用",
+      "definition": "在同一物料、工厂和观察点用独立记录减他单预留。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "formula": "现货 − 预留",
+      "unit": "EA",
+      "dimensions": [
+        "物料",
+        "工厂"
+      ],
+      "time": "库存观察时点",
+      "mode": "FACTS",
+      "scenarios": [
+        "SC-02"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "projected-availability",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "预计可用",
+      "definition": "现货与预留按各自键聚合，在途按独立明细键聚合，禁止错联和重复计量。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "formula": "现货 − 预留 + 有效在途",
+      "unit": "EA",
+      "dimensions": [
+        "物料",
+        "工厂"
+      ],
+      "time": "观察时点 / 需求日",
+      "mode": "FACTS",
+      "scenarios": [
+        "SC-02"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "shortfall",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "需求缺口",
+      "definition": "在同一单位和需求时点，计算未满足数量，保留缺证。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Item",
+      "formula": "MAX(需求 − 对应可用量, 0)",
+      "unit": "EA",
+      "dimensions": [
+        "物料",
+        "订单",
+        "工厂"
+      ],
+      "time": "需求日",
+      "mode": "CANDIDATE_COMPUTE",
+      "scenarios": [
+        "SC-04"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "bom-demand",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "BOM 叶子需求量",
+      "definition": "锁定适用 BOM 版本，沿多级路径相乘并按同单位物料汇总。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "BOMHeader",
+      "formula": "订单量 × 每级用量 × (1 + 每级损耗率) 的路径和",
+      "unit": "EA",
+      "dimensions": [
+        "订单",
+        "物料",
+        "工厂",
+        "BOM版本"
+      ],
+      "time": "适用业务时点",
+      "mode": "REQUIRES_D",
+      "scenarios": [
+        "SC-04"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "alt-equivalent",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "替代等效可用量",
+      "definition": "认可的替代库存经倍率转换为原料单位，不能重复分配。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "AlternativeItem",
+      "formula": "替代净量 × 每替代单位覆盖原料量",
+      "unit": "EA",
+      "dimensions": [
+        "BOM行",
+        "替代记录",
+        "工厂"
+      ],
+      "time": "需求日和观察点",
+      "mode": "REQUIRES_D",
+      "scenarios": [
+        "SC-03"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "net-hours",
+      "category": "B2.2",
+      "version": "1.0.0",
+      "name": "工作中心净工时",
+      "definition": "将班次内维护时间取并集后从基础工时扣除。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "WorkCenter",
+      "formula": "基础工时 + 审核加班 − 不重复维护工时",
+      "unit": "HOUR",
+      "dimensions": [
+        "工厂",
+        "工作中心",
+        "日期"
+      ],
+      "time": "工作日",
+      "mode": "CANDIDATE_COMPUTE",
+      "scenarios": [
+        "SC-07"
+      ],
+      "support": "DRAFT_WITH_PENDING_ACQUISITION",
+      "evidence": "精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"
+    },
+    {
+      "id": "stock-sufficient",
+      "category": "B2.3",
+      "version": "1.0.0",
+      "name": "库存满足",
+      "definition": "依据同一物料、单位、范围和观察点比较可用量与需求。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "applicability": "存在授权且完整的需求与库存证据",
+      "decision": "预计可用 ≥ 需求",
+      "scenarios": [
+        "SC-02"
+      ],
+      "support": "RULE_DRAFT",
+      "outcomes": "满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"
+    },
+    {
+      "id": "cr03",
+      "category": "B2.3",
+      "version": "1.0.0",
+      "name": "CR-03 替代料许可",
+      "definition": "批准且适用的 BOM 行替代、等效库存、有效质量认证、客户合同许可均成立时才许可。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "AlternativeItem",
+      "applicability": "指定工厂、合同、BOM 行、需求时点和替代候选",
+      "decision": "按逐项证据做四项 AND；不允许临时切换政策",
+      "scenarios": [
+        "SC-03"
+      ],
+      "support": "RULE_DRAFT",
+      "outcomes": "满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。",
+      "policies": [
+        {
+          "version": "v1-candidate",
+          "logic": "STRONG_KLEENE",
+          "mixed": "UNSATISFIED"
+        },
+        {
+          "version": "v2-review-only",
+          "logic": "REQUIRE_COMPLETE",
+          "mixed": "UNKNOWN"
+        }
+      ],
+      "depends": [
+        "alt-equivalent",
+        "cert-validity",
+        "contract-allows"
+      ]
+    },
+    {
+      "id": "cert-validity",
+      "category": "B2.3",
+      "version": "1.0.0",
+      "name": "认证有效性",
+      "definition": "认证记录和供货资格在指定工厂与用途生效，并可追溯。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "QualityCertification",
+      "applicability": "替代场景存在明确用途、资质与候选",
+      "decision": "记录被批准且开始 ≤ 需求日 < 终止",
+      "scenarios": [
+        "SC-03"
+      ],
+      "support": "RULE_DRAFT",
+      "outcomes": "满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"
+    },
+    {
+      "id": "contract-allows",
+      "category": "B2.3",
+      "version": "1.0.0",
+      "name": "合同适用与许可",
+      "definition": "适用产品、客户、工厂、版本和有效期，明确允许替代。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "CustomerContract",
+      "applicability": "存在可确定适用的正式合同",
+      "decision": "合同版本为有效且允许；明确禁止、无证、明确不适用分别返回",
+      "scenarios": [
+        "SC-03"
+      ],
+      "support": "RULE_DRAFT",
+      "outcomes": "满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"
+    },
+    {
+      "id": "delivery-exception",
+      "category": "B2.3",
+      "version": "1.0.0",
+      "name": "实际交付异常",
+      "definition": "相同有效承诺口径下判定延期。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "ATPCommitment",
+      "applicability": "有效承诺日期在当期",
+      "decision": "实际交付日 > 承诺日时为异常",
+      "scenarios": [
+        "SC-01"
+      ],
+      "support": "RULE_DRAFT",
+      "outcomes": "满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"
+    },
+    {
+      "id": "bom-validity",
+      "category": "B2.3",
+      "version": "1.0.0",
+      "name": "BOM 版本有效",
+      "definition": "每个工厂物料在同一时点只能选一个适用发布版本。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "BOMHeader",
+      "applicability": "物料需要生产且查询范围含其工厂",
+      "decision": "有且仅有一个范围匹配的发布版本，按 [起,止) 判断",
+      "scenarios": [
+        "SC-04"
+      ],
+      "support": "RULE_DRAFT",
+      "outcomes": "满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"
+    },
+    {
+      "id": "order-process",
+      "category": "B2.4",
+      "version": "1.0.0",
+      "name": "订单履约规范",
+      "definition": "按审核后的承诺版本检查交期和实际交付，转交异常。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "body": [
+        "计划员核对订单工厂和等级",
+        "按版本/ID 锁定承诺",
+        "交付员登记实际日期",
+        "统计员关闭或上报未决异常"
+      ],
+      "support": "OFFLINE_CONTENT_ONLY",
+      "scope": "标准供应链演示及人工审核",
+      "source": "初始化主设计 §7，未发布的演示专业文件"
+    },
+    {
+      "id": "purchase-process",
+      "category": "B2.4",
+      "version": "1.0.0",
+      "name": "采购补货规范",
+      "definition": "按同一观察点评估缺口，核对有效在途。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "body": [
+        "仓库确认余额及预留归属",
+        "采购核对未到货和预计日期",
+        "只对经批准的采购单跟进",
+        "记录回执并留待下一观察点复核"
+      ],
+      "support": "OFFLINE_CONTENT_ONLY",
+      "scope": "标准供应链演示及人工审核",
+      "source": "初始化主设计 §7，未发布的演示专业文件"
+    },
+    {
+      "id": "substitution-process",
+      "category": "B2.4",
+      "version": "1.0.0",
+      "name": "替代审批规范",
+      "definition": "在缺口存在时复核四项证据，批准后才建议执行。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "body": [
+        "工程确认 BOM 行替代",
+        "仓库验证替代库存和倍率",
+        "质量及合同责任人分别复核",
+        "计划员只提交人工核准的建议"
+      ],
+      "support": "OFFLINE_CONTENT_ONLY",
+      "scope": "标准供应链演示及人工审核",
+      "source": "初始化主设计 §7，未发布的演示专业文件"
+    },
+    {
+      "id": "readiness-process",
+      "category": "B2.4",
+      "version": "1.0.0",
+      "name": "齐套检查规范",
+      "definition": "对冻结范围逐层展开并判断缺证与短缺。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "body": [
+        "锁定工厂及 BOM 版本",
+        "汇总共享叶子需求",
+        "读取分集合库存并记录缺口",
+        "缺证由相应专业责任人补齐"
+      ],
+      "support": "OFFLINE_CONTENT_ONLY",
+      "scope": "标准供应链演示及人工审核",
+      "source": "初始化主设计 §7，未发布的演示专业文件"
+    },
+    {
+      "id": "delivery-policy",
+      "category": "B2.5",
+      "version": "1.0.0",
+      "name": "交付管理制度",
+      "definition": "有效承诺及实际交付日必须可追溯。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "body": [
+        "订单仅按一条正式承诺统计",
+        "零分母无值",
+        "客户等级仅在授权范围使用"
+      ],
+      "support": "OFFLINE_CONTENT_ONLY",
+      "scope": "标准供应链演示及人工审核",
+      "source": "初始化主设计 §7，未发布的演示专业文件"
+    },
+    {
+      "id": "stock-policy",
+      "category": "B2.5",
+      "version": "1.0.0",
+      "name": "库存管理制度",
+      "definition": "库存与在途使用独立业务键和共同观察。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "body": [
+        "当前需求预留不可重复扣",
+        "采购到货不能重复计入在途",
+        "发现数量冲突暂停统计"
+      ],
+      "support": "OFFLINE_CONTENT_ONLY",
+      "scope": "标准供应链演示及人工审核",
+      "source": "初始化主设计 §7，未发布的演示专业文件"
+    },
+    {
+      "id": "quality-policy",
+      "category": "B2.5",
+      "version": "1.0.0",
+      "name": "供应商质量制度",
+      "definition": "认证独立于供应商 KPI，适用性按质量记录判定。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "body": [
+        "状态、有效期与适用厂必须齐全",
+        "到期认证不能满足硬约束",
+        "缺证须由质量责任人签认"
+      ],
+      "support": "OFFLINE_CONTENT_ONLY",
+      "scope": "标准供应链演示及人工审核",
+      "source": "初始化主设计 §7，未发布的演示专业文件"
+    },
+    {
+      "id": "substitution-policy",
+      "category": "B2.5",
+      "version": "1.0.0",
+      "name": "物料替代制度",
+      "definition": "替代必须满足 BOM 行批准、等效数量、有效认证与客户许可。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "body": [
+        "替代不得未经批准跨订单占用",
+        "合同例外须附正式来源",
+        "残留缺证不承诺交期"
+      ],
+      "support": "OFFLINE_CONTENT_ONLY",
+      "scope": "标准供应链演示及人工审核",
+      "source": "初始化主设计 §7，未发布的演示专业文件"
+    },
+    {
+      "id": "supply-risk",
+      "category": "B3.1",
+      "version": "1.0.0",
+      "name": "供应延期风险经验",
+      "definition": "到货预测变化、认证和运输拥塞是独立信号，避免把供应商单次异常直接推断为长期风险。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "ItemSupplier",
+      "body": {
+        "background": [
+          "采购补货和齐套日评审"
+        ],
+        "insights": [
+          "复核同厂采购余额与供应资格、查看 ETA 连续变化"
+        ],
+        "applicability": [
+          "供货资格有效且观察窗口一致"
+        ]
+      },
+      "scenarios": [
+        "SC-04"
+      ],
+      "support": "B3_DRAFT"
+    },
+    {
+      "id": "readiness-method",
+      "category": "B3.2",
+      "version": "1.0.0",
+      "name": "物料齐套综合分析",
+      "definition": "用版本明确的订单与多层 BOM，结合共同观察库存和条件替代判断齐套。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "BOMHeader",
+      "steps": [
+        {
+          "id": "S01",
+          "perspective": "supply",
+          "order": 1,
+          "objective": "确定需求",
+          "method": "锁定工厂、订单、BOM 版本和单位，沿稳定行键展开共享叶子。",
+          "description": "确定需求并保留依据。",
+          "necessity": "REQUIRED",
+          "condition": null,
+          "prerequisites": [],
+          "inputs": [
+            "订单",
+            "有效 BOM"
+          ],
+          "outputs": [
+            "叶子需求"
+          ]
+        },
+        {
+          "id": "S02",
+          "perspective": "supply",
+          "order": 2,
+          "objective": "读取库存",
+          "method": "分集合读取现货、预留、在途，按均获权的范围核对观察与覆盖。",
+          "description": "读取库存并保留依据。",
+          "necessity": "REQUIRED",
+          "condition": null,
+          "prerequisites": [
+            "S01"
+          ],
+          "inputs": [
+            "叶子需求",
+            "观察及需求时间"
+          ],
+          "outputs": [
+            "预计可用",
+            "覆盖证明"
+          ]
+        },
+        {
+          "id": "S03",
+          "perspective": "supply",
+          "order": 3,
+          "objective": "判断缺口",
+          "method": "同物料和单位比较可用与需求，缺证保留未知。",
+          "description": "判断缺口并保留依据。",
+          "necessity": "REQUIRED",
+          "condition": null,
+          "prerequisites": [
+            "S02"
+          ],
+          "inputs": [
+            "预计可用",
+            "叶子需求"
+          ],
+          "outputs": [
+            "缺口或未知"
+          ]
+        },
+        {
+          "id": "S04",
+          "perspective": "supply",
+          "order": 4,
+          "objective": "评价替代",
+          "method": "根据 CR-03 核对四类证据及等效数量。",
+          "description": "评价替代并保留依据。",
+          "necessity": "CONDITIONAL",
+          "condition": "存在已证实的缺口且业务要求评价替代",
+          "prerequisites": [
+            "S03"
+          ],
+          "inputs": [
+            "缺口",
+            "BOM 适用替代"
+          ],
+          "outputs": [
+            "候选及证据"
+          ]
+        },
+        {
+          "id": "S05",
+          "perspective": "supply",
+          "order": 5,
+          "objective": "评价方案",
+          "method": "按硬约束过滤，再考虑到货和资源冲突。",
+          "description": "评价方案并保留依据。",
+          "necessity": "OPTIONAL",
+          "condition": null,
+          "prerequisites": [
+            "S03"
+          ],
+          "inputs": [
+            "缺口及候选"
+          ],
+          "outputs": [
+            "建议方案及限制"
+          ]
+        },
+        {
+          "id": "S06",
+          "perspective": "supply",
+          "order": 6,
+          "objective": "综合说明",
+          "method": "把事实、缺证、技术失败、待批准动作和结论分别说明。",
+          "description": "综合说明并保留依据。",
+          "necessity": "REQUIRED",
+          "condition": null,
+          "prerequisites": [
+            "S03"
+          ],
+          "inputs": [
+            "齐套结论及证据"
+          ],
+          "outputs": [
+            "可追溯说明"
+          ]
+        }
+      ],
+      "scenarios": [
+        "SC-04",
+        "SC-05"
+      ],
+      "support": "B3_DRAFT"
+    },
+    {
+      "id": "root-cause",
+      "category": "B3.3",
+      "version": "1.0.0",
+      "name": "短缺主因判断",
+      "definition": "区分库存不足、需求超出、在途延期与数据缺证，保留证据冲突。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "Inventory",
+      "body": {
+        "questions": [
+          "缺口是数量不足还是未能证明？"
+        ],
+        "scenarios": [
+          "可用量低于需求"
+        ],
+        "evidence_basis": [
+          "同观察点库存、在途与订单需求"
+        ],
+        "reasoning": [
+          "先排除重复扣减和错联，再追踪逾期在途"
+        ],
+        "conclusions": [
+          "标记主因或列最小待证集合"
+        ]
+      },
+      "scenarios": [
+        "SC-04"
+      ],
+      "support": "B3_DRAFT"
+    },
+    {
+      "id": "select-alternative",
+      "category": "B3.4",
+      "version": "1.0.0",
+      "name": "替代方案选择",
+      "definition": "四项硬约束均通过后才按交期、库存占用和质量风险排序。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "AlternativeItem",
+      "body": {
+        "questions": [
+          "候选替代是否可用且不占用其他需求？"
+        ],
+        "scenarios": [
+          "存在已确认缺口"
+        ],
+        "factors": [
+          "数量覆盖、合同限制、认证、采购时效"
+        ],
+        "evaluation": [
+          "先硬约束过滤，再比较覆盖量与风险，不做自动执行"
+        ],
+        "principles": [
+          "未知不准入，建议须人工批准"
+        ]
+      },
+      "scenarios": [
+        "SC-03",
+        "SC-04"
+      ],
+      "support": "B3_DRAFT"
+    },
+    {
+      "id": "follow-up",
+      "category": "B3.5",
+      "version": "1.0.0",
+      "name": "催交与备料建议",
+      "definition": "对已确认的缺口提供可核查催交与备料建议，保留来源和权限边界。",
+      "approval": "PENDING",
+      "owner": "供应链专业责任人",
+      "semantic": "PurchaseOrder",
+      "body": {
+        "situations": [
+          "在途逾期或只有部分到货"
+        ],
+        "objectives": [
+          "获得可追踪的预计到货更新"
+        ],
+        "recommendations": [
+          "交给采购负责人核对采购行和新 ETA"
+        ],
+        "constraints": [
+          "不自动催单、不作客户交付承诺"
+        ],
+        "implementation": [
+          "记录负责人、目标日期和后续审核"
+        ],
+        "risks": [
+          "ETA 再延期、重复占用和无权披露"
+        ]
+      },
+      "scenarios": [
+        "SC-04"
+      ],
+      "support": "B3_DRAFT"
+    }
+  ],
+  "dependencies": [
+    {
+      "from": "readiness-method",
+      "to": "bom-validity",
+      "necessity": "REQUIRED",
+      "position": "S01"
+    },
+    {
+      "from": "readiness-method",
+      "to": "bom-demand",
+      "necessity": "REQUIRED",
+      "position": "S01"
+    },
+    {
+      "from": "readiness-method",
+      "to": "projected-availability",
+      "necessity": "REQUIRED",
+      "position": "S02"
+    },
+    {
+      "from": "readiness-method",
+      "to": "shortfall",
+      "necessity": "REQUIRED",
+      "position": "S03"
+    },
+    {
+      "from": "readiness-method",
+      "to": "stock-sufficient",
+      "necessity": "REQUIRED",
+      "position": "S03"
+    },
+    {
+      "from": "readiness-method",
+      "to": "cr03",
+      "necessity": "CONDITIONAL",
+      "position": "S04",
+      "condition": "已确认缺口且要求评价替代"
+    },
+    {
+      "from": "readiness-method",
+      "to": "select-alternative",
+      "necessity": "CONDITIONAL",
+      "position": "S05",
+      "condition": "存在已通过硬约束的候选"
+    },
+    {
+      "from": "readiness-method",
+      "to": "supply-risk",
+      "necessity": "OPTIONAL",
+      "position": "S05"
+    },
+    {
+      "from": "readiness-method",
+      "to": "follow-up",
+      "necessity": "OPTIONAL",
+      "position": "S06"
+    },
+    {
+      "from": "cr03",
+      "to": "cert-validity",
+      "necessity": "REQUIRED",
+      "position": "asset"
+    },
+    {
+      "from": "cr03",
+      "to": "contract-allows",
+      "necessity": "REQUIRED",
+      "position": "asset"
+    },
+    {
+      "from": "cr03",
+      "to": "alt-equivalent",
+      "necessity": "REQUIRED",
+      "position": "asset"
+    },
+    {
+      "from": "root-cause",
+      "to": "projected-availability",
+      "necessity": "REQUIRED",
+      "position": "evidence_basis"
+    }
+  ]
+}

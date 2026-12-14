@@ -72,6 +72,17 @@ ASSETS = {
         "status": "EFFECTIVE", "label": "工序（上游 operations）",
         "mapping_version": "map_sc_v1.1", "runtime_config_version": "cfg_v1",
     },
+    "6e06968946e1884650d4a753851ec88d": {
+        "id": "6e06968946e1884650d4a753851ec88d",
+        "kind": "B2_METRIC",
+        "version": "v1",
+        "status": "EFFECTIVE",
+        "label": "物料缺口数量",
+        "b2_object_id": "metric-shortage-qty",
+        "handler_ref": "metric.shortage-qty.real",
+        "digest": "8043641b85a3d1c8d7a7eb54a0939faf3237f002c55c4d351e51d04ca6a15704",
+        "execution_readiness": "READY",
+    },
     "asset:supplychain.revoked_example": {
         "id": "asset:supplychain.revoked_example", "kind": "B1", "version": "0.9.0",
         "status": "REVOKED", "label": "已撤销资产（用于错误码演示）",

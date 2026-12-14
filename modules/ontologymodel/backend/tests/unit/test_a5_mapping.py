@@ -146,8 +146,8 @@ def declared_columns(group, table):
                  re.findall(r"^[ \t]+`?(\w+)`?[ \t]+(\w+)", block, re.MULTILINE) if column.upper() not in ("PRIMARY", "KEY"))
 
 
-def fixture(repository=None):
-    policy, b1, structures, refs = Policy(), B1Store(), {}, {}
+def fixture(repository=None, *, b1_store=None, identity=None, publication_version=None):
+    policy, b1, structures, refs = Policy(), b1_store or B1Store(), {}, {}
     for group, (database, tables) in GROUPS.items():
         refs[group] = {}
         for table in sorted(tables):
@@ -155,9 +155,10 @@ def fixture(repository=None):
             refs[group][table] = Resource(resource_id=key, source_id=source, revision=1, source_revision=1)
             structures[key] = RelationStructure(source, 1, key, 1, database, table, declared_columns(group, table))
     c1, feed = C1Store(structures), StructureFeed(structures)
-    providers = {"identity_provider": Identity(), "policy_provider": policy}
+    providers = {"identity_provider": identity or Identity(), "policy_provider": policy}
     service = A5Service(repository if repository is not None else Memory(), structure=feed,
-                        b1=B1Service(b1, **providers), c1=C1Service(c1, **providers), **providers)
+                        b1=B1Service(b1, **providers), c1=C1Service(c1, **providers),
+                        publication_version=publication_version, **providers)
     return service, b1, c1, feed, policy, {group: candidate(group, b1.anchor, values) for group, values in refs.items()}
 
 

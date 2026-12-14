@@ -1,0 +1,50 @@
+{
+  "package": "t04-supply-chain",
+  "version": "1.0.0",
+  "state": "OFFLINE_CANDIDATE",
+  "schemas": {
+    "source": "ontology_demo_database",
+    "facts": "cognitive_platform_data",
+    "metadata": "cognitive_platform_metadata"
+  },
+  "ontology": {
+    "domain": "supply-chain",
+    "model": "supply-chain",
+    "version": "1.2.0",
+    "baseline": "backend/resources/ontology/B1_supply_chain_ontology_v1.1.ttl",
+    "delta": "ontology/v1_2.py"
+  },
+  "observation": {
+    "batch": "t04-sc-20260601-v1",
+    "instant": "2026-06-01T00:00:00Z",
+    "timezone": "UTC",
+    "demand_date": "2026-06-10",
+    "end_inclusive": true
+  },
+  "graph": {
+    "container": "manufacturing-neo4j",
+    "database": null
+  },
+  "facts": [
+    "customer_orders",
+    "atp_commitments",
+    "inventory",
+    "purchase_orders",
+    "inventory_inbound",
+    "production_orders",
+    "operations",
+    "work_center_calendar",
+    "work_center_shifts",
+    "work_center_maintenance_schedule",
+    "metric_results"
+  ],
+  "approved_structures": false,
+  "scenarios": "scenarios/scenarios.json",
+  "oracle": "scenarios/oracle.json",
+  "oracle_sha256": "5aea27c26b255556530e0176475fb5edeae2a4cbed9dac158bbc3144ba0bb915",
+  "sources": [
+    "T04_ABC基础数据与B知识资产初始化需求及详细设计_v1.0.md",
+    "docs/07-optimization/05-codex-tasks/T04_ABC标准初始化工程建设_Codex实施任务单_v1.1.md",
+    "docs/07-optimization/06-execution-records/PRE-01_只读核查与实施准入报告.md"
+  ]
+}

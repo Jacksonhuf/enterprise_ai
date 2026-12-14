@@ -18,10 +18,23 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.fg_idempotency import request_digest
 
-BODY = {"capability_type": "BASIC_RULE", "target": {"asset_id": "chip-gap-metric"},
-        "payload": {"rule_ref": "rule.fg.so1002_replenishment", "inputs": {"order_id": "SO1002", "target_quantity": 350}}}
 OWNER = {"tenant_id": "42", "actor_user_id": "u1", "application_id": "app1",
          "application_release_id": "release1", "turn_id": "turn1"}
+BODY = {
+    "capability_type": "BASIC_RULE",
+    "target": {"asset_id": "chip-gap-metric"},
+    "payload": {
+        "rule_ref": "rule.fg.so1002_replenishment",
+        "inputs": {"order_id": "SO1002", "target_quantity": 350},
+    },
+    "correlation_context": {
+        "turn_id": "turn1",
+        "application_release_id": "release1",
+        "assistant_message_id": "message1",
+        "tool_call_id": "tool1",
+    },
+    "principal_context": OWNER,
+}
 
 
 @pytest.mark.parametrize("phase", ["before", "after"])

@@ -10,11 +10,15 @@ import os
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
+
+from runtime_a4_fixture import A4NotReadyFixture
 
 
 def free_port():
@@ -47,6 +51,11 @@ def main():
             return json.loads(raw) if 'application/json' in response.headers.get('Content-Type', '') else raw.decode()
 
     with tempfile.TemporaryDirectory(prefix='cognara-runtime-') as directory:
+        a4 = ThreadingHTTPServer(('127.0.0.1', 0), A4NotReadyFixture)
+        a4_thread = threading.Thread(target=a4.serve_forever, daemon=True)
+        a4_thread.start()
+        environment = os.environ.copy()
+        environment['ABC_BASE_URL'] = f'http://127.0.0.1:{a4.server_port}'
         command = [binary, '--demo', '--storage', args.storage, '--port', str(port),
                    '--mock-port', str(mock_port), '--data', str(Path(directory)/'state')]
         process = None
@@ -69,7 +78,7 @@ def main():
 
         def start():
             nonlocal process
-            process = subprocess.Popen(command, stdout=log, stderr=log)
+            process = subprocess.Popen(command, stdout=log, stderr=log, env=environment)
             deadline = time.monotonic()+20
             while time.monotonic() < deadline:
                 if process.poll() is not None:
@@ -115,6 +124,8 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+            a4.shutdown()
+            a4.server_close()
             log.close()
 
 

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from hashlib import sha256
 import re
-from typing import Protocol
+from typing import Callable, Protocol
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -11,14 +11,48 @@ from cognitive_platform.domains.b_cognition.b1_model import B1Error, Model, Vers
 from cognitive_platform.domains.c_resources.c1_model import C1Error
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
+from cognitive_platform.shared.security_context import CallMode, SecurityContext
 
+from .a123_model import AssetKind, ProfessionalRef
 from .a5_model import (A5Error, Candidate, DerivationInput, FormalRevision, RelationStructure, Resource, Snapshot,
                        Token, candidate_digest, publication_owner)
-from .a5_validation import inspect, structure_digest, structure_matches
+from .a5_validation import ObservedRelationStructure, inspect, structure_digest, structure_matches
+from .a6_model import AssetVersion, ProfessionalVersion
 
 
 class StructureReader(Protocol):
     def read(self, evidence: object, ref: Resource) -> RelationStructure | None: ...
+
+
+_MYSQL_SCALARS = {
+    **dict.fromkeys(("char", "varchar", "tinytext", "text", "mediumtext", "longtext", "enum", "set", "json"), "string"),
+    **dict.fromkeys(("tinyint", "smallint", "mediumint", "int", "integer", "bigint", "year"), "integer"),
+    **dict.fromkeys(("decimal", "numeric", "float", "double", "real"), "decimal"),
+    **dict.fromkeys(("datetime", "timestamp"), "dateTime"),
+    **dict.fromkeys(("bool", "boolean", "bit"), "boolean"),
+    "date": "date", "time": "time",
+}
+
+
+class C1StructureReader:
+    """Project a C1 observation into the existing A5 StructureReader contract."""
+
+    def __init__(self, c1):
+        self._c1 = c1
+
+    def read(self, evidence: object, ref: Resource) -> RelationStructure | None:
+        try:
+            result = self._c1.read_relation_structure(evidence, source_id=ref.source_id,
+                                                      source_revision=ref.source_revision,
+                                                      resource_id=ref.resource_id, revision=ref.revision)
+        except C1Error:
+            return None
+        return ObservedRelationStructure(
+            result.source_id, result.source_revision, result.resource_id, result.revision,
+            result.database, result.table,
+            tuple((column.name, _MYSQL_SCALARS.get(column.data_type, "unsupported")) for column in result.native.columns),
+            result.native.digest,
+        )
 
 
 class _Authenticated:
@@ -54,10 +88,12 @@ def _candidate(value):
 
 
 class A5Service:
-    def __init__(self, repository, *, b1, c1, structure=None, identity_provider=None, policy_provider=None):
+    def __init__(self, repository, *, b1, c1, structure=None, identity_provider=None, policy_provider=None,
+                 publication_version: Callable[[object, ProfessionalRef], AssetVersion] | None = None):
         self._repository = repository
         self._b1, self._c1, self._structure = b1, c1, structure
         self._identity, self._policy = identity_provider, policy_provider
+        self._publication_version = publication_version
 
     def _access(self, evidence):
         try:
@@ -72,6 +108,22 @@ class A5Service:
         if candidate is not None:
             scope.update(f"c1/resource/{ref.resource_id}" for ref in candidate.resources)
         access.authorize(evidence, AccessRequest(f"a5.{action}", "a5.mapping", frozenset(scope)))
+
+    def _effective_b1(self, evidence, candidate, expected_asset_id):
+        anchor = candidate.b1
+        ref = ProfessionalRef(AssetKind.B1_MODEL, anchor.model, anchor.domain)
+        if self._publication_version is None:
+            raise AuthorizationDenied()
+        try:
+            effective = self._publication_version(evidence, ref)
+        except Exception:
+            raise AuthorizationDenied() from None
+        if (type(effective) is not AssetVersion
+                or (expected_asset_id is not None and effective.asset_id != expected_asset_id)):
+            raise AuthorizationDenied()
+        if effective.key != ProfessionalVersion(ref, anchor.version) or effective.digest != anchor.digest:
+            raise A5Error("B1_VERSION_MISMATCH")
+        return effective
 
     def _dependencies(self, evidence, candidate, *, exact):
         anchor = candidate.b1
@@ -202,23 +254,30 @@ class A5Service:
             raise A5Error("FORMAL_REVISION_REVOKED")
         return release
 
-    def publish(self, evidence, mapping_id, revision, *, expected_generation, operation_id=None):
+    def publish(self, evidence, mapping_id, revision, *, expected_generation, operation_id=None,
+                expected_candidate_digest=None, expected_asset_id=None):
         _revision(revision)
         if operation_id is not None and (type(operation_id) is not str or not re.fullmatch(r"[0-9a-f]{32}", operation_id)):
             raise A5Error("INVALID_INPUT")
-        return self._change_formal(evidence, mapping_id, revision, expected_generation, operation_id)
+        return self._change_formal(evidence, mapping_id, revision, expected_generation, operation_id,
+                                   expected_candidate_digest=expected_candidate_digest,
+                                   expected_asset_id=expected_asset_id)
 
     def revoke(self, evidence, mapping_id, *, expected_generation):
         return self._change_formal(evidence, mapping_id, None, expected_generation)
 
-    def _change_formal(self, evidence, mapping_id, revision, expected_generation, operation_id=None):
+    def _change_formal(self, evidence, mapping_id, revision, expected_generation, operation_id=None, *,
+                       expected_candidate_digest=None, expected_asset_id=None):
         _token(mapping_id)
         if type(expected_generation) is not int or not 0 <= expected_generation < 2**64 - 1:
             raise A5Error("INVALID_REVISION")
         access, identity = self._access(evidence)
         action = "publish" if revision is not None else "revoke"
+        if action == "publish" and (not isinstance(identity.context, SecurityContext)
+                                    or identity.context.mode is not CallMode.DELEGATED):
+            raise AuthorizationDenied()
         self._authorize(access, evidence, action, mapping_id)
-        snapshot = None
+        snapshot = previous = None
         with self._repository.transaction(readonly=True) as store:
             current = store.get_formal_revision(mapping_id)
             if current is not None:
@@ -231,7 +290,12 @@ class A5Service:
                 snapshot = store.get(mapping_id, revision)
                 if snapshot is None:
                     raise A5Error("NOT_FOUND")
+                if (snapshot.mapping_id, snapshot.revision) != (mapping_id, revision):
+                    raise A5Error("STORAGE_ERROR")
                 self._authorize(access, evidence, action, mapping_id, snapshot.candidate)
+                digest = candidate_digest(snapshot.candidate)
+                if expected_candidate_digest is not None and expected_candidate_digest != digest:
+                    raise AuthorizationDenied()
                 if current is not None and current.status == "PUBLISHED" and current.revision == revision:
                     raise A5Error("ALREADY_PUBLISHED")
             else:
@@ -241,14 +305,30 @@ class A5Service:
                     raise A5Error("FORMAL_REVISION_REVOKED")
                 revision = current.revision
         if snapshot is not None:
-            self._checked_derivation(evidence, snapshot)
+            effective = self._effective_b1(evidence, snapshot.candidate, expected_asset_id)
         release = FormalRevision(mapping_id=mapping_id, revision=revision, generation=expected_generation + 1,
                                  status="PUBLISHED" if action == "publish" else "REVOKED")
         with self._repository.transaction() as store:
+            if snapshot is not None:
+                if store.get(mapping_id, revision) != snapshot:
+                    raise A5Error("WRITE_CONFLICT")
+                try:
+                    self._checked_derivation(evidence, snapshot)
+                except (AuthorizationDenied, A5Error, B1Error, C1Error):
+                    raise
+                except Exception:
+                    raise A5Error("STORAGE_ERROR") from None
+                if self._effective_b1(evidence, snapshot.candidate, expected_asset_id) != effective:
+                    raise A5Error("WRITE_CONFLICT")
+                fresh_access, fresh_identity = self._access(evidence)
+                if fresh_identity.context != identity.context:
+                    raise AuthorizationDenied()
+                if previous is not None:
+                    self._authorize(fresh_access, evidence, action, mapping_id, previous.candidate)
+                self._authorize(fresh_access, evidence, action, mapping_id, snapshot.candidate)
             store.set_formal_revision(release, expected_generation)
             if operation_id is not None:
-                store.mark_operation_published(operation_id, publication_owner(identity.context), release,
-                                               candidate_digest(snapshot.candidate))
+                store.mark_operation_published(operation_id, publication_owner(identity.context), release, digest)
         return release
 
     def list(self, evidence, mapping_ids, *, b1=None, resource_id=None, kind=None):
