@@ -259,6 +259,7 @@ flowchart LR
 | `error` | 失败时的公开错误码与简要原因 |
 | `duration_ms` | 模块耗时 |
 | `execution_id` / `call_id` | 关联同一次业务执行和具体调用 |
+| `trace_id` | 贯穿 D/E 任务、A4 与 A/B/C 查询的同一追踪标识（当前为 D/E task id） |
 
 D/E 已落地的内部追踪日志位于 `DE_MODULE_TRACE_LOG`（默认 `data/module_trace.jsonl`），
 当前覆盖 `D/E` 服务调用、`A4` 上下文读取和 `C2` 语义查询；写入前自动脱敏

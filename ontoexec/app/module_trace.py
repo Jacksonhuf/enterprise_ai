@@ -10,6 +10,8 @@ import json
 import os
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -18,6 +20,16 @@ from . import config
 
 _LOCK = threading.Lock()
 _SENSITIVE = ("token", "password", "secret", "authorization", "credential", "cookie", "api_key")
+_TRACE_ID: ContextVar[str | None] = ContextVar("module_trace_id", default=None)
+
+
+@contextmanager
+def trace_scope(trace_id: str | None):
+    token = _TRACE_ID.set(trace_id)
+    try:
+        yield
+    finally:
+        _TRACE_ID.reset(token)
 
 
 def _safe(value: Any, depth: int = 0) -> Any:
@@ -55,6 +67,7 @@ def record(module: str, action: str, *, input: Any = None, output: Any = None,
         "result": result,
         **({"execution_id": execution_id} if execution_id else {}),
         **({"call_id": call_id} if call_id else {}),
+        **({"trace_id": _TRACE_ID.get()} if _TRACE_ID.get() else {}),
         **({"duration_ms": duration_ms} if duration_ms is not None else {}),
         "input": _safe(input),
         "output": _safe(output),
