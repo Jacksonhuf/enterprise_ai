@@ -391,6 +391,15 @@ function businessCapability(value: string | null | undefined): string {
 
 const businessSteps = computed(() => {
   const steps: { title: string; action: string; reason: string; result: string }[] = [];
+  const flow = evidence.value?.business_evidence?.flow;
+  if (Array.isArray(flow) && flow.length) {
+    return flow.map((step) => ({
+      title: String(step.business_step || "业务处理"),
+      action: String(step.what || ""),
+      reason: String(step.why || ""),
+      result: String(step.result || ""),
+    }));
+  }
   const materials = businessEvidenceView.value.businessMaterials;
   if (materials) steps.push({ title: "读取业务资料", action: "核对订单及其关联的成品、物料清单和库存",
     reason: "确认物料需求和可用库存都对应本次测算的订单", result: materials });

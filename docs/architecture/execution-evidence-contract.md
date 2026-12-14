@@ -4,6 +4,11 @@
 > 影响模块：A/B/C、D/E、F/G  
 > 关联：[GitHub #449](https://github.com/Jacksonhuf/enterprise_ai/issues/449)、[联调 Issue 索引](../issues/README.md)
 
+> 实现进度（2026-12-14）：已合入最新 `main`（`fe68af50`），并在开发分支落地第一阶段——
+> D/E 的 `evidence_response` 新增 `business_evidence` 契约对象（`contract` / `answer` / `flow` / `basis` / `verification`），
+> 当前由补货业务描述提供业务步骤；F/G 证据抽屉优先渲染该 `flow`，旧证据仍走兼容逻辑。
+> 后续需把业务描述从页面/代码特例迁移到模块发布描述，并接入 API/MCP 适配器。
+
 ## 1. 目标与边界
 
 用户问一个业务问题，应当得到两部分同时可核对的内容：

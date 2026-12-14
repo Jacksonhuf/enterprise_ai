@@ -11,6 +11,10 @@ export interface EvidenceResponseShape {
   source_references: Record<string, unknown>[];
   calculation_basis: Record<string, unknown>;
   redactions: string[];
+  business_evidence?: {
+    contract?: string;
+    flow?: { business_step?: string; what?: string; why?: string; result?: string }[];
+  };
 }
 
 export interface EvidenceField {

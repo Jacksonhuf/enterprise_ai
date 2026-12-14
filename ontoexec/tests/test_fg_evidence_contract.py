@@ -146,7 +146,8 @@ class EvidenceContractTests(unittest.TestCase):
         data["detail"]["internal_note"] = "must not appear"
         data["detail"].update({"finished_item_id": "FG_A100", "snapshot_date": "2026-04-02",
                                "c2_receipts": [{"call_id": "must remain internal"}]})
-        rule = {"id": "rule.fg.so1002_replenishment", "result": True}
+        rule = {"id": "rule.fg.so1002_replenishment", "result": True,
+                "inputs": {"order_id": "SO1002"}}
         timestamp = "2026-11-29T00:00:00+00:00"
         task_id = "fg_evidence_task"
         store.save_evidence("evd_evidence_contract", EXECUTION_ID, {
@@ -169,6 +170,13 @@ class EvidenceContractTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, response.text)
                 projected = response.json()["calculation_basis"]["rules_applied"][0]
                 if match:
+                    business = response.json()["business_evidence"]
+                    self.assertEqual(business["contract"], "de.business-evidence/1.0")
+                    self.assertEqual(business["answer"]["rows"], data["detail"]["rows"])
+                    self.assertEqual([step["business_step"] for step in business["flow"]],
+                                     ["读取业务资料", "应用业务规则", "核对数据来源", "形成业务结论"])
+                    self.assertIn("订单 SO1002", business["flow"][0]["result"])
+                    self.assertNotIn("7877fb757aed4d6dadbe9abf149e5329", str(business))
                     self.assertEqual(projected["detail"]["rows"], data["detail"]["rows"])
                     self.assertEqual(set(projected["detail"]), {"columns", "rows", "calculation_inputs",
                                      "finished_item_id", "snapshot_date", "c2_query_count"})

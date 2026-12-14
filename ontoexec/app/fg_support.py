@@ -1102,17 +1102,23 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
                     if isinstance(as_of, str) and re.match(r"^\d{4}-\d{2}-\d{2}(T|$)", as_of):
                         projected["snapshot_date"] = as_of[:10]
                     rules[0]["detail"] = projected
+    effective_status = status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS"
+    source_reference = governed_source or {
+        "source": upstream.get("source", "ontoexec"),
+        "package": upstream.get("package", "D/E execution evidence"),
+        "as_of": upstream.get("b1_class") or evidence.get("executed_at"),
+    }
+    from .business_evidence_contract import business_evidence as build_business_evidence
+
+    business = build_business_evidence(
+        execution_id=execution_id, status=effective_status, rules=rules,
+        source_reference=source_reference, result_digest=result_digest,
+    )
     return {
         "execution_id": execution_id,
-        "status": status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS",
+        "status": effective_status,
         "actual_dependencies": deps,
-        "source_references": [
-            governed_source or {
-                "source": upstream.get("source", "ontoexec"),
-                "package": upstream.get("package", "D/E execution evidence"),
-                "as_of": upstream.get("b1_class") or evidence.get("executed_at"),
-            }
-        ],
+        "source_references": [source_reference],
         "calculation_basis": {
             "steps": evidence.get("steps") or evidence.get("plan") or [],
             "rules_applied": rules,
@@ -1122,6 +1128,7 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
             ],
         },
         "redactions": list(evidence.get("redactions") or []),
+        "business_evidence": business,
     }
 
 
