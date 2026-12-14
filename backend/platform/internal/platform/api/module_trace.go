@@ -1,9 +1,7 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -71,16 +69,14 @@ func writeModuleTrace(r *http.Request, status int, input map[string]any) {
 		return
 	}
 	entry := map[string]any{
-		"at":        time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
-		"module":    "F/G",
-		"action":    "agent_chat",
-		"input":     input,
-		"output":    map[string]any{"http_status": status},
-		"result":    moduleTraceResult(status),
+		"at":         time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		"module":     "F/G",
+		"action":     "agent_chat",
+		"input":      input,
+		"output":     map[string]any{"http_status": status},
+		"result":     moduleTraceResult(status),
 		"request_id": requestID(r),
-	}
-	if entry["request_id"] == "" {
-		entry["request_id"] = r.Header.Get("X-Request-ID")
+		"trace_id":   requestID(r),
 	}
 	raw, err := json.Marshal(entry)
 	if err != nil {
@@ -96,29 +92,16 @@ func writeModuleTrace(r *http.Request, status int, input map[string]any) {
 	_, _ = file.Write(append(raw, '\n'))
 }
 
-// moduleTrace wraps only the browser chat turn at the F/G boundary. It records
-// the effective query and final HTTP result while leaving the request body
-// readable for the real handler.
+// moduleTrace records transport outcomes; business outcomes come from D/E.
 func (s *Server) moduleTrace(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || !strings.HasPrefix(r.URL.Path, "/api/v1/agent-chat/") {
+		if moduleTracePath() == "" || r.Method != http.MethodPost || !strings.HasPrefix(r.URL.Path, "/api/v1/agent-chat/") {
 			next.ServeHTTP(w, r)
 			return
 		}
-		input := map[string]any{"session_id": strings.TrimPrefix(r.URL.Path, "/api/v1/agent-chat/")}
-		body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
-		if err == nil {
-			r.Body = io.NopCloser(bytes.NewReader(body))
-			var request struct {
-				Query string `json:"query"`
-			}
-			if json.Unmarshal(body, &request) == nil && request.Query != "" {
-				query := []rune(request.Query)
-				if len(query) > 300 {
-					query = query[:300]
-				}
-				input["query"] = string(query)
-			}
+		input := map[string]any{}
+		if id := strings.TrimPrefix(r.URL.Path, "/api/v1/agent-chat/"); validRequestID.MatchString(id) {
+			input["session_id"] = id
 		}
 		writer := &traceResponseWriter{ResponseWriter: w}
 		next.ServeHTTP(writer, r)

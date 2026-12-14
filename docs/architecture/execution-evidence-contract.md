@@ -259,17 +259,17 @@ flowchart LR
 | `error` | 失败时的公开错误码与简要原因 |
 | `duration_ms` | 模块耗时 |
 | `execution_id` / `call_id` | 关联同一次业务执行和具体调用 |
-| `trace_id` | 贯穿 D/E 任务、A4 与 A/B/C 查询的同一追踪标识（当前为 D/E task id） |
+| `trace_id` | F/G 网关生成的请求标识，经受信服务调用传给 D/E 和 A4/C2；没有上游标识的独立 D 任务使用 task id |
 
 D/E 已落地的内部追踪日志位于 `DE_MODULE_TRACE_LOG`（默认 `data/module_trace.jsonl`），
 当前覆盖 `D/E` 服务调用、`A4` 上下文读取和 `C2` 语义查询；写入前自动脱敏
 `token`、`password`、`secret`、`authorization`、`credential` 等字段。日志写入失败不影响业务执行。
 
 F/G 网关的聊天轮次日志由 `COGNARA_MODULE_TRACE_LOG`（缺省读取 `DE_MODULE_TRACE_LOG`）启用，
-记录会话、用户问题摘要、请求标识、HTTP 状态与结果判定；它不读取或记录凭据。F/G 与 D/E
-可通过同一份 JSONL 文件按 `request_id` / `trace_id` 关联，便于输出完整的模块对照表。
+记录会话、请求标识与 HTTP 状态，不读取或记录原始问题。F/G 与 D/E 可按 `trace_id` 关联，
+D 任务完成事件另记录 `execution_id`。HTTP `OK` 只表示传输成功，业务判定以 D/E 执行状态为准。
 
-A/B/C 可信宿主在设置 `ABC_MODULE_TRACE_LOG` 后也会记录边界请求的路径、查询参数、HTTP 状态与判定，
+A/B/C 可信宿主在设置 `ABC_MODULE_TRACE_LOG` 后记录选定 A4/C2 操作的名称、HTTP 方法、状态与判定，不记录原始路径或查询参数，
 并使用 `X-Trace-ID` 与 D/E 发起的 A4/C2 请求关联。F/G Go 网关不记录请求体中的凭据，D/E 追踪日志
 不记录 token/password/secret/authorization；日志均采用失败不阻断业务的写入方式。
 

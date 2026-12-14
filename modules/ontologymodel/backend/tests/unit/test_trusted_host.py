@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from hashlib import sha256
+import json
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -65,6 +66,25 @@ def assert_error(response, status: int, code: str) -> None:
     assert response.status_code == status
     assert response.json() == {"error": {"code": code}}
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_module_trace_joins_request_without_logging_query_or_credentials(tmp_path, monkeypatch):
+    path = tmp_path / "trace.jsonl"
+    monkeypatch.setenv("ABC_MODULE_TRACE_LOG", str(path))
+    scene = OfflineScene()
+    app = create_app(settings=settings(), adapter_factory=lambda _: bindings(scene))
+    with TestClient(app) as client:
+        response = client.get(CATALOG, params={"token": "query-must-not-appear"}, headers={
+            "Authorization": "Bearer header-must-not-appear",
+            "X-Request-ID": "request_fixture",
+            "X-Trace-ID": "trace_fixture",
+        })
+    raw = path.read_text(encoding="utf-8")
+    assert "must-not-appear" not in raw
+    entry = json.loads(raw)
+    assert entry["trace_id"] == "trace_fixture"
+    assert entry["call_id"] == "request_fixture"
+    assert entry["output"] == {"http_status": response.status_code}
 
 
 def test_settings_require_explicit_adapter_and_environment() -> None:

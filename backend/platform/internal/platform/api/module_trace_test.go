@@ -1,20 +1,31 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 func TestModuleTraceRecordsAgentChatInputAndResult(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "trace.jsonl")
 	t.Setenv("COGNARA_MODULE_TRACE_LOG", path)
-	request := httptest.NewRequest("POST", "/api/v1/agent-chat/session_1", nil)
-	request = request.WithContext(context.WithValue(request.Context(), requestIDKey{}, "request_1"))
-	writeModuleTrace(request, 200, map[string]any{"session_id": "session_1", "query": "SO1002 目标350"})
+	query := strings.Repeat("private-text", 8192)
+	request := httptest.NewRequest("POST", "/api/v1/agent-chat/session_1", strings.NewReader(query))
+	request.Header.Set("X-Request-ID", "untrusted-id")
+	w := httptest.NewRecorder()
+	s := &Server{}
+	s.trace(s.moduleTrace(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || string(body) != query {
+			t.Fatal("tracing altered the request body")
+		}
+		w.(http.Flusher).Flush()
+	}))).ServeHTTP(w, request)
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -23,11 +34,12 @@ func TestModuleTraceRecordsAgentChatInputAndResult(t *testing.T) {
 	if err = json.Unmarshal(raw, &entry); err != nil {
 		t.Fatal(err)
 	}
-	if entry["module"] != "F/G" || entry["result"] != "OK" || entry["request_id"] != "request_1" {
+	id := w.Header().Get("X-Request-ID")
+	if id == "" || id == "untrusted-id" || entry["module"] != "F/G" || entry["result"] != "OK" || entry["request_id"] != id || entry["trace_id"] != id {
 		t.Fatalf("unexpected trace entry: %+v", entry)
 	}
 	input, _ := entry["input"].(map[string]any)
-	if input["session_id"] != "session_1" || input["query"] != "SO1002 目标350" {
+	if input["session_id"] != "session_1" || strings.Contains(string(raw), "private-text") {
 		t.Fatalf("unexpected input: %+v", input)
 	}
 	output, _ := entry["output"].(map[string]any)

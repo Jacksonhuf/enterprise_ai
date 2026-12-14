@@ -27,6 +27,14 @@ type RemoteError struct {
 }
 
 func (e *RemoteError) Error() string { return fmt.Sprintf("认知服务返回状态 %d", e.Status) }
+
+type requestIDKey struct{}
+
+// WithRequestID carries a gateway-issued request ID across the trusted hop.
+func WithRequestID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, requestIDKey{}, id)
+}
+
 func (c *Client) Do(ctx context.Context, p governance.Principal, method, path string, body any, key string) (json.RawMessage, error) {
 	if strings.TrimSpace(c.ServiceToken) == "" || len(c.SigningKey) == 0 {
 		return nil, fmt.Errorf("认知服务认证配置不可用")
@@ -46,7 +54,11 @@ func (c *Client) Do(ctx context.Context, p governance.Principal, method, path st
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+c.ServiceToken)
 	req.Header.Set("X-Delegation-Token", governance.Sign(p, c.SigningKey))
-	req.Header.Set("X-Request-ID", applications.ID("request"))
+	id, _ := ctx.Value(requestIDKey{}).(string)
+	if id == "" {
+		id = applications.ID("request")
+	}
+	req.Header.Set("X-Request-ID", id)
 	req.Header.Set("X-Invocation-Purpose", p.Purpose)
 	if key != "" {
 		req.Header.Set("Idempotency-Key", key)
