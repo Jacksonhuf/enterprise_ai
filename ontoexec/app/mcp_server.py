@@ -1,19 +1,15 @@
 """Minimal MCP stdio adapter for the D/E business evidence contract.
 
 Run with ``python -m app.mcp_server``. This is a local/integration adapter: it
-uses the configured local service identity and signing key to call the trusted
-D/E boundary. A production deployment should replace it with the platform's
-OAuth/identity provider and keep the same three tools.
+uses a platform-issued delegation supplied by its trusted launcher. This
+adapter must not be distributed with shared service credentials.
 """
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
 import json
 import os
+import re
 import sys
-import time
 import uuid
 from typing import Any
 
@@ -27,44 +23,27 @@ def _env(name: str, default: str = "") -> str:
     return os.getenv(name, default).strip()
 
 
-def _b64(value: bytes) -> str:
-    return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
-
-
-def delegation_token() -> str:
-    key = _env("COGNARA_SIGNING_KEY")
-    if len(key) < 32:
-        raise RuntimeError("COGNARA_SIGNING_KEY must be at least 32 bytes")
-    claims = {
-        "audience": "cognitive-business",
-        "tenant_id": _env("COGNARA_TENANT_ID", "42"),
-        "actor_user_id": _env("COGNARA_USER_ID", "demo-user"),
-        "application_id": _env("COGNARA_APPLICATION_ID", "channel-replenishment-449"),
-        "expires": int(time.time()) + 1800,
-    }
-    header = _b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
-    body = _b64(json.dumps(claims, separators=(",", ":")).encode())
-    unsigned = f"{header}.{body}"
-    signature = _b64(hmac.new(key.encode(), unsigned.encode(), hashlib.sha256).digest())
-    return f"{unsigned}.{signature}"
-
-
 def _headers(purpose: str) -> dict[str, str]:
     token = _env("COGNARA_SERVICE_TOKEN")
-    if not token:
-        raise RuntimeError("COGNARA_SERVICE_TOKEN is required")
+    delegation = _env(f"COGNARA_MCP_DELEGATION_{purpose.upper()}")
+    if not token or not delegation:
+        raise RuntimeError("Trusted service credential and purpose-bound delegation are required")
     return {
         "Authorization": "Bearer " + token,
-        "X-Delegation-Token": delegation_token(),
+        "X-Delegation-Token": delegation,
         "X-Request-ID": "mcp_" + uuid.uuid4().hex,
         "X-Invocation-Purpose": purpose,
     }
 
 
-def _request(method: str, path: str, *, purpose: str, payload: dict[str, Any] | None = None) -> Any:
+def _request(method: str, path: str, *, purpose: str, payload: dict[str, Any] | None = None,
+             key: str | None = None) -> Any:
     base = _env("DE_BASE_URL", "http://127.0.0.1:8034").rstrip("/")
     try:
-        response = httpx.request(method, base + path, json=payload, headers=_headers(purpose),
+        headers = _headers(purpose)
+        if key:
+            headers["Idempotency-Key"] = key
+        response = httpx.request(method, base + path, json=payload, headers=headers,
                                  timeout=90, trust_env=False)
     except httpx.HTTPError as error:
         raise RuntimeError("D/E service unavailable") from error
@@ -72,9 +51,8 @@ def _request(method: str, path: str, *, purpose: str, payload: dict[str, Any] | 
         content = response.json()
     except ValueError as error:
         raise RuntimeError("D/E returned an invalid response") from error
-    if response.status_code >= 400:
-        message = content.get("error", {}).get("message") if isinstance(content, dict) else None
-        raise RuntimeError(message or f"D/E returned HTTP {response.status_code}")
+    if not response.is_success:
+        raise RuntimeError(f"D/E returned HTTP {response.status_code}")
     return content
 
 
@@ -87,7 +65,7 @@ def tool_definitions() -> list[dict[str, Any]]:
         },
         {
             "name": "invoke_business_service",
-            "description": "通过受权 D/E 能力执行一次业务服务，返回业务结果、业务步骤、来源、口径与限制。",
+            "description": "执行受权业务服务，返回状态和执行标识；用 get_execution_trace 查询对应的业务结果与依据。",
             "inputSchema": {
                 "type": "object",
                 "required": ["service_id", "version", "arguments"],
@@ -112,9 +90,22 @@ def tool_definitions() -> list[dict[str, Any]]:
     ]
 
 
+def _business_evidence(execution_id: str) -> dict[str, Any]:
+    if not isinstance(execution_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", execution_id):
+        raise ValueError("Invalid execution_id")
+    data = _request("GET", f"/internal/v1/executions/{execution_id}/evidence", purpose="evidence_read")
+    evidence = data.get("business_evidence") if isinstance(data, dict) else None
+    if (not isinstance(evidence, dict) or evidence.get("contract") != "de.business-evidence/1.0"
+            or data.get("execution_id") != execution_id or evidence.get("execution_id") != execution_id
+            or data.get("status") != evidence.get("status")):
+        raise RuntimeError("Matching business evidence is unavailable")
+    return evidence
+
+
 def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     if name == "list_business_capabilities":
-        return _request("GET", "/e/v1/services", purpose="application_configuration")
+        return _request("POST", "/internal/v1/services/discover", purpose="application_configuration",
+                        payload={"channel": "INTERNAL_APPLICATION"})
     if name == "invoke_business_service":
         service_id = arguments.get("service_id")
         version = arguments.get("version")
@@ -122,37 +113,36 @@ def call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(service_id, str) or not service_id or not isinstance(version, str) or not version \
                 or not isinstance(args, dict):
             raise ValueError("service_id, version and arguments are required")
+        turn_id = _env("COGNARA_MCP_TURN_ID")
+        release_id = _env("COGNARA_MCP_RELEASE_ID")
+        if not turn_id or not release_id:
+            raise RuntimeError("Trusted launcher must supply the delegated turn and release")
+        tool_call_id = "mcp_" + uuid.uuid4().hex
         body = {
             "service_ref": {"service_id": service_id, "version": version},
             "channel": "INTERNAL_APPLICATION",
             "arguments": args,
             "correlation_context": {
-                "turn_id": "mcp_" + uuid.uuid4().hex[:12],
-                "application_release_id": "mcp_adapter",
+                "turn_id": turn_id,
+                "application_release_id": release_id,
                 "assistant_message_id": "mcp_" + uuid.uuid4().hex[:12],
-                "tool_call_id": "mcp_" + uuid.uuid4().hex[:12],
+                "tool_call_id": tool_call_id,
             },
         }
-        result = _request("POST", "/internal/v1/service-executions", purpose="application_turn", payload=body)
-        if isinstance(result, dict):
-            result["business_evidence"] = _request(
-                "GET", f"/internal/v1/executions/{result.get('step_executions', [{}])[-1].get('execution_id', '')}/evidence",
-                purpose="evidence_read",
-            ) if result.get("status") == "SUCCESS" and result.get("step_executions") else None
-        return result
+        result = _request("POST", "/internal/v1/service-executions", purpose="application_turn",
+                          payload=body, key=tool_call_id)
+        steps = result.get("step_executions") or []
+        return {"status": result["status"], "service_execution_id": result["service_execution_id"],
+                "execution_ids": [step["execution_id"] for step in steps]}
     if name == "get_execution_trace":
-        execution_id = arguments.get("execution_id")
-        if not isinstance(execution_id, str) or not execution_id:
-            raise ValueError("execution_id is required")
-        return _request("GET", f"/internal/v1/executions/{execution_id}/evidence",
-                        purpose="evidence_read")
+        return _business_evidence(arguments.get("execution_id"))
     raise ValueError(f"unknown tool: {name}")
 
 
 def handle_message(message: dict[str, Any]) -> dict[str, Any] | None:
     method = message.get("method")
     request_id = message.get("id")
-    if method == "notifications/initialized":
+    if "id" not in message:
         return None
     if method == "initialize":
         return {"jsonrpc": "2.0", "id": request_id, "result": {
@@ -169,9 +159,9 @@ def handle_message(message: dict[str, Any]) -> dict[str, Any] | None:
                 "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
                 "isError": False,
             }}
-        except Exception as error:  # noqa: BLE001 MCP reports tool failures as content
+        except Exception:  # noqa: BLE001 Do not return downstream diagnostics.
             return {"jsonrpc": "2.0", "id": request_id, "result": {
-                "content": [{"type": "text", "text": json.dumps({"error": str(error)}, ensure_ascii=False)}],
+                "content": [{"type": "text", "text": "业务服务未完成请求或证据不可用。"}],
                 "isError": True,
             }}
     return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "Method not found"}}
@@ -185,9 +175,9 @@ def main() -> None:
         try:
             message = json.loads(line)
             response = handle_message(message)
-        except (ValueError, TypeError, RuntimeError) as error:
+        except (ValueError, TypeError, RuntimeError):
             response = {"jsonrpc": "2.0", "id": None,
-                        "error": {"code": -32700, "message": str(error)}}
+                        "error": {"code": -32700, "message": "Invalid request"}}
         if response is not None:
             sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
             sys.stdout.flush()

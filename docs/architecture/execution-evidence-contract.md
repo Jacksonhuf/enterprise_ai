@@ -275,8 +275,11 @@ A/B/C 可信宿主在设置 `ABC_MODULE_TRACE_LOG` 后记录选定 A4/C2 操作�
 
 本地 MCP 适配器位于 `ontoexec/app/mcp_server.py`，以 stdio JSON-RPC 提供
 `list_business_capabilities`、`invoke_business_service`、`get_execution_trace` 三个工具；
-执行结果附带同一执行的 `business_evidence`，查询执行证据也返回同一契约。该适配器当前使用本地
-服务身份与共享签名配置，生产接入应替换为平台身份委托，不改变工具语义。
+执行返回状态与执行标识；证据读取只返回匹配执行的 `business_evidence`，不透传内部证据包。
+目录、执行与证据分别走受权接口。适配器仅部署在可信侧，由启动器提供服务凭据和按用途签发的委托
+（`COGNARA_MCP_DELEGATION_APPLICATION_CONFIGURATION`、`COGNARA_MCP_DELEGATION_APPLICATION_TURN`、
+`COGNARA_MCP_DELEGATION_EVIDENCE_READ`），执行另需 `COGNARA_MCP_TURN_ID` 与 `COGNARA_MCP_RELEASE_ID`
+匹配委托。适配器不持有签名密钥；终端用户不应收到共享服务凭据。生产接入与真实 MCP 验收仍待完成。
 
 端到端验收记录应包含一张“模块 → 输入 → 输出 → 判定”对照表，并与页面答案、证据和数据库事实使用同一个
 `execution_id` 关联。
