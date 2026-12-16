@@ -131,6 +131,17 @@ def test_context_maps_to_frozen_asset_context_shape() -> None:
     }
 
 
+def test_context_preserves_a4_compatibility_and_scope_refs() -> None:
+    body = context(level="EXECUTION_CONTEXT")
+    body["execution"]["references"]["compatibility_ref"] = "preprod-c2-compat.abcd"
+    body["execution"]["scope_ref"] = "preprod-c2-scope-v1"
+    resolver = asset_resolver.A4AssetResolver("http://a4.invalid")
+    with patch("app.asset_resolver.httpx.get", return_value=response(body=body)):
+        item, _ = resolver.context(Auth(), ASSET, "EXECUTION_CONTEXT")
+    assert item["execution"]["references"]["compatibility_ref"] == "preprod-c2-compat.abcd"
+    assert item["execution"]["scope_ref"] == "preprod-c2-scope-v1"
+
+
 @pytest.mark.parametrize(
     ("status", "code"),
     [

@@ -81,7 +81,8 @@ class _Handler(BaseHTTPRequestHandler):
             if mode in ("bound", "wrong_call", "wrong_config", "missing_scope", "invalid_pagination"):
                 ir = body["query_ir"]
                 meta = {"config": ir["config"], "call_id": ir["call_id"],
-                        "scope_ref": "authorized-scope", "has_more": True,
+                        "scope_ref": "authorized-scope", "mapping_revision": 2,
+                        "has_more": True,
                         "generated": {"submitted_sparql_digest": "a" * 64}}
                 if mode == "wrong_call":
                     meta["call_id"] = "different-call"
@@ -215,6 +216,7 @@ class HTTPAdapterTCPTests(unittest.TestCase):
         self.assertEqual(result["c2"]["config"], config)
         self.assertEqual(result["c2"]["call_id"], "test-call")
         self.assertEqual(result["c2"]["scope_ref"], "authorized-scope")
+        self.assertEqual(result["c2"]["mapping_revision"], 2)
         self.assertEqual(result["c2"]["submitted_sparql_digest"], "a" * 64)
         self.assertIs(result["c2"]["has_more"], True)
         for mode in ("wrong_call", "wrong_config", "missing_scope", "invalid_pagination"):

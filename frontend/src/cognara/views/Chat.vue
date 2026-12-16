@@ -240,6 +240,15 @@
                   <div><dt>为什么做</dt><dd>{{ step.reason }}</dd></div>
                   <div><dt>结果</dt><dd>{{ step.result }}</dd></div>
                 </dl>
+                <div v-if="evidenceTable && index === businessSteps.length - 1" class="evidence-result-table">
+                   <table class="data-table compact">
+                     <caption>本次结果明细</caption>
+                     <thead><tr><th v-for="(column, columnIndex) in evidenceTable.columns" :key="columnIndex" scope="col">{{ column }}</th></tr></thead>
+                     <tbody><tr v-for="(row, rowIndex) in evidenceTable.rows" :key="rowIndex">
+                       <td v-for="(cell, cellIndex) in row" :key="cellIndex">{{ cell }}</td>
+                     </tr></tbody>
+                   </table>
+                 </div>
               </div>
             </li>
           </ol>
@@ -318,6 +327,7 @@ import {
 } from "../chatStop";
 import {
   evidencePresentation,
+  evidenceAnswerTable,
   type EvidenceResponseShape,
 } from "../evidencePresentation";
 import { evidenceExecutionIDs } from "../evidenceExecutions";
@@ -467,6 +477,7 @@ const route = useRoute(),
   evidenceMessage = ref<Message | null>(null),
   evidenceChoices = ref<string[]>([]),
   selectedEvidenceExecution = ref("");
+const evidenceTable = computed(() => evidenceAnswerTable(evidence.value, selectedEvidenceExecution.value));
 const pageController = new AbortController();
 const history = reactive(new MessageHistory(cursor => {
   const params = new URLSearchParams({ limit: "50" });
@@ -1069,5 +1080,7 @@ async function copy(text: string) {
 .business-steps dl div { display:grid; grid-template-columns:56px 1fr; gap:8px; }
 .business-steps dt { color:#667085; font-size:12px; }
 .business-steps dd { white-space:pre-line; margin:0; color:#344054; font-size:12px; line-height:1.6; }
+.evidence-result-table { margin-top: 12px; max-width: 100%; overflow-x: auto; }
+.evidence-result-table caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
 .message-result-alert { margin-top:12px; }
 </style>

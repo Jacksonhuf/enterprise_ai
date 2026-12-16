@@ -118,7 +118,7 @@ func projectChatMetricResult(raw []byte, assetID string) (chatMetricProjection, 
 	if err != nil {
 		return chatMetricProjection{}, err
 	}
-	content := summary + "\n\n数据时点以执行证据为准。结论来自 B2 指标资产 " + assetID + "（capability_type=BASIC_METRIC）；未纳入替代料和后续到货，不构成交期承诺。"
+	content := summary + "\n\n数据时点以执行证据为准。结论来自已授权的指标测算；未纳入替代料和后续到货，不构成交期承诺。"
 	return chatMetricProjection{Content: content, ExecutionID: response.ID, Envelope: envelope}, nil
 }
 

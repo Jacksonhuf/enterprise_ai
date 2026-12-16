@@ -301,6 +301,7 @@ def test_same_trusted_binding_supplies_knowledge_execution_context_and_c2_query(
             assert body["meta"]["has_more"] is result.has_more is has_more
             assert body["meta"]["config"] == result.config.ref.model_dump(mode="json")
             assert body["meta"]["scope_ref"] == result.scope_ref
+            assert body["meta"]["mapping_revision"] == result.config.dependencies.mapping_revision
             generated = body["meta"]["generated"]
             assert generated["sparql_digest"] == active.digest
             assert generated["submitted_sparql_digest"] == result.submitted_sparql_digest == submitted_digest
@@ -318,6 +319,27 @@ def test_same_trusted_binding_supplies_knowledge_execution_context_and_c2_query(
         by_subject = page.model_copy(update={"query": Query(object_item=item.item_id, subject=S2)})
         subject_digest = compare_receipts(by_subject, [{"subject": S2}], False)
         assert len({count_digest, page_digest, subject_digest}) == 3
+
+        # Unsupported query terms and shapes are caller errors (4xx), not
+        # downstream/ontology outages (5xx); callers must not retry them.
+        unsupported = QueryRequest(
+            config=active, call_id="host-fixture-unsupported",
+            query=Query(object_item=item.item_id, field_item="missing-field"),
+        )
+        assert_error(
+            client.post("/c2/v1/semantic-query", headers=headers,
+                        json={"query_ir": unsupported.model_dump(mode="json")}),
+            400, "QUERY_TERM_UNSUPPORTED",
+        )
+        invalid_count = QueryRequest(
+            config=active, call_id="host-fixture-invalid-count",
+            query=Query(object_item=item.item_id, field_item="related", operation="COUNT"),
+        )
+        assert_error(
+            client.post("/c2/v1/semantic-query", headers=headers,
+                        json={"query_ir": invalid_count.model_dump(mode="json")}),
+            400, "QUERY_SHAPE_UNSUPPORTED",
+        )
 
         observed_configs = iter((config, replace(config, revision=config.revision + 1)))
         drift = client.get(f"{CATALOG}/{KEY.asset_id}/context", headers=headers,

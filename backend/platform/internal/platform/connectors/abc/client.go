@@ -84,7 +84,11 @@ type ContextBundleResponse struct {
 }
 
 func (c *Client) httpClient() *http.Client {
-	client := http.Client{Timeout: 8 * time.Second}
+	// A4 execution-context resolution can take longer than the old 8s
+	// budget (it is aligned with the 15s A4 observation budget). Keep the
+	// selector/detail client above that budget so slow-but-successful A4
+	// responses are not reported as an unavailable catalog.
+	client := http.Client{Timeout: 20 * time.Second}
 	if c.HTTP != nil {
 		client = *c.HTTP
 	}

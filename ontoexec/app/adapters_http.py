@@ -181,6 +181,9 @@ class HttpC2Adapter:
         config = meta.get("config") if isinstance(meta.get("config"), dict) else {}
         has_more = meta.get("has_more")
         scope_ref = meta.get("scope_ref")
+        mapping_revision = meta.get("mapping_revision")
+        if type(mapping_revision) is not int or mapping_revision < 1 or mapping_revision >= 2**63:
+            mapping_revision = None
         if "config" in ir and (
             config != ir["config"]
             or meta.get("call_id") != ir["call_id"]
@@ -204,6 +207,7 @@ class HttpC2Adapter:
                 "config_ref": config_ref,
                 "config": config or None,
                 "scope_ref": scope_ref,
+                "mapping_revision": mapping_revision,
                 "has_more": bool(has_more),
                 "submitted_sparql_digest": submitted_digest if isinstance(submitted_digest, str) else None,
             },

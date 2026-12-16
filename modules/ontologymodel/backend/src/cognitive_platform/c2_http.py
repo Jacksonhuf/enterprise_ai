@@ -56,6 +56,9 @@ def mount_c2_http(app: FastAPI, providers: AbcProviders, runtime: TrustedHttpRun
                         "call_id": result.call_id,
                         "scope_ref": result.scope_ref,
                         "config": result.config.ref.model_dump(mode="json"),
+                        # A5 mapping revision proves which mapping produced the
+                        # rows independently of the C2 runtime config revision.
+                        "mapping_revision": result.config.dependencies.mapping_revision,
                         "has_more": result.has_more,
                         "generated": generated,
                     },
@@ -69,6 +72,8 @@ def mount_c2_http(app: FastAPI, providers: AbcProviders, runtime: TrustedHttpRun
         except C2Error as exc:
             status = {
                 "QUERY_DENIED": 403,
+                "QUERY_TERM_UNSUPPORTED": 400,
+                "QUERY_SHAPE_UNSUPPORTED": 400,
                 "SCOPE_UNENFORCEABLE": 403,
                 "SCOPE_RESULT_MISMATCH": 409,
                 "CONFIG_NOT_FOUND": 404,

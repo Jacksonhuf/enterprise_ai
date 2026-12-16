@@ -13,8 +13,30 @@ export interface EvidenceResponseShape {
   redactions: string[];
   business_evidence?: {
     contract?: string;
+    answer?: unknown;
+    execution_id?: string;
+    status?: string;
     flow?: { business_step?: string; what?: string; why?: string; result?: string }[];
+    basis?: {
+      limits?: unknown;
+    };
   };
+}
+
+export function evidenceAnswerTable(evidence: EvidenceResponseShape | null, selected: string) {
+  const business = evidence?.business_evidence;
+  if (!selected || evidence?.execution_id !== selected || evidence.status !== "SUCCESS"
+      || business?.contract !== "de.business-evidence/1.0"
+      || business.execution_id !== selected || business.status !== "SUCCESS") return null;
+  const table = business.answer as { type?: unknown; columns?: unknown; rows?: unknown } | null | undefined;
+  if (table?.type !== "table" || !Array.isArray(table.columns) || !table.columns.length
+      || !Array.isArray(table.rows) || !table.rows.length) return null;
+  const names: unknown[] = table.columns.map(c => c?.name);
+  if (!names.every((name): name is string => typeof name === "string" && !!name.trim())) return null;
+  const width = names.length;
+  if (!table.rows.every(row => Array.isArray(row) && row.length === width && row.every(cell =>
+    typeof cell === "string" || (typeof cell === "number" && Number.isFinite(cell))))) return null;
+  return { columns: names, rows: table.rows as (string | number)[][] };
 }
 
 export interface EvidenceField {
@@ -120,11 +142,20 @@ export function evidencePresentation(value: unknown) {
     "formula",
     "limitations",
   ]);
-  const limitations = Array.isArray(evidence.calculation_basis?.limitations)
+  const calculationLimitations = Array.isArray(evidence.calculation_basis?.limitations)
     ? evidence.calculation_basis.limitations
         .map(text)
         .filter((item) => item !== "未提供")
     : [];
+  const basisLimitations = Array.isArray(evidence.business_evidence?.basis?.limits)
+    ? evidence.business_evidence.basis.limits
+        .map(text)
+        .filter((item) => item !== "未提供")
+    : [];
+  // The business limits are the authoritative user-facing constraints;
+  // keep the legacy calculation limitations as a fallback/evidence note and
+  // avoid showing the same sentence twice when D/E exposes both.
+  const limitations = Array.from(new Set([...basisLimitations, ...calculationLimitations]));
   const redactions = Array.isArray(evidence.redactions)
     ? evidence.redactions.map(text).filter((item) => item !== "未提供")
     : [];

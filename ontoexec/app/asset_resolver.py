@@ -211,6 +211,19 @@ class A4AssetResolver:
         config_ref = self._execution_config_ref(execution, asset_id)
         if config_ref is not None:
             item["execution"] = {"config_ref": config_ref}
+            references = execution.get("references") if isinstance(execution, dict) else None
+            if isinstance(references, dict):
+                compatibility_ref = references.get("compatibility_ref")
+                if (isinstance(compatibility_ref, str)
+                        and 1 <= len(compatibility_ref) <= 256
+                        and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]*", compatibility_ref)):
+                    item["execution"]["references"] = {
+                        "compatibility_ref": compatibility_ref,
+                    }
+            scope_ref = execution.get("scope_ref") if isinstance(execution, dict) else None
+            if (isinstance(scope_ref, str)
+                    and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,191}", scope_ref)):
+                item["execution"]["scope_ref"] = scope_ref
         return item, resolved
 
     @staticmethod
