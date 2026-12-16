@@ -136,6 +136,18 @@
         "application_id": {
           "type": "string"
         },
+        "execution_namespace": {
+          "type": "string"
+        },
+        "application_release_id": {
+          "type": "string"
+        },
+        "assistant_message_id": {
+          "type": "string"
+        },
+        "tool_call_id": {
+          "type": "string"
+        },
         "plan_step_key": {
           "type": "string",
           "minLength": 1,

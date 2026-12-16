@@ -128,6 +128,12 @@
           <footer v-if="replenishmentAnswers.get(m.id)" class="replenishment-limitations">
             <h3>口径与限制</h3>
             <p>{{ replenishmentAnswers.get(m.id)?.limitation }}</p>
+            <p
+              v-if="replenishmentAnswers.get(m.id)?.contextNote"
+              class="replenishment-context-note"
+            >
+              {{ replenishmentAnswers.get(m.id)?.contextNote }}
+            </p>
           </footer>
         </div>
         <div v-if="m.role === 'assistant'" class="message-actions">
@@ -226,7 +232,10 @@
         >
           处理 {{ index + 1 }}
         </button>
-      </nav><t-loading :loading="evidenceLoading"
+      </nav><section v-if="evidenceContextNote" class="evidence-section context-scope">
+        <h2>本次上下文范围</h2>
+        <p>{{ evidenceContextNote }}</p>
+      </section><t-loading :loading="evidenceLoading"
         ><section v-if="businessSteps.length" class="evidence-section business-chain">
           <h2>处理过程</h2>
           <p class="muted">系统按以下步骤形成本次结论，每一步都说明做了什么、为什么做、结果是什么。</p>
@@ -496,6 +505,9 @@ const evidenceRequests = new RequestGeneration();
 let evidenceController: AbortController | null = null;
 const evidenceView = computed(() => evidencePresentation(evidence.value));
 const evidenceGraphView = computed(() => evidenceGraphPresentation(evidenceGraph.value));
+const evidenceContextNote = computed(() =>
+  evidenceMessage.value ? replenishmentAnswer(evidenceMessage.value)?.contextNote ?? "" : "",
+);
 async function refreshHistory() {
   if (pageController.signal.aborted) return;
   evidenceVisible.value = false; evidence.value = null;
@@ -1083,4 +1095,25 @@ async function copy(text: string) {
 .evidence-result-table { margin-top: 12px; max-width: 100%; overflow-x: auto; }
 .evidence-result-table caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
 .message-result-alert { margin-top:12px; }
+.replenishment-context-note {
+  margin-top: 8px !important;
+  padding: 9px 11px;
+  border-left: 3px solid #d97706;
+  border-radius: 0 7px 7px 0;
+  background: #fff8eb;
+  color: #7a4b00;
+  font-size: 12.5px;
+  white-space: pre-line;
+}
+.context-scope p {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid #d97706;
+  border-radius: 0 7px 7px 0;
+  background: #fff8eb;
+  color: #7a4b00;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-line;
+}
 </style>

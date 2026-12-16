@@ -71,6 +71,24 @@ def test_plan_step_key_accepts_fg_shape():
     assert ev["plan_step_key"] == "service"
 
 
+def test_fg_correlation_fields_are_preserved():
+    correlation = {
+        "request_id": "req_391",
+        "application_id": "app-1",
+        "execution_namespace": "svc-1",
+        "application_release_id": "release-1",
+        "turn_id": "turn-1",
+        "assistant_message_id": "message-1",
+        "tool_call_id": "tool-1",
+        "plan_step_key": "service",
+    }
+    result, status = d.handle(_env(correlation_context=correlation))
+    assert status == 200 and result["status"] == "SUCCESS"
+    from app import store
+    ev = store.get_evidence(result["evidence_ref"])
+    assert ev["correlation"] == correlation
+
+
 def test_unknown_envelope_field_is_rejected():
     result, status = d.handle(_env(unexpected_field=1))
     assert status >= 400

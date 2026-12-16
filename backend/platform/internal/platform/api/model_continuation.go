@@ -160,6 +160,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		Content: content, ServiceResult: append(json.RawMessage(nil), c.Result...),
 		ExecutionID: c.ExecutionID, ExecutionIDs: append([]string(nil), c.ExecutionIDs...),
 		CheckedResources: append([]agentruntime.ResourceCheck(nil), c.Resources...),
+		ContextSummaries: append([]app.ContextSummary(nil), c.ContextSummaries...),
 	}
 	if len(result.ExecutionIDs) == 0 && result.ExecutionID != "" {
 		result.ExecutionIDs = []string{result.ExecutionID}
@@ -177,7 +178,8 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		Result: result.ServiceResult, ExecutionID: result.ExecutionID,
 		ExecutionIDs: append([]string(nil), result.ExecutionIDs...),
 		PlanID:       result.PlanID, PlanRevision: result.PlanRevision,
-		Resources: append([]app.ResourceUse(nil), result.CheckedResources...),
+		Resources:        append([]app.ResourceUse(nil), result.CheckedResources...),
+		ContextSummaries: append([]app.ContextSummary(nil), result.ContextSummaries...),
 	}
 	prepared, err := s.owned(p, session.ID)
 	if err != nil {

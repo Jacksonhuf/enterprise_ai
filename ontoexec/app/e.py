@@ -517,6 +517,16 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             "request_id": rid,
             "application_id": (correlation or {}).get("application_id", "e-runtime"),
         }
+        for field in (
+            "execution_namespace",
+            "application_release_id",
+            "turn_id",
+            "assistant_message_id",
+            "tool_call_id",
+        ):
+            value = (correlation or {}).get(field)
+            if isinstance(value, str) and value:
+                correlation_context[field] = value
         plan_step_key = (correlation or {}).get("plan_step_key")
         if plan_step_key:
             correlation_context["plan_step_key"] = plan_step_key
@@ -633,7 +643,6 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         "execution_ids": execution_ids,
         "evidence_refs": evidence_refs,
     }
-
 
 
 

@@ -147,6 +147,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 			}
 			answer.Content = run.Content
 			answer.Result = run.ServiceResult
+			answer.ContextSummaries = append([]app.ContextSummary(nil), run.ContextSummaries...)
 			answer.ExecutionID = run.ExecutionID
 			answer.ExecutionIDs = append([]string(nil), run.ExecutionIDs...)
 			answer.PlanID = run.PlanID

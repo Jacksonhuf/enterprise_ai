@@ -208,6 +208,16 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, "", "", "", resultDigest(safe), "", ""); err != nil {
 			return bad(err)
 		}
+		t.run.recordContext(app.ContextSummary{
+			AssetID:                in.ID,
+			Completeness:           bundle.Completeness,
+			ContentFamilies:        append([]string(nil), abc.ContextBundleFamilies(bundle)...),
+			MissingContentFamilies: append([]string(nil), abc.MissingContextFamilies(bundle)...),
+			Limits:                 append([]string(nil), bundle.Limits...),
+			Warnings:               append([]string(nil), bundle.Warnings...),
+			Truncated:              bundle.Truncated,
+			ToolCallID:             executionToolCallID(ctx),
+		})
 		t.record(in.ID, "asset.context.read")
 		return &ToolResult{Success: true, Output: string(safe)}, nil
 	case "cognitive_execute_relational":

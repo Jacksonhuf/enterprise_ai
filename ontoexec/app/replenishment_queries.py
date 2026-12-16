@@ -1,4 +1,5 @@
 """Read complete, bounded C2 facts for a single replenishment execution."""
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -40,7 +41,10 @@ class ReplenishmentQueries:
         from .module_trace import record, timed
 
         clock = timed()
-        request_call_id = f'{call_id}-replenishment-{len(self.receipts) + 1}'
+        request_call_id = re.sub(
+            r'[^A-Za-z0-9._-]', '-',
+            f'{call_id}-replenishment-{len(self.receipts) + 1}',
+        )[:128]
         try:
             result = self.adapter.execute({'query_ir': {'query': query}}, {
                 **self.context, 'call_id': request_call_id,

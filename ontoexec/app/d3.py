@@ -128,6 +128,27 @@ def _unique_receipt_value(receipts: list[dict[str, Any]], key: str, kind: type):
     return next(iter(values)) if len(values) == 1 else None
 
 
+def _correlation(env: dict[str, Any]) -> dict[str, str]:
+    correlation = env.get("correlation_context")
+    if not isinstance(correlation, dict):
+        return {}
+    fields = (
+        "request_id",
+        "application_id",
+        "execution_namespace",
+        "application_release_id",
+        "turn_id",
+        "assistant_message_id",
+        "tool_call_id",
+        "plan_step_key",
+    )
+    return {
+        field: value
+        for field in fields
+        if isinstance((value := correlation.get(field)), str) and value
+    }
+
+
 def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> dict[str, Any]:
     env = resolved["envelope"]
     asset = resolved["asset"]
@@ -166,6 +187,7 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "plan_ref": env.get("plan"),
         "plan_step_key": (env.get("correlation_context") or {}).get("plan_step_key")
         if isinstance(env.get("correlation_context"), dict) else None,
+        "correlation": _correlation(env),
         "step_ref": env.get("step"),
         "mapping_version": (str(mapping_revision)
                             if mapping_revision is not None

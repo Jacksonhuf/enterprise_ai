@@ -34,6 +34,7 @@ type Result struct {
 	PlanRevision     int
 	CheckedResources []ResourceCheck
 	HistoryResources []ResourceCheck
+	ContextSummaries []app.ContextSummary
 	ModelUsage       ProviderUsage
 }
 type Engine struct {
@@ -192,6 +193,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		PlanID: planID, PlanRevision: planRevision,
 		CheckedResources: checks,
 		HistoryResources: inherited,
+		ContextSummaries: append([]app.ContextSummary(nil), tool.contexts...),
 		ModelUsage:       usage.Snapshot(),
 	}, nil
 }
@@ -235,6 +237,7 @@ func (e *Engine) ContinueRun(
 		savePlanState: e.SavePlanState,
 		cache:         map[string]json.RawMessage{}, resources: resources,
 		recordCall: e.RecordCall,
+		contexts:   append([]app.ContextSummary(nil), c.ContextSummaries...),
 		last:       append(json.RawMessage(nil), c.Result...), executionID: c.ExecutionID,
 		executionIDs: append([]string(nil), c.ExecutionIDs...),
 		calls:        calls, receiptCalls: c.CallCount,
@@ -291,7 +294,9 @@ func (e *Engine) ContinueRun(
 		Content: UserFacingAnswer(runResult.Final.Content), ServiceResult: append(json.RawMessage(nil), tool.last...),
 		ExecutionID: tool.executionID, ExecutionIDs: append([]string(nil), tool.executionIDs...),
 		PlanID: planID, PlanRevision: planRevision,
-		CheckedResources: checks, ModelUsage: usage.Snapshot(),
+		CheckedResources: checks,
+		ContextSummaries: append([]app.ContextSummary(nil), tool.contexts...),
+		ModelUsage:       usage.Snapshot(),
 	}, nil
 }
 
@@ -315,6 +320,7 @@ type serviceTool struct {
 	failure          error
 	calls            int
 	receiptCalls     int
+	contexts         []app.ContextSummary
 }
 
 func (*serviceTool) Name() string { return "cognitive_call_service" }
@@ -470,6 +476,12 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 		return fail(err)
 	}
 	return &ToolResult{Success: true, Output: string(raw)}, nil
+}
+
+func (t *serviceTool) recordContext(summary app.ContextSummary) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.contexts = append(t.contexts, summary)
 }
 
 func executionToolCallID(ctx context.Context) string {

@@ -29,5 +29,6 @@ export function messageClipboardText(message: ClipboardMessage, structured?: Ret
     columns.map((column) => clipboardCell(column.name)).join("\t"),
     ...rows.map((row) => row.map(clipboardCell).join("\t")),
     ...(structured ? ["", "口径与限制", structured.limitation] : []),
+    ...(structured?.contextNote ? ["", "上下文范围", structured.contextNote] : []),
   ].join("\n");
 }

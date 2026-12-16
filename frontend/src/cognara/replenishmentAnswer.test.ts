@@ -28,6 +28,60 @@ test("verified replenishment renders one result and copies the display rather th
   assert.doesNotMatch(copied, /模型原文|另一张表/);
 });
 
+test("context completeness note from the model answer is visible to copy without copying raw Markdown", () => {
+  const noted: Message = {
+    ...message,
+    content:
+      "**模型原文** | 另一张表 |\n\n" +
+      "关于数据完整性的提示：该资产当前可读取的定义内容只覆盖部分模型结构，缺少其他内容类别。\n\n" +
+      "其他正文。",
+  };
+  const view = replenishmentAnswer(noted);
+  assert.match(view?.contextNote ?? "", /完整性/);
+  const copied = messageClipboardText(noted, view);
+  assert.match(copied, /上下文范围/);
+  assert.match(copied, /缺少其他内容类别/);
+  assert.doesNotMatch(copied, /模型原文|另一张表/);
+});
+
+test("a context limitation phrased as partial visibility is retained", () => {
+  const noted: Message = {
+    ...message,
+    content:
+      "**模型原文** | 另一张表 |\n\n" +
+      "资产上下文方面存在两点限制，需提醒：模型结构为部分可见，且本次并未返回更深层内容。\n\n" +
+      "其他正文。",
+  };
+  const view = replenishmentAnswer(noted);
+  assert.match(view?.contextNote ?? "", /资产上下文方面存在两点限制/);
+  const copied = messageClipboardText(noted, view);
+  assert.match(copied, /上下文范围/);
+  assert.doesNotMatch(copied, /模型原文|另一张表/);
+});
+
+test("structured A4 context summary renders a deterministic business note", () => {
+  const noted: Message = {
+    ...message,
+    content: "**模型原文** | 另一张表 |",
+    context_summaries: [{
+      asset_id: "a".repeat(32),
+      completeness: "LIMITED",
+      content_families: ["B1"],
+      missing_content_families: ["B2", "B3", "C1"],
+      limits: ["LOCAL_STRUCTURE"],
+      truncated: true,
+    }],
+  };
+  const view = replenishmentAnswer(noted);
+  assert.match(view?.contextNote ?? "", /已提供：业务语义模型/);
+  assert.match(view?.contextNote ?? "", /未随上下文提供：业务运营资产、业务推理与行动资产、数据资源/);
+  assert.match(view?.contextNote ?? "", /模型结构仅部分可见/);
+  assert.match(view?.contextNote ?? "", /上下文已按预算截断/);
+  const copied = messageClipboardText(noted, view);
+  assert.match(copied, /上下文范围/);
+  assert.doesNotMatch(copied, /模型原文|另一张表/);
+});
+
 test("non-replenishment messages and unverified or malformed results keep their existing presentation", () => {
   const result = message.result!;
   const table = result.result!;
