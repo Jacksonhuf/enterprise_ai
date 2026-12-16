@@ -1,0 +1,38 @@
+{
+ "BFF-A1-demo-engineer": {
+  "status": 401,
+  "elapsed_ms": 128,
+  "body": {
+   "error": {
+    "code": "AUTHENTICATION_REQUIRED"
+   }
+  }
+ },
+ "BFF-B1-demo-engineer": {
+  "status": 401,
+  "elapsed_ms": 103,
+  "body": {
+   "error": {
+    "code": "AUTHENTICATION_REQUIRED"
+   }
+  }
+ },
+ "A4-A1-real-tenant3": {
+  "status": 403,
+  "elapsed_ms": 101,
+  "body": {
+   "error": {
+    "code": "AUTHORIZATION_DENIED"
+   }
+  }
+ },
+ "A4-B1-real-tenant3": {
+  "status": 403,
+  "elapsed_ms": 102,
+  "body": {
+   "error": {
+    "code": "AUTHORIZATION_DENIED"
+   }
+  }
+ }
+}

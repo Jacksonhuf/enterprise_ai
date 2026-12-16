@@ -1,0 +1,81 @@
+{
+ "revoke": {
+  "status": 200,
+  "body": "{\"success\":true}\n"
+ },
+ "de_after_revoke": {
+  "http_status": 403,
+  "elapsed_ms": 49,
+  "response": {
+   "request_id": "req_dedaed79371d4fe19668e4d9f17628e4",
+   "error": {
+    "code": "AUTHORIZATION_DENIED",
+    "message": "F/G denied resource access",
+    "retryable": false
+   }
+  }
+ },
+ "chat_after_revoke": {
+  "session_id": "session_fb0c8abec15c1a37fd0af2a6",
+  "http_status": 200,
+  "elapsed_ms": 1715,
+  "events": [
+   {
+    "event": "agent_query",
+    "data": {
+     "application_release_id": "release-seed-1",
+     "message_id": "message_ec14091206bc074e0942cf78",
+     "query": "SO1002需求增加到350后，有多少物料缺口？",
+     "turn_id": "turn_ce36916d24ed9ef3f1b2bccc"
+    }
+   },
+   {
+    "event": "answer",
+    "data": {
+     "authorization_profile": 1,
+     "id": "message_ec14091206bc074e0942cf78",
+     "session_id": "session_fb0c8abec15c1a37fd0af2a6",
+     "role": "assistant",
+     "content": "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。",
+     "created_at": "2026-12-15T16:05:32.334984853Z",
+     "application_release_id": "release-seed-1",
+     "turn_id": "turn_ce36916d24ed9ef3f1b2bccc",
+     "is_completed": true
+    }
+   },
+   {
+    "event": "done",
+    "data": {
+     "done": true,
+     "message_id": "message_ec14091206bc074e0942cf78"
+    }
+   }
+  ],
+  "answer": {
+   "id": "message_ec14091206bc074e0942cf78",
+   "content": "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。",
+   "execution_id": null,
+   "resources": null
+  }
+ },
+ "restore": {
+  "status": 200,
+  "body": "{\"grant_id\":\"grant_204fc357e252534026277b4d\",\"tenant_id\":\"42\",\"subject_type\":\"APPLICATION\",\"subject_id\":\"channel-replenishment-449\",\"resource_type\":\"SERVICE\",\"resource_id\":\"replenishment-gap\",\"action\":\"service.invoke\",\"scope\":\"east\",\"active\":true}\n"
+ },
+ "de_after_restore_invalid": {
+  "http_status": 400,
+  "elapsed_ms": 79,
+  "response": {
+   "request_id": "req_851634c8d0494ada862529433d0471b5",
+   "error": {
+    "code": "INVALID_REQUEST",
+    "message": "服务入参不符合契约 @ target_quantity: 0 is less than the minimum of 1",
+    "retryable": false
+   }
+  }
+ },
+ "grants_after_restore": {
+  "status": 200,
+  "body": "{\"items\":[{\"action\":\"service.invoke\",\"active\":true,\"grant_id\":\"grant_204fc357e252534026277b4d\",\"resource_id\":\"replenishment-gap\",\"resource_type\":\"SERVICE\",\"scope\":\"east\",\"subject_id\":\"channel-replenishment-449\",\"subject_type\":\"APPLICATION\",\"tenant_id\":\"42\"},{\"action\":\"execution.invoke\",\"active\":true,\"grant_id\":\"grant-470-asset\",\"resource_id\":\"7877fb757aed4d6dadbe9abf149e5329\",\"resource_type\":\"ASSET\",\"scope\":\"east\",\"subject_id\":\"channel-replenishment-449\",\"subject_type\":\"APPLICATION\",\"tenant_id\":\"42\"},{\"action\":\"execution.invoke\",\"active\":true,\"grant_id\":\"grant-asset-2\",\"resource_id\":\"7877fb757aed4d6dadbe9abf149e5329\",\"resource_type\":\"ASSET\",\"scope\":\"east\",\"subject_id\":\"channel-replenishment-449\",\"subject_type\":\"APPLICATION\",\"tenant_id\":\"42\"},{\"action\":\"asset.context.read\",\"active\":true,\"grant_id\":\"grant-asset-1\",\"resource_id\":\"7877fb757aed4d6dadbe9abf149e5329\",\"resource_type\":\"ASSET\",\"scope\":\"east\",\"subject_id\":\"channel-replenishment-449\",\"subject_type\":\"APPLICATION\",\"tenant_id\":\"42\"},{\"action\":\"service.invoke\",\"active\":false,\"grant_id\":\"grant-service\",\"resource_id\":\"replenishment-gap\",\"resource_type\":\"SERVICE\",\"scope\":\"east\",\"subject_id\":\"channel-replenishment-449\",\"subject_type\":\"APPLICATION\",\"tenant_id\":\"42\"},{\"action\":\"application.use\",\"active\":true,\"grant_id\":\"grant-app\",\"resource_id\":\"channel-replenishment-449\",\"resource_type\":\"APPLICATION\",\"scope\":\"east\",\"subject_id\":\"all-users\",\"subject_type\":\"GROUP\",\"tenant_id\":\"42\"},{\"action\":\"asset.context.read\",\"active\":true,\"gran"
+ }
+}

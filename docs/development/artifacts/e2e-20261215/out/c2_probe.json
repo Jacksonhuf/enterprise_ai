@@ -1,0 +1,255 @@
+{
+ "COUNT-order-scoped": {
+  "name": "COUNT-order-scoped",
+  "http_status": 200,
+  "elapsed_ms": 3304,
+  "query": {
+   "object_item": "customer-order",
+   "operation": "COUNT",
+   "subject": "urn:abc-val:customer-order/SO1002"
+  },
+  "response": {
+   "rows": [
+    {
+     "count": "1"
+    }
+   ],
+   "row_count": 1,
+   "columns": [
+    "count"
+   ],
+   "meta": {
+    "duration_ms": 3182,
+    "call_id": "c2probe-bc67dd7252ac49a4a8d3",
+    "scope_ref": "preprod-c2-scope-v1",
+    "config": {
+     "key": {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "mapping_id": "abc-val-replenishment"
+     },
+     "revision": 6,
+     "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+    },
+    "has_more": false,
+    "generated": {
+     "sparql_digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a",
+     "submitted_sparql_digest": "641f6aa1085341f59d2e0a15aab9f1fe7877b41cf839c613cdd95096461696ee"
+    }
+   }
+  }
+ },
+ "COUNT-order-unscoped": {
+  "name": "COUNT-order-unscoped",
+  "http_status": 200,
+  "elapsed_ms": 3278,
+  "query": {
+   "object_item": "customer-order",
+   "operation": "COUNT"
+  },
+  "response": {
+   "rows": [
+    {
+     "count": "1"
+    }
+   ],
+   "row_count": 1,
+   "columns": [
+    "count"
+   ],
+   "meta": {
+    "duration_ms": 3178,
+    "call_id": "c2probe-589b7722170f45abbf0e",
+    "scope_ref": "preprod-c2-scope-v1",
+    "config": {
+     "key": {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "mapping_id": "abc-val-replenishment"
+     },
+     "revision": 6,
+     "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+    },
+    "has_more": false,
+    "generated": {
+     "sparql_digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a",
+     "submitted_sparql_digest": "641f6aa1085341f59d2e0a15aab9f1fe7877b41cf839c613cdd95096461696ee"
+    }
+   }
+  }
+ },
+ "LIST-order-quantity": {
+  "name": "LIST-order-quantity",
+  "http_status": 502,
+  "elapsed_ms": 141,
+  "query": {
+   "object_item": "customer-order",
+   "field_item": "quantity",
+   "subject": "urn:abc-val:customer-order/SO1002",
+   "operation": "LIST"
+  },
+  "response": {
+   "error": {
+    "code": "QUERY_TERM_UNSUPPORTED"
+   }
+  }
+ },
+ "LIST-order-finished": {
+  "name": "LIST-order-finished",
+  "http_status": 200,
+  "elapsed_ms": 3257,
+  "query": {
+   "object_item": "customer-order",
+   "field_item": "orders",
+   "subject": "urn:abc-val:customer-order/SO1002",
+   "operation": "LIST"
+  },
+  "response": {
+   "rows": [
+    {
+     "subject": "urn:abc-val:customer-order/SO1002",
+     "value": "urn:abc-val:finished-item/FG_A100"
+    }
+   ],
+   "row_count": 1,
+   "columns": [
+    "subject",
+    "value"
+   ],
+   "meta": {
+    "duration_ms": 3157,
+    "call_id": "c2probe-e8f57b8ed5534861874b",
+    "scope_ref": "preprod-c2-scope-v1",
+    "config": {
+     "key": {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "mapping_id": "abc-val-replenishment"
+     },
+     "revision": 6,
+     "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+    },
+    "has_more": false,
+    "generated": {
+     "sparql_digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a",
+     "submitted_sparql_digest": "c2fb1e5825206b7b9d2ff955a57a9003df7bb88ab40e84acd186dde0b4509963"
+    }
+   }
+  }
+ },
+ "LIST-inventory-limit1": {
+  "name": "LIST-inventory-limit1",
+  "http_status": 200,
+  "elapsed_ms": 3442,
+  "query": {
+   "object_item": "inventory",
+   "field_item": "inventory.quantity",
+   "operation": "LIST",
+   "limit": 1
+  },
+  "response": {
+   "rows": [
+    {
+     "subject": "urn:abc-val:inventory/INV001",
+     "value": "urn:abc-val:stock-quantity/INV001"
+    }
+   ],
+   "row_count": 1,
+   "columns": [
+    "subject",
+    "value"
+   ],
+   "meta": {
+    "duration_ms": 3344,
+    "call_id": "c2probe-0c09f3124f144e66b1a4",
+    "scope_ref": "preprod-c2-scope-v1",
+    "config": {
+     "key": {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "mapping_id": "abc-val-replenishment"
+     },
+     "revision": 6,
+     "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+    },
+    "has_more": true,
+    "generated": {
+     "sparql_digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a",
+     "submitted_sparql_digest": "79c76cc8da284beb31f865d3e48661a91f3bb8c7c7c509a6987b92405b172d74"
+    }
+   }
+  }
+ },
+ "LIST-limit-1": {
+  "name": "LIST-limit-1",
+  "http_status": 502,
+  "elapsed_ms": 139,
+  "query": {
+   "object_item": "customer-order",
+   "field_item": "quantity",
+   "operation": "LIST",
+   "limit": 1
+  },
+  "response": {
+   "error": {
+    "code": "QUERY_TERM_UNSUPPORTED"
+   }
+  }
+ },
+ "INVALID-count-field": {
+  "name": "INVALID-count-field",
+  "http_status": 502,
+  "elapsed_ms": 144,
+  "query": {
+   "object_item": "customer-order",
+   "field_item": "quantity",
+   "operation": "COUNT"
+  },
+  "response": {
+   "error": {
+    "code": "QUERY_TERM_UNSUPPORTED"
+   }
+  }
+ },
+ "DENY-value-no-grant": {
+  "name": "DENY-value-no-grant",
+  "http_status": 403,
+  "elapsed_ms": 95,
+  "query": {
+   "object_item": "customer-order",
+   "operation": "COUNT",
+   "subject": "urn:abc-val:customer-order/SO1002"
+  },
+  "response": {
+   "error": {
+    "code": "AUTHORIZATION_DENIED"
+   }
+  }
+ },
+ "DENY-config-asset": {
+  "name": "DENY-config-asset",
+  "http_status": 403,
+  "elapsed_ms": 92,
+  "query": {
+   "object_item": "customer-order",
+   "operation": "COUNT",
+   "subject": "urn:abc-val:customer-order/SO1002"
+  },
+  "response": {
+   "error": {
+    "code": "AUTHORIZATION_DENIED"
+   }
+  }
+ },
+ "DENY-unauthenticated": {
+  "name": "DENY-unauthenticated",
+  "http_status": 403,
+  "elapsed_ms": 95,
+  "query": {
+   "object_item": "customer-order",
+   "operation": "COUNT",
+   "subject": "urn:abc-val:customer-order/SO1002"
+  },
+  "response": {
+   "error": {
+    "code": "AUTHORIZATION_DENIED"
+   }
+  }
+ }
+}

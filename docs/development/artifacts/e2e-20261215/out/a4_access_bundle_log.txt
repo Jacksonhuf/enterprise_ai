@@ -1,0 +1,10 @@
+--- old a4.log (before restart)
+210: INFO:     127.0.0.1:53352 - "POST /api/a1/assets HTTP/1.1" 401 Unauthorized
+211: INFO:     127.0.0.1:53352 - "POST /api/b1/model-imports HTTP/1.1" 401 Unauthorized
+212: INFO:     127.0.0.1:53356 - "POST /api/a1/assets HTTP/1.1" 403 Forbidden
+213: INFO:     127.0.0.1:53368 - "POST /api/b1/model-imports HTTP/1.1" 403 Forbidden
+215: INFO:     127.0.0.1:37244 - "POST /api/a4/context-bundle HTTP/1.1" 200 OK
+--- a4-e2e-restart.log (after restart)
+7: INFO:     127.0.0.1:53782 - "POST /api/a4/context-bundle HTTP/1.1" 200 OK
+60: INFO:     127.0.0.1:59676 - "POST /api/a4/context-bundle HTTP/1.1" 200 OK
+74: INFO:     127.0.0.1:55822 - "POST /api/a4/context-bundle HTTP/1.1" 200 OK

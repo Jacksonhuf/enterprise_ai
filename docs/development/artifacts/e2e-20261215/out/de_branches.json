@@ -1,0 +1,145 @@
+{
+ "target-0": {
+  "name": "target-0",
+  "http_status": 400,
+  "elapsed_ms": 94,
+  "response": {
+   "request_id": "req_17401469f3674a8c9ec73d204fea45d0",
+   "error": {
+    "code": "INVALID_REQUEST",
+    "message": "服务入参不符合契约 @ target_quantity: 0 is less than the minimum of 1",
+    "retryable": false
+   }
+  }
+ },
+ "target-100001": {
+  "name": "target-100001",
+  "http_status": 400,
+  "elapsed_ms": 74,
+  "response": {
+   "request_id": "req_81cefcc4559343e9841288351f31cc40",
+   "error": {
+    "code": "INVALID_REQUEST",
+    "message": "服务入参不符合契约 @ target_quantity: 100001 is greater than the maximum of 100000",
+    "retryable": false
+   }
+  }
+ },
+ "order-SO9999": {
+  "name": "order-SO9999",
+  "http_status": 400,
+  "elapsed_ms": 69,
+  "response": {
+   "request_id": "req_3ac54cb560de4d469ac5e436a7950570",
+   "error": {
+    "code": "INVALID_REQUEST",
+    "message": "服务入参不符合契约 @ order_id: 'SO9999' is not one of ['SO1002']",
+    "retryable": false
+   }
+  }
+ },
+ "missing-target": {
+  "name": "missing-target",
+  "http_status": 400,
+  "elapsed_ms": 66,
+  "response": {
+   "request_id": "req_10d08929edf4417e9cb00f48105433c1",
+   "error": {
+    "code": "INVALID_REQUEST",
+    "message": "服务入参不符合契约 @ (root): 'target_quantity' is a required property",
+    "retryable": false
+   }
+  }
+ },
+ "unknown-version": {
+  "name": "unknown-version",
+  "http_status": 503,
+  "elapsed_ms": 58,
+  "response": {
+   "request_id": "req_74e04e79e9314bfa8d8a4b875fce4177",
+   "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "服务不存在：replenishment-gap",
+    "retryable": false
+   }
+  }
+ },
+ "unknown-service": {
+  "name": "unknown-service",
+  "http_status": 403,
+  "elapsed_ms": 43,
+  "response": {
+   "request_id": "req_c56605fd95c6423482384c857f8aaccc",
+   "error": {
+    "code": "AUTHORIZATION_DENIED",
+    "message": "F/G denied resource access",
+    "retryable": false
+   }
+  }
+ },
+ "no-delegation": {
+  "name": "no-delegation",
+  "http_status": 401,
+  "elapsed_ms": 38,
+  "response": {
+   "request_id": "req_d7bc5e57278d41189c314630d7394aa8",
+   "error": {
+    "code": "AUTHENTICATION_REQUIRED",
+    "message": "Invalid tenant identity",
+    "retryable": false
+   }
+  }
+ },
+ "bad-purpose": {
+  "name": "bad-purpose",
+  "http_status": 401,
+  "elapsed_ms": 15,
+  "response": {
+   "request_id": "req_e926ec2c6a3444d7a8c73f2731ef2d7c",
+   "error": {
+    "code": "AUTHENTICATION_REQUIRED",
+    "message": "Invalid invocation purpose",
+    "retryable": false
+   }
+  }
+ },
+ "tenant-3": {
+  "name": "tenant-3",
+  "http_status": 403,
+  "elapsed_ms": 47,
+  "response": {
+   "request_id": "req_fb60d5674cb44476bf496c9fe25d4b04",
+   "error": {
+    "code": "AUTHORIZATION_DENIED",
+    "message": "F/G denied resource access",
+    "retryable": false
+   }
+  }
+ },
+ "outsider-tenant": {
+  "name": "outsider-tenant",
+  "http_status": 403,
+  "elapsed_ms": 50,
+  "response": {
+   "request_id": "req_48cbb8a4adc049f08714ffcdee8a7d08",
+   "error": {
+    "code": "AUTHORIZATION_DENIED",
+    "message": "F/G denied resource access",
+    "retryable": false
+   }
+  }
+ },
+ "no-auth": {
+  "name": "no-auth",
+  "http_status": 401,
+  "elapsed_ms": 15,
+  "response": {
+   "request_id": "req_3b0bfa9071094d72bbe9d9123ae3bd6d",
+   "error": {
+    "code": "AUTHENTICATION_REQUIRED",
+    "message": "Invalid service credential",
+    "retryable": false
+   }
+  }
+ }
+}

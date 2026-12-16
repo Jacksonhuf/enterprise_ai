@@ -1,0 +1,513 @@
+{
+ "demo-admin": {
+  "list": {
+   "status": 200,
+   "body": {
+    "catalog_source": "ABC_A4",
+    "items": [
+     {
+      "asset_id": "6e06968946e1884650d4a753851ec88d",
+      "asset_type": "METRIC",
+      "categories": [
+       "B2"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B2_METRIC",
+      "lifecycle_revision": 1,
+      "name": "物料缺口数量",
+      "status": "EFFECTIVE",
+      "summary": "认知平台 A4 目录",
+      "tags": [],
+      "technical_types": [
+       "METRIC"
+      ]
+     },
+     {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "asset_type": "KNOWLEDGE",
+      "categories": [
+       "B1"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B1_MODEL",
+      "lifecycle_revision": 1,
+      "name": "Replenishment integration",
+      "status": "EFFECTIVE",
+      "summary": "abc-val-replenishment",
+      "tags": [],
+      "technical_types": [
+       "SEMANTIC_MODEL"
+      ]
+     },
+     {
+      "asset_id": "9666d8c28f8755cc8bc9567a7026cd51",
+      "asset_type": "METHOD",
+      "categories": [
+       "B3"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B32_METHOD",
+      "lifecycle_revision": 1,
+      "name": "订单履约及时性分析方法与路径",
+      "status": "EFFECTIVE",
+      "summary": "认知平台 A4 目录",
+      "tags": [],
+      "technical_types": [
+       "ANALYSIS_METHOD"
+      ]
+     },
+     {
+      "asset_id": "d1bb7de13fc60aba29312ccff4d8ea67",
+      "asset_type": "KNOWLEDGE",
+      "categories": [
+       "B2"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B2_TERM",
+      "lifecycle_revision": 1,
+      "name": "承诺日",
+      "status": "EFFECTIVE",
+      "summary": "认知平台 A4 目录",
+      "tags": [],
+      "technical_types": [
+       "TERM"
+      ]
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  "search-hit": {
+   "status": 200,
+   "body": {
+    "catalog_source": "ABC_A4",
+    "items": [
+     {
+      "asset_id": "6e06968946e1884650d4a753851ec88d",
+      "asset_type": "METRIC",
+      "categories": [
+       "B2"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B2_METRIC",
+      "lifecycle_revision": 1,
+      "name": "物料缺口数量",
+      "status": "EFFECTIVE",
+      "summary": "认知平台 A4 目录",
+      "tags": [],
+      "technical_types": [
+       "METRIC"
+      ]
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  "search-miss": {
+   "status": 200,
+   "body": {
+    "catalog_source": "ABC_A4",
+    "items": [],
+    "next_cursor": null
+   }
+  }
+ },
+ "demo-engineer": {
+  "list": {
+   "status": 200,
+   "body": {
+    "catalog_source": "ABC_A4",
+    "items": [
+     {
+      "asset_id": "6e06968946e1884650d4a753851ec88d",
+      "asset_type": "METRIC",
+      "categories": [
+       "B2"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B2_METRIC",
+      "lifecycle_revision": 1,
+      "name": "物料缺口数量",
+      "status": "EFFECTIVE",
+      "summary": "认知平台 A4 目录",
+      "tags": [],
+      "technical_types": [
+       "METRIC"
+      ]
+     },
+     {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "asset_type": "KNOWLEDGE",
+      "categories": [
+       "B1"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B1_MODEL",
+      "lifecycle_revision": 1,
+      "name": "Replenishment integration",
+      "status": "EFFECTIVE",
+      "summary": "abc-val-replenishment",
+      "tags": [],
+      "technical_types": [
+       "SEMANTIC_MODEL"
+      ]
+     },
+     {
+      "asset_id": "9666d8c28f8755cc8bc9567a7026cd51",
+      "asset_type": "METHOD",
+      "categories": [
+       "B3"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B32_METHOD",
+      "lifecycle_revision": 1,
+      "name": "订单履约及时性分析方法与路径",
+      "status": "EFFECTIVE",
+      "summary": "认知平台 A4 目录",
+      "tags": [],
+      "technical_types": [
+       "ANALYSIS_METHOD"
+      ]
+     },
+     {
+      "asset_id": "d1bb7de13fc60aba29312ccff4d8ea67",
+      "asset_type": "KNOWLEDGE",
+      "categories": [
+       "B2"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B2_TERM",
+      "lifecycle_revision": 1,
+      "name": "承诺日",
+      "status": "EFFECTIVE",
+      "summary": "认知平台 A4 目录",
+      "tags": [],
+      "technical_types": [
+       "TERM"
+      ]
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  "search-hit": {
+   "status": 200,
+   "body": {
+    "catalog_source": "ABC_A4",
+    "items": [
+     {
+      "asset_id": "6e06968946e1884650d4a753851ec88d",
+      "asset_type": "METRIC",
+      "categories": [
+       "B2"
+      ],
+      "data_source": "ABC_A4",
+      "effective_version": "r1",
+      "kind": "B2_METRIC",
+      "lifecycle_revision": 1,
+      "name": "物料缺口数量",
+      "status": "EFFECTIVE",
+      "summary": "认知平台 A4 目录",
+      "tags": [],
+      "technical_types": [
+       "METRIC"
+      ]
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  "search-miss": {
+   "status": 200,
+   "body": {
+    "catalog_source": "ABC_A4",
+    "items": [],
+    "next_cursor": null
+   }
+  }
+ },
+ "demo-user": {
+  "list": {
+   "status": 403,
+   "body": {
+    "error": {
+     "code": "AUTHORIZATION_DENIED",
+     "message": "当前账户没有应用构建权限",
+     "retryable": false
+    },
+    "request_id": "request_0f00e7412eadff614bc6f41e"
+   }
+  },
+  "search-hit": {
+   "status": 403,
+   "body": {
+    "error": {
+     "code": "AUTHORIZATION_DENIED",
+     "message": "当前账户没有应用构建权限",
+     "retryable": false
+    },
+    "request_id": "request_29b5df27ba9be47f54e338f6"
+   }
+  },
+  "search-miss": {
+   "status": 403,
+   "body": {
+    "error": {
+     "code": "AUTHORIZATION_DENIED",
+     "message": "当前账户没有应用构建权限",
+     "retryable": false
+    },
+    "request_id": "request_65801c1393b61e72f947b497"
+   }
+  }
+ },
+ "demo-outsider": {
+  "list": {
+   "status": 403,
+   "body": {
+    "error": {
+     "code": "AUTHORIZATION_DENIED",
+     "message": "当前账户没有应用构建权限",
+     "retryable": false
+    },
+    "request_id": "request_fca597bea0f800a55750ae4c"
+   }
+  },
+  "search-hit": {
+   "status": 403,
+   "body": {
+    "error": {
+     "code": "AUTHORIZATION_DENIED",
+     "message": "当前账户没有应用构建权限",
+     "retryable": false
+    },
+    "request_id": "request_dc4b8325fe9beb4f6ad70eec"
+   }
+  },
+  "search-miss": {
+   "status": 403,
+   "body": {
+    "error": {
+     "code": "AUTHORIZATION_DENIED",
+     "message": "当前账户没有应用构建权限",
+     "retryable": false
+    },
+    "request_id": "request_ba91828bb51d51bc1345624e"
+   }
+  }
+ },
+ "paging": [
+  {
+   "status": 200,
+   "items": [
+    {
+     "asset_id": "6e06968946e1884650d4a753851ec88d",
+     "asset_type": "METRIC",
+     "categories": [
+      "B2"
+     ],
+     "data_source": "ABC_A4",
+     "effective_version": "r1",
+     "kind": "B2_METRIC",
+     "lifecycle_revision": 1,
+     "name": "物料缺口数量",
+     "status": "EFFECTIVE",
+     "summary": "认知平台 A4 目录",
+     "tags": [],
+     "technical_types": [
+      "METRIC"
+     ]
+    }
+   ],
+   "next_cursor": "a4:6e06968946e1884650d4a753851ec88d"
+  },
+  {
+   "status": 200,
+   "items": [
+    {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+     "asset_type": "KNOWLEDGE",
+     "categories": [
+      "B1"
+     ],
+     "data_source": "ABC_A4",
+     "effective_version": "r1",
+     "kind": "B1_MODEL",
+     "lifecycle_revision": 1,
+     "name": "Replenishment integration",
+     "status": "EFFECTIVE",
+     "summary": "abc-val-replenishment",
+     "tags": [],
+     "technical_types": [
+      "SEMANTIC_MODEL"
+     ]
+    }
+   ],
+   "next_cursor": "a4:7877fb757aed4d6dadbe9abf149e5329"
+  },
+  {
+   "status": 200,
+   "items": [
+    {
+     "asset_id": "9666d8c28f8755cc8bc9567a7026cd51",
+     "asset_type": "METHOD",
+     "categories": [
+      "B3"
+     ],
+     "data_source": "ABC_A4",
+     "effective_version": "r1",
+     "kind": "B32_METHOD",
+     "lifecycle_revision": 1,
+     "name": "订单履约及时性分析方法与路径",
+     "status": "EFFECTIVE",
+     "summary": "认知平台 A4 目录",
+     "tags": [],
+     "technical_types": [
+      "ANALYSIS_METHOD"
+     ]
+    }
+   ],
+   "next_cursor": "a4:9666d8c28f8755cc8bc9567a7026cd51"
+  },
+  {
+   "status": 200,
+   "items": [
+    {
+     "asset_id": "d1bb7de13fc60aba29312ccff4d8ea67",
+     "asset_type": "KNOWLEDGE",
+     "categories": [
+      "B2"
+     ],
+     "data_source": "ABC_A4",
+     "effective_version": "r1",
+     "kind": "B2_TERM",
+     "lifecycle_revision": 1,
+     "name": "承诺日",
+     "status": "EFFECTIVE",
+     "summary": "认知平台 A4 目录",
+     "tags": [],
+     "technical_types": [
+      "TERM"
+     ]
+    }
+   ],
+   "next_cursor": null
+  }
+ ],
+ "contexts": {
+  "6e06968946e1884650d4a753851ec88d:STANDARD": {
+   "status": 200,
+   "asset_kind": null,
+   "name": null,
+   "resolved_version": null,
+   "execution_readiness": "NOT_READY",
+   "execution_status": null,
+   "professional_title": "物料缺口数量",
+   "associations": {
+    "items": [],
+    "visibility": "VISIBLE_ONLY"
+   }
+  },
+  "6e06968946e1884650d4a753851ec88d:EXECUTION_CONTEXT": {
+   "status": 200,
+   "asset_kind": null,
+   "name": null,
+   "resolved_version": null,
+   "execution_readiness": "NOT_READY",
+   "execution_status": "NOT_READY",
+   "professional_title": "物料缺口数量",
+   "associations": {
+    "items": [],
+    "visibility": "VISIBLE_ONLY"
+   }
+  },
+  "7877fb757aed4d6dadbe9abf149e5329:STANDARD": {
+   "status": 200,
+   "asset_kind": null,
+   "name": null,
+   "resolved_version": "1.1.1",
+   "execution_readiness": "NOT_READY",
+   "execution_status": null,
+   "professional_title": "Replenishment integration",
+   "associations": {
+    "items": [],
+    "visibility": "VISIBLE_ONLY"
+   }
+  },
+  "7877fb757aed4d6dadbe9abf149e5329:EXECUTION_CONTEXT": {
+   "status": 503,
+   "asset_kind": null,
+   "name": null,
+   "resolved_version": null,
+   "execution_readiness": null,
+   "execution_status": null,
+   "professional_title": null,
+   "associations": null
+  },
+  "9666d8c28f8755cc8bc9567a7026cd51:STANDARD": {
+   "status": 200,
+   "asset_kind": null,
+   "name": null,
+   "resolved_version": null,
+   "execution_readiness": "NOT_READY",
+   "execution_status": null,
+   "professional_title": "订单履约及时性分析方法与路径",
+   "associations": {
+    "items": [],
+    "visibility": "VISIBLE_ONLY"
+   }
+  },
+  "9666d8c28f8755cc8bc9567a7026cd51:EXECUTION_CONTEXT": {
+   "status": 200,
+   "asset_kind": null,
+   "name": null,
+   "resolved_version": null,
+   "execution_readiness": "NOT_READY",
+   "execution_status": "NOT_READY",
+   "professional_title": "订单履约及时性分析方法与路径",
+   "associations": {
+    "items": [],
+    "visibility": "VISIBLE_ONLY"
+   }
+  },
+  "d1bb7de13fc60aba29312ccff4d8ea67:STANDARD": {
+   "status": 200,
+   "asset_kind": null,
+   "name": null,
+   "resolved_version": null,
+   "execution_readiness": "NOT_READY",
+   "execution_status": null,
+   "professional_title": "承诺日",
+   "associations": {
+    "items": [],
+    "visibility": "VISIBLE_ONLY"
+   }
+  },
+  "d1bb7de13fc60aba29312ccff4d8ea67:EXECUTION_CONTEXT": {
+   "status": 200,
+   "asset_kind": null,
+   "name": null,
+   "resolved_version": null,
+   "execution_readiness": "NOT_READY",
+   "execution_status": "NOT_READY",
+   "professional_title": "承诺日",
+   "associations": {
+    "items": [],
+    "visibility": "VISIBLE_ONLY"
+   }
+  }
+ },
+ "unknown-context": {
+  "status": 404,
+  "body": "{\"error\":{\"code\":\"ASSET_UNAVAILABLE\",\"message\":\"资产不存在或不可访问\",\"retryable\":false},\"request_id\":\"request_1bfe6fb9c494ac0e61e50335\"}\n"
+ }
+}
