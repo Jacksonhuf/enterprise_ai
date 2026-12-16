@@ -7,6 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 缺陷 |
 | 严重度 | 高：配置期资产详情是目标路径，B1 模型是当前验收应用唯一资产，当前在 BFF 侧稳定超时 |
+| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
 
 ## 1. 现象
 
@@ -91,3 +92,14 @@ wsl -u root -e /opt/abc/venv/bin/python ^
 |---|---|
 | F/G | BFF A4 客户端超时与错误映射；配置期详情 UI 回归 |
 | A/B/C | B1 执行上下文生成耗时评估；预算/缓存/引用预校验 |
+
+## 修复记录（2026-12-16）
+
+- 修复：F/G A4 客户端默认超时由 `8s` 调整为 `20s`，覆盖 A4 的 15s
+  上下文预算，并与 D/E 的 18s 超时保持余量；资产不存在、无权限与
+  下游超时继续使用各自现有错误码。
+- 回归：新增 Go 回归 `TestDefaultA4ClientTimeoutCoversExecutionContextBudget`；
+  本地真实栈 BFF 配置期 B1 `EXECUTION_CONTEXT` 实测 HTTP 200、耗时
+  9932ms（修复前约 8.2s 返回 503）；Go 的 `connectors/abc`、
+  `adapters/runtime`、`api` 包测试通过。
+- 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。

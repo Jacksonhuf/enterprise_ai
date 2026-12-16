@@ -7,6 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 缺陷 |
 | 严重度 | 中高：面向用户的回答出现内部 ID 和内部 Bundle 状态，违反业务证据边界 |
+| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
 
 ## 1. 现象
 
@@ -68,3 +69,16 @@ A4 bundle 直读证据：
 |---|---|
 | F/G | 模型回答生成与输出边界、提示/守卫、UI 展示 |
 | A/B/C + D/E | 提供面向业务解释的 completeness/limits 描述，不改变内部证据字段 |
+
+## 修复记录（2026-12-16）
+
+- 修复：系统提示词不再要求模型保留或输出 `exact`、`completeness`、`limits`、
+  `warnings`、`missing_content_families` 等内部字段，明确内部资产 ID、服务 ID
+  只能用于工具参数；新增 `UserFacingAnswer` 输出守卫，在 `Engine.Run` 和
+  `ContinueRun` 返回前移除内部 ID、字段名与原始枚举，并将完整性、缺失内容、
+  `B2/B3/C1` 等转换为业务语言。B2 指标链路同步移除资产 ID 与 `B2` 标签。
+- 回归：`answer_guard_test.go` 覆盖泄漏样本、业务限制保留与正常文本不变；
+  `chat_b2_metric_test` 断言指标回答不含资产 ID/B2；真实测试应用执行
+  `exe_0a05163765644cb090397c7d6f27b337` 的回答未出现任何内部字段，
+  并保留“资产上下文只覆盖了模型结构的一部分”等业务限制。Go 测试通过。
+- 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。

@@ -7,6 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 契约缺口 |
 | 严重度 | 中：结果数值与结果摘要正确，但证据不能回答“用了哪一版 A5 映射和兼容证明” |
+| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
 
 ## 1. 现象
 
@@ -74,3 +75,18 @@ mysql -N -D Ontology_Demo_Database -e \
 |---|---|
 | D/E | D1/D2/D3 传递并写入 A5 修订、A4 兼容证明/范围、C2 回执引用 |
 | A/B/C | A4 执行上下文提供准确的映射/兼容证明引用；A5 修订可读 |
+
+## 修复记录（2026-12-16）
+
+- 修复：C2 HTTP 执行回执 `meta` 增加来自 runtime dependencies 的
+  `mapping_revision`；D/E HTTP 适配器保留该字段；D3 从 C2 回执集合提取
+  唯一修订写入 `mapping_version` / `mapping_revision`，并保留 `scope_ref`
+  与 C2 回执集合。A4 资产解析保留 `execution.references.compatibility_ref`，
+  D1 写入 `compatibility_proof`。
+- 回归：更新 D3 证据、A4 解析、D1 兼容证明与 HTTP 适配器测试；真实服务
+  执行 `exe_0a05163765644cb090397c7d6f27b337` 的证据
+  `evd_b43b0651983c4e7bbf1732db9ca26a12` 实测 `mapping_version="2"`、
+  `mapping_revision=2`、`compatibility_proof` 为
+  `preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4`、
+  `scope_ref="preprod-c2-scope-v1"`，`c2` 含 11 条查询回执。
+- 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。

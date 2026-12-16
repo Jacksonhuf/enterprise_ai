@@ -7,6 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 缺陷 |
 | 严重度 | 中：数值结果正确，但业务限制未进入权威证据面板 |
+| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
 
 ## 1. 现象
 
@@ -71,3 +72,15 @@ UI 检查 `ui-350-limits` 和 `ui-400-limits` 在同一执行、同一响应下�
 |---|---|
 | F/G | 证据抽屉渲染同一 `business_evidence` 结构；UI 回归 |
 | D/E | 确认 `basis.limits` 与 `calculation_basis.limitations` 的权威边界和兼容策略 |
+
+## 修复记录（2026-12-16）
+
+- 修复：`evidencePresentation` 从 `business_evidence.basis.limits` 读取业务
+  限制，并与 `calculation_basis.limitations` 去重合并；证据抽屉按业务限制
+  在前、技术性说明兜底的顺序展示同一份限制列表。
+- 回归：`evidencePresentation.test.ts` 新增三条业务限制及去重用例；浏览器
+  打开已有 350 会话证据抽屉，“未纳入替代料”“原始缺口不等于下单数量”
+  和“本次处理记录”三条限制均可见，且不显示资产 ID；截图
+  `docs/development/artifacts/e2e-20261215/ui/evidence-basis-limits.png`。
+  `vue-tsc --noEmit` 与前端单元测试通过。
+- 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。

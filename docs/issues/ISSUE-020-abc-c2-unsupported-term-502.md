@@ -7,6 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 缺陷 / 契约缺口 |
 | 严重度 | 低中：错误分类不准，可能触发错误重试；允许形状与文档不一致 |
+| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
 
 ## 1. 现象
 
@@ -58,3 +59,14 @@
 |---|---|
 | A/B/C | C2 查询形状支持与错误码映射、manifest/契约更新、回归 |
 | D/E | 依据 C2 4xx/5xx 区分请求错误与下游错误，避免错误重试 |
+
+## 修复记录（2026-12-16）
+
+- 修复：`c2_http.py` 将 `QUERY_TERM_UNSUPPORTED` 和
+  `QUERY_SHAPE_UNSUPPORTED` 映射为 HTTP 400，不再落到默认 502；
+  `QUERY_DENIED`、`SCOPE_UNENFORCEABLE` 等既有权限映射保持不变。
+- 回归：`test_trusted_host.py` 增加非法字段和 COUNT+字段形状断言，校验
+  HTTP 400 及对应错误码；真实 `c2_probe.py` 中 `LIST-order-quantity`、
+  `INVALID-count-field` 返回 400，允许的 COUNT/LIST 仍返回 200，权限拒绝
+  仍为 403。A/B/C 测试 39 passed。
+- 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。

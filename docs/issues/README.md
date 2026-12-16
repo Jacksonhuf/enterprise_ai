@@ -44,15 +44,17 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 - 每条 issue 都给：现象、复现命令、影响、期望，以及归属模块
 - 被测代码不修改；发现问题只记录、只提 issue
 - 新增条目时同步更新本索引与 GitHub Issue 链接
+- 2026-12-16 按任务要求对 #471–#475 直接修复并回归，修复记录见各 issue
+  文档末尾；本轮改动提交 `ff17981`。
 
 | [`ISSUE-013-cost-master-data-gap.md`](ISSUE-013-cost-master-data-gap.md) | [#373](https://github.com/Jacksonhuf/enterprise_ai/issues/373) | D/E | 待补数据 | 成本主数据缺失（加班费率/物料单价） |
 | [`ISSUE-014-a1-asset-seeding.md`](ISSUE-014-a1-asset-seeding.md) | [#374](https://github.com/Jacksonhuf/enterprise_ai/issues/374) | A/B/C | 代码已交付，待真库验收 | A1 资产登记缺失，A4 目录恒为空 |
 | [`ISSUE-015-fg-b2-real-execution-routing.md`](ISSUE-015-fg-b2-real-execution-routing.md) | [#449](https://github.com/Jacksonhuf/enterprise_ai/issues/449) | F/G | 修复中 | 对话应走真实 B2 `BASIC_METRIC`，不再默认 `replenishment-gap` |
-| [`ISSUE-016-fg-a4-context-timeout.md`](ISSUE-016-fg-a4-context-timeout.md) | [#471](https://github.com/Jacksonhuf/enterprise_ai/issues/471) | F/G | 待处理 | 配置期 A4 上下文详情 8s 超时，B1 资产详情 503 |
-| [`ISSUE-017-fg-evidence-basis-limits.md`](ISSUE-017-fg-evidence-basis-limits.md) | [#472](https://github.com/Jacksonhuf/enterprise_ai/issues/472) | F/G | 待处理 | 证据抽屉未展示 `business_evidence.basis.limits` |
-| [`ISSUE-018-fg-bundle-internal-fields.md`](ISSUE-018-fg-bundle-internal-fields.md) | [#473](https://github.com/Jacksonhuf/enterprise_ai/issues/473) | F/G | 待处理 | Context Bundle 后模型回答可能暴露内部字段 |
-| [`ISSUE-019-de-evidence-mapping-revision.md`](ISSUE-019-de-evidence-mapping-revision.md) | [#474](https://github.com/Jacksonhuf/enterprise_ai/issues/474) | D/E | 待处理 | D3 证据未带 A5 映射修订，`mapping_version` 等于 `mapping_id` |
-| [`ISSUE-020-abc-c2-unsupported-term-502.md`](ISSUE-020-abc-c2-unsupported-term-502.md) | [#475](https://github.com/Jacksonhuf/enterprise_ai/issues/475) | A/B/C | 待处理 | C2 不支持查询形状返回 502，未返回 4xx |
+| [`ISSUE-016-fg-a4-context-timeout.md`](ISSUE-016-fg-a4-context-timeout.md) | [#471](https://github.com/Jacksonhuf/enterprise_ai/issues/471) | F/G | 已修复 | 配置期 A4 上下文详情 8s 超时，B1 资产详情 503；已改为 20s 并回归 |
+| [`ISSUE-017-fg-evidence-basis-limits.md`](ISSUE-017-fg-evidence-basis-limits.md) | [#472](https://github.com/Jacksonhuf/enterprise_ai/issues/472) | F/G | 已修复 | 证据抽屉未展示 `business_evidence.basis.limits`；已合并展示并 UI 回归 |
+| [`ISSUE-018-fg-bundle-internal-fields.md`](ISSUE-018-fg-bundle-internal-fields.md) | [#473](https://github.com/Jacksonhuf/enterprise_ai/issues/473) | F/G | 已修复 | Context Bundle 后模型回答暴露内部字段；已加输出守卫并真实回归 |
+| [`ISSUE-019-de-evidence-mapping-revision.md`](ISSUE-019-de-evidence-mapping-revision.md) | [#474](https://github.com/Jacksonhuf/enterprise_ai/issues/474) | D/E | 已修复 | D3 证据缺 A5 修订；已写入修订、兼容证明、scope 与 C2 回执 |
+| [`ISSUE-020-abc-c2-unsupported-term-502.md`](ISSUE-020-abc-c2-unsupported-term-502.md) | [#475](https://github.com/Jacksonhuf/enterprise_ai/issues/475) | A/B/C | 已修复 | C2 不支持查询形状返回 502；已映射为 400 并回归 |
 
 | 设计契约 | [#470](https://github.com/Jacksonhuf/enterprise_ai/issues/470) | A/B/C + D/E + F/G | 待三方评审 | [统一执行轨迹与业务证据契约](../architecture/execution-evidence-contract.md)：对话、API、MCP 共用同一份业务过程证据 |
 
