@@ -42,3 +42,23 @@
 
 见 `Onto-SupplyChain/backend/services/atp/engine.py` 的 `ATPService.run_scenario()`；
 `docs/development/` 内另有一份四场景实测结果（2026-11-27）。
+
+## 5. 2026-12-17 当前架构验收与关闭
+
+当前架构已通过 reference ATP 桥接统一四个场景服务的计算口径，D/E 输出与参考引擎逐项一致：
+
+| 场景 | 承诺日 | 类型 | 置信度 | 成本 | 关键缺口 |
+|---|---|---|---|---|---|
+| A 加急插单 300 | 2026-04-08 | Overtime | 61 | 3680 | 409.2 / 144.6 / 200 / 240 |
+| B 数量上调 350 | 2026-04-07 | Standard | 67 | 0 | 276.6 / 13.3 / 70 / 110 |
+| C 物料延迟 3 天 | 2026-04-05 | Standard | 67 | 0 | 0 |
+| D 产能瓶颈 | 2026-04-02 | AlternativeRouting | 67 | 900 | 0 |
+
+证据：
+
+- 报告：`docs/development/20261217-MVP端到端联调测试报告-最终版.html` 第 9 节
+- 代码：`cbfe4bc feat(e2e): align ATP scenarios with current reference engine`
+- 合入 main：`f029c38`
+- 回归：`ontoexec/tests/test_reference_atp_bridge.py`，当前 D/E/Go 定向回归通过
+
+该 issue 的原始能力缺口已满足，2026-12-17 在 GitHub 上关闭（completed）。
