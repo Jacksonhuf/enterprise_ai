@@ -93,7 +93,7 @@ mysql -N -D Ontology_Demo_Database -e \
 
 ## 最终 MVP 端到端回归（2026-12-17）
 
-- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+- 最终报告：[`docs/development/20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)；
   原始证据：`docs/development/artifacts/mvp-final-20261217/out/internal_evidence_mvpfinal.json`。
 - 最终证据 `evd_f039cc75c628473c9a6f438b47a7f1d2` /
   `exe_62c972bee2ab4f888bdc3200a426c7bd` 实测：`mapping_id=abc-val-replenishment`、

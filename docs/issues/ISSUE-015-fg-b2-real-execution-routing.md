@@ -32,7 +32,7 @@
 
 ## 最终 MVP 补充验证（2026-12-17）
 
-- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+- 最终报告：[`docs/development/20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)；
   原始证据：`docs/development/artifacts/mvp-final-20261217/out/b2_metric_probe.json`、
   `professional_context_final.json`。
 - B2/B3 上下文在授权测试应用下读取 200；D/E `DE_FG_DOWNSTREAM=integrated` 下

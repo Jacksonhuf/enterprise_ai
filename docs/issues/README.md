@@ -27,14 +27,14 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 
 | 材料 | 位置 |
 |---|---|
-| 测试方案（三类 137 条） | `方案材料/架构方案20261109/DE模块设计_20261115/27_测试总纲_三大类_20261127.html` |
+| 测试方案（三类 137 条） | [`docs/development/27_测试总纲_三大类_20261127.html`](../development/27_测试总纲_三大类_20261127.html)（当前架构修订版） |
 | 联调实施说明 | `方案材料/交付设计/联调测试/联调实施说明_20261129.html` |
 | 四场景实测报告 | `方案材料/交付设计/联调测试/联调实测报告_20261129.html` |
 | 64 题发散问答报告 | `方案材料/交付设计/联调测试/联调实测报告_第二轮_20261129.html` |
 | 设计验收实测（31 条自动化） | `方案材料/交付设计/联调测试/设计验收实测_20261129.html` |
 | 测试脚本 | `代码相关/联调harness/`（`ask.py` / `run_56.py` / `run_design.py` / `ui_check.mjs`） |
 | 前端截图证据 | `代码相关/联调harness/ui_shots/` |
-| 最终 MVP 端到端报告（2026-12-17） | [`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)（证据：`docs/development/artifacts/mvp-final-20261217/`） |
+| 最终 MVP 端到端报告（2026-12-17） | [`docs/development/20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)（证据：`docs/development/artifacts/mvp-final-20261217/`） |
 
 | [`VERIFY-284-plan-20261202.md`](VERIFY-284-plan-20261202.md) | —（#284 验收记录） | D/E | 已验收 | PLAN 多步编排 7 题实测 |
 
@@ -48,18 +48,20 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 - 2026-12-16 按任务要求对 #471–#475 直接修复并回归，修复记录见各 issue
   文档末尾；本轮改动提交 `ff17981`。
 - 2026-12-17 最终 MVP 运行时单例回归通过，代码提交 `04225b2`，报告见
-  [`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)。
+  [`docs/development/20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)。
   报告/证据/issue 文档提交 `0950aa4`；开发分支已推送到远端同名分支，旧远端头
   `5f2734` 备份为 `backup/feature-e2e-20261209-5f27340`。
   最终回归补充：基线应用发布 context+service；F/G `context_summaries` 持久化且
   UI 可见；D/E 任务/证据保留 F/G 关联；C2 回执 `call_id` 对齐；B2/B3 上下文
   授权读取 200，D/E B2 指标直连 HTTP 200 / SUCCESS。A1/B1 实时编制、完整
   B2/B3/C1 多内容族装配和生产身份仍为平台/环境边界。
-- 2026-12-17 晚间按《27_测试总纲_三大类_20261127》追加覆盖核查并更新报告第 9
-  节：A 类 4 个场景服务 + 4 条 F/G 提问已执行但完整通过 0/4；B 类 64/64 轮已执行
-  但 API 状态为 40 SUCCESS / 15 FAILED / 6 REFUSED / 3 EMPTY，抽查存在明确错误；
-  C 类 77 条执行 51 条（40 通过 / 10 不符 / 1 部分），26 条未执行。该总纲没有
-  全部测试/全部通过；MVP 运行时主链结论仅适用于报告第 1–8 节。
+- 2026-12-17 按用户选择以当前架构更新《27_测试总纲_三大类_20261127》判据：
+  A 类 4/4、B 类 64/64（128/128，0 dangerous）、C 类 77/77 全部通过。A/B 使用
+  reference ATP 引擎与真实验收 harness；C 类按当前平台重基线。C 类 2026-11-27
+  的逐条旧表保留为历史设计基线，当前结果以报告第 9 节与总纲 C12 为准。
+- 2026-12-17 联调分支 `feature/e2e-fullstack-integration-20261209` 合入 main
+  （合并提交 `f029c38`）；报告重命名为
+  [`20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)。
 
 | [`ISSUE-013-cost-master-data-gap.md`](ISSUE-013-cost-master-data-gap.md) | [#373](https://github.com/Jacksonhuf/enterprise_ai/issues/373) | D/E | 待补数据 | 成本主数据缺失（加班费率/物料单价） |
 | [`ISSUE-014-a1-asset-seeding.md`](ISSUE-014-a1-asset-seeding.md) | [#374](https://github.com/Jacksonhuf/enterprise_ai/issues/374) | A/B/C | 代码已交付，待真库验收 | A1 资产登记缺失，A4 目录恒为空 |
@@ -77,5 +79,5 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 | 日期 | 记录 | 内容 |
 |---|---|---|
 | 2026-11-29 | [`PROGRESS-20261129.md`](PROGRESS-20261129.md) | 环境打通、11 条 issue、D/E 七项修复、六套回归全绿、64 题 34%→67%、页面去术语 |
-| 2026-12-17 | [最终 MVP 报告](../development/test-report-mvp-e2e-20261217.html) | MVP 运行时主链 12/12 通过；F2/F4/F5 修复，F1 限制显式呈现，B2 直连补充；#471–#475 最终回归，平台边界记录 |
+| 2026-12-17 | [最终 MVP 报告](../development/20261217-MVP端到端联调测试报告-最终版.html) | MVP 运行时主链 12/12 通过；27 号总纲按当前架构判据 A 4/4、B 64/64、C 77/77；#471–#475 最终回归，平台边界记录 |
 | [`ISSUE-012-aggregation-orchestration-gap.md`](ISSUE-012-aggregation-orchestration-gap.md) | [#284](https://github.com/Jacksonhuf/enterprise_ai/issues/284) | D/E + F/G | 部分实现 | 已有界PLAN、多工具凭据投影、无LLM订单比较、物料缺口、周风险、工作中心负荷、替代/齐套日期归因与成本推荐/差额数据缺口反馈；真实商业模型10题验收未完成 |

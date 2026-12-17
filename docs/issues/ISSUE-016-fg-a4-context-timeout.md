@@ -106,7 +106,7 @@ wsl -u root -e /opt/abc/venv/bin/python ^
 
 ## 最终 MVP 端到端回归（2026-12-17）
 
-- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+- 最终报告：[`docs/development/20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)；
   原始证据：`docs/development/artifacts/mvp-final-20261217/`。
 - 最终单例运行期 A4 访问日志：`1 × context-bundle 200`、`2 × EXECUTION_CONTEXT 200`；
   D/E 两次运行期 A4 调用耗时 6,586 ms / 6,863 ms，均返回 `COMPATIBLE`；未复现 503。

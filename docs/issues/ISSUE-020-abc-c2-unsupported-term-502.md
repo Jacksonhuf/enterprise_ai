@@ -73,7 +73,7 @@
 
 ## 最终 MVP 端到端回归（2026-12-17）
 
-- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+- 最终报告：[`docs/development/20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)；
   原始证据：`docs/development/artifacts/mvp-final-20261217/out/mvpfinal_c2_queries.json`。
 - 最终服务执行 11 个 C2 查询全部 HTTP 200、`has_more=false`、mapping revision 2；
   C2 trace 与 D3 回执 call_id 全部对齐；独立 SQL 对账 `match=true`。

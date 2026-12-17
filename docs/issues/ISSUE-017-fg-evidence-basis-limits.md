@@ -87,7 +87,7 @@ UI 检查 `ui-350-limits` 和 `ui-400-limits` 在同一执行、同一响应下�
 
 ## 最终 MVP 端到端回归（2026-12-17）
 
-- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+- 最终报告：[`docs/development/20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)；
   原始证据：`docs/development/artifacts/mvp-final-20261217/out/evidence_mvpfinal.json`。
 - 最终执行 `exe_62c972bee2ab4f888bdc3200a426c7bd` 的证据抽屉仍展示三条
   `business_evidence.basis.limits`，并同步展示上下文范围与处理过程；

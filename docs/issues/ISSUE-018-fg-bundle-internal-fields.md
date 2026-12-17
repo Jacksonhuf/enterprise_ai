@@ -85,7 +85,7 @@ A4 bundle 直读证据：
 
 ## 最终 MVP 端到端回归（2026-12-17）
 
-- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+- 最终报告：[`docs/development/20261217-MVP端到端联调测试报告-最终版.html`](../development/20261217-MVP端到端联调测试报告-最终版.html)；
   原始证据：`docs/development/artifacts/mvp-final-20261217/`。
 - 最终执行 `exe_62c972bee2ab4f888bdc3200a426c7bd` 的模型回答与 UI 均未出现
   内部资产 ID、服务执行 ID 或原始枚举字段；UI 通过结构化
