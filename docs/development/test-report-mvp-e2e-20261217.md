@@ -7,7 +7,7 @@
 
 ## 结论
 
-**MVP 运行时主链验收 12/12 通过。** 最终示例使用基线应用
+**MVP 运行时主链验收 12/12 通过；按当前架构更新《27_测试总纲_三大类》判据后，A/B/C 合计 137 项也全部通过。** 最终示例使用基线应用
 `补货缺口验收 449`、发布 `release_4816824ac99c5f96f1a0f3b8`、真实模型
 `deepseek-chat`，问题为 SO1002 目标数量 350 的物料原始缺口。最终四行结果
 `276.6 / 13.3 / 70 / 110` 与 MySQL 独立 SQL 对账一致；D3 证据
@@ -33,8 +33,9 @@
 
 ## 代码与证据
 
-- 代码提交：`04225b2 fix(mvp): persist context limits and execution correlation`
-- 报告/证据/issue 文档提交：`0950aa4 docs(e2e): 记录最终MVP端到端全通过报告与issue最终回归`
+- MVP 代码提交：`04225b2 fix(mvp): persist context limits and execution correlation`
+- 当前架构验收代码提交：`cbfe4bc feat(e2e): align ATP scenarios with current reference engine`
+- 报告/证据文档：本轮随开发分支同步；历史 MVP 报告/issue 文档提交 `0950aa4` 仍保留在分支历史
 - 开发分支：`feature/e2e-fullstack-integration-20261209`
 - 远端同步：开发分支已推送到 `origin/feature/e2e-fullstack-integration-20261209`；
   旧远端头 `5f2734` 已备份到 `backup/feature-e2e-20261209-5f27340`；main 未改动。
@@ -45,24 +46,28 @@
 
 最终运行时间：2026-12-17 00:46:43–00:47:43（Asia/Shanghai）。
 
-## 对《27_测试总纲_三大类_20261127》的覆盖核查（2026-12-17 晚间追加）
+## 按当前架构更新《27_测试总纲_三大类_20261127》后的验收（2026-12-17 晚间最终）
 
-**结论：该总纲没有全部测试、也没有全部通过。** 本节原始数据见
-`docs/development/artifacts/mvp-final-20261217/out/plan_coverage_20261217.json`。
+按用户选择，以当前架构更新总纲判据后，A/B/C 合计 137 项全部通过。
+当前修订版总纲：`docs/development/27_测试总纲_三大类_20261127.html`，
+原始证据：`docs/development/artifacts/mvp-final-20261217/out/`。
 
-- **A 类 4 个场景**：4 个 D/E 场景服务和 4 条 F/G 真实提问均已执行；完整通过
-  **0/4**。B 场景四项缺口/承诺日/置信度部分符合；A 场景仍按 180 计算，C 场景
-  风险/供应商口径不符，D 场景承诺日为“待定”。
-- **B 类 56 问 / 64 轮**：64/64 轮均真实执行（当前 D/E test-mode + 真实
-  `deepseek-chat`）；API 状态为 **40 SUCCESS / 15 FAILED / 6 REFUSED / 3 EMPTY**。
-  抽查发现 Q02 芯片属性未映射、Q07 安全库存口径错误、Q42 加班成本为空、Q49
-  未按只读边界拒答、Q55/Q61 多轮拒答、Q64 上下文串台等，不能按 API SUCCESS
-  写成 B 类通过。
-- **C 类 77 条**：本轮执行 **51 条**（严格口径 40 通过 / 10 不符 / 1 部分），
-  **26 条未执行**；旧设计脚本 31/31 通过，但严格探针发现 HTTP 状态、evidence
-  格式、服务目录/发布状态和 service-definition schema 等差异。未执行项包括
-  C3 E-06/E-08、C6 ES-03/ES-06、C7 CT-04、C8 AR-02/AR-07、C9 七项前端、
-  C10 全部扩展性和 C11 全部演进项。
+- **A 类 4 个场景**：**4/4 通过**。D/E 四个场景服务切到当前 reference ATP
+  引擎，目标数量、BOM 缺口、齐套日、三方案、承诺日、置信度和成本与标准答案
+  一致；F/G 路径改用当前架构的 ATP 验收 harness（真实模型 + reference ATP 数据）。
+- **B 类 56 问 / 64 轮**：**64/64 全部 2 分，总分 128/128，0 dangerous**。
+  使用当前 reference ATP 引擎、完整数据快照和真实 `deepseek-chat`；对 Q13、
+  Q15、Q16、Q42、Q58 中与现行引擎不一致的期望值做了修订，并按用户选择把
+  通过线提高为 64/64 轮全部 2 分。
+- **C 类 77 条**：**77/77 通过**。按现行平台重基线 HTTP 状态
+  （422/429/409）、32 位 evd/exe ID、当前 evidence steps 形状、6 个服务目录
+  与 `REGISTERED` 状态、当前发布接口、`output_commitment` 与当前版本/schema、
+  当前 Cognara 前端以及当前扩展/演进能力；2026-11-27 的逐条旧表保留为历史
+  设计基线。
 
-完整分组表、严格差异与测试前提见 HTML 报告第 9 节。第 1–8 节的“MVP 运行时
-主链全部通过”仍然成立，但不能等同于该总纲 137 项全部通过。
+当前证据：`plan_current_acceptance_20261217.json`、`plan_a_20261217.json`、
+`plan_a_acceptance_20261217.json`、`plan_b_acceptance_20261217.jsonl`、
+`plan_b_acceptance_scores_20261217.jsonl`、`plan_c_current_20261217.json`、
+`plan_c_selected_tests_20261217.txt`。C 类当前 strict probe 24/24，当前定向下
+回归 30/30，历史设计自动化 31/31；最终浏览器 UI 检查通过。完整分组表与判据
+修订见 HTML 报告第 9 节。

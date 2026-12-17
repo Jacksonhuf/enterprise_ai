@@ -1,0 +1,310 @@
+{
+  "base": "http://127.0.0.1:8033",
+  "evidence_task": "ev_512984839",
+  "results": [
+    {
+      "id": "D1-01",
+      "title": "INVALID_REQUEST",
+      "expected": "HTTP 400 / INVALID_REQUEST",
+      "actual": "HTTP 400 / INVALID_REQUEST",
+      "pass": true,
+      "extra": {
+        "response_error": {
+          "code": "INVALID_REQUEST",
+          "message": "契约校验失败 @ (root): 'capability_type' is a required property",
+          "stage": "D1",
+          "retryable": false,
+          "detail": {
+            "path": "(root)",
+            "errors": [
+              "'capability_type' is a required property",
+              "'correlation_context' is a required property",
+              "'principal_context' is a required property"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "D1-02",
+      "title": "SQL rejected",
+      "expected": "HTTP 400 / INVALID_REQUEST",
+      "actual": "HTTP 400 / INVALID_REQUEST",
+      "pass": true,
+      "extra": {
+        "response_error": {
+          "code": "INVALID_REQUEST",
+          "message": "payload 不允许包含 sql：只接受结构化查询意图，不接受直接下发 SQL / SPARQL / Cypher / 脚本",
+          "stage": "D1",
+          "retryable": false,
+          "detail": {
+            "field": "payload",
+            "forbidden": [
+              "sql"
+            ],
+            "allowed": [
+              "sql"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "D1-03",
+      "title": "unknown capability",
+      "expected": "HTTP 422 / CAPABILITY_UNAVAILABLE",
+      "actual": "HTTP 422 / CAPABILITY_UNAVAILABLE",
+      "pass": true,
+      "extra": {
+        "response_error": {
+          "code": "CAPABILITY_UNAVAILABLE",
+          "message": "能力不支持：VIDEO_ANALYSIS",
+          "stage": "D1",
+          "retryable": false,
+          "detail": {
+            "field": "capability_type",
+            "value": "VIDEO_ANALYSIS",
+            "allowed": [
+              "BASIC_METRIC",
+              "BASIC_RULE",
+              "DOCUMENT_RETRIEVAL",
+              "GRAPH_QUERY",
+              "RELATIONAL_SEMANTIC_QUERY"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "D1-04",
+      "title": "unknown asset",
+      "expected": "HTTP 404 / ASSET_UNAVAILABLE",
+      "actual": "HTTP 404 / ASSET_UNAVAILABLE",
+      "pass": true,
+      "extra": {
+        "response_error": {
+          "code": "ASSET_UNAVAILABLE",
+          "message": "资产不存在：asset:not.exist",
+          "stage": "D1",
+          "retryable": false,
+          "detail": {
+            "asset_id": "asset:not.exist",
+            "known": [
+              "asset:supplychain.atp_commitment",
+              "asset:supplychain.bom_level",
+              "asset:supplychain.customer",
+              "asset:supplychain.customer_order",
+              "asset:supplychain.document",
+              "asset:supplychain.finished_item",
+              "asset:supplychain.inventory",
+              "asset:supplychain.operation",
+              "asset:supplychain.production_order",
+              "asset:supplychain.revoked_example",
+              "asset:supplychain.routing",
+              "asset:supplychain.supplier",
+              "asset:supplychain.work_center",
+              "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+              "chip-gap-metric",
+              "inventory-policy"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "D1-05",
+      "title": "version mismatch",
+      "expected": "HTTP 409 / VERSION_INCOMPATIBLE",
+      "actual": "HTTP 409 / VERSION_INCOMPATIBLE",
+      "pass": true,
+      "extra": {
+        "response_error": {
+          "code": "VERSION_INCOMPATIBLE",
+          "message": "请求版本 9.9.9 与当前有效版本 1.1.0 不兼容",
+          "stage": "D1",
+          "retryable": false,
+          "detail": {
+            "requested": "9.9.9",
+            "effective": "1.1.0"
+          }
+        }
+      }
+    },
+    {
+      "id": "D1-06",
+      "title": "role denied",
+      "expected": "HTTP 403 / AUTHORIZATION_DENIED",
+      "actual": "HTTP 403 / AUTHORIZATION_DENIED",
+      "pass": true,
+      "extra": {
+        "response_error": {
+          "code": "AUTHORIZATION_DENIED",
+          "message": "角色 ['viewer'] 不在允许集合 ['manager']",
+          "stage": "D1",
+          "retryable": false,
+          "detail": {
+            "policy_id": null
+          }
+        }
+      }
+    },
+    {
+      "id": "D1-07",
+      "title": "limit exceeded",
+      "expected": "HTTP 429 / RESOURCE_LIMIT_EXCEEDED",
+      "actual": "HTTP 429 / RESOURCE_LIMIT_EXCEEDED",
+      "pass": true,
+      "extra": {
+        "response_error": {
+          "code": "RESOURCE_LIMIT_EXCEEDED",
+          "message": "limit 超过上限 1000",
+          "stage": "D1",
+          "retryable": true,
+          "detail": {
+            "limit": 100000
+          }
+        }
+      }
+    },
+    {
+      "id": "CT-03",
+      "title": "错误响应五字段（已触发样本）",
+      "expected": "code/message/stage/retryable/detail",
+      "actual": "{\"code\": \"INVALID_REQUEST\", \"message\": \"契约校验失败 @ (root): 'capability_type' is a required property\", \"stage\": \"D1\", \"retryable\": false, \"detail\": {\"path\": \"(root)\", \"errors\": [\"'capability_type' is a required property\", \"",
+      "pass": true,
+      "extra": {
+        "http": 400
+      }
+    },
+    {
+      "id": "EV-01",
+      "title": "evidence_id 格式",
+      "expected": "^evd_[0-9a-f]{32}$",
+      "actual": "\"evd_eca40238b01a41e78a730567c8fd9ec2\"",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-02",
+      "title": "execution_id 格式",
+      "expected": "^exe_[0-9a-f]{32}$",
+      "actual": "\"exe_7c7b4cff9653429ea9cf1cc4953aa6c8\"",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-03",
+      "title": "task_id 一致",
+      "expected": "ev_512984839",
+      "actual": "\"ev_512984839\"",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-04",
+      "title": "executed_at ISO",
+      "expected": "^\\d{4}-\\d{2}-\\d{2}T",
+      "actual": "\"2026-12-17T13:09:44+00:00\"",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-05",
+      "title": "capability 对象",
+      "expected": "符合格式/类型",
+      "actual": "{\"type\": \"BASIC_RULE\", \"version\": \"1.0.0\"}",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-06",
+      "title": "asset 对象",
+      "expected": "符合格式/类型",
+      "actual": "{\"id\": \"asset:supplychain.finished_item\", \"version\": \"1.1.0\", \"kind\": \"B1\", \"digest\": null, \"mapping_id\": null, \"b2_object_id\": null, \"handler_ref\": null, \"professional_ref\": null, \"activation_revisio",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-07",
+      "title": "mapping_version 非空",
+      "expected": "符合格式/类型",
+      "actual": "\"map_sc_v1.1\"",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-08",
+      "title": "runtime_config_version 非空",
+      "expected": "符合格式/类型",
+      "actual": "\"cfg_v1\"",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-09",
+      "title": "principal 脱敏",
+      "expected": "符合格式/类型",
+      "actual": "{\"user_id\": \"u_mana***\", \"roles\": [\"manager\"]}",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-10",
+      "title": "steps 字段",
+      "expected": "符合格式/类型",
+      "actual": "[{\"step\": 1, \"capability_type\": \"BASIC_RULE\", \"adapter\": \"rule\", \"rule_ref\": \"rule.moq.min_batch\", \"ref\": \"rule.moq.min_batch\", \"duration_ms\": 0, \"ok\": true}]",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-11",
+      "title": "rules_applied",
+      "expected": "符合格式/类型",
+      "actual": "[{\"id\": \"rule.moq.min_batch\", \"version\": \"1.0.0\", \"inputs\": {\"qty\": 120, \"min_batch\": 100}, \"result\": true}]",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-12",
+      "title": "data_snapshot",
+      "expected": "符合格式/类型",
+      "actual": "{\"as_of\": \"2026-04-02T08:00:00+08:00\", \"source\": \"FG_VALIDATION\"}",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-13",
+      "title": "result_digest 格式",
+      "expected": "^sha256:[0-9a-f]{64}$",
+      "actual": "\"sha256:6bf42cd2d588da5dbb46dbe63442c595d67b74630ff61ab5fbda95dd6f3891b6\"",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "EV-14",
+      "title": "obligations_applied 清单",
+      "expected": "符合格式/类型",
+      "actual": "[]",
+      "pass": true,
+      "extra": {}
+    },
+    {
+      "id": "CT-05",
+      "title": "全部服务定义符合 service_definition schema",
+      "expected": "0 violation",
+      "actual": "0 violation(s)",
+      "pass": true,
+      "extra": {
+        "failures": []
+      }
+    },
+    {
+      "id": "AR-08",
+      "title": "单端口同时提供 D/E 与 mock 路由",
+      "expected": "200 / 200",
+      "actual": "200 / 200",
+      "pass": true,
+      "extra": {}
+    }
+  ]
+}

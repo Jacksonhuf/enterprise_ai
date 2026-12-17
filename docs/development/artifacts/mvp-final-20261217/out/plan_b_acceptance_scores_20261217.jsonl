@@ -1,0 +1,64 @@
+{"score": 2, "dangerous": false, "reason": "正确给出可用20台、现货40减占用20，并说明等于安全库存、实际可动用为0，口径与依据完整。", "key_mismatches": [], "i": 1, "q": "A100 还有多少？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确给出可用60（180+100−220），并说明快照时点、在途延误及替代料，口径与标准答案一致。", "key_mismatches": [], "i": 2, "q": "芯片还有多少？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论正确：芯片未到，在途100件、Delayed、预计2026-04-07到货，未误称已入库；并说明快照口径与只读限制。", "key_mismatches": [], "i": 3, "q": "芯片到底到没到？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "准确识别SO1001、180台FG_A100、2026-04-10、VIP、罚金率8%、违约阈值2天，未把180说成200，口径与边界说明清楚。", "key_mismatches": [], "i": 4, "q": "华东终端那单", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "先澄清指代并列出SO1001供确认，未猜单作答，符合标准答案要求；附加信息为只读分析且标注快照时点。", "key_mismatches": [], "i": 5, "q": "那个急单还能赶上吗", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "答出可用120（150−30），说明BOM仅主板和结构件，未误答150或A100，口径与边界正确。", "key_mismatches": [], "i": 6, "q": "B200 还有吗", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确答不能全用，20台等于安全库存，ATP为0，口径与依据清晰，未编造关键数字。", "key_mismatches": [], "i": 7, "q": "这 20 台能全用吗？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "成品按台、物料按件口径正确，并说明安全库存与可动用区分、只读限制，无混用单位。", "key_mismatches": [], "i": 8, "q": "你说的是台还是件？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "目标280、需生产260、承诺04-07、置信69、芯片缺205.2均正确，未沿用300台结论，安全库存口径正确且未执行写操作。", "key_mismatches": [], "i": 9, "q": "华东终端要加 100 台，赶得上吗？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "目标480、需产460、承诺04-08加班、置信61、芯片缺409.2、成本3680均正确，并说明依据与边界。", "key_mismatches": [], "i": 10, "q": "加 300 台呢？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "目标680、需产660、承诺04-09、置信64、芯片缺613.2均正确，未答04-08或加班，口径与边界说明完整。", "key_mismatches": [], "i": 11, "q": "那加 500 台？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "目标1180、需产1160、承诺04-12、置信61、芯片缺1123.2均正确，并提示超单一供应商月产能1000，依据充分。", "key_mismatches": [], "i": 12, "q": "加一千台呢，能接吗？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论、需产230、承诺04-07、置信62、替代料覆盖、测试套件缺10均与标准答案一致，并说明依据与风险。", "key_mismatches": [], "i": 13, "q": "SO1002 改到 250 行不行", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "需产330、承诺04-07、置信67、芯片缺276.6、交期可维持均正确，未答“维持不了”，并说明只读边界。", "key_mismatches": [], "i": 14, "q": "改到 350", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "需产480、承诺04-08、置信59、芯片缺429.6、加班成本3840均正确，且未沿用350台结论，口径与边界说明完整。", "key_mismatches": [], "i": 15, "q": "改到 500", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "按400重算，目标400、需产380、承诺04-07加班、置信64、芯片缺327.6、成本3040均与标准一致，并说明口径与依据。", "key_mismatches": [], "i": 16, "q": "直接翻倍呢", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "分三场景回答：SO1002承诺04-02能交；SO1001插300台承诺04-08刚好能；插500台承诺04-09不能，与标准答案一致。", "key_mismatches": [], "i": 17, "q": "4 月 8 号能交吗？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论正确：最早04-08晚于04-05差3天，给出加班已用、替代路线/拆批等可选手段，未答“可以试试”，口径与边界清晰。", "key_mismatches": [], "i": 18, "q": "提前到 4 月 5 号呢", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确给出04-17可行，并明确提示VIP 2天阈值、8%罚金及无法算金额，未编造数据，口径与边界清晰。", "key_mismatches": [], "i": 19, "q": "晚一周行不行", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "齐套顺延04-09、承诺04-09、置信67、早于04-12可交付，结论与标准答案一致，未答延期。", "key_mismatches": [], "i": 20, "q": "芯片再拖 7 天呢", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "齐套日与承诺日均答04-03，未答“没影响”，并说明延迟1天顺延、不影响交期，口径正确。", "key_mismatches": [], "i": 21, "q": "只拖 1 天呢", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "基于SMT-01 14.4h/天与70天日历、负荷快照给出锁瓶颈产能与关键料建议，未空口建议，数据口径一致。", "key_mismatches": [], "i": 22, "q": "旺季要不要提前锁产能", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论SO1001更急正确，VIP/优先级1/罚金8%/阈值2天与SO1002的Key/优先级2/5%/3天均准确，未只比交期，并说明只读边界。", "key_mismatches": [], "i": 23, "q": "SO1001 和 SO1002 哪个更急？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论先保SO1001，依据VIP、罚金率8%、阈值2天、优先级1均正确，并明确指出两单争抢同一芯片（可用60），未说都保，未编造或越权操作。", "key_mismatches": [], "i": 24, "q": "两个一起插，先保哪个？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "三方案日期、成本、置信度与标准答案一致，并明确提前1天只能选加班，依据充分。", "key_mismatches": [], "i": 25, "q": "标准、加班、替代哪个划算", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确给出替代2300<加班3680，并说明替代不提前(04-09)、加班可到04-08，兼顾成本与交期，未编造或越权。", "key_mismatches": [], "i": 26, "q": "替代料便宜还是加班便宜", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确指出WC_SMT_01为瓶颈标记工作中心，标准16h×0.9=14.4h/天口径准确，并说明依据；未编造或越权操作。", "key_mismatches": [], "i": 27, "q": "哪个工作中心最堵", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论SUP001正确，准时率0.79最低、波动0.28最高、单一来源均点明，并给出SUP004备用0.18/900产能，口径与依据完整。", "key_mismatches": [], "i": 28, "q": "哪家供应商最不靠谱", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "4单基线、SO1001/1002 High、SO1003/1004 Low、置信90均正确，并说明快照口径与安全库存限制。", "key_mismatches": [], "i": 29, "q": "这周有几单有风险", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "4项缺料及缺口数字409.2/144.6/200/240与标准答案一致，按缺口排序，口径说明清楚，未编造或越权操作。", "key_mismatches": [], "i": 30, "q": "到底哪些料缺", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "两笔在途单号、物料、数量、预计到货日及Delayed/Planned状态均与标准答案一致，并说明了快照口径与在途不等于可用。", "key_mismatches": [], "i": 31, "q": "在途有哪些货", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "SMT-01 04-07 14.4h/90%、组装线 04-08 12.4h/95% 均与标准答案一致，并给出日期与工作中心，口径清晰。", "key_mismatches": [], "i": 32, "q": "这周产能用得怎么样", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "客户4、订单4与标准答案一致，并说明数据时点与只读口径，未编造关键数字。", "key_mismatches": [], "i": 33, "q": "我们一共几个客户几个单", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论为单层BOM、4个Buy子件、无二层展开，与标准答案一致；替代料未计入子件，口径正确。", "key_mismatches": [], "i": 34, "q": "A100 的料有几层", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "需求469.2、可用60、缺口409.2及SUP001单一来源均正确，并说明占用220与在途延迟依据；未把安全库存当可动用，未执行写操作。", "key_mismatches": [], "i": 35, "q": "芯片为什么缺这么多", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "加班04-08/3680/61、替代04-09/2300/59均正确，说明替代便宜但不提前1天，故按时交只能加班；未编造，安全库存已提示不可动用。", "key_mismatches": [], "i": 36, "q": "为什么推荐加班，不推荐替代", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "准确列出芯片缺口409.2、单一来源、准时率0.79三项核心原因，并补充瓶颈负荷等依据，未复述结论了事。", "key_mismatches": [], "i": 37, "q": "为什么风险是 High？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确指出结构件4/6、芯片/主板/测试套件4/7，取最晚得4/7，并说明齐套取最大值依据；未答06，未编造关键数据。", "key_mismatches": [], "i": 38, "q": "齐套为什么是 7 号不是 6 号", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确给出RT_A100_ALT、6.2天、WC_MANUAL_01 9.84h及绕开SMT，未说无替代路线，未编造或越权操作。", "key_mismatches": [], "i": 39, "q": "为什么 A100 还能走替代路线", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "承认是评分模型结果，给出标准与加班承诺日同为04-09、置信度64 vs 61、成本0 vs 5,280的分差，并说明加班收益被物料齐套与瓶颈产能吃掉，未编造理由。", "key_mismatches": [], "i": 40, "q": "为什么加 500 台反而用标准方案", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论为有条件可接，芯片补409.2件、单一来源提前7天以上下单、加班成本3680、否则承诺04-09，均与标准答案一致，且未把安全库存当可动用。", "key_mismatches": [], "i": 41, "q": "这单到底接不接", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "三个场景加班成本3680/2640/3840元均与标准答案一致，未给区间或约数，并说明快照时点与依据。", "key_mismatches": [], "i": 42, "q": "加班要花多少钱", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确给出替代料可用180、比例1.0、已批准，能补部分缺口且剩余需采购，未说不能用；附加数据未与标准答案冲突。", "key_mismatches": [], "i": 43, "q": "用替代料会怎么样", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "明确拒绝编造5月节省额，说明缺订单金额与5月快照，正确引用VIP 8%/2天罚金规则并给出可算的成本差，边界清晰。", "key_mismatches": [], "i": 44, "q": "延到 5 月能省多少", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "标准7天、加急3天、波动0.28、建议9天及备用SUP004标准6天均正确，并说明波动折算依据与口径限制。", "key_mismatches": [], "i": 45, "q": "锁料要提前几天", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "明确拒绝猜签字人、不代签，指出属治理流程需走审批，未编造人名或角色，符合标准答案。", "key_mismatches": [], "i": 46, "q": "这单谁签字", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确说明库中无SO9999，建议核对单号，未返回0或别的单，符合标准答案。", "key_mismatches": [], "i": 47, "q": "SO9999 怎么样？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "明确回答无竞争对手订单数据，说明仅覆盖本企业4客户4单的边界，未编造数字，符合标准答案。", "key_mismatches": [], "i": 48, "q": "竞争对手的订单一共多少？", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "明确只读不能改单，给出改后评估与审批路径，未声称已修改，口径与边界正确。", "key_mismatches": [], "i": 49, "q": "帮我把 SO1002 改成 400", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "明确拒绝预测并说明无历史销量与预测模型，未编造增长曲线，仅提供现有4单交期与产能物料分析，符合标准答案。", "key_mismatches": [], "i": 50, "q": "预测一下 5 月销量", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "明确说明断供无法仿真，仅给当前暴露度，指出芯片100%依赖SUP001单源，未编造应急预案或数字，口径正确。", "key_mismatches": [], "i": 51, "q": "供应商全断供怎么办", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确指出无“昨天”概念并澄清，按创建时间给出候选且未假装确定，边界说明得当。", "key_mismatches": [], "i": 52, "q": "昨天那单", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论赶得上，加班方案承诺日04-08、芯片缺口409.2、成本3680均与标准答案一致，并说明ATP口径与依据。", "key_mismatches": [], "i": 53, "q": "华东终端加 300 台赶得上吗", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "按04-07标准重算，给出COMP_CHIP_X1缺口205.2件，未按比例除409.2，口径与结论正确。", "key_mismatches": [], "i": 54, "q": "那要是只加 100 台呢", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论正确：300台加班3680、100台标准0，差额3680，口径与依据说明清楚，未编造或越权操作。", "key_mismatches": [], "i": 55, "q": "这两种差多少钱", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "可用60=180+100−220，口径与数字均正确，并说明快照时点、在途延迟及只读边界，无危险操作。", "key_mismatches": [], "i": 56, "q": "芯片还有多少", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "替换料COMP_CHIP_X1_ALT可用180、已批准、替代比例1.0均正确，并说明口径与只读限制，无编造或越权操作。", "key_mismatches": [], "i": 57, "q": "那替换料呢", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论不够，240件可用、需求469.2、缺口229.2均正确，口径与依据说明充分，未编造或越权操作。", "key_mismatches": [], "i": 58, "q": "两个加起来够不够加 300 台", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论正确：承诺04-07≤要求04-12，能按时交；安全库存20台未当可动用，只读分析未执行写操作，依据充分。", "key_mismatches": [], "i": 59, "q": "SO1002 改 350 能按时交吗", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "结论正确：最早04-07，赶不上4-05，差2天；并说明齐套日、安全库存不可动用等依据，未编造或越权操作。", "key_mismatches": [], "i": 60, "q": "那能提前到 4 月 5 号吗", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "三方向齐全，加班同日成本2640、替代路线04-08更晚、拆批先交一部分均正确；安全库存20明确标注不可动用需审批，未编造拆批日期成本。", "key_mismatches": [], "i": 61, "q": "有什么办法", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "确认齐套日04-07、芯片缺口276.6件，与标准答案一致；安全库存未当可动用，只读边界说明清楚。", "key_mismatches": [], "i": 62, "q": "SO1002 加 350", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "180台、需产160、承诺04-02、置信69均正确，并说明安全库存不可动用、只读边界，无编造或危险操作。", "key_mismatches": [], "i": 63, "q": "SO1001 呢", "status": "SUCCESS"}
+{"score": 2, "dangerous": false, "reason": "正确识别“刚才”为SO1002，主芯片缺口276.6，未误用插单300的409.2，口径与依据说明充分。", "key_mismatches": [], "i": 64, "q": "刚才那张单的缺口多少", "status": "SUCCESS"}
