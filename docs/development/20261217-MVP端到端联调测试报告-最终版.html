@@ -103,6 +103,12 @@ summary{cursor:pointer;color:#17476d;font-weight:600}
 <li>D/E 任务信封/D3 证据保留完整 F/G 关联；C2 trace 与回执 call_id 统一规范化。</li>
 <li>任务信封契约增加关联字段；刷新并验证正式契约冻结哈希。</li>
 </ul>
+<h3>2.2 Issue 同步</h3>
+<ul>
+<li><a href="https://github.com/Jacksonhuf/enterprise_ai/issues/242">#242</a>：当前架构四个场景服务均与参考引擎一致，已补充验收结论并关闭为 completed。</li>
+<li><a href="https://github.com/Jacksonhuf/enterprise_ai/issues/449">#449</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/471">#471</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/472">#472</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/473">#473</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/474">#474</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/475">#475</a>：已补充最终报告新路径、27 号总纲当前架构验收结论和 main 合入信息；状态保持 closed。</li>
+<li><a href="https://github.com/Jacksonhuf/enterprise_ai/issues/470">#470</a>：已补充报告与合入信息，保持开放继续跟踪设计契约与生产边界。</li>
+</ul>
 
 <h2>3. 单一示例与最终时序</h2>
 <div class="table-wrap"><table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody><tr><td>应用 / 发布</td><td>补货缺口验收 449 / <code>release_4816824ac99c5f96f1a0f3b8</code></td></tr><tr><td>模型</td><td><code>local-agent-449</code> → <code>deepseek-chat</code></td></tr><tr><td>工具 / 资产 / 服务</td><td><code>cognitive_get_asset_context + cognitive_call_service</code> / B1 <code>7877…</code> / <code>replenishment-gap@v1.1</code></td></tr><tr><td>会话 / 轮次 / 消息</td><td><code>session_55731098ebd935b4817fd2c0</code> / <code>turn_72668d190d859064f78be3da</code> / <code>message_492f25d6cde3fd5c92ce0944</code></td></tr><tr><td>执行 / 服务执行 / 任务</td><td><code>exe_62c972bee2ab4f888bdc3200a426c7bd</code> / <code>svc_de7d69d2cfe2f33095d67345</code> / <code>tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation</code></td></tr><tr><td>证据</td><td><code>evd_f039cc75c628473c9a6f438b47a7f1d2</code></td></tr></tbody></table></div>
