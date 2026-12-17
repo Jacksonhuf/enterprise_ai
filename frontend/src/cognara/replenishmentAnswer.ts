@@ -4,22 +4,6 @@ const replenishmentColumns = ["物料", "需求量", "当前可用", "原始缺�
 const amount = (value: unknown): boolean =>
   (typeof value === "string" || typeof value === "number") && /^\d+(?:\.\d+)?$/.test(String(value));
 
-const hardMetaQuestion = /什么意思|解释|为什么|怎么算|怎么来的|口径|来源|依据|限制|说明|含义|可信|靠谱|复核|如何理解/;
-const contextQuestion = /上下文/;
-const calculationQuestion = /多少|计算|重算|再算|算一下|算一次|查一下|核对|缺口|物料|需求|数量|订单|插单|延迟|上调|下调|改成|改为|增加到|提高到/;
-
-/**
- * Ask about the previous answer rather than requesting a new gap calculation.
- * These follow-ups must show the model's explanatory text instead of
- * replacing it with another copy of the replenishment service result.
- */
-export function isMetaFollowUp(question?: string): boolean {
-  const text = (question ?? "").trim();
-  if (!text) return false;
-  if (hardMetaQuestion.test(text)) return true;
-  return contextQuestion.test(text) && !calculationQuestion.test(text);
-}
-
 function contextNote(content?: string): string {
   return (content ?? "")
     .split(/\r?\n\s*\r?\n/)
@@ -63,14 +47,22 @@ function structuredContextNote(summaries?: ContextSummary[]): string {
   return [...new Set(notes)].join("\n\n");
 }
 
+/**
+ * Auxiliary metadata describing a verified replenishment service result.
+ *
+ * The model's own content is always the primary answer in the UI and in the
+ * clipboard. This function never decides visibility based on the user's
+ * question text: it only returns tool-outcome metadata (limitation and asset
+ * context scope) for messages that carry a successful, well-formed
+ * replenishment table, or null otherwise.
+ */
 export function replenishmentAnswer(message: {
   role?: "user" | "assistant";
   content?: string;
   content_redacted?: boolean;
   result?: ServiceResult | null;
   context_summaries?: ContextSummary[];
-}, question?: string) {
-  if (isMetaFollowUp(question)) return null;
+}) {
   const response = message.result;
   const table = response?.result;
   if (message.role !== "assistant" || message.content_redacted || response?.status !== "SUCCESS"
@@ -81,12 +73,7 @@ export function replenishmentAnswer(message: {
       || !table.rows.every(row => Array.isArray(row) && row.length === 4
         && typeof row[0] === "string" && row[0].trim() && row.slice(1).every(amount))) return null;
 
-  const shortages = table.rows.filter(row => /[1-9]/.test(String(row[3]))).length;
   return {
-    conclusion: shortages === 0
-      ? `已核对 ${table.rows.length} 种物料，均无原始缺口。`
-      : `已核对 ${table.rows.length} 种物料，其中 ${shortages} 种有原始缺口。`,
-    basis: typeof table.summary === "string" ? table.summary.trim() : "",
     limitation: "原始缺口未计入替代料、后续到货或采购取整，不等于下单数量，也不构成交期承诺。",
     contextNote: structuredContextNote(message.context_summaries) || contextNote(message.content),
   };

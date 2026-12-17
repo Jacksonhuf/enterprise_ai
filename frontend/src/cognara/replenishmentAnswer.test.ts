@@ -6,7 +6,7 @@ import type { Message } from "./types";
 
 const message: Message = {
   id: "answer", session_id: "session", role: "assistant", created_at: "", is_completed: true,
-  content: "**模型原文** | 另一张表 |",
+  content: "SO1002目标350，有以下物料缺口。",
   result: {
     service_execution_id: "service-execution", status: "SUCCESS",
     service_ref: { service_id: "replenishment-gap", version: "v1.1" }, step_executions: [],
@@ -18,21 +18,22 @@ const message: Message = {
   },
 };
 
-test("verified replenishment renders one result and copies the display rather than raw model Markdown", () => {
+test("verified replenishment returns limitation metadata and model content is copied first", () => {
   const view = replenishmentAnswer(message);
-  assert.equal(view?.conclusion, "已核对 2 种物料，其中 1 种有原始缺口。");
-  assert.match(view?.basis ?? "", /待产330/);
+  assert.ok(view, "should return non-null for valid service result");
+  assert.match(view.limitation, /替代料/);
   const copied = messageClipboardText(message, view);
+  // Model content is always first
+  assert.ok(copied.startsWith("SO1002目标350"), "model content must be first in clipboard");
   assert.match(copied, /芯片\t336\.6\t60\t276\.6/);
   assert.match(copied, /口径与限制/);
-  assert.doesNotMatch(copied, /模型原文|另一张表/);
 });
 
-test("context completeness note from the model answer is visible to copy without copying raw Markdown", () => {
+test("context completeness note from model answer is passed through to clipboard", () => {
   const noted: Message = {
     ...message,
     content:
-      "**模型原文** | 另一张表 |\n\n" +
+      "说明文字。\n\n" +
       "关于数据完整性的提示：该资产当前可读取的定义内容只覆盖部分模型结构，缺少其他内容类别。\n\n" +
       "其他正文。",
   };
@@ -41,14 +42,13 @@ test("context completeness note from the model answer is visible to copy without
   const copied = messageClipboardText(noted, view);
   assert.match(copied, /上下文范围/);
   assert.match(copied, /缺少其他内容类别/);
-  assert.doesNotMatch(copied, /模型原文|另一张表/);
 });
 
 test("a context limitation phrased as partial visibility is retained", () => {
   const noted: Message = {
     ...message,
     content:
-      "**模型原文** | 另一张表 |\n\n" +
+      "说明文字。\n\n" +
       "资产上下文方面存在两点限制，需提醒：模型结构为部分可见，且本次并未返回更深层内容。\n\n" +
       "其他正文。",
   };
@@ -56,13 +56,11 @@ test("a context limitation phrased as partial visibility is retained", () => {
   assert.match(view?.contextNote ?? "", /资产上下文方面存在两点限制/);
   const copied = messageClipboardText(noted, view);
   assert.match(copied, /上下文范围/);
-  assert.doesNotMatch(copied, /模型原文|另一张表/);
 });
 
 test("structured A4 context summary renders a deterministic business note", () => {
   const noted: Message = {
     ...message,
-    content: "**模型原文** | 另一张表 |",
     context_summaries: [{
       asset_id: "a".repeat(32),
       completeness: "LIMITED",
@@ -79,10 +77,9 @@ test("structured A4 context summary renders a deterministic business note", () =
   assert.match(view?.contextNote ?? "", /上下文已按预算截断/);
   const copied = messageClipboardText(noted, view);
   assert.match(copied, /上下文范围/);
-  assert.doesNotMatch(copied, /模型原文|另一张表/);
 });
 
-test("non-replenishment messages and unverified or malformed results keep their existing presentation", () => {
+test("non-replenishment messages and unverified or malformed results return null", () => {
   const result = message.result!;
   const table = result.result!;
   for (const item of [
@@ -95,20 +92,12 @@ test("non-replenishment messages and unverified or malformed results keep their 
   ]) assert.equal(replenishmentAnswer(item), null);
 });
 
-test("meta follow-ups keep the model explanation instead of repeating the structured gap result", () => {
-  for (const question of [
-    "这是什么意思：本次资产上下文范围：已提供：业务语义模型；未随上下文提供：业务运营资产、业务推理与行动资产、数据资源。",
-    "查看本次计算的来源与限制",
-    "为什么芯片缺口会这样",
-  ]) {
-    assert.equal(replenishmentAnswer(message, question), null, question);
-  }
-});
-
-test("a calculation request that mentions the asset context still uses the structured result", () => {
-  const view = replenishmentAnswer(
-    message,
-    "SO1002需求增加到350后，有多少物料缺口？请先读取资产上下文再计算。",
-  );
-  assert.equal(view?.conclusion, "已核对 2 种物料，其中 1 种有原始缺口。");
+test("replenishmentAnswer is question-agnostic: always returns structured metadata for valid service result", () => {
+  // The function no longer inspects the user's question. The LLM decides
+  // whether to call a tool; the frontend shows the model's content regardless.
+  // For every type of user question, if the service returned a valid table the
+  // auxiliary metadata is available (limitation + contextNote).
+  const view = replenishmentAnswer(message);
+  assert.ok(view, "valid replenishment result always yields metadata");
+  assert.match(view.limitation, /替代料/);
 });

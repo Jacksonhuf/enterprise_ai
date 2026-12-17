@@ -84,21 +84,16 @@
         <t-tag v-if="m.content_redacted" theme="warning" variant="light"
           >访问受限</t-tag
         >
-        <div v-if="!replenishmentAnswers.get(m.id)" class="message-content">{{ m.content }}</div>
+        <div v-if="m.content" class="message-content">{{ m.content }}</div>
         <t-alert
           v-if="resultNotice(m)"
           class="message-result-alert"
           :theme="resultNotice(m)?.tone"
           :message="resultNotice(m)?.message"
         />
-        <div v-if="m.result?.result?.rows && m.result?.result?.columns && !hiddenStructuredResults.has(m.id)" class="result-card">
-          <header v-if="replenishmentAnswers.get(m.id)" class="replenishment-conclusion">
-            <h3>结论</h3>
-            <p><strong>{{ replenishmentAnswers.get(m.id)?.conclusion }}</strong></p>
-            <p v-if="replenishmentAnswers.get(m.id)?.basis">{{ replenishmentAnswers.get(m.id)?.basis }}</p>
-          </header>
+        <div v-if="m.result?.result?.rows && m.result?.result?.columns" class="result-card tool-result">
           <div class="result-title">
-            物料原始缺口 <span class="badge">单位：件</span>
+            物料原始缺口 <span class="badge">单位：件</span><span class="result-source-label">工具计算结果</span>
           </div>
           <table class="data-table compact" aria-label="物料原始缺口结果">
             <thead>
@@ -376,7 +371,7 @@ import {
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
-import { isMetaFollowUp, replenishmentAnswer } from "../replenishmentAnswer";
+import { replenishmentAnswer } from "../replenishmentAnswer";
 import { serviceResultNotice } from "../serviceResultNotice";
 import {
   remoteCancelNotice,
@@ -545,29 +540,13 @@ const history = reactive(new MessageHistory(cursor => {
   });
 }));
 const messages = computed(() => history.items);
-const replenishmentState = computed(() => {
+const replenishmentAnswers = computed(() => {
   const answers = new Map<string, ReturnType<typeof replenishmentAnswer>>();
-  const hiddenResults = new Set<string>();
-  let lastUserQuestion = "";
   for (const message of messages.value) {
-    if (message.role === "user") {
-      lastUserQuestion = message.content ?? "";
-      continue;
-    }
-    const answer = replenishmentAnswer(message, lastUserQuestion);
-    answers.set(message.id, answer);
-    if (
-      !answer
-      && isMetaFollowUp(lastUserQuestion)
-      && message.result?.service_ref?.service_id === "replenishment-gap"
-    ) {
-      hiddenResults.add(message.id);
-    }
+    if (message.role !== "user") answers.set(message.id, replenishmentAnswer(message));
   }
-  return { answers, hiddenResults };
+  return answers;
 });
-const replenishmentAnswers = computed(() => replenishmentState.value.answers);
-const hiddenStructuredResults = computed(() => replenishmentState.value.hiddenResults);
 const initialLoading = ref(true);
 const sendBlocked = computed(() => initialLoading.value || !!loadError.value || running.value ||
   stopping.value || recovering.value || recoveryPending.value);

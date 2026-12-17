@@ -20,15 +20,14 @@ export function messageClipboardText(message: ClipboardMessage, structured?: Ret
   const table = message.result?.result;
   const columns = table?.columns ?? [];
   const rows = table?.rows ?? [];
-  if (!columns.length || !rows.length) return message.content;
-
-  return [
-    ...(structured ? ["结论", structured.conclusion, ...(structured.basis ? [structured.basis] : [])] : [message.content.trim()]),
-    "",
-    "结果表",
-    columns.map((column) => clipboardCell(column.name)).join("\t"),
-    ...rows.map((row) => row.map(clipboardCell).join("\t")),
-    ...(structured ? ["", "口径与限制", structured.limitation] : []),
-    ...(structured?.contextNote ? ["", "上下文范围", structured.contextNote] : []),
-  ].join("\n");
+  // The model's answer is always the primary content.
+  const parts: string[] = [message.content.trim()];
+  if (columns.length && rows.length) {
+    parts.push("", "结果表");
+    parts.push(columns.map((column) => clipboardCell(column.name)).join("\t"));
+    rows.forEach(row => parts.push(row.map(clipboardCell).join("\t")));
+  }
+  if (structured) parts.push("", "口径与限制", structured.limitation);
+  if (structured?.contextNote) parts.push("", "上下文范围", structured.contextNote);
+  return parts.join("\n");
 }
