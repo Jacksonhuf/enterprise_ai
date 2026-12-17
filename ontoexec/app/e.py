@@ -606,6 +606,14 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             _synthesize_commitment(scope, input_data, output)
         except Exception as exc:  # noqa: BLE001
             output["commitment_error"] = f"{type(exc).__name__}: {exc}"
+        if os.getenv("DE_ATP_REFERENCE", "").strip().lower() in ("1", "true", "yes"):
+            try:
+                from . import atp_bridge
+
+                if service_id in atp_bridge.SCENARIO_CODES:
+                    atp_bridge.apply(service_id, input_data, output)
+            except Exception as exc:  # noqa: BLE001
+                output["reference_atp_error"] = f"{type(exc).__name__}: {exc}"
 
     if failures:
         # 部分步骤失败但仍有可用输出 → PARTIAL（fail_policy=CONTINUE_WITH_PARTIAL）
@@ -643,7 +651,5 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         "execution_ids": execution_ids,
         "evidence_refs": evidence_refs,
     }
-
-
 
 

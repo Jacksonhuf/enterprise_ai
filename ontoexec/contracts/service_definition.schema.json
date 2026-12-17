@@ -7,8 +7,8 @@
   "additionalProperties": false,
   "required": ["service_id", "version", "kind", "purpose", "input_schema", "output_schema", "dependencies", "steps", "constraints"],
   "properties": {
-    "service_id": { "type": "string", "pattern": "^svc\\.[a-z0-9_.\\-]+$" },
-    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "service_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.\\-]*$" },
+    "version": { "type": "string", "pattern": "^v?\\d+\\.\\d+(?:\\.\\d+)?$" },
     "kind": { "type": "string", "enum": ["BASIC", "SCENARIO"] },
     "purpose": { "type": "string", "minLength": 4, "maxLength": 200 },
     "input_schema": { "type": "object" },
@@ -36,13 +36,14 @@
         "additionalProperties": false,
         "required": ["id", "type"],
         "properties": {
-          "id": { "type": "string", "pattern": "^s\\d+$" },
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
           "type": { "type": "string", "enum": ["D_CALL", "RULE", "TRANSFORM"] },
           "capability_type": {
             "enum": ["RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY", "DOCUMENT_RETRIEVAL", "BASIC_METRIC", "BASIC_RULE"]
           },
           "metric_ref": { "type": "string" },
           "rule_ref": { "type": "string" },
+          "target_asset": { "type": "string" },
           "payload": { "type": "object" },
           "inputs": { "type": "object" },
           "output_as": { "type": "string" },
@@ -55,6 +56,7 @@
         }
       }
     },
+    "output_commitment": { "type": "boolean" },
     "constraints": {
       "type": "object",
       "additionalProperties": false,

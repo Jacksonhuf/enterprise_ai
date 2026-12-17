@@ -928,8 +928,8 @@ def _status(code: str) -> int:
             "VERSION_INCOMPATIBLE": 409, "CAPABILITY_UNAVAILABLE": 422,
             "RESOURCE_LIMIT_EXCEEDED": 429, "EXECUTION_ERROR": 502,
             "EXECUTION_TIMEOUT": 504,
+            "IDEMPOTENCY_CONFLICT": 409,
             "INTERNAL_ERROR": 500}.get(code, 500)
-
 
 
 
