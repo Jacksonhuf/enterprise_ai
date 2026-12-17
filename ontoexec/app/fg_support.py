@@ -601,14 +601,17 @@ def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
     """与 F/G mockae 验证集对齐的合成缺口表（非生产数据）。"""
     if type(target_quantity) is not int or target_quantity < 1 or target_quantity > 100_000:
         raise DeError("INVALID_REQUEST", "数量必须为1至100000的正整数")
-    production = max(target_quantity - 20, 0)
+    finished_available = 20
+    production = max(target_quantity - finished_available, 0)
     rows: list[list[Any]] = []
+    material_factors: dict[str, str] = {}
     for name, factor, available in (
         ("芯片", 102, 60),
         ("电路板", 101, 320),
         ("外壳", 100, 260),
         ("测试套件", 100, 220),
     ):
+        material_factors[name] = _decimal_hundredths(factor)
         required = production * factor
         gap = max(required - available * 100, 0)
         rows.append(
@@ -617,7 +620,7 @@ def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
     chip_required = production * 102
     chip_gap = max(chip_required - 6000, 0)
     summary = (
-        f"SO1002目标数量{target_quantity}，成品可用20，待产{production}。"
+        f"SO1002目标数量{target_quantity}，成品可用{finished_available}，待产{production}。"
         f"芯片需求{_decimal_hundredths(chip_required)}，当前可用60，"
         f"原始缺口{_decimal_hundredths(chip_gap)}。"
     )
@@ -631,6 +634,12 @@ def calculate_so1002_table(target_quantity: int) -> dict[str, Any]:
         ],
         "rows": rows,
         "summary": summary,
+        "calculation_inputs": {
+            "target_quantity": target_quantity,
+            "finished_available": finished_available,
+            "production_quantity": production,
+            "material_factors": material_factors,
+        },
     }
 
 
@@ -650,15 +659,26 @@ def validate_service_arguments(defn: dict[str, Any], arguments: dict[str, Any]) 
     )
 
 
-def evaluate_so1002_rule(inputs: dict[str, Any]) -> dict[str, Any]:
+def evaluate_so1002_rule(inputs: dict[str, Any], ctx: dict[str, Any] | None = None) -> dict[str, Any]:
     order = inputs.get("order_id")
     qty = inputs.get("target_quantity")
     if order != "SO1002":
         raise DeError("INVALID_REQUEST", "验证集未包含该订单")
     if type(qty) is not int:
         raise DeError("INVALID_REQUEST", "数量必须为整数")
+    if ((ctx or {}).get("asset", {}).get("config_ref", {}).get("key", {})
+            .get("mapping_id") == "abc-val-replenishment"):
+        from .replenishment_service import run
+
+        return run(order, qty, ctx)
     table = calculate_so1002_table(qty)
     return {"value": True, "detail": table}
+
+
+def _replenishment_asset() -> str:
+    import os
+
+    return os.getenv("DE_REPLENISHMENT_ASSET", VALIDATION_RULE_ASSET_ID)
 
 
 FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
@@ -686,7 +706,7 @@ FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
             "id": "gap-calculation",
             "type": "RULE",
             "rule_ref": "rule.fg.so1002_replenishment",
-			"target_asset": VALIDATION_RULE_ASSET_ID,
+            "target_asset": _replenishment_asset(),
             "inputs": {
                 "order_id": "$input.order_id",
                 "target_quantity": "$input.target_quantity",
@@ -1022,27 +1042,93 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
             }
         )
     upstream = evidence.get("upstream") or {}
+    governed_source = None
     result_digest = evidence.get("result_digest", "")
+    rules = [dict(rule) if isinstance(rule, dict) else rule
+             for rule in (evidence.get("rules_applied") or [])]
+    # Publish only the known validation table, from the authorized task and
+    # the exact result covered by this evidence. Never project arbitrary detail.
+    for rule in rules:
+        if isinstance(rule, dict):
+            rule.pop("detail", None)
+    if (task and len(rules) == 1 and isinstance(rules[0], dict)
+            and rules[0].get("id") == "rule.fg.so1002_replenishment"):
+        from .d3 import _digest
+
+        try:
+            task_result = loads_json(task["result"]) if task.get("result") else {}
+        except ValueError:
+            task_result = {}
+        if (isinstance(task_result, dict) and task_result.get("execution_id") == execution_id
+                and task_result.get("task_id") == evidence.get("task_id")
+                and task_result.get("status") == "SUCCESS"):
+            data = task_result.get("data")
+            detail = data.get("detail") if isinstance(data, dict) and _digest(data) == result_digest else None
+            if isinstance(detail, dict) and detail.get("type") == "TABLE":
+                columns, rows = detail.get("columns"), detail.get("rows")
+                names = ["物料", "需求量", "当前可用", "原始缺口"]
+                if (isinstance(columns, list) and all(isinstance(col, dict) for col in columns)
+                        and [col.get("name") for col in columns] == names
+                        and isinstance(rows, list) and 0 < len(rows) <= 4
+                        and all(isinstance(row, list) and len(row) == 4
+                                and row[0] in ("芯片", "电路板", "外壳", "测试套件")
+                                and all(re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,4})?", str(q)) for q in row[1:])
+                                for row in rows)):
+                    projected = {"columns": [{"name": name} for name in names], "rows": rows}
+                    inputs = detail.get("calculation_inputs")
+                    if isinstance(inputs, dict):
+                        factors = inputs.get("material_factors")
+                        quantity_fields = ("target_quantity", "finished_available", "production_quantity")
+                        if (all(type(inputs.get(key)) in (int, str)
+                                and re.fullmatch(r"[0-9]{1,18}(?:\.[0-9]{1,6})?", str(inputs[key]))
+                                for key in quantity_fields)
+                                and isinstance(factors, dict)
+                                and all(isinstance(factors.get(row[0]), str)
+                                        and re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,4})?", factors[row[0]])
+                                        for row in rows)):
+                            projected["calculation_inputs"] = {
+                                **{key: inputs[key] for key in quantity_fields},
+                                "material_factors": {row[0]: factors[row[0]] for row in rows},
+                            }
+                    receipts = detail.get("c2_receipts")
+                    if (isinstance(receipts, list) and receipts and upstream.get("source") == "GOVERNED_C2"):
+                        governed_source = {"source": "GOVERNED_C2", "package": "订单、物料清单及可用库存",
+                                           "as_of": detail.get("snapshot_date")}
+                        projected["c2_query_count"] = len(receipts)
+                        finished_item = detail.get("finished_item_id")
+                        if isinstance(finished_item, str) and re.fullmatch(r"[A-Z0-9_-]{1,48}", finished_item):
+                            projected["finished_item_id"] = finished_item
+                    as_of = (governed_source or {}).get("as_of") or (evidence.get("data_snapshot") or {}).get("as_of")
+                    if isinstance(as_of, str) and re.match(r"^\d{4}-\d{2}-\d{2}(T|$)", as_of):
+                        projected["snapshot_date"] = as_of[:10]
+                    rules[0]["detail"] = projected
+    effective_status = status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS"
+    source_reference = governed_source or {
+        "source": upstream.get("source", "ontoexec"),
+        "package": upstream.get("package", "D/E execution evidence"),
+        "as_of": upstream.get("b1_class") or evidence.get("executed_at"),
+    }
+    from .business_evidence_contract import business_evidence as build_business_evidence
+
+    business = build_business_evidence(
+        execution_id=execution_id, status=effective_status, rules=rules,
+        source_reference=source_reference, result_digest=result_digest,
+    )
     return {
         "execution_id": execution_id,
-        "status": status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS",
+        "status": effective_status,
         "actual_dependencies": deps,
-        "source_references": [
-            {
-                "source": upstream.get("source", "ontoexec"),
-                "package": upstream.get("package", "D/E execution evidence"),
-                "as_of": upstream.get("b1_class") or evidence.get("executed_at"),
-            }
-        ],
+        "source_references": [source_reference],
         "calculation_basis": {
             "steps": evidence.get("steps") or evidence.get("plan") or [],
-            "rules_applied": evidence.get("rules_applied") or [],
+            "rules_applied": rules,
             "result_digest": result_digest,
             "limitations": [
-                "证据来自 D/E 平台库；不等同于 G2 审计回传",
+                "此处仅展示本次处理记录，不代表已完成独立审计。",
             ],
         },
         "redactions": list(evidence.get("redactions") or []),
+        "business_evidence": business,
     }
 
 

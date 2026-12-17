@@ -1,0 +1,66 @@
+{
+ "case": "CHAT-plan-d-capacity-bottleneck",
+ "query": "SMT-01本周产能爆满，这张单还能承诺4月12日吗？",
+ "session_id": "session_808b75bd63aa2e0efaf96bc2",
+ "http_status": 200,
+ "elapsed_ms": 3751,
+ "events": [
+  {
+   "event": "agent_query",
+   "data": {
+    "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+    "message_id": "message_c31369d4020ce7f6f17c3b9c",
+    "query": "SMT-01本周产能爆满，这张单还能承诺4月12日吗？",
+    "turn_id": "turn_0861489a7d707b2815ac74d3"
+   }
+  },
+  {
+   "event": "answer",
+   "data": {
+    "authorization_profile": 1,
+    "id": "message_c31369d4020ce7f6f17c3b9c",
+    "session_id": "session_808b75bd63aa2e0efaf96bc2",
+    "role": "assistant",
+    "content": "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。",
+    "created_at": "2026-12-17T11:35:57.645868724Z",
+    "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+    "turn_id": "turn_0861489a7d707b2815ac74d3",
+    "is_completed": true
+   }
+  },
+  {
+   "event": "done",
+   "data": {
+    "done": true,
+    "message_id": "message_c31369d4020ce7f6f17c3b9c"
+   }
+  }
+ ],
+ "answer": {
+  "authorization_profile": 1,
+  "id": "message_c31369d4020ce7f6f17c3b9c",
+  "session_id": "session_808b75bd63aa2e0efaf96bc2",
+  "role": "assistant",
+  "content": "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。",
+  "created_at": "2026-12-17T11:35:57.645868724Z",
+  "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+  "turn_id": "turn_0861489a7d707b2815ac74d3",
+  "is_completed": true
+ },
+ "trace": [
+  {
+   "at": "2026-12-17T11:36:01.382Z",
+   "module": "F/G",
+   "action": "agent_chat",
+   "result": "OK",
+   "trace_id": "request_195ddd928b850beab0884a83",
+   "request_id": "request_195ddd928b850beab0884a83",
+   "input": {
+    "session_id": "session_808b75bd63aa2e0efaf96bc2"
+   },
+   "output": {
+    "http_status": 200
+   }
+  }
+ ]
+}

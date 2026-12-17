@@ -1,0 +1,382 @@
+{
+ "label": "400",
+ "session_id": "session_5433f9e3199920f79cac8b2c",
+ "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+ "message_id": "message_5b2f94a2268de24b524b61dd",
+ "owner": {
+  "url": "http://127.0.0.1:8080/api/v1/cognitive/evidence/<execution_id>?session_id=session_5433f9e3199920f79cac8b2c&message_id=message_5b2f94a2268de24b524b61dd",
+  "status": 200,
+  "elapsed_ms": 366,
+  "body": {
+   "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+   "status": "SUCCESS",
+   "actual_dependencies": [
+    {
+     "type": "ASSET",
+     "id": "7877fb757aed4d6dadbe9abf149e5329",
+     "version": "1.1.1"
+    }
+   ],
+   "source_references": [
+    {
+     "source": "GOVERNED_C2",
+     "package": "订单、物料清单及可用库存",
+     "as_of": "2026-04-02"
+    }
+   ],
+   "calculation_basis": {
+    "steps": [
+     {
+      "step": 1,
+      "capability_type": "BASIC_RULE",
+      "adapter": "rule",
+      "rule_ref": "rule.fg.so1002_replenishment",
+      "ref": "rule.fg.so1002_replenishment",
+      "duration_ms": 37503,
+      "ok": true
+     }
+    ],
+    "rules_applied": [
+     {
+      "id": "rule.fg.so1002_replenishment",
+      "version": "1.0.0",
+      "inputs": {
+       "order_id": "SO1002",
+       "target_quantity": 400
+      },
+      "result": true,
+      "detail": {
+       "columns": [
+        {
+         "name": "物料"
+        },
+        {
+         "name": "需求量"
+        },
+        {
+         "name": "当前可用"
+        },
+        {
+         "name": "原始缺口"
+        }
+       ],
+       "rows": [
+        [
+         "芯片",
+         "387.6",
+         "60",
+         "327.6"
+        ],
+        [
+         "电路板",
+         "383.8",
+         "320",
+         "63.8"
+        ],
+        [
+         "外壳",
+         "380",
+         "260",
+         "120"
+        ],
+        [
+         "测试套件",
+         "380",
+         "220",
+         "160"
+        ]
+       ],
+       "calculation_inputs": {
+        "target_quantity": 400,
+        "finished_available": "20.0000",
+        "production_quantity": "380.0000",
+        "material_factors": {
+         "芯片": "1.02",
+         "电路板": "1.01",
+         "外壳": "1",
+         "测试套件": "1"
+        }
+       },
+       "c2_query_count": 11,
+       "finished_item_id": "FG_A100",
+       "snapshot_date": "2026-04-02"
+      }
+     }
+    ],
+    "result_digest": "sha256:ae0ce8a865b4ba8ba4392e89c4bc35679f3ab617ea8f01c3444a47a185b7535a",
+    "limitations": [
+     "此处仅展示本次处理记录，不代表已完成独立审计。"
+    ]
+   },
+   "redactions": [],
+   "business_evidence": {
+    "contract": "de.business-evidence/1.0",
+    "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+    "status": "SUCCESS",
+    "answer": {
+     "type": "table",
+     "columns": [
+      {
+       "name": "物料"
+      },
+      {
+       "name": "需求量"
+      },
+      {
+       "name": "当前可用"
+      },
+      {
+       "name": "原始缺口"
+      }
+     ],
+     "rows": [
+      [
+       "芯片",
+       "387.6",
+       "60",
+       "327.6"
+      ],
+      [
+       "电路板",
+       "383.8",
+       "320",
+       "63.8"
+      ],
+      [
+       "外壳",
+       "380",
+       "260",
+       "120"
+      ],
+      [
+       "测试套件",
+       "380",
+       "220",
+       "160"
+      ]
+     ],
+     "summary": ""
+    },
+    "flow": [
+     {
+      "order": 1,
+      "business_step": "读取业务资料",
+      "what": "核对订单及其关联的成品、物料清单和可用库存",
+      "why": "确认物料需求和可用库存对应本次测算的订单口径",
+      "result": "核对订单 SO1002，确认可用成品 20.0000 件（业务时点 2026-04-02）。",
+      "data_sources": [
+       {
+        "name": "受权订单、物料清单及可用库存",
+        "as_of": "2026-04-02"
+       }
+      ]
+     },
+     {
+      "order": 2,
+      "business_step": "应用业务规则",
+      "what": "按业务口径计算物料需求和原始缺口",
+      "why": "先明确怎么计算，再核对结果是否覆盖了用户关心的问题",
+      "result": "先从目标订单数量中扣除可用成品，得到需要生产的数量；再按物料清单中的用量和损耗计算各物料需求，扣除该物料的可用库存，得到原始缺口。"
+     },
+     {
+      "order": 3,
+      "business_step": "核对数据来源",
+      "what": "确认数据时点、使用范围和未纳入的因素",
+      "why": "避免把业务快照误当成实时库存，也说明哪些情况不能据此推断",
+      "result": "本次使用受权订单、物料清单及可用库存（业务时点 2026-04-02）。库存是业务快照，不是实时库存。"
+     },
+     {
+      "order": 4,
+      "business_step": "形成业务结论",
+      "what": "汇总待生产数量、各物料原始缺口和限制条件",
+      "why": "把计算结果还原成可核对的业务结论，而不是只给一段解释",
+      "result": "目标 400 件，可用成品 20.0000 件，待生产 380.0000 件；材料清单共 4 种。"
+     }
+    ],
+    "basis": {
+     "limits": [
+      "未纳入替代料、后续到货和采购取整",
+      "原始缺口不等于下单数量，也不构成交期承诺",
+      "此处仅展示本次处理记录，不代表已完成独立审计。"
+     ]
+    },
+    "verification": {
+     "result_digest": "sha256:ae0ce8a865b4ba8ba4392e89c4bc35679f3ab617ea8f01c3444a47a185b7535a"
+    }
+   }
+  },
+  "trace": []
+ },
+ "graph": {
+  "url": "http://127.0.0.1:8080/api/v1/cognitive/evidence/<execution_id>/graph?session_id=session_5433f9e3199920f79cac8b2c&message_id=message_5b2f94a2268de24b524b61dd",
+  "status": 200,
+  "elapsed_ms": 486,
+  "body": {
+   "contract_revision": "de.evidence-graph.v1",
+   "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+   "evidence_refs": [
+    {
+     "evidence_id": "evd_d59c2bc980b8476f9975a829fcbe29af",
+     "task_id": "tsk_svc_eda8eb9e566d58ac06005073_gap-calculation",
+     "asset": "7877fb757aed4d6dadbe9abf149e5329",
+     "version": "1.1.1",
+     "as_of": "2026-04-02T08:00:00+08:00",
+     "capability": "BASIC_RULE"
+    }
+   ],
+   "graph": {
+    "graph_id": "deg_7a6aa5860421",
+    "nodes": [
+     {
+      "id": "asset:7877fb757aed4d6dadbe9abf149e5329",
+      "type": "业务对象",
+      "content": "7877fb757aed4d6dadbe9abf149e5329 · 版本 1.1.1",
+      "properties": {
+       "kind": "B1"
+      }
+     },
+     {
+      "id": "rule:rule.fg.so1002_replenishment",
+      "type": "业务规则",
+      "content": "规则 so1002_replenishment",
+      "properties": {
+       "规则内容": "当订单需求增加后，先扣除成品可用量，再按 BOM 计算物料需求；出现缺口时提示人工复核。"
+      }
+     }
+    ],
+    "edges": [
+     {
+      "source_id": "rule:rule.fg.so1002_replenishment",
+      "target_id": "asset:7877fb757aed4d6dadbe9abf149e5329",
+      "type": "判定依据",
+      "weight": 1.0
+     }
+    ],
+    "refs": [
+     {
+      "evidence_id": "evd_d59c2bc980b8476f9975a829fcbe29af",
+      "task_id": "tsk_svc_eda8eb9e566d58ac06005073_gap-calculation",
+      "asset": "7877fb757aed4d6dadbe9abf149e5329",
+      "version": "1.1.1",
+      "as_of": "2026-04-02T08:00:00+08:00",
+      "capability": "BASIC_RULE"
+     }
+    ],
+    "stats": {
+     "nodes": 2,
+     "edges": 1,
+     "evidence": 1,
+     "decisions": 0
+    }
+   },
+   "read_only": true
+  },
+  "trace": []
+ },
+ "outsider": {
+  "url": "http://127.0.0.1:8080/api/v1/cognitive/evidence/<execution_id>?session_id=session_5433f9e3199920f79cac8b2c&message_id=message_5b2f94a2268de24b524b61dd",
+  "status": 404,
+  "elapsed_ms": 29,
+  "body": {
+   "error": {
+    "code": "ASSET_UNAVAILABLE",
+    "message": "会话不存在或不可访问",
+    "retryable": false
+   },
+   "request_id": "request_2b4c493e3e34b1ef0ae6b170"
+  },
+  "trace": []
+ },
+ "unbound": {
+  "url": "http://127.0.0.1:8080/api/v1/cognitive/evidence/<execution_id>",
+  "status": 404,
+  "elapsed_ms": 23,
+  "body": {
+   "error": {
+    "code": "ASSET_UNAVAILABLE",
+    "message": "会话不存在或不可访问",
+    "retryable": false
+   },
+   "request_id": "request_2e61529ceeeb5779b92a49ba"
+  },
+  "trace": []
+ },
+ "unknown": {
+  "url": "http://127.0.0.1:8080/api/v1/cognitive/evidence/<execution_id>?session_id=session_5433f9e3199920f79cac8b2c&message_id=message_wrong",
+  "status": 404,
+  "elapsed_ms": 27,
+  "body": {
+   "error": {
+    "code": "ASSET_UNAVAILABLE",
+    "message": "证据与消息关联不存在",
+    "retryable": false
+   },
+   "request_id": "request_cbe9f38e1e11b4cdf103bdde"
+  },
+  "trace": []
+ },
+ "owner_summary": {
+  "top_keys": [
+   "actual_dependencies",
+   "business_evidence",
+   "calculation_basis",
+   "execution_id",
+   "redactions",
+   "source_references",
+   "status"
+  ],
+  "business_contract": "de.business-evidence/1.0",
+  "business_status": "SUCCESS",
+  "answer": {
+   "type": "table",
+   "columns": [
+    {
+     "name": "物料"
+    },
+    {
+     "name": "需求量"
+    },
+    {
+     "name": "当前可用"
+    },
+    {
+     "name": "原始缺口"
+    }
+   ],
+   "rows": [
+    [
+     "芯片",
+     "387.6",
+     "60",
+     "327.6"
+    ],
+    [
+     "电路板",
+     "383.8",
+     "320",
+     "63.8"
+    ],
+    [
+     "外壳",
+     "380",
+     "260",
+     "120"
+    ],
+    [
+     "测试套件",
+     "380",
+     "220",
+     "160"
+    ]
+   ],
+   "summary": ""
+  },
+  "flow_count": 4,
+  "basis_keys": [
+   "limits"
+  ],
+  "verification": {
+   "result_digest": "sha256:ae0ce8a865b4ba8ba4392e89c4bc35679f3ab617ea8f01c3444a47a185b7535a"
+  }
+ }
+}

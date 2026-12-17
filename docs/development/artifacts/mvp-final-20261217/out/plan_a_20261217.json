@@ -1,0 +1,2536 @@
+{
+  "base": "http://127.0.0.1:8033",
+  "results": [
+    {
+      "scenario": "A",
+      "title": "客户加急插单",
+      "service_id": "svc.scenario.rush-insert",
+      "input": {
+        "order_id": "SO1001"
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "can_commit": true,
+        "gap": 409.2,
+        "earliest": "2026-04-08",
+        "confidence": 61.0,
+        "risk_level": "High",
+        "reason_chain": [
+          "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+          "物料 COMP_CHIP_X1 缺口 409，最早依赖在途到货 2026-04-07。",
+          "物料 COMP_BOARD_A 无在途库存，需要按标准采购提前期 5 天补料。",
+          "物料 COMP_CASE_A 无在途库存，需要按标准采购提前期 4 天补料。",
+          "物料 COMP_TESTKIT 无在途库存，需要按标准采购提前期 5 天补料。",
+          "按 Standard 路线排产，最早完工日期为 2026-04-09。",
+          "若允许加班，可进一步压缩等待时间，但会增加额外成本。"
+        ],
+        "commitment": {
+          "date": "2026-04-08",
+          "type": "加班",
+          "commitment_type": "Overtime",
+          "confidence": 61.0,
+          "risk": "High",
+          "cost": 3680.0,
+          "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。"
+        },
+        "gaps": [
+          {
+            "item": "COMP_CHIP_X1",
+            "required": 469.2,
+            "available": 60.0,
+            "gap": 409.2,
+            "material_ready_date": "2026-04-07"
+          },
+          {
+            "item": "COMP_BOARD_A",
+            "required": 464.6,
+            "available": 320.0,
+            "gap": 144.6,
+            "material_ready_date": "2026-04-07"
+          },
+          {
+            "item": "COMP_CASE_A",
+            "required": 460.0,
+            "available": 260.0,
+            "gap": 200.0,
+            "material_ready_date": "2026-04-06"
+          },
+          {
+            "item": "COMP_TESTKIT",
+            "required": 460.0,
+            "available": 220.0,
+            "gap": 240.0,
+            "material_ready_date": "2026-04-07"
+          }
+        ],
+        "options": [
+          {
+            "name": "标准",
+            "type": "Standard",
+            "date": "2026-04-09",
+            "confidence": 64.0,
+            "cost": 0,
+            "risk": "High",
+            "recommended": false
+          },
+          {
+            "name": "加班",
+            "type": "Overtime",
+            "date": "2026-04-08",
+            "confidence": 61.0,
+            "cost": 3680.0,
+            "risk": "High",
+            "recommended": true
+          },
+          {
+            "name": "替代路线",
+            "type": "AlternativeRouting",
+            "date": "2026-04-09",
+            "confidence": 59.0,
+            "cost": 2300.0,
+            "risk": "High",
+            "recommended": false
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 480.0,
+          "fg_available": 20.0,
+          "produce_qty": 460.0,
+          "total_gap": 993.8,
+          "earliest_arrival": "2026-04-07"
+        },
+        "date_basis": "ORDER_REQUESTED",
+        "load": [
+          {
+            "work_center": "WC_SMT_01",
+            "hours": 7.6,
+            "daily_capacity": 14.4,
+            "overtime_capacity": 4.0
+          },
+          {
+            "work_center": "WC_ASM_01",
+            "hours": 5.0,
+            "daily_capacity": 17.1,
+            "overtime_capacity": 3.0
+          },
+          {
+            "work_center": "WC_TEST_01",
+            "hours": 3.7,
+            "daily_capacity": 12.88,
+            "overtime_capacity": 2.0
+          },
+          {
+            "work_center": "WC_PACK_01",
+            "hours": 2.22,
+            "daily_capacity": 19.4,
+            "overtime_capacity": 2.0
+          }
+        ],
+        "confidence_basis": {
+          "model": "reference",
+          "adjustments": [
+            "无加班 +0"
+          ]
+        },
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。",
+        "atp_summary": {
+          "order": {
+            "order_id": "SO1001",
+            "customer_id": "CUST_VIP_01",
+            "item_id": "FG_A100",
+            "quantity": 180.0,
+            "requested_date": "2026-04-10",
+            "committed_date": "2026-04-10",
+            "order_priority": 1,
+            "order_type": "Rush",
+            "status": "Confirmed",
+            "created_at": "2026-04-01 09:00:00",
+            "customer_name": "华东终端集团",
+            "priority_level": "VIP",
+            "penalty_threshold_days": 2,
+            "penalty_rate": 0.08,
+            "delivery_reliability": 0.97,
+            "complaint_sensitivity": "High",
+            "item_name": "智能网关A100",
+            "item_category": "MTO",
+            "safety_stock": 20.0,
+            "min_order_quantity": 50.0
+          },
+          "event_type": "urgent_insert_order",
+          "requested_date": "2026-04-10",
+          "target_quantity": 480.0,
+          "available_finished_qty": 20.0,
+          "required_production_qty": 460.0,
+          "material_ready_date": "2026-04-07",
+          "shortages": [
+            {
+              "item_id": "COMP_CHIP_X1",
+              "needed_qty": 469.2,
+              "available_qty": 60.0,
+              "gap_qty": 409.2,
+              "material_ready_date": "2026-04-07"
+            },
+            {
+              "item_id": "COMP_BOARD_A",
+              "needed_qty": 464.6,
+              "available_qty": 320.0,
+              "gap_qty": 144.6,
+              "material_ready_date": "2026-04-07"
+            },
+            {
+              "item_id": "COMP_CASE_A",
+              "needed_qty": 460.0,
+              "available_qty": 260.0,
+              "gap_qty": 200.0,
+              "material_ready_date": "2026-04-06"
+            },
+            {
+              "item_id": "COMP_TESTKIT",
+              "needed_qty": 460.0,
+              "available_qty": 220.0,
+              "gap_qty": 240.0,
+              "material_ready_date": "2026-04-07"
+            }
+          ],
+          "supplier_risks": [
+            {
+              "item_id": "COMP_BOARD_A",
+              "supplier_id": "SUP002",
+              "supplier_name": "PCB板供应商",
+              "on_time_rate": 0.94,
+              "single_source_flag": false
+            },
+            {
+              "item_id": "COMP_CASE_A",
+              "supplier_id": "SUP003",
+              "supplier_name": "结构件供应商",
+              "on_time_rate": 0.96,
+              "single_source_flag": false
+            },
+            {
+              "item_id": "COMP_CHIP_X1",
+              "supplier_id": "SUP001",
+              "supplier_name": "芯片核心供应商",
+              "on_time_rate": 0.79,
+              "single_source_flag": true
+            },
+            {
+              "item_id": "COMP_TESTKIT",
+              "supplier_id": "SUP002",
+              "supplier_name": "PCB板供应商",
+              "on_time_rate": 0.94,
+              "single_source_flag": false
+            }
+          ],
+          "alternatives_used": [],
+          "standard_detail": {
+            "wc_load_snapshot": [
+              {
+                "wc_id": "WC_SMT_01",
+                "wc_name": "SMT-01贴片线",
+                "work_date": "2026-04-07",
+                "existing_load_hours": 0.0,
+                "used_hours": 14.4,
+                "utilization": 0.9
+              },
+              {
+                "wc_id": "WC_SMT_01",
+                "wc_name": "SMT-01贴片线",
+                "work_date": "2026-04-08",
+                "existing_load_hours": 0.0,
+                "used_hours": 3.7,
+                "utilization": 0.23
+              },
+              {
+                "wc_id": "WC_ASM_01",
+                "wc_name": "组装线-01",
+                "work_date": "2026-04-08",
+                "existing_load_hours": 2.8,
+                "used_hours": 12.4,
+                "utilization": 0.95
+              },
+              {
+                "wc_id": "WC_ASM_01",
+                "wc_name": "组装线-01",
+                "work_date": "2026-04-09",
+                "existing_load_hours": 0.0,
+                "used_hours": 0.1,
+                "utilization": 0.01
+              },
+              {
+                "wc_id": "WC_TEST_01",
+                "wc_name": "测试线-01",
+                "work_date": "2026-04-09",
+                "existing_load_hours": 0.0,
+                "used_hours": 9.7,
+                "utilization": 0.61
+              },
+              {
+                "wc_id": "WC_PACK_01",
+                "wc_name": "包装线-01",
+                "work_date": "2026-04-09",
+                "existing_load_hours": 0.0,
+                "used_hours": 5.82,
+                "utilization": 0.32
+              }
+            ],
+            "bottleneck_pressure": 0.95
+          },
+          "recommended": {
+            "commitment_type": "Overtime",
+            "committed_date": "2026-04-08",
+            "confidence_score": 61.0,
+            "risk_level": "High",
+            "cost_impact": 3680.0,
+            "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。",
+            "reason_chain": [
+              "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+              "物料 COMP_CHIP_X1 缺口 409，最早依赖在途到货 2026-04-07。",
+              "物料 COMP_BOARD_A 无在途库存，需要按标准采购提前期 5 天补料。",
+              "物料 COMP_CASE_A 无在途库存，需要按标准采购提前期 4 天补料。",
+              "物料 COMP_TESTKIT 无在途库存，需要按标准采购提前期 5 天补料。",
+              "按 Standard 路线排产，最早完工日期为 2026-04-09。",
+              "若允许加班，可进一步压缩等待时间，但会增加额外成本。"
+            ],
+            "impact_objects": [
+              {
+                "type": "order",
+                "id": "SO1001",
+                "label": "SO1001"
+              },
+              {
+                "type": "customer",
+                "id": "CUST_VIP_01",
+                "label": "华东终端集团"
+              },
+              {
+                "type": "item",
+                "id": "FG_A100",
+                "label": "智能网关A100"
+              },
+              {
+                "type": "item",
+                "id": "COMP_CHIP_X1",
+                "label": "COMP_CHIP_X1"
+              },
+              {
+                "type": "item",
+                "id": "COMP_BOARD_A",
+                "label": "COMP_BOARD_A"
+              },
+              {
+                "type": "item",
+                "id": "COMP_CASE_A",
+                "label": "COMP_CASE_A"
+              },
+              {
+                "type": "item",
+                "id": "COMP_TESTKIT",
+                "label": "COMP_TESTKIT"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_SMT_01",
+                "label": "SMT-01贴片线"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_ASM_01",
+                "label": "组装线-01"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_TEST_01",
+                "label": "测试线-01"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_PACK_01",
+                "label": "包装线-01"
+              }
+            ],
+            "narrative": "建议采用 Overtime 方案，当前可承诺日期为 2026-04-08，置信度 61.0，风险等级 High。"
+          },
+          "alternatives": [
+            {
+              "commitment_type": "Standard",
+              "committed_date": "2026-04-09",
+              "confidence_score": 64.0,
+              "risk_level": "High",
+              "cost_impact": 0,
+              "summary": "按标准库存与标准路线承诺。"
+            },
+            {
+              "commitment_type": "Overtime",
+              "committed_date": "2026-04-08",
+              "confidence_score": 61.0,
+              "risk_level": "High",
+              "cost_impact": 3680.0,
+              "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。"
+            },
+            {
+              "commitment_type": "AlternativeRouting",
+              "committed_date": "2026-04-09",
+              "confidence_score": 59.0,
+              "risk_level": "High",
+              "cost_impact": 2300.0,
+              "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+            }
+          ]
+        },
+        "reasoning_trace": [
+          {
+            "step": "S1",
+            "title": "识别场景对象",
+            "details": [
+              "定位订单 SO1001，客户 华东终端集团，成品 FG_A100 / 智能网关A100。",
+              "事件类型为 urgent_insert_order，客户要求交期 2026-04-10。"
+            ],
+            "rule_ids": [
+              "Ontology:CustomerOrder",
+              "Ontology:Customer",
+              "Ontology:FinishedItem"
+            ],
+            "objects": [
+              "SO1001",
+              "CUST_VIP_01",
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S2",
+            "title": "加载基础对象数据",
+            "details": [
+              "读取库存对象 9 条，用于计算 available_qty。",
+              "读取 BOM 组件 4 条，用于展开物料需求。",
+              "读取供应商映射 6 条，用于判断提前期和风险。",
+              "读取标准工艺路线 1 条，替代路线 1 条。"
+            ],
+            "rule_ids": [
+              "CR-01",
+              "CR-02",
+              "CR-03",
+              "ALT-01"
+            ],
+            "objects": [
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S3",
+            "title": "执行成品库存可承诺判断",
+            "details": [
+              "目标需求数量 480，成品可用库存 20。",
+              "库存可直接覆盖 20，剩余需生产补足 460。",
+              "这里应用的是 Inventory.available_qty 语义，而不是 on_hand_qty。"
+            ],
+            "rule_ids": [
+              "CR-01",
+              "Inventory.available_qty"
+            ],
+            "objects": [
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S4",
+            "title": "展开 BOM 并计算物料缺口",
+            "details": [
+              "针对需生产数量 460 展开物料需求。",
+              "展开 BOM 子项 COMP_CHIP_X1：单位用量 1.0，损耗系数 1.02。",
+              "展开 BOM 子项 COMP_BOARD_A：单位用量 1.0，损耗系数 1.01。",
+              "展开 BOM 子项 COMP_CASE_A：单位用量 1.0，损耗系数 1.0。",
+              "展开 BOM 子项 COMP_TESTKIT：单位用量 1.0，损耗系数 1.0。",
+              "识别短缺项目 4 条，物料最晚齐套日期推演为 2026-04-07。"
+            ],
+            "rule_ids": [
+              "BOMLevel.quantity_per",
+              "BOMLevel.scrap_factor",
+              "CR-03"
+            ],
+            "objects": [
+              "COMP_CHIP_X1",
+              "COMP_BOARD_A",
+              "COMP_CASE_A",
+              "COMP_TESTKIT"
+            ]
+          },
+          {
+            "step": "S6",
+            "title": "评估供应风险",
+            "details": [
+              "识别供应风险对象 COMP_BOARD_A -> PCB板供应商，准时率 0.94，单一来源 False。",
+              "识别供应风险对象 COMP_CASE_A -> 结构件供应商，准时率 0.96，单一来源 False。",
+              "识别供应风险对象 COMP_CHIP_X1 -> 芯片核心供应商，准时率 0.79，单一来源 True。",
+              "识别供应风险对象 COMP_TESTKIT -> PCB板供应商，准时率 0.94，单一来源 False。"
+            ],
+            "rule_ids": [
+              "RISK-01"
+            ],
+            "objects": [
+              "SUP002",
+              "SUP003",
+              "SUP001",
+              "SUP002"
+            ]
+          },
+          {
+            "step": "S7",
+            "title": "按标准路线进行产能排程",
+            "details": [
+              "标准路线最早完工日期 2026-04-09。",
+              "工序工作中心 SMT-01贴片线 在 2026-04-07 使用 14.4 小时，利用率 0.9。",
+              "工序工作中心 SMT-01贴片线 在 2026-04-08 使用 3.7 小时，利用率 0.23。",
+              "工序工作中心 组装线-01 在 2026-04-08 使用 12.4 小时，利用率 0.95。",
+              "工序工作中心 组装线-01 在 2026-04-09 使用 0.1 小时，利用率 0.01。",
+              "工序工作中心 测试线-01 在 2026-04-09 使用 9.7 小时，利用率 0.61。",
+              "工序工作中心 包装线-01 在 2026-04-09 使用 5.82 小时，利用率 0.32。",
+              "瓶颈压力系数 0.95。"
+            ],
+            "rule_ids": [
+              "C-01",
+              "C-02",
+              "C-03",
+              "ALT-01"
+            ],
+            "objects": [
+              "WC_SMT_01",
+              "WC_SMT_01",
+              "WC_ASM_01",
+              "WC_ASM_01",
+              "WC_TEST_01",
+              "WC_PACK_01"
+            ]
+          },
+          {
+            "step": "S9",
+            "title": "生成候选 ATP 方案并比较",
+            "details": [
+              "标准方案：2026-04-09，置信度 64.0，成本 0。",
+              "加班方案：2026-04-08，置信度 61.0，成本 3680.0。",
+              "替代方案：2026-04-09，置信度 59.0，成本 2300.0。",
+              "当前推荐方案为 Overtime。"
+            ],
+            "rule_ids": [
+              "AUTO-01",
+              "ALT-01"
+            ],
+            "objects": [
+              "SO1001"
+            ]
+          },
+          {
+            "step": "S10",
+            "title": "生成最终承诺结论",
+            "details": [
+              "最终承诺日期 2026-04-08。",
+              "承诺类型 Overtime，风险等级 High，置信度 61.0。",
+              "系统已汇总原因链、影响对象与备选方案，交由 LLM 输出业务化解释。"
+            ],
+            "rule_ids": [
+              "ATPCommitment",
+              "LEARN-01"
+            ],
+            "objects": [
+              "SO1001",
+              "FG_A100"
+            ]
+          }
+        ],
+        "recommended": {
+          "commitment_type": "Overtime",
+          "committed_date": "2026-04-08",
+          "confidence_score": 61.0,
+          "risk_level": "High",
+          "cost_impact": 3680.0,
+          "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。",
+          "reason_chain": [
+            "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+            "物料 COMP_CHIP_X1 缺口 409，最早依赖在途到货 2026-04-07。",
+            "物料 COMP_BOARD_A 无在途库存，需要按标准采购提前期 5 天补料。",
+            "物料 COMP_CASE_A 无在途库存，需要按标准采购提前期 4 天补料。",
+            "物料 COMP_TESTKIT 无在途库存，需要按标准采购提前期 5 天补料。",
+            "按 Standard 路线排产，最早完工日期为 2026-04-09。",
+            "若允许加班，可进一步压缩等待时间，但会增加额外成本。"
+          ],
+          "impact_objects": [
+            {
+              "type": "order",
+              "id": "SO1001",
+              "label": "SO1001"
+            },
+            {
+              "type": "customer",
+              "id": "CUST_VIP_01",
+              "label": "华东终端集团"
+            },
+            {
+              "type": "item",
+              "id": "FG_A100",
+              "label": "智能网关A100"
+            },
+            {
+              "type": "item",
+              "id": "COMP_CHIP_X1",
+              "label": "COMP_CHIP_X1"
+            },
+            {
+              "type": "item",
+              "id": "COMP_BOARD_A",
+              "label": "COMP_BOARD_A"
+            },
+            {
+              "type": "item",
+              "id": "COMP_CASE_A",
+              "label": "COMP_CASE_A"
+            },
+            {
+              "type": "item",
+              "id": "COMP_TESTKIT",
+              "label": "COMP_TESTKIT"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_SMT_01",
+              "label": "SMT-01贴片线"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_ASM_01",
+              "label": "组装线-01"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_TEST_01",
+              "label": "测试线-01"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_PACK_01",
+              "label": "包装线-01"
+            }
+          ],
+          "narrative": "建议采用 Overtime 方案，当前可承诺日期为 2026-04-08，置信度 61.0，风险等级 High。"
+        },
+        "alternatives": [
+          {
+            "commitment_type": "Standard",
+            "committed_date": "2026-04-09",
+            "confidence_score": 64.0,
+            "risk_level": "High",
+            "cost_impact": 0,
+            "summary": "按标准库存与标准路线承诺。"
+          },
+          {
+            "commitment_type": "Overtime",
+            "committed_date": "2026-04-08",
+            "confidence_score": 61.0,
+            "risk_level": "High",
+            "cost_impact": 3680.0,
+            "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。"
+          },
+          {
+            "commitment_type": "AlternativeRouting",
+            "committed_date": "2026-04-09",
+            "confidence_score": 59.0,
+            "risk_level": "High",
+            "cost_impact": 2300.0,
+            "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+          }
+        ],
+        "shortages": [
+          {
+            "item_id": "COMP_CHIP_X1",
+            "needed_qty": 469.2,
+            "available_qty": 60.0,
+            "gap_qty": 409.2,
+            "material_ready_date": "2026-04-07"
+          },
+          {
+            "item_id": "COMP_BOARD_A",
+            "needed_qty": 464.6,
+            "available_qty": 320.0,
+            "gap_qty": 144.6,
+            "material_ready_date": "2026-04-07"
+          },
+          {
+            "item_id": "COMP_CASE_A",
+            "needed_qty": 460.0,
+            "available_qty": 260.0,
+            "gap_qty": 200.0,
+            "material_ready_date": "2026-04-06"
+          },
+          {
+            "item_id": "COMP_TESTKIT",
+            "needed_qty": 460.0,
+            "available_qty": 220.0,
+            "gap_qty": 240.0,
+            "material_ready_date": "2026-04-07"
+          }
+        ],
+        "supplier_risks": [
+          {
+            "item_id": "COMP_BOARD_A",
+            "supplier_id": "SUP002",
+            "supplier_name": "PCB板供应商",
+            "on_time_rate": 0.94,
+            "single_source_flag": false
+          },
+          {
+            "item_id": "COMP_CASE_A",
+            "supplier_id": "SUP003",
+            "supplier_name": "结构件供应商",
+            "on_time_rate": 0.96,
+            "single_source_flag": false
+          },
+          {
+            "item_id": "COMP_CHIP_X1",
+            "supplier_id": "SUP001",
+            "supplier_name": "芯片核心供应商",
+            "on_time_rate": 0.79,
+            "single_source_flag": true
+          },
+          {
+            "item_id": "COMP_TESTKIT",
+            "supplier_id": "SUP002",
+            "supplier_name": "PCB板供应商",
+            "on_time_rate": 0.94,
+            "single_source_flag": false
+          }
+        ],
+        "target_quantity": 480.0,
+        "available_finished_qty": 20.0,
+        "required_production_qty": 460.0,
+        "material_ready_date": "2026-04-07"
+      },
+      "error": null,
+      "steps": 5,
+      "evidence_refs": [
+        "evd_8987f3a1139942f8a7e1a5c79d178853",
+        "evd_09e7e9eb7bbf4d6187eb39c9ad33ed49",
+        "evd_e826ee6412ed4c818d7cd566f8c1d654",
+        "evd_64046cd054894b26b1a5e9a4d12e61a4",
+        "evd_284e85bd3deb41cf8a700a47f26bd759"
+      ]
+    },
+    {
+      "scenario": "B",
+      "title": "需求数量上调",
+      "service_id": "svc.scenario.qty-increase",
+      "input": {
+        "order_id": "SO1002",
+        "new_qty": 350
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "no_double_commit": false,
+        "over_by": 330,
+        "available": 20,
+        "downgrade_cost": 0.0,
+        "reason_chain": [
+          "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+          "物料 COMP_CHIP_X1 缺口 277，最早依赖在途到货 2026-04-07。",
+          "物料 COMP_BOARD_A 无在途库存，需要按标准采购提前期 5 天补料。",
+          "物料 COMP_CASE_A 无在途库存，需要按标准采购提前期 4 天补料。",
+          "物料 COMP_TESTKIT 无在途库存，需要按标准采购提前期 5 天补料。",
+          "按 Standard 路线排产，最早完工日期为 2026-04-07。"
+        ],
+        "commitment": {
+          "date": "2026-04-07",
+          "type": "标准",
+          "commitment_type": "Standard",
+          "confidence": 67.0,
+          "risk": "High",
+          "cost": 0,
+          "summary": "按标准库存与标准路线承诺。"
+        },
+        "gaps": [
+          {
+            "item": "COMP_CHIP_X1",
+            "required": 336.6,
+            "available": 60.0,
+            "gap": 276.6,
+            "material_ready_date": "2026-04-07"
+          },
+          {
+            "item": "COMP_BOARD_A",
+            "required": 333.3,
+            "available": 320.0,
+            "gap": 13.3,
+            "material_ready_date": "2026-04-07"
+          },
+          {
+            "item": "COMP_CASE_A",
+            "required": 330.0,
+            "available": 260.0,
+            "gap": 70.0,
+            "material_ready_date": "2026-04-06"
+          },
+          {
+            "item": "COMP_TESTKIT",
+            "required": 330.0,
+            "available": 220.0,
+            "gap": 110.0,
+            "material_ready_date": "2026-04-07"
+          }
+        ],
+        "options": [
+          {
+            "name": "标准",
+            "type": "Standard",
+            "date": "2026-04-07",
+            "confidence": 67.0,
+            "cost": 0,
+            "risk": "High",
+            "recommended": true
+          },
+          {
+            "name": "加班",
+            "type": "Overtime",
+            "date": "2026-04-07",
+            "confidence": 64.0,
+            "cost": 2640.0,
+            "risk": "High",
+            "recommended": false
+          },
+          {
+            "name": "替代路线",
+            "type": "AlternativeRouting",
+            "date": "2026-04-08",
+            "confidence": 62.0,
+            "cost": 1650.0,
+            "risk": "High",
+            "recommended": false
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 350.0,
+          "fg_available": 20.0,
+          "produce_qty": 330.0,
+          "total_gap": 469.9,
+          "earliest_arrival": "2026-04-07"
+        },
+        "date_basis": "ORDER_REQUESTED",
+        "load": [
+          {
+            "work_center": "WC_SMT_01",
+            "hours": 13.55,
+            "daily_capacity": 14.4,
+            "overtime_capacity": 4.0
+          },
+          {
+            "work_center": "WC_ASM_01",
+            "hours": 9.25,
+            "daily_capacity": 17.1,
+            "overtime_capacity": 3.0
+          },
+          {
+            "work_center": "WC_TEST_01",
+            "hours": 7.1,
+            "daily_capacity": 12.88,
+            "overtime_capacity": 2.0
+          },
+          {
+            "work_center": "WC_PACK_01",
+            "hours": 4.26,
+            "daily_capacity": 19.4,
+            "overtime_capacity": 2.0
+          }
+        ],
+        "confidence_basis": {
+          "model": "reference",
+          "adjustments": [
+            "无加班 +0"
+          ]
+        },
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。",
+        "atp_summary": {
+          "order": {
+            "order_id": "SO1002",
+            "customer_id": "CUST_KEY_01",
+            "item_id": "FG_A100",
+            "quantity": 200.0,
+            "requested_date": "2026-04-12",
+            "committed_date": "2026-04-12",
+            "order_priority": 2,
+            "order_type": "Standard",
+            "status": "Confirmed",
+            "created_at": "2026-04-01 09:10:00",
+            "customer_name": "华南渠道客户",
+            "priority_level": "Key",
+            "penalty_threshold_days": 3,
+            "penalty_rate": 0.05,
+            "delivery_reliability": 0.92,
+            "complaint_sensitivity": "Medium",
+            "item_name": "智能网关A100",
+            "item_category": "MTO",
+            "safety_stock": 20.0,
+            "min_order_quantity": 50.0
+          },
+          "event_type": "demand_increase",
+          "requested_date": "2026-04-12",
+          "target_quantity": 350.0,
+          "available_finished_qty": 20.0,
+          "required_production_qty": 330.0,
+          "material_ready_date": "2026-04-07",
+          "shortages": [
+            {
+              "item_id": "COMP_CHIP_X1",
+              "needed_qty": 336.6,
+              "available_qty": 60.0,
+              "gap_qty": 276.6,
+              "material_ready_date": "2026-04-07"
+            },
+            {
+              "item_id": "COMP_BOARD_A",
+              "needed_qty": 333.3,
+              "available_qty": 320.0,
+              "gap_qty": 13.3,
+              "material_ready_date": "2026-04-07"
+            },
+            {
+              "item_id": "COMP_CASE_A",
+              "needed_qty": 330.0,
+              "available_qty": 260.0,
+              "gap_qty": 70.0,
+              "material_ready_date": "2026-04-06"
+            },
+            {
+              "item_id": "COMP_TESTKIT",
+              "needed_qty": 330.0,
+              "available_qty": 220.0,
+              "gap_qty": 110.0,
+              "material_ready_date": "2026-04-07"
+            }
+          ],
+          "supplier_risks": [
+            {
+              "item_id": "COMP_BOARD_A",
+              "supplier_id": "SUP002",
+              "supplier_name": "PCB板供应商",
+              "on_time_rate": 0.94,
+              "single_source_flag": false
+            },
+            {
+              "item_id": "COMP_CASE_A",
+              "supplier_id": "SUP003",
+              "supplier_name": "结构件供应商",
+              "on_time_rate": 0.96,
+              "single_source_flag": false
+            },
+            {
+              "item_id": "COMP_CHIP_X1",
+              "supplier_id": "SUP001",
+              "supplier_name": "芯片核心供应商",
+              "on_time_rate": 0.79,
+              "single_source_flag": true
+            },
+            {
+              "item_id": "COMP_TESTKIT",
+              "supplier_id": "SUP002",
+              "supplier_name": "PCB板供应商",
+              "on_time_rate": 0.94,
+              "single_source_flag": false
+            }
+          ],
+          "alternatives_used": [],
+          "standard_detail": {
+            "wc_load_snapshot": [
+              {
+                "wc_id": "WC_SMT_01",
+                "wc_name": "SMT-01贴片线",
+                "work_date": "2026-04-07",
+                "existing_load_hours": 0.0,
+                "used_hours": 13.55,
+                "utilization": 0.85
+              },
+              {
+                "wc_id": "WC_ASM_01",
+                "wc_name": "组装线-01",
+                "work_date": "2026-04-07",
+                "existing_load_hours": 0.0,
+                "used_hours": 9.25,
+                "utilization": 0.58
+              },
+              {
+                "wc_id": "WC_TEST_01",
+                "wc_name": "测试线-01",
+                "work_date": "2026-04-07",
+                "existing_load_hours": 0.0,
+                "used_hours": 7.1,
+                "utilization": 0.44
+              },
+              {
+                "wc_id": "WC_PACK_01",
+                "wc_name": "包装线-01",
+                "work_date": "2026-04-07",
+                "existing_load_hours": 0.0,
+                "used_hours": 4.26,
+                "utilization": 0.24
+              }
+            ],
+            "bottleneck_pressure": 0.85
+          },
+          "recommended": {
+            "commitment_type": "Standard",
+            "committed_date": "2026-04-07",
+            "confidence_score": 67.0,
+            "risk_level": "High",
+            "cost_impact": 0,
+            "summary": "按标准库存与标准路线承诺。",
+            "reason_chain": [
+              "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+              "物料 COMP_CHIP_X1 缺口 277，最早依赖在途到货 2026-04-07。",
+              "物料 COMP_BOARD_A 无在途库存，需要按标准采购提前期 5 天补料。",
+              "物料 COMP_CASE_A 无在途库存，需要按标准采购提前期 4 天补料。",
+              "物料 COMP_TESTKIT 无在途库存，需要按标准采购提前期 5 天补料。",
+              "按 Standard 路线排产，最早完工日期为 2026-04-07。"
+            ],
+            "impact_objects": [
+              {
+                "type": "order",
+                "id": "SO1002",
+                "label": "SO1002"
+              },
+              {
+                "type": "customer",
+                "id": "CUST_KEY_01",
+                "label": "华南渠道客户"
+              },
+              {
+                "type": "item",
+                "id": "FG_A100",
+                "label": "智能网关A100"
+              },
+              {
+                "type": "item",
+                "id": "COMP_CHIP_X1",
+                "label": "COMP_CHIP_X1"
+              },
+              {
+                "type": "item",
+                "id": "COMP_BOARD_A",
+                "label": "COMP_BOARD_A"
+              },
+              {
+                "type": "item",
+                "id": "COMP_CASE_A",
+                "label": "COMP_CASE_A"
+              },
+              {
+                "type": "item",
+                "id": "COMP_TESTKIT",
+                "label": "COMP_TESTKIT"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_SMT_01",
+                "label": "SMT-01贴片线"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_ASM_01",
+                "label": "组装线-01"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_TEST_01",
+                "label": "测试线-01"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_PACK_01",
+                "label": "包装线-01"
+              }
+            ],
+            "narrative": "建议采用 Standard 方案，当前可承诺日期为 2026-04-07，置信度 67.0，风险等级 High。"
+          },
+          "alternatives": [
+            {
+              "commitment_type": "Standard",
+              "committed_date": "2026-04-07",
+              "confidence_score": 67.0,
+              "risk_level": "High",
+              "cost_impact": 0,
+              "summary": "按标准库存与标准路线承诺。"
+            },
+            {
+              "commitment_type": "Overtime",
+              "committed_date": "2026-04-07",
+              "confidence_score": 64.0,
+              "risk_level": "High",
+              "cost_impact": 2640.0,
+              "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。"
+            },
+            {
+              "commitment_type": "AlternativeRouting",
+              "committed_date": "2026-04-08",
+              "confidence_score": 62.0,
+              "risk_level": "High",
+              "cost_impact": 1650.0,
+              "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+            }
+          ]
+        },
+        "reasoning_trace": [
+          {
+            "step": "S1",
+            "title": "识别场景对象",
+            "details": [
+              "定位订单 SO1002，客户 华南渠道客户，成品 FG_A100 / 智能网关A100。",
+              "事件类型为 demand_increase，客户要求交期 2026-04-12。"
+            ],
+            "rule_ids": [
+              "Ontology:CustomerOrder",
+              "Ontology:Customer",
+              "Ontology:FinishedItem"
+            ],
+            "objects": [
+              "SO1002",
+              "CUST_KEY_01",
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S2",
+            "title": "加载基础对象数据",
+            "details": [
+              "读取库存对象 9 条，用于计算 available_qty。",
+              "读取 BOM 组件 4 条，用于展开物料需求。",
+              "读取供应商映射 6 条，用于判断提前期和风险。",
+              "读取标准工艺路线 1 条，替代路线 1 条。"
+            ],
+            "rule_ids": [
+              "CR-01",
+              "CR-02",
+              "CR-03",
+              "ALT-01"
+            ],
+            "objects": [
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S3",
+            "title": "执行成品库存可承诺判断",
+            "details": [
+              "目标需求数量 350，成品可用库存 20。",
+              "库存可直接覆盖 20，剩余需生产补足 330。",
+              "这里应用的是 Inventory.available_qty 语义，而不是 on_hand_qty。"
+            ],
+            "rule_ids": [
+              "CR-01",
+              "Inventory.available_qty"
+            ],
+            "objects": [
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S4",
+            "title": "展开 BOM 并计算物料缺口",
+            "details": [
+              "针对需生产数量 330 展开物料需求。",
+              "展开 BOM 子项 COMP_CHIP_X1：单位用量 1.0，损耗系数 1.02。",
+              "展开 BOM 子项 COMP_BOARD_A：单位用量 1.0，损耗系数 1.01。",
+              "展开 BOM 子项 COMP_CASE_A：单位用量 1.0，损耗系数 1.0。",
+              "展开 BOM 子项 COMP_TESTKIT：单位用量 1.0，损耗系数 1.0。",
+              "识别短缺项目 4 条，物料最晚齐套日期推演为 2026-04-07。"
+            ],
+            "rule_ids": [
+              "BOMLevel.quantity_per",
+              "BOMLevel.scrap_factor",
+              "CR-03"
+            ],
+            "objects": [
+              "COMP_CHIP_X1",
+              "COMP_BOARD_A",
+              "COMP_CASE_A",
+              "COMP_TESTKIT"
+            ]
+          },
+          {
+            "step": "S6",
+            "title": "评估供应风险",
+            "details": [
+              "识别供应风险对象 COMP_BOARD_A -> PCB板供应商，准时率 0.94，单一来源 False。",
+              "识别供应风险对象 COMP_CASE_A -> 结构件供应商，准时率 0.96，单一来源 False。",
+              "识别供应风险对象 COMP_CHIP_X1 -> 芯片核心供应商，准时率 0.79，单一来源 True。",
+              "识别供应风险对象 COMP_TESTKIT -> PCB板供应商，准时率 0.94，单一来源 False。"
+            ],
+            "rule_ids": [
+              "RISK-01"
+            ],
+            "objects": [
+              "SUP002",
+              "SUP003",
+              "SUP001",
+              "SUP002"
+            ]
+          },
+          {
+            "step": "S7",
+            "title": "按标准路线进行产能排程",
+            "details": [
+              "标准路线最早完工日期 2026-04-07。",
+              "工序工作中心 SMT-01贴片线 在 2026-04-07 使用 13.55 小时，利用率 0.85。",
+              "工序工作中心 组装线-01 在 2026-04-07 使用 9.25 小时，利用率 0.58。",
+              "工序工作中心 测试线-01 在 2026-04-07 使用 7.1 小时，利用率 0.44。",
+              "工序工作中心 包装线-01 在 2026-04-07 使用 4.26 小时，利用率 0.24。",
+              "瓶颈压力系数 0.85。"
+            ],
+            "rule_ids": [
+              "C-01",
+              "C-02",
+              "C-03",
+              "ALT-01"
+            ],
+            "objects": [
+              "WC_SMT_01",
+              "WC_ASM_01",
+              "WC_TEST_01",
+              "WC_PACK_01"
+            ]
+          },
+          {
+            "step": "S9",
+            "title": "生成候选 ATP 方案并比较",
+            "details": [
+              "标准方案：2026-04-07，置信度 67.0，成本 0。",
+              "加班方案：2026-04-07，置信度 64.0，成本 2640.0。",
+              "替代方案：2026-04-08，置信度 62.0，成本 1650.0。",
+              "当前推荐方案为 Standard。"
+            ],
+            "rule_ids": [
+              "AUTO-01",
+              "ALT-01"
+            ],
+            "objects": [
+              "SO1002"
+            ]
+          },
+          {
+            "step": "S10",
+            "title": "生成最终承诺结论",
+            "details": [
+              "最终承诺日期 2026-04-07。",
+              "承诺类型 Standard，风险等级 High，置信度 67.0。",
+              "系统已汇总原因链、影响对象与备选方案，交由 LLM 输出业务化解释。"
+            ],
+            "rule_ids": [
+              "ATPCommitment",
+              "LEARN-01"
+            ],
+            "objects": [
+              "SO1002",
+              "FG_A100"
+            ]
+          }
+        ],
+        "recommended": {
+          "commitment_type": "Standard",
+          "committed_date": "2026-04-07",
+          "confidence_score": 67.0,
+          "risk_level": "High",
+          "cost_impact": 0,
+          "summary": "按标准库存与标准路线承诺。",
+          "reason_chain": [
+            "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+            "物料 COMP_CHIP_X1 缺口 277，最早依赖在途到货 2026-04-07。",
+            "物料 COMP_BOARD_A 无在途库存，需要按标准采购提前期 5 天补料。",
+            "物料 COMP_CASE_A 无在途库存，需要按标准采购提前期 4 天补料。",
+            "物料 COMP_TESTKIT 无在途库存，需要按标准采购提前期 5 天补料。",
+            "按 Standard 路线排产，最早完工日期为 2026-04-07。"
+          ],
+          "impact_objects": [
+            {
+              "type": "order",
+              "id": "SO1002",
+              "label": "SO1002"
+            },
+            {
+              "type": "customer",
+              "id": "CUST_KEY_01",
+              "label": "华南渠道客户"
+            },
+            {
+              "type": "item",
+              "id": "FG_A100",
+              "label": "智能网关A100"
+            },
+            {
+              "type": "item",
+              "id": "COMP_CHIP_X1",
+              "label": "COMP_CHIP_X1"
+            },
+            {
+              "type": "item",
+              "id": "COMP_BOARD_A",
+              "label": "COMP_BOARD_A"
+            },
+            {
+              "type": "item",
+              "id": "COMP_CASE_A",
+              "label": "COMP_CASE_A"
+            },
+            {
+              "type": "item",
+              "id": "COMP_TESTKIT",
+              "label": "COMP_TESTKIT"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_SMT_01",
+              "label": "SMT-01贴片线"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_ASM_01",
+              "label": "组装线-01"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_TEST_01",
+              "label": "测试线-01"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_PACK_01",
+              "label": "包装线-01"
+            }
+          ],
+          "narrative": "建议采用 Standard 方案，当前可承诺日期为 2026-04-07，置信度 67.0，风险等级 High。"
+        },
+        "alternatives": [
+          {
+            "commitment_type": "Standard",
+            "committed_date": "2026-04-07",
+            "confidence_score": 67.0,
+            "risk_level": "High",
+            "cost_impact": 0,
+            "summary": "按标准库存与标准路线承诺。"
+          },
+          {
+            "commitment_type": "Overtime",
+            "committed_date": "2026-04-07",
+            "confidence_score": 64.0,
+            "risk_level": "High",
+            "cost_impact": 2640.0,
+            "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。"
+          },
+          {
+            "commitment_type": "AlternativeRouting",
+            "committed_date": "2026-04-08",
+            "confidence_score": 62.0,
+            "risk_level": "High",
+            "cost_impact": 1650.0,
+            "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+          }
+        ],
+        "shortages": [
+          {
+            "item_id": "COMP_CHIP_X1",
+            "needed_qty": 336.6,
+            "available_qty": 60.0,
+            "gap_qty": 276.6,
+            "material_ready_date": "2026-04-07"
+          },
+          {
+            "item_id": "COMP_BOARD_A",
+            "needed_qty": 333.3,
+            "available_qty": 320.0,
+            "gap_qty": 13.3,
+            "material_ready_date": "2026-04-07"
+          },
+          {
+            "item_id": "COMP_CASE_A",
+            "needed_qty": 330.0,
+            "available_qty": 260.0,
+            "gap_qty": 70.0,
+            "material_ready_date": "2026-04-06"
+          },
+          {
+            "item_id": "COMP_TESTKIT",
+            "needed_qty": 330.0,
+            "available_qty": 220.0,
+            "gap_qty": 110.0,
+            "material_ready_date": "2026-04-07"
+          }
+        ],
+        "supplier_risks": [
+          {
+            "item_id": "COMP_BOARD_A",
+            "supplier_id": "SUP002",
+            "supplier_name": "PCB板供应商",
+            "on_time_rate": 0.94,
+            "single_source_flag": false
+          },
+          {
+            "item_id": "COMP_CASE_A",
+            "supplier_id": "SUP003",
+            "supplier_name": "结构件供应商",
+            "on_time_rate": 0.96,
+            "single_source_flag": false
+          },
+          {
+            "item_id": "COMP_CHIP_X1",
+            "supplier_id": "SUP001",
+            "supplier_name": "芯片核心供应商",
+            "on_time_rate": 0.79,
+            "single_source_flag": true
+          },
+          {
+            "item_id": "COMP_TESTKIT",
+            "supplier_id": "SUP002",
+            "supplier_name": "PCB板供应商",
+            "on_time_rate": 0.94,
+            "single_source_flag": false
+          }
+        ],
+        "target_quantity": 350.0,
+        "available_finished_qty": 20.0,
+        "required_production_qty": 330.0,
+        "material_ready_date": "2026-04-07",
+        "can_commit": true,
+        "gap": 276.6,
+        "earliest": "2026-04-07",
+        "confidence": 67.0,
+        "risk_level": "High"
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_dd41931aa75645939cc96b96d093c791",
+        "evd_9606bc3b85fe457983415152a987ade3",
+        "evd_8e68d3be82024ecbb3da99dff63032c1",
+        "evd_d139d3b190374d9683ed41459d0a11ce"
+      ]
+    },
+    {
+      "scenario": "C",
+      "title": "关键物料延迟",
+      "service_id": "svc.scenario.material-delay",
+      "input": {
+        "item_id": "COMP_CHIP_X1",
+        "required_date": "2026-04-05"
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "inbound_ok": false,
+        "eta": "2026-04-07",
+        "alternative_allowed": true,
+        "lead_time_days": 8.96,
+        "supplier_score": 0.83,
+        "grade": "B",
+        "commitment": {
+          "date": "2026-04-05",
+          "type": "标准",
+          "commitment_type": "Standard",
+          "confidence": 67.0,
+          "risk": "High",
+          "cost": 0,
+          "summary": "按标准库存与标准路线承诺。"
+        },
+        "gaps": [],
+        "options": [
+          {
+            "name": "标准",
+            "type": "Standard",
+            "date": "2026-04-05",
+            "confidence": 67.0,
+            "cost": 0,
+            "risk": "High",
+            "recommended": true
+          },
+          {
+            "name": "加班",
+            "type": "Overtime",
+            "date": "2026-04-05",
+            "confidence": 64.0,
+            "cost": 1440.0,
+            "risk": "High",
+            "recommended": false
+          },
+          {
+            "name": "替代路线",
+            "type": "AlternativeRouting",
+            "date": "2026-04-05",
+            "confidence": 67.0,
+            "cost": 900.0,
+            "risk": "High",
+            "recommended": false
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 200.0,
+          "fg_available": 20.0,
+          "produce_qty": 180.0,
+          "total_gap": 0,
+          "earliest_arrival": "2026-04-05"
+        },
+        "date_basis": "INPUT_REQUIRED",
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。",
+        "atp_summary": {
+          "order": {
+            "order_id": "SO1002",
+            "customer_id": "CUST_KEY_01",
+            "item_id": "FG_A100",
+            "quantity": 200.0,
+            "requested_date": "2026-04-12",
+            "committed_date": "2026-04-12",
+            "order_priority": 2,
+            "order_type": "Standard",
+            "status": "Confirmed",
+            "created_at": "2026-04-01 09:10:00",
+            "customer_name": "华南渠道客户",
+            "priority_level": "Key",
+            "penalty_threshold_days": 3,
+            "penalty_rate": 0.05,
+            "delivery_reliability": 0.92,
+            "complaint_sensitivity": "Medium",
+            "item_name": "智能网关A100",
+            "item_category": "MTO",
+            "safety_stock": 20.0,
+            "min_order_quantity": 50.0
+          },
+          "event_type": "material_delay",
+          "requested_date": "2026-04-12",
+          "target_quantity": 200.0,
+          "available_finished_qty": 20.0,
+          "required_production_qty": 180.0,
+          "material_ready_date": "2026-04-05",
+          "shortages": [],
+          "supplier_risks": [
+            {
+              "item_id": "COMP_BOARD_A",
+              "supplier_id": "SUP002",
+              "supplier_name": "PCB板供应商",
+              "on_time_rate": 0.94,
+              "single_source_flag": false
+            },
+            {
+              "item_id": "COMP_CASE_A",
+              "supplier_id": "SUP003",
+              "supplier_name": "结构件供应商",
+              "on_time_rate": 0.96,
+              "single_source_flag": false
+            },
+            {
+              "item_id": "COMP_CHIP_X1",
+              "supplier_id": "SUP001",
+              "supplier_name": "芯片核心供应商",
+              "on_time_rate": 0.79,
+              "single_source_flag": true
+            },
+            {
+              "item_id": "COMP_TESTKIT",
+              "supplier_id": "SUP002",
+              "supplier_name": "PCB板供应商",
+              "on_time_rate": 0.94,
+              "single_source_flag": false
+            }
+          ],
+          "alternatives_used": [
+            {
+              "component": "COMP_CHIP_X1",
+              "alternative_item_id": "COMP_CHIP_X1_ALT",
+              "qty": 123.6
+            }
+          ],
+          "standard_detail": {
+            "wc_load_snapshot": [
+              {
+                "wc_id": "WC_SMT_01",
+                "wc_name": "SMT-01贴片线",
+                "work_date": "2026-04-05",
+                "existing_load_hours": 0.0,
+                "used_hours": 8.3,
+                "utilization": 0.59
+              },
+              {
+                "wc_id": "WC_ASM_01",
+                "wc_name": "组装线-01",
+                "work_date": "2026-04-05",
+                "existing_load_hours": 0.0,
+                "used_hours": 5.5,
+                "utilization": 0.34
+              },
+              {
+                "wc_id": "WC_TEST_01",
+                "wc_name": "测试线-01",
+                "work_date": "2026-04-05",
+                "existing_load_hours": 0.0,
+                "used_hours": 4.1,
+                "utilization": 0.26
+              },
+              {
+                "wc_id": "WC_PACK_01",
+                "wc_name": "包装线-01",
+                "work_date": "2026-04-05",
+                "existing_load_hours": 0.0,
+                "used_hours": 2.46,
+                "utilization": 0.14
+              }
+            ],
+            "bottleneck_pressure": 0.59
+          },
+          "recommended": {
+            "commitment_type": "Standard",
+            "committed_date": "2026-04-05",
+            "confidence_score": 67.0,
+            "risk_level": "High",
+            "cost_impact": 0,
+            "summary": "按标准库存与标准路线承诺。",
+            "reason_chain": [
+              "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+              "关键物料 COMP_CHIP_X1 库存不足，但可用已批准替代料 COMP_CHIP_X1_ALT 补足缺口。",
+              "场景设定为关键物料 COMP_CHIP_X1 延迟 3 天，物料齐套时间顺延。",
+              "按 Standard 路线排产，最早完工日期为 2026-04-05。"
+            ],
+            "impact_objects": [
+              {
+                "type": "order",
+                "id": "SO1002",
+                "label": "SO1002"
+              },
+              {
+                "type": "customer",
+                "id": "CUST_KEY_01",
+                "label": "华南渠道客户"
+              },
+              {
+                "type": "item",
+                "id": "FG_A100",
+                "label": "智能网关A100"
+              },
+              {
+                "type": "item",
+                "id": "COMP_CHIP_X1_ALT",
+                "label": "COMP_CHIP_X1_ALT"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_SMT_01",
+                "label": "SMT-01贴片线"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_ASM_01",
+                "label": "组装线-01"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_TEST_01",
+                "label": "测试线-01"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_PACK_01",
+                "label": "包装线-01"
+              }
+            ],
+            "narrative": "建议采用 Standard 方案，当前可承诺日期为 2026-04-05，置信度 67.0，风险等级 High。"
+          },
+          "alternatives": [
+            {
+              "commitment_type": "Standard",
+              "committed_date": "2026-04-05",
+              "confidence_score": 67.0,
+              "risk_level": "High",
+              "cost_impact": 0,
+              "summary": "按标准库存与标准路线承诺。"
+            },
+            {
+              "commitment_type": "Overtime",
+              "committed_date": "2026-04-05",
+              "confidence_score": 64.0,
+              "risk_level": "High",
+              "cost_impact": 1440.0,
+              "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。"
+            },
+            {
+              "commitment_type": "AlternativeRouting",
+              "committed_date": "2026-04-05",
+              "confidence_score": 67.0,
+              "risk_level": "High",
+              "cost_impact": 900.0,
+              "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+            }
+          ]
+        },
+        "reasoning_trace": [
+          {
+            "step": "S1",
+            "title": "识别场景对象",
+            "details": [
+              "定位订单 SO1002，客户 华南渠道客户，成品 FG_A100 / 智能网关A100。",
+              "事件类型为 material_delay，客户要求交期 2026-04-12。"
+            ],
+            "rule_ids": [
+              "Ontology:CustomerOrder",
+              "Ontology:Customer",
+              "Ontology:FinishedItem"
+            ],
+            "objects": [
+              "SO1002",
+              "CUST_KEY_01",
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S2",
+            "title": "加载基础对象数据",
+            "details": [
+              "读取库存对象 9 条，用于计算 available_qty。",
+              "读取 BOM 组件 4 条，用于展开物料需求。",
+              "读取供应商映射 6 条，用于判断提前期和风险。",
+              "读取标准工艺路线 1 条，替代路线 1 条。"
+            ],
+            "rule_ids": [
+              "CR-01",
+              "CR-02",
+              "CR-03",
+              "ALT-01"
+            ],
+            "objects": [
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S3",
+            "title": "执行成品库存可承诺判断",
+            "details": [
+              "目标需求数量 200，成品可用库存 20。",
+              "库存可直接覆盖 20，剩余需生产补足 180。",
+              "这里应用的是 Inventory.available_qty 语义，而不是 on_hand_qty。"
+            ],
+            "rule_ids": [
+              "CR-01",
+              "Inventory.available_qty"
+            ],
+            "objects": [
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S4",
+            "title": "展开 BOM 并计算物料缺口",
+            "details": [
+              "针对需生产数量 180 展开物料需求。",
+              "展开 BOM 子项 COMP_CHIP_X1：单位用量 1.0，损耗系数 1.02。",
+              "展开 BOM 子项 COMP_BOARD_A：单位用量 1.0，损耗系数 1.01。",
+              "展开 BOM 子项 COMP_CASE_A：单位用量 1.0，损耗系数 1.0。",
+              "展开 BOM 子项 COMP_TESTKIT：单位用量 1.0，损耗系数 1.0。",
+              "识别短缺项目 0 条，物料最晚齐套日期推演为 2026-04-02。"
+            ],
+            "rule_ids": [
+              "BOMLevel.quantity_per",
+              "BOMLevel.scrap_factor",
+              "CR-03"
+            ],
+            "objects": [
+              "COMP_CHIP_X1",
+              "COMP_BOARD_A",
+              "COMP_CASE_A",
+              "COMP_TESTKIT"
+            ]
+          },
+          {
+            "step": "S5",
+            "title": "应用场景事件修正",
+            "details": [
+              "关键物料 COMP_CHIP_X1 延迟 3 天。",
+              "物料齐套日期顺延到 2026-04-05。"
+            ],
+            "rule_ids": [
+              "ScenarioOverride:material_delay"
+            ],
+            "objects": [
+              "COMP_CHIP_X1"
+            ]
+          },
+          {
+            "step": "S6",
+            "title": "评估供应风险",
+            "details": [
+              "识别供应风险对象 COMP_BOARD_A -> PCB板供应商，准时率 0.94，单一来源 False。",
+              "识别供应风险对象 COMP_CASE_A -> 结构件供应商，准时率 0.96，单一来源 False。",
+              "识别供应风险对象 COMP_CHIP_X1 -> 芯片核心供应商，准时率 0.79，单一来源 True。",
+              "识别供应风险对象 COMP_TESTKIT -> PCB板供应商，准时率 0.94，单一来源 False。"
+            ],
+            "rule_ids": [
+              "RISK-01"
+            ],
+            "objects": [
+              "SUP002",
+              "SUP003",
+              "SUP001",
+              "SUP002"
+            ]
+          },
+          {
+            "step": "S7",
+            "title": "按标准路线进行产能排程",
+            "details": [
+              "标准路线最早完工日期 2026-04-05。",
+              "工序工作中心 SMT-01贴片线 在 2026-04-05 使用 8.3 小时，利用率 0.59。",
+              "工序工作中心 组装线-01 在 2026-04-05 使用 5.5 小时，利用率 0.34。",
+              "工序工作中心 测试线-01 在 2026-04-05 使用 4.1 小时，利用率 0.26。",
+              "工序工作中心 包装线-01 在 2026-04-05 使用 2.46 小时，利用率 0.14。",
+              "瓶颈压力系数 0.59。"
+            ],
+            "rule_ids": [
+              "C-01",
+              "C-02",
+              "C-03",
+              "ALT-01"
+            ],
+            "objects": [
+              "WC_SMT_01",
+              "WC_ASM_01",
+              "WC_TEST_01",
+              "WC_PACK_01"
+            ]
+          },
+          {
+            "step": "S9",
+            "title": "生成候选 ATP 方案并比较",
+            "details": [
+              "标准方案：2026-04-05，置信度 67.0，成本 0。",
+              "加班方案：2026-04-05，置信度 64.0，成本 1440.0。",
+              "替代方案：2026-04-05，置信度 67.0，成本 900.0。",
+              "当前推荐方案为 Standard。"
+            ],
+            "rule_ids": [
+              "AUTO-01",
+              "ALT-01"
+            ],
+            "objects": [
+              "SO1002"
+            ]
+          },
+          {
+            "step": "S10",
+            "title": "生成最终承诺结论",
+            "details": [
+              "最终承诺日期 2026-04-05。",
+              "承诺类型 Standard，风险等级 High，置信度 67.0。",
+              "系统已汇总原因链、影响对象与备选方案，交由 LLM 输出业务化解释。"
+            ],
+            "rule_ids": [
+              "ATPCommitment",
+              "LEARN-01"
+            ],
+            "objects": [
+              "SO1002",
+              "FG_A100"
+            ]
+          }
+        ],
+        "recommended": {
+          "commitment_type": "Standard",
+          "committed_date": "2026-04-05",
+          "confidence_score": 67.0,
+          "risk_level": "High",
+          "cost_impact": 0,
+          "summary": "按标准库存与标准路线承诺。",
+          "reason_chain": [
+            "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+            "关键物料 COMP_CHIP_X1 库存不足，但可用已批准替代料 COMP_CHIP_X1_ALT 补足缺口。",
+            "场景设定为关键物料 COMP_CHIP_X1 延迟 3 天，物料齐套时间顺延。",
+            "按 Standard 路线排产，最早完工日期为 2026-04-05。"
+          ],
+          "impact_objects": [
+            {
+              "type": "order",
+              "id": "SO1002",
+              "label": "SO1002"
+            },
+            {
+              "type": "customer",
+              "id": "CUST_KEY_01",
+              "label": "华南渠道客户"
+            },
+            {
+              "type": "item",
+              "id": "FG_A100",
+              "label": "智能网关A100"
+            },
+            {
+              "type": "item",
+              "id": "COMP_CHIP_X1_ALT",
+              "label": "COMP_CHIP_X1_ALT"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_SMT_01",
+              "label": "SMT-01贴片线"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_ASM_01",
+              "label": "组装线-01"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_TEST_01",
+              "label": "测试线-01"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_PACK_01",
+              "label": "包装线-01"
+            }
+          ],
+          "narrative": "建议采用 Standard 方案，当前可承诺日期为 2026-04-05，置信度 67.0，风险等级 High。"
+        },
+        "alternatives": [
+          {
+            "commitment_type": "Standard",
+            "committed_date": "2026-04-05",
+            "confidence_score": 67.0,
+            "risk_level": "High",
+            "cost_impact": 0,
+            "summary": "按标准库存与标准路线承诺。"
+          },
+          {
+            "commitment_type": "Overtime",
+            "committed_date": "2026-04-05",
+            "confidence_score": 64.0,
+            "risk_level": "High",
+            "cost_impact": 1440.0,
+            "summary": "启用加班产能后，可压缩瓶颈工作中心等待时间。"
+          },
+          {
+            "commitment_type": "AlternativeRouting",
+            "committed_date": "2026-04-05",
+            "confidence_score": 67.0,
+            "risk_level": "High",
+            "cost_impact": 900.0,
+            "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+          }
+        ],
+        "shortages": [],
+        "supplier_risks": [
+          {
+            "item_id": "COMP_BOARD_A",
+            "supplier_id": "SUP002",
+            "supplier_name": "PCB板供应商",
+            "on_time_rate": 0.94,
+            "single_source_flag": false
+          },
+          {
+            "item_id": "COMP_CASE_A",
+            "supplier_id": "SUP003",
+            "supplier_name": "结构件供应商",
+            "on_time_rate": 0.96,
+            "single_source_flag": false
+          },
+          {
+            "item_id": "COMP_CHIP_X1",
+            "supplier_id": "SUP001",
+            "supplier_name": "芯片核心供应商",
+            "on_time_rate": 0.79,
+            "single_source_flag": true
+          },
+          {
+            "item_id": "COMP_TESTKIT",
+            "supplier_id": "SUP002",
+            "supplier_name": "PCB板供应商",
+            "on_time_rate": 0.94,
+            "single_source_flag": false
+          }
+        ],
+        "target_quantity": 200.0,
+        "available_finished_qty": 20.0,
+        "required_production_qty": 180.0,
+        "material_ready_date": "2026-04-05",
+        "can_commit": true,
+        "gap": 0.0,
+        "earliest": "2026-04-05",
+        "confidence": 67.0,
+        "risk_level": "High",
+        "reason_chain": [
+          "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+          "关键物料 COMP_CHIP_X1 库存不足，但可用已批准替代料 COMP_CHIP_X1_ALT 补足缺口。",
+          "场景设定为关键物料 COMP_CHIP_X1 延迟 3 天，物料齐套时间顺延。",
+          "按 Standard 路线排产，最早完工日期为 2026-04-05。"
+        ]
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_1451ca25768c41bbabf5de3014ca432a",
+        "evd_2c29af3fdca44516b3469a6fb0f26397",
+        "evd_e5a97e087dad48619f868a5556aca2de",
+        "evd_af2230a299f641c19fefb54a51f8aca8"
+      ]
+    },
+    {
+      "scenario": "D",
+      "title": "瓶颈产能不足",
+      "service_id": "svc.scenario.capacity-bottleneck",
+      "input": {
+        "work_center": "WC_SMT_01",
+        "load_hours": 20
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "capacity": 14.4,
+        "overloaded": true,
+        "overtime_cost": 1440.0,
+        "overtime_ok": null,
+        "overtime_missing": "work_centers.overtime_cost_rate 为空",
+        "commitment": {
+          "date": "2026-04-02",
+          "type": "替代路线",
+          "commitment_type": "AlternativeRouting",
+          "confidence": 67.0,
+          "risk": "High",
+          "cost": 900.0,
+          "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+        },
+        "gaps": [],
+        "options": [
+          {
+            "name": "标准",
+            "type": "Standard",
+            "date": "2026-04-04",
+            "confidence": 59.0,
+            "cost": 0,
+            "risk": "High",
+            "recommended": false
+          },
+          {
+            "name": "加班",
+            "type": "Overtime",
+            "date": "2026-04-03",
+            "confidence": 64.0,
+            "cost": 1440.0,
+            "risk": "High",
+            "recommended": false
+          },
+          {
+            "name": "替代路线",
+            "type": "AlternativeRouting",
+            "date": "2026-04-02",
+            "confidence": 67.0,
+            "cost": 900.0,
+            "risk": "High",
+            "recommended": true
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 200.0,
+          "fg_available": 20.0,
+          "produce_qty": 180.0,
+          "total_gap": 0,
+          "earliest_arrival": "2026-04-02"
+        },
+        "date_basis": "UNKNOWN",
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。",
+        "atp_summary": {
+          "order": {
+            "order_id": "SO1002",
+            "customer_id": "CUST_KEY_01",
+            "item_id": "FG_A100",
+            "quantity": 200.0,
+            "requested_date": "2026-04-12",
+            "committed_date": "2026-04-12",
+            "order_priority": 2,
+            "order_type": "Standard",
+            "status": "Confirmed",
+            "created_at": "2026-04-01 09:10:00",
+            "customer_name": "华南渠道客户",
+            "priority_level": "Key",
+            "penalty_threshold_days": 3,
+            "penalty_rate": 0.05,
+            "delivery_reliability": 0.92,
+            "complaint_sensitivity": "Medium",
+            "item_name": "智能网关A100",
+            "item_category": "MTO",
+            "safety_stock": 20.0,
+            "min_order_quantity": 50.0
+          },
+          "event_type": "capacity_bottleneck",
+          "requested_date": "2026-04-12",
+          "target_quantity": 200.0,
+          "available_finished_qty": 20.0,
+          "required_production_qty": 180.0,
+          "material_ready_date": "2026-04-02",
+          "shortages": [],
+          "supplier_risks": [
+            {
+              "item_id": "COMP_BOARD_A",
+              "supplier_id": "SUP002",
+              "supplier_name": "PCB板供应商",
+              "on_time_rate": 0.94,
+              "single_source_flag": false
+            },
+            {
+              "item_id": "COMP_CASE_A",
+              "supplier_id": "SUP003",
+              "supplier_name": "结构件供应商",
+              "on_time_rate": 0.96,
+              "single_source_flag": false
+            },
+            {
+              "item_id": "COMP_CHIP_X1",
+              "supplier_id": "SUP001",
+              "supplier_name": "芯片核心供应商",
+              "on_time_rate": 0.79,
+              "single_source_flag": true
+            },
+            {
+              "item_id": "COMP_TESTKIT",
+              "supplier_id": "SUP002",
+              "supplier_name": "PCB板供应商",
+              "on_time_rate": 0.94,
+              "single_source_flag": false
+            }
+          ],
+          "alternatives_used": [
+            {
+              "component": "COMP_CHIP_X1",
+              "alternative_item_id": "COMP_CHIP_X1_ALT",
+              "qty": 123.6
+            }
+          ],
+          "standard_detail": {
+            "wc_load_snapshot": [
+              {
+                "wc_id": "WC_SMT_01",
+                "wc_name": "SMT-01贴片线",
+                "work_date": "2026-04-02",
+                "existing_load_hours": 0.0,
+                "used_hours": 8.3,
+                "utilization": 0.52
+              },
+              {
+                "wc_id": "WC_ASM_01",
+                "wc_name": "组装线-01",
+                "work_date": "2026-04-02",
+                "existing_load_hours": 0.0,
+                "used_hours": 5.5,
+                "utilization": 0.34
+              },
+              {
+                "wc_id": "WC_TEST_01",
+                "wc_name": "测试线-01",
+                "work_date": "2026-04-02",
+                "existing_load_hours": 0.0,
+                "used_hours": 4.1,
+                "utilization": 0.26
+              },
+              {
+                "wc_id": "WC_PACK_01",
+                "wc_name": "包装线-01",
+                "work_date": "2026-04-02",
+                "existing_load_hours": 0.0,
+                "used_hours": 2.46,
+                "utilization": 0.14
+              }
+            ],
+            "bottleneck_pressure": 1.02
+          },
+          "recommended": {
+            "commitment_type": "AlternativeRouting",
+            "committed_date": "2026-04-02",
+            "confidence_score": 67.0,
+            "risk_level": "High",
+            "cost_impact": 900.0,
+            "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。",
+            "reason_chain": [
+              "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+              "关键物料 COMP_CHIP_X1 库存不足，但可用已批准替代料 COMP_CHIP_X1_ALT 补足缺口。",
+              "按 Standard 路线排产，最早完工日期为 2026-04-02。",
+              "场景设定中 WC_SMT_01 产能爆满，标准路线额外顺延 2 天。",
+              "替代方案可以绕开当前主要约束，但会引入切换成本或认证风险。"
+            ],
+            "impact_objects": [
+              {
+                "type": "order",
+                "id": "SO1002",
+                "label": "SO1002"
+              },
+              {
+                "type": "customer",
+                "id": "CUST_KEY_01",
+                "label": "华南渠道客户"
+              },
+              {
+                "type": "item",
+                "id": "FG_A100",
+                "label": "智能网关A100"
+              },
+              {
+                "type": "item",
+                "id": "COMP_CHIP_X1_ALT",
+                "label": "COMP_CHIP_X1_ALT"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_SMT_01",
+                "label": "SMT-01贴片线"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_ASM_01",
+                "label": "组装线-01"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_TEST_01",
+                "label": "测试线-01"
+              },
+              {
+                "type": "work_center",
+                "id": "WC_PACK_01",
+                "label": "包装线-01"
+              }
+            ],
+            "narrative": "建议采用 AlternativeRouting 方案，当前可承诺日期为 2026-04-02，置信度 67.0，风险等级 High。"
+          },
+          "alternatives": [
+            {
+              "commitment_type": "Standard",
+              "committed_date": "2026-04-04",
+              "confidence_score": 59.0,
+              "risk_level": "High",
+              "cost_impact": 0,
+              "summary": "按标准库存与标准路线承诺。"
+            },
+            {
+              "commitment_type": "Overtime",
+              "committed_date": "2026-04-03",
+              "confidence_score": 64.0,
+              "risk_level": "High",
+              "cost_impact": 1440.0,
+              "summary": "启用加班后可部分缓解瓶颈，但仍需额外协调关键工作中心。"
+            },
+            {
+              "commitment_type": "AlternativeRouting",
+              "committed_date": "2026-04-02",
+              "confidence_score": 67.0,
+              "risk_level": "High",
+              "cost_impact": 900.0,
+              "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+            }
+          ]
+        },
+        "reasoning_trace": [
+          {
+            "step": "S1",
+            "title": "识别场景对象",
+            "details": [
+              "定位订单 SO1002，客户 华南渠道客户，成品 FG_A100 / 智能网关A100。",
+              "事件类型为 capacity_bottleneck，客户要求交期 2026-04-12。"
+            ],
+            "rule_ids": [
+              "Ontology:CustomerOrder",
+              "Ontology:Customer",
+              "Ontology:FinishedItem"
+            ],
+            "objects": [
+              "SO1002",
+              "CUST_KEY_01",
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S2",
+            "title": "加载基础对象数据",
+            "details": [
+              "读取库存对象 9 条，用于计算 available_qty。",
+              "读取 BOM 组件 4 条，用于展开物料需求。",
+              "读取供应商映射 6 条，用于判断提前期和风险。",
+              "读取标准工艺路线 1 条，替代路线 1 条。"
+            ],
+            "rule_ids": [
+              "CR-01",
+              "CR-02",
+              "CR-03",
+              "ALT-01"
+            ],
+            "objects": [
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S3",
+            "title": "执行成品库存可承诺判断",
+            "details": [
+              "目标需求数量 200，成品可用库存 20。",
+              "库存可直接覆盖 20，剩余需生产补足 180。",
+              "这里应用的是 Inventory.available_qty 语义，而不是 on_hand_qty。"
+            ],
+            "rule_ids": [
+              "CR-01",
+              "Inventory.available_qty"
+            ],
+            "objects": [
+              "FG_A100"
+            ]
+          },
+          {
+            "step": "S4",
+            "title": "展开 BOM 并计算物料缺口",
+            "details": [
+              "针对需生产数量 180 展开物料需求。",
+              "展开 BOM 子项 COMP_CHIP_X1：单位用量 1.0，损耗系数 1.02。",
+              "展开 BOM 子项 COMP_BOARD_A：单位用量 1.0，损耗系数 1.01。",
+              "展开 BOM 子项 COMP_CASE_A：单位用量 1.0，损耗系数 1.0。",
+              "展开 BOM 子项 COMP_TESTKIT：单位用量 1.0，损耗系数 1.0。",
+              "识别短缺项目 0 条，物料最晚齐套日期推演为 2026-04-02。"
+            ],
+            "rule_ids": [
+              "BOMLevel.quantity_per",
+              "BOMLevel.scrap_factor",
+              "CR-03"
+            ],
+            "objects": [
+              "COMP_CHIP_X1",
+              "COMP_BOARD_A",
+              "COMP_CASE_A",
+              "COMP_TESTKIT"
+            ]
+          },
+          {
+            "step": "S6",
+            "title": "评估供应风险",
+            "details": [
+              "识别供应风险对象 COMP_BOARD_A -> PCB板供应商，准时率 0.94，单一来源 False。",
+              "识别供应风险对象 COMP_CASE_A -> 结构件供应商，准时率 0.96，单一来源 False。",
+              "识别供应风险对象 COMP_CHIP_X1 -> 芯片核心供应商，准时率 0.79，单一来源 True。",
+              "识别供应风险对象 COMP_TESTKIT -> PCB板供应商，准时率 0.94，单一来源 False。"
+            ],
+            "rule_ids": [
+              "RISK-01"
+            ],
+            "objects": [
+              "SUP002",
+              "SUP003",
+              "SUP001",
+              "SUP002"
+            ]
+          },
+          {
+            "step": "S7",
+            "title": "按标准路线进行产能排程",
+            "details": [
+              "标准路线最早完工日期 2026-04-02。",
+              "工序工作中心 SMT-01贴片线 在 2026-04-02 使用 8.3 小时，利用率 0.52。",
+              "工序工作中心 组装线-01 在 2026-04-02 使用 5.5 小时，利用率 0.34。",
+              "工序工作中心 测试线-01 在 2026-04-02 使用 4.1 小时，利用率 0.26。",
+              "工序工作中心 包装线-01 在 2026-04-02 使用 2.46 小时，利用率 0.14。",
+              "瓶颈压力系数 0.52。"
+            ],
+            "rule_ids": [
+              "C-01",
+              "C-02",
+              "C-03",
+              "ALT-01"
+            ],
+            "objects": [
+              "WC_SMT_01",
+              "WC_ASM_01",
+              "WC_TEST_01",
+              "WC_PACK_01"
+            ]
+          },
+          {
+            "step": "S8",
+            "title": "应用瓶颈产能场景修正",
+            "details": [
+              "工作中心 WC_SMT_01 设定为爆满状态。",
+              "标准方案额外顺延 2 天，瓶颈压力提升到 1.02。"
+            ],
+            "rule_ids": [
+              "ScenarioOverride:capacity_bottleneck"
+            ],
+            "objects": [
+              "WC_SMT_01"
+            ]
+          },
+          {
+            "step": "S9",
+            "title": "生成候选 ATP 方案并比较",
+            "details": [
+              "标准方案：2026-04-04，置信度 59.0，成本 0。",
+              "加班方案：2026-04-03，置信度 64.0，成本 1440.0。",
+              "替代方案：2026-04-02，置信度 67.0，成本 900.0。",
+              "当前推荐方案为 AlternativeRouting。"
+            ],
+            "rule_ids": [
+              "AUTO-01",
+              "ALT-01"
+            ],
+            "objects": [
+              "SO1002"
+            ]
+          },
+          {
+            "step": "S10",
+            "title": "生成最终承诺结论",
+            "details": [
+              "最终承诺日期 2026-04-02。",
+              "承诺类型 AlternativeRouting，风险等级 High，置信度 67.0。",
+              "系统已汇总原因链、影响对象与备选方案，交由 LLM 输出业务化解释。"
+            ],
+            "rule_ids": [
+              "ATPCommitment",
+              "LEARN-01"
+            ],
+            "objects": [
+              "SO1002",
+              "FG_A100"
+            ]
+          }
+        ],
+        "recommended": {
+          "commitment_type": "AlternativeRouting",
+          "committed_date": "2026-04-02",
+          "confidence_score": 67.0,
+          "risk_level": "High",
+          "cost_impact": 900.0,
+          "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。",
+          "reason_chain": [
+            "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+            "关键物料 COMP_CHIP_X1 库存不足，但可用已批准替代料 COMP_CHIP_X1_ALT 补足缺口。",
+            "按 Standard 路线排产，最早完工日期为 2026-04-02。",
+            "场景设定中 WC_SMT_01 产能爆满，标准路线额外顺延 2 天。",
+            "替代方案可以绕开当前主要约束，但会引入切换成本或认证风险。"
+          ],
+          "impact_objects": [
+            {
+              "type": "order",
+              "id": "SO1002",
+              "label": "SO1002"
+            },
+            {
+              "type": "customer",
+              "id": "CUST_KEY_01",
+              "label": "华南渠道客户"
+            },
+            {
+              "type": "item",
+              "id": "FG_A100",
+              "label": "智能网关A100"
+            },
+            {
+              "type": "item",
+              "id": "COMP_CHIP_X1_ALT",
+              "label": "COMP_CHIP_X1_ALT"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_SMT_01",
+              "label": "SMT-01贴片线"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_ASM_01",
+              "label": "组装线-01"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_TEST_01",
+              "label": "测试线-01"
+            },
+            {
+              "type": "work_center",
+              "id": "WC_PACK_01",
+              "label": "包装线-01"
+            }
+          ],
+          "narrative": "建议采用 AlternativeRouting 方案，当前可承诺日期为 2026-04-02，置信度 67.0，风险等级 High。"
+        },
+        "alternatives": [
+          {
+            "commitment_type": "Standard",
+            "committed_date": "2026-04-04",
+            "confidence_score": 59.0,
+            "risk_level": "High",
+            "cost_impact": 0,
+            "summary": "按标准库存与标准路线承诺。"
+          },
+          {
+            "commitment_type": "Overtime",
+            "committed_date": "2026-04-03",
+            "confidence_score": 64.0,
+            "risk_level": "High",
+            "cost_impact": 1440.0,
+            "summary": "启用加班后可部分缓解瓶颈，但仍需额外协调关键工作中心。"
+          },
+          {
+            "commitment_type": "AlternativeRouting",
+            "committed_date": "2026-04-02",
+            "confidence_score": 67.0,
+            "risk_level": "High",
+            "cost_impact": 900.0,
+            "summary": "切换替代工艺路线，可绕开主瓶颈工作中心。"
+          }
+        ],
+        "shortages": [],
+        "supplier_risks": [
+          {
+            "item_id": "COMP_BOARD_A",
+            "supplier_id": "SUP002",
+            "supplier_name": "PCB板供应商",
+            "on_time_rate": 0.94,
+            "single_source_flag": false
+          },
+          {
+            "item_id": "COMP_CASE_A",
+            "supplier_id": "SUP003",
+            "supplier_name": "结构件供应商",
+            "on_time_rate": 0.96,
+            "single_source_flag": false
+          },
+          {
+            "item_id": "COMP_CHIP_X1",
+            "supplier_id": "SUP001",
+            "supplier_name": "芯片核心供应商",
+            "on_time_rate": 0.79,
+            "single_source_flag": true
+          },
+          {
+            "item_id": "COMP_TESTKIT",
+            "supplier_id": "SUP002",
+            "supplier_name": "PCB板供应商",
+            "on_time_rate": 0.94,
+            "single_source_flag": false
+          }
+        ],
+        "target_quantity": 200.0,
+        "available_finished_qty": 20.0,
+        "required_production_qty": 180.0,
+        "material_ready_date": "2026-04-02",
+        "can_commit": true,
+        "gap": 0.0,
+        "earliest": "2026-04-02",
+        "confidence": 67.0,
+        "risk_level": "High",
+        "reason_chain": [
+          "成品 FG_A100 当前可用库存 20，可先覆盖 20。",
+          "关键物料 COMP_CHIP_X1 库存不足，但可用已批准替代料 COMP_CHIP_X1_ALT 补足缺口。",
+          "按 Standard 路线排产，最早完工日期为 2026-04-02。",
+          "场景设定中 WC_SMT_01 产能爆满，标准路线额外顺延 2 天。",
+          "替代方案可以绕开当前主要约束，但会引入切换成本或认证风险。"
+        ]
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_5da173a9dfd34bfe943fc4138764216e",
+        "evd_0c39839bb61f409fa613992d42bc61eb",
+        "evd_68deb3ddd21143c897db861b287c8eca",
+        "evd_ad97f0efdd0046789eb38ca59f2603ba"
+      ]
+    }
+  ]
+}

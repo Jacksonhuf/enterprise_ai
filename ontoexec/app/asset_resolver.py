@@ -75,6 +75,28 @@ class A4AssetResolver:
         return cls(_base_url(), float(os.getenv("DE_A4_TIMEOUT_SECONDS", "8")))
 
     def _context(self, auth, asset_id: str, level: str) -> dict[str, Any]:
+        from .module_trace import current_trace_id, record, timed
+
+        clock = timed()
+        call_id = (getattr(auth, "headers", {}) or {}).get("X-Request-ID")
+        headers = dict(getattr(auth, "headers", {}) or {})
+        if current_trace_id():
+            headers.setdefault("X-Trace-ID", current_trace_id())
+        try:
+            body = self._context_impl(auth, asset_id, level, headers=headers)
+        except DeError as error:
+            record("A4", "asset_context", input={"asset_id": asset_id, "level": level},
+                   result="ERROR", error={"code": error.code}, call_id=call_id,
+                   duration_ms=clock.elapsed_ms)
+            raise
+        record("A4", "asset_context", input={"asset_id": asset_id, "level": level},
+               output={"asset": (body.get("asset") or {}).get("asset_id"),
+                       "version": (body.get("asset") or {}).get("version", {}).get("professional_version"),
+                       "execution_status": (body.get("execution") or {}).get("status")},
+               result="OK", call_id=call_id, duration_ms=clock.elapsed_ms)
+        return body
+
+    def _context_impl(self, auth, asset_id: str, level: str, *, headers: dict[str, str] | None = None) -> dict[str, Any]:
         if not ASSET_ID.fullmatch(asset_id) or level not in _LEVELS:
             raise DeError("INVALID_REQUEST", "A4 asset or context level is invalid")
         url = (
@@ -84,7 +106,7 @@ class A4AssetResolver:
             response = httpx.get(
                 url,
                 params={"level": level, "view": "CONSUMER"},
-                headers=auth.headers,
+                headers=headers if headers is not None else auth.headers,
                 timeout=self.timeout,
             )
         except httpx.TimeoutException as error:
@@ -189,6 +211,19 @@ class A4AssetResolver:
         config_ref = self._execution_config_ref(execution, asset_id)
         if config_ref is not None:
             item["execution"] = {"config_ref": config_ref}
+            references = execution.get("references") if isinstance(execution, dict) else None
+            if isinstance(references, dict):
+                compatibility_ref = references.get("compatibility_ref")
+                if (isinstance(compatibility_ref, str)
+                        and 1 <= len(compatibility_ref) <= 256
+                        and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]*", compatibility_ref)):
+                    item["execution"]["references"] = {
+                        "compatibility_ref": compatibility_ref,
+                    }
+            scope_ref = execution.get("scope_ref") if isinstance(execution, dict) else None
+            if (isinstance(scope_ref, str)
+                    and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,191}", scope_ref)):
+                item["execution"]["scope_ref"] = scope_ref
         return item, resolved
 
     @staticmethod

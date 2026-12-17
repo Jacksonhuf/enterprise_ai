@@ -115,3 +115,44 @@ func TestDevHostExplicitDemoEnablesBrowserIdentityAndGracefulShutdown(t *testing
 	}
 	t.Fatal("explicit demo host did not become available")
 }
+
+func TestDevelopmentSigningKey(t *testing.T) {
+	const external = "http://127.0.0.1:8034"
+	configured := strings.Repeat("x", 32)
+	if key, err := developmentSigningKey(external, configured); err != nil || string(key) != configured {
+		t.Fatal("external development services must share their explicitly configured signing key")
+	}
+	if _, err := developmentSigningKey(external, "too short"); err == nil {
+		t.Fatal("weak configured key must not be accepted")
+	}
+	for _, tc := range [][2]string{{external, ""}, {"", configured}} {
+		first, err := developmentSigningKey(tc[0], tc[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := developmentSigningKey(tc[0], tc[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(first) != 32 || bytes.Equal(first, second) || string(first) == configured {
+			t.Fatal("unconfigured or fixture-only development servers must use a per-process key")
+		}
+	}
+}
+
+func TestValidCognitiveTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		timeout time.Duration
+		valid   bool
+	}{
+		{time.Second, true},
+		{75 * time.Second, true},
+		{2 * time.Minute, true},
+		{time.Second - 1, false},
+		{2*time.Minute + 1, false},
+	} {
+		if got := validCognitiveTimeout(tc.timeout); got != tc.valid {
+			t.Fatalf("validCognitiveTimeout(%s)=%v want %v", tc.timeout, got, tc.valid)
+		}
+	}
+}

@@ -138,6 +138,56 @@ class EvidenceContractTests(unittest.TestCase):
         self.assertEqual(body["execution_id"], EXECUTION_ID)
         self.assertEqual(body["actual_dependencies"][0]["version"], "v1")
 
+    def test_evidence_projects_only_matching_validation_result(self):
+        from app.d3 import _digest
+        from app.fg_support import calculate_so1002_table
+
+        data = {"value": True, "detail": calculate_so1002_table(350), "rows": []}
+        data["detail"]["internal_note"] = "must not appear"
+        data["detail"].update({"finished_item_id": "FG_A100", "snapshot_date": "2026-04-02",
+                               "c2_receipts": [{"call_id": "must remain internal"}]})
+        rule = {"id": "rule.fg.so1002_replenishment", "result": True,
+                "inputs": {"order_id": "SO1002"}}
+        timestamp = "2026-11-29T00:00:00+00:00"
+        task_id = "fg_evidence_task"
+        store.save_evidence("evd_evidence_contract", EXECUTION_ID, {
+            "asset": {"id": "chip-gap-metric", "version": "v1"},
+            "task_id": task_id, "rules_applied": [rule], "result_digest": _digest(data),
+            "upstream": {"source": "GOVERNED_C2"},
+        }, timestamp)
+        for match in (True, False):
+            with self.subTest(match=match):
+                saved = data if match else {**data, "value": False}
+                store.save_task(task_id, {"principal_context": {
+                    "tenant_id": "42", "user_id": "u1", "application_id": "app1",
+                }}, "SUCCESS", EXECUTION_ID, timestamp, result={
+                    "execution_id": EXECUTION_ID, "task_id": task_id, "status": "SUCCESS", "data": saved,
+                })
+                with patch("app.fg_api.httpx.post", side_effect=self.callback):
+                    response = self.client.get(
+                        f"/internal/v1/executions/{EXECUTION_ID}/evidence", headers=self.headers(),
+                    )
+                self.assertEqual(response.status_code, 200, response.text)
+                projected = response.json()["calculation_basis"]["rules_applied"][0]
+                if match:
+                    business = response.json()["business_evidence"]
+                    self.assertEqual(business["contract"], "de.business-evidence/1.0")
+                    self.assertEqual(business["answer"]["rows"], data["detail"]["rows"])
+                    self.assertEqual([step["business_step"] for step in business["flow"]],
+                                     ["读取业务资料", "应用业务规则", "核对数据来源", "形成业务结论"])
+                    self.assertIn("订单 SO1002", business["flow"][0]["result"])
+                    self.assertNotIn("7877fb757aed4d6dadbe9abf149e5329", str(business))
+                    self.assertEqual(projected["detail"]["rows"], data["detail"]["rows"])
+                    self.assertEqual(set(projected["detail"]), {"columns", "rows", "calculation_inputs",
+                                     "finished_item_id", "snapshot_date", "c2_query_count"})
+                    self.assertEqual(projected["detail"]["finished_item_id"], "FG_A100")
+                    self.assertEqual(projected["detail"]["calculation_inputs"], {
+                        "target_quantity": 350, "finished_available": 20, "production_quantity": 330,
+                        "material_factors": {"芯片": "1.02", "电路板": "1.01", "外壳": "1", "测试套件": "1"},
+                    })
+                else:
+                    self.assertNotIn("detail", projected)
+
     def test_evidence_errors_use_formal_envelope(self):
         self.decision = "DENY"
         with patch("app.fg_api.httpx.post", side_effect=self.callback):

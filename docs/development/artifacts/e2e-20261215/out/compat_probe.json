@@ -1,0 +1,109 @@
+{
+ "old_endpoints": {
+  "GET /internal/v1/assets/discover": {
+   "status": 404,
+   "body": "{\"detail\":\"Not Found\"}"
+  },
+  "POST /internal/v1/assets/context": {
+   "status": 404,
+   "body": "{\"detail\":\"Not Found\"}"
+  },
+  "GET /d/v1/assets": {
+   "status": 200,
+   "body": "{\"assets\":[{\"id\":\"inventory-policy\",\"kind\":\"KNOWLEDGE\",\"version\":\"v1\",\"status\":\"EFFECTIVE\",\"label\":\"渠道库存管理制度\",\"mapping_version\":\"fg-bridge-v1\",\"runtime_config_version\":\"fg-v1\",\"data_as_of\":\"2026-04-02T08:00:00+08:00\",\"data_source\":\"FG_VALIDATION\"},{\"id\":\"chip-gap-metric\",\"kind\":\"METRIC\",\"version\":\"v"
+  },
+  "GET /e/v1/assets/discover": {
+   "status": 404,
+   "body": "{\"detail\":\"Not Found\"}"
+  }
+ },
+ "a4_down": {
+  "started": true,
+  "pid": 5446,
+  "assets": {
+   "status": 503,
+   "body": {
+    "error": {
+     "code": "CAPABILITY_UNAVAILABLE",
+     "message": "A4 资产目录暂不可用，请重试",
+     "retryable": false
+    },
+    "request_id": "request_d79d31fba2ee44b46dd6d87a"
+   }
+  },
+  "services": {
+   "status": 200,
+   "body": {
+    "items": [
+     {
+      "channel": "INTERNAL_APPLICATION",
+      "contract_revision": "gap-contract-v1",
+      "input_schema": {
+       "additionalProperties": false,
+       "properties": {
+        "order_id": {
+         "enum": [
+          "SO1002"
+         ],
+         "type": "string"
+        },
+        "target_quantity": {
+         "maximum": 100000,
+         "minimum": 1,
+         "type": "integer"
+        }
+       },
+       "required": [
+        "order_id",
+        "target_quantity"
+       ],
+       "type": "object"
+      },
+      "name": "补货缺口分析",
+      "output_schema": {
+       "type": "object"
+      },
+      "service_id": "replenishment-gap",
+      "service_kind": "SCENARIO",
+      "service_version": "v1.1"
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  "runtime": {
+   "status": 200,
+   "body": {
+    "agent_engine": "weknora-react",
+    "catalog_source": "ABC_A4",
+    "cognitive_url": "http://127.0.0.1:8081",
+    "host_knowledge_enabled": false,
+    "host_mcp_enabled": false,
+    "host_models_enabled": false,
+    "mode": "validation",
+    "models_configured": false,
+    "observability": {
+     "catalog_source": "ABC_A4",
+     "cognitive_url": "http://127.0.0.1:8081",
+     "outbox_metrics_json": "/internal/v1/outbox-metrics",
+     "outbox_metrics_prometheus": "/internal/v1/outbox-metrics?format=prometheus",
+     "outbox_reconcile_fail_ready": false,
+     "outbox_worker": {
+      "configured_leader": "",
+      "delivered_total": 0,
+      "enabled": false,
+      "instance_id": "fgw_bb407443b558c661",
+      "interval_sec": 0,
+      "last_skip_reason": "",
+      "last_tick_delivered": 0,
+      "last_tick_error": false,
+      "skipped_ticks": 0
+     },
+     "outbox_worker_interval_sec": 0
+    },
+    "outbox_pending": 7
+   }
+  },
+  "log_tail": "2026/12/16 00:04:13 Cognara validation API http://127.0.0.1:18080 (validation identities; model execution follows the application release)\n"
+ }
+}

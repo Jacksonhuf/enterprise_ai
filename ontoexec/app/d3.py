@@ -108,11 +108,60 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex}"
 
 
+def _c2_receipts(outcome: dict[str, Any]) -> list[dict[str, Any]]:
+    data = outcome.get("data") if isinstance(outcome, dict) else None
+    detail = data.get("detail") if isinstance(data, dict) else None
+    receipts = detail.get("c2_receipts") if isinstance(detail, dict) else None
+    if isinstance(receipts, list):
+        return [item for item in receipts if isinstance(item, dict)]
+    c2 = outcome.get("c2") if isinstance(outcome, dict) else None
+    return [c2] if isinstance(c2, dict) else []
+
+
+def _unique_receipt_value(receipts: list[dict[str, Any]], key: str, kind: type):
+    values = {
+        item.get(key)
+        for item in receipts
+        if type(item.get(key)) is kind
+        and (not isinstance(item.get(key), str) or item.get(key))
+    }
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def _correlation(env: dict[str, Any]) -> dict[str, str]:
+    correlation = env.get("correlation_context")
+    if not isinstance(correlation, dict):
+        return {}
+    fields = (
+        "request_id",
+        "application_id",
+        "execution_namespace",
+        "application_release_id",
+        "turn_id",
+        "assistant_message_id",
+        "tool_call_id",
+        "plan_step_key",
+    )
+    return {
+        field: value
+        for field in fields
+        if isinstance((value := correlation.get(field)), str) and value
+    }
+
+
 def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> dict[str, Any]:
     env = resolved["envelope"]
     asset = resolved["asset"]
     execution_id = outcome.get("execution_id") or new_id("exe")
     evidence_id = new_id("evd")
+    c2_receipts = _c2_receipts(outcome)
+    mapping_revision = _unique_receipt_value(c2_receipts, "mapping_revision", int)
+    scope_ref = _unique_receipt_value(c2_receipts, "scope_ref", str)
+    c2_value = outcome.get("c2") or None
+    if len(c2_receipts) == 1:
+        c2_value = c2_receipts[0]
+    elif c2_receipts:
+        c2_value = c2_receipts
 
     evidence = {
         "evidence_id": evidence_id,
@@ -124,19 +173,26 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "asset": {"id": asset["id"], "version": asset["version"],
                       "kind": resolved["asset_kind"], "digest": asset.get("digest"),
                       "mapping_id": asset.get("mapping_id"),
+                      "b2_object_id": asset.get("b2_object_id"),
+                      "handler_ref": asset.get("handler_ref"),
+                      "professional_ref": asset.get("professional_ref"),
                       "activation_revision": asset.get("activation_revision")},
         "provider": (outcome.get("steps") or [{}])[0].get("adapter") if outcome.get("steps") else None,
         "config_ref": asset.get("runtime_config_version"),
         "mapping_id": asset.get("mapping_id"),
         "compatibility_proof": asset.get("compatibility_proof"),
-        "scope_ref": (asset.get("scope_ref")
+        "scope_ref": (scope_ref or asset.get("scope_ref")
                       or (outcome.get("c2") or {}).get("scope_ref")),
         "query_digest": _digest(env.get("payload")),
         "plan_ref": env.get("plan"),
         "plan_step_key": (env.get("correlation_context") or {}).get("plan_step_key")
         if isinstance(env.get("correlation_context"), dict) else None,
+        "correlation": _correlation(env),
         "step_ref": env.get("step"),
-        "mapping_version": asset.get("mapping_version"),
+        "mapping_version": (str(mapping_revision)
+                            if mapping_revision is not None
+                            else asset.get("mapping_version")),
+        "mapping_revision": mapping_revision,
         "runtime_config_version": asset.get("runtime_config_version"),
         "principal": _mask_principal(env.get("principal_context")),
         "plan": _mask(outcome.get("plan") or outcome.get("steps") or []),
@@ -150,7 +206,7 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
                       "principal": env.get("principal_context") or {},
                       "obligations": resolved.get("obligations") or [],
                   })},
-        "c2": (outcome.get("c2") or None),
+        "c2": c2_value,
         "upstream": _upstream_block(env, outcome),
     }
     store.save_evidence(evidence_id, execution_id, evidence, evidence["executed_at"])
@@ -161,6 +217,10 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     """记录这次执行引用了上游 A/B/C 的什么——联调时用来对账。"""
     from .fg_context import authorization
     from .fg_support import downstream_integrated
+    detail = (outcome.get("data") or {}).get("detail")
+    if (isinstance(detail, dict) and detail.get("c2_receipts")
+            and (env.get("payload") or {}).get("rule_ref") == "rule.fg.so1002_replenishment"):
+        return {"source": "GOVERNED_C2", "package": "订单、物料清单及可用库存"}
     if authorization.get() is not None and not downstream_integrated():
         return {
             "source": "EXPLICIT_REQUEST_INPUT",

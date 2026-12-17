@@ -32,6 +32,7 @@ func cloneSessionMap(in map[string]Session) map[string]Session {
 				c.Result = append(json.RawMessage(nil), c.Result...)
 				c.Resources = append([]ResourceUse(nil), c.Resources...)
 				c.HistoryResources = append([]ResourceUse(nil), c.HistoryResources...)
+				c.ContextSummaries = append([]ContextSummary(nil), c.ContextSummaries...)
 				c.Plan = CloneExecutionPlan(c.Plan)
 				pending.Continuation = &c
 			}
@@ -39,6 +40,7 @@ func cloneSessionMap(in map[string]Session) map[string]Session {
 				answer := *pending.PreparedAnswer
 				answer.Resources = append([]ResourceUse(nil), answer.Resources...)
 				answer.Result = append(json.RawMessage(nil), answer.Result...)
+				answer.ContextSummaries = append([]ContextSummary(nil), answer.ContextSummaries...)
 				pending.PreparedAnswer = &answer
 			}
 			copy.PendingToolTurn = &pending

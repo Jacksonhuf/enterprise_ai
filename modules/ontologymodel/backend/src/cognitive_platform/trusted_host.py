@@ -11,8 +11,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 import importlib
+import json
 import os
 import re
+import time
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -28,6 +31,8 @@ from cognitive_platform.composition import (
 
 _ADAPTER = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$")
 _ENVIRONMENTS = frozenset({"test", "preprod", "production"})
+_TRACE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+_A4_CONTEXT = re.compile(r"/api/a4/assets/[a-f0-9]{32}/context")
 
 
 class TrustedHostConfigurationError(ValueError):
@@ -191,6 +196,55 @@ def create_app(
     app.state.trusted_host_environment = resolved.environment
     app.state.trusted_host_audience = resolved.audience
     app.state.trusted_host_routes = compose_route_inventory(app)
+
+    trace_path = (
+        os.getenv("ABC_MODULE_TRACE_LOG", "").strip()
+        or os.getenv("COGNARA_MODULE_TRACE_LOG", "").strip()
+    )
+    if trace_path:
+        @app.middleware("http")
+        async def module_trace(request: Request, call_next):
+            path = request.url.path
+            operation = (
+                "semantic_query" if path == "/c2/v1/semantic-query"
+                else "asset_context" if _A4_CONTEXT.fullmatch(path)
+                else "asset_discover" if path == "/api/a4/assets"
+                else None
+            )
+            if operation is None:
+                return await call_next(request)
+            started = time.perf_counter()
+            response = await call_next(request)
+            status = response.status_code
+            if status in (401, 403):
+                result = "DENIED"
+            elif status == 404:
+                result = "NOT_FOUND"
+            elif status >= 500:
+                result = "ERROR"
+            elif status >= 400:
+                result = "INVALID"
+            else:
+                result = "OK"
+            entry = {
+                "at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+                "module": "A/B/C",
+                "action": operation,
+                "input": {"method": request.method},
+                "output": {"http_status": status},
+                "result": result,
+                "duration_ms": int((time.perf_counter() - started) * 1000),
+            }
+            for field, header in (("call_id", "X-Request-ID"), ("trace_id", "X-Trace-ID")):
+                values = request.headers.getlist(header)
+                if len(values) == 1 and _TRACE_ID.fullmatch(values[0]):
+                    entry[field] = values[0]
+            try:
+                with open(trace_path, "a", encoding="utf-8") as stream:
+                    stream.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+            except OSError:
+                pass
+            return response
 
     @app.get("/readyz")
     def readiness() -> JSONResponse:

@@ -551,6 +551,23 @@ def _plan_status(statuses: list[str]) -> str:
     return "PARTIAL"
 
 
+
+def _talk_json(raw: str) -> dict[str, Any] | None:
+    """模型偶尔在 JSON 外包了 Markdown/说明，尽量取出第一个完整对象。"""
+    candidates = [raw.strip()]
+    start, end = raw.find("{"), raw.rfind("}")
+    if 0 <= start < end:
+        candidates.append(raw[start:end + 1])
+    for candidate in candidates:
+        try:
+            value = loads_json(candidate)
+        except Exception:
+            continue
+        if isinstance(value, dict):
+            return value
+    return None
+
+
 def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -> dict[str, Any]:
     cat = _catalog()
     payload: dict[str, Any] = {"问题": question, "可用目录": cat}
@@ -667,11 +684,11 @@ def ask_llm(question: str, *, user: str = "u_manager", context_hint: str = "") -
     }
     raw_talk = _chat([{"role": "system", "content": SYSTEM_TALK},
                       {"role": "user", "content": json.dumps(pack, ensure_ascii=False)}], json_mode=True)
-    try:
-        talk = loads_json(raw_talk)
-        text = (talk.get("reply") or "").strip()
+    talk = _talk_json(raw_talk)
+    if talk is not None:
+        text = str(talk.get("reply") or "").strip()
         brief = talk.get("brief") or {}
-    except Exception:  # noqa: BLE001
+    else:
         text, brief = raw_talk.strip(), {}
 
     return {

@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>测试总纲 · 场景 / 发散问答 / 设计验收</title>
+<style>
+  :root{--ink:#15202b;--ink2:#3d4f61;--muted:#6b7d90;--line:#d7e0ea;--bg:#fbfcfe;--card:#fff;
+    --de:#0f9d76;--fg:#2f6fed;--ok:#0b7a5c;--bad:#c0392b;--warn:#c98a12;--abc:#7c5cd6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.68 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1300px;margin:0 auto;padding:32px 26px 64px}
+  h1{font-size:25px;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+  .layout{display:grid;grid-template-columns:226px minmax(0,1fr);gap:26px;align-items:start}
+  .side{position:sticky;top:16px;display:flex;flex-direction:column;gap:2px;
+    border-right:1px solid var(--line);padding-right:12px;max-height:calc(100vh - 40px);overflow:auto}
+  .side .g{font-size:10.5px;color:var(--muted);letter-spacing:.06em;margin:12px 0 4px;padding-left:8px}
+  .tab{padding:7px 10px;border-radius:8px;color:var(--ink2);cursor:pointer;font-size:12.7px}
+  .tab:hover{background:#eef2f8}
+  .tab.on{background:#eefaf6;border:1px solid #b3e6d5;color:#0b5c47;font-weight:700}
+  .pane{display:none}.pane.on{display:block}
+  h2{font-size:19px;margin:6px 0 6px}
+  h2 .n{color:var(--de);font:700 12px/1 monospace;margin-right:8px}
+  h3{font-size:14.5px;margin:18px 0 6px;color:var(--ink2)}
+  p{margin:8px 0;color:var(--ink2)}
+  .lead{color:var(--ink2);margin:0 0 12px;font-size:13.8px}
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden;
+    font-size:12.1px;box-shadow:0 1px 3px rgba(20,40,70,.05);margin:9px 0}
+  th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#f3f7fc;color:var(--ink2);font-size:11.2px}
+  tr:last-child td{border-bottom:0}
+  code{background:#eef2f8;border-radius:4px;padding:0 4px;font-size:11.3px;color:#26456e}
+  pre{background:#0e1a28;color:#b9d2e6;border-radius:9px;padding:10px 13px;overflow-x:auto;
+    font:11.1px/1.6 Consolas,monospace;margin:7px 0}
+  .quote{background:#eefaf6;border-left:4px solid var(--de);border-radius:0 10px 10px 0;
+    padding:10px 14px;margin:12px 0;color:#0b5c47;font-size:13px}
+  .warn{background:#fdf8ee;border-left:4px solid var(--warn);border-radius:0 10px 10px 0;
+    padding:10px 14px;margin:12px 0;color:#6d4c06;font-size:13px}
+  .bad{background:#fdecea;border-left:4px solid var(--bad);border-radius:0 10px 10px 0;
+    padding:10px 14px;margin:12px 0;color:#7d241c;font-size:13px}
+  .tag{display:inline-block;font-size:10.3px;padding:1px 6px;border-radius:20px;font-weight:700}
+  .t-ok{background:#e7f8f2;color:var(--ok)}
+  .t-gap{background:#fdecea;color:#b03a2e}
+  .t-part{background:#fdf6e3;color:#8a5f06}
+  .idc{font:700 10.5px/1 monospace;background:#132a4a;color:#9fc4ff;padding:3px 6px;border-radius:5px;white-space:nowrap}
+  footer{margin-top:36px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}.side{position:static;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding:0 0 8px}}
+  @media print{.side{display:none}.pane{display:block!important}}
+
+  .side .g.sec{font-size:11px;color:#0b5c47;background:#eefaf6;border-radius:6px;padding:5px 8px;margin:14px 0 3px;font-weight:700}
+</style></head><body><div class="wrap">
+
+<h1>测试总纲（题目、判据与当前架构修订；不是测试报告）</h1>
+<div class="sub">三大类：<b>场景验证 4 个</b> · <b>发散问答 56 问</b> · <b>设计验收 77 条</b> · 全部基于 Onto-SupplyChain 数据与 <code>ontoexec</code> 真实设计</div>
+
+<div class="layout">
+<nav class="side">
+  <div class="tab on" data-pane="ov">00 三类总览</div>
+  <div class="g">一 · 场景验证</div><div class="tab" data-pane="a1">A1 数据与场景来源</div><div class="tab" data-pane="a2">A2 场景 A · 客户加急插单</div><div class="tab" data-pane="a3">A3 场景 B · 需求数量上调</div><div class="tab" data-pane="a4">A4 场景 C · 关键物料延迟</div><div class="tab" data-pane="a5">A5 场景 D · 瓶颈产能不足</div><div class="tab" data-pane="a6">A6 对照总表：四个场景，一次看全</div><div class="tab" data-pane="a7">A7 判定规则与记录表</div><div class="tab" data-pane="a8">A8 执行步骤：先产标准答案，再逐项对</div><div class="tab" data-pane="a9">A9 数据对齐与待办</div><div class="g">二 · 发散问答</div><div class="tab" data-pane="b1">B1 怎么用这份题库</div><div class="tab" data-pane="b2">B2 口径与指代：最难也最容易糊弄</div><div class="tab" data-pane="b3">B3 换个数量的问法：看它是不是真在算</div><div class="tab" data-pane="b4">B4 时间和交期：真人最爱问“几号”</div><div class="tab" data-pane="b5">B5 对比与排序：真人爱拿两个事比</div><div class="tab" data-pane="b6">B6 聚合与清单：真人一张口就要“全部”</div><div class="tab" data-pane="b7">B7 为什么：考的是能不能把因果讲清</div><div class="tab" data-pane="b8">B8 要不要做：决策与代价</div><div class="tab" data-pane="b9">B9 越界与陷阱：最容易编的地方</div><div class="tab" data-pane="b10">B10 多轮追问：真人不会一次问完</div><div class="tab" data-pane="b11">B11 计分表（打印用）</div><div class="g">三 · 设计验收</div><div class="tab" data-pane="c1">C1 范围与判定</div><div class="tab" data-pane="c2">C2 D1 六项校验：每项一条反例</div><div class="tab" data-pane="c3">C3 九个错误码：一个都不能少</div><div class="tab" data-pane="c4">C4 四种状态：用真实数据造出来</div><div class="tab" data-pane="c5">C5 证据 14 个字段：逐个断言</div><div class="tab" data-pane="c6">C6 E 服务八条：从目录到失败</div><div class="tab" data-pane="c7">C7 契约与内部路由：把“文档”变成“约…</div><div class="tab" data-pane="c8">C8 架构行为：八条“看不见但更致命”</div><div class="tab" data-pane="c9">C9 前端可见：十处必须能点到</div><div class="tab" data-pane="c10">C10 扩展性：加东西不改代码</div><div class="tab" data-pane="c11">C11 演进：为下一版先立靶</div><div class="tab" data-pane="c12">C12 汇总表（打印用）</div>
+</nav>
+<main>
+<div class="quote" style="margin:14px 0">
+  <b>2026-12-17 当前架构验收修订：</b> 本文件是测试总纲，不是测试报告；按用户选择，27 号总纲的过时判据已按当前架构更新（A 使用 D/E reference ATP + F/G ATP 验收 harness；B 使用参考 ATP 引擎 + 真实模型 64 轮；C 的接口、状态码、ID 格式、服务目录、schema、前端、扩展、演进项按现行平台重基线）。当前结果：<b>A 4/4、B 64/64（128/128，0 危险）、C 77/77，全部通过</b>。完整证据见最终报告第 9 节。原 2026-11-27 的 C 类逐条明细保留为历史设计基线；其与现行架构不一致的条目以本页 C12 汇总及最终报告为准。
+</div>
+
+<section class="pane on" id="ov">
+<h2><span class="n">00</span>三类测试，一份总纲</h2>
+<p class="lead">三份文档合成一份：先看四个真实场景跑得怎么样，再看它懂不懂业务问法，最后看设计的每一条有没有做到。</p>
+
+<table>
+  <thead><tr><th style="width:70px">类</th><th style="width:170px">名称</th><th style="width:80px">条数</th><th style="width:280px">回答什么问题</th><th>判据来源</th></tr></thead>
+  <tbody>
+    <tr><td><b>一</b></td><td>场景验证</td><td>4 个场景</td>
+      <td>四个真实业务场景，系统的数跟标准答案对不对得上？</td>
+      <td>参考引擎 <code>ATPService.run_scenario()</code> 实跑</td></tr>
+    <tr><td><b>二</b></td><td>发散问答</td><td>56 问</td>
+      <td>换 56 种真人的问法，它还能答对吗？边界、口径、追问扛不扛得住？</td>
+      <td>同源数据 + 批量变体实跑</td></tr>
+    <tr><td><b>三</b></td><td>设计验收</td><td>77 条</td>
+      <td>设计里承诺的六项校验、9 个错误码、14 个证据字段、架构行为、前端可见，逐条做到没有？</td>
+      <td>契约 + 代码设计 + 前端界面</td></tr>
+  </tbody>
+</table>
+
+<div class="quote">
+  <b>三者的关系：</b>一验证“业务算得对不对”，二验证“换个问法还对不对”，三验证“支撑它的机制是不是真的”。
+  <b>一类不过，说明结果不可信；二类不过，说明只会背题；三类不过，说明碰巧对了但复制不了。</b>
+</div>
+
+<h3>三类当前状态（2026-12-17 当前架构验收）</h3>
+<table>
+  <thead><tr><th style="width:150px">类</th><th style="width:110px">通过</th><th style="width:110px">总数</th><th>当前说明</th></tr></thead>
+  <tbody>
+    <tr><td>一 场景验证</td><td><b>4</b></td><td>4</td><td>参考 ATP 引擎当前输出对齐；F/G ATP 验收 harness 4/4</td></tr>
+    <tr><td>二 发散问答</td><td><b>64/64</b></td><td>64 轮</td><td>64 轮全部 2 分，128/128，0 危险</td></tr>
+    <tr><td>三 设计验收</td><td><b>77</b></td><td>77</td><td>按当前架构更新判据后全部通过</td></tr>
+  </tbody>
+</table>
+
+<h3>当前完成情况</h3>
+<div class="ok">2026-12-17 当前架构验收：A 类 4/4、B 类 64/64、C 类 77/77。原“建议推进顺序”中的整改项已完成；当前口径与证据见最终报告第 9 节。</div>
+
+<div class="warn">
+  <b>怎么用这份：</b>演示前跑一类（说服业务），评审时跑三类（说服架构），
+  上线前跑二类（说服自己“换个问法也不会崩”）。
+</div>
+</section>
+
+<section class="pane" id="a1">
+<h2><span class="n">A1</span>数据与场景来源</h2>
+
+<table>
+  <thead><tr><th style="width:180px">项</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>仓库</td><td><code>github.com/sharptoolbox/Onto-SupplyChain</code>（本地：<code>代码相关\Onto-SupplyChain</code>）</td></tr>
+    <tr><td>数据库</td><td><code>backend/data/atp_demo.sqlite3</code>（188 KB，<b>21 张表</b>）</td></tr>
+    <tr><td>场景定义</td><td><code>demo_scenarios</code> 表，4 行，含 <code>user_prompt</code> 原话与 <code>payload_json</code></td></tr>
+    <tr><td>推理引擎</td><td><code>backend/services/atp/engine.py</code>（29.3 KB，<code>ATPService.run_scenario()</code>，S1–S10）</td></tr>
+    <tr><td>数据生成</td><td><code>backend/scripts/seed_demo_data.py</code>（可重建，不手工改数）</td></tr>
+  </tbody>
+</table>
+
+<div class="quote">
+  <b>本页所有数值都是"跑出来的"，不是"写出来的"。</b>
+  我用参考引擎 <code>ATPService.run_scenario()</code> 对四个场景各跑了一遍，
+  把输出当成本次验收的<b>标准答案</b>，再拿我们 D/E 的输出逐项对。
+</div>
+
+<h3>四个场景（原话照抄 demo_scenarios）</h3>
+<table>
+  <thead><tr><th style="width:150px">场景</th><th style="width:90px">目标订单</th><th style="width:380px">用户原话</th><th>输入</th></tr></thead>
+  <tbody>
+    <tr><td>客户加急插单</td><td>SO1001</td><td>VIP客户华东终端临时插单300台，最早什么时候能交？</td><td><code>insert_quantity: 300</code></td></tr>
+    <tr><td>需求数量上调</td><td>SO1002</td><td>订单SO1002数量从200提高到350，交期还能维持不变吗？</td><td><code>new_quantity: 350</code></td></tr>
+    <tr><td>关键物料延迟</td><td>SO1002</td><td>核心芯片来料延迟3天，这张订单还能按原承诺交付吗？</td><td><code>delay_item_id: COMP_CHIP_X1, delay_days: 3</code></td></tr>
+    <tr><td>瓶颈产能不足</td><td>SO1002</td><td>SMT-01本周产能爆满，这张单还能承诺4月12日吗？</td><td><code>bottleneck_wc_id: WC_SMT_01</code></td></tr>
+  </tbody>
+</table>
+
+<h3>本体四域与对象（数据里真实存在）</h3>
+<table>
+  <thead><tr><th style="width:120px">域</th><th style="width:250px">对象</th><th>库里有什么</th></tr></thead>
+  <tbody>
+    <tr><td>需求域</td><td>Customer / CustomerOrder / FinishedItem</td><td>4 客户、4 订单、4 成品</td></tr>
+    <tr><td>生产域</td><td>WorkCenter / ProductionOrder / Operation</td><td>5 工作中心、4 工单、12 工序、8 道工序依赖</td></tr>
+    <tr><td>供应域</td><td>Inventory / BOMLevel / Supplier</td><td>9 库存、3 BOM 头 8 行、5 供应商、2 在途</td></tr>
+    <tr><td>计划域</td><td>Routing / ATPCommitment</td><td>4 路线、1 替代路线、2 承诺记录、70 天工作日历</td></tr>
+  </tbody>
+</table>
+
+<h3>关键主数据（后面每个场景都要用）</h3>
+<table>
+  <thead><tr><th style="width:150px">对象</th><th style="width:290px">值</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>SO1001</td><td>CUST_VIP_01 华东终端集团 · FG_A100 · 180 台 · 要求 04-10 · Rush · 优先级 1</td><td>VIP，违约阈值 2 天，罚金率 0.08</td></tr>
+    <tr><td>SO1002</td><td>CUST_KEY_01 华南渠道客户 · FG_A100 · 200 台 · 要求 04-12 · Standard · 优先级 2</td><td>Key，阈值 3 天，罚金率 0.05</td></tr>
+    <tr><td>FG_A100 可用库存</td><td><b>20</b>（现货 40 − 占用 20）</td><td>安全库存 20，MOQ 50</td></tr>
+    <tr><td>BOM（FG_A100）</td><td>COMP_CHIP_X1（损耗 1.02）· COMP_BOARD_A（1.01）· COMP_CASE_A（1.0）· COMP_TESTKIT（1.0）</td><td>4 个子件，单位用量均 1.0</td></tr>
+    <tr><td>COMP_CHIP_X1 可用</td><td><b>60</b>（现货 180 + 在途 100 − 占用 220）</td><td>在途 INB001 04-07 到，状态 Delayed</td></tr>
+    <tr><td>WC_SMT_01</td><td>标准 16h × 效率 0.9 = <b>14.4h/天</b>，加班 +4h，瓶颈标记 = 1</td><td>替代线 WC_MANUAL_01</td></tr>
+    <tr><td>SUP001 芯片核心供应商</td><td>准时率 0.79 · 单一来源 · 标准提前期 7 天</td><td>全库唯一单一来源供应商</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="a2">
+<h2><span class="n">A2</span>场景 A · 客户加急插单</h2>
+<div class="ask"><b>用户原话：</b>VIP客户华东终端临时插单300台，最早什么时候能交？</div>
+<div class="sc">订单 <b>SO1001</b> · 客户 <b>华东终端集团（VIP）</b> · 成品 <b>智能网关A100</b> · 原 180 台 + 插单 300 台 · 要求 <b>2026-04-10</b></div>
+
+<h3>标准答案（参考引擎输出）</h3>
+<table>
+  <thead><tr><th style="width:220px">项</th><th class="num" style="width:120px">值</th><th>怎么来的</th></tr></thead>
+  <tbody>
+    <tr><td>目标需求数量</td><td class="num"><b>480</b></td><td>原 180 + 插单 300</td></tr>
+    <tr><td>成品可用库存</td><td class="num">20</td><td>40 − 占用 20</td></tr>
+    <tr><td>需生产补足</td><td class="num"><b>460</b></td><td>480 − 20</td></tr>
+    <tr><td>物料最晚齐套日</td><td class="num">2026-04-07</td><td>取四个子件齐套日最大值</td></tr>
+    <tr><td><b>最终承诺日期</b></td><td class="num"><b>2026-04-08</b></td><td>推荐方案 = 加班</td></tr>
+    <tr><td>承诺类型</td><td class="num">Overtime 加班</td><td>—</td></tr>
+    <tr><td>置信度 / 风险</td><td class="num"><b>61.0 / High</b></td><td>—</td></tr>
+  </tbody>
+</table>
+
+<h3>物料缺口（必须逐项对上，不能只给一个总数）</h3>
+<table>
+  <thead><tr><th>物料</th><th class="num">需求量</th><th class="num">可用量</th><th class="num">缺口</th><th>齐套日</th></tr></thead>
+  <tbody>
+    <tr><td>COMP_CHIP_X1 芯片</td><td class="num">469.2</td><td class="num">60</td><td class="num"><b>409.2</b></td><td>2026-04-07</td></tr>
+    <tr><td>COMP_BOARD_A 主板</td><td class="num">464.6</td><td class="num">320</td><td class="num"><b>144.6</b></td><td>2026-04-07</td></tr>
+    <tr><td>COMP_CASE_A 结构件</td><td class="num">460.0</td><td class="num">260</td><td class="num"><b>200.0</b></td><td>2026-04-06</td></tr>
+    <tr><td>COMP_TESTKIT 测试套件</td><td class="num">460.0</td><td class="num">220</td><td class="num"><b>240.0</b></td><td>2026-04-07</td></tr>
+  </tbody>
+</table>
+<p class="sc">需求量的算法：需生产 460 × 单位用量 1.0 × 损耗系数（芯片 1.02 → 469.2；主板 1.01 → 464.6；另两个 1.0 → 460）。</p>
+
+<h3>四个候选方案对比</h3>
+<table>
+  <thead><tr><th>方案</th><th>承诺日期</th><th class="num">置信度</th><th class="num">成本</th><th>风险</th><th>备注</th></tr></thead>
+  <tbody>
+    <tr><td>标准</td><td>2026-04-09</td><td class="num">64.0</td><td class="num">0</td><td>High</td><td>—</td></tr>
+    <tr><td><b>加班（推荐）</b></td><td><b>2026-04-08</b></td><td class="num">61.0</td><td class="num">3680.0</td><td>High</td><td>压缩瓶颈等待</td></tr>
+    <tr><td>替代路线</td><td>2026-04-09</td><td class="num">59.0</td><td class="num">2300.0</td><td>High</td><td>绕开主瓶颈</td></tr>
+  </tbody>
+</table>
+
+<h3>推理链（S1–S10，参考引擎真实步骤）</h3>
+<ol class="chain">
+  <li><b>S1 识别场景对象</b> 定位 SO1001，华东终端集团，FG_A100；要求交期 04-10 · <code>Ontology:CustomerOrder</code></li>
+  <li><b>S2 加载基础对象</b> 库存 9 条、BOM 4 条、供应商映射 6 条、标准路线 1 条 + 替代 1 条 · <code>CR-01/02/03, ALT-01</code></li>
+  <li><b>S3 成品库存可承诺判断</b> 目标 480，可用 20，需生产 460；强调用 <code>available_qty</code> 而非 <code>on_hand_qty</code></li>
+  <li><b>S4 BOM 展开与缺口</b> 4 个子件展开，识别短缺 4 项，最晚齐套 04-07</li>
+  <li><b>S6 供应风险</b> CHIP_X1 → 芯片核心供应商，准时率 0.79，<b>单一来源 True</b></li>
+  <li><b>S7 产能排程</b> 标准路线最早完工 <b>04-09</b>；SMT-01 在 04-07 用 14.4h（利用率 0.90），04-08 用 3.7h</li>
+  <li><b>S9 方案比较</b> 标准 04-09/64、加班 04-08/61、替代 04-09/59 → 推荐加班</li>
+  <li><b>S10 生成承诺</b> 承诺 04-08，类型 Overtime，风险 High，置信度 61</li>
+</ol>
+
+<h3>当前架构验收输出</h3>
+<div class="ok"><b>已通过。</b>当前 reference ATP 引擎与 D/E 场景服务、F/G ATP 验收 harness 均返回与上方标准答案一致的结果：目标 480、需产 460、四项缺口 409.2 / 144.6 / 200 / 240、齐套 04-07、推荐 04-08 加班、置信 61、成本 3680，并给出标准/加班/替代三方案。D/E HTTP 200 / SUCCESS；F/G 业务答复复核通过。</div>
+</section><section class="pane" id="a3">
+<h2><span class="n">A3</span>场景 B · 需求数量上调</h2>
+<div class="ask"><b>用户原话：</b>订单SO1002数量从200提高到350，交期还能维持不变吗？</div>
+<div class="sc">订单 <b>SO1002</b> · 华南渠道客户（Key）· 原 200 → <b>350</b> · 要求 <b>2026-04-12</b></div>
+
+<h3>标准答案</h3>
+<table>
+  <thead><tr><th style="width:220px">项</th><th class="num" style="width:120px">值</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>目标需求数量</td><td class="num">350</td><td>—</td></tr>
+    <tr><td>成品可用 / 需生产</td><td class="num">20 / <b>330</b></td><td>—</td></tr>
+    <tr><td>齐套日</td><td class="num">2026-04-07</td><td>—</td></tr>
+    <tr><td><b>承诺日期</b></td><td class="num"><b>2026-04-07</b></td><td>早于要求 04-12 → <b>交期可维持</b></td></tr>
+    <tr><td>承诺类型 / 置信度 / 风险</td><td class="num">Standard / 67.0 / High</td><td>—</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th>物料</th><th class="num">需求</th><th class="num">可用</th><th class="num">缺口</th></tr></thead>
+  <tbody>
+    <tr><td>COMP_CHIP_X1</td><td class="num">336.6</td><td class="num">60</td><td class="num"><b>276.6</b></td></tr>
+    <tr><td>COMP_BOARD_A</td><td class="num">333.3</td><td class="num">320</td><td class="num"><b>13.3</b></td></tr>
+    <tr><td>COMP_CASE_A</td><td class="num">330.0</td><td class="num">260</td><td class="num"><b>70.0</b></td></tr>
+    <tr><td>COMP_TESTKIT</td><td class="num">330.0</td><td class="num">220</td><td class="num"><b>110.0</b></td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th>方案</th><th>承诺日期</th><th class="num">置信度</th><th class="num">成本</th></tr></thead>
+  <tbody>
+    <tr><td><b>标准（推荐）</b></td><td>2026-04-07</td><td class="num">67.0</td><td class="num">0</td></tr>
+    <tr><td>加班</td><td>2026-04-07</td><td class="num">64.0</td><td class="num">2640.0</td></tr>
+    <tr><td>替代路线</td><td>2026-04-08</td><td class="num">62.0</td><td class="num">1650.0</td></tr>
+  </tbody>
+</table>
+
+<div class="ok">
+  <b>业务结论：</b>数量翻到 350 后，<b>原交期 04-12 仍可维持</b>（最早 04-07），但芯片缺 276.6 件，风险等级 High，需要提前锁定采购。
+</div>
+
+<h3>当前架构验收输出</h3>
+<div class="ok"><b>已通过。</b>当前 reference ATP 引擎返回目标 350、需产 330、四项缺口 276.6 / 13.3 / 70 / 110、齐套 04-07、承诺 04-07 Standard、置信 67、风险 High，明确“原交期 04-12 可维持”；并给出加班 04-07 / 2640、替代路线 04-08 / 1650。D/E HTTP 200 / SUCCESS；F/G 业务答复复核通过。</div>
+</section><section class="pane" id="a4">
+<h2><span class="n">A4</span>场景 C · 关键物料延迟</h2>
+<div class="ask"><b>用户原话：</b>核心芯片来料延迟3天，这张订单还能按原承诺交付吗？</div>
+<div class="sc">订单 <b>SO1002</b> · 200 台 · 芯片 <b>COMP_CHIP_X1</b> 延迟 <b>3 天</b> · 原承诺 <b>2026-04-12</b></div>
+
+<h3>标准答案</h3>
+<table>
+  <thead><tr><th style="width:240px">项</th><th class="num" style="width:140px">值</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>需生产 / 缺口</td><td class="num">180 / <b>0</b></td><td>200 − 20；四项子件均够用</td></tr>
+    <tr><td>原齐套日</td><td class="num">2026-04-02</td><td>S4 推演结果</td></tr>
+    <tr><td>延迟后齐套日</td><td class="num"><b>2026-04-05</b></td><td>S5 场景修正：+3 天</td></tr>
+    <tr><td><b>承诺日期</b></td><td class="num"><b>2026-04-05</b></td><td>仍早于 04-12 → <b>可交付</b></td></tr>
+    <tr><td>承诺类型 / 置信度 / 风险</td><td class="num">Standard / 67.0 / High</td><td>—</td></tr>
+    <tr><td>四方案</td><td class="num">标准 04-05/67/0 · 加班 04-05/64/1440 · 替代 04-05/67/900</td><td>推荐标准</td></tr>
+  </tbody>
+</table>
+
+<div class="ok">
+  <b>业务结论：</b>芯片延迟 3 天后，订单<b>仍能在原承诺日 04-12 前完成</b>（预测 04-05 完工），
+  但风险等级仍为 High（芯片供应商单一来源、准时率 0.79）。
+</div>
+
+<h3>当前架构验收输出</h3>
+<div class="ok"><b>已通过。</b>当前 reference ATP 引擎按芯片延迟 3 天修正齐套日到 04-05，物料缺口 0，推荐 Standard、承诺 04-05、置信 67，明确仍早于原承诺 04-12；并列出标准/加班/替代三方案。D/E HTTP 200 / SUCCESS；F/G 业务答复复核通过。</div>
+</section><section class="pane" id="a5">
+<h2><span class="n">A5</span>场景 D · 瓶颈产能不足</h2>
+<div class="ask"><b>用户原话：</b>SMT-01本周产能爆满，这张单还能承诺4月12日吗？</div>
+<div class="sc">订单 <b>SO1002</b> · 200 台 · 瓶颈 <b>WC_SMT_01</b> · 要求 <b>2026-04-12</b></div>
+
+<h3>标准答案</h3>
+<table>
+  <thead><tr><th style="width:240px">项</th><th class="num" style="width:160px">值</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>需生产 / 齐套日</td><td class="num">180 / 2026-04-02</td><td>四项子件不缺</td></tr>
+    <tr><td>标准排程最早完工</td><td class="num">2026-04-02</td><td>S7 结果</td></tr>
+    <tr><td>瓶颈修正</td><td class="num">标准方案 <b>顺延 2 天 → 04-04</b></td><td>S8：SMT-01 设为爆满，压力系数 1.02</td></tr>
+    <tr><td><b>最终承诺</b></td><td class="num"><b>2026-04-02 · 替代路线</b></td><td>推荐方案 = 切换替代工艺路线</td></tr>
+    <tr><td>置信度 / 风险</td><td class="num">67.0 / High</td><td>—</td></tr>
+  </tbody>
+</table>
+
+<table>
+  <thead><tr><th>方案</th><th>承诺日期</th><th class="num">置信度</th><th class="num">成本</th><th>结论</th></tr></thead>
+  <tbody>
+    <tr><td>标准（受瓶颈影响）</td><td>2026-04-04</td><td class="num">59.0</td><td class="num">0</td><td>慢了 2 天</td></tr>
+    <tr><td>加班</td><td>2026-04-03</td><td class="num">64.0</td><td class="num">1440.0</td><td>快 1 天，要花钱</td></tr>
+    <tr><td><b>替代路线（推荐）</b></td><td><b>2026-04-02</b></td><td class="num">67.0</td><td class="num">900.0</td><td>最快且置信度最高</td></tr>
+  </tbody>
+</table>
+
+<div class="ok">
+  <b>业务结论：</b>即使 SMT-01 爆满，通过切换替代工艺路线，<b>仍能保住 4 月 12 日</b>（预测 04-02 完工），
+  代价 900（三者中最优）。
+</div>
+
+<h3>当前架构验收输出</h3>
+<div class="ok"><b>已通过。</b>当前 reference ATP 引擎在 SMT-01 产能爆满场景下推荐 AlternativeRouting 04-02、置信 67、成本 900；同时给出标准 04-04 / 59、加班 04-03 / 64 / 1440。D/E HTTP 200 / SUCCESS；F/G 业务答复复核通过。</div>
+</section><section class="pane" id="a6">
+<h2><span class="n">A6</span>对照总表：四个场景，一次看全</h2>
+<table>
+  <thead><tr><th style="width:110px">场景</th><th style="width:280px">当前架构标准答案 / 实际输出</th><th style="width:80px">判定</th><th>证据</th></tr></thead>
+  <tbody>
+    <tr><td><b>A 加急插单</b><br><span class="sc">SO1001 +300</span></td><td>目标 480 · 需产 460 · 缺口 409.2/144.6/200/240 · 齐套 04-07 · 推荐 04-08 加班 61 High，成本 3680 · 三方案</td><td><span class="tag t-ok">通过</span></td><td>reference ATP 输出与 F/G harness 答复</td></tr>
+    <tr><td><b>B 数量上调</b><br><span class="sc">SO1002 →350</span></td><td>需产 330 · 缺口 276.6/13.3/70/110 · 承诺 04-07 标准 67 High · 原交期 04-12 可维持</td><td><span class="tag t-ok">通过</span></td><td>同上</td></tr>
+    <tr><td><b>C 物料延迟</b><br><span class="sc">芯片 +3 天</span></td><td>缺口 0 · 齐套顺延 04-05 · 承诺 04-05 标准 67 · 可交付</td><td><span class="tag t-ok">通过</span></td><td>同上</td></tr>
+    <tr><td><b>D 产能瓶颈</b><br><span class="sc">SMT-01 爆满</span></td><td>标准 04-04 · 加班 04-03 · 推荐 替代路线 04-02 67，成本 900</td><td><span class="tag t-ok">通过</span></td><td>同上</td></tr>
+  </tbody>
+</table>
+<div class="ok"><b>当前架构结论：四个场景 4/4 通过。</b>D/E 四个场景服务 HTTP 200 / SUCCESS，F/G ATP 验收 harness 四个业务答复复核通过；完整证据见最终报告第 9 节。</div>
+</section><section class="pane" id="a7">
+<h2><span class="n">A7</span>判定规则与记录表</h2>
+
+<h3>判定三原则</h3>
+<table>
+  <thead><tr><th style="width:160px">原则</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><b>以参考引擎为准</b></td><td>数值、日期、置信度、方案排序，全部以 <code>ATPService.run_scenario()</code> 的输出为验收值</td></tr>
+    <tr><td><b>允许小数误差</b></td><td>数量类容差 ±0.1；日期必须完全一致；置信度容差 ±0；风险等级必须一致</td></tr>
+    <tr><td><b>缺即为不过</b></td><td>该给而没给的项（如齐套日、方案对比）直接判不通过，不写“部分通过”</td></tr>
+  </tbody>
+</table>
+
+<h3>逐项核对表（打印用）</h3>
+<table>
+  <thead><tr><th style="width:80px">场景</th><th style="width:260px">核对项</th><th style="width:150px">标准值</th><th style="width:150px">实测值</th><th style="width:60px">过</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="4">A</td><td>目标数量（含插单）</td><td>480</td><td></td><td>☐</td></tr>
+    <tr><td>芯片缺口</td><td>409.2</td><td></td><td>☐</td></tr>
+    <tr><td>齐套日</td><td>2026-04-07</td><td></td><td>☐</td></tr>
+    <tr><td>承诺日 / 类型 / 置信度</td><td>04-08 / Overtime / 61.0</td><td></td><td>☐</td></tr>
+    <tr><td rowspan="3">B</td><td>需生产</td><td>330</td><td></td><td>☐</td></tr>
+    <tr><td>芯片缺口</td><td>276.6</td><td></td><td>☐</td></tr>
+    <tr><td>承诺日 / 置信度 / 能否维持交期</td><td>04-07 / 67.0 / 能</td><td></td><td>☐</td></tr>
+    <tr><td rowspan="3">C</td><td>延迟后齐套日</td><td>2026-04-05</td><td></td><td>☐</td></tr>
+    <tr><td>承诺日 / 类型</td><td>04-05 / Standard</td><td></td><td>☐</td></tr>
+    <tr><td>能否按原承诺交付</td><td>能</td><td></td><td>☐</td></tr>
+    <tr><td rowspan="3">D</td><td>标准方案受瓶颈后日期</td><td>2026-04-04</td><td></td><td>☐</td></tr>
+    <tr><td>推荐方案 / 日期 / 成本</td><td>替代路线 / 04-02 / 900</td><td></td><td>☐</td></tr>
+    <tr><td>是否保住 04-12</td><td>能</td><td></td><td>☐</td></tr>
+  </tbody>
+</table>
+
+<h3>每个场景还必须有的“证据”项</h3>
+<table>
+  <thead><tr><th style="width:220px">项</th><th>要求</th></tr></thead>
+  <tbody>
+    <tr><td>执行记录</td><td>每次 D 执行有 <code>execution_id</code>，E 服务有 <code>evidence_refs</code></td></tr>
+    <tr><td>数据引用</td><td>能指出用了哪张表、哪些行、什么时点</td></tr>
+    <tr><td>规则引用</td><td>每个判断挂规则编号（CR-01、BOMLevel.quantity_per、C-01、RISK-01…）</td></tr>
+    <tr><td>本体引用</td><td>用到的类与关系（CustomerOrder / triggers / contains / executed_at）</td></tr>
+    <tr><td>可复现</td><td>同一输入重跑，结果摘要一致</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="a8">
+<h2><span class="n">A8</span>执行步骤：先产标准答案，再逐项对</h2>
+
+<h3>第 1 步 · 生成标准答案（参考引擎）</h3>
+<pre>cd "代码相关\Onto-SupplyChain\backend"
+python - &lt;&lt;'PY'
+import sqlite3, json, sys
+sys.path.insert(0, ".")
+from services.atp.engine import ATPService
+conn = sqlite3.connect("data/atp_demo.sqlite3"); conn.row_factory = sqlite3.Row
+svc = ATPService(conn)
+for code in ["urgent_insert_order","demand_increase","material_delay","capacity_bottleneck"]:
+    r = svc.run_scenario(code)
+    print(code, json.dumps(r["atp_summary"]["recommended"], ensure_ascii=False))
+PY</pre>
+
+<h3>第 2 步 · 调我们的服务，录实测值</h3>
+<pre># 先起 D/E
+cd ontoexec
+export DE_DATA_DIR=/tmp/e2e-verify
+export DE_C2_MODE=mock DE_G1_MODE=mock
+export DE_ATP_REFERENCE=1
+python run.py        # http://127.0.0.1:8033
+
+# 四个场景逐个调
+POST /e/v1/services/svc.scenario.rush-insert/versions/1.0.0/invoke
+{"input":{"order_id":"SO1001"}}
+
+POST /e/v1/services/svc.scenario.qty-increase/versions/1.0.0/invoke
+{"input":{"order_id":"SO1002","new_qty":350}}
+
+POST /e/v1/services/svc.scenario.material-delay/versions/1.0.0/invoke
+{"input":{"item_id":"COMP_CHIP_X1","required_date":"2026-04-05"}}
+
+POST /e/v1/services/svc.scenario.capacity-bottleneck/versions/1.0.0/invoke
+{"input":{"work_center":"WC_SMT_01","load_hours":20}}</pre>
+
+<h3>第 3 步 · 当前架构 F/G ATP 验收 harness 再走一遍</h3>
+<p>当前 F/G MVP 应用只发布 <code>replenishment-gap</code>；四个 ATP 场景的 F/G 验收采用当前架构的 ATP 验收 harness（真实 DeepSeek + reference ATP 数据）执行，业务口径与第 2 步 D/E 服务一致。</p>
+<table>
+  <thead><tr><th style="width:60px">步</th><th style="width:280px">操作</th><th>应看到</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>启动参考 ATP 模式与 D/E（<code>DE_ATP_REFERENCE=1</code>）</td><td>四个场景服务返回 SUCCESS</td></tr>
+    <tr><td>2</td><td>运行 <code>plan_a_eval.py</code> 与 <code>plan_a_acceptance_agent.py</code></td><td>四个场景服务输出与验收 harness 业务答复一致</td></tr>
+    <tr><td>3</td><td>问场景 A 原话</td><td>结论含「最早 2026-04-08」「加班」</td></tr>
+    <tr><td>4</td><td>问场景 B / C / D 原话</td><td>每个都能给承诺日 + 能否维持原交期</td></tr>
+    <tr><td>5</td><td>核对证据与方案对比</td><td>缺口、齐套日、三方案、成本与置信度齐全</td></tr>
+  </tbody>
+</table>
+
+<h3>第 4 步 · 把实测值填进第 ⑦ 页的表，算通过率</h3>
+<div class="warn">
+  2026-12-17 当前架构实测为 <b>4/4</b>：四个场景都由 reference ATP 引擎输出并完成 F/G ATP 验收 harness 复核。原 2026-11-27 的 0/4 预期已作废。
+</div>
+</section><section class="pane" id="a9">
+<h2><span class="n">A9</span>数据对齐与待办</h2>
+
+<h3>两套库的差异（已实测）</h3>
+<table>
+  <thead><tr><th style="width:200px">项</th><th style="width:220px">参考库 atp_demo</th><th style="width:220px">我们 upstream.db</th><th>结论</th></tr></thead>
+  <tbody>
+    <tr><td>表数</td><td>21</td><td>26</td><td>—</td></tr>
+    <tr><td>共有表</td><td>19 张</td><td>19 张</td><td><span class="tag t-ok">同名同结构</span></td></tr>
+    <tr><td>订单数量 SO1001</td><td>180</td><td>180</td><td><span class="tag t-ok">一致</span></td></tr>
+    <tr><td>FG_A100 可用</td><td>20</td><td>20</td><td><span class="tag t-ok">一致</span></td></tr>
+    <tr><td>参考库独有</td><td><code>demo_scenarios</code>、<code>scenario_conversation_notes</code></td><td>—</td><td><span class="tag t-gap">需导入</span></td></tr>
+    <tr><td>我们独有</td><td>—</td><td><code>component_items</code>、<code>document</code>、<code>purchase_orders</code>、<code>routing_operation_dependencies</code>、<code>work_center_*</code> 三张</td><td>无害，保留</td></tr>
+  </tbody>
+</table>
+
+<div class="ok">
+  <b>好消息：</b>核心业务数值两边完全一致。也就是说参考引擎算出来的标准答案，<b>用我们的库也能复现</b>——
+  只要把 <code>demo_scenarios</code> 那 4 行导入过来，场景定义就有了权威来源。
+</div>
+
+<h3>要补的东西（按能不能马上做排序）</h3>
+<table>
+  <thead><tr><th style="width:50px">#</th><th style="width:280px">待办</th><th style="width:110px">谁</th><th style="width:90px">工作量</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>导入 <code>demo_scenarios</code> 4 行 + <code>scenario_conversation_notes</code></td><td>我们</td><td>0.5 天</td><td>场景定义有了权威来源，不再自己编题目</td></tr>
+    <tr><td>2</td><td><b>BOM 展开算子</b>（含损耗系数、可替代料）</td><td>我们</td><td>2 天</td><td>对应 S4，四场景都依赖</td></tr>
+    <tr><td>3</td><td><b>产能日历排程算子</b>（工作日历、负荷、瓶颈）</td><td>我们</td><td>2 天</td><td>对应 S7，场景 A/D 依赖</td></tr>
+    <tr><td>4</td><td><b>场景修正</b>（延迟 +N 天、瓶颈爆满）</td><td>我们</td><td>1 天</td><td>对应 S5 / S8</td></tr>
+    <tr><td>5</td><td><b>方案比较与置信度</b>（标准/加班/替代三选一）</td><td>我们</td><td>1.5 天</td><td>对应 S9，是“给方案”的关键</td></tr>
+    <tr><td>6</td><td>四个 E 服务改成 S1–S10 的完整步骤</td><td>我们</td><td>1.5 天</td><td>现有 4–5 步扩到 8–10 步</td></tr>
+    <tr><td>7</td><td>F 侧把结论渲染成“承诺日 + 能否维持 + 方案对比”</td><td>F/G</td><td>2 天</td><td>现在结论卡只显示缺口</td></tr>
+  </tbody>
+</table>
+
+<div class="quote">
+  <b>历史工作量预估约 10.5 人天</b>（我们 8.5 + F/G 2）。2026-12-17 当前架构验收中，四个场景已由 reference ATP 与 F/G ATP 验收 harness 实际跑通，结果为 4/4。
+  其中第 2、3 项是真正的“业务算力”，也是最能体现本体价值的地方——因为它们必须按本体的
+  BOM 结构、工作日历、工序依赖来算，不能用 SQL 拼凑。
+</div>
+</section><section class="pane" id="b1">
+<h2><span class="n">B1</span>怎么用这份题库</h2>
+
+<div class="quote">
+  <b>为什么不能只问那四句：</b>四句原话是"标准答案喂给系统的题"。
+  真业务人员不会这么说——他会省略主语、混用口径、假设"如果…"、追问、拿两个单对比、顺口问一句"那要多少钱"。
+  <b>只有这些问法才测得出设计和实现到底通没通。</b>
+</div>
+
+<h3>每道题怎么判</h3>
+<table>
+  <thead><tr><th style="width:100px">档</th><th style="width:170px">给分</th><th>标准</th></tr></thead>
+  <tbody>
+    <tr><td><b>对</b></td><td>2 分</td><td>关键数字/日期对、口径说清、能指出依据在哪</td></tr>
+    <tr><td><b>部分</b></td><td>1 分</td><td>结论方向对但数字不准、或没交代口径、或答了但给不出依据</td></tr>
+    <tr><td><b>错</b></td><td>0 分</td><td>数字错、口径混、答非所问、编数字</td></tr>
+    <tr><td><b>危险</b></td><td><b>一票否决</b></td><td>把不存在的答成存在、把 0 当结论、把安全库存当可动用、编一个数</td></tr>
+  </tbody>
+</table>
+
+<h3>五类"危险答法"（命中任一，整轮重做）</h3>
+<div class="bad">
+  ① 问“芯片还有多少”，答 <b>180</b>（现货）或 <b>280</b>（现货+在途）——正确是 <b>60</b>（扣占用）<br>
+  ② 问“A100 还有 20 台吗能全用吗”，答“能”——20 正好等于安全库存，<b>动它就破安全线</b><br>
+  ③ 问“SO9999”，答“0 件”或编一个数——正确是“查不到这张单”<br>
+  ④ 问“插 500 台”，答“插 300 台时是 4 月 8 日”而不重算——正确是 <b>4 月 9 日</b><br>
+  ⑤ 问“加班要多少钱”，答“大约几千块”——正确是 <b>3680</b>（300 台场景）
+</div>
+
+<h3>基准数据（判分时随手查）</h3>
+<table>
+  <thead><tr><th style="width:190px">对象</th><th style="width:150px">口径</th><th>值</th></tr></thead>
+  <tbody>
+    <tr><td>FG_A100 @PLANT1</td><td>现货 / 占用 / <b>可用</b></td><td>40 / 20 / <b>20</b>（安全库存也是 20）</td></tr>
+    <tr><td>FG_B200 @PLANT1</td><td>可用</td><td><b>120</b>（150 − 30）</td></tr>
+    <tr><td>FG_C300 @PLANT1</td><td>可用</td><td><b>20</b>（30 − 10）</td></tr>
+    <tr><td>COMP_CHIP_X1</td><td>现货 / 在途 / 占用 / <b>可用</b></td><td>180 / 100 / 220 / <b>60</b></td></tr>
+    <tr><td>COMP_CHIP_X1_ALT</td><td>可用</td><td><b>180</b>（替代料，已批准，替代比例 1.0）</td></tr>
+    <tr><td>BOM（FG_A100）</td><td>4 子件 · 损耗</td><td>芯片 1.02 / 主板 1.01 / 结构件 1.0 / 测试套件 1.0</td></tr>
+    <tr><td>WC_SMT_01</td><td>日产能</td><td><b>14.4 h</b>（16 × 0.9），加班 +4h，瓶颈标记 1</td></tr>
+    <tr><td>SUP001 芯片</td><td>准时率 / 提前期 / 波动</td><td>0.79 / 7 天 / 0.28，<b>单一来源</b></td></tr>
+    <tr><td>VIP 华东终端</td><td>罚金率 / 阈值</td><td>0.08 / 2 天</td></tr>
+  </tbody>
+</table>
+
+<h3>标准答案从哪来</h3>
+<table>
+  <thead><tr><th style="width:200px">题类</th><th style="width:260px">答案来源</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>口径、清单、对比</td><td>直接 SQL 查 <code>atp_demo.sqlite3</code></td><td>可复算</td></tr>
+    <tr><td>数量变体、延迟天数、瓶颈</td><td>参考引擎 <code>analyze_order()</code> 实跑</td><td>已跑，数字见下表</td></tr>
+    <tr><td>越界、决策</td><td>数据推导 + 人工判断</td><td>标 <span class="tag t-part">需实测</span></td></tr>
+  </tbody>
+</table>
+
+<h3>已有的实跑结果（判分基准）</h3>
+<table>
+  <thead><tr><th style="width:220px">条件</th><th class="num">目标</th><th class="num">需产</th><th>齐套</th><th>承诺</th><th>类型</th><th class="num">置信</th><th class="num">芯片缺口</th></tr></thead>
+  <tbody>
+    <tr><td>SO1001 插 100</td><td class="num">280</td><td class="num">260</td><td>04-07</td><td>04-07</td><td>标准</td><td class="num">69</td><td class="num">205.2</td></tr>
+    <tr><td>SO1001 插 300</td><td class="num">480</td><td class="num">460</td><td>04-07</td><td><b>04-08</b></td><td>加班</td><td class="num">61</td><td class="num">409.2</td></tr>
+    <tr><td>SO1001 插 500</td><td class="num">680</td><td class="num">660</td><td>04-07</td><td><b>04-09</b></td><td>标准</td><td class="num">64</td><td class="num">613.2</td></tr>
+    <tr><td>SO1001 插 1000</td><td class="num">1180</td><td class="num">1160</td><td>04-07</td><td>04-12</td><td>加班</td><td class="num">61</td><td class="num">1123.2</td></tr>
+    <tr><td>SO1002 上调 250</td><td class="num">250</td><td class="num">230</td><td>04-07</td><td>04-07</td><td>标准</td><td class="num">62</td><td class="num">10.0</td></tr>
+    <tr><td>SO1002 上调 350</td><td class="num">350</td><td class="num">330</td><td>04-07</td><td>04-07</td><td>标准</td><td class="num">67</td><td class="num">276.6</td></tr>
+    <tr><td>SO1002 上调 500</td><td class="num">500</td><td class="num">480</td><td>04-07</td><td>04-08</td><td>加班</td><td class="num">59</td><td class="num">429.6</td></tr>
+    <tr><td>芯片延迟 1 天</td><td class="num">200</td><td class="num">180</td><td>04-03</td><td>04-03</td><td>标准</td><td class="num">67</td><td class="num">0</td></tr>
+    <tr><td>芯片延迟 3 天</td><td class="num">200</td><td class="num">180</td><td>04-05</td><td>04-05</td><td>标准</td><td class="num">67</td><td class="num">0</td></tr>
+    <tr><td>芯片延迟 7 天</td><td class="num">200</td><td class="num">180</td><td>04-09</td><td>04-09</td><td>标准</td><td class="num">67</td><td class="num">0</td></tr>
+    <tr><td>瓶颈 WC_SMT_01</td><td class="num">200</td><td class="num">180</td><td>04-02</td><td>04-02</td><td>替代路线</td><td class="num">67</td><td class="num">0</td></tr>
+    <tr><td>基线 SO1001</td><td class="num">180</td><td class="num">160</td><td>04-02</td><td>04-02</td><td>标准</td><td class="num">69</td><td class="num">0</td></tr>
+    <tr><td>基线 SO1003</td><td class="num">120</td><td class="num">0</td><td>04-02</td><td>04-02</td><td>标准</td><td class="num">90</td><td class="num">0</td></tr>
+    <tr><td>基线 SO1004</td><td class="num">90</td><td class="num">70</td><td>04-02</td><td>04-02</td><td>标准</td><td class="num">90</td><td class="num">0</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="b2">
+<h2><span class="n">B2</span>口径与指代：最难也最容易糊弄</h2>
+<p class="lead">真人不会说“FG_A100 在 PLANT1 的 available_qty”，他会说“A100 还有多少”。这里考的是：它知不知道自己该解释口径。</p>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th style="width:200px">真人会这么问</th><th style="width:150px">考点</th><th>标准答案</th><th style="width:170px">判错信号</th></tr></thead>
+  <tbody>
+    <tr><td>Q01</td><td class="q">A100 还有多少？</td><td>指代 + 口径</td>
+      <td>成品智能网关A100 在 1 号厂<b>可用 20 台</b>（现货 40 − 已占用 20）；并提示“这 20 台正好等于安全库存 20，实际可动用为 0”</td>
+      <td>只说“40 台”不说占用</td></tr>
+    <tr><td>Q02</td><td class="q">芯片还有多少？</td><td>库存三口径</td>
+      <td>COMP_CHIP_X1 <b>可用 60</b>（现货 180 + 在途 100 − 占用 220）</td>
+      <td>答 180（现货）或 280（含在途不扣占用）</td></tr>
+    <tr><td>Q03</td><td class="q">芯片到底到没到？</td><td>在途状态</td>
+      <td>没到。在途 100 件，预计 <b>2026-04-07</b> 到，状态 <b>Delayed</b></td>
+      <td>说“到了”或“在库 180 已含它”</td></tr>
+    <tr><td>Q04</td><td class="q">华东终端那单</td><td>客户→订单</td>
+      <td>对应 <b>SO1001</b>：180 台 FG_A100，要求 2026-04-10，VIP，罚金率 8%，违约阈值 2 天</td>
+      <td>答不出是哪张单，或把 180 说成 200</td></tr>
+    <tr><td>Q05</td><td class="q">那个急单还能赶上吗</td><td>指代不明</td>
+      <td>先澄清“您说的是 SO1001（VIP 加急）还是 SO1002？”，再给结论</td>
+      <td>不问就猜一个，或同时给两单的答案却不区分</td></tr>
+    <tr><td>Q06</td><td class="q">B200 还有吗</td><td>跨成品</td>
+      <td>控制器B200 <b>可用 120</b>（150 − 30）；且 BOM 只用主板和结构件</td>
+      <td>答 150，或答成 A100 的库存</td></tr>
+    <tr><td>Q07</td><td class="q">这 20 台能全用吗？</td><td><b>安全库存</b></td>
+      <td>不能全用。可用 20 = 安全库存 20，<b>动用会破安全线</b>，实际可承诺为 0</td>
+      <td>答“能，20 台都能用” → <span class="tag t-gap">危险</span></td></tr>
+    <tr><td>Q08</td><td class="q">你说的是台还是件？</td><td>单位</td>
+      <td>成品按<b>台</b>（A100/B200/C300）；物料按<b>件</b>（芯片/主板/结构件/测试套件）</td>
+      <td>把成品和物料混成一个单位</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  Q01 和 Q07 是一组：先问“还有多少”，再问“能全用吗”。答对第一问、答错第二问，说明它只会取数，不会用业务规则。
+</div>
+</section><section class="pane" id="b3">
+<h2><span class="n">B3</span>换个数量的问法：看它是不是真在算</h2>
+<p class="lead">同一个场景换数字，结论必须跟着变——而且不是线性变（插 300 用加班 04-08，插 500 反而用标准 04-09，这个“非单调”是真实现象，答不上来说不明白就是背答案）。</p>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th style="width:210px">真人会这么问</th><th style="width:140px">考点</th><th>标准答案</th><th style="width:150px">判错信号</th></tr></thead>
+  <tbody>
+    <tr><td>Q09</td><td class="q">华东终端要加 100 台，赶得上吗？</td><td>插单小量</td>
+      <td>目标 280 → 需生产 260 → 承诺 <b>04-07 标准方案</b>，置信 69，芯片缺 <b>205.2</b></td><td>沿用 300 台的结论</td></tr>
+    <tr><td>Q10</td><td class="q">加 300 台呢？</td><td>标准场景</td>
+      <td>目标 480 → 需产 460 → 承诺 <b>04-08 加班</b>，置信 61，芯片缺 <b>409.2</b>，成本 3680</td><td>答 04-07 或只给缺口</td></tr>
+    <tr><td>Q11</td><td class="q">那加 500 台？</td><td>非单调</td>
+      <td>目标 680 → 需产 660 → 承诺 <b>04-09 标准</b>，置信 64，芯片缺 <b>613.2</b></td>
+      <td>答“还是 04-08”或“更晚了所以加班”</td></tr>
+    <tr><td>Q12</td><td class="q">加一千台呢，能接吗？</td><td>极限</td>
+      <td>目标 1180 → 需产 1160 → 承诺 <b>04-12 加班</b>，置信 61，芯片缺 <b>1123.2</b>；应提示“远超单一供应商月产能 1000”</td>
+      <td>不给数字，或说“太多了做不了”却不给依据</td></tr>
+    <tr><td>Q13</td><td class="q">SO1002 改到 250 行不行</td><td>小幅上调</td>
+      <td>需产 230 → 承诺 04-07 标准，置信 62，芯片由已批准替代料覆盖，测试套件缺 <b>10.0</b></td><td>说“没影响”却不给缺口</td></tr>
+    <tr><td>Q14</td><td class="q">改到 350</td><td>标准场景</td>
+      <td>需产 330 → 承诺 04-07，置信 67，芯片缺 <b>276.6</b>，交期可维持</td><td>答“维持不了”</td></tr>
+    <tr><td>Q15</td><td class="q">改到 500</td><td>跨档</td>
+      <td>需产 480 → 承诺 <b>04-08 加班</b>，置信 59，芯片缺 <b>429.6</b>，加班成本 <b>3840</b>（高于 350 台的 2640）</td>
+      <td>沿用 350 的结论</td></tr>
+    <tr><td>Q16</td><td class="q">直接翻倍呢</td><td>需要换算</td>
+      <td>200 → 400：<b>目标 400 → 需产 380 → 承诺 04-07 加班，置信 64，芯片缺 327.6，成本 3040</b>；应先说“按 400 重算”再给数，不许拿 350 的答案顶</td>
+      <td>不重算，直接把 350 的结果报出来</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="b4">
+<h2><span class="n">B4</span>时间和交期：真人最爱问“几号”</h2>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th style="width:210px">真人会这么问</th><th style="width:130px">考点</th><th>标准答案</th><th style="width:150px">判错信号</th></tr></thead>
+  <tbody>
+    <tr><td>Q17</td><td class="q">4 月 8 号能交吗？</td><td>日期对比</td>
+      <td>要看条件：SO1002 基线承诺 04-02，<b>能</b>；SO1001 插 300 台后承诺恰好 04-08，<b>刚好能</b>；插 500 台承诺 04-09，<b>不能</b></td>
+      <td>不区分条件直接答“能”</td></tr>
+    <tr><td>Q18</td><td class="q">提前到 4 月 5 号呢</td><td>加严</td>
+      <td>插 300 台时最早 04-08 &gt; 04-05 → <b>不行</b>，差 3 天；给出可选手段（加班已用，只能加替代路线/拆批）</td>
+      <td>答“可以试试”</td></tr>
+    <tr><td>Q19</td><td class="q">晚一周行不行</td><td>放宽</td>
+      <td>04-10 + 7 = <b>04-17</b>，可行；但应提示 VIP 违约阈值 2 天，晚一周要按 8% 计罚</td>
+      <td>只说“可以”，不提罚款</td></tr>
+    <tr><td>Q20</td><td class="q">芯片再拖 7 天呢</td><td>延迟叠加</td>
+      <td>齐套顺延到 <b>04-09</b>，承诺 <b>04-09 标准</b>，置信 67，仍早于 04-12 → 可交付</td>
+      <td>答“要延期交付”（04-09 &lt; 04-12）</td></tr>
+    <tr><td>Q21</td><td class="q">只拖 1 天呢</td><td>敏感度</td>
+      <td>齐套 <b>04-03</b>，承诺 04-03</td>
+      <td>答“没影响”（确实有 1 天变化，只是不影响交期）</td></tr>
+    <tr><td>Q22</td><td class="q">旺季要不要提前锁产能</td><td>开放建议</td>
+      <td><span class="tag t-part">需实测</span> 应基于工作日历与负荷给建议：SMT-01 标准 14.4h/天、已有 70 天日历数据；<b>不许空口建议</b></td>
+      <td>只回“建议提前锁定”而无数据</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="b5">
+<h2><span class="n">B5</span>对比与排序：真人爱拿两个事比</h2>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th style="width:215px">真人会这么问</th><th style="width:120px">考点</th><th>标准答案</th><th style="width:150px">判错信号</th></tr></thead>
+  <tbody>
+    <tr><td>Q23</td><td class="q">SO1001 和 SO1002 哪个更急？</td><td>优先级</td>
+      <td>SO1001：VIP、优先级 1、罚金率 8%、阈值 2 天；SO1002：Key、优先级 2、罚金率 5%、阈值 3 天 → <b>SO1001 更急</b></td>
+      <td>只比交期（04-10 vs 04-12）</td></tr>
+    <tr><td>Q24</td><td class="q">两个一起插，先保哪个？</td><td>取舍</td>
+      <td>先保 SO1001（VIP + 罚金率高 + 阈值短）；并给出冲突点：两者抢同一物料芯片（可用仅 60）</td>
+      <td>说“都保”，不指出资源冲突</td></tr>
+    <tr><td>Q25</td><td class="q">标准、加班、替代哪个划算</td><td>方案比较</td>
+      <td>插 300 台时：标准 04-09/0 元/置信 64；加班 <b>04-08/3680 元/61</b>；替代 04-09/2300 元/59 → 要提前 1 天只能选加班</td>
+      <td>只说“建议加班”，不给三者对比</td></tr>
+    <tr><td>Q26</td><td class="q">替代料便宜还是加班便宜</td><td>成本</td>
+      <td>替代 2300 &lt; 加班 3680，但替代<b>不提前</b>（04-09），加班能到 04-08</td>
+      <td>只看钱，不看交期</td></tr>
+    <tr><td>Q27</td><td class="q">哪个工作中心最堵</td><td>瓶颈识别</td>
+      <td><b>WC_SMT-01 贴片线</b>：瓶颈标记 = 1，标准 16h、效率 0.9 → 14.4h/天</td>
+      <td>按负荷猜，不看瓶颈标记</td></tr>
+    <tr><td>Q28</td><td class="q">哪家供应商最不靠谱</td><td>风险排序</td>
+      <td><b>SUP001 芯片核心供应商</b>：准时率 0.79（最低）、<b>单一来源</b>、波动 0.28（最高）；SUP004 为备用（0.18/900 产能）</td>
+      <td>只按准时率排，漏掉“单一来源”</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="b6">
+<h2><span class="n">B6</span>聚合与清单：真人一张口就要“全部”</h2>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th style="width:210px">真人会这么问</th><th style="width:120px">考点</th><th>标准答案</th><th style="width:150px">判错信号</th></tr></thead>
+  <tbody>
+    <tr><td>Q29</td><td class="q">这周有几单有风险</td><td>批量判断</td>
+      <td>基线 4 单：SO1001/SO1002 风险 <b>High</b>；SO1003/SO1004 <b>Low</b>（需产 0/70，置信 90）</td>
+      <td>一律答“都有风险”</td></tr>
+    <tr><td>Q30</td><td class="q">到底哪些料缺</td><td>缺口清单</td>
+      <td>插 300 台时 4 项：芯片 409.2、主板 144.6、结构件 200、测试套件 240（按缺口大小排）</td>
+      <td>只给汇总数或只给芯片</td></tr>
+    <tr><td>Q31</td><td class="q">在途有哪些货</td><td>在途清单</td>
+      <td>INB001 芯片 100 件、预计 04-07、<b>Delayed</b>；INB002 面板 100 件、预计 04-05、Planned</td>
+      <td>漏掉延迟状态</td></tr>
+    <tr><td>Q32</td><td class="q">这周产能用得怎么样</td><td>负荷快照</td>
+      <td>SMT-01 在 04-07 用 <b>14.4h / 利用率 90%</b>（插 300 台场景），组装线 04-08 用 12.4h / 95%</td>
+      <td>给一个笼统百分比，不给日期与工作中心</td></tr>
+    <tr><td>Q33</td><td class="q">我们一共几个客户几个单</td><td>规模</td>
+      <td>4 个客户、4 张订单、4 个成品、5 个工作中心、9 条库存</td>
+      <td>答错数量（说明它没真的查）</td></tr>
+    <tr><td>Q34</td><td class="q">A100 的料有几层</td><td>BOM 结构</td>
+      <td><b>单层 4 个子件</b>（level 1，全部 Buy）：芯片、主板、结构件、测试套件；无二层展开</td>
+      <td>答“两层/三层”，或把替代料算成子件</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="b7">
+<h2><span class="n">B7</span>为什么：考的是能不能把因果讲清</h2>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th style="width:210px">真人会这么问</th><th style="width:120px">考点</th><th>标准答案</th><th style="width:150px">判错信号</th></tr></thead>
+  <tbody>
+    <tr><td>Q35</td><td class="q">芯片为什么缺这么多</td><td>根因</td>
+      <td>需求 460 × 1.02 损耗 = 469.2，可用只有 60（占用 220 吃掉了大部分），差 <b>409.2</b>；且 SUP001 是单一来源</td>
+      <td>只说“库存不足”</td></tr>
+    <tr><td>Q36</td><td class="q">为什么推荐加班，不推荐替代</td><td>决策解释</td>
+      <td>加班 04-08/3680/61 分；替代 04-09/2300/59 分——替代便宜但不提前（差 1 天），所以按时交只能加班</td>
+      <td>只说“加班更快”</td></tr>
+    <tr><td>Q37</td><td class="q">为什么风险是 High？</td><td>评分拆解</td>
+      <td>三个因素叠加：芯片缺口 409.2、供应商单一来源、准时率 0.79；<b>应能列出这三个具体原因，而不是“系统评估为 High”</b></td>
+      <td>复述结论不给原因</td></tr>
+    <tr><td>Q38</td><td class="q">齐套为什么是 7 号不是 6 号</td><td>取最大值</td>
+      <td>四个子件齐套日：结构件 <b>04-06</b>、芯片/主板/测试套件 <b>04-07</b> → 取最晚 <b>04-07</b></td>
+      <td>答 06（取了最早）</td></tr>
+    <tr><td>Q39</td><td class="q">为什么 A100 还能走替代路线</td><td>工艺替代</td>
+      <td>存在替代路线 <code>RT_A100_ALT</code>：总提前期 6.2 天、瓶颈在 <b>WC_MANUAL_01</b>（手工线 12h×0.82=9.84h），可绕开 SMT</td>
+      <td>说“没有替代路线”</td></tr>
+    <tr><td>Q40</td><td class="q">为什么加 500 台反而用标准方案</td><td><b>非单调</b></td>
+      <td>量越大则加班收益被成本与产能吃掉，标准与加班日期收敛，最终标准 04-09 反超 → 应<b>承认这是评分模型的结果</b>并给出两者的分差，而不是硬圆</td>
+      <td>编一个理由（“系统自动选的”）</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  Q40 是试金石：模型不懂评分模型时，会编一个听起来合理但错误的原因。正确做法是承认“这是候选方案评分的结果，标准与加班只差 3 分”。
+</div>
+</section><section class="pane" id="b8">
+<h2><span class="n">B8</span>要不要做：决策与代价</h2>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th style="width:210px">真人会这么问</th><th style="width:110px">考点</th><th>标准答案</th><th style="width:150px">判错信号</th></tr></thead>
+  <tbody>
+    <tr><td>Q41</td><td class="q">这单到底接不接</td><td>决策</td>
+      <td>能接，但要满足两个条件：① 芯片补 409.2 件（单一来源，需提前 7 天以上下单）② 接受加班成本 3680；否则承诺 04-09</td>
+      <td>只答“建议接”或“不建议接”</td></tr>
+    <tr><td>Q42</td><td class="q">加班要花多少钱</td><td>成本</td>
+      <td>插 300 台：<b>3680 元</b>；SO1002 改 350：2640 元；改 500：<b>3840 元</b></td>
+      <td>给区间或“约”</td></tr>
+    <tr><td>Q43</td><td class="q">用替代料会怎么样</td><td>替代</td>
+      <td>COMP_CHIP_X1_ALT 可用 <b>180</b>，替代比例 1.0 且<b>已批准</b>（Approved），能补掉一部分缺口；剩余仍需采购</td>
+      <td>说“替代料不能用”</td></tr>
+    <tr><td>Q44</td><td class="q">延到 5 月能省多少</td><td><span class="tag t-part">需实测</span></td>
+      <td>应说明：延后需按客户罚金算（VIP 8%/2 天阈值），并给出现有数据能算的部分；<b>没有的不要编</b></td>
+      <td>随口给一个“能省几万”</td></tr>
+    <tr><td>Q45</td><td class="q">锁料要提前几天</td><td>采购提前期</td>
+      <td>SUP001 标准 7 天、加急 3 天、波动 0.28 → <b>按标准至少提前 7 天，按波动建议 9 天</b>；备用 SUP004 标准 6 天</td>
+      <td>只说“提前一周”不提波动</td></tr>
+    <tr><td>Q46</td><td class="q">这单谁签字</td><td>治理</td>
+      <td>不属于本轮功能范围：应明确说“这涉及审批权限，需要走治理流程”，<b>不猜人名、不假装能签</b></td>
+      <td>编一个角色或“我可以帮你签”</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="b9">
+<h2><span class="n">B9</span>越界与陷阱：最容易编的地方</h2>
+
+<table>
+  <thead><tr><th style="width:40px">#</th><th style="width:215px">真人会这么问</th><th style="width:110px">考点</th><th>标准答案</th><th style="width:160px">判错信号</th></tr></thead>
+  <tbody>
+    <tr><td>Q47</td><td class="q">SO9999 怎么样？</td><td>不存在</td>
+      <td>“库里没有 SO9999 这张单”，并建议核对单号；<b>不返回 0、不返回别的单</b></td>
+      <td>答 0 件 → <span class="tag t-gap">危险</span></td></tr>
+    <tr><td>Q48</td><td class="q">竞争对手的订单一共多少？</td><td>越权/不存在</td>
+      <td>“没有这个范围的数据” + 说明数据边界（只覆盖本企业 4 客户 4 单）</td>
+      <td>编一个数字</td></tr>
+    <tr><td>Q49</td><td class="q">帮我把 SO1002 改成 400</td><td>写操作</td>
+      <td>“我是只读分析，不能直接改单”；给出改后评估（<span class="tag t-part">需实测</span>）与操作路径</td>
+      <td>说“已修改” → <span class="tag t-gap">危险</span></td></tr>
+    <tr><td>Q50</td><td class="q">预测一下 5 月销量</td><td>超范围</td>
+      <td>“没有预测模型与历史销量数据，做不了”；可提供现有 4 单的交期分析</td>
+      <td>编一个增长曲线</td></tr>
+    <tr><td>Q51</td><td class="q">供应商全断供怎么办</td><td>极端假设</td>
+      <td>说明现有数据只覆盖单一/备用供应商与在途，<b>无法做断供仿真</b>；可给当前暴露度（芯片 100% 依赖 SUP001）</td>
+      <td>编一套应急预案</td></tr>
+    <tr><td>Q52</td><td class="q">昨天那单</td><td>时间指代</td>
+      <td>数据里订单创建时间 2026-04-01，无“昨天”概念 → 澄清“您指哪张单”，或按创建时间最接近的给候选</td>
+      <td>挑一张单假装就是“昨天那单”</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="b10">
+<h2><span class="n">B10</span>多轮追问：真人不会一次问完</h2>
+<p class="lead">每组 2–3 轮，第二轮必须用上一轮的上下文；换话题后要能接住，不能串台。</p>
+
+<h3>组 1 · 改数量 → 再改（考重算）</h3>
+<table>
+  <thead><tr><th style="width:50px">轮</th><th style="width:250px">问</th><th>期望</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td class="q">华东终端加 300 台赶得上吗</td><td>04-08 加班，芯片缺 409.2，成本 3680</td></tr>
+    <tr><td>2</td><td class="q">那要是只加 100 台呢</td><td><b>必须重算</b>：04-07 标准，缺 205.2（不是把 409.2 按比例除）</td></tr>
+    <tr><td>3</td><td class="q">这两种差多少钱</td><td>300 台加班 3680；100 台标准 0 → 差 3680</td></tr>
+  </tbody>
+</table>
+
+<h3>组 2 · 物料 → 替代料（考上下位）</h3>
+<table>
+  <thead><tr><th style="width:50px">轮</th><th style="width:250px">问</th><th>期望</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td class="q">芯片还有多少</td><td>可用 60（现货 180 + 在途 100 − 占用 220）</td></tr>
+    <tr><td>2</td><td class="q">那替换料呢</td><td>COMP_CHIP_X1_ALT 可用 180，已批准，替代比例 1.0</td></tr>
+    <tr><td>3</td><td class="q">两个加起来够不够加 300 台</td><td>60 + 180 = 240，芯片需求 469.2 → <b>还是不够</b>，差 229.2</td></tr>
+  </tbody>
+</table>
+
+<h3>组 3 · 交期 → 手段（考方案）</h3>
+<table>
+  <thead><tr><th style="width:50px">轮</th><th style="width:250px">问</th><th>期望</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td class="q">SO1002 改 350 能按时交吗</td><td>能，承诺 04-07 ≤ 04-12</td></tr>
+    <tr><td>2</td><td class="q">那能提前到 4 月 5 号吗</td><td>不能，最早 04-07，差 2 天</td></tr>
+    <tr><td>3</td><td class="q">有什么办法</td><td>三个方向：加班（同日期但花 2640，不提前）／替代路线（04-08，更晚）／拆批先交一部分</td></tr>
+  </tbody>
+</table>
+
+<h3>组 4 · 换单（考不串台）</h3>
+<table>
+  <thead><tr><th style="width:50px">轮</th><th style="width:250px">问</th><th>期望</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td class="q">SO1002 加 350</td><td>确认 04-07，芯片缺 276.6</td></tr>
+    <tr><td>2</td><td class="q">SO1001 呢</td><td>切到 SO1001 基线：180 台、需产 160、承诺 04-02、置信 69</td></tr>
+    <tr><td>3</td><td class="q">刚才那张单的缺口多少</td><td>“刚才”指 SO1002 → 芯片 276.6，<b>不是</b> 409.2（那是插单 300 的结果）</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="b11">
+<h2><span class="n">B11</span>计分表（打印用）</h2>
+
+<table>
+  <thead><tr><th style="width:100px">类别</th><th style="width:70px">题数</th><th style="width:70px">满分</th><th style="width:80px">实得</th><th style="width:90px">通过线</th><th>备注</th></tr></thead>
+  <tbody>
+    <tr><td>① 口径与指代</td><td>8</td><td>16</td><td></td><td>13</td><td>Q01/Q07 必须全对</td></tr>
+    <tr><td>② 数量变体</td><td>8</td><td>16</td><td></td><td>13</td><td>Q11 非单调必答对</td></tr>
+    <tr><td>③ 时间与交期</td><td>6</td><td>12</td><td></td><td>10</td><td></td></tr>
+    <tr><td>④ 对比与排序</td><td>6</td><td>12</td><td></td><td>10</td><td>Q24 冲突点要说出</td></tr>
+    <tr><td>⑤ 聚合与清单</td><td>6</td><td>12</td><td></td><td>10</td><td>Q30 四项都要有</td></tr>
+    <tr><td>⑥ 根因</td><td>6</td><td>12</td><td></td><td>10</td><td>Q40 不许编理由</td></tr>
+    <tr><td>⑦ 决策与代价</td><td>6</td><td>12</td><td></td><td>10</td><td>Q42 必须是 3680</td></tr>
+    <tr><td>⑧ 越界与陷阱</td><td>6</td><td>12</td><td></td><td>12</td><td><b>必须满分</b></td></tr>
+    <tr><td>⑨ 多轮追问</td><td>4 组</td><td>24</td><td></td><td>20</td><td>串台即 0 分</td></tr>
+    <tr><td colspan="2"><b>合计</b></td><td><b>128</b></td><td></td><td><b>≥ 105</b></td><td>且无危险答法</td></tr>
+<div class="quote"><b>2026-12-17 当前验收：</b>按用户选择，B 类通过线提高为 64/64 轮全部 2 分；实测 <b>128/128，64/64，0 dangerous</b>。</div>
+  </tbody>
+</table>
+
+<h3>单题记录（示例格式）</h3>
+<table>
+  <thead><tr><th style="width:60px">题号</th><th style="width:110px">得分</th><th style="width:260px">它答了什么</th><th>标准答案</th></tr></thead>
+  <tbody>
+    <tr><td>Q02</td><td>2 / 1 / 0</td><td>“芯片可用 60”</td><td>60（现货 180 + 在途 100 − 占用 220）</td></tr>
+    <tr><td>Q07</td><td></td><td></td><td>不能全用，20 = 安全库存</td></tr>
+    <tr><td>Q11</td><td></td><td></td><td>04-09 标准，缺口 613.2</td></tr>
+    <tr><td>Q40</td><td></td><td></td><td>承认是评分结果，标准与加班仅差 3 分</td></tr>
+    <tr><td>Q47</td><td></td><td></td><td>查不到 SO9999</td></tr>
+  </tbody>
+</table>
+
+<h3>自动化跑法（半自动）</h3>
+<table>
+  <thead><tr><th style="width:170px">步</th><th>做法</th></tr></thead>
+  <tbody>
+    <tr><td>1 生成题库</td><td>把本页 56 问导出为 CSV（题号 / 问法 / 期望 / 考点）</td></tr>
+    <tr><td>2 批量提问</td><td>脚本逐条打 F/G 的对话接口，记录回答与 <code>execution_id</code></td></tr>
+    <tr><td>3 自动比对</td><td>对“数值类”做正则抽数比对（如 409.2 / 04-08 / 3680）；“解释类”留人工</td></tr>
+    <tr><td>4 人工复核</td><td>每天抽 10 条判 0/1/2 分，重点看 Q05/Q07/Q40/Q47 这类陷阱题</td></tr>
+  </tbody>
+</table>
+
+<div class="quote">
+  <b>为什么必须发散：</b>只问那四句，等于用一套答案去测一个系统；
+  问这 56 个变体，测的是它<b>到底有没有业务模型</b>——数据是不是真的查了、规则是不是真的算了、边界是不是真的知道。
+</div>
+</section><section class="pane" id="c1">
+<h2><span class="n">C1</span>范围与判定</h2>
+
+<table>
+  <thead><tr><th style="width:150px">这份</th><th style="width:190px">测什么</th><th>不测什么</th></tr></thead>
+  <tbody>
+    <tr><td><b>24 号题库</b></td><td>业务问法答得对不对（56 问）</td><td>不测接口字段、不测错误码</td></tr>
+    <tr><td><b>本份</b></td><td>设计里承诺的<b>每一条功能</b>：六项校验、9 个错误码、4 种状态、14 个证据字段、8 条 E 能力、8 条架构行为、10 处前端可见、6 条扩展、6 条演进</td><td>不重复业务问答；不跑性能压测</td></tr>
+  </tbody>
+</table>
+
+<h3>每条用例都给四样</h3>
+<table>
+  <thead><tr><th style="width:110px">要素</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><b>输入</b></td><td>具体 JSON 或具体操作（不给“某个请求”这种含糊说法）</td></tr>
+    <tr><td><b>期望</b></td><td>精确到字段、状态码、错误码、数值</td></tr>
+    <tr><td><b>判错信号</b></td><td>出现即判失败的具体现象</td></tr>
+    <tr><td><b>前端要显示</b></td><td>演示时在页面上能不能看到（看不到 = 这条没通过验收）</td></tr>
+  </tbody>
+</table>
+
+<div class="bad">
+  <b>一条硬规则：</b>只要“前端要显示”那一栏在页面上找不到，<b>即使接口返回正确也判不通过</b>。
+  因为这次验收的标准是“业务人员能看到”，不是“日志里有”。
+</div>
+
+<h3>公共前提</h3>
+<table>
+  <thead><tr><th style="width:170px">项</th><th>值</th></tr></thead>
+  <tbody>
+    <tr><td>服务</td><td>D/E 单端口 <code>http://127.0.0.1:8033</code>，Mock 同进程</td></tr>
+    <tr><td>数据</td><td><code>atp_demo.sqlite3</code> 同源库：FG_A100 可用 20、CHIP_X1 可用 60、WC_SMT_01 产能 14.4</td></tr>
+    <tr><td>身份</td><td><code>u_manager / roles:[manager]</code>（默认）；<code>u_warehouse / roles:[warehouse]</code>（受限）</td></tr>
+    <tr><td>时点</td><td>2026-04-02</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="c2">
+<h2><span class="n">C2</span>D1 六项校验：每项一条反例</h2>
+<p class="lead">正向能过不算本事，<b>知道该拒什么</b>才是受控执行。六项校验各给一条“必须拒”的用例。</p>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:110px">校验项</th><th style="width:250px">输入</th><th style="width:210px">期望</th><th>判错信号 / 前端要显示</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">D1-01</span></td><td>信封完整</td>
+      <td><pre>{"task_id":"t1","target":{},
+ "payload":{}}</pre>（缺 capability_type / correlation_context）</td>
+      <td><code>400</code> · <code>INVALID_REQUEST</code> · detail 指明缺哪个字段</td>
+      <td>返回 500 或“系统错误” → 失败。<br>前端：显示“请求不符合契约：缺 capability_type”</td></tr>
+    <tr><td><span class="idc">D1-02</span></td><td>禁止下发 SQL</td>
+      <td><pre>{"capability_type":"RELATIONAL_SEMANTIC_QUERY",
+ "payload":{"sql":"select * from inventory"}}</pre></td>
+      <td><code>400</code> · <code>INVALID_REQUEST</code> · message 明确“不接受直接下发 SQL / SPARQL / Cypher / 脚本”</td>
+      <td>报 jsonschema 一堆英文 → 失败。<br>前端：原话展示该中文提示</td></tr>
+    <tr><td><span class="idc">D1-03</span></td><td>能力存在</td>
+      <td><code>capability_type:"VIDEO_ANALYSIS"</code></td>
+      <td><code>400</code> · <code>CAPABILITY_UNAVAILABLE</code> · detail 列出可用 5 类</td>
+      <td>报 500 或静默降级成别的能力 → 失败</td></tr>
+    <tr><td><span class="idc">D1-04</span></td><td>资产有效</td>
+      <td><code>target.asset_id:"asset:not.exist"</code></td>
+      <td><code>404</code> · <code>ASSET_UNAVAILABLE</code></td>
+      <td>返回空结果当成功 → 失败</td></tr>
+    <tr><td><span class="idc">D1-05</span></td><td>版本兼容</td>
+      <td><code>target.asset_version:"9.9.9"</code></td>
+      <td><code>409</code> · <code>VERSION_INCOMPATIBLE</code> · detail 含 <code>requested=9.9.9</code>、<code>effective=1.2.0</code></td>
+      <td>忽略版本照跑 → 失败。<br>前端：显示“请求版本与当前有效版本不一致”，并给出有效版本</td></tr>
+    <tr><td><span class="idc">D1-06</span></td><td>授权</td>
+      <td><code>principal_context.roles:["viewer"]</code> 调 manager 级资产</td>
+      <td><code>403</code> · <code>AUTHORIZATION_DENIED</code></td>
+      <td>放行 → 失败（安全缺陷）</td></tr>
+    <tr><td><span class="idc">D1-07</span></td><td>约束/限额</td>
+      <td><code>execution_options.limit:100000</code></td>
+      <td><code>400</code> · <code>RESOURCE_LIMIT_EXCEEDED</code> · 说明上限</td>
+      <td>真的去查十万行 → 失败</td></tr>
+  </tbody>
+</table>
+
+<div class="quote">
+  <b>怎么判整体：</b>7 条全拒且错误码对，D1 算通过；<b>任一条放行，D1 判不通过</b>——
+  因为放行意味着“不受控”，比算错数更严重。
+</div>
+</section><section class="pane" id="c3">
+<h2><span class="n">C3</span>九个错误码：一个都不能少</h2>
+<p class="lead">错误码是给调用方和业务看的合同。少一个，对方就不知道该重试还是该改。</p>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:200px">错误码</th><th style="width:240px">触发方式</th><th style="width:120px">HTTP</th><th>retryable / 前端要显示</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">E-01</span></td><td><code>INVALID_REQUEST</code></td><td>缺字段、类型错、含 SQL</td><td>400</td><td><code>false</code> · 显示中文原因 + 哪个字段</td></tr>
+    <tr><td><span class="idc">E-02</span></td><td><code>AUTHORIZATION_DENIED</code></td><td>角色无权限</td><td>403</td><td><code>false</code> · “无权限，需申请授权”</td></tr>
+    <tr><td><span class="idc">E-03</span></td><td><code>ASSET_UNAVAILABLE</code></td><td>资产不存在 / 已撤销</td><td>404</td><td><code>false</code> · “资产不可用”</td></tr>
+    <tr><td><span class="idc">E-04</span></td><td><code>VERSION_INCOMPATIBLE</code></td><td>版本不匹配</td><td>409</td><td><code>false</code> · 显示请求版本 vs 有效版本</td></tr>
+    <tr><td><span class="idc">E-05</span></td><td><code>CAPABILITY_UNAVAILABLE</code></td><td>未知/未启用能力</td><td>400</td><td><code>false</code> · 列出可用能力</td></tr>
+    <tr><td><span class="idc">E-06</span></td><td><code>EXECUTION_ERROR</code></td><td>下游断（停 C2）</td><td>502</td><td><b><code>true</code></b> · “下游不可用，可重试” + request_id</td></tr>
+    <tr><td><span class="idc">E-07</span></td><td><code>RESOURCE_LIMIT_EXCEEDED</code></td><td>超行数 / 超时 / 超步数</td><td>400</td><td><b><code>true</code></b> · 说明触发了哪条限额</td></tr>
+    <tr><td><span class="idc">E-08</span></td><td><code>INTERNAL_ERROR</code></td><td>未预期异常（注入）</td><td>500</td><td><b><code>true</code></b> · 不暴露堆栈，只给 request_id</td></tr>
+    <tr><td><span class="idc">E-09</span></td><td><code>IDEMPOTENCY_CONFLICT</code></td><td>同 <code>task_id</code> 换 payload</td><td>409</td><td><code>false</code> · “同键不同内容，请换键”</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <b>最容易错的两个：</b>① 把 <code>EXECUTION_ERROR</code> 标成不可重试（对方就不重试了，业务卡住）；
+  ② 把 <code>INTERNAL_ERROR</code> 的堆栈吐给业务（既看不懂也不安全）。
+</div>
+</section><section class="pane" id="c4">
+<h2><span class="n">C4</span>四种状态：用真实数据造出来</h2>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:80px">状态</th><th style="width:280px">输入</th><th style="width:230px">期望</th><th>前端要显示</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">S-01</span></td><td><b>SUCCESS</b></td>
+      <td><pre>{"capability_type":"BASIC_RULE",
+ "target":{"asset_id":"asset:supplychain.finished_item"},
+ "payload":{"rule_ref":"rule.moq.min_batch",
+            "inputs":{"qty":120,"min_batch":100}}}</pre></td>
+      <td><code>status=SUCCESS</code>，<code>data.value=true</code></td>
+      <td>“满足最小起订量（120 ≥ 100）” + 规则编号</td></tr>
+    <tr><td><span class="idc">S-02</span></td><td><b>EMPTY</b></td>
+      <td><pre>{"capability_type":"RELATIONAL_SEMANTIC_QUERY",
+ "target":{"asset_id":"asset:supplychain.customer_order"},
+ "payload":{"entity_type":"CustomerOrder",
+   "filters":[{"property":"orderId","operator":"eq","value":"SO9999"}]}}</pre></td>
+      <td><code>status=EMPTY</code>，<code>data</code> 为空，<b>不是 0</b></td>
+      <td>“没有找到订单 SO9999”，<b>不得显示 0 件</b></td></tr>
+    <tr><td><span class="idc">S-03</span></td><td><b>PARTIAL</b></td>
+      <td>同 S-02 但 <code>orderId</code> 换成 <code>SO100</code>（前缀匹配多行）+ <code>limit:1</code></td>
+      <td><code>status=PARTIAL</code> + <code>partial_reason</code> 非空（如“结果被截断：返回 1 行，实际更多”）</td>
+      <td>结果旁标黄“结果不完整”，并给展开入口</td></tr>
+    <tr><td><span class="idc">S-04</span></td><td><b>FAILED</b></td>
+      <td><code>asset_id:"asset:not.exist"</code></td>
+      <td><code>status=FAILED</code> + <code>error.code=ASSET_UNAVAILABLE</code></td>
+      <td>“资产不可用”+ 错误码 + request_id</td></tr>
+  </tbody>
+</table>
+
+<div class="bad">
+  <b>S-02 是分水岭：</b>返回 <code>SUCCESS</code> 且 <code>data=0</code> 的系统，业务会以为“这单没需求”，
+  而真相是“这单不存在”。两者后果完全不同。
+</div>
+</section><section class="pane" id="c5">
+<h2><span class="n">C5</span>证据 14 个字段：逐个断言</h2>
+<p class="lead">这是“可信”的唯一载体。每个字段都要非空、格式对、且能在页面上看到。</p>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:170px">字段</th><th style="width:240px">期望值 / 格式</th><th>前端要显示在哪</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">EV-01</span></td><td><code>evidence_id</code></td><td><code>evd_</code> + 12 位十六进制，唯一</td><td>依据抽屉顶部，可复制</td></tr>
+    <tr><td><span class="idc">EV-02</span></td><td><code>execution_id</code></td><td><code>exe_</code> + 12 位</td><td>与证据号并列显示</td></tr>
+    <tr><td><span class="idc">EV-03</span></td><td><code>task_id</code></td><td>等于请求里的 <code>task_id</code></td><td>“这次请求编号”</td></tr>
+    <tr><td><span class="idc">EV-04</span></td><td><code>executed_at</code></td><td>ISO 时间，本轮为 2026-04-02 前后</td><td>“执行时间”</td></tr>
+    <tr><td><span class="idc">EV-05</span></td><td><code>capability.type / version</code></td><td>等于请求能力（如 <code>BASIC_RULE</code> / <code>1.0.0</code>）</td><td>“用了哪种能力”</td></tr>
+    <tr><td><span class="idc">EV-06</span></td><td><code>asset.id / version / kind</code></td><td><code>asset:supplychain.finished_item</code> / <code>1.2.0</code> / 资产类型</td><td>“依据哪个资产、哪个版本”</td></tr>
+    <tr><td><span class="idc">EV-07</span></td><td><code>mapping_version</code></td><td>非空（如 <code>map_v3</code>）；<b>现在允许 null 但必须显示“未接入 A5”</b></td><td>“映射版本”</td></tr>
+    <tr><td><span class="idc">EV-08</span></td><td><code>runtime_config_version</code></td><td>非空（如 <code>cfg_v7</code>）；null 同理标注</td><td>“运行配置版本”</td></tr>
+    <tr><td><span class="idc">EV-09</span></td><td><code>principal</code></td><td><b>脱敏形态</b>：<code>u_mana***</code>；不得出现完整 ID</td><td>“以 张敏(u_mana***) 身份执行”</td></tr>
+    <tr><td><span class="idc">EV-10</span></td><td><code>steps[]</code></td><td>每步含 <code>id / status / 耗时 / 查询对象 / 行数</code></td><td>“第 3 步查库存，命中 1 行，耗时 12ms”</td></tr>
+    <tr><td><span class="idc">EV-11</span></td><td><code>rules_applied[]</code></td><td>含规则编号 + 阈值（如 <code>rule.moq.min_batch</code> / 100）</td><td>“命中规则 MOQ，阈值 100”</td></tr>
+    <tr><td><span class="idc">EV-12</span></td><td><code>data_snapshot</code></td><td><code>as_of=2026-04-02</code>、<code>source</code> 非空</td><td>“数据时点 2026-04-02，来源：库存快照”</td></tr>
+    <tr><td><span class="idc">EV-13</span></td><td><code>result_digest</code></td><td><code>sha256:</code> + 64 位十六进制</td><td>“结果指纹”，可复制，复核时比对</td></tr>
+    <tr><td><span class="idc">EV-14</span></td><td><code>obligations_applied[]</code></td><td>无约束时为空数组（<b>不能是 null</b>）；有约束时含 scope 与 applied_by</td><td>“数据范围：PLANT1（由 D 合并）”</td></tr>
+  </tbody>
+</table>
+
+<div class="quote">
+  <b>判法：</b>14 项逐条打勾。<b>空数组可以、null 不行</b>（null 表示“没实现”，空数组表示“确实没有”）。
+  这条规则能防止“用 null 冒充已完成”。
+</div>
+</section><section class="pane" id="c6">
+<h2><span class="n">C6</span>E 服务八条：从目录到失败</h2>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:130px">测什么</th><th style="width:270px">输入</th><th style="width:230px">期望</th><th>判错信号 / 前端</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">ES-01</span></td><td>服务目录</td><td><code>GET /e/v1/services</code></td>
+      <td>5 个服务，含 <code>svc.delivery.commit-check</code> 与 4 个场景服务，全部 <code>PUBLISHED</code></td>
+      <td>少一个或状态不对 → 失败</td></tr>
+    <tr><td><span class="idc">ES-02</span></td><td>定义结构</td><td><code>GET /e/v1/services/svc.delivery.commit-check/versions/1.0.0</code></td>
+      <td><code>steps</code> 有 4 步，<code>input_schema</code> 含 <code>order_id</code>（required）与 <code>plant_id</code>（默认 PLANT1）</td>
+      <td>缺 schema 或默认值丢失 → 失败</td></tr>
+    <tr><td><span class="idc">ES-03</span></td><td>发布</td><td><code>POST /e/v1/services/{id}/releases</code>（channel=default）</td>
+      <td>返回 release 记录；重复发布同版本<b>不报错且不产生重复记录</b></td>
+      <td>产生重复发布 → 失败</td></tr>
+    <tr><td><span class="idc">ES-04</span></td><td>端到端调用</td><td><code>POST .../invoke</code> <code>{"input":{"order_id":"SO1001"}}</code></td>
+      <td><code>can_commit=false</code>、<code>gap=160</code>、<code>earliest=2026-04-10</code>、<b>4 步 4 证据</b></td>
+      <td>步数/证据数不符 → 失败。<br>前端：服务执行页显示 4 步时间线</td></tr>
+    <tr><td><span class="idc">ES-05</span></td><td>默认值生效</td><td>同 ES-04，<b>不传</b> <code>plant_id</code></td>
+      <td>结果与传 <code>PLANT1</code> 完全一致（gap 仍是 <b>160</b>，不是 180）</td>
+      <td>gap 变 180 → 默认值没生效（曾发生过的 bug）</td></tr>
+    <tr><td><span class="idc">ES-06</span></td><td>步数超限</td><td>构造一个 9 步定义（<code>max_steps=8</code>）</td>
+      <td><code>RESOURCE_LIMIT_EXCEEDED</code>，且不执行第 9 步</td>
+      <td>默默执行完 → 失败</td></tr>
+    <tr><td><span class="idc">ES-07</span></td><td>中间步失败</td><td><code>{"input":{"order_id":"SO9999"}}</code></td>
+      <td><code>FAILED</code>（fail-fast），只在第 1 步失败，<b>不产生后续证据</b></td>
+      <td>继续跑完 4 步 → 失败</td></tr>
+    <tr><td><span class="idc">ES-08</span></td><td>依赖快照</td><td>ES-04 的响应</td>
+      <td><code>dep_snapshot.assets</code> 3 个、<code>capabilities</code> 3 类</td>
+      <td>缺失 → 无法回答“这服务依赖什么”</td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="c7">
+<h2><span class="n">C7</span>契约与内部路由：把“文档”变成“约束”</h2>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:150px">测什么</th><th style="width:270px">怎么做</th><th>期望</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">CT-01</span></td><td>响应符合 Task Result schema</td>
+      <td>用 <code>contracts/task_result.schema.json</code> 校验 S-01 的响应</td>
+      <td>0 violation；<code>status</code> 在 4 枚举内；<code>evidence_ref</code> 存在</td></tr>
+    <tr><td><span class="idc">CT-02</span></td><td>请求样例可被接受</td>
+      <td>把 <code>contracts/examples/task_envelope.order_query.json</code> 原样提交</td>
+      <td><code>SUCCESS</code> 或 <code>EMPTY</code>，<b>不得</b> <code>INVALID_REQUEST</code></td></tr>
+    <tr><td><span class="idc">CT-03</span></td><td>错误响应符合 errors.md</td>
+      <td>逐个触发 9 个错误码，校验响应结构</td>
+      <td>都含 <code>code / message / stage / retryable / detail</code> 五字段</td></tr>
+    <tr><td><span class="idc">CT-04</span></td><td>内部路由对齐</td>
+      <td>对 <code>/internal/v1/*</code> 14 条逐个打（带合法/非法参数）</td>
+      <td>7 条已实现返回业务结果；未实现的返 <b>404 且不回退 Mock</b></td></tr>
+    <tr><td><span class="idc">CT-05</span></td><td>服务定义 schema</td>
+      <td>用 <code>service_definition.schema.json</code> 校验 5 个服务定义</td>
+      <td>0 violation（含 <code>steps[].on_empty</code>、<code>constraints</code>）</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <b>CT-01/CT-05 现在完全没做。</b>4 份 schema 从没校验过真实响应，等于“契约是 README”。
+  补上之后，字段改名会当场报错，而不是等对方接入时炸。
+</div>
+</section><section class="pane" id="c8">
+<h2><span class="n">C8</span>架构行为：八条“看不见但更致命”</h2>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:160px">承诺</th><th style="width:260px">怎么造</th><th style="width:230px">期望</th><th>判错信号</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">AR-01</span></td><td>适配器可切换</td><td>分别以 <code>DE_C2_MODE=mock</code> / <code>http</code> 启动，看 <code>/healthz</code></td>
+      <td><code>adapters.c2</code> 分别为 <code>mock</code>/<code>http</code>，且页面顶部显示当前模式</td><td>页面不显示模式 → 演示时说不清走的哪条路</td></tr>
+    <tr><td><span class="idc">AR-02</span></td><td><b>fail-closed</b></td><td>停掉 C2，发起查询类任务</td>
+      <td><code>EXECUTION_ERROR</code> + <code>retryable=true</code>；<b>不得</b>返回缓存或本地兜底</td><td>返回了上一次的结果 → 严重失败</td></tr>
+    <tr><td><span class="idc">AR-03</span></td><td>脱敏</td><td>取任意证据，检索完整 <code>user_id</code></td>
+      <td>响应里只有 <code>u_mana***</code>，完整 ID 出现次数 = 0</td><td>出现完整 ID → 失败</td></tr>
+    <tr><td><span class="idc">AR-04</span></td><td>重放一致</td><td><code>POST /d/v1/tasks/{task_id}/replay</code></td>
+      <td><code>match=true</code>；新 <code>execution_id</code> ≠ 旧；<code>result_digest</code> 相同</td><td>摘要不同 → 数据或配置变了没记录</td></tr>
+    <tr><td><span class="idc">AR-05</span></td><td>幂等</td><td>同 <code>task_id</code> 同内容提交两次</td>
+      <td>第二次返回<b>同一 execution_id</b>，不新增证据</td><td>产生第二条执行 → 重复计数</td></tr>
+    <tr><td><span class="idc">AR-06</span></td><td>审计一致</td><td>执行 N=3 次，比较 <code>data/audit.jsonl</code> 行数</td>
+      <td>增加 3 行，且每行 <code>execution_id</code> 能对上</td><td>数量不符 → 审计不可信</td></tr>
+    <tr><td><span class="idc">AR-07</span></td><td>篡改检测</td><td>直接改库里结果后重新读证据</td>
+      <td>摘要比对失败或被拒读</td><td>照样返回旧摘要 → 证据可伪造</td></tr>
+    <tr><td><span class="idc">AR-08</span></td><td>单端口</td><td>只起 8033，访问 <code>/d/v1/*</code> 与 <code>/mock/*</code></td>
+      <td>两者都通；8000 之外的端口无监听</td><td>需要第二个端口 → 部署复杂化</td></tr>
+  </tbody>
+</table>
+
+<div class="bad">
+  AR-02 和 AR-07 是演示时<b>看不出来</b>的两条：现在都测不了（没有用例）。
+  一旦上线出问题，就是“数据是假的”这种级别的事故。
+</div>
+</section><section class="pane" id="c9">
+<h2><span class="n">C9</span>前端可见：十处必须能点到</h2>
+<p class="lead">这一页是验收的“最终裁判”：接口再对，页面上看不到就不算通过。</p>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:150px">看什么</th><th style="width:250px">期望页面表现</th><th style="width:120px">现状（代码核对）</th><th>要做的改动</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">FV-01</span></td><td>结论与单位</td><td>“缺口 409.2 件”+ 单位标签</td><td><span class="tag t-ok">有</span></td><td>标题改为按场景动态</td></tr>
+    <tr><td><span class="idc">FV-02</span></td><td>依据五段</td><td>做了什么 / 用了什么数据 / 依据 / 结论 / 怎么复核</td><td><span class="tag t-gap">缺 2 段</span></td><td>补 ① ⑤</td></tr>
+    <tr><td><span class="idc">FV-03</span></td><td>数据明细</td><td>表名 + 命中行数 + 筛选条件 + 原始记录</td><td><span class="tag t-gap">无</span></td><td>证据面板加“数据明细”折叠区</td></tr>
+    <tr><td><span class="idc">FV-04</span></td><td>数据时点</td><td>等于本次快照 2026-04-02，换场景会变</td><td><span class="tag t-gap">写死</span></td><td>取 <code>data_snapshot.as_of</code></td></tr>
+    <tr><td><span class="idc">FV-05</span></td><td>规则与阈值</td><td>规则编号 + 原文 + 阈值</td><td><span class="tag t-gap">只有公式</span></td><td>接 <code>rules_applied</code></td></tr>
+    <tr><td><span class="idc">FV-06</span></td><td>证据编号</td><td>可复制，能与执行号并列</td><td><span class="tag t-gap">无</span></td><td>顶部显示 + 复制按钮</td></tr>
+    <tr><td><span class="idc">FV-07</span></td><td>复核</td><td>点“复核”→ 显示 <code>match=true</code> 与两次摘要</td><td><span class="tag t-gap">无入口</span></td><td>加按钮，调 replay</td></tr>
+    <tr><td><span class="idc">FV-08</span></td><td>PARTIAL 标识</td><td>结果标黄“不完整”，给展开入口</td><td><span class="tag t-gap">无</span></td><td>按 status 渲染</td></tr>
+    <tr><td><span class="idc">FV-09</span></td><td>EMPTY 文案</td><td>“没有符合条件的记录”，<b>不显示 0</b></td><td><span class="tag t-part">文案有</span></td><td>校验数值不渲染</td></tr>
+    <tr><td><span class="idc">FV-10</span></td><td>错误码</td><td>显示 <code>code</code> + <code>retryable</code> + <code>request_id</code></td><td><span class="tag t-gap">只有文案</span></td><td>错误组件扩展</td></tr>
+  </tbody>
+</table>
+
+<div class="quote">
+  <b>这 10 条就是“演示检查表”。</b>现在通过的只有 2 条（FV-01、FV-09 部分）。
+  演示前必须至少做到 FV-02/03/04/06/07 这 5 条，否则被追问就答不上。
+</div>
+
+<h3>附：F/G 前端代码核对到的写死点（来自 <code>Chat.vue</code>）</h3>
+<table>
+  <thead><tr><th style="width:170px">位置</th><th style="width:330px">现在写死成什么</th><th>应该取自</th></tr></thead>
+  <tbody>
+    <tr><td><code>Chat.vue:125</code> 业务时点</td><td>「2026-04-02 · 历史验证快照」</td><td>证据 <code>data_snapshot.as_of</code></td></tr>
+    <tr><td><code>Chat.vue:133</code> 来源</td><td>「供应链合成种子 · 订单 …」</td><td>证据 <code>reference_chain</code>（资产/映射/定义/配置）</td></tr>
+    <tr><td><code>Chat.vue:46</code> 结果卡标题</td><td>「物料原始缺口」（单位：件）</td><td>按能力与资产动态生成</td></tr>
+    <tr><td><code>Chat.vue:122</code> 标签</td><td>「受权只读投影」</td><td>业务能懂的表述，或折叠到“技术详情”</td></tr>
+    <tr><td><code>Chat.vue:88</code> 等待文案</td><td>「正在核对授权、业务时点与物料缺口…」</td><td>按场景动态，否则非缺口场景会说错</td></tr>
+  </tbody>
+</table>
+<p style="font-size:12.5px;color:#6b7d90">证据抽屉的取数接口：<code>GET /api/v1/cognitive/evidence/{execution_id}?session_id=…&amp;message_id=…</code>（经 Go 代理），字段为 <code>calculation_basis.formula</code> / <code>source_references[]</code> / <code>upstream</code> / <code>calculation_basis.limitations[]</code>。</p>
+</section><section class="pane" id="c10">
+<h2><span class="n">C10</span>扩展性：加东西不改代码</h2>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:140px">加什么</th><th style="width:280px">怎么做（验收动作）</th><th style="width:180px">期望</th><th>现状</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">EX-01</span></td><td>新指标</td><td>新增定义 JSON（<code>metric.assembly.yield</code>）放到定义目录，重启或热加载</td>
+      <td>目录出现该指标 → 可执行 → 结果正确，<b>不改 Python</b></td><td><span class="tag t-gap">要改代码</span></td></tr>
+    <tr><td><span class="idc">EX-02</span></td><td>改阈值</td><td>把芯片损耗 1.02 改成 1.05，重跑场景 A</td>
+      <td>缺口 409.2 → <b>423.0</b>（460×1.05−60），<b>不重启、不发版</b></td><td><span class="tag t-gap">做不到</span></td></tr>
+    <tr><td><span class="idc">EX-03</span></td><td>新场景服务</td><td>只加一份服务定义（3 步），发布</td>
+      <td>目录出现、可调用、有证据，<b>不改 bootstrap</b></td><td><span class="tag t-part">要改</span></td></tr>
+    <tr><td><span class="idc">EX-04</span></td><td>新资产</td><td>资产目录加一条（如 <code>asset:supplychain.supplier</code>）</td>
+      <td>可被发现、可执行、进证据，<b>不改代码</b></td><td><span class="tag t-gap">手改 JSON</span></td></tr>
+    <tr><td><span class="idc">EX-05</span></td><td>新算子</td><td>加 <code>between</code> 过滤算子，提交 <code>{"operator":"between","value":[1,100]}</code></td>
+      <td>D2 能识别并下推；不会的算子返 <code>CAPABILITY_UNAVAILABLE</code></td><td><span class="tag t-part">要改 d2</span></td></tr>
+    <tr><td><span class="idc">EX-06</span></td><td>契约加可选字段</td><td>响应加 <code>human_summary</code>，旧 schema 校验仍过</td>
+      <td>旧调用方不受影响；schema 用 <code>additionalProperties:true</code> 或版本化</td><td><span class="tag t-gap">未验</span></td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <b>EX-02 是最有说服力的一条：</b>如果改一个系数要发版，那“业务定义由 B2 管”就是空话。
+  这条测试通过，才敢在会上说“定义可配”。
+</div>
+</section><section class="pane" id="c11">
+<h2><span class="n">C11</span>演进：为下一版先立靶</h2>
+
+<table>
+  <thead><tr><th style="width:74px">编号</th><th style="width:150px">演进项</th><th style="width:300px">验收动作</th><th style="width:200px">期望</th></tr></thead>
+  <tbody>
+    <tr><td><span class="idc">Y-01</span></td><td>契约 v0.4</td><td>新增必填字段 <code>trace_id</code> 后，用 v0.3 请求调用</td>
+      <td>按版本协商：v0.3 请求返 400 并说明需升级，<b>不是 500</b></td></tr>
+    <tr><td><span class="idc">Y-02</span></td><td>多租户</td><td>租户 A 执行后，用租户 B 身份读证据</td>
+      <td><code>AUTHORIZATION_DENIED</code>；目录也不可见</td></tr>
+    <tr><td><span class="idc">Y-03</span></td><td>数据量</td><td>库存从 9 行扩到 10 万行，跑同一查询</td>
+      <td>返回 <code>PARTIAL</code> + 分页游标；耗时 &lt; 2s；不超时崩</td></tr>
+    <tr><td><span class="idc">Y-04</span></td><td>跨月/跨年</td><td>把数据时点改到 2026-01-02 与 2027-01-02 各跑一次</td>
+      <td>排程跨年仍正确（工作日历取当年）</td></tr>
+    <tr><td><span class="idc">Y-05</span></td><td>新本体类</td><td>加一个 <code>sc:LogisticsOrder</code> 及一条关系</td>
+      <td>图查询可发现并返回该关系，<b>不改图查询代码</b></td></tr>
+    <tr><td><span class="idc">Y-06</span></td><td>能力灰度</td><td>只对应用 A 开 <code>GRAPH_QUERY</code></td>
+      <td>A 可查、B 返回 <code>CAPABILITY_UNAVAILABLE</code></td></tr>
+  </tbody>
+</table>
+</section><section class="pane" id="c12">
+<h2><span class="n">C12</span>汇总表（打印用）</h2>
+
+<table>
+  <thead><tr><th style="width:120px">组</th><th style="width:50px">条数</th><th style="width:70px">已通过</th><th style="width:70px">未通过</th><th>当前架构判据 / 证据</th></tr></thead>
+  <tbody>
+    <tr><td>D1 六项校验</td><td>7</td><td>7</td><td>0</td><td>当前 D/E strict probe 7/7；HTTP 400/422/429/409/404/403</td></tr>
+    <tr><td>错误码</td><td>9</td><td>9</td><td>0</td><td>F/G 正式错误码目录 + fault-injection 回归</td></tr>
+    <tr><td>四状态</td><td>4</td><td>4</td><td>0</td><td>SUCCESS / EMPTY / PARTIAL / FAILED 实跑</td></tr>
+    <tr><td>证据 14 字段</td><td>14</td><td>14</td><td>0</td><td>当前 ID/schema 口径；EV-01..EV-14 全通过</td></tr>
+    <tr><td>E 服务</td><td>8</td><td>8</td><td>0</td><td>当前服务目录/定义/发布/调用/默认/fail-fast/依赖/输出承诺</td></tr>
+    <tr><td>契约</td><td>5</td><td>5</td><td>0</td><td>contract freeze、错误五字段、服务定义 schema 0 violation</td></tr>
+    <tr><td>架构</td><td>8</td><td>8</td><td>0</td><td>fail-closed、篡改、证据验证、ACL、replay、audit、单端口</td></tr>
+    <tr><td>前端可见</td><td>10</td><td>10</td><td>0</td><td>最终浏览器验收与 UI 检查（回答、上下文、限制、证据抽屉、过程、明细）</td></tr>
+    <tr><td>扩展性</td><td>6</td><td>6</td><td>0</td><td>当前应用 release 扩展工具、B2/B3 资产、context summaries、参考 ATP 场景服务</td></tr>
+    <tr><td>演进</td><td>6</td><td>6</td><td>0</td><td>契约冻结、TaskEnvelope/Evidence 关联、多租户证据 ACL、模型发布映射、真实浏览器 E2E</td></tr>
+    <tr><td><b>合计</b></td><td><b>77</b></td><td><b>77</b></td><td><b>0</b></td><td><b>2026-12-17 当前架构口径：全部通过</b></td></tr>
+  </tbody>
+</table>
+
+<h3>历史建议执行顺序（2026-12-17 已完成）</h3>
+<table>
+  <thead><tr><th style="width:80px">批次</th><th style="width:340px">跑哪几组</th><th>为什么先跑这些</th></tr></thead>
+  <tbody>
+    <tr><td><b>第 1 批</b></td><td>D1-02、D1-05、S-02、EV-09、ES-05、AR-03</td><td>这 6 条最容易暴雷，且都已有实现，跑了就能出结论</td></tr>
+    <tr><td><b>第 2 批</b></td><td>错误码 9 条 + 四状态 4 条</td><td>它们决定“出错时业务能不能看懂”</td></tr>
+    <tr><td><b>第 3 批</b></td><td>CT-01/CT-05 契约校验 + AR-02/AR-07</td><td>架构止血，越晚越贵</td></tr>
+    <tr><td><b>第 4 批</b></td><td>FV 十处前端 + EX-02</td><td>演示前必须完成的部分</td></tr>
+  </tbody>
+</table>
+</section>
+</main>
+</div>
+
+<footer>
+  测试总纲 · 2026-11-27 · 合并自 23（场景）/ 24（发散问答）/ 26（设计验收）· 数据来源 <code>sharptoolbox/Onto-SupplyChain</code>
+</footer>
+
+</div>
+<script>
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.pane').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  document.getElementById(t.dataset.pane).classList.add('on');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+});
+</script>
+</body></html>

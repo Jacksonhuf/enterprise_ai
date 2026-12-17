@@ -88,3 +88,34 @@ test("evidence presentation degrades malformed fields without inventing values",
   assert.deepEqual(view.limitations, []);
   assert.deepEqual(view.redactions, []);
 });
+
+test("evidence presentation includes business basis limits before calculation notes", () => {
+  const view = evidencePresentation({
+    execution_id: "execution-3",
+    status: "SUCCESS",
+    actual_dependencies: [],
+    source_references: [],
+    calculation_basis: {
+      limitations: ["此处仅展示本次处理记录，不代表已完成独立审计。"],
+    },
+    redactions: [],
+    business_evidence: {
+      contract: "de.business-evidence/1.0",
+      execution_id: "execution-3",
+      status: "SUCCESS",
+      basis: {
+        limits: [
+          "未纳入替代料、后续到货和采购取整",
+          "原始缺口不等于下单数量，也不构成交期承诺",
+          "此处仅展示本次处理记录，不代表已完成独立审计。",
+        ],
+      },
+    },
+  });
+
+  assert.deepEqual(view.limitations, [
+    "未纳入替代料、后续到货和采购取整",
+    "原始缺口不等于下单数量，也不构成交期承诺",
+    "此处仅展示本次处理记录，不代表已完成独立审计。",
+  ]);
+});

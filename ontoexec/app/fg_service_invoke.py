@@ -108,33 +108,44 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
                 from .fg_abort_signal import clear_abort
 
                 clear_abort(service_execution_id)
-            result = e.invoke(
-                service_id,
-                version,
-                body.get("arguments") or {},
-                channel=body.get("channel"),
-                principal=auth.native_principal(),
-                correlation={
-                    "request_id": service_correlation_request_id(idem),
-                    "execution_namespace": service_execution_id,
-                    "application_id": auth.principal.get("application_id", ""),
-                    "application_release_id": auth.principal.get(
-                        "application_release_id"
-                    ),
-                    "turn_id": auth.principal.get("turn_id"),
-                    "assistant_message_id": (
-                        body.get("correlation_context") or {}
-                    ).get("assistant_message_id"),
-                    "tool_call_id": (body.get("correlation_context") or {}).get(
-                        "tool_call_id"
-                    ),
-                    "plan_step_key": (body.get("correlation_context") or {}).get(
-                        "plan_step_key"
-                    ),
-                    "plan": body.get("plan"),
-                    "step": body.get("step"),
-                },
-            )
+            from .module_trace import record, timed, trace_scope
+
+            clock = timed()
+            trace_id = getattr(auth, "headers", {}).get("X-Request-ID") or service_execution_id
+            try:
+                with trace_scope(trace_id):
+                    result = e.invoke(
+                        service_id,
+                        version,
+                        body.get("arguments") or {},
+                        channel=body.get("channel"),
+                        principal=auth.native_principal(),
+                        correlation={
+                            "request_id": service_correlation_request_id(idem),
+                            "execution_namespace": service_execution_id,
+                            "application_id": auth.principal.get("application_id", ""),
+                            "application_release_id": auth.principal.get("application_release_id"),
+                            "turn_id": auth.principal.get("turn_id"),
+                            "assistant_message_id": (body.get("correlation_context") or {}).get("assistant_message_id"),
+                            "tool_call_id": (body.get("correlation_context") or {}).get("tool_call_id"),
+                            "plan_step_key": (body.get("correlation_context") or {}).get("plan_step_key"),
+                            "plan": body.get("plan"),
+                            "step": body.get("step"),
+                        },
+                    )
+            except DeError as error:
+                with trace_scope(trace_id):
+                    record("D/E", "service_invoke", input={"service_id": service_id, "version": version},
+                           result="ERROR", error={"code": error.code},
+                           call_id=service_execution_id, duration_ms=clock.elapsed_ms)
+                raise
+            with trace_scope(trace_id):
+                record("D/E", "service_invoke", input={"service_id": service_id, "version": version},
+                       output={"status": result.get("status"),
+                               "steps": [step.get("status") for step in (result.get("steps") or [])],
+                               "execution_ids": result.get("execution_ids") or []},
+                       result=result.get("status") or "ERROR",
+                       call_id=service_execution_id, duration_ms=clock.elapsed_ms)
             service_ref = {
                 "service_id": service_id,
                 "version": version,

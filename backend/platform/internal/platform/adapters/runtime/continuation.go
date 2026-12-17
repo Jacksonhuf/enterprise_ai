@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
+	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
 )
 
 type continuationModel struct {
@@ -44,6 +44,7 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 		Version: 1, Messages: raw, Result: append(json.RawMessage(nil), m.tool.last...),
 		ExecutionID: m.tool.executionID, ExecutionIDs: append([]string(nil), m.tool.executionIDs...),
 		CallCount: m.tool.receiptCalls, Plan: app.CloneExecutionPlan(m.tool.plan),
+		ContextSummaries: append([]app.ContextSummary(nil), m.tool.contexts...),
 	}
 	for _, r := range m.tool.resources {
 		c.Resources = append(c.Resources, r)

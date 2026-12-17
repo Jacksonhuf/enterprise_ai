@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 import subprocess
 import sys
 from uuid import uuid4
@@ -21,7 +22,8 @@ import mysql.connector
 from cognitive_platform.domains.a_assets import a123_mysql, a5_mysql, a6_mysql
 from cognitive_platform.domains.a_assets.a123_service import AssetService
 from cognitive_platform.domains.a_assets.a123_sources import ProfessionalSources
-from cognitive_platform.domains.a_assets.a5_model import RelationStructure, Resource
+from cognitive_platform.domains.a_assets.a5_model import A5Error, Anchor, RelationStructure, Resource, candidate_digest
+from cognitive_platform.domains.b_cognition.b1_model import Model, Version
 from cognitive_platform.domains.a_assets.a5_service import A5Service
 from cognitive_platform.domains.a_assets.a6_model import CompatibilityProof
 from cognitive_platform.domains.a_assets.a6_service import (
@@ -45,6 +47,7 @@ from cognitive_platform.domains.c_resources.c2_model import (
     C2Error,
     ConfigRef,
     Limits,
+    RuntimeKey,
     Query,
     QueryRequest,
     Scope,
@@ -56,6 +59,13 @@ from cognitive_platform.domains.c_resources.c2_service import C2Service
 from cognitive_platform.domains.g_governance.access_control import AccessControl, Grant
 from cognitive_platform.shared.security_context import CallMode, Principal, PrincipalKind, SecurityContext
 from scripts.poc.abc_val.scenario import ASSET, COLUMNS, MAPPING_ID, OWNER, VERSION, iri, mapping
+from scripts.poc.abc_val.replenishment_mapping import (
+    REPLENISHMENT_MAPPING_ID,
+    prepare_replenishment_mapping,
+    publish_replenishment_mapping,
+    register_replenishment_resources,
+)
+from cognitive_platform.preprod_c2 import QueryScope
 
 
 ONTOP = Path("/opt/ontop")
@@ -70,6 +80,7 @@ MYSQL_TYPES = {
 }
 LIMITS = Limits(timeout=8, rows=100, response_bytes=1_000_000, max_offset=10_000, scope_iris=100)
 SOURCE_ID = "abc-val-business-source"
+REPLENISHMENT_MODEL = Model("abc-val-replenishment", "supply-chain-replenishment")
 RESOURCE_IDS = tuple("abc-" + table.replace("_", "-") for table in COLUMNS)
 
 
@@ -105,12 +116,17 @@ def connect(database=None):
 
 class SeedSecurity:
     ACTIONS = frozenset({
-        "a123.read", "a6.read", "a6.resolve", "a5.read", "a5.derive", "a5.create",
+        "a123.read", "a6.read", "a6.resolve", "a5.read", "a5.derive", "a5.create", "a5.revise",
         "a5.publish", "b1.read", "c1.read", "c1.register", "c2.read", "c2.query",
         "c2.prepare", "c2.provision", "c2.validate", "c2.activate",
     })
 
-    def __init__(self, asset_id, business_database):
+    def __init__(self, asset_id, business_database, *, replenishment=False, model_version=None):
+        resource_ids = RESOURCE_IDS
+        mapping_ids = (MAPPING_ID,)
+        if replenishment:
+            resource_ids += ("abc-replenishment-inventory", "abc-replenishment-bom-lines")
+            mapping_ids += (REPLENISHMENT_MAPPING_ID,)
         user = Principal(PrincipalKind.USER, "preprod-c2-operator")
         application = Principal(PrincipalKind.APPLICATION, "preprod-c2-seed")
         self.evidence = object()
@@ -121,11 +137,14 @@ class SeedSecurity:
             VERSION.scope(),
             VERSION.model.scope(),
             f"c1/source/{SOURCE_ID}",
-            *(f"c1/resource/{resource_id}" for resource_id in RESOURCE_IDS),
-            f"a5/mapping/{MAPPING_ID}",
+            *(f"c1/resource/{resource_id}" for resource_id in resource_ids),
+            *(f"a5/mapping/{mapping_id}" for mapping_id in mapping_ids),
         }
         self.business_database = business_database
         self.operator = self.evidence
+
+        if model_version is not None:
+            self.scopes.update((model_version.scope(), model_version.model.scope()))
 
     def authenticate(self, evidence):
         return self.context if evidence is self.evidence else None
@@ -139,9 +158,17 @@ class SeedSecurity:
     def resolve(self, evidence, context, request):
         if evidence is not self.evidence or context != self.context:
             return None
-        if request.query.object_item != "customer-order" or request.query.field_item is not None:
-            return None
-        subjects = tuple(sorted(iri("customer-order", row) for row in ("SO1001", "SO1002", "SO1003", "SO1004")))
+        query = request.query
+        if profiles := getattr(self, "query_scopes", None):
+            profile = profiles.get((query.object_item, query.field_item, query.operation))
+            if profile is None:
+                return None
+            subjects, objects = profile.subjects, profile.objects
+        else:
+            if query.object_item != "customer-order" or query.field_item is not None:
+                return None
+            subjects = tuple(sorted(iri("customer-order", row) for row in ("SO1001", "SO1002", "SO1003", "SO1004")))
+            objects = ()
         if request.query.subject is not None and request.query.subject not in subjects:
             return None
         return Scope(
@@ -150,6 +177,7 @@ class SeedSecurity:
             scope_ref="preprod-c2-scope-v1",
             expires_at=datetime.now(UTC) + timedelta(minutes=5),
             subjects=subjects,
+            objects=objects,
         )
 
 
@@ -160,7 +188,8 @@ class StructureProofs:
         self.database = database
 
     def read(self, evidence, resource):
-        if evidence is not self.security.evidence or resource.resource_id not in RESOURCE_IDS:
+        if (evidence is not self.security.evidence
+                or resource not in self.resources.values()):
             return None
         with closing(connect()) as connection:
             cursor = connection.cursor()
@@ -301,33 +330,47 @@ def build_services(security, proofs, approvals, deployments, audit):
     return b1, c1, a5, assets, lifecycle, c2
 
 
-def prepared_inputs(security):
+def prepared_inputs(model):
     with closing(connect()) as connection:
         cursor = connection.cursor()
         try:
             cursor.execute(
                 """SELECT a.asset_id, a.object_id, a.domain_key, l.professional_version,
-                          l.version_digest, l.revision, l.review_ref
+                          l.version_digest, l.revision, l.review_ref, l.asset_status
                      FROM a1_asset a JOIN a6_asset_lifecycle_event l ON l.asset_id=a.asset_id
-                    WHERE a.object_type='MODEL' AND a.domain_key='abc-val' AND a.object_id='supply-chain'
-                      AND l.asset_status='EFFECTIVE'
-                    ORDER BY l.revision DESC LIMIT 1"""
+                    WHERE a.object_type='MODEL' AND a.domain_key=%s AND a.object_id=%s
+                    ORDER BY l.revision DESC LIMIT 1""",
+                (model.domain, model.model),
             )
             row = cursor.fetchone()
         finally:
             cursor.close()
-    require(row is not None, "ACTIVE_ASSET_NOT_FOUND")
-    return row
+    require(row is not None and row[-1] == "EFFECTIVE", "ACTIVE_ASSET_NOT_FOUND")
+    return row[:-1]
 
 
 def prepare(args):
     business_database = env("BUSINESS_DATABASE", "Ontology_Demo_Database")
-    asset_id, _, _, version, digest, lifecycle_revision, review_ref = prepared_inputs(None)
-    security = SeedSecurity(asset_id, business_database)
-    resources = register_resources(
-        C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security),
-        security.operator, business_database,
-    )
+    replenishment = getattr(args, "replenishment", False)
+    model = REPLENISHMENT_MODEL if replenishment else VERSION.model
+    asset_id, _, _, version, digest, lifecycle_revision, review_ref = prepared_inputs(model)
+    model_version = Version(model, version)
+    identity_anchor = Anchor(domain=model.domain, model=model.model, version=version,
+                             digest=digest) if replenishment else None
+    mapping_id = REPLENISHMENT_MAPPING_ID if replenishment else MAPPING_ID
+    export_bundle = not replenishment or args.reviewed_digest is not None
+    ontop_user = env("ONTOP_USER") if export_bundle else None
+    if replenishment and export_bundle:
+        require(args.expected_revision is not None and args.expected_generation is not None,
+                "REVIEWED_REVISION_AND_GENERATION_REQUIRED")
+    security = SeedSecurity(asset_id, business_database, replenishment=replenishment,
+                            model_version=model_version)
+    c1 = C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security)
+    resources = register_resources(c1, security.operator, business_database)
+    if replenishment:
+        inventory, bom_lines = register_replenishment_resources(
+            c1, security.operator, source_id=SOURCE_ID, database=business_database)
+        resources.update(inventory=inventory, bom_lines=bom_lines)
     proofs = StructureProofs(security, resources, business_database)
     approvals = B1LifecycleAdapter(
         B1Service(b1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security),
@@ -339,20 +382,44 @@ def prepare(args):
     b1, c1, a5, assets, lifecycle, c2 = build_services(
         security, proofs, approvals, deployments, audit
     )
-    package = b1.read_package(security.operator, VERSION)
+    package = b1.read_package(security.operator, model_version)
     require(package["digest"] == digest, "ACTIVE_ASSET_VERSION_MISMATCH")
-    candidate = mapping(package, resources)
-    try:
-        snapshot = a5.get(security.operator, MAPPING_ID)
-    except Exception:
-        snapshot = a5.create(security.operator, MAPPING_ID, candidate)
-    release = a5.get_formal_revision(security.operator, MAPPING_ID)
-    if release is None or release.revision != snapshot.revision or release.status != "PUBLISHED":
-        release = a5.publish(security.operator, MAPPING_ID, snapshot.revision,
-                             expected_generation=release.generation if release else 0)
-    key = __import__("cognitive_platform.domains.c_resources.c2_model", fromlist=["RuntimeKey"]).RuntimeKey(
-        asset_id=asset_id, mapping_id=MAPPING_ID
-    )
+    if replenishment:
+        if args.reviewed_digest is None:
+            snapshot = prepare_replenishment_mapping(
+                a5, security.operator, inventory, bom_lines,
+                expected_revision=args.expected_revision, identity_anchor=identity_anchor,
+            )
+            print(json.dumps({"status": "MAPPING_CANDIDATE", "mapping_id": mapping_id,
+                              "revision": snapshot.revision,
+                              "digest": candidate_digest(snapshot.candidate)}, sort_keys=True))
+            return
+        require(args.expected_revision is not None and args.expected_generation is not None,
+                "REVIEWED_REVISION_AND_GENERATION_REQUIRED")
+        release = a5.get_formal_revision(security.operator, mapping_id)
+        if (release is None or release.revision != args.expected_revision
+                or release.status != "PUBLISHED"):
+            publish_replenishment_mapping(
+                a5, security.operator, revision=args.expected_revision,
+                expected_digest=args.reviewed_digest, expected_generation=args.expected_generation,
+            )
+        else:
+            snapshot = a5.get(security.operator, mapping_id, revision=args.expected_revision)
+            require(candidate_digest(snapshot.candidate) == args.reviewed_digest, "REVIEWED_DIGEST_MISMATCH")
+            require(release.generation == args.expected_generation + 1, "REVIEWED_GENERATION_MISMATCH")
+    else:
+        candidate = mapping(package, resources)
+        try:
+            snapshot = a5.get(security.operator, mapping_id)
+        except A5Error as exc:
+            if exc.code != "NOT_FOUND":
+                raise
+            snapshot = a5.create(security.operator, mapping_id, candidate)
+        release = a5.get_formal_revision(security.operator, mapping_id)
+        if release is None or release.revision != snapshot.revision or release.status != "PUBLISHED":
+            a5.publish(security.operator, mapping_id, snapshot.revision,
+                       expected_generation=release.generation if release else 0)
+    key = RuntimeKey(asset_id=asset_id, mapping_id=mapping_id)
     current = c2.prepare_runtime_config(security.operator, key)
     ref = current.ref
     config = c2.export_candidate(security.operator, ref)
@@ -364,14 +431,14 @@ def prepare(args):
             f"jdbc.url=jdbc:mysql://{env('MYSQL_HOST', '127.0.0.1')}:{env('MYSQL_PORT', '3306')}/{business_database}"
             "?allowLoadLocalInfile=false",
             "jdbc.driver=com.mysql.cj.jdbc.Driver",
-            f"jdbc.user={env('ONTOP_USER')}",
+            f"jdbc.user={ontop_user}",
             "ontop.applicationName=abc-val-c2",
         )) + "\n",
         encoding="utf-8",
     )
     state = {
         "asset_id": asset_id,
-        "mapping_id": MAPPING_ID,
+        "mapping_id": mapping_id,
         "config": ref.model_dump(mode="json"),
         "connection": {
             "source_id": SOURCE_ID,
@@ -382,6 +449,7 @@ def prepare(args):
         },
         "business_database": business_database,
         "lifecycle_revision": lifecycle_revision,
+        "model_version": version,
         "review_ref": review_ref,
         "ontop_endpoint": args.ontop_endpoint,
     }
@@ -391,20 +459,71 @@ def prepare(args):
     print(json.dumps({"status": "READY_FOR_ONTOP", "config": state["config"]}, sort_keys=True))
 
 
+def probe_ontop_scope(configuration, scoped, endpoint, *, transport=None):
+    """Validate the actual row shape and scope using the same compiler as C2."""
+    query = scoped.request.query
+    url = urlsplit(endpoint)
+    require(url.scheme == "http" and url.hostname in ("127.0.0.1", "::1", "localhost")
+            and url.path == "/sparql" and url.username is None and url.password is None
+            and not url.query and not url.fragment, "ONTOP_SCOPE_PROBE_REQUIRES_LOOPBACK")
+    compiled = compile_query(configuration, query, scoped, LIMITS)
+    field = next((term for term in configuration.terms if term.item == query.field_item), None)
+    edge = field is not None and field.target is not None
+    with httpx.Client(timeout=8, trust_env=False, follow_redirects=False, transport=transport) as client:
+        response = client.post(endpoint, content=compiled.sparql.encode(), headers={
+            "Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json",
+        })
+        response.raise_for_status()
+        rows = normalize(response.json(), compiled, edge=edge)
+    C2Service._verify_result_scope(scoped, compiled, rows)
+    return rows
+
+
 def activate(args):
     state = json.loads(Path(args.state_file).read_text(encoding="utf-8"))
     config = ConfigRef.model_validate(state["config"])
+    mapping_id = config.key.mapping_id
+    require(state["mapping_id"] == mapping_id and state["asset_id"] == config.key.asset_id
+            and mapping_id in (MAPPING_ID, REPLENISHMENT_MAPPING_ID), "ACTIVATION_MAPPING_MISMATCH")
+    replenishment = mapping_id == REPLENISHMENT_MAPPING_ID
+    if replenishment:
+        require(args.ontop_endpoint == state["ontop_endpoint"] == "http://127.0.0.1:18731/sparql",
+                "REPLENISHMENT_REQUIRES_ISOLATED_ONTOP")
+        require(args.scope_file is not None, "REPLENISHMENT_SCOPE_FILE_REQUIRED")
+        require(Path(args.manifest_file).resolve() not in (
+            Path("/opt/cognara/manifest.json"), Path("/opt/cognara/abc-c2-runtime/manifest.json"),
+        ), "REPLENISHMENT_REQUIRES_SEPARATE_MANIFEST")
+        queries = json.loads(Path(args.scope_file).read_text(encoding="utf-8"))
+        require(type(queries) is list and 0 < len(queries) <= 32, "INVALID_REPLENISHMENT_SCOPE")
+        profiles = [QueryScope.load(query) for query in queries]
+        by_key = {profile.key: profile for profile in profiles}
+        required = {
+            ("customer-order", None, "COUNT"), ("customer-order", "orders", "LIST"),
+            ("finished-item", "finished-item.bom", "LIST"),
+            ("bom-line", "bom-line.quantity_per", "LIST"),
+            ("bom-line", "bom-line.scrap_factor", "LIST"),
+            ("stock-quantity", "stock-quantity.available_qty", "LIST"),
+        }
+        require(len(by_key) == len(profiles) and required <= by_key.keys(), "INCOMPLETE_REPLENISHMENT_SCOPE")
+    tenant, consumer_user, consumer_app = (env("PREPROD_TENANT_ID", "3"),
+                                          env("PREPROD_USER_ID"), env("PREPROD_APPLICATION_ID"))
     connection_data = state["connection"]
     connection = ConnectionRef(
         connection_data["source_id"], connection_data["source_revision"], connection_data["host"],
         connection_data["port"], connection_data["credential_ref"],
     )
     business_database = state["business_database"]
-    security = SeedSecurity(state["asset_id"], business_database)
-    resources = register_resources(
-        C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security),
-        security.operator, business_database,
-    )
+    model_version = (Version(REPLENISHMENT_MODEL, state["model_version"])
+                     if replenishment and "model_version" in state else VERSION)
+    security = SeedSecurity(state["asset_id"], business_database, replenishment=replenishment,
+                            model_version=model_version)
+    c1 = C1Service(c1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security)
+    resources = register_resources(c1, security.operator, business_database)
+    if replenishment:
+        inventory, bom_lines = register_replenishment_resources(
+            c1, security.operator, source_id=SOURCE_ID, database=business_database)
+        resources.update(inventory=inventory, bom_lines=bom_lines)
+        security.query_scopes = by_key
     proofs = StructureProofs(security, resources, business_database)
     b1 = B1Service(b1_mysql.MySQLRepository(connect), identity_provider=security, policy_provider=security)
     approvals = B1LifecycleAdapter(b1, reviewer_verifier=Reviewer(state["review_ref"]))
@@ -420,8 +539,16 @@ def activate(args):
     deployments = Deployments(args.ontop_endpoint, binding)
     deployments.bind(config, connection)
     _, _, _, _, lifecycle, c2 = build_services(security, proofs, approvals, deployments, audit)
-    configuration = c2.export_candidate(security.operator, config)
     candidate_status = c2.get_runtime_status(security.operator, config.key, ref=config)
+    if candidate_status.status == "ACTIVE":
+        # Export is intentionally unavailable after activation. Rebuild from the
+        # current dependencies and use it only if it matches the active bundle.
+        observed = c2._observe(security.operator, config.key)
+        configuration = compile_config(observed, config.revision)
+        require(configuration.ref == config and candidate_status.binding == binding,
+                "ACTIVE_DEPLOYMENT_MISMATCH")
+    else:
+        configuration = c2.export_candidate(security.operator, config)
     if candidate_status.status == "PREPARED":
         validated = c2.validate_runtime_config(security.operator, config)
         active = None
@@ -431,19 +558,37 @@ def activate(args):
         validated, active = candidate_status, candidate_status
     else:
         raise SeedError("C2_CONFIG_NOT_CANDIDATE")
-    scoped = security.resolve(security.evidence, security.context,
-                              QueryRequest(config=config, call_id="preprod-scope-proof",
-                                           query=Query(object_item="customer-order", operation="COUNT")))
-    compiled = compile_query(configuration, scoped.request.query, scoped, LIMITS)
-    response = httpx.post(args.ontop_endpoint, content=compiled.sparql.encode(), headers={
-        "Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json",
-    }, timeout=8, trust_env=False, follow_redirects=False)
-    response.raise_for_status()
-    rows = normalize(response.json(), compiled, edge=False)
-    require(len(rows) == 1 and int(rows[0]["count"].value) == 4, "SCOPE_PROOF_MISMATCH")
+    query = Query(object_item="customer-order", operation="COUNT")
+    proof_queries = [query]
+    if replenishment:
+        proof_queries.extend(Query(object_item=profile.object_item, operation=profile.operation,
+                                   field_item=profile.field_item)
+                             for profile in profiles if profile.key != ("customer-order", None, "COUNT"))
+    for index, proof_query in enumerate(proof_queries):
+        scoped = security.resolve(security.evidence, security.context, QueryRequest(
+            config=config, call_id=f"preprod-scope-proof-{index}", query=proof_query))
+        require(scoped is not None, "SCOPE_PROOF_MISSING")
+        rows = probe_ontop_scope(configuration, scoped, args.ontop_endpoint)
+        if proof_query.operation == "COUNT":
+            require(len(rows) == 1 and int(rows[0]["count"].value) == len(scoped.subjects),
+                    "SCOPE_PROOF_MISMATCH")
+        else:
+            require(0 < len(rows) <= LIMITS.rows, "SCOPE_PROOF_EMPTY_OR_TRUNCATED")
+    count_scope = security.resolve(security.evidence, security.context, QueryRequest(
+        config=config, call_id="preprod-count", query=query))
+    expected_count = len(count_scope.subjects)
     if active is None:
+        previous = None
+        try:
+            current_status = c2.get_runtime_status(security.operator, validated.ref.key)
+        except C2Error as exc:
+            if exc.code not in ("CONFIG_NOT_ACTIVE", "CONFIG_NOT_FOUND"):
+                raise
+            current_status = None
+        if current_status is not None:
+            previous = current_status.ref
         active = c2.activate_runtime_config(
-            security.operator, validated.ref, expected_current=None,
+            security.operator, validated.ref, expected_current=previous,
             confirmation="preprod-c2-activate",
         )
     result = c2.execute_semantic_query(
@@ -451,11 +596,10 @@ def activate(args):
         QueryRequest(config=active.ref, call_id="preprod-count",
                      query=Query(object_item="customer-order", operation="COUNT")),
     )
-    require(len(result.rows) == 1 and result.rows[0]["count"].value == "4", "C2_QUERY_MISMATCH")
-    query = Query(object_item="customer-order", operation="COUNT")
+    require(len(result.rows) == 1 and result.rows[0]["count"].value == str(expected_count), "C2_QUERY_MISMATCH")
     fixed = FixedQuery("abc-val-order-count", __import__(
         "cognitive_platform.domains.c_resources.c2_model", fromlist=["digest"]
-    ).digest(query.model_dump(mode="json")), (4,))
+    ).digest(query.model_dump(mode="json")), (expected_count,))
 
     class Provider:
         def get_runtime_status(self, evidence, key, *, ref=None):
@@ -472,7 +616,7 @@ def activate(args):
     dependency = snapshot.dependency()
     manifest = {
         "asset_id": state["asset_id"],
-        "mapping_id": MAPPING_ID,
+        "mapping_id": mapping_id,
         "query_id": "abc-val-order-count",
         "config": active.ref.model_dump(mode="json"),
         "binding": binding.model_dump(mode="json"),
@@ -480,10 +624,11 @@ def activate(args):
         "connection": connection_data,
         "dependency_revision": dependency.revision,
         "scope": {
-            "tenant_id": env("PREPROD_TENANT_ID", "3"),
-            "users": [env("PREPROD_USER_ID")],
-            "applications": [env("PREPROD_APPLICATION_ID")],
-            "subject_iris": list(scoped.subjects),
+            "tenant_id": tenant,
+            "users": [consumer_user],
+            "applications": [consumer_app],
+            "subject_iris": list(count_scope.subjects),
+            **({"queries": queries} if replenishment else {}),
         },
         "audit_file": str(Path(args.audit_file)),
         "class_iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerOrder",
@@ -491,7 +636,8 @@ def activate(args):
     manifest_path = Path(args.manifest_file)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(json.dumps({"status": "ACTIVE", "config": manifest["config"], "query_count": 4}, sort_keys=True))
+    print(json.dumps({"status": "ACTIVE", "config": manifest["config"],
+                      "query_count": expected_count, "validated_query_shapes": len(proof_queries)}, sort_keys=True))
 
 
 def on_top_prepare(args):
@@ -517,6 +663,12 @@ def main():
         command.add_argument("--manifest-file", default="/opt/cognara/abc-c2-runtime/manifest.json")
         command.add_argument("--ontop-endpoint", default="http://127.0.0.1:18730/sparql")
         command.add_argument("--audit-file", default="/opt/cognara/abc-c2-runtime/audit.jsonl")
+    prepare_command = sub.choices["prepare"]
+    prepare_command.add_argument("--replenishment", action="store_true")
+    prepare_command.add_argument("--expected-revision", type=int)
+    prepare_command.add_argument("--reviewed-digest")
+    prepare_command.add_argument("--expected-generation", type=int)
+    sub.choices["activate"].add_argument("--scope-file")
     validate = sub.add_parser("validate-ontop")
     validate.add_argument("--bundle-dir", required=True)
     args = parser.parse_args()

@@ -1,0 +1,146 @@
+{
+ "application": {
+  "app_id": "channel-replenishment-449",
+  "name": "补货缺口验收 449",
+  "suggested_questions": [
+   "SO1002需求增加到350后，有多少物料缺口？",
+   "查看本次计算的来源与限制"
+  ],
+  "welcome": "我可以读取已授权上下文并核对补货缺口。"
+ },
+ "session": {
+  "created_at": "2026-12-16T16:46:43.510114876Z",
+  "updated_at": "2026-12-16T16:47:41.952611702Z",
+  "revision": "revision_26cfd31030b54a936d0c487a",
+  "title_customized": true,
+  "session_id": "session_55731098ebd935b4817fd2c0",
+  "app_id": "channel-replenishment-449",
+  "tenant_id": "42",
+  "owner_id": "demo-user",
+  "title": "MVP E2E 350 2026-12-16T16:46:43.527Z",
+  "messages": [
+   {
+    "id": "message_32e10bb8af918cf9a93ff306",
+    "session_id": "session_55731098ebd935b4817fd2c0",
+    "role": "user",
+    "content": "SO1002 需求增加到 350 后，有多少物料缺口？请先读取资产上下文再计算。",
+    "created_at": "2026-12-16T16:46:44.517190835Z",
+    "is_completed": true
+   },
+   {
+    "resource_uses": [
+     {
+      "type": "SERVICE",
+      "id": "replenishment-gap",
+      "action": "service.invoke"
+     },
+     {
+      "type": "ASSET",
+      "id": "7877fb757aed4d6dadbe9abf149e5329",
+      "action": "asset.context.read"
+     }
+    ],
+    "context_summaries": [
+     {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "completeness": "LIMITED",
+      "content_families": [
+       "B1"
+      ],
+      "missing_content_families": [
+       "B2",
+       "B3",
+       "C1"
+      ],
+      "limits": [
+       "LOCAL_STRUCTURE"
+      ],
+      "warnings": [
+       "LOCAL_STRUCTURE"
+      ],
+      "truncated": true,
+      "tool_call_id": "call_00_bodieUJiRaIcEA37feG19217"
+     }
+    ],
+    "authorization_profile": 1,
+    "id": "message_492f25d6cde3fd5c92ce0944",
+    "session_id": "session_55731098ebd935b4817fd2c0",
+    "role": "assistant",
+    "content": "SO1002 在目标数量 350 下，补货缺口分析已完成（数据来自正式查询与快照，**不是实时库存**）：成品当前可用 20，需要待生产 330，共 4 种物料存在缺口。\n\n| 物料 | 需求量 | 当前可用 | 缺口 |\n|---|---|---|---|\n| 芯片 | 336.6 | 60 | **276.6** |\n| 电路板 | 333.3 | 320 | **13.3** |\n| 外壳 | 330 | 260 | **70** |\n| 测试套件 | 330 | 220 | **110** |\n\n要点说明：\n- **缺口物料共 4 种**，其中芯片缺口最大（276.6），是最需要优先处理的一项。\n- 以上需求量是基于 330 的待生产数量按物料清单展开得到的，因此各物料需求量并不完全等于 330。\n- 数据取自该次查询所用的数据快照，反映的是快照时点的可用情况；本次结果不含供应商交期或到货承诺，不能据此推断何时能补齐。\n\n关于口径来源，需要如实说明限制：物料与缺口口径所依赖的资产上下文本次只返回了部分内容（模型结构未能完整加载），同时缺少物料清单/产品结构、库存与产能相关的若干内容域。因此，缺口计算所依据的完整业务定义我无法在上下文中逐一核验，以上数字完全以该次补货缺口服务的权威返回为准。",
+    "created_at": "2026-12-16T16:46:44.517193778Z",
+    "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+    "turn_id": "turn_72668d190d859064f78be3da",
+    "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+    "execution_ids": [
+     "exe_62c972bee2ab4f888bdc3200a426c7bd"
+    ],
+    "result": {
+     "service_execution_id": "svc_de7d69d2cfe2f33095d67345",
+     "status": "SUCCESS",
+     "service_ref": {
+      "service_id": "replenishment-gap",
+      "version": "v1.1"
+     },
+     "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+     "result": {
+      "summary": "SO1002目标数量350，成品可用20，待产330。数据来自受权本体查询，快照2026-04-02。",
+      "type": "TABLE",
+      "columns": [
+       {
+        "name": "物料",
+        "data_type": "STRING"
+       },
+       {
+        "name": "需求量",
+        "data_type": "DECIMAL"
+       },
+       {
+        "name": "当前可用",
+        "data_type": "DECIMAL"
+       },
+       {
+        "name": "原始缺口",
+        "data_type": "DECIMAL"
+       }
+      ],
+      "rows": [
+       [
+        "芯片",
+        "336.6",
+        "60",
+        "276.6"
+       ],
+       [
+        "电路板",
+        "333.3",
+        "320",
+        "13.3"
+       ],
+       [
+        "外壳",
+        "330",
+        "260",
+        "70"
+       ],
+       [
+        "测试套件",
+        "330",
+        "220",
+        "110"
+       ]
+      ]
+     },
+     "step_executions": [
+      {
+       "step_id": "gap-calculation",
+       "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+       "status": "SUCCESS"
+      }
+     ],
+     "error": null
+    },
+    "is_completed": true
+   }
+  ]
+ }
+}

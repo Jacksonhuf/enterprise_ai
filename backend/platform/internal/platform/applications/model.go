@@ -96,23 +96,34 @@ type ResourceUse struct {
 	ID     string `json:"id"`
 	Action string `json:"action"`
 }
+type ContextSummary struct {
+	AssetID                string   `json:"asset_id"`
+	Completeness           string   `json:"completeness,omitempty"`
+	ContentFamilies        []string `json:"content_families,omitempty"`
+	MissingContentFamilies []string `json:"missing_content_families,omitempty"`
+	Limits                 []string `json:"limits,omitempty"`
+	Warnings               []string `json:"warnings,omitempty"`
+	Truncated              bool     `json:"truncated,omitempty"`
+	ToolCallID             string   `json:"tool_call_id,omitempty"`
+}
 type Message struct {
-	Resources            []ResourceUse   `json:"resource_uses,omitempty"`
-	AuthorizationProfile int             `json:"authorization_profile,omitempty"`
-	ContentRedacted      bool            `json:"content_redacted,omitempty"`
-	ID                   string          `json:"id"`
-	SessionID            string          `json:"session_id"`
-	Role                 string          `json:"role"`
-	Content              string          `json:"content"`
-	CreatedAt            string          `json:"created_at"`
-	ReleaseID            string          `json:"application_release_id,omitempty"`
-	TurnID               string          `json:"turn_id,omitempty"`
-	ExecutionID          string          `json:"execution_id,omitempty"`
-	ExecutionIDs         []string        `json:"execution_ids,omitempty"`
-	PlanID               string          `json:"plan_id,omitempty"`
-	PlanRevision         int             `json:"plan_revision,omitempty"`
-	Result               json.RawMessage `json:"result,omitempty"`
-	Completed            bool            `json:"is_completed"`
+	Resources            []ResourceUse    `json:"resource_uses,omitempty"`
+	ContextSummaries     []ContextSummary `json:"context_summaries,omitempty"`
+	AuthorizationProfile int              `json:"authorization_profile,omitempty"`
+	ContentRedacted      bool             `json:"content_redacted,omitempty"`
+	ID                   string           `json:"id"`
+	SessionID            string           `json:"session_id"`
+	Role                 string           `json:"role"`
+	Content              string           `json:"content"`
+	CreatedAt            string           `json:"created_at"`
+	ReleaseID            string           `json:"application_release_id,omitempty"`
+	TurnID               string           `json:"turn_id,omitempty"`
+	ExecutionID          string           `json:"execution_id,omitempty"`
+	ExecutionIDs         []string         `json:"execution_ids,omitempty"`
+	PlanID               string           `json:"plan_id,omitempty"`
+	PlanRevision         int              `json:"plan_revision,omitempty"`
+	Result               json.RawMessage  `json:"result,omitempty"`
+	Completed            bool             `json:"is_completed"`
 }
 
 // PendingServiceTurn is a trusted recovery receipt saved before sending a service call.
@@ -144,15 +155,16 @@ type ToolCallReceipt struct {
 	ErrorCode       string          `json:"error_code,omitempty"`
 }
 type ModelContinuation struct {
-	Version          int             `json:"version"`
-	Messages         json.RawMessage `json:"messages"`
-	Result           json.RawMessage `json:"result"`
-	ExecutionID      string          `json:"execution_id"`
-	ExecutionIDs     []string        `json:"execution_ids,omitempty"`
-	Resources        []ResourceUse   `json:"resources"`
-	HistoryResources []ResourceUse   `json:"history_resources,omitempty"`
-	CallCount        int             `json:"call_count"`
-	Plan             *ExecutionPlan  `json:"plan,omitempty"`
+	Version          int              `json:"version"`
+	Messages         json.RawMessage  `json:"messages"`
+	Result           json.RawMessage  `json:"result"`
+	ExecutionID      string           `json:"execution_id"`
+	ExecutionIDs     []string         `json:"execution_ids,omitempty"`
+	Resources        []ResourceUse    `json:"resources"`
+	HistoryResources []ResourceUse    `json:"history_resources,omitempty"`
+	ContextSummaries []ContextSummary `json:"context_summaries,omitempty"`
+	CallCount        int              `json:"call_count"`
+	Plan             *ExecutionPlan   `json:"plan,omitempty"`
 }
 type PendingToolTurn struct {
 	ResumeLeaseID      string             `json:"resume_lease_id,omitempty"`

@@ -1,0 +1,94 @@
+{
+ "target": 350,
+ "sql": "SELECT c.quantity, f.available_qty, b.child_item_id, b.quantity_per,\n       b.scrap_factor, i.available_qty\n  FROM customer_orders c\n  JOIN inventory f ON BINARY f.item_id=BINARY c.item_id AND f.plant_id='PLANT1'\n  JOIN replenishment_bom_lines b ON BINARY b.parent_item_id=BINARY c.item_id\n  JOIN inventory i ON BINARY i.item_id=BINARY b.child_item_id AND i.plant_id='PLANT1'\n WHERE c.order_id='SO1002'\n ORDER BY b.bom_item_id",
+ "raw_rows": [
+  [
+   "200.0000",
+   "20.0000",
+   "COMP_CHIP_X1",
+   "1.000000",
+   "1.020000",
+   "60.0000"
+  ],
+  [
+   "200.0000",
+   "20.0000",
+   "COMP_BOARD_A",
+   "1.000000",
+   "1.010000",
+   "320.0000"
+  ],
+  [
+   "200.0000",
+   "20.0000",
+   "COMP_CASE_A",
+   "1.000000",
+   "1.000000",
+   "260.0000"
+  ],
+  [
+   "200.0000",
+   "20.0000",
+   "COMP_TESTKIT",
+   "1.000000",
+   "1.000000",
+   "220.0000"
+  ]
+ ],
+ "order_quantity": "200.0000",
+ "finished_available": "20.0000",
+ "production": "330",
+ "computed_rows": [
+  [
+   "芯片",
+   "336.6",
+   "60",
+   "276.6"
+  ],
+  [
+   "电路板",
+   "333.3",
+   "320",
+   "13.3"
+  ],
+  [
+   "外壳",
+   "330",
+   "260",
+   "70"
+  ],
+  [
+   "测试套件",
+   "330",
+   "220",
+   "110"
+  ]
+ ],
+ "answer_rows": [
+  [
+   "芯片",
+   "336.6",
+   "60",
+   "276.6"
+  ],
+  [
+   "电路板",
+   "333.3",
+   "320",
+   "13.3"
+  ],
+  [
+   "外壳",
+   "330",
+   "260",
+   "70"
+  ],
+  [
+   "测试套件",
+   "330",
+   "220",
+   "110"
+  ]
+ ],
+ "match": true
+}

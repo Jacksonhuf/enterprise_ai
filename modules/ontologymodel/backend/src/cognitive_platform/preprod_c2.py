@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 import httpx
+from pydantic import TypeAdapter
 
 try:
     import fcntl
@@ -32,6 +33,7 @@ from cognitive_platform.domains.c_resources.c2_model import (
     Binding,
     C2Error,
     ConfigRef,
+    IRI,
     Query,
     QueryRequest,
     RuntimeKey,
@@ -44,6 +46,39 @@ from cognitive_platform.shared.security_context import SecurityContext
 
 class PreprodC2ConfigurationError(ValueError):
     """Raised when the C2 deployment manifest is absent or inconsistent."""
+
+
+_IRI = TypeAdapter(IRI)
+
+
+@dataclass(frozen=True, repr=False)
+class QueryScope:
+    object_item: str
+    field_item: str | None
+    operation: str
+    subjects: tuple[str, ...]
+    objects: tuple[str, ...] = ()
+
+    @classmethod
+    def load(cls, raw: dict) -> "QueryScope":
+        if type(raw) is not dict or not {"object_item", "operation", "subjects"} <= raw.keys() or (
+            raw.keys() - {"object_item", "field_item", "operation", "subjects", "objects"}
+        ):
+            raise ValueError("invalid C2 query scope")
+        shape = Query.model_validate({key: raw[key] for key in ("object_item", "field_item", "operation") if key in raw})
+        if shape.operation == "COUNT" and shape.field_item is not None:
+            raise ValueError("COUNT cannot select a field")
+        subjects = tuple(_IRI.validate_python(iri) for iri in _strings(raw["subjects"]))
+        objects = tuple(_IRI.validate_python(iri) for iri in _strings(raw["objects"])) if "objects" in raw else ()
+        if objects and shape.field_item is None:
+            raise ValueError("object grants require a field")
+        if len(set(subjects)) != len(subjects) or len(set(objects)) != len(objects):
+            raise ValueError("duplicate scope IRI")
+        return cls(shape.object_item, shape.field_item, shape.operation, subjects, objects)
+
+    @property
+    def key(self) -> tuple[str, str | None, str]:
+        return (self.object_item, self.field_item, self.operation)
 
 
 @dataclass(frozen=True, repr=False)
@@ -66,6 +101,7 @@ class PreprodC2Manifest:
     dependency_revision: str
     audit_file: Path
     class_iri: str
+    query_scopes: tuple[QueryScope, ...] = ()
 
     @classmethod
     def load(cls, path: Path) -> "PreprodC2Manifest":
@@ -73,6 +109,9 @@ class PreprodC2Manifest:
             raw = json.loads(path.read_text(encoding="utf-8"))
             scope = raw["scope"]
             connection = raw["connection"]
+            query_scopes = scope.get("queries", [])
+            if type(query_scopes) is not list or len(query_scopes) > 32:
+                raise ValueError("invalid C2 query scopes")
             return cls(
                 asset_id=_string(raw["asset_id"], 32),
                 mapping_id=_string(raw["mapping_id"], 64),
@@ -91,12 +130,16 @@ class PreprodC2Manifest:
                 credential_ref=_string(connection["credential_ref"], 96),
                 dependency_revision=_string(raw["dependency_revision"], 64),
                 audit_file=Path(_string(raw["audit_file"], 512)),
-                class_iri=_string(raw["class_iri"], 1024),
+                class_iri=_IRI.validate_python(raw["class_iri"]),
+                query_scopes=tuple(QueryScope.load(item) for item in query_scopes),
             )
         except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
             raise PreprodC2ConfigurationError("C2 deployment manifest is invalid") from exc
 
     def __post_init__(self) -> None:
+        query_keys = [query.key for query in self.query_scopes]
+        if len(set(query_keys)) != len(query_keys):
+            raise PreprodC2ConfigurationError("C2 deployment manifest contains duplicate query scopes")
         if (self.config.key.asset_id != self.asset_id or self.config.key.mapping_id != self.mapping_id
                 or self.binding.config != self.config or not self.subject_iris
                 or re.fullmatch(r"[a-f0-9]{64}", self.dependency_revision) is None
@@ -265,17 +308,28 @@ class PreprodC2Ports:
 
     def resolve_scope(self, evidence, context, request: QueryRequest) -> Scope | None:
         manifest = self.manifest
-        if (not manifest.permits(context) or request.config != manifest.config
-                or request.query.object_item != "customer-order"
-                or request.query.field_item is not None
-                or request.query.subject not in (None, *manifest.subject_iris)):
+        if not manifest.permits(context) or request.config != manifest.config:
+            return None
+        query = request.query
+        if manifest.query_scopes:
+            key = (query.object_item, query.field_item, query.operation)
+            allowed = next((item for item in manifest.query_scopes if item.key == key), None)
+            if allowed is None:
+                return None
+            subjects, objects = allowed.subjects, allowed.objects
+        else:
+            if query.object_item != "customer-order" or query.field_item is not None:
+                return None
+            subjects, objects = manifest.subject_iris, ()
+        if query.subject is not None and query.subject not in subjects:
             return None
         return Scope(
             request=request,
             context=context,
             scope_ref="preprod-c2-scope-v1",
             expires_at=datetime.now(UTC) + timedelta(minutes=5),
-            subjects=manifest.subject_iris,
+            subjects=subjects,
+            objects=objects,
         )
 
     def record(self, evidence, event: AuditEvent) -> AuditReceipt:

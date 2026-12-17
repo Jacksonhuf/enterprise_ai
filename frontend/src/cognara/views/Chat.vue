@@ -84,7 +84,7 @@
         <t-tag v-if="m.content_redacted" theme="warning" variant="light"
           >访问受限</t-tag
         >
-        <div class="message-content">{{ m.content }}</div>
+        <div v-if="!replenishmentAnswers.get(m.id)" class="message-content">{{ m.content }}</div>
         <t-alert
           v-if="resultNotice(m)"
           class="message-result-alert"
@@ -92,6 +92,11 @@
           :message="resultNotice(m)?.message"
         />
         <div v-if="m.result?.result?.rows && m.result?.result?.columns" class="result-card">
+          <header v-if="replenishmentAnswers.get(m.id)" class="replenishment-conclusion">
+            <h3>结论</h3>
+            <p><strong>{{ replenishmentAnswers.get(m.id)?.conclusion }}</strong></p>
+            <p v-if="replenishmentAnswers.get(m.id)?.basis">{{ replenishmentAnswers.get(m.id)?.basis }}</p>
+          </header>
           <div class="result-title">
             物料原始缺口 <span class="badge">单位：件</span>
           </div>
@@ -120,6 +125,16 @@
               </tr>
             </tbody>
           </table>
+          <footer v-if="replenishmentAnswers.get(m.id)" class="replenishment-limitations">
+            <h3>口径与限制</h3>
+            <p>{{ replenishmentAnswers.get(m.id)?.limitation }}</p>
+            <p
+              v-if="replenishmentAnswers.get(m.id)?.contextNote"
+              class="replenishment-context-note"
+            >
+              {{ replenishmentAnswers.get(m.id)?.contextNote }}
+            </p>
+          </footer>
         </div>
         <div v-if="m.role === 'assistant'" class="message-actions">
           <t-button
@@ -133,7 +148,7 @@
           ><t-button
             variant="text"
             size="small"
-            @click="copy(messageClipboardText(m))"
+            @click="copy(messageClipboardText(m, replenishmentAnswers.get(m.id)))"
             >复制回答</t-button
           ><span class="meta">{{
             formatDateTime(m.created_at, preferences.timezone, true)
@@ -206,7 +221,7 @@
       ><nav
         v-if="evidenceChoices.length > 1"
         class="evidence-execution-tabs"
-        aria-label="选择执行凭据"
+        aria-label="选择处理记录"
       >
         <button
           v-for="(executionId, index) in evidenceChoices"
@@ -215,9 +230,12 @@
           :aria-pressed="selectedEvidenceExecution === executionId"
           @click="loadEvidenceExecution(executionId)"
         >
-          凭据 {{ index + 1 }}
+          处理 {{ index + 1 }}
         </button>
-      </nav><t-loading :loading="evidenceLoading"
+      </nav><section v-if="evidenceContextNote" class="evidence-section context-scope">
+        <h2>本次上下文范围</h2>
+        <p>{{ evidenceContextNote }}</p>
+      </section><t-loading :loading="evidenceLoading"
         ><section v-if="evidenceGraph" class="evidence-graph-section">
           <div class="evidence-graph-heading">
             <div>
@@ -267,57 +285,45 @@
             </article>
           </div>
         </section>
+        <section v-if="businessSteps.length" class="evidence-section business-chain">
+          <h2>处理过程</h2>
+          <p class="muted">系统按以下步骤形成本次结论，每一步都说明做了什么、为什么做、结果是什么。</p>
+          <ol class="business-steps">
+            <li v-for="(step, index) in businessSteps" :key="`${index}:${step.title}`">
+              <span class="step-index">{{ index + 1 }}</span>
+              <div>
+                <strong>{{ step.title }}</strong>
+                <dl>
+                  <div><dt>做了什么</dt><dd>{{ step.action }}</dd></div>
+                  <div><dt>为什么做</dt><dd>{{ step.reason }}</dd></div>
+                  <div><dt>结果</dt><dd>{{ step.result }}</dd></div>
+                </dl>
+                <div v-if="evidenceTable && index === businessSteps.length - 1" class="evidence-result-table">
+                   <table class="data-table compact">
+                     <caption>本次结果明细</caption>
+                     <thead><tr><th v-for="(column, columnIndex) in evidenceTable.columns" :key="columnIndex" scope="col">{{ column }}</th></tr></thead>
+                     <tbody><tr v-for="(row, rowIndex) in evidenceTable.rows" :key="rowIndex">
+                       <td v-for="(cell, cellIndex) in row" :key="cellIndex">{{ cell }}</td>
+                     </tr></tbody>
+                   </table>
+                 </div>
+              </div>
+            </li>
+          </ol>
+        </section>
         <t-alert
           v-if="evidenceGraphError"
           theme="error"
           aria-live="off"
           :message="evidenceGraphError"
         /><template v-if="evidence"
-          ><t-tag theme="success" variant="light">受权只读投影</t-tag>
+          >
           <div class="detail-list">
             <div>
-              <span>执行编号</span><code>{{ evidenceView.executionId }}</code>
-            </div>
-            <div>
-              <span>执行状态</span>
+              <span>处理状态</span>
               <strong class="badge" :class="evidenceView.statusTone">{{ evidenceView.status }}</strong>
             </div>
           </div>
-          <section class="evidence-section">
-            <h2>计算依据</h2>
-            <div class="detail-list">
-              <div v-if="evidenceView.formula !== '未提供'">
-                <span>计算口径</span>
-                <p>{{ evidenceView.formula }}</p>
-              </div>
-              <div v-for="row in evidenceView.calculationFields" :key="row.label">
-                <span>{{ row.label }}</span>
-                <p>{{ row.value }}</p>
-              </div>
-              <div v-if="evidenceView.formula === '未提供' && !evidenceView.calculationFields.length">
-                <span>计算依据</span>
-                <p>证据未提供可展示的计算口径。</p>
-              </div>
-            </div>
-          </section>
-          <section v-if="evidenceView.dependencies.length" class="evidence-section">
-            <h2>实际依赖</h2>
-            <div class="evidence-dependency-list">
-              <div v-for="dependency in evidenceView.dependencies" :key="`${dependency.type}:${dependency.id}:${dependency.version}`">
-                <strong>{{ dependency.type }}</strong>
-                <code>{{ dependency.id }} · {{ dependency.version }}</code>
-              </div>
-            </div>
-          </section>
-          <section v-if="evidenceView.sources.length" class="evidence-section">
-            <h2>来源引用</h2>
-            <div class="detail-list">
-              <div v-for="row in evidenceView.sources" :key="row.label">
-                <span>{{ row.label }}</span>
-                <p>{{ row.value }}</p>
-              </div>
-            </div>
-          </section>
           <section v-if="evidenceView.redactions.length" class="evidence-section">
             <h2>脱敏说明</h2>
             <div class="detail-list">
@@ -370,6 +376,7 @@ import {
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
+import { replenishmentAnswer } from "../replenishmentAnswer";
 import { serviceResultNotice } from "../serviceResultNotice";
 import {
   remoteCancelNotice,
@@ -378,6 +385,7 @@ import {
 } from "../chatStop";
 import {
   evidencePresentation,
+  evidenceAnswerTable,
   type EvidenceResponseShape,
 } from "../evidencePresentation";
 import { evidenceExecutionIDs } from "../evidenceExecutions";
@@ -385,6 +393,125 @@ import {
   evidenceGraphPresentation,
   type EvidenceGraphResponseShape,
 } from "../evidenceGraphPresentation";
+import { businessEvidence } from "../businessEvidence";
+const businessEvidenceView = computed(() => businessEvidence(evidence.value, evidenceGraph.value));
+function businessText(value: string | null | undefined): string {
+  if (!value) return "";
+  return String(value)
+    .replaceAll("chip-gap-metric", "芯片缺口指标")
+    .replaceAll("rule_so1002_replenishment", "补货缺口规则")
+    .replace(/^规则\s+/, "")
+    .replaceAll("fg_available", "成品可用量")
+    .replaceAll("produce_qty", "需生产数量")
+    .replaceAll("target_quantity", "目标数量")
+    .replaceAll("BOM", "物料清单")
+    .replaceAll("available_qty", "可用数量")
+    .replaceAll("demand_qty", "需求数量")
+    .replaceAll("gap_qty", "缺口数量")
+    .replace(/max\(0,\s*需料量\s*[−-]\s*可用量\)/g, "需求数量减去可用数量，不足部分就是缺口")
+    .replace(/查询结果\s+返回\s+0\s+行/g, "查询结果：暂无明细")
+    .replace(/查询结果\s+返回\s+(\d+)\s+行/g, "查询结果：共 $1 条");
+}
+
+function businessMaterialSummary(value: unknown): string {
+  const raw = String(value || "");
+  const match = raw.match(/版本\s+([^\s·]+)/);
+  return match ? raw.slice(0, match.index).trim() : (/^[0-9a-f]{32} · 版本 /.test(raw) ? "本次供应链补货模型" : raw);
+}
+
+function businessType(value: string | null | undefined): string {
+  const labels: Record<string, string> = {
+    "业务对象": "业务资料",
+    "业务规则": "业务规则",
+    "查询结果": "查询结果",
+    "判定依据": "使用的规则",
+  };
+  return labels[String(value || "")] || String(value || "业务信息");
+}
+
+function businessLabel(value: string): string {
+  const labels: Record<string, string> = {
+    formula: "计算口径",
+    limitations: "限制条件",
+    demand_qty: "需求数量",
+    available_qty: "可用数量",
+    gap_qty: "缺口数量",
+    order_id: "订单",
+    item_id: "物料",
+  };
+  return labels[value] || value;
+}
+
+function ruleContent(node: { properties?: { label: string; value: string }[] }): string {
+  const row = (node.properties || []).find((item) => item.label === "规则内容" || item.label === "definition");
+  return row?.value || "";
+}
+
+function businessCapability(value: string | null | undefined): string {
+  const labels: Record<string, string> = {
+    BASIC_RULE: "规则判断",
+    BASIC_METRIC: "指标计算",
+    RELATIONAL_SEMANTIC_QUERY: "数据查询",
+    GRAPH_QUERY: "关系查询",
+  };
+  return labels[String(value || "")] || "业务处理";
+}
+
+const businessSteps = computed(() => {
+  const steps: { title: string; action: string; reason: string; result: string }[] = [];
+  const flow = evidence.value?.business_evidence?.flow;
+  if (Array.isArray(flow) && flow.length) {
+    return flow.map((step) => ({
+      title: String(step.business_step || "业务处理"),
+      action: String(step.what || ""),
+      reason: String(step.why || ""),
+      result: String(step.result || ""),
+    }));
+  }
+  const materials = businessEvidenceView.value.businessMaterials;
+  if (materials) steps.push({ title: "读取业务资料", action: "核对订单及其关联的成品、物料清单和库存",
+    reason: "确认物料需求和可用库存都对应本次测算的订单", result: materials });
+  for (const node of evidenceGraphView.value?.nodes || []) {
+    const type = String(node.type || "");
+    const content = businessText(node.content);
+    if (type.includes("业务对象") && !materials) {
+      const label = businessMaterialSummary(content);
+      steps.push({ title: "读取业务资料", action: "读取本次业务判断使用的资料和口径",
+        reason: "只有先确认本次使用的指标和口径，才能保证算出的缺口和您问的订单口径一致",
+        result: /[\u4e00-\u9fff]/.test(label) ? label : "本次记录未提供业务资料名称。" });
+    } else if (type.includes("业务规则")) {
+      steps.push({ title: "应用业务规则", action: "按本次执行记录所用的规则处理业务数据",
+        reason: "确定需求和可用量如何比较，区分算出的缺口与是否补货的决策",
+        result: businessEvidenceView.value.ruleResult });
+    } else if (type.includes("查询结果")) {
+      const empty = /返回\s*0\s*行/.test(String(node.content));
+      steps.push({ title: "查询业务数据", action: "读取订单、库存等业务事实",
+        reason: "订单和库存是计算缺口的依据；没有事实数据，规则判断无法落地",
+        result: empty
+          ? "这份记录没有返回数据明细，不能仅凭“0 行”判断库存为零或没有缺口；是否影响结论，需要核对计算实际采用的数据。"
+          : `${content}；这些明细作为本次结论的业务事实依据。` });
+    }
+  }
+  if (businessEvidenceView.value.dataSource) {
+    steps.push({
+      title: "核对数据来源",
+      action: "区分订单目标、用于计算的库存和物料用量",
+      reason: "区分您指定的目标和计算所用的数据，避免把历史快照误当成实时库存",
+      result: businessEvidenceView.value.dataSource,
+    });
+  }
+  if (evidence.value) {
+    const result = businessEvidenceView.value.conclusion;
+    steps.push({
+      title: "形成业务结论",
+      action: "汇总业务事实、计算口径和限制条件",
+      reason: "对比各物料需求与可用库存，确定哪些物料不足、还缺多少；未核实的数据不能当作补货依据",
+      result,
+    });
+  }
+  return steps;
+});
+
 const route = useRoute(),
   application = ref<any>({ suggested_questions: [] }),
   draft = ref(""),
@@ -408,6 +535,7 @@ const route = useRoute(),
   evidenceMessage = ref<Message | null>(null),
   evidenceChoices = ref<string[]>([]),
   selectedEvidenceExecution = ref("");
+const evidenceTable = computed(() => evidenceAnswerTable(evidence.value, selectedEvidenceExecution.value));
 const pageController = new AbortController();
 const history = reactive(new MessageHistory(cursor => {
   const params = new URLSearchParams({ limit: "50" });
@@ -417,6 +545,7 @@ const history = reactive(new MessageHistory(cursor => {
   });
 }));
 const messages = computed(() => history.items);
+const replenishmentAnswers = computed(() => new Map(messages.value.map(m => [m.id, replenishmentAnswer(m)])));
 const initialLoading = ref(true);
 const sendBlocked = computed(() => initialLoading.value || !!loadError.value || running.value ||
   stopping.value || recovering.value || recoveryPending.value);
@@ -425,6 +554,9 @@ const evidenceRequests = new RequestGeneration();
 let evidenceController: AbortController | null = null;
 const evidenceView = computed(() => evidencePresentation(evidence.value));
 const evidenceGraphView = computed(() => evidenceGraphPresentation(evidenceGraph.value));
+const evidenceContextNote = computed(() =>
+  evidenceMessage.value ? replenishmentAnswer(evidenceMessage.value)?.contextNote ?? "" : "",
+);
 async function refreshHistory() {
   if (pageController.signal.aborted) return;
   evidenceVisible.value = false; evidence.value = null;
@@ -1001,5 +1133,36 @@ async function copy(text: string) {
     justify-self:start;
   }
 }
+.business-steps { list-style:none; padding:0; margin:10px 0 0; display:grid; gap:10px; }
+.business-steps li { display:grid; grid-template-columns:26px 1fr; gap:10px; padding:12px; border:1px solid #e4e7ec; border-radius:10px; background:#fff; }
+.step-index { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:#eef2ff; color:#3538cd; font-weight:700; font-size:12px; }
+.business-steps strong { display:block; font-size:13px; margin-bottom:6px; }
+.business-steps dl { margin:0; display:grid; gap:4px; }
+.business-steps dl div { display:grid; grid-template-columns:56px 1fr; gap:8px; }
+.business-steps dt { color:#667085; font-size:12px; }
+.business-steps dd { white-space:pre-line; margin:0; color:#344054; font-size:12px; line-height:1.6; }
+.evidence-result-table { margin-top: 12px; max-width: 100%; overflow-x: auto; }
+.evidence-result-table caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
 .message-result-alert { margin-top:12px; }
+.replenishment-context-note {
+  margin-top: 8px !important;
+  padding: 9px 11px;
+  border-left: 3px solid #d97706;
+  border-radius: 0 7px 7px 0;
+  background: #fff8eb;
+  color: #7a4b00;
+  font-size: 12.5px;
+  white-space: pre-line;
+}
+.context-scope p {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid #d97706;
+  border-radius: 0 7px 7px 0;
+  background: #fff8eb;
+  color: #7a4b00;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-line;
+}
 </style>

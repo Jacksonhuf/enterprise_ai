@@ -1,0 +1,120 @@
+{
+ "app_id": "app_fc02ffb7323afb8284a6d236",
+ "release_id": "release_e0f3c34aa9ff43a96128479f",
+ "results": {
+  "B1": {
+   "STANDARD": {
+    "status": 200,
+    "asset_kind": "B1_MODEL",
+    "asset_status": "EFFECTIVE",
+    "execution": null,
+    "error": null
+   },
+   "EXECUTION_CONTEXT": {
+    "status": 200,
+    "asset_kind": "B1_MODEL",
+    "asset_status": "EFFECTIVE",
+    "execution": {
+     "status": "COMPATIBLE",
+     "references": {
+      "dependency": {
+       "resource": "be08.query",
+       "object_id": "abc-val-order-count",
+       "revision": "d4a625b2338ccdabcf7ac609634d4ae4118071a4190dfc0def1d026945d0ce98"
+      },
+      "compatibility_ref": "preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4",
+      "evidence_id": null,
+      "config_ref": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment",
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      }
+     },
+     "hint": "Revalidate authorization and exact dependencies at execution."
+    },
+    "error": null
+   }
+  },
+  "B2_METRIC": {
+   "STANDARD": {
+    "status": 200,
+    "asset_kind": "B2_METRIC",
+    "asset_status": "EFFECTIVE",
+    "execution": null,
+    "error": null
+   },
+   "EXECUTION_CONTEXT": {
+    "status": 200,
+    "asset_kind": "B2_METRIC",
+    "asset_status": "EFFECTIVE",
+    "execution": {
+     "status": "NOT_READY",
+     "references": null,
+     "hint": "Revalidate authorization and exact dependencies at execution."
+    },
+    "error": null
+   }
+  },
+  "B2_TERM": {
+   "STANDARD": {
+    "status": 200,
+    "asset_kind": "B2_TERM",
+    "asset_status": "EFFECTIVE",
+    "execution": null,
+    "error": null
+   },
+   "EXECUTION_CONTEXT": {
+    "status": 200,
+    "asset_kind": "B2_TERM",
+    "asset_status": "EFFECTIVE",
+    "execution": {
+     "status": "NOT_READY",
+     "references": null,
+     "hint": "Revalidate authorization and exact dependencies at execution."
+    },
+    "error": null
+   }
+  },
+  "B3_METHOD": {
+   "STANDARD": {
+    "status": 200,
+    "asset_kind": "B32_METHOD",
+    "asset_status": "EFFECTIVE",
+    "execution": null,
+    "error": null
+   },
+   "EXECUTION_CONTEXT": {
+    "status": 200,
+    "asset_kind": "B32_METHOD",
+    "asset_status": "EFFECTIVE",
+    "execution": {
+     "status": "NOT_READY",
+     "references": null,
+     "hint": "Revalidate authorization and exact dependencies at execution."
+    },
+    "error": null
+   }
+  },
+  "C1_ORDERS": {
+   "STANDARD": {
+    "status": 404,
+    "asset_kind": null,
+    "asset_status": null,
+    "execution": null,
+    "error": {
+     "code": "NOT_FOUND"
+    }
+   },
+   "EXECUTION_CONTEXT": {
+    "status": 404,
+    "asset_kind": null,
+    "asset_status": null,
+    "execution": null,
+    "error": {
+     "code": "NOT_FOUND"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,188 @@
+[
+ {
+  "id": "D1-01",
+  "title": "信封缺字段被拒",
+  "pass": true,
+  "detail": "FAILED / INVALID_REQUEST"
+ },
+ {
+  "id": "D1-02",
+  "title": "下发 SQL 被拒",
+  "pass": true,
+  "detail": "INVALID_REQUEST | payload 不允许包含 sql：只接受结构化查询意图，不接受直接下发 SQL / SPARQL "
+ },
+ {
+  "id": "D1-03",
+  "title": "未知能力被拒",
+  "pass": true,
+  "detail": "CAPABILITY_UNAVAILABLE"
+ },
+ {
+  "id": "D1-04",
+  "title": "未知资产被拒",
+  "pass": true,
+  "detail": "ASSET_UNAVAILABLE"
+ },
+ {
+  "id": "D1-05",
+  "title": "版本不匹配被拒",
+  "pass": true,
+  "detail": "VERSION_INCOMPATIBLE | {\"requested\": \"9.9.9\", \"effective\": \"1.1.0\"}"
+ },
+ {
+  "id": "D1-06",
+  "title": "无权限角色被拒",
+  "pass": true,
+  "detail": "AUTHORIZATION_DENIED | status=FAILED"
+ },
+ {
+  "id": "D1-07",
+  "title": "超限被拒",
+  "pass": true,
+  "detail": "RESOURCE_LIMIT_EXCEEDED"
+ },
+ {
+  "id": "S-01",
+  "title": "SUCCESS",
+  "pass": true,
+  "detail": "{\"value\": true, \"detail\": {\"qty\": 120.0, \"min_batch\": 100.0,"
+ },
+ {
+  "id": "S-02",
+  "title": "EMPTY 且不是 0",
+  "pass": true,
+  "detail": "EMPTY row_count=0"
+ },
+ {
+  "id": "S-03",
+  "title": "PARTIAL + 原因",
+  "pass": true,
+  "detail": "PARTIAL"
+ },
+ {
+  "id": "S-04",
+  "title": "FAILED + 错误码",
+  "pass": true,
+  "detail": "FAILED / ASSET_UNAVAILABLE"
+ },
+ {
+  "id": "EV-01..14",
+  "title": "证据 14 字段齐全",
+  "pass": true,
+  "detail": "齐全"
+ },
+ {
+  "id": "EV-09",
+  "title": "主体已脱敏",
+  "pass": true,
+  "detail": "{\"user_id\": \"u_mana***\", \"roles\": [\"manager\"]}"
+ },
+ {
+  "id": "EV-12",
+  "title": "数据时点非空",
+  "pass": true,
+  "detail": "2026-04-02T08:00:00+08:00"
+ },
+ {
+  "id": "EV-13",
+  "title": "摘要是完整 sha256(64 hex)",
+  "pass": true,
+  "detail": "sha256:6bf42cd2d588d… len=71"
+ },
+ {
+  "id": "ES-01",
+  "title": "服务目录 5 个",
+  "pass": true,
+  "detail": "6 个"
+ },
+ {
+  "id": "ES-02",
+  "title": "定义含 input_schema/steps",
+  "pass": true,
+  "detail": "schema=有 steps=4"
+ },
+ {
+  "id": "ES-04",
+  "title": "端到端调用",
+  "pass": true,
+  "detail": "gap=160 steps=4 ev=4"
+ },
+ {
+  "id": "ES-05",
+  "title": "默认值与显式值一致",
+  "pass": true,
+  "detail": "gap=160"
+ },
+ {
+  "id": "ES-08",
+  "title": "依赖快照",
+  "pass": true,
+  "detail": "{\"assets\": [\"asset:supplychain.customer_order\", \"asset:supplychain.inventory\", \""
+ },
+ {
+  "id": "ES-07",
+  "title": "中间步失败 fail-fast",
+  "pass": true,
+  "detail": "EMPTY steps=1"
+ },
+ {
+  "id": "CT-01",
+  "title": "响应符合 task_result schema",
+  "pass": true,
+  "detail": "0 violation"
+ },
+ {
+  "id": "CT-02",
+  "title": "契约样例可被接受",
+  "pass": true,
+  "detail": "SUCCESS / "
+ },
+ {
+  "id": "AR-01",
+  "title": "适配器模式可见",
+  "pass": true,
+  "detail": "{\"c2\": \"mock\", \"g1\": \"mock\", \"c2_url_configured\": false, \"g1_url_configured\": false}"
+ },
+ {
+  "id": "AR-05",
+  "title": "同键幂等",
+  "pass": true,
+  "detail": "exe_f0940021b7c44e92b0dbb57ca59d10dc vs exe_f0940021b7c44e92b0dbb57ca59d10dc"
+ },
+ {
+  "id": "E-09",
+  "title": "同键不同内容冲突",
+  "pass": true,
+  "detail": "IDEMPOTENCY_CONFLICT"
+ },
+ {
+  "id": "AR-04",
+  "title": "重放摘要一致",
+  "pass": true,
+  "detail": "match=True"
+ },
+ {
+  "id": "AR-06",
+  "title": "审计计数增加",
+  "pass": true,
+  "detail": "2067 → 2068"
+ },
+ {
+  "id": "FV-01",
+  "title": "/console 含 单次任务/证据",
+  "pass": true,
+  "detail": "命中"
+ },
+ {
+  "id": "FV-02",
+  "title": "/console 含 依据",
+  "pass": true,
+  "detail": "命中"
+ },
+ {
+  "id": "FV-06",
+  "title": "/console 含 证据",
+  "pass": true,
+  "detail": "命中"
+ }
+]

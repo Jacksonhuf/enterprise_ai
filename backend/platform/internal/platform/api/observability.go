@@ -27,7 +27,8 @@ func (s *Server) trace(next http.Handler) http.Handler {
 			id = r.Header.Get("X-Request-ID")
 		}
 		w.Header().Set("X-Request-ID", id)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id)))
+		ctx := context.WithValue(r.Context(), requestIDKey{}, id)
+		next.ServeHTTP(w, r.WithContext(cognitive.WithRequestID(ctx, id)))
 	})
 }
 func publicError(err error) (int, string, string) {

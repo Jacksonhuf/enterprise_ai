@@ -88,6 +88,12 @@ func TestA4RuntimeDiscoveryAndContextBypassLegacyCatalog(t *testing.T) {
 	if calls.Load() != 2 || len(run.resources) != 2 {
 		t.Fatalf("unexpected A4 calls/resources: %d %v", calls.Load(), run.resources)
 	}
+	if len(run.contexts) != 1 || run.contexts[0].AssetID != asset ||
+		run.contexts[0].Completeness != "LIMITED" ||
+		strings.Join(run.contexts[0].MissingContentFamilies, ",") != "B1,B3,C1" ||
+		len(run.contexts[0].Limits) != 1 || run.contexts[0].Limits[0] != "DEPENDENCY_DEPTH" {
+		t.Fatalf("unexpected context summary: %+v", run.contexts)
+	}
 }
 
 func TestA4RuntimeFailureDoesNotFallBackToDE(t *testing.T) {

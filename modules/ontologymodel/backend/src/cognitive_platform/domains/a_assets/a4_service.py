@@ -164,7 +164,8 @@ class A4Service:
         observe.authorize("a6.read", "a6.lifecycle", _scope(asset_id))
 
     def _supported(self, kind):
-        return (kind is AssetKind.B1_MODEL or self._b2 is not None and kind in B2_TYPES
+        return (kind is AssetKind.B1_MODEL or kind is AssetKind.C1_RESOURCE
+                or self._b2 is not None and kind in B2_TYPES
                 or self._b32 is not None and kind is AssetKind.B32_METHOD
                 or self._b3 is not None and kind in B3_TYPES)
 

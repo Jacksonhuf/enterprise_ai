@@ -1,0 +1,32 @@
+[
+ {
+  "user": "demo-user",
+  "status": 200,
+  "elapsed_ms": 8032
+ },
+ {
+  "user": "demo-user",
+  "status": 200,
+  "elapsed_ms": 8079
+ },
+ {
+  "user": "demo-user",
+  "status": 200,
+  "elapsed_ms": 7737
+ },
+ {
+  "user": "demo-admin",
+  "status": 200,
+  "elapsed_ms": 8481
+ },
+ {
+  "user": "demo-admin",
+  "status": 200,
+  "elapsed_ms": 7733
+ },
+ {
+  "user": "demo-admin",
+  "status": 200,
+  "elapsed_ms": 7678
+ }
+]

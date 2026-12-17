@@ -2806,6 +2806,9 @@
               "minLength": 1,
               "maxLength": 512
             }
+          },
+          "business_evidence": {
+            "type": "object"
           }
         },
         "required": [

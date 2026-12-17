@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-16",
+  "fix_commit": "ff17981",
+  "scope": "issues 471-475",
+  "checks": {
+    "471": {
+      "bff_context_http_status": 200,
+      "bff_context_elapsed_ms": 9932,
+      "change": "A4 客户端超时 8s -> 20s",
+      "note": "修复前约 8.2s 后返回 503；A4 直连约 7.6-9.1s"
+    },
+    "472": {
+      "ui_session_id": "session_2c1c07a4aecfc6969f9155f2",
+      "ui_checks": {
+        "business_limits": true,
+        "delivery_limit": true,
+        "audit_limit": true,
+        "no_asset_id": true,
+        "has_result_table": true
+      },
+      "screenshot": "ui/evidence-basis-limits.png"
+    },
+    "473": {
+      "execution_id": "exe_0a05163765644cb090397c7d6f27b337",
+      "session_id": "session_d4732990920be13be470814d",
+      "result_status": "SUCCESS",
+      "forbidden_tokens_found": [],
+      "business_limits_preserved": true
+    },
+    "474": {
+      "execution_id": "exe_0a05163765644cb090397c7d6f27b337",
+      "evidence_id": "evd_b43b0651983c4e7bbf1732db9ca26a12",
+      "mapping_id": "abc-val-replenishment",
+      "mapping_version": "2",
+      "mapping_revision": 2,
+      "config_ref": "6",
+      "compatibility_proof": "preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4",
+      "scope_ref": "preprod-c2-scope-v1",
+      "c2_receipt_count": 11
+    },
+    "475": {
+      "unsupported_term_status": 400,
+      "unsupported_term_code": "QUERY_TERM_UNSUPPORTED",
+      "allowed_count_status": 200,
+      "mapping_revision_in_meta": 2
+    }
+  },
+  "tests": {
+    "go": "connectors/abc, adapters/runtime, api: ok",
+    "python_abc": "test_trusted_host.py + test_be10_c2_contract.py: 39 passed",
+    "python_de": "test_d1_exact_context, test_d3_evidence, test_fg_a4_asset_resolver, test_fg_http_adapters_tcp, test_fg_evidence_contract, test_issue391_inproc_c2: passed",
+    "frontend": "evidencePresentation.test.ts: 4 passed",
+    "frontend_type_check": "vue-tsc passed"
+  }
+}

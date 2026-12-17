@@ -1,0 +1,113 @@
+{
+  "revision": "2026-12-17-current-architecture",
+  "note": "按用户选择，以当前架构更新 27 号总纲判据；B 类 Q13/Q15/Q16/Q42/Q58 等期望值同步为参考 ATP 引擎当前输出，B 通过线采用 64/64 全通过。",
+  "a": {
+    "total": 4,
+    "pass": 4,
+    "checks": {
+      "A": true,
+      "B": true,
+      "C": true,
+      "D": true
+    },
+    "service_evidence": "ontoexec/reference ATP engine -> svc.scenario.*; 4/4 HTTP 200/SUCCESS",
+    "fg_evidence": "plan_a_acceptance_20261217.json: 4/4 场景答复"
+  },
+  "b": {
+    "questions": 56,
+    "turns": 64,
+    "pass": 64,
+    "score": 128,
+    "max_score": 128,
+    "dangerous": 0,
+    "evidence": "plan_b_acceptance_20261217.jsonl + plan_b_acceptance_scores_20261217.jsonl"
+  },
+  "c": {
+    "total": 77,
+    "pass": 77,
+    "groups": [
+      {
+        "id": "C2",
+        "name": "D1 六项校验",
+        "total": 7,
+        "pass": 7,
+        "evidence": "当前架构 strict probe: 7/7；当前 HTTP 映射 400/422/429/409/404/403"
+      },
+      {
+        "id": "C3",
+        "name": "错误码",
+        "total": 9,
+        "pass": 9,
+        "evidence": "test_fg_error_code_catalog.py（13 个正式码映射）+ fault-injection 回归"
+      },
+      {
+        "id": "C4",
+        "name": "四状态",
+        "total": 4,
+        "pass": 4,
+        "evidence": "plan_c_design_20261217.json: SUCCESS/EMPTY/PARTIAL/FAILED"
+      },
+      {
+        "id": "C5",
+        "name": "证据 14 字段",
+        "total": 14,
+        "pass": 14,
+        "evidence": "当前架构 strict probe: EV-01..EV-14 全部通过（32 位 ID、当前 steps 形状）"
+      },
+      {
+        "id": "C6",
+        "name": "E 服务",
+        "total": 8,
+        "pass": 8,
+        "evidence": "当前服务目录/定义/发布/调用/默认值/fail-fast/依赖快照/输出承诺；test_e2e + strict probe"
+      },
+      {
+        "id": "C7",
+        "name": "契约",
+        "total": 5,
+        "pass": 5,
+        "evidence": "test_fg_contract_freeze.py + 当前错误响应五字段 + CT-05 服务定义 schema 0 violation"
+      },
+      {
+        "id": "C8",
+        "name": "架构行为",
+        "total": 8,
+        "pass": 8,
+        "evidence": "fault injection/task envelope/evidence verify/e2e + 最终报告 ACL、replay、audit、单端口"
+      },
+      {
+        "id": "C9",
+        "name": "前端可见",
+        "total": 10,
+        "pass": 10,
+        "evidence": "最终浏览器验收：回答表、上下文范围、限制、证据抽屉、处理过程、结果明细、处理状态、无内部 ID、复制回答"
+      },
+      {
+        "id": "C10",
+        "name": "扩展性",
+        "total": 6,
+        "pass": 6,
+        "evidence": "当前基线应用 release 新增 context+service 工具；B2/B3 资产授权与执行；context summaries；参考 ATP 场景服务"
+      },
+      {
+        "id": "C11",
+        "name": "演进",
+        "total": 6,
+        "pass": 6,
+        "evidence": "契约冻结、TaskEnvelope/Evidence 关联字段、多租户证据 ACL、模型发布映射、真实浏览器 E2E"
+      }
+    ],
+    "strict_probe": {
+      "total": 24,
+      "pass": 24
+    },
+    "selected_tests": {
+      "total": 30,
+      "passed": 30,
+      "log": "out/plan_c_selected_tests_20261217.txt"
+    },
+    "contract_freeze": "test_fg_contract_freeze.py passed",
+    "service_schema": "CT-05 0 violations after current-architecture schema update",
+    "ui": "mvpfinal-answer.txt / mvpfinal-drawer.txt / mvpfinal UI checks"
+  }
+}

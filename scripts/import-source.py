@@ -34,6 +34,9 @@ PATCH_POSTCONDITIONS = {
         ('backend/platform/cmd/server/main.go', 'RefuseWeKnoraHostFormalMixing()'),
         ('backend/platform/internal/router/routes_chat.go', 'host.RequireNativeSessionParam("id")'),
     ),
+    'cbdcebab-weknora-public-auth-mode.patch': (
+        ('backend/platform/internal/router/router.go', 'Login screens need the F/G authentication mode'),
+    ),
     'cbdcebab-z-authkit-public-routes.patch': (
         ('backend/platform/internal/router/router.go', 'params.ApplicationSessions.AuthKitEnabled'),
         ('backend/platform/internal/router/router.go', 'authKitEnabled bool'),
@@ -58,9 +61,19 @@ REQUIRED_SOURCE_FILES = (
 )
 REQUIRED_SOURCE_DIRS = (
     'backend/platform/website-docs',
+    'backend/platform/docs',
     'backend/platform/cmd/server',
     'backend/platform/docreader/client',
     'backend/platform/docreader/proto',
+    'backend/platform/internal/mcp',
+    'backend/platform/internal/models',
+    'backend/platform/internal/errors',
+    'backend/platform/internal/logger',
+    'backend/platform/internal/types/interfaces',
+    'backend/platform/internal/agent/tools',
+    'backend/platform/internal/agent/operations',
+    'backend/platform/internal/handler/session',
+    'backend/platform/internal/productdocs',
 )
 
 

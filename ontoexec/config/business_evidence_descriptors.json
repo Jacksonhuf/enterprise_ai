@@ -1,0 +1,39 @@
+{
+  "contract": "de.business-evidence/1.0",
+  "rules": {
+    "rule.fg.so1002_replenishment": {
+      "rule_summary": "先从目标订单数量中扣除可用成品，得到需要生产的数量；再按物料清单中的用量和损耗计算各物料需求，扣除该物料的可用库存，得到原始缺口。",
+      "limits": [
+        "未纳入替代料、后续到货和采购取整",
+        "原始缺口不等于下单数量，也不构成交期承诺"
+      ],
+      "steps": [
+        {
+          "business_step": "读取业务资料",
+          "what": "核对订单及其关联的成品、物料清单和可用库存",
+          "why": "确认物料需求和可用库存对应本次测算的订单口径",
+          "result_template": "核对订单 {order}，确认可用成品 {finished} 件（业务时点 {snapshot}）。",
+          "data_sources": true
+        },
+        {
+          "business_step": "应用业务规则",
+          "what": "按业务口径计算物料需求和原始缺口",
+          "why": "先明确怎么计算，再核对结果是否覆盖了用户关心的问题",
+          "result_template": "{rule_summary}"
+        },
+        {
+          "business_step": "核对数据来源",
+          "what": "确认数据时点、使用范围和未纳入的因素",
+          "why": "避免把业务快照误当成实时库存，也说明哪些情况不能据此推断",
+          "result_template": "本次使用{source_name}（业务时点 {snapshot}）。库存是业务快照，不是实时库存。"
+        },
+        {
+          "business_step": "形成业务结论",
+          "what": "汇总待生产数量、各物料原始缺口和限制条件",
+          "why": "把计算结果还原成可核对的业务结论，而不是只给一段解释",
+          "result_template": "目标 {target} 件，可用成品 {finished} 件，待生产 {production} 件；材料清单共 {material_count} 种。"
+        }
+      ]
+    }
+  }
+}

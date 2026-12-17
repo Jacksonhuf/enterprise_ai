@@ -16,6 +16,21 @@ def _now() -> str:
 
 
 def handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    """返回 (result, http_status)，并为本次任务的模块日志绑定 trace。"""
+    from .module_trace import current_trace_id, record, timed, trace_scope
+
+    task_id = (env or {}).get("task_id") or ""
+    with trace_scope(current_trace_id() or task_id or None):
+        clock = timed()
+        result, status = _handle(env)
+        record("D", "task_execution", call_id=task_id or None,
+               execution_id=result.get("execution_id"), result=result["status"],
+               input={"capability": result.get("meta", {}).get("capability_type")},
+               output={"http_status": status}, duration_ms=clock.elapsed_ms)
+        return result, status
+
+
+def _handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
     """返回 (result, http_status)。"""
     task_id = (env or {}).get("task_id") or ""
     started = time.perf_counter()

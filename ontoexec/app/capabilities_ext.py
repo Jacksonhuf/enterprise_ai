@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+import os
 from typing import Any, Callable
 
 from . import scenario
@@ -379,6 +380,116 @@ MetricFn = Callable[[dict[str, Any]], dict[str, Any]]
 RuleFn = Callable[[dict[str, Any]], dict[str, Any]]
 
 
+def m_so1002_chip_gap(args: dict[str, Any]) -> dict[str, Any]:
+    """B2 样板：SO1002 上调后的芯片缺口（演示口径）。"""
+    from .e import _bom_gaps, _inv_available
+
+    order_id = str(args.get("order_id") or args.get("order") or "SO1002")
+    target = args.get("target_quantity", args.get("new_qty", args.get("target")))
+    item = str(args.get("item_id") or args.get("item") or "COMP_CHIP_X1")
+    try:
+        target_qty = float(target)
+    except (TypeError, ValueError):
+        return {"value": None, "detail": {"reason": "MISSING_TARGET",
+                "order_id": order_id, "formula": "max(0, 需料量 - 可用量)"}}
+    fg_available = _inv_available("FG_A100")
+    produce = max(0.0, target_qty - fg_available)
+    gaps = _bom_gaps("FG_A100", produce)
+    chosen = next((g for g in gaps if g.get("item") == item), None)
+    if chosen is None:
+        return {"value": None, "detail": {"reason": "NO_BOM_LINE", "item": item,
+                "target_quantity": target_qty, "produce_qty": round(produce, 1)}}
+    return {
+        "value": chosen["gap"],
+        "detail": {
+            "order_id": order_id, "item": item, "target_quantity": target_qty,
+            "fg_available": round(fg_available, 1), "produce_qty": round(produce, 1),
+            "required": chosen["required"], "available": chosen["available"],
+            "formula": "max(0, 需料量 − 可用量)",
+            "snapshot": "SO1002 / FG_A100 同一库存时点",
+        },
+        "rows": [chosen],
+    }
+
+
+def r_so1002_review(args: dict[str, Any]) -> dict[str, Any]:
+    """B2 样板：有缺口时交人工复核承诺日。"""
+    gap = args.get("gap", args.get("total_gap"))
+    if gap is None:
+        return {"value": None, "detail": {"reason": "MISSING_GAP_FACT",
+                "semantics": "缺指标事实时无法判定"}}
+    try:
+        gap_value = float(gap)
+    except (TypeError, ValueError):
+        return {"value": None, "detail": {"reason": "INVALID_GAP_FACT"}}
+    return {
+        "value": gap_value > 0,
+        "detail": {"gap": gap_value,
+                   "semantics": "true=需人工复核" if gap_value > 0 else "true=无需复核"},
+    }
+
+
+def _c1_rows(sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+    """Read the authorized C1 tables through the D/E MySQL projection."""
+    import mysql.connector
+
+    host = os.getenv("DE_C1_MYSQL_HOST", "").strip()
+    user = os.getenv("DE_C1_MYSQL_USER", "").strip()
+    password = os.getenv("DE_C1_MYSQL_PASSWORD", "")
+    database = os.getenv("DE_C1_MYSQL_DATABASE", "").strip()
+    if not all((host, user, password, database)):
+        raise DeError("CAPABILITY_UNAVAILABLE", "C1 数据源未配置", stage="D2",
+                      detail={"env": ["DE_C1_MYSQL_HOST", "DE_C1_MYSQL_USER",
+"DE_C1_MYSQL_PASSWORD", "DE_C1_MYSQL_DATABASE"]})
+    connection = mysql.connector.connect(
+        host=host, port=int(os.getenv("DE_C1_MYSQL_PORT", "3306")),
+        user=user, password=password, database=database,
+        connection_timeout=5, read_timeout=10,
+    )
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(sql, params)
+        return [dict(row) for row in cursor.fetchall()]
+    finally:
+        connection.close()
+
+
+def m_shortage_qty(args: dict[str, Any]) -> dict[str, Any]:
+    """B2 真实指标：订单需求数量 − 当前可用数量（C1 customer_orders/inventory）。"""
+    order_id = str(args.get("order_id") or args.get("order") or "")
+    if not order_id:
+        return {"value": None, "detail": {"reason": "MISSING_ORDER_ID",
+                "formula": "max(0, 需求数量 − 可用数量)"}}
+    orders = _c1_rows(
+        "SELECT order_id, item_id, quantity FROM customer_orders "
+        "WHERE order_id=%s AND status='Confirmed'", (order_id,),
+    )
+    if not orders:
+        return {"value": None, "detail": {"reason": "ORDER_NOT_FOUND", "order_id": order_id}}
+    order = orders[0]
+    item_id = str(args.get("item_id") or order["item_id"])
+    inventory = _c1_rows(
+        "SELECT COALESCE(SUM(available_qty), 0) AS available_qty "
+        "FROM inventory WHERE item_id=%s", (item_id,),
+    )
+    demand = float(order["quantity"])
+    available = float(inventory[0]["available_qty"] if inventory else 0.0)
+    gap = max(0.0, demand - available)
+    return {
+        "value": round(gap, 4),
+        "detail": {
+            "order_id": order_id, "item_id": item_id,
+            "demand_qty": round(demand, 4), "available_qty": round(available, 4),
+            "formula": "max(0, 需求数量 − 可用数量)",
+            "source": "C1/customer_orders + C1/inventory",
+            "c1_resolution": "FALLBACK_LOOKUP",
+        },
+        "rows": [{"order_id": order_id, "item_id": item_id,
+                  "demand_qty": demand, "available_qty": available, "gap_qty": gap}],
+        "row_count": 1,
+    }
+
+
 def _metric_args(args: dict[str, Any]) -> dict[str, Any]:
     """Flatten optional payload.parameters used by F/G cognitive_execute."""
     params = args.get("parameters")
@@ -500,6 +611,10 @@ EXT_METRICS: dict[str, dict[str, Any]] = {
         "fn": m_shortage_qty_real, "calc": "B2-SHORTAGE-REAL",
         "formula": "max(0, COALESCE(target_quantity, customer_orders.quantity) - inventory.available_qty)",
         "args": ["order_id?", "target_quantity?"], "label": "物料缺口数量（真实 C1）"},
+    "metric.demo.so1002-chip-gap": {
+        "fn": m_so1002_chip_gap, "calc": "B2-SO1002",
+        "formula": "max(0, 需料量 − 可用量)", "args": ["order_id", "target_quantity", "item_id?"],
+        "label": "SO1002 芯片缺口数量（演示）"},
     "metric.operation.duration": {
         "fn": m_operation_duration, "calc": "CALC-002",
         "formula": "setup + process×qty + queue + move",
@@ -537,6 +652,10 @@ EXT_METRICS: dict[str, dict[str, Any]] = {
 }
 
 EXT_RULES: dict[str, dict[str, Any]] = {
+    "rule.demo.so1002-review": {
+        "fn": r_so1002_review, "source": "B2.3 / demo-so1002-rule",
+        "inputs": ["gap"], "semantics": "true=需人工复核",
+        "label": "有缺口时复核承诺日（演示）"},
     "rule.vip.protect": {
         "fn": r_vip_protect, "source": "B2.3 / RULE-002",
         "inputs": ["priorityLevel", "action"], "semantics": "true=允许",
@@ -572,11 +691,12 @@ EXT_RULES: dict[str, dict[str, Any]] = {
 }
 
 
-# A4 professional_ref.object_id → 受控指标/规则处理器
 B2_METRIC_HANDLERS = {
     "metric-shortage-qty": "metric.shortage-qty.real",
+    "demo-so1002-metric": "metric.demo.so1002-chip-gap",
 }
-B2_RULE_HANDLERS: dict[str, str] = {
+B2_RULE_HANDLERS = {
+    "demo-so1002-rule": "rule.demo.so1002-review",
     "rule.fg.so1002_replenishment": "rule.fg.so1002_replenishment",
 }
 

@@ -67,6 +67,25 @@ persist a dependency invalidation.
 - The existing `FG_CATALOG_MODE=bridge` production instance stays unchanged
   until formal identity, TLS and multi-tenant sign-off complete.
 
+### Opt-in field and relationship reads
+
+An operator may set `scope.queries` in the deployment manifest to an explicit list
+of grants. Each entry names `object_item`, `operation`, optional `field_item`,
+`subjects` (bounded row IRIs) and, for a relationship, `objects` (bounded target
+row IRIs). For example, for a mapping that declares this relationship:
+
+```json
+{"object_item":"customer-order","operation":"LIST","field_item":"orders",
+ "subjects":["urn:abc-val:customer-order/SO1002"],
+ "objects":["urn:abc-val:finished-item/FG_A100"]}
+```
+
+A non-empty list replaces the legacy customer-order scope; explicitly include
+the no-field `COUNT` grant used by A4's compatibility path. This does not publish
+new mapping terms or grant new identities: both delegated identities, the exact
+active configuration, and the C2 compiler's term and row checks still apply.
+Use row IRIs from the approved mapping, not class IRIs or caller-provided grants.
+
 ## Verification boundary
 
 The pre-production fixture uses real `Ontology_Demo_Database` rows and real

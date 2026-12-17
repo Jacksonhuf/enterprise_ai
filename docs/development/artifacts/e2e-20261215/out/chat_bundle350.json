@@ -1,0 +1,165 @@
+{
+ "case": "CHAT-bundle350",
+ "query": "SO1002需求增加到350后，有多少物料缺口？请先读取资产上下文再计算。",
+ "session_id": "session_01dcae9d6654b0b5fdf28784",
+ "http_status": 503,
+ "elapsed_ms": 16012,
+ "events": [],
+ "answer": {},
+ "trace": [
+  {
+   "at": "2026-12-15T16:07:29.297+00:00",
+   "module": "A/B/C",
+   "action": "asset_context",
+   "result": "OK",
+   "call_id": "request_caf017300cb9958ffc39132f",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "duration_ms": 6822,
+   "input": {
+    "method": "GET"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:07:29.298+00:00",
+   "module": "A4",
+   "action": "asset_context",
+   "result": "OK",
+   "call_id": "request_caf017300cb9958ffc39132f",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "duration_ms": 6836,
+   "input": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "level": "EXECUTION_CONTEXT"
+   },
+   "output": {
+    "asset": "7877fb757aed4d6dadbe9abf149e5329",
+    "execution_status": "COMPATIBLE",
+    "version": null
+   }
+  },
+  {
+   "at": "2026-12-15T16:07:36.246+00:00",
+   "module": "A/B/C",
+   "action": "asset_context",
+   "result": "OK",
+   "call_id": "request_caf017300cb9958ffc39132f",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "duration_ms": 6908,
+   "input": {
+    "method": "GET"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:07:36.247+00:00",
+   "module": "A4",
+   "action": "asset_context",
+   "result": "OK",
+   "call_id": "request_caf017300cb9958ffc39132f",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "duration_ms": 6923,
+   "input": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "level": "EXECUTION_CONTEXT"
+   },
+   "output": {
+    "asset": "7877fb757aed4d6dadbe9abf149e5329",
+    "execution_status": "COMPATIBLE",
+    "version": null
+   }
+  },
+  {
+   "at": "2026-12-15T16:07:36.399+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "DENIED",
+   "call_id": "request_caf017300cb9958ffc39132f",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "duration_ms": 124,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 403
+   }
+  },
+  {
+   "at": "2026-12-15T16:07:36.400+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "ERROR",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "duration_ms": 138,
+   "input": {
+    "call_id": "tsk_svc_eecbc2ae8ce81a84924e48cc_gap-calculation:d2:1-replenishment-1",
+    "query": {
+     "field_item": "orders",
+     "object_item": "customer-order",
+     "operation": "LIST",
+     "subject": "urn:abc-val:customer-order/SO1002"
+    }
+   },
+   "output": null,
+   "error": {
+    "code": "EXECUTION_ERROR"
+   }
+  },
+  {
+   "at": "2026-12-15T16:07:36.464+00:00",
+   "module": "D",
+   "action": "task_execution",
+   "result": "FAILED",
+   "execution_id": "exe_c3ad2f80c8df4540b3689510f088d1fa",
+   "call_id": "tsk_svc_eecbc2ae8ce81a84924e48cc_gap-calculation",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "duration_ms": 14002,
+   "input": {
+    "capability": "BASIC_RULE"
+   },
+   "output": {
+    "http_status": 502
+   }
+  },
+  {
+   "at": "2026-12-15T16:07:36.465+00:00",
+   "module": "D/E",
+   "action": "service_invoke",
+   "result": "FAILED",
+   "call_id": "svc_eecbc2ae8ce81a84924e48cc",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "duration_ms": 14014,
+   "input": {
+    "service_id": "replenishment-gap",
+    "version": "v1.1"
+   },
+   "output": {
+    "execution_ids": [
+     "exe_c3ad2f80c8df4540b3689510f088d1fa"
+    ],
+    "status": "FAILED",
+    "steps": [
+     "FAILED"
+    ]
+   }
+  },
+  {
+   "at": "2026-12-15T16:07:36.614Z",
+   "module": "F/G",
+   "action": "agent_chat",
+   "result": "ERROR",
+   "trace_id": "request_caf017300cb9958ffc39132f",
+   "request_id": "request_caf017300cb9958ffc39132f",
+   "input": {
+    "session_id": "session_01dcae9d6654b0b5fdf28784"
+   },
+   "output": {
+    "http_status": 503
+   }
+  }
+ ]
+}

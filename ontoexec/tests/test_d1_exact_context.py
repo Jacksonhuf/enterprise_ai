@@ -51,6 +51,28 @@ def test_d1_keeps_exact_mapping_config_and_proof(monkeypatch):
     assert asset["compatibility_proof"] == "proof-1"
 
 
+def test_d1_uses_a4_compatibility_reference(monkeypatch):
+    class ReferenceA4(FakeA4):
+        def context(self, auth, asset_id, level):
+            item, version = super().context(auth, asset_id, level)
+            item["execution"].pop("version_compatibility", None)
+            item["execution"]["references"] = {
+                "compatibility_ref": "preprod-c2-compat.abcd",
+            }
+            return item, version
+
+    monkeypatch.setattr(asset_resolver, "configured", lambda: ReferenceA4())
+    token = authorization.set(object())
+    try:
+        ctx = {}
+        env = {"target": {"asset_id": ASSET}, "capability_type": "BASIC_RULE",
+               "payload": {}, "correlation_context": {}, "principal_context": {}}
+        d1._c_asset(env, ctx)
+    finally:
+        authorization.reset(token)
+    assert ctx["asset"]["compatibility_proof"] == "preprod-c2-compat.abcd"
+
+
 def test_d1_without_trusted_context_fails_closed(monkeypatch):
     monkeypatch.setattr(asset_resolver, "configured", lambda: FakeA4())
     try:

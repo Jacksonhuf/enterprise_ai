@@ -1,0 +1,184 @@
+{
+ "http_status": 200,
+ "elapsed_ms": 612,
+ "response": {
+  "contract_revision": "a4.context-bundle.consumer.v1",
+  "status": "OK",
+  "view": "CONSUMER",
+  "level": "STANDARD",
+  "observed_at": "2026-12-15T16:16:49.773980+00:00",
+  "depth": 1,
+  "primary": [
+   {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "exact": {
+     "version": "1.1.1",
+     "digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+     "activation_revision": 1
+    }
+   }
+  ],
+  "contents": [
+   {
+    "reference": {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+     "exact": {
+      "version": "1.1.1",
+      "digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+      "activation_revision": 1
+     }
+    },
+    "roles": [
+     "PRIMARY"
+    ],
+    "label": "Replenishment integration",
+    "description": "",
+    "untrusted": true,
+    "asset_kind": "B1_MODEL",
+    "source": "B1/TTL",
+    "content": {
+     "sections": [
+      {
+       "kind": "NAME",
+       "text": "Replenishment integration",
+       "language": null,
+       "source": "B1/model.label"
+      }
+     ],
+     "unit": null,
+     "local_structure": [
+      {
+       "kind": "PACKAGE_MEMBER",
+       "direction": "OUTGOING",
+       "unit": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#ATPCommitment",
+        "kinds": [
+         "CLASS"
+        ],
+        "domains": [],
+        "ranges": [],
+        "superclasses": [
+         "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+        ]
+       }
+      },
+      {
+       "kind": "PACKAGE_MEMBER",
+       "direction": "OUTGOING",
+       "unit": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#AlternativeItem",
+        "kinds": [
+         "CLASS"
+        ],
+        "domains": [],
+        "ranges": [],
+        "superclasses": [
+         "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+        ]
+       }
+      },
+      {
+       "kind": "PACKAGE_MEMBER",
+       "direction": "OUTGOING",
+       "unit": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMLevel",
+        "kinds": [
+         "CLASS"
+        ],
+        "domains": [],
+        "ranges": [],
+        "superclasses": [
+         "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+        ]
+       }
+      },
+      {
+       "kind": "PACKAGE_MEMBER",
+       "direction": "OUTGOING",
+       "unit": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMSnapshot",
+        "kinds": [
+         "CLASS"
+        ],
+        "domains": [],
+        "ranges": [],
+        "superclasses": [
+         "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+        ]
+       }
+      },
+      {
+       "kind": "PACKAGE_MEMBER",
+       "direction": "OUTGOING",
+       "unit": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#CapacityModel",
+        "kinds": [
+         "CLASS"
+        ],
+        "domains": [],
+        "ranges": [],
+        "superclasses": [
+         "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+        ]
+       }
+      },
+      {
+       "kind": "PACKAGE_MEMBER",
+       "direction": "OUTGOING",
+       "unit": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#ContractTerms",
+        "kinds": [
+         "CLASS"
+        ],
+        "domains": [],
+        "ranges": [],
+        "superclasses": [
+         "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+        ]
+       }
+      },
+      {
+       "kind": "PACKAGE_MEMBER",
+       "direction": "OUTGOING",
+       "unit": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity",
+        "kinds": [
+         "CLASS"
+        ],
+        "domains": [],
+        "ranges": [],
+        "superclasses": []
+       }
+      },
+      {
+       "kind": "PACKAGE_MEMBER",
+       "direction": "OUTGOING",
+       "unit": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Customer",
+        "kinds": [
+         "CLASS"
+        ],
+        "domains": [],
+        "ranges": [],
+        "superclasses": [
+         "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+        ]
+       }
+      }
+     ],
+     "local_structure_limited": true
+    }
+   }
+  ],
+  "relations": [],
+  "followup": [],
+  "completeness": "LIMITED",
+  "limits": [
+   "LOCAL_STRUCTURE"
+  ],
+  "truncated": true,
+  "warnings": [
+   "LOCAL_STRUCTURE"
+  ]
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "grant-execution.invoke": {
+  "status": 200,
+  "body": "{\"grant_id\":\"grant_2a2623ff781abf16d2d0ee0b\",\"tenant_id\":\"42\",\"subject_type\":\"APPLICATION\",\"subject_id\":\"app_fc02ffb7323afb8284a6d236\",\"resource_type\":\"ASSET\",\"resource_id\":\"6e06968946e1884650d4a753851ec88d\",\"action\":\"execution.invoke\",\"scope\":\"east\",\"active\":true}\n"
+ },
+ "grant-asset.context.read": {
+  "status": 200,
+  "body": "{\"grant_id\":\"grant_52fbcc205e1dd9a0a698e69c\",\"tenant_id\":\"42\",\"subject_type\":\"APPLICATION\",\"subject_id\":\"app_fc02ffb7323afb8284a6d236\",\"resource_type\":\"ASSET\",\"resource_id\":\"6e06968946e1884650d4a753851ec88d\",\"action\":\"asset.context.read\",\"scope\":\"east\",\"active\":true}\n"
+ },
+ "a4_metric_context": {
+  "status": 404,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND"
+   }
+  }
+ },
+ "execution": {
+  "http_status": 503,
+  "elapsed_ms": 37,
+  "response": {
+   "request_id": "req_feefcee5441748339461f93efec06b0f",
+   "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "Downstream data integration is disabled; no Mock fallback",
+    "retryable": false
+   }
+  }
+ },
+ "trace": []
+}

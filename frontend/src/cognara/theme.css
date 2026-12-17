@@ -1196,6 +1196,18 @@ h3 {
   display: flex;
   justify-content: space-between;
 }
+.replenishment-conclusion,
+.replenishment-limitations {
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+.replenishment-conclusion { border-bottom: 1px solid #e4e7ec; }
+.replenishment-limitations { border-top: 1px solid #e4e7ec; }
+.replenishment-conclusion h3,
+.replenishment-limitations h3 { margin: 0 0 6px; font-size: 14px; }
+.replenishment-conclusion p,
+.replenishment-limitations p { margin: 0; line-height: 1.65; }
+.replenishment-conclusion p + p { margin-top: 4px; }
 .message-actions {
   display: flex;
   gap: 8px;

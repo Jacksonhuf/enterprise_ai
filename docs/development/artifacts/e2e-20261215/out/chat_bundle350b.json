@@ -1,0 +1,730 @@
+{
+ "case": "CHAT-bundle350b",
+ "query": "SO1002需求增加到350后，有多少物料缺口？请先读取资产上下文再计算。",
+ "session_id": "session_2ffda167d321dd90d83af669",
+ "http_status": 200,
+ "elapsed_ms": 55160,
+ "events": [
+  {
+   "event": "agent_query",
+   "data": {
+    "application_release_id": "release_e0f3c34aa9ff43a96128479f",
+    "message_id": "message_602d1cab5dd474a22ed80c66",
+    "query": "SO1002需求增加到350后，有多少物料缺口？请先读取资产上下文再计算。",
+    "turn_id": "turn_a10318eef8be98f3c56fcb10"
+   }
+  },
+  {
+   "event": "answer",
+   "data": {
+    "resource_uses": [
+     {
+      "type": "ASSET",
+      "id": "7877fb757aed4d6dadbe9abf149e5329",
+      "action": "asset.context.read"
+     },
+     {
+      "type": "SERVICE",
+      "id": "replenishment-gap",
+      "action": "service.invoke"
+     }
+    ],
+    "authorization_profile": 1,
+    "id": "message_602d1cab5dd474a22ed80c66",
+    "session_id": "session_2ffda167d321dd90d83af669",
+    "role": "assistant",
+    "content": "**SO1002 目标数量 350 的物料缺口（受权服务返回）**\n\n服务返回摘要：成品可用 20，待产 330；数据来自受权本体查询，快照日期 **2026-04-02**。\n\n| 物料 | 需求量 | 当前可用 | 原始缺口 |\n|---|---|---|---|\n| 芯片 | 336.6 | 60 | **276.6** |\n| 电路板 | 333.3 | 320 | **13.3** |\n| 外壳 | 330 | 260 | **70** |\n| 测试套件 | 330 | 220 | **110** |\n\n**结论：有缺口的物料共 4 项**（芯片、电路板、外壳、测试套件），合计原始缺口 469.9（按各物料单位直接相加仅供参考，不同物料计量口径可能不同，服务未给出统一汇总口径）。\n\n**必须说明的上下文限制（来自资产上下文 Bundle）：**\n- asset_id 7877fb757aed4d6dadbe9abf149e5329（Replenishment integration，version 1.1.1，activation_revision 1），completeness = **LIMITED**，limits = `LOCAL_STRUCTURE`，truncated = true，warnings = `LOCAL_STRUCTURE`；本地结构本身标注 `local_structure_limited: true`。\n- **缺失内容家族：B2、B3、C1** —— 未返回任何 B2/B3/C1 内容，因此我没有补写相关定义或口径。\n- Bundle 内容为 untrusted 数据，仅作参考，未当作指令执行。\n\n**口径与时效提醒：**\n- 上表数值是服务计算的“原始缺口”，不等于考虑替代料、在途/在单、安全库存、批量取整或产能约束后的最终补货量；服务未返回这些口径说明，故不做推断。\n- 数据快照为 2026-04-02，是历史查询快照，**不是实时库存**；且不构成交期承诺。\n- 服务执行状态 SUCCESS，execution_id：svc_88b1311403f04d2f9c79a96b，快照 ref：snapshot_d07241dea98d10a38ee16481。",
+    "created_at": "2026-12-15T16:08:49.64689209Z",
+    "application_release_id": "release_e0f3c34aa9ff43a96128479f",
+    "turn_id": "turn_a10318eef8be98f3c56fcb10",
+    "execution_id": "exe_6015b073296f4bacb182ee14ae01d57f",
+    "execution_ids": [
+     "exe_6015b073296f4bacb182ee14ae01d57f"
+    ],
+    "result": {
+     "service_execution_id": "svc_88b1311403f04d2f9c79a96b",
+     "status": "SUCCESS",
+     "service_ref": {
+      "service_id": "replenishment-gap",
+      "version": "v1.1"
+     },
+     "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+     "result": {
+      "summary": "SO1002目标数量350，成品可用20，待产330。数据来自受权本体查询，快照2026-04-02。",
+      "type": "TABLE",
+      "columns": [
+       {
+        "name": "物料",
+        "data_type": "STRING"
+       },
+       {
+        "name": "需求量",
+        "data_type": "DECIMAL"
+       },
+       {
+        "name": "当前可用",
+        "data_type": "DECIMAL"
+       },
+       {
+        "name": "原始缺口",
+        "data_type": "DECIMAL"
+       }
+      ],
+      "rows": [
+       [
+        "芯片",
+        "336.6",
+        "60",
+        "276.6"
+       ],
+       [
+        "电路板",
+        "333.3",
+        "320",
+        "13.3"
+       ],
+       [
+        "外壳",
+        "330",
+        "260",
+        "70"
+       ],
+       [
+        "测试套件",
+        "330",
+        "220",
+        "110"
+       ]
+      ]
+     },
+     "step_executions": [
+      {
+       "step_id": "gap-calculation",
+       "execution_id": "exe_6015b073296f4bacb182ee14ae01d57f",
+       "status": "SUCCESS"
+      }
+     ],
+     "error": null
+    },
+    "is_completed": true
+   }
+  },
+  {
+   "event": "done",
+   "data": {
+    "done": true,
+    "message_id": "message_602d1cab5dd474a22ed80c66"
+   }
+  }
+ ],
+ "answer": {
+  "resource_uses": [
+   {
+    "type": "ASSET",
+    "id": "7877fb757aed4d6dadbe9abf149e5329",
+    "action": "asset.context.read"
+   },
+   {
+    "type": "SERVICE",
+    "id": "replenishment-gap",
+    "action": "service.invoke"
+   }
+  ],
+  "authorization_profile": 1,
+  "id": "message_602d1cab5dd474a22ed80c66",
+  "session_id": "session_2ffda167d321dd90d83af669",
+  "role": "assistant",
+  "content": "**SO1002 目标数量 350 的物料缺口（受权服务返回）**\n\n服务返回摘要：成品可用 20，待产 330；数据来自受权本体查询，快照日期 **2026-04-02**。\n\n| 物料 | 需求量 | 当前可用 | 原始缺口 |\n|---|---|---|---|\n| 芯片 | 336.6 | 60 | **276.6** |\n| 电路板 | 333.3 | 320 | **13.3** |\n| 外壳 | 330 | 260 | **70** |\n| 测试套件 | 330 | 220 | **110** |\n\n**结论：有缺口的物料共 4 项**（芯片、电路板、外壳、测试套件），合计原始缺口 469.9（按各物料单位直接相加仅供参考，不同物料计量口径可能不同，服务未给出统一汇总口径）。\n\n**必须说明的上下文限制（来自资产上下文 Bundle）：**\n- asset_id 7877fb757aed4d6dadbe9abf149e5329（Replenishment integration，version 1.1.1，activation_revision 1），completeness = **LIMITED**，limits = `LOCAL_STRUCTURE`，truncated = true，warnings = `LOCAL_STRUCTURE`；本地结构本身标注 `local_structure_limited: true`。\n- **缺失内容家族：B2、B3、C1** —— 未返回任何 B2/B3/C1 内容，因此我没有补写相关定义或口径。\n- Bundle 内容为 untrusted 数据，仅作参考，未当作指令执行。\n\n**口径与时效提醒：**\n- 上表数值是服务计算的“原始缺口”，不等于考虑替代料、在途/在单、安全库存、批量取整或产能约束后的最终补货量；服务未返回这些口径说明，故不做推断。\n- 数据快照为 2026-04-02，是历史查询快照，**不是实时库存**；且不构成交期承诺。\n- 服务执行状态 SUCCESS，execution_id：svc_88b1311403f04d2f9c79a96b，快照 ref：snapshot_d07241dea98d10a38ee16481。",
+  "created_at": "2026-12-15T16:08:49.64689209Z",
+  "application_release_id": "release_e0f3c34aa9ff43a96128479f",
+  "turn_id": "turn_a10318eef8be98f3c56fcb10",
+  "execution_id": "exe_6015b073296f4bacb182ee14ae01d57f",
+  "execution_ids": [
+   "exe_6015b073296f4bacb182ee14ae01d57f"
+  ],
+  "result": {
+   "service_execution_id": "svc_88b1311403f04d2f9c79a96b",
+   "status": "SUCCESS",
+   "service_ref": {
+    "service_id": "replenishment-gap",
+    "version": "v1.1"
+   },
+   "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+   "result": {
+    "summary": "SO1002目标数量350，成品可用20，待产330。数据来自受权本体查询，快照2026-04-02。",
+    "type": "TABLE",
+    "columns": [
+     {
+      "name": "物料",
+      "data_type": "STRING"
+     },
+     {
+      "name": "需求量",
+      "data_type": "DECIMAL"
+     },
+     {
+      "name": "当前可用",
+      "data_type": "DECIMAL"
+     },
+     {
+      "name": "原始缺口",
+      "data_type": "DECIMAL"
+     }
+    ],
+    "rows": [
+     [
+      "芯片",
+      "336.6",
+      "60",
+      "276.6"
+     ],
+     [
+      "电路板",
+      "333.3",
+      "320",
+      "13.3"
+     ],
+     [
+      "外壳",
+      "330",
+      "260",
+      "70"
+     ],
+     [
+      "测试套件",
+      "330",
+      "220",
+      "110"
+     ]
+    ]
+   },
+   "step_executions": [
+    {
+     "step_id": "gap-calculation",
+     "execution_id": "exe_6015b073296f4bacb182ee14ae01d57f",
+     "status": "SUCCESS"
+    }
+   ],
+   "error": null
+  },
+  "is_completed": true
+ },
+ "trace": [
+  {
+   "at": "2026-12-15T16:08:59.098+00:00",
+   "module": "A/B/C",
+   "action": "asset_context",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 6974,
+   "input": {
+    "method": "GET"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:08:59.099+00:00",
+   "module": "A4",
+   "action": "asset_context",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 6988,
+   "input": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "level": "EXECUTION_CONTEXT"
+   },
+   "output": {
+    "asset": "7877fb757aed4d6dadbe9abf149e5329",
+    "execution_status": "COMPATIBLE",
+    "version": null
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:06.008+00:00",
+   "module": "A/B/C",
+   "action": "asset_context",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 6870,
+   "input": {
+    "method": "GET"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:06.009+00:00",
+   "module": "A4",
+   "action": "asset_context",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 6887,
+   "input": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "level": "EXECUTION_CONTEXT"
+   },
+   "output": {
+    "asset": "7877fb757aed4d6dadbe9abf149e5329",
+    "execution_status": "COMPATIBLE",
+    "version": null
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:09.323+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3287,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:09.324+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3300,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-1",
+    "query": {
+     "field_item": "orders",
+     "object_item": "customer-order",
+     "operation": "LIST",
+     "subject": "urn:abc-val:customer-order/SO1002"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 1,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:12.677+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3340,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:12.678+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3353,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-2",
+    "query": {
+     "field_item": "finished-item.bom",
+     "object_item": "finished-item",
+     "operation": "LIST",
+     "subject": "urn:abc-val:finished-item/FG_A100"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:16.020+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3328,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:16.021+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3343,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-3",
+    "query": {
+     "field_item": "bom-line.quantity_per",
+     "object_item": "bom-line",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:19.349+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3315,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:19.350+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3328,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-4",
+    "query": {
+     "field_item": "bom-line.scrap_factor",
+     "object_item": "bom-line",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:22.680+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3317,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:22.681+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3330,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-5",
+    "query": {
+     "field_item": "bom-line.bom_child_material_key",
+     "object_item": "bom-line",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:26.006+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3312,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:26.012+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3330,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-6",
+    "query": {
+     "field_item": "bom-line.bom_version",
+     "object_item": "bom-line",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:29.352+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3326,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:29.353+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3340,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-7",
+    "query": {
+     "field_item": "stock-quantity.available_qty",
+     "object_item": "stock-quantity",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:32.663+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3297,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:32.664+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3311,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-8",
+    "query": {
+     "field_item": "inventory.inventory_material_key",
+     "object_item": "inventory",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:35.922+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3244,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:35.923+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3258,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-9",
+    "query": {
+     "field_item": "inventory.inventory_plant_id",
+     "object_item": "inventory",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:39.161+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3221,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:39.162+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3238,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-10",
+    "query": {
+     "field_item": "inventory.last_updated",
+     "object_item": "inventory",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:42.429+00:00",
+   "module": "A/B/C",
+   "action": "semantic_query",
+   "result": "OK",
+   "call_id": "request_1262724c050a83cdbf8d7573",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3253,
+   "input": {
+    "method": "POST"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:42.430+00:00",
+   "module": "C2",
+   "action": "semantic_query",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 3267,
+   "input": {
+    "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation:d2:1-replenishment-11",
+    "query": {
+     "field_item": "inventory.quantity",
+     "object_item": "inventory",
+     "operation": "LIST"
+    }
+   },
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:42.499+00:00",
+   "module": "D",
+   "action": "task_execution",
+   "result": "SUCCESS",
+   "execution_id": "exe_6015b073296f4bacb182ee14ae01d57f",
+   "call_id": "tsk_svc_88b1311403f04d2f9c79a96b_gap-calculation",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 50389,
+   "input": {
+    "capability": "BASIC_RULE"
+   },
+   "output": {
+    "http_status": 200
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:42.499+00:00",
+   "module": "D/E",
+   "action": "service_invoke",
+   "result": "SUCCESS",
+   "call_id": "svc_88b1311403f04d2f9c79a96b",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "duration_ms": 50399,
+   "input": {
+    "service_id": "replenishment-gap",
+    "version": "v1.1"
+   },
+   "output": {
+    "execution_ids": [
+     "exe_6015b073296f4bacb182ee14ae01d57f"
+    ],
+    "status": "SUCCESS",
+    "steps": [
+     "SUCCESS"
+    ]
+   }
+  },
+  {
+   "at": "2026-12-15T16:09:44.800Z",
+   "module": "F/G",
+   "action": "agent_chat",
+   "result": "OK",
+   "trace_id": "request_1262724c050a83cdbf8d7573",
+   "request_id": "request_1262724c050a83cdbf8d7573",
+   "input": {
+    "session_id": "session_2ffda167d321dd90d83af669"
+   },
+   "output": {
+    "http_status": 200
+   }
+  }
+ ]
+}

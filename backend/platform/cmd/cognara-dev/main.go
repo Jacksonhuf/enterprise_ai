@@ -21,6 +21,26 @@ import (
 	"time"
 )
 
+// An explicit shared key is only needed by the externally wired local stack.
+// Without it, keep the isolated development host's ephemeral credential.
+func developmentSigningKey(externalURL, configured string) ([]byte, error) {
+	if externalURL != "" && configured != "" {
+		if len(configured) < 32 {
+			return nil, fmt.Errorf("COGNARA_SIGNING_KEY must be at least 32 bytes for external A/E")
+		}
+		return []byte(configured), nil
+	}
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	return key, nil
+}
+
+func validCognitiveTimeout(timeout time.Duration) bool {
+	return timeout >= time.Second && timeout <= 2*time.Minute
+}
+
 func main() {
 	port := flag.Int("port", 8080, "loopback HTTP port")
 	mockPort := flag.Int("mock-port", 8081, "A-E contract fixture port")
@@ -30,11 +50,15 @@ func main() {
 	data := flag.String("data", ".devdata/state.json", "local F/G persistence path")
 	modelConfig := flag.String("model-config", "", "non-secret model registry JSON; credentials are environment references")
 	cognitiveURL := flag.String("cognitive-url", "", "external A-E base URL; empty starts the local fixture")
+	cognitiveTimeout := flag.Duration("cognitive-timeout", 15*time.Second, "HTTP timeout for local A-E calls (1s to 2m)")
 	demo := flag.Bool("demo", false, "explicitly allow local validation identities")
 	validationOnlyModel := flag.Bool("validation-only-model", false, "force seeded channel-replenishment onto validation-only chat (CI/smoke)")
 	flag.Parse()
 	if !*demo {
 		log.Fatal("This entry is development-only. Pass --demo; use cmd/cognara-server for production.")
+	}
+	if !validCognitiveTimeout(*cognitiveTimeout) {
+		log.Fatal("--cognitive-timeout must be between 1s and 2m")
 	}
 	var store *app.Store
 	var e error
@@ -59,9 +83,9 @@ func main() {
 			log.Fatal(e)
 		}
 	}
-	key := make([]byte, 32)
-	if _, e = rand.Read(key); e != nil {
-		log.Fatal(e)
+	key, err := developmentSigningKey(*cognitiveURL, os.Getenv("COGNARA_SIGNING_KEY"))
+	if err != nil {
+		log.Fatal(err)
 	}
 	token := os.Getenv("COGNARA_SERVICE_TOKEN")
 	if *cognitiveURL != "" {
@@ -77,7 +101,8 @@ func main() {
 	if *cognitiveURL != "" {
 		baseURL = *cognitiveURL
 	}
-	client := &cognitive.Client{BaseURL: baseURL, ServiceToken: token, SigningKey: key}
+	client := &cognitive.Client{BaseURL: baseURL, ServiceToken: token, SigningKey: key,
+		HTTP: &http.Client{Timeout: *cognitiveTimeout}}
 	models, err := agentruntime.Load(*modelConfig)
 	if err != nil {
 		log.Fatal(err)

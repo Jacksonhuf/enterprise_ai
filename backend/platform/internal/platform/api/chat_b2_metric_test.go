@@ -11,7 +11,7 @@ import (
 func TestProjectChatMetricResultPrefersSummaryAndGap(t *testing.T) {
 	summaryRaw := []byte(`{"execution_id":"exec-summary","status":"SUCCESS","result":{"summary":"芯片缺口 276.6"}}`)
 	got, err := projectChatMetricResult(summaryRaw, "chip-gap-metric")
-	if err != nil || !strings.Contains(got.Content, "芯片缺口 276.6") || got.ExecutionID != "exec-summary" {
+	if err != nil || !strings.Contains(got.Content, "芯片缺口 276.6") || strings.Contains(got.Content, "B2") || got.ExecutionID != "exec-summary" {
 		t.Fatalf("summary projection failed: %+v %v", got, err)
 	}
 	var envelope map[string]any
@@ -21,7 +21,7 @@ func TestProjectChatMetricResultPrefersSummaryAndGap(t *testing.T) {
 
 	gapRaw := []byte(`{"execution_id":"exec-gap","status":"SUCCESS","result":{"value":180,"detail":{"demand":200,"available":20,"gap":180}}}`)
 	got, err = projectChatMetricResult(gapRaw, "6e06968946e1884650d4a753851ec88d")
-	if err != nil || !strings.Contains(got.Content, "物料缺口 180") || !strings.Contains(got.Content, "6e06968946e1884650d4a753851ec88d") {
+	if err != nil || !strings.Contains(got.Content, "物料缺口 180") || strings.Contains(got.Content, "6e06968946e1884650d4a753851ec88d") {
 		t.Fatalf("gap projection failed: %+v %v", got, err)
 	}
 }

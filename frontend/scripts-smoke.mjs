@@ -1566,9 +1566,10 @@ try {
  await evidenceTrigger.click();
  const evidenceDrawer=page.getByRole('dialog',{name:'依据与来源'});
  await evidenceDrawer.waitFor();
- await evidenceDrawer.getByText('实际依赖',{exact:true}).waitFor();
- await evidenceDrawer.getByText('来源引用',{exact:true}).waitFor();
- await evidenceDrawer.getByText('计算依据',{exact:true}).first().waitFor();
+ await evidenceDrawer.getByText('形成业务结论',{exact:true}).waitFor();
+ const explanation = await evidenceDrawer.innerText();
+ assert.match(explanation,/芯片：需要 336\.6，当前可用 60，原始缺口 276\.6/);
+ assert.doesNotMatch(explanation,/返回 0 行|无法从这份记录还原/);
  await page.keyboard.press('Escape');await evidenceDrawer.waitFor({state:'hidden'});
  await page.goto('http://127.0.0.1:14173/apps');await page.evaluate(()=>localStorage.setItem('cognara_demo_identity','demo-admin'));
  const routes=['/apps','/build/apps','/build/apps/channel-replenishment','/build/apps/channel-replenishment/edit','/assets','/services','/governance/access','/governance/audit','/governance/operations','/governance/operations?tab=services','/settings/profile','/settings/general','/settings/models','/forbidden'];

@@ -1,0 +1,102 @@
+{
+ "label": "400",
+ "evidence_id": "evd_d59c2bc980b8476f9975a829fcbe29af",
+ "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+ "created_at": "2026-12-15T15:58:51+00:00",
+ "http_read": 200,
+ "http_verify": 200,
+ "evidence": {
+  "evidence_id": "evd_d59c2bc980b8476f9975a829fcbe29af",
+  "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+  "task_id": "tsk_svc_eda8eb9e566d58ac06005073_gap-calculation",
+  "executed_at": "2026-12-15T15:58:51+00:00",
+  "capability": {
+   "type": "BASIC_RULE",
+   "version": "1.0.0"
+  },
+  "asset": {
+   "id": "7877fb757aed4d6dadbe9abf149e5329",
+   "version": "1.1.1",
+   "kind": "B1",
+   "digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+   "mapping_id": "abc-val-replenishment",
+   "b2_object_id": null,
+   "handler_ref": null,
+   "professional_ref": null,
+   "activation_revision": 1
+  },
+  "provider": "rule",
+  "config_ref": "6",
+  "mapping_id": "abc-val-replenishment",
+  "compatibility_proof": null,
+  "scope_ref": null,
+  "query_digest": "sha256:8cb7f3f338ce97bdbeb9437b98c1f2f30de5269ba413b9491e344076c278375b",
+  "plan_ref": null,
+  "plan_step_key": null,
+  "step_ref": null,
+  "mapping_version": "abc-val-replenishment",
+  "runtime_config_version": "6",
+  "principal": {
+   "user_id": "demo-u***",
+   "tenant_id": "42",
+   "application_id": "channel-replenishment-449",
+   "client_type": "AGENT"
+  },
+  "plan": [
+   {
+    "step": 1,
+    "capability_type": "BASIC_RULE",
+    "adapter": "rule",
+    "rule_ref": "rule.fg.so1002_replenishment",
+    "ref": "rule.fg.so1002_replenishment",
+    "duration_ms": 37503,
+    "ok": true
+   }
+  ],
+  "steps": [
+   {
+    "step": 1,
+    "capability_type": "BASIC_RULE",
+    "adapter": "rule",
+    "rule_ref": "rule.fg.so1002_replenishment",
+    "ref": "rule.fg.so1002_replenishment",
+    "duration_ms": 37503,
+    "ok": true
+   }
+  ],
+  "rules_applied": [
+   {
+    "id": "rule.fg.so1002_replenishment",
+    "version": "1.0.0",
+    "inputs": {
+     "order_id": "SO1002",
+     "target_quantity": 400
+    },
+    "result": true
+   }
+  ],
+  "data_snapshot": {
+   "as_of": "2026-04-02T08:00:00+08:00",
+   "source": "FG_VALIDATION"
+  },
+  "result_digest": "sha256:ae0ce8a865b4ba8ba4392e89c4bc35679f3ab617ea8f01c3444a47a185b7535a",
+  "obligations_applied": [],
+  "scope": {
+   "policy_id": "demo-policy-v1",
+   "digest": "sha256:661e650301c979c8cde5bcccd7ce3858fce1040aa4b28b22395204b30c3357b9"
+  },
+  "c2": null,
+  "upstream": {
+   "source": "GOVERNED_C2",
+   "package": "订单、物料清单及可用库存"
+  }
+ },
+ "verify_response": {
+  "evidence_id": "evd_d59c2bc980b8476f9975a829fcbe29af",
+  "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+  "task_id": "tsk_svc_eda8eb9e566d58ac06005073_gap-calculation",
+  "result_digest": "sha256:ae0ce8a865b4ba8ba4392e89c4bc35679f3ab617ea8f01c3444a47a185b7535a",
+  "recomputed_digest": "sha256:ae0ce8a865b4ba8ba4392e89c4bc35679f3ab617ea8f01c3444a47a185b7535a",
+  "matches": true
+ }
+}

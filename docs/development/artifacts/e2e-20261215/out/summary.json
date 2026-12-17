@@ -1,0 +1,451 @@
+{
+ "chat_350": {
+  "session_id": "session_2c1c07a4aecfc6969f9155f2",
+  "message_id": "message_96f4a10587dd53fc887f4056",
+  "execution_id": "exe_fd82de1d59844bf5a17cddb15b9236b6",
+  "http": 200,
+  "ms": 54222,
+  "business_status": "SUCCESS",
+  "rows": [
+   [
+    "芯片",
+    "336.6",
+    "60",
+    "276.6"
+   ],
+   [
+    "电路板",
+    "333.3",
+    "320",
+    "13.3"
+   ],
+   [
+    "外壳",
+    "330",
+    "260",
+    "70"
+   ],
+   [
+    "测试套件",
+    "330",
+    "220",
+    "110"
+   ]
+  ],
+  "answer_has_asset_id": false,
+  "answer_has_bundle_flags": false,
+  "trace_counts": {
+   "A/B/C": 13,
+   "A4": 2,
+   "C2": 11,
+   "D": 1,
+   "D/E": 1,
+   "F/G": 1
+  }
+ },
+ "chat_400": {
+  "session_id": "session_5433f9e3199920f79cac8b2c",
+  "message_id": "message_5b2f94a2268de24b524b61dd",
+  "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+  "http": 200,
+  "ms": 54038,
+  "business_status": "SUCCESS",
+  "rows": [
+   [
+    "芯片",
+    "387.6",
+    "60",
+    "327.6"
+   ],
+   [
+    "电路板",
+    "383.8",
+    "320",
+    "63.8"
+   ],
+   [
+    "外壳",
+    "380",
+    "260",
+    "120"
+   ],
+   [
+    "测试套件",
+    "380",
+    "220",
+    "160"
+   ]
+  ],
+  "answer_has_asset_id": false,
+  "answer_has_bundle_flags": false,
+  "trace_counts": {
+   "A/B/C": 13,
+   "A4": 2,
+   "C2": 11,
+   "D": 1,
+   "D/E": 1,
+   "F/G": 1
+  }
+ },
+ "chat_bundle350b": {
+  "session_id": "session_2ffda167d321dd90d83af669",
+  "message_id": "message_602d1cab5dd474a22ed80c66",
+  "execution_id": "exe_6015b073296f4bacb182ee14ae01d57f",
+  "http": 200,
+  "ms": 55160,
+  "business_status": "SUCCESS",
+  "rows": [
+   [
+    "芯片",
+    "336.6",
+    "60",
+    "276.6"
+   ],
+   [
+    "电路板",
+    "333.3",
+    "320",
+    "13.3"
+   ],
+   [
+    "外壳",
+    "330",
+    "260",
+    "70"
+   ],
+   [
+    "测试套件",
+    "330",
+    "220",
+    "110"
+   ]
+  ],
+  "answer_has_asset_id": true,
+  "answer_has_bundle_flags": true,
+  "trace_counts": {
+   "A/B/C": 13,
+   "A4": 2,
+   "C2": 11,
+   "D": 1,
+   "D/E": 1,
+   "F/G": 1
+  }
+ },
+ "de_SO1002_350": {
+  "http": 200,
+  "ms": 52488,
+  "service_execution_id": "svc_9d7d9a8c9808dc2f8e0e156c",
+  "step_executions": [
+   {
+    "step_id": "gap-calculation",
+    "execution_id": "exe_020221b4334145fea10c5d195511fa8c",
+    "status": "SUCCESS"
+   }
+  ],
+  "business_status": "SUCCESS",
+  "trace_counts": {
+   "A/B/C": 13,
+   "A4": 2,
+   "C2": 11,
+   "D": 1,
+   "D/E": 1
+  }
+ },
+ "evidence_350": {
+  "owner": 200,
+  "outsider": 404,
+  "unbound": 404,
+  "unknown": 404,
+  "graph": 200,
+  "flow_count": 4,
+  "result_digest": "sha256:0cb56176a8898319720be896ac5d0daba22ddf32c374e2764537c9c527fbef33"
+ },
+ "evidence_400": {
+  "owner": 200,
+  "outsider": 404,
+  "unbound": 404,
+  "unknown": 404,
+  "graph": 200,
+  "flow_count": 4,
+  "result_digest": "sha256:ae0ce8a865b4ba8ba4392e89c4bc35679f3ab617ea8f01c3444a47a185b7535a"
+ },
+ "evidence_bundle350b": {
+  "owner": 200,
+  "outsider": 404,
+  "unbound": 404,
+  "unknown": 404,
+  "graph": 200,
+  "flow_count": 4,
+  "result_digest": "sha256:4323345860b7aa0d57bc350cd17b7be3b853e9856622a76cd53b4baa4e504a05"
+ },
+ "internal_350": {
+  "evidence_id": "evd_8f94b94226714acd85ae31e866a2f199",
+  "execution_id": "exe_fd82de1d59844bf5a17cddb15b9236b6",
+  "verify_matches": true,
+  "result_digest": "sha256:0cb56176a8898319720be896ac5d0daba22ddf32c374e2764537c9c527fbef33",
+  "mapping_id": "abc-val-replenishment",
+  "mapping_version": "abc-val-replenishment",
+  "config_ref": "6",
+  "compatibility_proof": null,
+  "scope_ref": null,
+  "top_c2": null,
+  "upstream": {
+   "source": "GOVERNED_C2",
+   "package": "订单、物料清单及可用库存"
+  }
+ },
+ "internal_400": {
+  "evidence_id": "evd_d59c2bc980b8476f9975a829fcbe29af",
+  "execution_id": "exe_7bea7c07f5114212aea5f81c48bf0b5e",
+  "verify_matches": true,
+  "result_digest": "sha256:ae0ce8a865b4ba8ba4392e89c4bc35679f3ab617ea8f01c3444a47a185b7535a",
+  "mapping_id": "abc-val-replenishment",
+  "mapping_version": "abc-val-replenishment",
+  "config_ref": "6",
+  "compatibility_proof": null,
+  "scope_ref": null,
+  "top_c2": null,
+  "upstream": {
+   "source": "GOVERNED_C2",
+   "package": "订单、物料清单及可用库存"
+  }
+ },
+ "internal_de350": {
+  "evidence_id": "evd_eb69a391e93e41b48ab05ea37e4aeaf5",
+  "execution_id": "exe_020221b4334145fea10c5d195511fa8c",
+  "verify_matches": true,
+  "result_digest": "sha256:1b1e6d841b3cfb038aba28c0a4563f3379c4a3034354863a7813bc95a051eab7",
+  "mapping_id": "abc-val-replenishment",
+  "mapping_version": "abc-val-replenishment",
+  "config_ref": "6",
+  "compatibility_proof": null,
+  "scope_ref": null,
+  "top_c2": null,
+  "upstream": {
+   "source": "GOVERNED_C2",
+   "package": "订单、物料清单及可用库存"
+  }
+ },
+ "internal_bundle350": {
+  "evidence_id": "evd_93f7fd760a474c1a9526aad755155b23",
+  "execution_id": "exe_6015b073296f4bacb182ee14ae01d57f",
+  "verify_matches": true,
+  "result_digest": "sha256:4323345860b7aa0d57bc350cd17b7be3b853e9856622a76cd53b4baa4e504a05",
+  "mapping_id": "abc-val-replenishment",
+  "mapping_version": "abc-val-replenishment",
+  "config_ref": "6",
+  "compatibility_proof": null,
+  "scope_ref": null,
+  "top_c2": null,
+  "upstream": {
+   "source": "GOVERNED_C2",
+   "package": "订单、物料清单及可用库存"
+  }
+ },
+ "c2": {
+  "COUNT-order-scoped": {
+   "http": 200,
+   "ms": 3304,
+   "rows": 1,
+   "error": null
+  },
+  "COUNT-order-unscoped": {
+   "http": 200,
+   "ms": 3278,
+   "rows": 1,
+   "error": null
+  },
+  "LIST-order-quantity": {
+   "http": 502,
+   "ms": 141,
+   "rows": 0,
+   "error": {
+    "code": "QUERY_TERM_UNSUPPORTED"
+   }
+  },
+  "LIST-order-finished": {
+   "http": 200,
+   "ms": 3257,
+   "rows": 1,
+   "error": null
+  },
+  "LIST-inventory-limit1": {
+   "http": 200,
+   "ms": 3442,
+   "rows": 1,
+   "error": null
+  },
+  "LIST-limit-1": {
+   "http": 502,
+   "ms": 139,
+   "rows": 0,
+   "error": {
+    "code": "QUERY_TERM_UNSUPPORTED"
+   }
+  },
+  "INVALID-count-field": {
+   "http": 502,
+   "ms": 144,
+   "rows": 0,
+   "error": {
+    "code": "QUERY_TERM_UNSUPPORTED"
+   }
+  },
+  "DENY-value-no-grant": {
+   "http": 403,
+   "ms": 95,
+   "rows": 0,
+   "error": {
+    "code": "AUTHORIZATION_DENIED"
+   }
+  },
+  "DENY-config-asset": {
+   "http": 403,
+   "ms": 92,
+   "rows": 0,
+   "error": {
+    "code": "AUTHORIZATION_DENIED"
+   }
+  },
+  "DENY-unauthenticated": {
+   "http": 403,
+   "ms": 95,
+   "rows": 0,
+   "error": {
+    "code": "AUTHORIZATION_DENIED"
+   }
+  }
+ },
+ "config": {
+  "roles": {
+   "demo-admin": {
+    "list": 200,
+    "search-hit": 200,
+    "search-miss": 200
+   },
+   "demo-engineer": {
+    "list": 200,
+    "search-hit": 200,
+    "search-miss": 200
+   },
+   "demo-user": {
+    "list": 403,
+    "search-hit": 403,
+    "search-miss": 403
+   },
+   "demo-outsider": {
+    "list": 403,
+    "search-hit": 403,
+    "search-miss": 403
+   }
+  },
+  "paging_ids": [
+   [
+    "6e06968946e1884650d4a753851ec88d"
+   ],
+   [
+    "7877fb757aed4d6dadbe9abf149e5329"
+   ],
+   [
+    "9666d8c28f8755cc8bc9567a7026cd51"
+   ],
+   [
+    "d1bb7de13fc60aba29312ccff4d8ea67"
+   ]
+  ],
+  "contexts": {
+   "6e06968946e1884650d4a753851ec88d:STANDARD": {
+    "http": 200,
+    "readiness": "NOT_READY"
+   },
+   "6e06968946e1884650d4a753851ec88d:EXECUTION_CONTEXT": {
+    "http": 200,
+    "readiness": "NOT_READY"
+   },
+   "7877fb757aed4d6dadbe9abf149e5329:STANDARD": {
+    "http": 200,
+    "readiness": "NOT_READY"
+   },
+   "7877fb757aed4d6dadbe9abf149e5329:EXECUTION_CONTEXT": {
+    "http": 503,
+    "readiness": null
+   },
+   "9666d8c28f8755cc8bc9567a7026cd51:STANDARD": {
+    "http": 200,
+    "readiness": "NOT_READY"
+   },
+   "9666d8c28f8755cc8bc9567a7026cd51:EXECUTION_CONTEXT": {
+    "http": 200,
+    "readiness": "NOT_READY"
+   },
+   "d1bb7de13fc60aba29312ccff4d8ea67:STANDARD": {
+    "http": 200,
+    "readiness": "NOT_READY"
+   },
+   "d1bb7de13fc60aba29312ccff4d8ea67:EXECUTION_CONTEXT": {
+    "http": 200,
+    "readiness": "NOT_READY"
+   }
+  },
+  "unknown": 404
+ },
+ "revocation": {
+  "revoke": 200,
+  "de_after_revoke": 403,
+  "chat_after_revoke": 200,
+  "chat_execution_id": null,
+  "restore": 200,
+  "de_after_restore_invalid": 400
+ },
+ "de_branches": {
+  "target-0": 400,
+  "target-100001": 400,
+  "order-SO9999": 400,
+  "missing-target": 400,
+  "unknown-version": 503,
+  "unknown-service": 403,
+  "no-delegation": 401,
+  "bad-purpose": 401,
+  "tenant-3": 403,
+  "outsider-tenant": 403,
+  "no-auth": 401
+ },
+ "compat": {
+  "old_endpoints": {
+   "GET /internal/v1/assets/discover": 404,
+   "POST /internal/v1/assets/context": 404,
+   "GET /d/v1/assets": 200,
+   "GET /e/v1/assets/discover": 404
+  },
+  "a4_down": {
+   "assets": 503,
+   "services": 200,
+   "runtime": 200
+  }
+ },
+ "authoring": {
+  "BFF-A1-demo-engineer": 401,
+  "BFF-B1-demo-engineer": 401,
+  "A4-A1-real-tenant3": 403,
+  "A4-B1-real-tenant3": 403
+ },
+ "b2_metric": {
+  "a4_context": 404,
+  "execution_http": 503,
+  "execution_error": {
+   "code": "CAPABILITY_UNAVAILABLE",
+   "message": "Downstream data integration is disabled; no Mock fallback",
+   "retryable": false
+  }
+ },
+ "new_app": {
+  "app_id": "app_fc02ffb7323afb8284a6d236",
+  "release_id": "release_e0f3c34aa9ff43a96128479f",
+  "check": 200,
+  "release": 200
+ },
+ "sql_match": {
+  "350": true,
+  "400": true
+ }
+}

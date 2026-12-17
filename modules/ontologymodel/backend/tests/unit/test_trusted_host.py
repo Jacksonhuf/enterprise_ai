@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from hashlib import sha256
+import json
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -65,6 +66,25 @@ def assert_error(response, status: int, code: str) -> None:
     assert response.status_code == status
     assert response.json() == {"error": {"code": code}}
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_module_trace_joins_request_without_logging_query_or_credentials(tmp_path, monkeypatch):
+    path = tmp_path / "trace.jsonl"
+    monkeypatch.setenv("ABC_MODULE_TRACE_LOG", str(path))
+    scene = OfflineScene()
+    app = create_app(settings=settings(), adapter_factory=lambda _: bindings(scene))
+    with TestClient(app) as client:
+        response = client.get(CATALOG, params={"token": "query-must-not-appear"}, headers={
+            "Authorization": "Bearer header-must-not-appear",
+            "X-Request-ID": "request_fixture",
+            "X-Trace-ID": "trace_fixture",
+        })
+    raw = path.read_text(encoding="utf-8")
+    assert "must-not-appear" not in raw
+    entry = json.loads(raw)
+    assert entry["trace_id"] == "trace_fixture"
+    assert entry["call_id"] == "request_fixture"
+    assert entry["output"] == {"http_status": response.status_code}
 
 
 def test_settings_require_explicit_adapter_and_environment() -> None:
@@ -281,6 +301,7 @@ def test_same_trusted_binding_supplies_knowledge_execution_context_and_c2_query(
             assert body["meta"]["has_more"] is result.has_more is has_more
             assert body["meta"]["config"] == result.config.ref.model_dump(mode="json")
             assert body["meta"]["scope_ref"] == result.scope_ref
+            assert body["meta"]["mapping_revision"] == result.config.dependencies.mapping_revision
             generated = body["meta"]["generated"]
             assert generated["sparql_digest"] == active.digest
             assert generated["submitted_sparql_digest"] == result.submitted_sparql_digest == submitted_digest
@@ -298,6 +319,27 @@ def test_same_trusted_binding_supplies_knowledge_execution_context_and_c2_query(
         by_subject = page.model_copy(update={"query": Query(object_item=item.item_id, subject=S2)})
         subject_digest = compare_receipts(by_subject, [{"subject": S2}], False)
         assert len({count_digest, page_digest, subject_digest}) == 3
+
+        # Unsupported query terms and shapes are caller errors (4xx), not
+        # downstream/ontology outages (5xx); callers must not retry them.
+        unsupported = QueryRequest(
+            config=active, call_id="host-fixture-unsupported",
+            query=Query(object_item=item.item_id, field_item="missing-field"),
+        )
+        assert_error(
+            client.post("/c2/v1/semantic-query", headers=headers,
+                        json={"query_ir": unsupported.model_dump(mode="json")}),
+            400, "QUERY_TERM_UNSUPPORTED",
+        )
+        invalid_count = QueryRequest(
+            config=active, call_id="host-fixture-invalid-count",
+            query=Query(object_item=item.item_id, field_item="related", operation="COUNT"),
+        )
+        assert_error(
+            client.post("/c2/v1/semantic-query", headers=headers,
+                        json={"query_ir": invalid_count.model_dump(mode="json")}),
+            400, "QUERY_SHAPE_UNSUPPORTED",
+        )
 
         observed_configs = iter((config, replace(config, revision=config.revision + 1)))
         drift = client.get(f"{CATALOG}/{KEY.asset_id}/context", headers=headers,

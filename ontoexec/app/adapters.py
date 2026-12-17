@@ -236,7 +236,7 @@ class RuleAdapter:
         if rule_ref == "rule.fg.so1002_replenishment":
             from . import fg_support
 
-            return fg_support.evaluate_so1002_rule(inputs)
+            return fg_support.evaluate_so1002_rule(inputs, ctx)
         if rule_ref in capabilities_ext.EXT_RULES:
             return capabilities_ext.evaluate_rule(rule_ref, inputs)
         if rule_ref == "rule.atp.can_commit":

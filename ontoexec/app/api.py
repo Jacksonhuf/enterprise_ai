@@ -186,6 +186,11 @@ def demo_ask_stream(payload: dict[str, Any] = Body(...)) -> Any:
         for step in result.get("steps") or []:
             yield sse("step", {"id": step.get("id"), "status": step.get("status"),
                                "capability": step.get("capability")})
+        try:
+            from . import store as _store
+            out["turn_id"] = _store.save_chat_turn(question, out)
+        except Exception:
+            out["turn_id"] = None
         text = str(out.get("text") or "")
         for i in range(0, len(text), 24):
             yield sse("token", {"text": text[i:i + 24]})
@@ -274,6 +279,7 @@ def demo_e2e(payload: dict[str, Any] = Body(...)) -> Any:
         return {"http_status": status, "result": out, "evidence": evidence}
     finally:
         authorization.reset(token)
+        asset_resolver.configured = original
         for key, value in saved.items():
             if value is None:
                 os.environ.pop(key, None)
@@ -288,13 +294,34 @@ def demo_ask(payload: dict[str, Any] = Body(...)) -> Any:
     from .llm_chat import LLMConfigError, ask_llm
     question = (payload or {}).get("question") or ""
     try:
-        return ask_llm(question, user=(payload or {}).get("user") or "u_manager",
-                       context_hint=(payload or {}).get("context_hint") or "")
+        out = ask_llm(question, user=(payload or {}).get("user") or "u_manager",
+                      context_hint=(payload or {}).get("context_hint") or "")
     except LLMConfigError as err:
         from demo.app import ask
         out = ask(payload)
         out["fallback"] = f"LLM 未启用：{err}"
-        return out
+    try:
+        from . import store
+        out["turn_id"] = store.save_chat_turn(question, out)
+    except Exception:
+        out["turn_id"] = None
+    return out
+
+
+@app.get("/demo/v1/history")
+def chat_history(limit: int = 20) -> dict[str, Any]:
+    from . import store
+    items = store.list_chat_turns(limit)
+    return {"count": len(items), "items": items}
+
+
+@app.get("/demo/v1/history/{turn_id}")
+def chat_history_detail(turn_id: str) -> dict[str, Any]:
+    from . import store
+    item = store.get_chat_turn(turn_id)
+    if item is None:
+        raise DeError("ASSET_UNAVAILABLE", "对话不存在")
+    return item
 
 
 @app.get("/demo", response_class=HTMLResponse)
@@ -901,8 +928,8 @@ def _status(code: str) -> int:
             "VERSION_INCOMPATIBLE": 409, "CAPABILITY_UNAVAILABLE": 422,
             "RESOURCE_LIMIT_EXCEEDED": 429, "EXECUTION_ERROR": 502,
             "EXECUTION_TIMEOUT": 504,
+            "IDEMPOTENCY_CONFLICT": 409,
             "INTERNAL_ERROR": 500}.get(code, 500)
-
 
 
 

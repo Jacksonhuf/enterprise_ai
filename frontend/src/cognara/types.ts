@@ -29,6 +29,16 @@ export interface Application {
   releases: Release[];
   updated_at: string;
 }
+export interface ContextSummary {
+  asset_id: string;
+  completeness?: string;
+  content_families?: string[];
+  missing_content_families?: string[];
+  limits?: string[];
+  warnings?: string[];
+  truncated?: boolean;
+  tool_call_id?: string;
+}
 export interface Message {
   id: string;
   session_id: string;
@@ -43,10 +53,12 @@ export interface Message {
   is_completed: boolean;
   content_redacted?: boolean;
   resource_uses?: { type: string; id: string; action: string }[];
+  context_summaries?: ContextSummary[];
   authorization_profile?: number;
 }
 export interface ServiceResult {
   service_execution_id: string;
+  service_ref?: { service_id: string; version: string };
   status: "SUCCESS" | "EMPTY" | "PARTIAL" | "FAILED";
   result: {
     summary?: string;
