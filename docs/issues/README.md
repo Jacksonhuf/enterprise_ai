@@ -49,6 +49,8 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
   文档末尾；本轮改动提交 `ff17981`。
 - 2026-12-17 最终 MVP 运行时单例回归通过，代码提交 `04225b2`，报告见
   [`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)。
+  报告/证据/issue 文档提交 `0950aa4`；开发分支已推送到远端同名分支，旧远端头
+  `5f2734` 备份为 `backup/feature-e2e-20261209-5f27340`。
   最终回归补充：基线应用发布 context+service；F/G `context_summaries` 持久化且
   UI 可见；D/E 任务/证据保留 F/G 关联；C2 回执 `call_id` 对齐；B2/B3 上下文
   授权读取 200，D/E B2 指标直连 HTTP 200 / SUCCESS。A1/B1 实时编制、完整

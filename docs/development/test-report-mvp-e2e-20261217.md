@@ -34,7 +34,10 @@
 ## 代码与证据
 
 - 代码提交：`04225b2 fix(mvp): persist context limits and execution correlation`
+- 报告/证据/issue 文档提交：`0950aa4 docs(e2e): 记录最终MVP端到端全通过报告与issue最终回归`
 - 开发分支：`feature/e2e-fullstack-integration-20261209`
+- 远端同步：开发分支已推送到 `origin/feature/e2e-fullstack-integration-20261209`；
+  旧远端头 `5f2734` 已备份到 `backup/feature-e2e-20261209-5f27340`；main 未改动。
 - 最终执行：`exe_62c972bee2ab4f888bdc3200a426c7bd`；证据
   `evd_f039cc75c628473c9a6f438b47a7f1d2`
 - 回归：Go runtime/applications 包、Go API 定向用例、前端 9 项单测与
