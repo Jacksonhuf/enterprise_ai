@@ -236,7 +236,56 @@
         <h2>本次上下文范围</h2>
         <p>{{ evidenceContextNote }}</p>
       </section><t-loading :loading="evidenceLoading"
-        ><section v-if="businessSteps.length" class="evidence-section business-chain">
+        ><section v-if="evidenceGraph" class="evidence-graph-section">
+          <div class="evidence-graph-heading">
+            <div>
+              <h2>业务关系图谱</h2>
+              <p class="muted">只读展示本次执行的业务对象、关系与证据引用。</p>
+            </div>
+            <span class="badge">{{ evidenceGraphView.nodes.length }} 个对象 · {{ evidenceGraphView.edges.length }} 条关系</span>
+          </div>
+          <div v-if="evidenceGraphView.nodes.length" class="evidence-graph-nodes">
+            <article v-for="node in evidenceGraphView.nodes" :key="node.id">
+              <span>{{ node.type }}</span>
+              <strong>{{ node.content }}</strong>
+              <details v-if="node.properties.length">
+                <summary>查看属性</summary>
+                <dl>
+                  <div v-for="property in node.properties" :key="property.label">
+                    <dt>{{ property.label }}</dt><dd>{{ property.value }}</dd>
+                  </div>
+                </dl>
+              </details>
+            </article>
+          </div>
+          <p v-else class="muted">本次证据没有可展示的业务对象。</p>
+          <p v-if="evidenceGraphView.truncated" class="muted">
+            图谱较大，当前显示 {{ evidenceGraphView.nodes.length }}/{{ evidenceGraphView.totalNodes }} 个对象、
+            {{ evidenceGraphView.edges.length }}/{{ evidenceGraphView.totalEdges }} 条关系。
+          </p>
+          <div v-if="evidenceGraphView.edges.length" class="evidence-graph-relations">
+            <h3>业务关系</h3>
+            <div v-for="edge in evidenceGraphView.edges" :key="`${edge.source_id}:${edge.type}:${edge.target_id}`">
+              <strong>{{ edge.source }}</strong>
+              <span>{{ edge.type }}</span>
+              <strong>{{ edge.target }}</strong>
+            </div>
+          </div>
+          <div v-if="evidenceGraphView.evidenceRefs.length" class="evidence-graph-refs">
+            <h3>证据引用</h3>
+            <article v-for="ref in evidenceGraphView.evidenceRefs" :key="ref.evidence_id">
+              <code>{{ ref.evidence_id }}</code>
+              <dl>
+                <div><dt>业务对象</dt><dd>{{ ref.asset || "未提供" }}</dd></div>
+                <div><dt>版本</dt><dd>{{ ref.version || "未提供" }}</dd></div>
+                <div><dt>业务时点</dt><dd>{{ ref.as_of || "未提供" }}</dd></div>
+                <div><dt>能力</dt><dd>{{ ref.capability || "未提供" }}</dd></div>
+                <div><dt>任务</dt><dd>{{ ref.task_id || "未提供" }}</dd></div>
+              </dl>
+            </article>
+          </div>
+        </section>
+        <section v-if="businessSteps.length" class="evidence-section business-chain">
           <h2>处理过程</h2>
           <p class="muted">系统按以下步骤形成本次结论，每一步都说明做了什么、为什么做、结果是什么。</p>
           <ol class="business-steps">
