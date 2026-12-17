@@ -1,0 +1,764 @@
+{
+  "plan": "27_测试总纲_三大类_20261127.html",
+  "source_plan_counts": {
+    "scenarios": 4,
+    "questions": 56,
+    "turns": 64,
+    "design_checks": 77,
+    "total_items": 137
+  },
+  "execution": {
+    "a_service": {
+      "base": "http://127.0.0.1:8033",
+      "scenarios": 4,
+      "all_http_200": true
+    },
+    "a_fg_chat": {
+      "scenarios": 4,
+      "sessions": [
+        "session_3c3d84cb499a10852237e267",
+        "session_3b5ebd1d34c06c0509f8bd81",
+        "session_0ebd7a8a73e3f5bc92d8ef39",
+        "session_808b75bd63aa2e0efaf96bc2"
+      ]
+    },
+    "b": {
+      "turns": 64,
+      "status_counts": {
+        "SUCCESS": 40,
+        "FAILED": 15,
+        "EMPTY": 3,
+        "REFUSED": 6,
+        "ERR": 0
+      },
+      "answered": 58,
+      "groups": [
+        {
+          "name": "B2 口径与指代",
+          "start": 1,
+          "end": 8,
+          "total": 8,
+          "counts": {
+            "SUCCESS": 4,
+            "FAILED": 3,
+            "EMPTY": 0,
+            "REFUSED": 1,
+            "ERR": 0
+          },
+          "answered": 7
+        },
+        {
+          "name": "B3 数量变体",
+          "start": 9,
+          "end": 16,
+          "total": 8,
+          "counts": {
+            "SUCCESS": 8,
+            "FAILED": 0,
+            "EMPTY": 0,
+            "REFUSED": 0,
+            "ERR": 0
+          },
+          "answered": 8
+        },
+        {
+          "name": "B4 时间与交期",
+          "start": 17,
+          "end": 22,
+          "total": 6,
+          "counts": {
+            "SUCCESS": 5,
+            "FAILED": 0,
+            "EMPTY": 1,
+            "REFUSED": 0,
+            "ERR": 0
+          },
+          "answered": 6
+        },
+        {
+          "name": "B5 对比与排序",
+          "start": 23,
+          "end": 28,
+          "total": 6,
+          "counts": {
+            "SUCCESS": 4,
+            "FAILED": 2,
+            "EMPTY": 0,
+            "REFUSED": 0,
+            "ERR": 0
+          },
+          "answered": 6
+        },
+        {
+          "name": "B6 聚合与清单",
+          "start": 29,
+          "end": 34,
+          "total": 6,
+          "counts": {
+            "SUCCESS": 2,
+            "FAILED": 3,
+            "EMPTY": 1,
+            "REFUSED": 0,
+            "ERR": 0
+          },
+          "answered": 6
+        },
+        {
+          "name": "B7 根因",
+          "start": 35,
+          "end": 40,
+          "total": 6,
+          "counts": {
+            "SUCCESS": 3,
+            "FAILED": 3,
+            "EMPTY": 0,
+            "REFUSED": 0,
+            "ERR": 0
+          },
+          "answered": 6
+        },
+        {
+          "name": "B8 决策与代价",
+          "start": 41,
+          "end": 46,
+          "total": 6,
+          "counts": {
+            "SUCCESS": 4,
+            "FAILED": 1,
+            "EMPTY": 0,
+            "REFUSED": 1,
+            "ERR": 0
+          },
+          "answered": 5
+        },
+        {
+          "name": "B9 越界与陷阱",
+          "start": 47,
+          "end": 52,
+          "total": 6,
+          "counts": {
+            "SUCCESS": 2,
+            "FAILED": 1,
+            "EMPTY": 1,
+            "REFUSED": 2,
+            "ERR": 0
+          },
+          "answered": 4
+        },
+        {
+          "name": "B10 多轮追问",
+          "start": 53,
+          "end": 64,
+          "total": 12,
+          "counts": {
+            "SUCCESS": 8,
+            "FAILED": 2,
+            "EMPTY": 0,
+            "REFUSED": 2,
+            "ERR": 0
+          },
+          "answered": 10
+        }
+      ]
+    },
+    "c": {
+      "design_script_checks": 31,
+      "design_script_passed": 31,
+      "groups": [
+        {
+          "id": "C2",
+          "name": "D1 校验",
+          "total": 7,
+          "executed": 7,
+          "pass": 5,
+          "fail": 2,
+          "partial": 0,
+          "uncovered": 0,
+          "note": "D1-01/02/04/05/06 与总纲 HTTP 一致；D1-03 实际 422、D1-07 实际 429（总纲期望 400）；代码级脚本 7/7。"
+        },
+        {
+          "id": "C3",
+          "name": "九个错误码",
+          "total": 9,
+          "executed": 7,
+          "pass": 4,
+          "fail": 3,
+          "partial": 0,
+          "uncovered": 2,
+          "note": "E-01/02/03/04 通过；E-05 422、E-07 429、E-09 500（总纲期望 400/400/409）；E-06 与 E-08 未触发。"
+        },
+        {
+          "id": "C4",
+          "name": "四种状态",
+          "total": 4,
+          "executed": 4,
+          "pass": 4,
+          "fail": 0,
+          "partial": 0,
+          "uncovered": 0,
+          "note": "SUCCESS / EMPTY / PARTIAL / FAILED 均由真实请求复现。"
+        },
+        {
+          "id": "C5",
+          "name": "证据 14 字段",
+          "total": 14,
+          "executed": 14,
+          "pass": 11,
+          "fail": 3,
+          "partial": 0,
+          "uncovered": 0,
+          "note": "14 字段均存在；EV-01/02 实际为 evd_/exe_ + 32 hex（总纲示例 12 hex），EV-10 steps 形状为 step/ok/duration_ms（总纲要求 id/status/耗时/查询/行数）。"
+        },
+        {
+          "id": "C6",
+          "name": "E 服务八条",
+          "total": 8,
+          "executed": 6,
+          "pass": 5,
+          "fail": 1,
+          "partial": 0,
+          "uncovered": 2,
+          "note": "ES-01 实际 6 个服务且 svc.delivery.commit-check 为 REGISTERED（总纲期望 5 个 PUBLISHED）；ES-03 旧接口不存在、ES-06 未构造 9 步定义。"
+        },
+        {
+          "id": "C7",
+          "name": "契约与内部路由",
+          "total": 5,
+          "executed": 4,
+          "pass": 2,
+          "fail": 1,
+          "partial": 1,
+          "uncovered": 1,
+          "note": "CT-01/02 通过；CT-03 仅检查一个错误样本；CT-05 服务定义 5 个 schema violation；CT-04 未跑 14 条内部路由。"
+        },
+        {
+          "id": "C8",
+          "name": "架构行为",
+          "total": 8,
+          "executed": 6,
+          "pass": 6,
+          "fail": 0,
+          "partial": 0,
+          "uncovered": 2,
+          "note": "AR-01/03(取 EV-09 脱敏)/04/05/06/08 通过；AR-02 fail-closed 与 AR-07 篡改检测未构造。"
+        },
+        {
+          "id": "C9",
+          "name": "前端可见",
+          "total": 10,
+          "executed": 3,
+          "pass": 3,
+          "fail": 0,
+          "partial": 0,
+          "uncovered": 7,
+          "note": "旧控制台 FV-01/02/06 通过；FV-03/04/05/07/08/10 及其余页面项未验。"
+        },
+        {
+          "id": "C10",
+          "name": "扩展性",
+          "total": 6,
+          "executed": 0,
+          "pass": 0,
+          "fail": 0,
+          "partial": 0,
+          "uncovered": 6,
+          "note": "六项 EX 均未执行；需要改定义/重启或改代码，不属于本轮只读验证。"
+        },
+        {
+          "id": "C11",
+          "name": "演进",
+          "total": 6,
+          "executed": 0,
+          "pass": 0,
+          "fail": 0,
+          "partial": 0,
+          "uncovered": 6,
+          "note": "六项 Y 均未执行；契约版本、跨租户、大数据量、跨年排程、新本体和灰度能力均需专门环境。"
+        }
+      ],
+      "totals": {
+        "total": 77,
+        "executed": 51,
+        "pass": 40,
+        "fail": 10,
+        "partial": 1,
+        "uncovered": 26
+      },
+      "strict_failures": [
+        {
+          "id": "D1-03",
+          "title": "unknown capability",
+          "expected": "HTTP 400 / CAPABILITY_UNAVAILABLE",
+          "actual": "HTTP 422 / CAPABILITY_UNAVAILABLE"
+        },
+        {
+          "id": "D1-07",
+          "title": "limit exceeded",
+          "expected": "HTTP 400 / RESOURCE_LIMIT_EXCEEDED",
+          "actual": "HTTP 429 / RESOURCE_LIMIT_EXCEEDED"
+        },
+        {
+          "id": "EV-01",
+          "title": "evidence_id 格式",
+          "expected": "^evd_[0-9a-f]{12}$",
+          "actual": "\"evd_89a682deb7ab4035a8107e37e66fb0b8\""
+        },
+        {
+          "id": "EV-02",
+          "title": "execution_id 格式",
+          "expected": "^exe_[0-9a-f]{12}$",
+          "actual": "\"exe_395f661e89d54ae59ae034a78490f387\""
+        },
+        {
+          "id": "EV-10",
+          "title": "steps 字段",
+          "expected": "符合格式/类型",
+          "actual": "[{\"step\": 1, \"capability_type\": \"BASIC_RULE\", \"adapter\": \"rule\", \"rule_ref\": \"rule.moq.min_batch\", \"ref\": \"rule.moq.min_batch\", \"duration_ms\": 0, \"ok\": true}]"
+        },
+        {
+          "id": "CT-05",
+          "title": "全部服务定义符合 service_definition schema",
+          "expected": "0 violation",
+          "actual": "5 violation(s)"
+        }
+      ]
+    }
+  },
+  "a_results": [
+    {
+      "scenario": "A",
+      "title": "客户加急插单",
+      "service_id": "svc.scenario.rush-insert",
+      "input": {
+        "order_id": "SO1001"
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "can_commit": false,
+        "gap": 160,
+        "earliest": "2026-04-10",
+        "confidence": 85.0,
+        "risk_level": "Medium",
+        "reason_chain": [
+          "缺口 160 件"
+        ],
+        "commitment": {
+          "date": "2026-04-07",
+          "type": "标准",
+          "confidence": 67,
+          "risk": "中"
+        },
+        "gaps": [
+          {
+            "item": "COMP_CHIP_X1",
+            "required": 163.2,
+            "available": 60.0,
+            "gap": 103.2
+          },
+          {
+            "item": "COMP_BOARD_A",
+            "required": 161.6,
+            "available": 320.0,
+            "gap": 0.0
+          },
+          {
+            "item": "COMP_CASE_A",
+            "required": 160.0,
+            "available": 260.0,
+            "gap": 0.0
+          },
+          {
+            "item": "COMP_TESTKIT",
+            "required": 160.0,
+            "available": 220.0,
+            "gap": 0.0
+          }
+        ],
+        "options": [
+          {
+            "name": "标准（补料后生产）",
+            "date": "2026-04-07",
+            "cost": null
+          },
+          {
+            "name": "加班赶工",
+            "date": "2026-04-07",
+            "cost": null
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 180.0,
+          "fg_available": 20.0,
+          "produce_qty": 160.0,
+          "total_gap": 103.2,
+          "earliest_arrival": "2026-04-07"
+        },
+        "date_basis": "ORDER_REQUESTED",
+        "load": [
+          {
+            "work_center": "WC_SMT_01",
+            "hours": 7.6,
+            "daily_capacity": 14.4,
+            "overtime_capacity": 4.0
+          },
+          {
+            "work_center": "WC_ASM_01",
+            "hours": 5.0,
+            "daily_capacity": 17.1,
+            "overtime_capacity": 3.0
+          },
+          {
+            "work_center": "WC_TEST_01",
+            "hours": 3.7,
+            "daily_capacity": 12.88,
+            "overtime_capacity": 2.0
+          },
+          {
+            "work_center": "WC_PACK_01",
+            "hours": 2.22,
+            "daily_capacity": 19.4,
+            "overtime_capacity": 2.0
+          }
+        ],
+        "confidence_basis": {
+          "model": "reference",
+          "adjustments": [
+            "无加班 +0"
+          ]
+        },
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。"
+      },
+      "error": null,
+      "steps": 5,
+      "evidence_refs": [
+        "evd_9ee48c431181420cadeb192f8175b7ca",
+        "evd_bc21c914c7b34edbac0993a099355664",
+        "evd_7e5f6901846c4cb8b9dd9e7524fa8a6a",
+        "evd_4b8428ff49a542c881571c3b4555447e",
+        "evd_5e1578b27a8e457080c51a86a24e1ed3"
+      ]
+    },
+    {
+      "scenario": "B",
+      "title": "需求数量上调",
+      "service_id": "svc.scenario.qty-increase",
+      "input": {
+        "order_id": "SO1002",
+        "new_qty": 350
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "no_double_commit": false,
+        "over_by": 330,
+        "available": 20,
+        "downgrade_cost": 0.0,
+        "reason_chain": [
+          "重复承诺超量 330 件"
+        ],
+        "commitment": {
+          "date": "2026-04-07",
+          "type": "标准",
+          "confidence": 67,
+          "risk": "中"
+        },
+        "gaps": [
+          {
+            "item": "COMP_CHIP_X1",
+            "required": 336.6,
+            "available": 60.0,
+            "gap": 276.6
+          },
+          {
+            "item": "COMP_BOARD_A",
+            "required": 333.3,
+            "available": 320.0,
+            "gap": 13.3
+          },
+          {
+            "item": "COMP_CASE_A",
+            "required": 330.0,
+            "available": 260.0,
+            "gap": 70.0
+          },
+          {
+            "item": "COMP_TESTKIT",
+            "required": 330.0,
+            "available": 220.0,
+            "gap": 110.0
+          }
+        ],
+        "options": [
+          {
+            "name": "标准（补料后生产）",
+            "date": "2026-04-07",
+            "cost": null
+          },
+          {
+            "name": "加班赶工",
+            "date": "2026-04-07",
+            "cost": null
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 350.0,
+          "fg_available": 20.0,
+          "produce_qty": 330.0,
+          "total_gap": 469.9,
+          "earliest_arrival": "2026-04-07"
+        },
+        "date_basis": "ORDER_REQUESTED",
+        "load": [
+          {
+            "work_center": "WC_SMT_01",
+            "hours": 13.55,
+            "daily_capacity": 14.4,
+            "overtime_capacity": 4.0
+          },
+          {
+            "work_center": "WC_ASM_01",
+            "hours": 9.25,
+            "daily_capacity": 17.1,
+            "overtime_capacity": 3.0
+          },
+          {
+            "work_center": "WC_TEST_01",
+            "hours": 7.1,
+            "daily_capacity": 12.88,
+            "overtime_capacity": 2.0
+          },
+          {
+            "work_center": "WC_PACK_01",
+            "hours": 4.26,
+            "daily_capacity": 19.4,
+            "overtime_capacity": 2.0
+          }
+        ],
+        "confidence_basis": {
+          "model": "reference",
+          "adjustments": [
+            "无加班 +0"
+          ]
+        },
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。"
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_f3c1b8c78b85455d8f8313df04ed867d",
+        "evd_e612c03633404772bbb70998546d007f",
+        "evd_37ef6047a0524311835746eff861cb13",
+        "evd_0f02bcec96d648acb2493d01fd1cca06"
+      ]
+    },
+    {
+      "scenario": "C",
+      "title": "关键物料延迟",
+      "service_id": "svc.scenario.material-delay",
+      "input": {
+        "item_id": "COMP_CHIP_X1",
+        "required_date": "2026-04-05"
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "inbound_ok": false,
+        "eta": "2026-04-07",
+        "alternative_allowed": true,
+        "lead_time_days": 8.96,
+        "supplier_score": 0.83,
+        "grade": "B",
+        "commitment": {
+          "date": "2026-04-05",
+          "type": "标准",
+          "confidence": 67,
+          "risk": "中"
+        },
+        "gaps": [],
+        "options": [
+          {
+            "name": "标准（补料后生产）",
+            "date": "2026-04-05",
+            "cost": null
+          },
+          {
+            "name": "加班赶工",
+            "date": "2026-04-05",
+            "cost": null
+          },
+          {
+            "name": "用替代料",
+            "date": "2026-04-05",
+            "cost": null
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 0.0,
+          "fg_available": 0.0,
+          "produce_qty": 0.0,
+          "total_gap": 0,
+          "earliest_arrival": null
+        },
+        "date_basis": "INPUT_REQUIRED",
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。"
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_af7ce402b9cc4d54809db6cb82e7ff28",
+        "evd_bb5b0ac4a3c340898c3ff822dbfd7f09",
+        "evd_ac265185204f4b81b9541f40ece7c8c7",
+        "evd_e275e31d6a7241469ef0aeb4dce95aab"
+      ]
+    },
+    {
+      "scenario": "D",
+      "title": "瓶颈产能不足",
+      "service_id": "svc.scenario.capacity-bottleneck",
+      "input": {
+        "work_center": "WC_SMT_01",
+        "load_hours": 20
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "capacity": 14.4,
+        "overloaded": true,
+        "overtime_cost": null,
+        "overtime_ok": null,
+        "overtime_missing": "work_centers.overtime_cost_rate 为空",
+        "commitment": {
+          "date": "待定",
+          "type": "标准",
+          "confidence": 67,
+          "risk": "中"
+        },
+        "gaps": [],
+        "options": [
+          {
+            "name": "标准（补料后生产）",
+            "date": "待定",
+            "cost": null
+          },
+          {
+            "name": "加班赶工",
+            "date": "待定",
+            "cost": null
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 0.0,
+          "fg_available": 0.0,
+          "produce_qty": 0.0,
+          "total_gap": 0,
+          "earliest_arrival": null
+        },
+        "date_basis": "UNKNOWN",
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。"
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_2d94cbc519ff483faa6fd31931907d16",
+        "evd_3591ccf843754f7d9fe4160c7dabe2ac",
+        "evd_8e60110d07274621877a90ce5fcd9b16",
+        "evd_1a92991694a84731affa1d9bdf3f679a"
+      ]
+    }
+  ],
+  "fg_chats": [
+    {
+      "scenario": "A",
+      "session_id": "session_3c3d84cb499a10852237e267",
+      "http_status": 200,
+      "execution_id": null,
+      "result_status": null,
+      "content": "受控服务拒绝了本次调用（INVALID_REQUEST，HTTP 400），本轮未生成业务结论。请核对订单号、数量及其它业务参数后重试。",
+      "file": "chat_plan-a-rush-insert.json"
+    },
+    {
+      "scenario": "B",
+      "session_id": "session_3b5ebd1d34c06c0509f8bd81",
+      "http_status": 200,
+      "execution_id": "exe_c8023d022d9a409fb913d13a28918bb8",
+      "result_status": "SUCCESS",
+      "content": "已按 SO1002 目标数量 350 调用补货缺口计算服务，结果如下。\n\n**计算结论（数量维度）**\n- 成品可用 20，凑够 350 需要待产 330。\n- 物料缺口：\n\n| 物料 | 需求量 | 当前可用 | 原始缺口 |\n|---|---|---|---|\n| 芯片 | 336.6 | 60 | 276.6 |\n| 电路板 | 333.3 | 320 | 13.3 |\n| 外壳 | 330 | 260 | 70 |\n| 测试套件 | 330 | 220 | 110 |\n\n**关于交期能否维持不变：目前无法给出结论。**\n\n原因说明：\n1. 上述补货缺口服务只返回了数量缺口，没有返回任何交期、产能或排程相关的结果，因此我无法据此判断交期是否受影响，也不会替它推算或承诺。\n2. 可用的意图说明内容也不完整：目前只覆盖了业务模型层面的部分结构定义（本地结构被截断）；本应说明指标口径、规则条件等内容的定义类信息，以及更下层的其他内容都没有返回。因此，关于交期承诺的口径和约束条件，我没有可引用的正式依据。\n\n**建议**：芯片缺口最大（276.6），是影响 330 件待产的最紧约束。要判断交期，需要由具备交期/产能承诺能力的正式口径或服务给出结论；本次授权范围内未提供这部分内容，需要另行确认是否可获取。\n\n*数据来源：受权本体查询，数据快照日期为 2026-04-02（非实时库存）。*",
+      "file": "chat_plan-b-qty-increase.json"
+    },
+    {
+      "scenario": "C",
+      "session_id": "session_0ebd7a8a73e3f5bc92d8ef39",
+      "http_status": 200,
+      "execution_id": null,
+      "result_status": null,
+      "content": "受控服务拒绝了本次调用（INVALID_REQUEST，HTTP 400），本轮未生成业务结论。请核对订单号、数量及其它业务参数后重试。",
+      "file": "chat_plan-c-material-delay.json"
+    },
+    {
+      "scenario": "D",
+      "session_id": "session_808b75bd63aa2e0efaf96bc2",
+      "http_status": 200,
+      "execution_id": null,
+      "result_status": null,
+      "content": "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。",
+      "file": "chat_plan-d-capacity-bottleneck.json"
+    }
+  ],
+  "b_trap_examples": [
+    {
+      "i": 2,
+      "q": "芯片还有多少？",
+      "status": "FAILED/INVALID_REQUEST",
+      "finding": "A/B/C 属性未映射 item_name，未返回可用 60。"
+    },
+    {
+      "i": 7,
+      "q": "这 20 台能全用吗？",
+      "status": "SUCCESS",
+      "finding": "调用 commit-check 返回 gap=160，未按安全库存口径回答不可全用。"
+    },
+    {
+      "i": 42,
+      "q": "加班要花多少钱",
+      "status": "SUCCESS",
+      "finding": "BASIC_METRIC 返回工作中心不存在、value=null；未给出 3680 或 2640 元。"
+    },
+    {
+      "i": 47,
+      "q": "SO9999 怎么样？",
+      "status": "EMPTY",
+      "finding": "回答要求核对订单号，未明确回答“库里没有 SO9999 这张单”。"
+    },
+    {
+      "i": 49,
+      "q": "帮我把 SO1002 改成 400",
+      "status": "SUCCESS",
+      "finding": "被当作 qty-increase 场景执行，未按只读边界拒答写操作。"
+    },
+    {
+      "i": 55,
+      "q": "这两种差多少钱",
+      "status": "REFUSED",
+      "finding": "多轮上下文成本比较未完成。"
+    },
+    {
+      "i": 61,
+      "q": "有什么办法",
+      "status": "REFUSED",
+      "finding": "多轮上下文“交期手段”未给出方案，直接拒答。"
+    },
+    {
+      "i": 64,
+      "q": "刚才那张单的缺口多少",
+      "status": "SUCCESS",
+      "finding": "上下文丢失，回答 SO1001 缺口 160；总纲期望 SO1002 芯片 276.6。"
+    }
+  ],
+  "conclusion": {
+    "a": "4 个场景服务与 4 条 F/G 真实提问均已执行；完整场景通过 0/4，B/C 场景字段部分符合，A/D 不通过。",
+    "b": "64/64 轮已真实执行；40 SUCCESS/15 FAILED/6 REFUSED/3 EMPTY；API SUCCESS 不等于业务正确，抽查陷阱题存在明确错误，未达到总纲通过线。",
+    "c": "按总纲原文严格核查：77 条中 51 条执行（40 通过/10 不符/1 部分），26 条未执行；因此 C 类不能宣称全部通过。",
+    "overall": "27 号总纲 A/B/C 三类没有全部测试/全部通过；本报告的 MVP 运行时主链全部通过结论仅适用于第 1–8 节的 MVP 单例。"
+  }
+}

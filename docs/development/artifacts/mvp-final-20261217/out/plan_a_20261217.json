@@ -1,0 +1,346 @@
+{
+  "base": "http://127.0.0.1:8033",
+  "results": [
+    {
+      "scenario": "A",
+      "title": "客户加急插单",
+      "service_id": "svc.scenario.rush-insert",
+      "input": {
+        "order_id": "SO1001"
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "can_commit": false,
+        "gap": 160,
+        "earliest": "2026-04-10",
+        "confidence": 85.0,
+        "risk_level": "Medium",
+        "reason_chain": [
+          "缺口 160 件"
+        ],
+        "commitment": {
+          "date": "2026-04-07",
+          "type": "标准",
+          "confidence": 67,
+          "risk": "中"
+        },
+        "gaps": [
+          {
+            "item": "COMP_CHIP_X1",
+            "required": 163.2,
+            "available": 60.0,
+            "gap": 103.2
+          },
+          {
+            "item": "COMP_BOARD_A",
+            "required": 161.6,
+            "available": 320.0,
+            "gap": 0.0
+          },
+          {
+            "item": "COMP_CASE_A",
+            "required": 160.0,
+            "available": 260.0,
+            "gap": 0.0
+          },
+          {
+            "item": "COMP_TESTKIT",
+            "required": 160.0,
+            "available": 220.0,
+            "gap": 0.0
+          }
+        ],
+        "options": [
+          {
+            "name": "标准（补料后生产）",
+            "date": "2026-04-07",
+            "cost": null
+          },
+          {
+            "name": "加班赶工",
+            "date": "2026-04-07",
+            "cost": null
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 180.0,
+          "fg_available": 20.0,
+          "produce_qty": 160.0,
+          "total_gap": 103.2,
+          "earliest_arrival": "2026-04-07"
+        },
+        "date_basis": "ORDER_REQUESTED",
+        "load": [
+          {
+            "work_center": "WC_SMT_01",
+            "hours": 7.6,
+            "daily_capacity": 14.4,
+            "overtime_capacity": 4.0
+          },
+          {
+            "work_center": "WC_ASM_01",
+            "hours": 5.0,
+            "daily_capacity": 17.1,
+            "overtime_capacity": 3.0
+          },
+          {
+            "work_center": "WC_TEST_01",
+            "hours": 3.7,
+            "daily_capacity": 12.88,
+            "overtime_capacity": 2.0
+          },
+          {
+            "work_center": "WC_PACK_01",
+            "hours": 2.22,
+            "daily_capacity": 19.4,
+            "overtime_capacity": 2.0
+          }
+        ],
+        "confidence_basis": {
+          "model": "reference",
+          "adjustments": [
+            "无加班 +0"
+          ]
+        },
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。"
+      },
+      "error": null,
+      "steps": 5,
+      "evidence_refs": [
+        "evd_9ee48c431181420cadeb192f8175b7ca",
+        "evd_bc21c914c7b34edbac0993a099355664",
+        "evd_7e5f6901846c4cb8b9dd9e7524fa8a6a",
+        "evd_4b8428ff49a542c881571c3b4555447e",
+        "evd_5e1578b27a8e457080c51a86a24e1ed3"
+      ]
+    },
+    {
+      "scenario": "B",
+      "title": "需求数量上调",
+      "service_id": "svc.scenario.qty-increase",
+      "input": {
+        "order_id": "SO1002",
+        "new_qty": 350
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "no_double_commit": false,
+        "over_by": 330,
+        "available": 20,
+        "downgrade_cost": 0.0,
+        "reason_chain": [
+          "重复承诺超量 330 件"
+        ],
+        "commitment": {
+          "date": "2026-04-07",
+          "type": "标准",
+          "confidence": 67,
+          "risk": "中"
+        },
+        "gaps": [
+          {
+            "item": "COMP_CHIP_X1",
+            "required": 336.6,
+            "available": 60.0,
+            "gap": 276.6
+          },
+          {
+            "item": "COMP_BOARD_A",
+            "required": 333.3,
+            "available": 320.0,
+            "gap": 13.3
+          },
+          {
+            "item": "COMP_CASE_A",
+            "required": 330.0,
+            "available": 260.0,
+            "gap": 70.0
+          },
+          {
+            "item": "COMP_TESTKIT",
+            "required": 330.0,
+            "available": 220.0,
+            "gap": 110.0
+          }
+        ],
+        "options": [
+          {
+            "name": "标准（补料后生产）",
+            "date": "2026-04-07",
+            "cost": null
+          },
+          {
+            "name": "加班赶工",
+            "date": "2026-04-07",
+            "cost": null
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 350.0,
+          "fg_available": 20.0,
+          "produce_qty": 330.0,
+          "total_gap": 469.9,
+          "earliest_arrival": "2026-04-07"
+        },
+        "date_basis": "ORDER_REQUESTED",
+        "load": [
+          {
+            "work_center": "WC_SMT_01",
+            "hours": 13.55,
+            "daily_capacity": 14.4,
+            "overtime_capacity": 4.0
+          },
+          {
+            "work_center": "WC_ASM_01",
+            "hours": 9.25,
+            "daily_capacity": 17.1,
+            "overtime_capacity": 3.0
+          },
+          {
+            "work_center": "WC_TEST_01",
+            "hours": 7.1,
+            "daily_capacity": 12.88,
+            "overtime_capacity": 2.0
+          },
+          {
+            "work_center": "WC_PACK_01",
+            "hours": 4.26,
+            "daily_capacity": 19.4,
+            "overtime_capacity": 2.0
+          }
+        ],
+        "confidence_basis": {
+          "model": "reference",
+          "adjustments": [
+            "无加班 +0"
+          ]
+        },
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。"
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_f3c1b8c78b85455d8f8313df04ed867d",
+        "evd_e612c03633404772bbb70998546d007f",
+        "evd_37ef6047a0524311835746eff861cb13",
+        "evd_0f02bcec96d648acb2493d01fd1cca06"
+      ]
+    },
+    {
+      "scenario": "C",
+      "title": "关键物料延迟",
+      "service_id": "svc.scenario.material-delay",
+      "input": {
+        "item_id": "COMP_CHIP_X1",
+        "required_date": "2026-04-05"
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "inbound_ok": false,
+        "eta": "2026-04-07",
+        "alternative_allowed": true,
+        "lead_time_days": 8.96,
+        "supplier_score": 0.83,
+        "grade": "B",
+        "commitment": {
+          "date": "2026-04-05",
+          "type": "标准",
+          "confidence": 67,
+          "risk": "中"
+        },
+        "gaps": [],
+        "options": [
+          {
+            "name": "标准（补料后生产）",
+            "date": "2026-04-05",
+            "cost": null
+          },
+          {
+            "name": "加班赶工",
+            "date": "2026-04-05",
+            "cost": null
+          },
+          {
+            "name": "用替代料",
+            "date": "2026-04-05",
+            "cost": null
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 0.0,
+          "fg_available": 0.0,
+          "produce_qty": 0.0,
+          "total_gap": 0,
+          "earliest_arrival": null
+        },
+        "date_basis": "INPUT_REQUIRED",
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。"
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_af7ce402b9cc4d54809db6cb82e7ff28",
+        "evd_bb5b0ac4a3c340898c3ff822dbfd7f09",
+        "evd_ac265185204f4b81b9541f40ece7c8c7",
+        "evd_e275e31d6a7241469ef0aeb4dce95aab"
+      ]
+    },
+    {
+      "scenario": "D",
+      "title": "瓶颈产能不足",
+      "service_id": "svc.scenario.capacity-bottleneck",
+      "input": {
+        "work_center": "WC_SMT_01",
+        "load_hours": 20
+      },
+      "http_status": 200,
+      "status": "SUCCESS",
+      "data": {
+        "capacity": 14.4,
+        "overloaded": true,
+        "overtime_cost": null,
+        "overtime_ok": null,
+        "overtime_missing": "work_centers.overtime_cost_rate 为空",
+        "commitment": {
+          "date": "待定",
+          "type": "标准",
+          "confidence": 67,
+          "risk": "中"
+        },
+        "gaps": [],
+        "options": [
+          {
+            "name": "标准（补料后生产）",
+            "date": "待定",
+            "cost": null
+          },
+          {
+            "name": "加班赶工",
+            "date": "待定",
+            "cost": null
+          }
+        ],
+        "gaps_basis": {
+          "base_qty": 0.0,
+          "fg_available": 0.0,
+          "produce_qty": 0.0,
+          "total_gap": 0,
+          "earliest_arrival": null
+        },
+        "date_basis": "UNKNOWN",
+        "commitment_note": "缺口口径与参考引擎一致；承诺日取缺口子件最晚到货日，置信度按缺口比例估算，仍待产品确认。"
+      },
+      "error": null,
+      "steps": 4,
+      "evidence_refs": [
+        "evd_2d94cbc519ff483faa6fd31931907d16",
+        "evd_3591ccf843754f7d9fe4160c7dabe2ac",
+        "evd_8e60110d07274621877a90ce5fcd9b16",
+        "evd_1a92991694a84731affa1d9bdf3f679a"
+      ]
+    }
+  ]
+}

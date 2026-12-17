@@ -55,6 +55,11 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
   UI 可见；D/E 任务/证据保留 F/G 关联；C2 回执 `call_id` 对齐；B2/B3 上下文
   授权读取 200，D/E B2 指标直连 HTTP 200 / SUCCESS。A1/B1 实时编制、完整
   B2/B3/C1 多内容族装配和生产身份仍为平台/环境边界。
+- 2026-12-17 晚间按《27_测试总纲_三大类_20261127》追加覆盖核查并更新报告第 9
+  节：A 类 4 个场景服务 + 4 条 F/G 提问已执行但完整通过 0/4；B 类 64/64 轮已执行
+  但 API 状态为 40 SUCCESS / 15 FAILED / 6 REFUSED / 3 EMPTY，抽查存在明确错误；
+  C 类 77 条执行 51 条（40 通过 / 10 不符 / 1 部分），26 条未执行。该总纲没有
+  全部测试/全部通过；MVP 运行时主链结论仅适用于报告第 1–8 节。
 
 | [`ISSUE-013-cost-master-data-gap.md`](ISSUE-013-cost-master-data-gap.md) | [#373](https://github.com/Jacksonhuf/enterprise_ai/issues/373) | D/E | 待补数据 | 成本主数据缺失（加班费率/物料单价） |
 | [`ISSUE-014-a1-asset-seeding.md`](ISSUE-014-a1-asset-seeding.md) | [#374](https://github.com/Jacksonhuf/enterprise_ai/issues/374) | A/B/C | 代码已交付，待真库验收 | A1 资产登记缺失，A4 目录恒为空 |

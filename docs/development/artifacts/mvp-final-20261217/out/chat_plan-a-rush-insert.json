@@ -1,0 +1,66 @@
+{
+ "case": "CHAT-plan-a-rush-insert",
+ "query": "VIP客户华东终端临时插单300台，最早什么时候能交？",
+ "session_id": "session_3c3d84cb499a10852237e267",
+ "http_status": 200,
+ "elapsed_ms": 28225,
+ "events": [
+  {
+   "event": "agent_query",
+   "data": {
+    "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+    "message_id": "message_ae2c1554913b2cbb957fb759",
+    "query": "VIP客户华东终端临时插单300台，最早什么时候能交？",
+    "turn_id": "turn_add31787def992aafb7c0815"
+   }
+  },
+  {
+   "event": "answer",
+   "data": {
+    "authorization_profile": 1,
+    "id": "message_ae2c1554913b2cbb957fb759",
+    "session_id": "session_3c3d84cb499a10852237e267",
+    "role": "assistant",
+    "content": "受控服务拒绝了本次调用（INVALID_REQUEST，HTTP 400），本轮未生成业务结论。请核对订单号、数量及其它业务参数后重试。",
+    "created_at": "2026-12-17T11:34:11.028707608Z",
+    "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+    "turn_id": "turn_add31787def992aafb7c0815",
+    "is_completed": true
+   }
+  },
+  {
+   "event": "done",
+   "data": {
+    "done": true,
+    "message_id": "message_ae2c1554913b2cbb957fb759"
+   }
+  }
+ ],
+ "answer": {
+  "authorization_profile": 1,
+  "id": "message_ae2c1554913b2cbb957fb759",
+  "session_id": "session_3c3d84cb499a10852237e267",
+  "role": "assistant",
+  "content": "受控服务拒绝了本次调用（INVALID_REQUEST，HTTP 400），本轮未生成业务结论。请核对订单号、数量及其它业务参数后重试。",
+  "created_at": "2026-12-17T11:34:11.028707608Z",
+  "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+  "turn_id": "turn_add31787def992aafb7c0815",
+  "is_completed": true
+ },
+ "trace": [
+  {
+   "at": "2026-12-17T11:34:39.237Z",
+   "module": "F/G",
+   "action": "agent_chat",
+   "result": "OK",
+   "trace_id": "request_43d1ae8b66801b0f2cea0ed2",
+   "request_id": "request_43d1ae8b66801b0f2cea0ed2",
+   "input": {
+    "session_id": "session_3c3d84cb499a10852237e267"
+   },
+   "output": {
+    "http_status": 200
+   }
+  }
+ ]
+}
