@@ -91,7 +91,7 @@
           :theme="resultNotice(m)?.tone"
           :message="resultNotice(m)?.message"
         />
-        <div v-if="m.result?.result?.rows && m.result?.result?.columns" class="result-card">
+        <div v-if="m.result?.result?.rows && m.result?.result?.columns && !hiddenStructuredResults.has(m.id)" class="result-card">
           <header v-if="replenishmentAnswers.get(m.id)" class="replenishment-conclusion">
             <h3>结论</h3>
             <p><strong>{{ replenishmentAnswers.get(m.id)?.conclusion }}</strong></p>
@@ -376,7 +376,7 @@ import {
 import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
-import { replenishmentAnswer } from "../replenishmentAnswer";
+import { isMetaFollowUp, replenishmentAnswer } from "../replenishmentAnswer";
 import { serviceResultNotice } from "../serviceResultNotice";
 import {
   remoteCancelNotice,
@@ -545,7 +545,29 @@ const history = reactive(new MessageHistory(cursor => {
   });
 }));
 const messages = computed(() => history.items);
-const replenishmentAnswers = computed(() => new Map(messages.value.map(m => [m.id, replenishmentAnswer(m)])));
+const replenishmentState = computed(() => {
+  const answers = new Map<string, ReturnType<typeof replenishmentAnswer>>();
+  const hiddenResults = new Set<string>();
+  let lastUserQuestion = "";
+  for (const message of messages.value) {
+    if (message.role === "user") {
+      lastUserQuestion = message.content ?? "";
+      continue;
+    }
+    const answer = replenishmentAnswer(message, lastUserQuestion);
+    answers.set(message.id, answer);
+    if (
+      !answer
+      && isMetaFollowUp(lastUserQuestion)
+      && message.result?.service_ref?.service_id === "replenishment-gap"
+    ) {
+      hiddenResults.add(message.id);
+    }
+  }
+  return { answers, hiddenResults };
+});
+const replenishmentAnswers = computed(() => replenishmentState.value.answers);
+const hiddenStructuredResults = computed(() => replenishmentState.value.hiddenResults);
 const initialLoading = ref(true);
 const sendBlocked = computed(() => initialLoading.value || !!loadError.value || running.value ||
   stopping.value || recovering.value || recoveryPending.value);

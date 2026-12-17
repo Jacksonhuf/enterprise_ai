@@ -4,6 +4,22 @@ const replenishmentColumns = ["物料", "需求量", "当前可用", "原始缺�
 const amount = (value: unknown): boolean =>
   (typeof value === "string" || typeof value === "number") && /^\d+(?:\.\d+)?$/.test(String(value));
 
+const hardMetaQuestion = /什么意思|解释|为什么|怎么算|怎么来的|口径|来源|依据|限制|说明|含义|可信|靠谱|复核|如何理解/;
+const contextQuestion = /上下文/;
+const calculationQuestion = /多少|计算|重算|再算|算一下|算一次|查一下|核对|缺口|物料|需求|数量|订单|插单|延迟|上调|下调|改成|改为|增加到|提高到/;
+
+/**
+ * Ask about the previous answer rather than requesting a new gap calculation.
+ * These follow-ups must show the model's explanatory text instead of
+ * replacing it with another copy of the replenishment service result.
+ */
+export function isMetaFollowUp(question?: string): boolean {
+  const text = (question ?? "").trim();
+  if (!text) return false;
+  if (hardMetaQuestion.test(text)) return true;
+  return contextQuestion.test(text) && !calculationQuestion.test(text);
+}
+
 function contextNote(content?: string): string {
   return (content ?? "")
     .split(/\r?\n\s*\r?\n/)
@@ -53,7 +69,8 @@ export function replenishmentAnswer(message: {
   content_redacted?: boolean;
   result?: ServiceResult | null;
   context_summaries?: ContextSummary[];
-}) {
+}, question?: string) {
+  if (isMetaFollowUp(question)) return null;
   const response = message.result;
   const table = response?.result;
   if (message.role !== "assistant" || message.content_redacted || response?.status !== "SUCCESS"

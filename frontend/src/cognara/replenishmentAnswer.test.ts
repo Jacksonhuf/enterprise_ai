@@ -94,3 +94,21 @@ test("non-replenishment messages and unverified or malformed results keep their 
     { ...message, result: { ...result, result: { ...table, rows: [["芯片", "1", "2", "未知"]] } } },
   ]) assert.equal(replenishmentAnswer(item), null);
 });
+
+test("meta follow-ups keep the model explanation instead of repeating the structured gap result", () => {
+  for (const question of [
+    "这是什么意思：本次资产上下文范围：已提供：业务语义模型；未随上下文提供：业务运营资产、业务推理与行动资产、数据资源。",
+    "查看本次计算的来源与限制",
+    "为什么芯片缺口会这样",
+  ]) {
+    assert.equal(replenishmentAnswer(message, question), null, question);
+  }
+});
+
+test("a calculation request that mentions the asset context still uses the structured result", () => {
+  const view = replenishmentAnswer(
+    message,
+    "SO1002需求增加到350后，有多少物料缺口？请先读取资产上下文再计算。",
+  );
+  assert.equal(view?.conclusion, "已核对 2 种物料，其中 1 种有原始缺口。");
+});
