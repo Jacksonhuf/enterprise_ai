@@ -4,11 +4,21 @@
 <style>
 :root{--ink:#182230;--muted:#5c6878;--line:#dbe2ea;--paper:#f5f8fc;--card:#fff;--blue:#1769aa;--green:#18734a;--amber:#a85d00;--red:#a72c36;--gray:#667085}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding-left:252px}
 .wrap{max-width:1500px;margin:0 auto;padding:26px 30px 60px}
+.sidebar{position:fixed;top:0;left:0;width:232px;height:100vh;overflow-y:auto;background:#fff;border-right:1px solid var(--line);padding:16px 10px 28px;z-index:30;box-shadow:1px 0 0 rgba(16,36,58,.03)}
+.sidebar-title{font-size:13px;font-weight:800;color:#10243a;padding:4px 8px 8px;border-bottom:1px solid #edf1f6;margin-bottom:8px}
+.sidebar nav ol{list-style:none;margin:0;padding:0}
+.sidebar nav li{margin:2px 0}
+.sidebar nav a{display:block;padding:4px 7px;border-radius:5px;color:#42526b;font-size:12px;line-height:1.35}
+.sidebar nav a.lvl-3{padding-left:18px;font-size:11.4px;color:#5c6878}
+.sidebar nav a:hover{background:#eef5fb;text-decoration:none}
+.sidebar nav a.active{background:#e8f3fc;color:#0f4c81;font-weight:700}
+.sidebar .back-top{display:inline-block;margin:10px 8px 0;font-size:12px}
 h1{font-size:28px;line-height:1.35;margin:0 0 14px;color:#10243a;border-bottom:3px solid var(--blue);padding-bottom:12px}
-h2{font-size:20px;margin:34px 0 10px;border-bottom:2px solid #e3eaf2;padding-bottom:6px;color:#17476d}
-h3{font-size:16px;margin:16px 0 8px;color:#10243a}
+h2{font-size:20px;margin:34px 0 10px;border-bottom:2px solid #e3eaf2;padding-bottom:6px;color:#17476d;scroll-margin-top:18px}
+h3{font-size:16px;margin:16px 0 8px;color:#10243a;scroll-margin-top:18px}
 p{margin:8px 0}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.92em;background:#eef2f6;border:1px solid #e0e7ef;border-radius:4px;padding:1px 4px;word-break:break-word}
 pre.code{background:#10243a;color:#e9f1fa;padding:13px 15px;border-radius:8px;overflow:auto;line-height:1.5;font-size:12px;max-height:520px}
@@ -48,10 +58,16 @@ figcaption{font-size:12px;color:var(--muted);margin-top:8px}
 details{margin:10px 0;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#fff}
 summary{cursor:pointer;color:#17476d;font-weight:600}
 .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:4px;background:#eef5fb;color:#17476d;margin-right:6px}
-@media(max-width:1100px){.step-grid{grid-template-columns:1fr}.summary-grid{grid-template-columns:1fr}.figure-row{grid-template-columns:1fr}.wrap{padding:18px 14px 40px}}
-@media print{body{background:#fff}.wrap{max-width:none;padding:0}.table-wrap{overflow:visible}.step-card{break-inside:avoid}}
+@media(max-width:1100px){body{padding-left:0}.sidebar{display:none}.step-grid{grid-template-columns:1fr}.summary-grid{grid-template-columns:1fr}.figure-row{grid-template-columns:1fr}.wrap{padding:18px 14px 40px}}
+@media print{body{background:#fff;padding-left:0}.sidebar{display:none}.wrap{max-width:none;padding:0}.table-wrap{overflow:visible}.step-card{break-inside:avoid}}
 </style></head>
-<body><main class="wrap">
+<body>
+<aside class="sidebar" id="report-sidebar" aria-label="报告目录">
+  <div class="sidebar-title">报告目录</div>
+  <nav id="report-toc" aria-label="章节导航"></nav>
+  <a class="back-top" href="#top">↑ 回到顶部</a>
+</aside>
+<main class="wrap" id="top">
 <h1>MVP 端到端联调测试报告（最终版）</h1>
 <p class="meta">MVP 运行时单一示例逐步审查 · 测试窗口 2026-12-17 00:46:43–2026-12-17 00:47:43（Asia/Shanghai；trace UTC 2026-12-16 16:46–16:47） · 开发分支 <code>feature/e2e-fullstack-integration-20261209</code> · MVP 代码修复 <code>04225b2</code> · 当前架构验收代码 <code>cbfe4bc</code> · 报告生成 2026-12-17 00:53:56</p>
 <blockquote>
@@ -377,4 +393,39 @@ summary{cursor:pointer;color:#17476d;font-weight:600}
 <li><strong>A 类验收路径</strong>：当前架构下 A 的 F/G 业务验收由 ATP 验收 harness 完成；D/E reference ATP 服务输出与 harness 答复双向核对。原 MVP 应用只承担 B1 补货缺口单例，不冒充完整 ATP 场景入口。</li>
 </ul>
 <p class="note">当前架构验收汇总：<a href="artifacts/mvp-final-20261217/out/plan_current_acceptance_20261217.json">out/plan_current_acceptance_20261217.json</a>；当前修订版总纲：<a href="27_测试总纲_三大类_20261127.html">27_测试总纲_三大类_20261127.html</a>。历史覆盖文件仍保留在 <code>out/plan_coverage_20261217.json</code>，仅作为上一轮原文口径记录。</p>
-</main></body></html>
+</main><script>
+(function () {
+  var main = document.querySelector('main');
+  var nav = document.getElementById('report-toc');
+  if (!main || !nav) return;
+  var headings = Array.prototype.slice.call(main.querySelectorAll('h2, h3'));
+  var list = document.createElement('ol');
+  var links = [];
+  headings.forEach(function (heading, index) {
+    if (!heading.id) heading.id = 'section-' + index;
+    var item = document.createElement('li');
+    var link = document.createElement('a');
+    link.href = '#' + heading.id;
+    link.textContent = heading.textContent.replace(/\s+/g, ' ').trim();
+    link.className = heading.tagName === 'H3' ? 'lvl-3' : 'lvl-2';
+    link.setAttribute('data-target', heading.id);
+    item.appendChild(link);
+    list.appendChild(item);
+    links.push(link);
+  });
+  nav.appendChild(list);
+  function updateActive() {
+    var active = headings.length ? headings[0].id : '';
+    for (var i = 0; i < headings.length; i++) {
+      if (headings[i].getBoundingClientRect().top <= 120) active = headings[i].id;
+      else break;
+    }
+    links.forEach(function (link) {
+      link.classList.toggle('active', link.getAttribute('data-target') === active);
+    });
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  window.addEventListener('resize', updateActive);
+  updateActive();
+})();
+</script></body></html>

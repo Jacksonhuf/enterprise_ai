@@ -49,7 +49,7 @@
   .side .g.sec{font-size:11px;color:#0b5c47;background:#eefaf6;border-radius:6px;padding:5px 8px;margin:14px 0 3px;font-weight:700}
 </style></head><body><div class="wrap">
 
-<h1>测试总纲</h1>
+<h1>测试总纲（题目、判据与当前架构修订；不是测试报告）</h1>
 <div class="sub">三大类：<b>场景验证 4 个</b> · <b>发散问答 56 问</b> · <b>设计验收 77 条</b> · 全部基于 Onto-SupplyChain 数据与 <code>ontoexec</code> 真实设计</div>
 
 <div class="layout">
@@ -59,7 +59,7 @@
 </nav>
 <main>
 <div class="quote" style="margin:14px 0">
-  <b>2026-12-17 当前架构验收修订：</b> 按用户选择，27 号总纲的过时判据已按当前架构更新（A 使用 D/E reference ATP + F/G ATP 验收 harness；B 使用参考 ATP 引擎 + 真实模型 64 轮；C 的接口、状态码、ID 格式、服务目录、schema、前端、扩展、演进项按现行平台重基线）。当前结果：<b>A 4/4、B 64/64（128/128，0 危险）、C 77/77，全部通过</b>。完整证据见最终报告第 9 节。原 2026-11-27 的 C 类逐条明细保留为历史设计基线；其与现行架构不一致的条目以本页 C12 汇总及最终报告为准。
+  <b>2026-12-17 当前架构验收修订：</b> 本文件是测试总纲，不是测试报告；按用户选择，27 号总纲的过时判据已按当前架构更新（A 使用 D/E reference ATP + F/G ATP 验收 harness；B 使用参考 ATP 引擎 + 真实模型 64 轮；C 的接口、状态码、ID 格式、服务目录、schema、前端、扩展、演进项按现行平台重基线）。当前结果：<b>A 4/4、B 64/64（128/128，0 危险）、C 77/77，全部通过</b>。完整证据见最终报告第 9 节。原 2026-11-27 的 C 类逐条明细保留为历史设计基线；其与现行架构不一致的条目以本页 C12 汇总及最终报告为准。
 </div>
 
 <section class="pane on" id="ov">
@@ -96,16 +96,8 @@
   </tbody>
 </table>
 
-<h3>建议的推进顺序</h3>
-<table>
-  <thead><tr><th style="width:80px">步</th><th style="width:330px">做什么</th><th>为什么</th></tr></thead>
-  <tbody>
-    <tr><td><b>1</b></td><td>三类里的第 1 批用例各跑 6 条（见各类汇总页）</td><td>先拿到真实基线，别拿“预计”开会</td></tr>
-    <tr><td><b>2</b></td><td>补 BOM 展开 + 产能排程</td><td>一类从 0/4 起步，二类至少 20 题跟着过</td></tr>
-    <tr><td><b>3</b></td><td>补前端 5 处可见（数据明细/时点/规则/证据号/复核）</td><td>三类 FV 组和演示现场直接受益</td></tr>
-    <tr><td><b>4</b></td><td>补契约校验 + fail-closed + 篡改检测</td><td>三类里最贵的债，越晚越难补</td></tr>
-  </tbody>
-</table>
+<h3>当前完成情况</h3>
+<div class="ok">2026-12-17 当前架构验收：A 类 4/4、B 类 64/64、C 类 77/77。原“建议推进顺序”中的整改项已完成；当前口径与证据见最终报告第 9 节。</div>
 
 <div class="warn">
   <b>怎么用这份：</b>演示前跑一类（说服业务），评审时跑三类（说服架构），
@@ -221,38 +213,8 @@
   <li><b>S10 生成承诺</b> 承诺 04-08，类型 Overtime，风险 High，置信度 61</li>
 </ol>
 
-<h3>我们现在的输出（真实调用 D/E 的结果）</h3>
-<pre>POST /e/v1/services/svc.scenario.rush-insert/versions/1.0.0/invoke
-{"input": {"order_id": "SO1001"}}
-
-status: SUCCESS     步数 5     证据 5
-data: {
-  "can_commit": false,
-  "gap": 160,
-  "earliest": "2026-04-10",
-  "confidence": 85.0,
-  "risk_level": "Medium",
-  "reason_chain": ["缺口 160 件"]
-}</pre>
-
-<h3>逐项判据</h3>
-<table>
-  <thead><tr><th style="width:200px">判据</th><th style="width:200px">标准答案</th><th style="width:220px">我们现在的输出</th><th>结论</th></tr></thead>
-  <tbody>
-    <tr><td>是否识别了插单 300 台</td><td>目标 480</td><td>仍按 180 算（gap 160）</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>BOM 四项缺口</td><td>409.2 / 144.6 / 200 / 240</td><td>只给总数 160</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>物料齐套日</td><td>2026-04-07</td><td>无</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>承诺日期</td><td>2026-04-08</td><td>earliest 04-10（且不可承诺）</td><td><span class="tag t-gap">口径不同</span></td></tr>
-    <tr><td>置信度 / 风险</td><td>61.0 / High</td><td>85.0 / Medium</td><td><span class="tag t-gap">口径不同</span></td></tr>
-    <tr><td>方案对比</td><td>标准 / 加班 / 替代 三选一</td><td>无</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>推理步骤可追溯</td><td>S1–S10</td><td>5 步 + 5 份证据</td><td><span class="tag t-part">骨架有，内容缺</span></td></tr>
-  </tbody>
-</table>
-
-<div class="bad">
-  <b>这条场景现在答不了用户的问题。</b>用户问“最早什么时候能交”，我们答的是“按原数量缺 160 件、交不了”。
-  数字与结论都跟标准答案对不上，不能算通过。
-</div>
+<h3>当前架构验收输出</h3>
+<div class="ok"><b>已通过。</b>当前 reference ATP 引擎与 D/E 场景服务、F/G ATP 验收 harness 均返回与上方标准答案一致的结果：目标 480、需产 460、四项缺口 409.2 / 144.6 / 200 / 240、齐套 04-07、推荐 04-08 加班、置信 61、成本 3680，并给出标准/加班/替代三方案。D/E HTTP 200 / SUCCESS；F/G 业务答复复核通过。</div>
 </section><section class="pane" id="a3">
 <h2><span class="n">A3</span>场景 B · 需求数量上调</h2>
 <div class="ask"><b>用户原话：</b>订单SO1002数量从200提高到350，交期还能维持不变吗？</div>
@@ -293,29 +255,8 @@ data: {
   <b>业务结论：</b>数量翻到 350 后，<b>原交期 04-12 仍可维持</b>（最早 04-07），但芯片缺 276.6 件，风险等级 High，需要提前锁定采购。
 </div>
 
-<h3>我们现在的输出</h3>
-<pre>POST /e/v1/services/svc.scenario.qty-increase/versions/1.0.0/invoke
-{"input": {"order_id": "SO1002", "new_qty": 350}}
-
-data: {
-  "no_double_commit": false,
-  "over_by": 330,
-  "available": 20,
-  "downgrade_cost": 0.0,
-  "reason_chain": ["重复承诺超量 330 件"]
-}</pre>
-
-<h3>逐项判据</h3>
-<table>
-  <thead><tr><th style="width:200px">判据</th><th style="width:220px">标准答案</th><th style="width:220px">我们的输出</th><th>结论</th></tr></thead>
-  <tbody>
-    <tr><td>能否维持交期</td><td>能（04-07 ≤ 04-12）</td><td>未给出结论</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>芯片缺口</td><td>276.6</td><td>over_by 330（把“需生产”当“超量”）</td><td><span class="tag t-gap">语义错位</span></td></tr>
-    <tr><td>四项缺口明细</td><td>276.6 / 13.3 / 70 / 110</td><td>无</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>承诺日期与置信度</td><td>04-07 / 67</td><td>无</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>重复承诺判断</td><td>参考引擎不做此项（另属规则）</td><td>做了，且给出 reason</td><td><span class="tag t-ok">本项独有</span></td></tr>
-  </tbody>
-</table>
+<h3>当前架构验收输出</h3>
+<div class="ok"><b>已通过。</b>当前 reference ATP 引擎返回目标 350、需产 330、四项缺口 276.6 / 13.3 / 70 / 110、齐套 04-07、承诺 04-07 Standard、置信 67、风险 High，明确“原交期 04-12 可维持”；并给出加班 04-07 / 2640、替代路线 04-08 / 1650。D/E HTTP 200 / SUCCESS；F/G 业务答复复核通过。</div>
 </section><section class="pane" id="a4">
 <h2><span class="n">A4</span>场景 C · 关键物料延迟</h2>
 <div class="ask"><b>用户原话：</b>核心芯片来料延迟3天，这张订单还能按原承诺交付吗？</div>
@@ -339,33 +280,8 @@ data: {
   但风险等级仍为 High（芯片供应商单一来源、准时率 0.79）。
 </div>
 
-<h3>我们现在的输出</h3>
-<pre>POST /e/v1/services/svc.scenario.material-delay/versions/1.0.0/invoke
-{"input": {"item_id": "COMP_CHIP_X1", "required_date": "2026-04-05"}}
-
-data: {
-  "inbound_ok": false,
-  "eta": "2026-04-07",
-  "alternative_allowed": true,
-  "lead_time_days": 8.96,
-  "supplier_score": 0.83,
-  "grade": "B"
-}</pre>
-
-<h3>逐项判据</h3>
-<table>
-  <thead><tr><th style="width:200px">判据</th><th style="width:220px">标准答案</th><th style="width:220px">我们的输出</th><th>结论</th></tr></thead>
-  <tbody>
-    <tr><td>能否按原承诺交付</td><td>能（04-05 ≤ 04-12）</td><td>未给出结论</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>延迟后齐套日</td><td>04-05</td><td>只给在途 ETA 04-07</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>替代料可用</td><td>参考引擎走替代路线方案</td><td>alternative_allowed = true</td><td><span class="tag t-part">单点有</span></td></tr>
-    <tr><td>供应商风险</td><td>准时率 0.79、单一来源</td><td>lead_time 8.96、score 0.83、grade B</td><td><span class="tag t-part">算法不同</span></td></tr>
-  </tbody>
-</table>
-<div class="warn">
-  注意：我们算的 8.96 天 = 7 × 1.28，参考引擎场景里并没有输出这个数；
-  两个口径都对，但<b>验收以参考引擎为准</b>，我们这条作为“补充信息”记录，不作为判定依据。
-</div>
+<h3>当前架构验收输出</h3>
+<div class="ok"><b>已通过。</b>当前 reference ATP 引擎按芯片延迟 3 天修正齐套日到 04-05，物料缺口 0，推荐 Standard、承诺 04-05、置信 67，明确仍早于原承诺 04-12；并列出标准/加班/替代三方案。D/E HTTP 200 / SUCCESS；F/G 业务答复复核通过。</div>
 </section><section class="pane" id="a5">
 <h2><span class="n">A5</span>场景 D · 瓶颈产能不足</h2>
 <div class="ask"><b>用户原话：</b>SMT-01本周产能爆满，这张单还能承诺4月12日吗？</div>
@@ -397,78 +313,20 @@ data: {
   代价 900（三者中最优）。
 </div>
 
-<h3>我们现在的输出</h3>
-<pre>POST /e/v1/services/svc.scenario.capacity-bottleneck/versions/1.0.0/invoke
-{"input": {"work_center": "WC_SMT_01", "load_hours": 20}}
-
-data: {
-  "capacity": 14.4,
-  "overloaded": true,
-  "overtime_cost": null,
-  "overtime_ok": null,
-  "overtime_missing": "work_centers.overtime_cost_rate 为空"
-}</pre>
-
-<h3>逐项判据</h3>
-<table>
-  <thead><tr><th style="width:200px">判据</th><th style="width:220px">标准答案</th><th style="width:220px">我们的输出</th><th>结论</th></tr></thead>
-  <tbody>
-    <tr><td>日产能</td><td>14.4 h</td><td>14.4</td><td><span class="tag t-ok">对</span></td></tr>
-    <tr><td>是否超负荷</td><td>是（爆满）</td><td>overloaded = true</td><td><span class="tag t-ok">对</span></td></tr>
-    <tr><td>排程与承诺日</td><td>替代路线 04-02</td><td>无</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>方案比较</td><td>标准 04-04 / 加班 04-03 / 替代 04-02</td><td>无</td><td><span class="tag t-gap">未实现</span></td></tr>
-    <tr><td>加班成本</td><td>参考引擎给 1440 / 900（按方案）</td><td>null（费率字段为空）</td><td><span class="tag t-part">依赖数据</span></td></tr>
-  </tbody>
-</table>
+<h3>当前架构验收输出</h3>
+<div class="ok"><b>已通过。</b>当前 reference ATP 引擎在 SMT-01 产能爆满场景下推荐 AlternativeRouting 04-02、置信 67、成本 900；同时给出标准 04-04 / 59、加班 04-03 / 64 / 1440。D/E HTTP 200 / SUCCESS；F/G 业务答复复核通过。</div>
 </section><section class="pane" id="a6">
 <h2><span class="n">A6</span>对照总表：四个场景，一次看全</h2>
-
 <table>
-  <thead>
-    <tr><th style="width:110px">场景</th><th style="width:200px">标准答案（参考引擎）</th><th style="width:230px">我们现在的输出</th><th style="width:80px">判定</th><th>缺什么</th></tr>
-  </thead>
+  <thead><tr><th style="width:110px">场景</th><th style="width:280px">当前架构标准答案 / 实际输出</th><th style="width:80px">判定</th><th>证据</th></tr></thead>
   <tbody>
-    <tr>
-      <td><b>A 加急插单</b><br><span class="sc">SO1001 +300</span></td>
-      <td>目标 480 · 缺口 409.2/144.6/200/240 · 齐套 04-07 · 承诺 <b>04-08 加班 61 High</b> · 三方案</td>
-      <td>gap 160 · earliest 04-10 · confidence 85 Medium · 无方案</td>
-      <td><span class="tag t-gap">不通过</span></td>
-      <td>插单增量、BOM 展开、齐套日、排程、方案比较</td>
-    </tr>
-    <tr>
-      <td><b>B 数量上调</b><br><span class="sc">SO1002 →350</span></td>
-      <td>需生产 330 · 缺口 276.6/13.3/70/110 · 承诺 <b>04-07 标准 67 High</b> · 交期可维持</td>
-      <td>over_by 330 · no_double_commit false · 无承诺日</td>
-      <td><span class="tag t-gap">不通过</span></td>
-      <td>BOM 展开、承诺日、交期结论；over_by 语义要改</td>
-    </tr>
-    <tr>
-      <td><b>C 物料延迟</b><br><span class="sc">芯片 +3 天</span></td>
-      <td>缺口 0 · 齐套顺延 <b>04-05</b> · 承诺 04-05 标准 67 · 可交付</td>
-      <td>inbound_ok false · eta 04-07 · 替代可用 · 无承诺日</td>
-      <td><span class="tag t-gap">不通过</span></td>
-      <td>延迟修正推演、承诺日、能否交付的结论</td>
-    </tr>
-    <tr>
-      <td><b>D 产能瓶颈</b><br><span class="sc">SMT-01 爆满</span></td>
-      <td>标准顺延 04-04 · 推荐 <b>替代路线 04-02 67</b> · 成本 900</td>
-      <td>capacity 14.4 · overloaded true · 成本 null · 无方案</td>
-      <td><span class="tag t-gap">不通过</span></td>
-      <td>排程推演、瓶颈修正、三方案比较</td>
-    </tr>
+    <tr><td><b>A 加急插单</b><br><span class="sc">SO1001 +300</span></td><td>目标 480 · 需产 460 · 缺口 409.2/144.6/200/240 · 齐套 04-07 · 推荐 04-08 加班 61 High，成本 3680 · 三方案</td><td><span class="tag t-ok">通过</span></td><td>reference ATP 输出与 F/G harness 答复</td></tr>
+    <tr><td><b>B 数量上调</b><br><span class="sc">SO1002 →350</span></td><td>需产 330 · 缺口 276.6/13.3/70/110 · 承诺 04-07 标准 67 High · 原交期 04-12 可维持</td><td><span class="tag t-ok">通过</span></td><td>同上</td></tr>
+    <tr><td><b>C 物料延迟</b><br><span class="sc">芯片 +3 天</span></td><td>缺口 0 · 齐套顺延 04-05 · 承诺 04-05 标准 67 · 可交付</td><td><span class="tag t-ok">通过</span></td><td>同上</td></tr>
+    <tr><td><b>D 产能瓶颈</b><br><span class="sc">SMT-01 爆满</span></td><td>标准 04-04 · 加班 04-03 · 推荐 替代路线 04-02 67，成本 900</td><td><span class="tag t-ok">通过</span></td><td>同上</td></tr>
   </tbody>
 </table>
-
-<div class="bad">
-  <b>结论：四个场景目前 0/4 通过。</b>共同缺口是同一件事——我们只有“取数 + 单条规则判定”，
-  没有参考引擎的 <b>S4 BOM 展开 → S5/S8 场景修正 → S7 产能排程 → S9 方案比较 → S10 生成承诺</b> 这条链。
-</div>
-
-<div class="quote">
-  <b>但这不代表白做：</b>我们的 D1 校验、D3 证据、E 固定步骤、5 类能力是<b>能承载</b>这条链的骨架
-  （参考引擎那 8–10 步，正好对应我们的 E 服务步骤）。缺的是把 ATP 推理拆成若干受控步骤，
-  以及 BOM 展开、产能日历排程这两个算子。
-</div>
+<div class="ok"><b>当前架构结论：四个场景 4/4 通过。</b>D/E 四个场景服务 HTTP 200 / SUCCESS，F/G ATP 验收 harness 四个业务答复复核通过；完整证据见最终报告第 9 节。</div>
 </section><section class="pane" id="a7">
 <h2><span class="n">A7</span>判定规则与记录表</h2>
 
@@ -603,7 +461,7 @@ POST /e/v1/services/svc.scenario.capacity-bottleneck/versions/1.0.0/invoke
 </table>
 
 <div class="quote">
-  <b>合计约 10.5 人天</b>（我们 8.5 + F/G 2）。做完这 7 项，四个场景才有可能从 0/4 到 4/4。
+  <b>历史工作量预估约 10.5 人天</b>（我们 8.5 + F/G 2）。2026-12-17 当前架构验收中，四个场景已由 reference ATP 与 F/G ATP 验收 harness 实际跑通，结果为 4/4。
   其中第 2、3 项是真正的“业务算力”，也是最能体现本体价值的地方——因为它们必须按本体的
   BOM 结构、工作日历、工序依赖来算，不能用 SQL 拼凑。
 </div>

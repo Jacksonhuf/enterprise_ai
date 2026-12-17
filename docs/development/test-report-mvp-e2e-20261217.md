@@ -3,6 +3,8 @@
 完整报告（HTML，含 25 步时序图、11 组逐步输入/输出/执行审查、UI 实拍）：
 [test-report-mvp-e2e-20261217.html](test-report-mvp-e2e-20261217.html)
 
+HTML 报告带固定侧边栏目录：可点击跳转、可独立滚动，窄屏自动隐藏。
+
 原始证据：`docs/development/artifacts/mvp-final-20261217/`
 
 ## 结论
