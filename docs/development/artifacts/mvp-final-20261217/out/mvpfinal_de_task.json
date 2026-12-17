@@ -1,0 +1,321 @@
+{
+ "task_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+ "envelope": {
+  "task_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+  "capability_type": "BASIC_RULE",
+  "target": {
+   "asset_id": "7877fb757aed4d6dadbe9abf149e5329"
+  },
+  "payload": {
+   "rule_ref": "rule.fg.so1002_replenishment",
+   "inputs": {
+    "order_id": "SO1002",
+    "target_quantity": 350
+   }
+  },
+  "execution_options": {
+   "limit": 100,
+   "timeout_ms": 5000
+  },
+  "correlation_context": {
+   "request_id": "call_00_hSdl7s1VF4nONXOgTwl95534",
+   "application_id": "channel-replenishment-449",
+   "execution_namespace": "svc_de7d69d2cfe2f33095d67345",
+   "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+   "turn_id": "turn_72668d190d859064f78be3da",
+   "assistant_message_id": "message_492f25d6cde3fd5c92ce0944",
+   "tool_call_id": "call_00_hSdl7s1VF4nONXOgTwl95534"
+  },
+  "principal_context": {
+   "user_id": "demo-user",
+   "tenant_id": "42",
+   "application_id": "channel-replenishment-449",
+   "client_type": "AGENT"
+  }
+ },
+ "result": {
+  "task_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+  "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+  "status": "SUCCESS",
+  "data": {
+   "value": true,
+   "detail": {
+    "type": "TABLE",
+    "columns": [
+     {
+      "name": "物料",
+      "data_type": "STRING"
+     },
+     {
+      "name": "需求量",
+      "data_type": "DECIMAL"
+     },
+     {
+      "name": "当前可用",
+      "data_type": "DECIMAL"
+     },
+     {
+      "name": "原始缺口",
+      "data_type": "DECIMAL"
+     }
+    ],
+    "rows": [
+     [
+      "芯片",
+      "336.6",
+      "60",
+      "276.6"
+     ],
+     [
+      "电路板",
+      "333.3",
+      "320",
+      "13.3"
+     ],
+     [
+      "外壳",
+      "330",
+      "260",
+      "70"
+     ],
+     [
+      "测试套件",
+      "330",
+      "220",
+      "110"
+     ]
+    ],
+    "summary": "SO1002目标数量350，成品可用20，待产330。数据来自受权本体查询，快照2026-04-02。",
+    "calculation_inputs": {
+     "target_quantity": 350,
+     "finished_available": "20.0000",
+     "production_quantity": "330.0000",
+     "material_factors": {
+      "芯片": "1.02",
+      "电路板": "1.01",
+      "外壳": "1",
+      "测试套件": "1"
+     }
+    },
+    "finished_item_id": "FG_A100",
+    "snapshot_date": "2026-04-02",
+    "c2_receipts": [
+     {
+      "object_item": "customer-order",
+      "field_item": "orders",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "c2fb1e5825206b7b9d2ff955a57a9003df7bb88ab40e84acd186dde0b4509963"
+     },
+     {
+      "object_item": "finished-item",
+      "field_item": "finished-item.bom",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "26a4b1097c3e7dda4f2025583bafa4997286e68c17225d8f44214f35b13c54c2"
+     },
+     {
+      "object_item": "bom-line",
+      "field_item": "bom-line.quantity_per",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "470ae7a3086805510f36892a92e3148822428ce87f9cdf0dc4fc9ba79c445d58"
+     },
+     {
+      "object_item": "bom-line",
+      "field_item": "bom-line.scrap_factor",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "773aae6d80b5fe808d4b5a5d4149cfdef03c57e746f72dc97a726961a9b3ae97"
+     },
+     {
+      "object_item": "bom-line",
+      "field_item": "bom-line.bom_child_material_key",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "fb53e4c01dfe412a83a51123825e2cac7ffc732f5aeb8c348a69ea7b9b1bd092"
+     },
+     {
+      "object_item": "bom-line",
+      "field_item": "bom-line.bom_version",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "100f28e4523ff7305bd2d2896b161ffcb6b4f43fb95dbeb3e087222a7069af96"
+     },
+     {
+      "object_item": "stock-quantity",
+      "field_item": "stock-quantity.available_qty",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "a73cc3b27b76760404d8baac16467aeac2522c0741ca0b29255b1ea10bc54f77"
+     },
+     {
+      "object_item": "inventory",
+      "field_item": "inventory.inventory_material_key",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "4bda79673bc75e82f6668e6a66abbe74f45c11cf371e27ecc2a5c63961f9fb4f"
+     },
+     {
+      "object_item": "inventory",
+      "field_item": "inventory.inventory_plant_id",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "49a023a2ab158be51e3fb1b6fa78a9eee83d8fa29035f0a8e88b39c0cbeca917"
+     },
+     {
+      "object_item": "inventory",
+      "field_item": "inventory.last_updated",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "8cdb88f1877d15c881c230ecb865e0c8fc41654c6ef29d69bade29e1b1adfff7"
+     },
+     {
+      "object_item": "inventory",
+      "field_item": "inventory.quantity",
+      "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+      "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+      "config": {
+       "key": {
+        "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+        "mapping_id": "abc-val-replenishment"
+       },
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      },
+      "scope_ref": "preprod-c2-scope-v1",
+      "mapping_revision": 2,
+      "has_more": false,
+      "submitted_sparql_digest": "48c8a0c91060f641f259ebe030446a8f5268eac3dd18fdb6301f9279997993de"
+     }
+    ]
+   },
+   "row_count": 1,
+   "rows": [],
+   "reason": null,
+   "missing": null
+  },
+  "error": null,
+  "meta": {
+   "capability_type": "BASIC_RULE",
+   "capability_version": "1.0.0",
+   "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+   "asset_version": "1.1.1",
+   "duration_ms": 48785,
+   "degraded": false,
+   "plan_step_key": null
+  },
+  "evidence_ref": "evd_f039cc75c628473c9a6f438b47a7f1d2"
+ },
+ "error": null
+}

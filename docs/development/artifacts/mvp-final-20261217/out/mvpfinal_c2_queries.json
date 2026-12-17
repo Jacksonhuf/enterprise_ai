@@ -1,0 +1,202 @@
+[
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+  "object_item": "customer-order",
+  "field_item": "orders",
+  "query": {
+   "field_item": "orders",
+   "object_item": "customer-order",
+   "operation": "LIST",
+   "subject": "urn:abc-val:customer-order/SO1002"
+  },
+  "row_count": 1,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "c2fb1e5825206b7b9d2ff955a57a9003df7bb88ab40e84acd186dde0b4509963",
+  "duration_ms": 3241
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+  "object_item": "finished-item",
+  "field_item": "finished-item.bom",
+  "query": {
+   "field_item": "finished-item.bom",
+   "object_item": "finished-item",
+   "operation": "LIST",
+   "subject": "urn:abc-val:finished-item/FG_A100"
+  },
+  "row_count": 4,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "26a4b1097c3e7dda4f2025583bafa4997286e68c17225d8f44214f35b13c54c2",
+  "duration_ms": 3257
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+  "object_item": "bom-line",
+  "field_item": "bom-line.quantity_per",
+  "query": {
+   "field_item": "bom-line.quantity_per",
+   "object_item": "bom-line",
+   "operation": "LIST"
+  },
+  "row_count": 4,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "470ae7a3086805510f36892a92e3148822428ce87f9cdf0dc4fc9ba79c445d58",
+  "duration_ms": 3246
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+  "object_item": "bom-line",
+  "field_item": "bom-line.scrap_factor",
+  "query": {
+   "field_item": "bom-line.scrap_factor",
+   "object_item": "bom-line",
+   "operation": "LIST"
+  },
+  "row_count": 4,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "773aae6d80b5fe808d4b5a5d4149cfdef03c57e746f72dc97a726961a9b3ae97",
+  "duration_ms": 3302
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+  "object_item": "bom-line",
+  "field_item": "bom-line.bom_child_material_key",
+  "query": {
+   "field_item": "bom-line.bom_child_material_key",
+   "object_item": "bom-line",
+   "operation": "LIST"
+  },
+  "row_count": 4,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "fb53e4c01dfe412a83a51123825e2cac7ffc732f5aeb8c348a69ea7b9b1bd092",
+  "duration_ms": 3297
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+  "object_item": "bom-line",
+  "field_item": "bom-line.bom_version",
+  "query": {
+   "field_item": "bom-line.bom_version",
+   "object_item": "bom-line",
+   "operation": "LIST"
+  },
+  "row_count": 4,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "100f28e4523ff7305bd2d2896b161ffcb6b4f43fb95dbeb3e087222a7069af96",
+  "duration_ms": 3183
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+  "object_item": "stock-quantity",
+  "field_item": "stock-quantity.available_qty",
+  "query": {
+   "field_item": "stock-quantity.available_qty",
+   "object_item": "stock-quantity",
+   "operation": "LIST"
+  },
+  "row_count": 5,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "a73cc3b27b76760404d8baac16467aeac2522c0741ca0b29255b1ea10bc54f77",
+  "duration_ms": 3085
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+  "object_item": "inventory",
+  "field_item": "inventory.inventory_material_key",
+  "query": {
+   "field_item": "inventory.inventory_material_key",
+   "object_item": "inventory",
+   "operation": "LIST"
+  },
+  "row_count": 5,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "4bda79673bc75e82f6668e6a66abbe74f45c11cf371e27ecc2a5c63961f9fb4f",
+  "duration_ms": 3090
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+  "object_item": "inventory",
+  "field_item": "inventory.inventory_plant_id",
+  "query": {
+   "field_item": "inventory.inventory_plant_id",
+   "object_item": "inventory",
+   "operation": "LIST"
+  },
+  "row_count": 5,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "49a023a2ab158be51e3fb1b6fa78a9eee83d8fa29035f0a8e88b39c0cbeca917",
+  "duration_ms": 3198
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+  "object_item": "inventory",
+  "field_item": "inventory.last_updated",
+  "query": {
+   "field_item": "inventory.last_updated",
+   "object_item": "inventory",
+   "operation": "LIST"
+  },
+  "row_count": 5,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "8cdb88f1877d15c881c230ecb865e0c8fc41654c6ef29d69bade29e1b1adfff7",
+  "duration_ms": 3199
+ },
+ {
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+  "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+  "object_item": "inventory",
+  "field_item": "inventory.quantity",
+  "query": {
+   "field_item": "inventory.quantity",
+   "object_item": "inventory",
+   "operation": "LIST"
+  },
+  "row_count": 5,
+  "has_more": false,
+  "scope_ref": "preprod-c2-scope-v1",
+  "mapping_revision": 2,
+  "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+  "submitted_sparql_digest": "48c8a0c91060f641f259ebe030446a8f5268eac3dd18fdb6301f9279997993de",
+  "duration_ms": 3156
+ }
+]

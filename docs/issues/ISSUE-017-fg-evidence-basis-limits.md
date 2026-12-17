@@ -7,7 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 缺陷 |
 | 严重度 | 中：数值结果正确，但业务限制未进入权威证据面板 |
-| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
+| 状态 | 已修复并最终回归（2026-12-16 修复 `ff17981`；2026-12-17 最终 MVP 回归 `04225b2`） |
 
 ## 1. 现象
 
@@ -84,3 +84,12 @@ UI 检查 `ui-350-limits` 和 `ui-400-limits` 在同一执行、同一响应下�
   `docs/development/artifacts/e2e-20261215/ui/evidence-basis-limits.png`。
   `vue-tsc --noEmit` 与前端单元测试通过。
 - 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。
+
+## 最终 MVP 端到端回归（2026-12-17）
+
+- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+  原始证据：`docs/development/artifacts/mvp-final-20261217/out/evidence_mvpfinal.json`。
+- 最终执行 `exe_62c972bee2ab4f888bdc3200a426c7bd` 的证据抽屉仍展示三条
+  `business_evidence.basis.limits`，并同步展示上下文范围与处理过程；
+  owner 证据读取 200，跨用户/未绑定/未知消息均为 404。
+- 状态：关闭；最终报告第 8.1 节保留 UI 实拍。

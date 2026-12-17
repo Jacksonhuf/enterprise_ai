@@ -7,7 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 缺陷 |
 | 严重度 | 中高：面向用户的回答出现内部 ID 和内部 Bundle 状态，违反业务证据边界 |
-| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
+| 状态 | 已修复并最终回归（2026-12-16 修复 `ff17981`；2026-12-17 最终 MVP 回归 `04225b2`） |
 
 ## 1. 现象
 
@@ -82,3 +82,12 @@ A4 bundle 直读证据：
   `exe_0a05163765644cb090397c7d6f27b337` 的回答未出现任何内部字段，
   并保留“资产上下文只覆盖了模型结构的一部分”等业务限制。Go 测试通过。
 - 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。
+
+## 最终 MVP 端到端回归（2026-12-17）
+
+- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+  原始证据：`docs/development/artifacts/mvp-final-20261217/`。
+- 最终执行 `exe_62c972bee2ab4f888bdc3200a426c7bd` 的模型回答与 UI 均未出现
+  内部资产 ID、服务执行 ID 或原始枚举字段；UI 通过结构化
+  `context_summaries` 显示业务化上下文范围。旧输出守卫保留。
+- 状态：关闭；最终报告步骤 3/4/11 记录完整链路。

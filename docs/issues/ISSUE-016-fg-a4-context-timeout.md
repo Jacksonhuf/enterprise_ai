@@ -7,7 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 缺陷 |
 | 严重度 | 高：配置期资产详情是目标路径，B1 模型是当前验收应用唯一资产，当前在 BFF 侧稳定超时 |
-| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
+| 状态 | 已修复并最终回归（2026-12-16 修复 `ff17981`；2026-12-17 最终 MVP 回归 `04225b2`） |
 
 ## 1. 现象
 
@@ -103,3 +103,13 @@ wsl -u root -e /opt/abc/venv/bin/python ^
   9932ms（修复前约 8.2s 返回 503）；Go 的 `connectors/abc`、
   `adapters/runtime`、`api` 包测试通过。
 - 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。
+
+## 最终 MVP 端到端回归（2026-12-17）
+
+- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+  原始证据：`docs/development/artifacts/mvp-final-20261217/`。
+- 最终单例运行期 A4 访问日志：`1 × context-bundle 200`、`2 × EXECUTION_CONTEXT 200`；
+  D/E 两次运行期 A4 调用耗时 6,586 ms / 6,863 ms，均返回 `COMPATIBLE`；未复现 503。
+- 说明：本轮最终单例验证的是运行期 context-bundle 与 D/E EXECUTION_CONTEXT；
+  配置期 selector 详情的原修复与证据保留，但未在本次单例内重复执行。
+- 状态：关闭；issue 记录与最终报告一致。

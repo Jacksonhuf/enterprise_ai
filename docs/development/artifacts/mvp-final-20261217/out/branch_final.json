@@ -1,0 +1,17 @@
+{
+    "dev_branch":  "feature/e2e-fullstack-integration-20261209",
+    "dev_head":  "04225b2",
+    "dev_head_full":  "04225b2a93b5a2f45b2b6cc953f9e2f4118c6e81",
+    "previous_head":  "4b411c7",
+    "last_code_commit":  "04225b2 fix(mvp): persist context limits and execution correlation",
+    "commits_since_previous":  [
+                                   "04225b2 fix(mvp): persist context limits and execution correlation"
+                               ],
+    "main_local":  "55ce43d",
+    "main_remote":  "66499aa",
+    "remote_same_name":  "5f2734093978449bab7de21ed9e576215ca0d738",
+    "worktree_status":  [
+                            "?? ontoexec/data/fg_service_runtime.lock",
+                            "?? ontoexec/data/module_trace.jsonl"
+                        ]
+}

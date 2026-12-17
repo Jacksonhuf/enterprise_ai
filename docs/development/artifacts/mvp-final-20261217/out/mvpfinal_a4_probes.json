@@ -1,0 +1,277 @@
+{
+ "app_id": "channel-replenishment-449",
+ "release_id": "release_4816824ac99c5f96f1a0f3b8",
+ "turn_id": "turn_72668d190d859064f78be3da",
+ "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+ "bundle": {
+  "request": {
+   "references": [
+    {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329"
+    }
+   ],
+   "view": "CONSUMER",
+   "level": "STANDARD"
+  },
+  "http_status": 200,
+  "elapsed_ms": 522,
+  "response": {
+   "contract_revision": "a4.context-bundle.consumer.v1",
+   "status": "OK",
+   "view": "CONSUMER",
+   "level": "STANDARD",
+   "observed_at": "2026-12-16T16:48:51.998069+00:00",
+   "depth": 1,
+   "primary": [
+    {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+     "exact": {
+      "version": "1.1.1",
+      "digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+      "activation_revision": 1
+     }
+    }
+   ],
+   "contents": [
+    {
+     "reference": {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "exact": {
+       "version": "1.1.1",
+       "digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+       "activation_revision": 1
+      }
+     },
+     "roles": [
+      "PRIMARY"
+     ],
+     "label": "Replenishment integration",
+     "description": "",
+     "untrusted": true,
+     "asset_kind": "B1_MODEL",
+     "source": "B1/TTL",
+     "content": {
+      "sections": [
+       {
+        "kind": "NAME",
+        "text": "Replenishment integration",
+        "language": null,
+        "source": "B1/model.label"
+       }
+      ],
+      "unit": null,
+      "local_structure": [
+       {
+        "kind": "PACKAGE_MEMBER",
+        "direction": "OUTGOING",
+        "unit": {
+         "iri": "urn:enterprise-cognitive-platform:supply-chain#ATPCommitment",
+         "kinds": [
+          "CLASS"
+         ],
+         "domains": [],
+         "ranges": [],
+         "superclasses": [
+          "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+         ]
+        }
+       },
+       {
+        "kind": "PACKAGE_MEMBER",
+        "direction": "OUTGOING",
+        "unit": {
+         "iri": "urn:enterprise-cognitive-platform:supply-chain#AlternativeItem",
+         "kinds": [
+          "CLASS"
+         ],
+         "domains": [],
+         "ranges": [],
+         "superclasses": [
+          "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+         ]
+        }
+       },
+       {
+        "kind": "PACKAGE_MEMBER",
+        "direction": "OUTGOING",
+        "unit": {
+         "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMLevel",
+         "kinds": [
+          "CLASS"
+         ],
+         "domains": [],
+         "ranges": [],
+         "superclasses": [
+          "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+         ]
+        }
+       },
+       {
+        "kind": "PACKAGE_MEMBER",
+        "direction": "OUTGOING",
+        "unit": {
+         "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMSnapshot",
+         "kinds": [
+          "CLASS"
+         ],
+         "domains": [],
+         "ranges": [],
+         "superclasses": [
+          "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+         ]
+        }
+       },
+       {
+        "kind": "PACKAGE_MEMBER",
+        "direction": "OUTGOING",
+        "unit": {
+         "iri": "urn:enterprise-cognitive-platform:supply-chain#CapacityModel",
+         "kinds": [
+          "CLASS"
+         ],
+         "domains": [],
+         "ranges": [],
+         "superclasses": [
+          "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+         ]
+        }
+       },
+       {
+        "kind": "PACKAGE_MEMBER",
+        "direction": "OUTGOING",
+        "unit": {
+         "iri": "urn:enterprise-cognitive-platform:supply-chain#ContractTerms",
+         "kinds": [
+          "CLASS"
+         ],
+         "domains": [],
+         "ranges": [],
+         "superclasses": [
+          "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+         ]
+        }
+       },
+       {
+        "kind": "PACKAGE_MEMBER",
+        "direction": "OUTGOING",
+        "unit": {
+         "iri": "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity",
+         "kinds": [
+          "CLASS"
+         ],
+         "domains": [],
+         "ranges": [],
+         "superclasses": []
+        }
+       },
+       {
+        "kind": "PACKAGE_MEMBER",
+        "direction": "OUTGOING",
+        "unit": {
+         "iri": "urn:enterprise-cognitive-platform:supply-chain#Customer",
+         "kinds": [
+          "CLASS"
+         ],
+         "domains": [],
+         "ranges": [],
+         "superclasses": [
+          "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+         ]
+        }
+       }
+      ],
+      "local_structure_limited": true
+     }
+    }
+   ],
+   "relations": [],
+   "followup": [],
+   "completeness": "LIMITED",
+   "limits": [
+    "LOCAL_STRUCTURE"
+   ],
+   "truncated": true,
+   "warnings": [
+    "LOCAL_STRUCTURE"
+   ]
+  },
+  "content_families": [
+   "B1"
+  ],
+  "missing_content_families": [
+   "B2",
+   "B3",
+   "C1"
+  ]
+ },
+ "execution_context": {
+  "request": {
+   "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+   "level": "EXECUTION_CONTEXT"
+  },
+  "http_status": 200,
+  "elapsed_ms": 6551,
+  "response": {
+   "level": "EXECUTION_CONTEXT",
+   "asset": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "kind": "B1_MODEL",
+    "name": "Replenishment integration",
+    "domains": [
+     "abc-val-replenishment"
+    ],
+    "categories": [
+     "B1"
+    ],
+    "technical_types": [
+     "SEMANTIC_MODEL"
+    ],
+    "tags": [],
+    "status": "EFFECTIVE",
+    "lifecycle_revision": 1,
+    "description": "",
+    "professional_ref": {
+     "domain": "abc-val-replenishment",
+     "object_id": "supply-chain-replenishment"
+    },
+    "version": {
+     "package_version": "1.1.1",
+     "activation_revision": 1
+    },
+    "owner": {
+     "kind": "USER",
+     "subject": "abc-val-steward"
+    }
+   },
+   "professional": {
+    "model_label": "Replenishment integration",
+    "package_digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+    "technical_validation": "PASSED",
+    "review_revision": 1
+   },
+   "associations": {
+    "visibility": "VISIBLE_ONLY",
+    "items": []
+   },
+   "execution": {
+    "status": "COMPATIBLE",
+    "references": {
+     "dependency": {
+      "resource": "be08.query",
+      "object_id": "abc-val-order-count",
+      "revision": "d4a625b2338ccdabcf7ac609634d4ae4118071a4190dfc0def1d026945d0ce98"
+     },
+     "compatibility_ref": "preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4",
+     "evidence_id": null,
+     "config_ref": {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "mapping_id": "abc-val-replenishment",
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     }
+    },
+    "hint": "Revalidate authorization and exact dependencies at execution."
+   }
+  }
+ }
+}

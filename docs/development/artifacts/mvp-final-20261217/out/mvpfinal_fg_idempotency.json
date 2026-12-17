@@ -1,0 +1,91 @@
+{
+ "key": "42:channel-replenishment-449:demo-user:SERVICE_EXECUTION:call_00_hSdl7s1VF4nONXOgTwl95534",
+ "record": {
+  "operation": "SERVICE_EXECUTION",
+  "owner": {
+   "tenant_id": "42",
+   "application_id": "channel-replenishment-449",
+   "actor_user_id": "demo-user"
+  },
+  "resource": {
+   "type": "SERVICE",
+   "id": "replenishment-gap",
+   "actions": [
+    "service.invoke"
+   ]
+  },
+  "digest": "sha256:22a9ea5dccf37ce8ea03eea3f59853a237872e7c7fe76cbd00557cfda5043328",
+  "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+  "service_execution_id": "svc_de7d69d2cfe2f33095d67345",
+  "service_ref": {
+   "service_id": "replenishment-gap",
+   "version": "v1.1"
+  },
+  "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+  "result": {
+   "service_execution_id": "svc_de7d69d2cfe2f33095d67345",
+   "status": "SUCCESS",
+   "service_ref": {
+    "service_id": "replenishment-gap",
+    "version": "v1.1"
+   },
+   "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+   "result": {
+    "summary": "SO1002目标数量350，成品可用20，待产330。数据来自受权本体查询，快照2026-04-02。",
+    "type": "TABLE",
+    "columns": [
+     {
+      "name": "物料",
+      "data_type": "STRING"
+     },
+     {
+      "name": "需求量",
+      "data_type": "DECIMAL"
+     },
+     {
+      "name": "当前可用",
+      "data_type": "DECIMAL"
+     },
+     {
+      "name": "原始缺口",
+      "data_type": "DECIMAL"
+     }
+    ],
+    "rows": [
+     [
+      "芯片",
+      "336.6",
+      "60",
+      "276.6"
+     ],
+     [
+      "电路板",
+      "333.3",
+      "320",
+      "13.3"
+     ],
+     [
+      "外壳",
+      "330",
+      "260",
+      "70"
+     ],
+     [
+      "测试套件",
+      "330",
+      "220",
+      "110"
+     ]
+    ]
+   },
+   "step_executions": [
+    {
+     "step_id": "gap-calculation",
+     "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+     "status": "SUCCESS"
+    }
+   ],
+   "error": null
+  }
+ }
+}

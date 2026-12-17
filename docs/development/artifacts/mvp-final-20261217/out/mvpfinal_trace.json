@@ -1,0 +1,518 @@
+[
+ {
+  "action": "asset_context",
+  "at": "2026-12-16T16:46:56.470+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 6571,
+  "input": {
+   "method": "GET"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "asset_context",
+  "at": "2026-12-16T16:46:56.471+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 6586,
+  "input": {
+   "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+   "level": "EXECUTION_CONTEXT"
+  },
+  "module": "A4",
+  "output": {
+   "asset": "7877fb757aed4d6dadbe9abf149e5329",
+   "execution_status": "COMPATIBLE",
+   "version": null
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "asset_context",
+  "at": "2026-12-16T16:47:03.358+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 6850,
+  "input": {
+   "method": "GET"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "asset_context",
+  "at": "2026-12-16T16:47:03.359+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 6863,
+  "input": {
+   "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+   "level": "EXECUTION_CONTEXT"
+  },
+  "module": "A4",
+  "output": {
+   "asset": "7877fb757aed4d6dadbe9abf149e5329",
+   "execution_status": "COMPATIBLE",
+   "version": null
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:06.642+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3226,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:06.644+00:00",
+  "duration_ms": 3241,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+   "query": {
+    "field_item": "orders",
+    "object_item": "customer-order",
+    "operation": "LIST",
+    "subject": "urn:abc-val:customer-order/SO1002"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 1,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:09.901+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3243,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:09.902+00:00",
+  "duration_ms": 3257,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+   "query": {
+    "field_item": "finished-item.bom",
+    "object_item": "finished-item",
+    "operation": "LIST",
+    "subject": "urn:abc-val:finished-item/FG_A100"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 4,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:13.147+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3232,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:13.148+00:00",
+  "duration_ms": 3246,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+   "query": {
+    "field_item": "bom-line.quantity_per",
+    "object_item": "bom-line",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 4,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:16.449+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3284,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:16.451+00:00",
+  "duration_ms": 3302,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+   "query": {
+    "field_item": "bom-line.scrap_factor",
+    "object_item": "bom-line",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 4,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:19.748+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3284,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:19.749+00:00",
+  "duration_ms": 3297,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+   "query": {
+    "field_item": "bom-line.bom_child_material_key",
+    "object_item": "bom-line",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 4,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:22.931+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3165,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:22.932+00:00",
+  "duration_ms": 3183,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+   "query": {
+    "field_item": "bom-line.bom_version",
+    "object_item": "bom-line",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 4,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:27.429+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3069,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:27.430+00:00",
+  "duration_ms": 3085,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+   "query": {
+    "field_item": "stock-quantity.available_qty",
+    "object_item": "stock-quantity",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 5,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:30.520+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3077,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:30.521+00:00",
+  "duration_ms": 3090,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+   "query": {
+    "field_item": "inventory.inventory_material_key",
+    "object_item": "inventory",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 5,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:33.718+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3185,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:33.719+00:00",
+  "duration_ms": 3198,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+   "query": {
+    "field_item": "inventory.inventory_plant_id",
+    "object_item": "inventory",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 5,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:36.917+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3185,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:36.918+00:00",
+  "duration_ms": 3199,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+   "query": {
+    "field_item": "inventory.last_updated",
+    "object_item": "inventory",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 5,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:40.074+00:00",
+  "call_id": "request_e99537dddcae207603122dbb",
+  "duration_ms": 3142,
+  "input": {
+   "method": "POST"
+  },
+  "module": "A/B/C",
+  "output": {
+   "http_status": 200
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "semantic_query",
+  "at": "2026-12-16T16:47:40.075+00:00",
+  "duration_ms": 3156,
+  "input": {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+   "query": {
+    "field_item": "inventory.quantity",
+    "object_item": "inventory",
+    "operation": "LIST"
+   }
+  },
+  "module": "C2",
+  "output": {
+   "has_more": false,
+   "row_count": 5,
+   "scope_ref": "preprod-c2-scope-v1"
+  },
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "task_execution",
+  "at": "2026-12-16T16:47:40.134+00:00",
+  "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+  "duration_ms": 48844,
+  "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+  "input": {
+   "capability": "BASIC_RULE"
+  },
+  "module": "D",
+  "output": {
+   "http_status": 200
+  },
+  "result": "SUCCESS",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "service_invoke",
+  "at": "2026-12-16T16:47:40.135+00:00",
+  "call_id": "svc_de7d69d2cfe2f33095d67345",
+  "duration_ms": 48858,
+  "input": {
+   "service_id": "replenishment-gap",
+   "version": "v1.1"
+  },
+  "module": "D/E",
+  "output": {
+   "execution_ids": [
+    "exe_62c972bee2ab4f888bdc3200a426c7bd"
+   ],
+   "status": "SUCCESS",
+   "steps": [
+    "SUCCESS"
+   ]
+  },
+  "result": "SUCCESS",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ },
+ {
+  "action": "agent_chat",
+  "at": "2026-12-16T16:47:41.964Z",
+  "input": {
+   "session_id": "session_55731098ebd935b4817fd2c0"
+  },
+  "module": "F/G",
+  "output": {
+   "http_status": 200
+  },
+  "request_id": "request_e99537dddcae207603122dbb",
+  "result": "OK",
+  "trace_id": "request_e99537dddcae207603122dbb"
+ }
+]

@@ -1,0 +1,72 @@
+{
+ "A4": {
+  "url": "http://127.0.0.1:18082/readyz",
+  "status": 200,
+  "body": {
+   "status": "ready"
+  }
+ },
+ "DE": {
+  "url": "http://127.0.0.1:8034/healthz",
+  "status": 200,
+  "body": {
+   "status": "UP",
+   "mode": "fg-de-compat",
+   "contract_surfaces": [
+    "PUBLIC_DE_G_V1",
+    "FG_INTERNAL_V1"
+   ],
+   "mock": false,
+   "downstream_data": "INTEGRATED",
+   "fg_downstream": "integrated",
+   "adapters": {
+    "c2": "mock",
+    "g1": "fg-callback",
+    "g1_url_configured": true
+   },
+   "outbox_total": 2,
+   "outbox_pending": 2,
+   "outbox_retry_ready": 2,
+   "outbox_retry_waiting": 0,
+   "outbox_exhausted": 0,
+   "outbox_oldest_pending_age_seconds": 1378,
+   "outbox_pending_age_unknown": 0,
+   "outbox_pending_audit_outcomes": {
+    "success": 1,
+    "accepted": 0,
+    "denied": 0,
+    "failed": 0,
+    "partial": 0,
+    "canceled": 0
+   },
+   "outbox_exhausted_audit_outcomes": {
+    "success": 0,
+    "accepted": 0,
+    "denied": 0,
+    "failed": 0,
+    "partial": 0,
+    "canceled": 0
+   },
+   "outbox_delivery_status": "PENDING",
+   "async_tasks_enabled": false,
+   "async_task_store_status": "DISABLED",
+   "completion_cache_status": "AVAILABLE",
+   "completion_event_recovery_pending": 0,
+   "sync_journal_store_status": "AVAILABLE",
+   "cancel_request_store_status": "AVAILABLE",
+   "cancel_intent_store_status": "AVAILABLE",
+   "abort_signal_store_status": "DISABLED",
+   "platform_database_status": "AVAILABLE",
+   "scenario_database_status": "AVAILABLE"
+  }
+ },
+ "BFF": {
+  "url": "http://127.0.0.1:8080/health",
+  "status": 200,
+  "body": {
+   "mode": "validation",
+   "model_execution": true,
+   "status": "UP"
+  }
+ }
+}

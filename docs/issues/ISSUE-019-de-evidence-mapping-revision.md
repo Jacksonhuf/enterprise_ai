@@ -7,7 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 契约缺口 |
 | 严重度 | 中：结果数值与结果摘要正确，但证据不能回答“用了哪一版 A5 映射和兼容证明” |
-| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
+| 状态 | 已修复并最终回归（2026-12-16 修复 `ff17981`；2026-12-17 最终 MVP 回归 `04225b2`） |
 
 ## 1. 现象
 
@@ -90,3 +90,14 @@ mysql -N -D Ontology_Demo_Database -e \
   `preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4`、
   `scope_ref="preprod-c2-scope-v1"`，`c2` 含 11 条查询回执。
 - 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。
+
+## 最终 MVP 端到端回归（2026-12-17）
+
+- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+  原始证据：`docs/development/artifacts/mvp-final-20261217/out/internal_evidence_mvpfinal.json`。
+- 最终证据 `evd_f039cc75c628473c9a6f438b47a7f1d2` /
+  `exe_62c972bee2ab4f888bdc3200a426c7bd` 实测：`mapping_id=abc-val-replenishment`、
+  `mapping_version="2"`、`mapping_revision=2`、`config_ref="6"`、
+  `compatibility_proof=preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4`、
+  `scope_ref=preprod-c2-scope-v1`、C2 回执 11 条、`verify matches=true`。
+- 状态：关闭；最终报告步骤 9 记录。

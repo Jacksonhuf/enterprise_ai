@@ -7,7 +7,7 @@
 | 日期 | 2026-12-16 |
 | 类型 | 缺陷 / 契约缺口 |
 | 严重度 | 低中：错误分类不准，可能触发错误重试；允许形状与文档不一致 |
-| 状态 | 已修复并回归（2026-12-16，提交 `ff17981`） |
+| 状态 | 已修复并最终回归（2026-12-16 修复 `ff17981`；2026-12-17 最终 MVP 回归 `04225b2`） |
 
 ## 1. 现象
 
@@ -70,3 +70,12 @@
   `INVALID-count-field` 返回 400，允许的 COUNT/LIST 仍返回 200，权限拒绝
   仍为 403。A/B/C 测试 39 passed。
 - 证据：`docs/development/artifacts/e2e-20261215/out/fix_verify.json`。
+
+## 最终 MVP 端到端回归（2026-12-17）
+
+- 最终报告：[`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)；
+  原始证据：`docs/development/artifacts/mvp-final-20261217/out/mvpfinal_c2_queries.json`。
+- 最终服务执行 11 个 C2 查询全部 HTTP 200、`has_more=false`、mapping revision 2；
+  C2 trace 与 D3 回执 call_id 全部对齐；独立 SQL 对账 `match=true`。
+- 契约冻结测试通过；非法查询形状的 400 修复回归保留，最终单例未重新构造非法形状。
+- 状态：关闭；最终报告步骤 8/9 记录。

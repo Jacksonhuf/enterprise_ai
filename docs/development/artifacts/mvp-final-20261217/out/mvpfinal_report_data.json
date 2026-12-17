@@ -1,0 +1,2699 @@
+{
+ "generated_at": "2026-12-17T00:53:56+08:00",
+ "dev_branch": "feature/e2e-fullstack-integration-20261209",
+ "dev_head": "04225b2",
+ "branch": {
+  "dev_branch": "feature/e2e-fullstack-integration-20261209",
+  "dev_head": "04225b2",
+  "dev_head_full": "04225b2a93b5a2f45b2b6cc953f9e2f4118c6e81",
+  "previous_head": "4b411c7",
+  "last_code_commit": "04225b2 fix(mvp): persist context limits and execution correlation",
+  "commits_since_previous": [
+   "04225b2 fix(mvp): persist context limits and execution correlation"
+  ],
+  "main_local": "55ce43d",
+  "main_remote": "66499aa",
+  "remote_same_name": "5f2734093978449bab7de21ed9e576215ca0d738",
+  "worktree_status": [
+   "?? ontoexec/data/fg_service_runtime.lock",
+   "?? ontoexec/data/module_trace.jsonl"
+  ]
+ },
+ "candidate_assessment": {
+  "evaluated_at": "2026-12-16",
+  "dev_branch": "feature/e2e-fullstack-integration-20261209",
+  "dev_head": "4b411c7",
+  "decision_summary": "未做新的代码合并：候选分支中可用的 B2/B3/C1 专业端口等内容已经存在于开发分支；其余候选分支为过期实现、旧同步记录或无共同祖先的快照。避免重复合并回退当前实现。",
+  "branches": [
+   {
+    "name": "feature/abc-b2b3-real-ports",
+    "local_head": "e043ea1",
+    "relation": "2 commits ahead / 77 behind dev",
+    "merge_base": "3680837",
+    "decision": "skip-as-already-present",
+    "evidence": [
+     "当前开发分支已包含 B2Dependencies/B3Dependencies、_B2Reviews/_B32Reviews/_B3Reviews、_ResourceReader、A6ProfessionalReviews、a5.association.read",
+     "abc_provider.py 已包含 b32=b3_service.for_kind('B3.2')",
+     "当前开发分支已有 3ac71db/7c2bb56/5d7a22b/2fb8e35 等专业端口与授权相关提交"
+    ]
+   },
+   {
+    "name": "feature/fg-a4-catalog-411",
+    "local_head": "3ee7056",
+    "relation": "1 commit ahead / 83 behind dev",
+    "decision": "skip-as-obsolete",
+    "evidence": [
+     "当前开发分支 catalog_env.go 的 effectiveCatalogSource() 恒返回 ABC_A4",
+     "FG_CATALOG_MODE / DE_BRIDGE 路径在当前开发分支已不存在",
+     "候选分支的默认直连 A4 目标已被当前实现覆盖；其 compatibility warning 仅针对已移除的 bridge 路径"
+    ]
+   },
+   {
+    "name": "feature/de-b2b3c1-bundle-local-validation",
+    "local_head": "c8d6bd0",
+    "relation": "98 commits ahead / 569 behind dev",
+    "merge_base": "049a625",
+    "decision": "skip-as-redundant",
+    "evidence": [
+     "核心功能提交（如 Bundle 本地验证、D1 受信引用、D3 证据、C2 回执等）在 git cherry 中多为 patch-equivalent（-）",
+     "该分支额外提交主要为 12-02～12-06 的旧主线同步与 docs/issue 记录，当前开发分支已有更新版本",
+     "当前开发分支已包含更新的 A4/C2/Ontop 集成与受信宿主实现"
+    ]
+   },
+   {
+    "name": "snap-main-20261214",
+    "local_head": "2aa2f41",
+    "relation": "1 snapshot commit, unrelated history",
+    "merge_base": null,
+    "decision": "skip-snapshot",
+    "evidence": [
+     "git merge-base 与开发分支为空",
+     "单提交为 GitHub main fe68af50 的快照，不是功能分支",
+     "与已合并 latest-main / snap-main-based 重复，且合并会引入大规模无关历史"
+    ]
+   }
+  ],
+  "already_merged": [
+   "feature/de-b2-capability",
+   "feature/de-chat-trace",
+   "feature/de-evidence-graph",
+   "latest-main",
+   "main",
+   "snap-main-based"
+  ],
+  "remote_candidates": [
+   {
+    "name": "PR #440 / feature/abc-b2b3-real-ports",
+    "remote_head": "7cbdde9",
+    "state": "open",
+    "files": [
+     "modules/ontologymodel/backend/src/cognitive_platform/abc_provider.py",
+     "modules/ontologymodel/backend/src/cognitive_platform/weknora_preprod_host.py"
+    ],
+    "decision": "not-merged-this-round",
+    "evidence": [
+     "PR 文件与本轮已存在于开发分支的 B2/B3 专业端口能力重叠",
+     "本轮未改动 PR #440；其候选内容已由当前开发分支中的后续提交覆盖"
+    ]
+   }
+  ],
+  "main": {
+   "local": "55ce43d",
+   "remote": "66499aa",
+   "action": "untouched-per-user-instruction"
+  },
+  "same_name_remote_branch": {
+   "head": "5f2734",
+   "state": "diverged-from-local-history",
+   "action": "not-force-pushed"
+  }
+ },
+ "example": {
+  "label": "MVP-UI-350-FINAL",
+  "question": "SO1002 需求增加到 350 后，有多少物料缺口？请先读取资产上下文再计算。",
+  "app": {
+   "app_id": "channel-replenishment-449",
+   "name": "补货缺口验收 449",
+   "suggested_questions": [
+    "SO1002需求增加到350后，有多少物料缺口？",
+    "查看本次计算的来源与限制"
+   ],
+   "welcome": "我可以读取已授权上下文并核对补货缺口。"
+  },
+  "release": {
+   "release_id": "release_4816824ac99c5f96f1a0f3b8",
+   "app_id": "channel-replenishment-449",
+   "config_snapshot": {
+    "basic": {
+     "name": "补货缺口验收 449",
+     "description": "核对订单需求变化、库存及物料原始缺口，并提供可核查依据。"
+    },
+    "model_prompt": {
+     "model_id": "local-agent-449",
+     "prompt": "必须先调用 cognitive_get_asset_context 读取已授权资产的定义、范围、限制和缺失内容，再调用 cognitive_call_service 计算补货缺口。不得编造数值，不得省略上下文中的限制；若上下文或服务失败，明确说明失败范围。"
+    },
+    "capability_refs": {
+     "asset_refs": [
+      {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329"
+      }
+     ],
+     "service_refs": [
+      {
+       "service_id": "replenishment-gap",
+       "version": "v1.1"
+      }
+     ],
+     "tool_names": [
+      "cognitive_get_asset_context",
+      "cognitive_call_service"
+     ]
+    },
+    "conversation_defaults": {
+     "welcome": "我可以读取已授权上下文并核对补货缺口。",
+     "suggested_questions": [
+      "SO1002需求增加到350后，有多少物料缺口？",
+      "查看本次计算的来源与限制"
+     ]
+    }
+   },
+   "release_note": "MVP 2026-12-17：上下文工具 + 受权补货服务",
+   "published_at": "2026-12-16T16:19:14.624043228Z",
+   "published_by": "demo-engineer"
+  },
+  "model_config": {
+   "id": "local-agent-449",
+   "name": "DeepSeek",
+   "model": "deepseek-chat",
+   "base_url": "https://api.deepseek.com/v1",
+   "api_key_env": "DEEPSEEK_API_KEY"
+  },
+  "session_id": "session_55731098ebd935b4817fd2c0",
+  "turn_id": "turn_72668d190d859064f78be3da",
+  "message_id": "message_492f25d6cde3fd5c92ce0944",
+  "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+  "service_execution_id": "svc_de7d69d2cfe2f33095d67345",
+  "task_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+  "evidence_id": "evd_f039cc75c628473c9a6f438b47a7f1d2",
+  "user": {
+   "tenant_id": "42",
+   "user_id": "demo-user",
+   "display_name": "张敏"
+  }
+ },
+ "timing": {
+  "ui_elapsed_ms": 57301,
+  "started_at": "2026-12-16T16:46:43.560Z",
+  "finished_at": "2026-12-16T16:47:43.508Z",
+  "service_task_ms": 48844,
+  "service_invoke_ms": 48858
+ },
+ "answer": {
+  "content": "SO1002 在目标数量 350 下，补货缺口分析已完成（数据来自正式查询与快照，**不是实时库存**）：成品当前可用 20，需要待生产 330，共 4 种物料存在缺口。\n\n| 物料 | 需求量 | 当前可用 | 缺口 |\n|---|---|---|---|\n| 芯片 | 336.6 | 60 | **276.6** |\n| 电路板 | 333.3 | 320 | **13.3** |\n| 外壳 | 330 | 260 | **70** |\n| 测试套件 | 330 | 220 | **110** |\n\n要点说明：\n- **缺口物料共 4 种**，其中芯片缺口最大（276.6），是最需要优先处理的一项。\n- 以上需求量是基于 330 的待生产数量按物料清单展开得到的，因此各物料需求量并不完全等于 330。\n- 数据取自该次查询所用的数据快照，反映的是快照时点的可用情况；本次结果不含供应商交期或到货承诺，不能据此推断何时能补齐。\n\n关于口径来源，需要如实说明限制：物料与缺口口径所依赖的资产上下文本次只返回了部分内容（模型结构未能完整加载），同时缺少物料清单/产品结构、库存与产能相关的若干内容域。因此，缺口计算所依据的完整业务定义我无法在上下文中逐一核验，以上数字完全以该次补货缺口服务的权威返回为准。",
+  "status": "SUCCESS",
+  "rows": [
+   [
+    "芯片",
+    "336.6",
+    "60",
+    "276.6"
+   ],
+   [
+    "电路板",
+    "333.3",
+    "320",
+    "13.3"
+   ],
+   [
+    "外壳",
+    "330",
+    "260",
+    "70"
+   ],
+   [
+    "测试套件",
+    "330",
+    "220",
+    "110"
+   ]
+  ],
+  "summary": "SO1002目标数量350，成品可用20，待产330。数据来自受权本体查询，快照2026-04-02。",
+  "service_ref": {
+   "service_id": "replenishment-gap",
+   "version": "v1.1"
+  },
+  "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+  "resource_uses": [
+   {
+    "type": "SERVICE",
+    "id": "replenishment-gap",
+    "action": "service.invoke"
+   },
+   {
+    "type": "ASSET",
+    "id": "7877fb757aed4d6dadbe9abf149e5329",
+    "action": "asset.context.read"
+   }
+  ],
+  "context_summaries": [
+   {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "completeness": "LIMITED",
+    "content_families": [
+     "B1"
+    ],
+    "missing_content_families": [
+     "B2",
+     "B3",
+     "C1"
+    ],
+    "limits": [
+     "LOCAL_STRUCTURE"
+    ],
+    "warnings": [
+     "LOCAL_STRUCTURE"
+    ],
+    "truncated": true,
+    "tool_call_id": "call_00_bodieUJiRaIcEA37feG19217"
+   }
+  ],
+  "events": [
+   "agent_query",
+   "answer",
+   "done"
+  ]
+ },
+ "messages": [
+  {
+   "id": "message_32e10bb8af918cf9a93ff306",
+   "session_id": "session_55731098ebd935b4817fd2c0",
+   "role": "user",
+   "content": "SO1002 需求增加到 350 后，有多少物料缺口？请先读取资产上下文再计算。",
+   "created_at": "2026-12-16T16:46:44.517190835Z",
+   "is_completed": true
+  },
+  {
+   "resource_uses": [
+    {
+     "type": "SERVICE",
+     "id": "replenishment-gap",
+     "action": "service.invoke"
+    },
+    {
+     "type": "ASSET",
+     "id": "7877fb757aed4d6dadbe9abf149e5329",
+     "action": "asset.context.read"
+    }
+   ],
+   "context_summaries": [
+    {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+     "completeness": "LIMITED",
+     "content_families": [
+      "B1"
+     ],
+     "missing_content_families": [
+      "B2",
+      "B3",
+      "C1"
+     ],
+     "limits": [
+      "LOCAL_STRUCTURE"
+     ],
+     "warnings": [
+      "LOCAL_STRUCTURE"
+     ],
+     "truncated": true,
+     "tool_call_id": "call_00_bodieUJiRaIcEA37feG19217"
+    }
+   ],
+   "authorization_profile": 1,
+   "id": "message_492f25d6cde3fd5c92ce0944",
+   "session_id": "session_55731098ebd935b4817fd2c0",
+   "role": "assistant",
+   "content": "SO1002 在目标数量 350 下，补货缺口分析已完成（数据来自正式查询与快照，**不是实时库存**）：成品当前可用 20，需要待生产 330，共 4 种物料存在缺口。\n\n| 物料 | 需求量 | 当前可用 | 缺口 |\n|---|---|---|---|\n| 芯片 | 336.6 | 60 | **276.6** |\n| 电路板 | 333.3 | 320 | **13.3** |\n| 外壳 | 330 | 260 | **70** |\n| 测试套件 | 330 | 220 | **110** |\n\n要点说明：\n- **缺口物料共 4 种**，其中芯片缺口最大（276.6），是最需要优先处理的一项。\n- 以上需求量是基于 330 的待生产数量按物料清单展开得到的，因此各物料需求量并不完全等于 330。\n- 数据取自该次查询所用的数据快照，反映的是快照时点的可用情况；本次结果不含供应商交期或到货承诺，不能据此推断何时能补齐。\n\n关于口径来源，需要如实说明限制：物料与缺口口径所依赖的资产上下文本次只返回了部分内容（模型结构未能完整加载），同时缺少物料清单/产品结构、库存与产能相关的若干内容域。因此，缺口计算所依据的完整业务定义我无法在上下文中逐一核验，以上数字完全以该次补货缺口服务的权威返回为准。",
+   "created_at": "2026-12-16T16:46:44.517193778Z",
+   "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+   "turn_id": "turn_72668d190d859064f78be3da",
+   "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+   "execution_ids": [
+    "exe_62c972bee2ab4f888bdc3200a426c7bd"
+   ],
+   "result": {
+    "service_execution_id": "svc_de7d69d2cfe2f33095d67345",
+    "status": "SUCCESS",
+    "service_ref": {
+     "service_id": "replenishment-gap",
+     "version": "v1.1"
+    },
+    "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+    "result": {
+     "summary": "SO1002目标数量350，成品可用20，待产330。数据来自受权本体查询，快照2026-04-02。",
+     "type": "TABLE",
+     "columns": [
+      {
+       "name": "物料",
+       "data_type": "STRING"
+      },
+      {
+       "name": "需求量",
+       "data_type": "DECIMAL"
+      },
+      {
+       "name": "当前可用",
+       "data_type": "DECIMAL"
+      },
+      {
+       "name": "原始缺口",
+       "data_type": "DECIMAL"
+      }
+     ],
+     "rows": [
+      [
+       "芯片",
+       "336.6",
+       "60",
+       "276.6"
+      ],
+      [
+       "电路板",
+       "333.3",
+       "320",
+       "13.3"
+      ],
+      [
+       "外壳",
+       "330",
+       "260",
+       "70"
+      ],
+      [
+       "测试套件",
+       "330",
+       "220",
+       "110"
+      ]
+     ]
+    },
+    "step_executions": [
+     {
+      "step_id": "gap-calculation",
+      "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+      "status": "SUCCESS"
+     }
+    ],
+    "error": null
+   },
+   "is_completed": true
+  }
+ ],
+ "a4": {
+  "bundle": {
+   "request": {
+    "references": [
+     {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329"
+     }
+    ],
+    "view": "CONSUMER",
+    "level": "STANDARD"
+   },
+   "http_status": 200,
+   "elapsed_ms": 522,
+   "response": {
+    "contract_revision": "a4.context-bundle.consumer.v1",
+    "status": "OK",
+    "view": "CONSUMER",
+    "level": "STANDARD",
+    "observed_at": "2026-12-16T16:48:51.998069+00:00",
+    "depth": 1,
+    "primary": [
+     {
+      "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+      "exact": {
+       "version": "1.1.1",
+       "digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+       "activation_revision": 1
+      }
+     }
+    ],
+    "contents": [
+     {
+      "reference": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "exact": {
+        "version": "1.1.1",
+        "digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+        "activation_revision": 1
+       }
+      },
+      "roles": [
+       "PRIMARY"
+      ],
+      "label": "Replenishment integration",
+      "description": "",
+      "untrusted": true,
+      "asset_kind": "B1_MODEL",
+      "source": "B1/TTL",
+      "content": {
+       "sections": [
+        {
+         "kind": "NAME",
+         "text": "Replenishment integration",
+         "language": null,
+         "source": "B1/model.label"
+        }
+       ],
+       "unit": null,
+       "local_structure": [
+        {
+         "kind": "PACKAGE_MEMBER",
+         "direction": "OUTGOING",
+         "unit": {
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#ATPCommitment",
+          "kinds": [
+           "CLASS"
+          ],
+          "domains": [],
+          "ranges": [],
+          "superclasses": [
+           "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+          ]
+         }
+        },
+        {
+         "kind": "PACKAGE_MEMBER",
+         "direction": "OUTGOING",
+         "unit": {
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#AlternativeItem",
+          "kinds": [
+           "CLASS"
+          ],
+          "domains": [],
+          "ranges": [],
+          "superclasses": [
+           "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+          ]
+         }
+        },
+        {
+         "kind": "PACKAGE_MEMBER",
+         "direction": "OUTGOING",
+         "unit": {
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMLevel",
+          "kinds": [
+           "CLASS"
+          ],
+          "domains": [],
+          "ranges": [],
+          "superclasses": [
+           "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+          ]
+         }
+        },
+        {
+         "kind": "PACKAGE_MEMBER",
+         "direction": "OUTGOING",
+         "unit": {
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMSnapshot",
+          "kinds": [
+           "CLASS"
+          ],
+          "domains": [],
+          "ranges": [],
+          "superclasses": [
+           "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+          ]
+         }
+        },
+        {
+         "kind": "PACKAGE_MEMBER",
+         "direction": "OUTGOING",
+         "unit": {
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#CapacityModel",
+          "kinds": [
+           "CLASS"
+          ],
+          "domains": [],
+          "ranges": [],
+          "superclasses": [
+           "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+          ]
+         }
+        },
+        {
+         "kind": "PACKAGE_MEMBER",
+         "direction": "OUTGOING",
+         "unit": {
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#ContractTerms",
+          "kinds": [
+           "CLASS"
+          ],
+          "domains": [],
+          "ranges": [],
+          "superclasses": [
+           "urn:enterprise-cognitive-platform:supply-chain#ValueObject"
+          ]
+         }
+        },
+        {
+         "kind": "PACKAGE_MEMBER",
+         "direction": "OUTGOING",
+         "unit": {
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity",
+          "kinds": [
+           "CLASS"
+          ],
+          "domains": [],
+          "ranges": [],
+          "superclasses": []
+         }
+        },
+        {
+         "kind": "PACKAGE_MEMBER",
+         "direction": "OUTGOING",
+         "unit": {
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#Customer",
+          "kinds": [
+           "CLASS"
+          ],
+          "domains": [],
+          "ranges": [],
+          "superclasses": [
+           "urn:enterprise-cognitive-platform:supply-chain#CoreBusinessEntity"
+          ]
+         }
+        }
+       ],
+       "local_structure_limited": true
+      }
+     }
+    ],
+    "relations": [],
+    "followup": [],
+    "completeness": "LIMITED",
+    "limits": [
+     "LOCAL_STRUCTURE"
+    ],
+    "truncated": true,
+    "warnings": [
+     "LOCAL_STRUCTURE"
+    ]
+   },
+   "content_families": [
+    "B1"
+   ],
+   "missing_content_families": [
+    "B2",
+    "B3",
+    "C1"
+   ]
+  },
+  "execution_context": {
+   "request": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "level": "EXECUTION_CONTEXT"
+   },
+   "http_status": 200,
+   "elapsed_ms": 6551,
+   "response": {
+    "level": "EXECUTION_CONTEXT",
+    "asset": {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+     "kind": "B1_MODEL",
+     "name": "Replenishment integration",
+     "domains": [
+      "abc-val-replenishment"
+     ],
+     "categories": [
+      "B1"
+     ],
+     "technical_types": [
+      "SEMANTIC_MODEL"
+     ],
+     "tags": [],
+     "status": "EFFECTIVE",
+     "lifecycle_revision": 1,
+     "description": "",
+     "professional_ref": {
+      "domain": "abc-val-replenishment",
+      "object_id": "supply-chain-replenishment"
+     },
+     "version": {
+      "package_version": "1.1.1",
+      "activation_revision": 1
+     },
+     "owner": {
+      "kind": "USER",
+      "subject": "abc-val-steward"
+     }
+    },
+    "professional": {
+     "model_label": "Replenishment integration",
+     "package_digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+     "technical_validation": "PASSED",
+     "review_revision": 1
+    },
+    "associations": {
+     "visibility": "VISIBLE_ONLY",
+     "items": []
+    },
+    "execution": {
+     "status": "COMPATIBLE",
+     "references": {
+      "dependency": {
+       "resource": "be08.query",
+       "object_id": "abc-val-order-count",
+       "revision": "d4a625b2338ccdabcf7ac609634d4ae4118071a4190dfc0def1d026945d0ce98"
+      },
+      "compatibility_ref": "preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4",
+      "evidence_id": null,
+      "config_ref": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment",
+       "revision": 6,
+       "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+      }
+     },
+     "hint": "Revalidate authorization and exact dependencies at execution."
+    }
+   }
+  },
+  "runtime_access_log_excerpt": "INFO:     Started server process [10383]\nINFO:     Waiting for application startup.\nINFO:     Application startup complete.\nINFO:     Uvicorn running on http://127.0.0.1:18082 (Press CTRL+C to quit)\nINFO:     127.0.0.1:36832 - \"GET /readyz HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:34600 - \"POST /api/a4/context-bundle HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:34616 - \"GET /api/a4/assets/7877fb757aed4d6dadbe9abf149e5329/context?level=EXECUTION_CONTEXT&view=CONSUMER HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:33492 - \"GET /api/a4/assets/7877fb757aed4d6dadbe9abf149e5329/context?level=EXECUTION_CONTEXT&view=CONSUMER HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:60654 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:60670 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:60686 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:54446 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:54452 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:54454 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:35860 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:35872 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:35888 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:35904 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\nINFO:     127.0.0.1:36864 - \"POST /c2/v1/semantic-query HTTP/1.1\" 200 OK\n",
+  "runtime_a4_context_calls": [
+   {
+    "at": "2026-12-16T16:46:56.471+00:00",
+    "module": "A4",
+    "action": "asset_context",
+    "result": "OK",
+    "duration_ms": 6586,
+    "call_id": "request_e99537dddcae207603122dbb",
+    "input": {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+     "level": "EXECUTION_CONTEXT"
+    },
+    "output": {
+     "asset": "7877fb757aed4d6dadbe9abf149e5329",
+     "execution_status": "COMPATIBLE",
+     "version": null
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:03.359+00:00",
+    "module": "A4",
+    "action": "asset_context",
+    "result": "OK",
+    "duration_ms": 6863,
+    "call_id": "request_e99537dddcae207603122dbb",
+    "input": {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+     "level": "EXECUTION_CONTEXT"
+    },
+    "output": {
+     "asset": "7877fb757aed4d6dadbe9abf149e5329",
+     "execution_status": "COMPATIBLE",
+     "version": null
+    }
+   }
+  ]
+ },
+ "de": {
+  "task_envelope": {
+   "task_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+   "capability_type": "BASIC_RULE",
+   "target": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329"
+   },
+   "payload": {
+    "rule_ref": "rule.fg.so1002_replenishment",
+    "inputs": {
+     "order_id": "SO1002",
+     "target_quantity": 350
+    }
+   },
+   "execution_options": {
+    "limit": 100,
+    "timeout_ms": 5000
+   },
+   "correlation_context": {
+    "request_id": "call_00_hSdl7s1VF4nONXOgTwl95534",
+    "application_id": "channel-replenishment-449",
+    "execution_namespace": "svc_de7d69d2cfe2f33095d67345",
+    "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+    "turn_id": "turn_72668d190d859064f78be3da",
+    "assistant_message_id": "message_492f25d6cde3fd5c92ce0944",
+    "tool_call_id": "call_00_hSdl7s1VF4nONXOgTwl95534"
+   },
+   "principal_context": {
+    "user_id": "demo-user",
+    "tenant_id": "42",
+    "application_id": "channel-replenishment-449",
+    "client_type": "AGENT"
+   }
+  },
+  "fg_idempotency": {
+   "operation": "SERVICE_EXECUTION",
+   "owner": {
+    "tenant_id": "42",
+    "application_id": "channel-replenishment-449",
+    "actor_user_id": "demo-user"
+   },
+   "resource": {
+    "type": "SERVICE",
+    "id": "replenishment-gap",
+    "actions": [
+     "service.invoke"
+    ]
+   },
+   "digest": "sha256:22a9ea5dccf37ce8ea03eea3f59853a237872e7c7fe76cbd00557cfda5043328",
+   "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+   "service_execution_id": "svc_de7d69d2cfe2f33095d67345",
+   "service_ref": {
+    "service_id": "replenishment-gap",
+    "version": "v1.1"
+   },
+   "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+   "result": {
+    "service_execution_id": "svc_de7d69d2cfe2f33095d67345",
+    "status": "SUCCESS",
+    "service_ref": {
+     "service_id": "replenishment-gap",
+     "version": "v1.1"
+    },
+    "dependency_snapshot_ref": "snapshot_d07241dea98d10a38ee16481",
+    "result": {
+     "summary": "SO1002目标数量350，成品可用20，待产330。数据来自受权本体查询，快照2026-04-02。",
+     "type": "TABLE",
+     "columns": [
+      {
+       "name": "物料",
+       "data_type": "STRING"
+      },
+      {
+       "name": "需求量",
+       "data_type": "DECIMAL"
+      },
+      {
+       "name": "当前可用",
+       "data_type": "DECIMAL"
+      },
+      {
+       "name": "原始缺口",
+       "data_type": "DECIMAL"
+      }
+     ],
+     "rows": [
+      [
+       "芯片",
+       "336.6",
+       "60",
+       "276.6"
+      ],
+      [
+       "电路板",
+       "333.3",
+       "320",
+       "13.3"
+      ],
+      [
+       "外壳",
+       "330",
+       "260",
+       "70"
+      ],
+      [
+       "测试套件",
+       "330",
+       "220",
+       "110"
+      ]
+     ]
+    },
+    "step_executions": [
+     {
+      "step_id": "gap-calculation",
+      "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+      "status": "SUCCESS"
+     }
+    ],
+    "error": null
+   }
+  },
+  "service_trace": [
+   {
+    "at": "2026-12-16T16:47:40.134+00:00",
+    "module": "D",
+    "action": "task_execution",
+    "result": "SUCCESS",
+    "duration_ms": 48844,
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+    "input": {
+     "capability": "BASIC_RULE"
+    },
+    "output": {
+     "http_status": 200
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:40.135+00:00",
+    "module": "D/E",
+    "action": "service_invoke",
+    "result": "SUCCESS",
+    "duration_ms": 48858,
+    "call_id": "svc_de7d69d2cfe2f33095d67345",
+    "input": {
+     "service_id": "replenishment-gap",
+     "version": "v1.1"
+    },
+    "output": {
+     "execution_ids": [
+      "exe_62c972bee2ab4f888bdc3200a426c7bd"
+     ],
+     "status": "SUCCESS",
+     "steps": [
+      "SUCCESS"
+     ]
+    }
+   }
+  ]
+ },
+ "c2_queries": [
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+   "object_item": "customer-order",
+   "field_item": "orders",
+   "query": {
+    "field_item": "orders",
+    "object_item": "customer-order",
+    "operation": "LIST",
+    "subject": "urn:abc-val:customer-order/SO1002"
+   },
+   "row_count": 1,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "c2fb1e5825206b7b9d2ff955a57a9003df7bb88ab40e84acd186dde0b4509963",
+   "duration_ms": 3241
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+   "object_item": "finished-item",
+   "field_item": "finished-item.bom",
+   "query": {
+    "field_item": "finished-item.bom",
+    "object_item": "finished-item",
+    "operation": "LIST",
+    "subject": "urn:abc-val:finished-item/FG_A100"
+   },
+   "row_count": 4,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "26a4b1097c3e7dda4f2025583bafa4997286e68c17225d8f44214f35b13c54c2",
+   "duration_ms": 3257
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+   "object_item": "bom-line",
+   "field_item": "bom-line.quantity_per",
+   "query": {
+    "field_item": "bom-line.quantity_per",
+    "object_item": "bom-line",
+    "operation": "LIST"
+   },
+   "row_count": 4,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "470ae7a3086805510f36892a92e3148822428ce87f9cdf0dc4fc9ba79c445d58",
+   "duration_ms": 3246
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+   "object_item": "bom-line",
+   "field_item": "bom-line.scrap_factor",
+   "query": {
+    "field_item": "bom-line.scrap_factor",
+    "object_item": "bom-line",
+    "operation": "LIST"
+   },
+   "row_count": 4,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "773aae6d80b5fe808d4b5a5d4149cfdef03c57e746f72dc97a726961a9b3ae97",
+   "duration_ms": 3302
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+   "object_item": "bom-line",
+   "field_item": "bom-line.bom_child_material_key",
+   "query": {
+    "field_item": "bom-line.bom_child_material_key",
+    "object_item": "bom-line",
+    "operation": "LIST"
+   },
+   "row_count": 4,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "fb53e4c01dfe412a83a51123825e2cac7ffc732f5aeb8c348a69ea7b9b1bd092",
+   "duration_ms": 3297
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+   "object_item": "bom-line",
+   "field_item": "bom-line.bom_version",
+   "query": {
+    "field_item": "bom-line.bom_version",
+    "object_item": "bom-line",
+    "operation": "LIST"
+   },
+   "row_count": 4,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "100f28e4523ff7305bd2d2896b161ffcb6b4f43fb95dbeb3e087222a7069af96",
+   "duration_ms": 3183
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+   "object_item": "stock-quantity",
+   "field_item": "stock-quantity.available_qty",
+   "query": {
+    "field_item": "stock-quantity.available_qty",
+    "object_item": "stock-quantity",
+    "operation": "LIST"
+   },
+   "row_count": 5,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "a73cc3b27b76760404d8baac16467aeac2522c0741ca0b29255b1ea10bc54f77",
+   "duration_ms": 3085
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+   "object_item": "inventory",
+   "field_item": "inventory.inventory_material_key",
+   "query": {
+    "field_item": "inventory.inventory_material_key",
+    "object_item": "inventory",
+    "operation": "LIST"
+   },
+   "row_count": 5,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "4bda79673bc75e82f6668e6a66abbe74f45c11cf371e27ecc2a5c63961f9fb4f",
+   "duration_ms": 3090
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+   "object_item": "inventory",
+   "field_item": "inventory.inventory_plant_id",
+   "query": {
+    "field_item": "inventory.inventory_plant_id",
+    "object_item": "inventory",
+    "operation": "LIST"
+   },
+   "row_count": 5,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "49a023a2ab158be51e3fb1b6fa78a9eee83d8fa29035f0a8e88b39c0cbeca917",
+   "duration_ms": 3198
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+   "object_item": "inventory",
+   "field_item": "inventory.last_updated",
+   "query": {
+    "field_item": "inventory.last_updated",
+    "object_item": "inventory",
+    "operation": "LIST"
+   },
+   "row_count": 5,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "8cdb88f1877d15c881c230ecb865e0c8fc41654c6ef29d69bade29e1b1adfff7",
+   "duration_ms": 3199
+  },
+  {
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+   "trace_call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+   "object_item": "inventory",
+   "field_item": "inventory.quantity",
+   "query": {
+    "field_item": "inventory.quantity",
+    "object_item": "inventory",
+    "operation": "LIST"
+   },
+   "row_count": 5,
+   "has_more": false,
+   "scope_ref": "preprod-c2-scope-v1",
+   "mapping_revision": 2,
+   "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+   "submitted_sparql_digest": "48c8a0c91060f641f259ebe030446a8f5268eac3dd18fdb6301f9279997993de",
+   "duration_ms": 3156
+  }
+ ],
+ "c2_trace": {
+  "c2_rows": [
+   {
+    "at": "2026-12-16T16:47:06.644+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+    "duration_ms": 3241,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+     "query": {
+      "field_item": "orders",
+      "object_item": "customer-order",
+      "operation": "LIST",
+      "subject": "urn:abc-val:customer-order/SO1002"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 1,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:09.902+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+    "duration_ms": 3257,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+     "query": {
+      "field_item": "finished-item.bom",
+      "object_item": "finished-item",
+      "operation": "LIST",
+      "subject": "urn:abc-val:finished-item/FG_A100"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 4,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:13.148+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+    "duration_ms": 3246,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+     "query": {
+      "field_item": "bom-line.quantity_per",
+      "object_item": "bom-line",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 4,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:16.451+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+    "duration_ms": 3302,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+     "query": {
+      "field_item": "bom-line.scrap_factor",
+      "object_item": "bom-line",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 4,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:19.749+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+    "duration_ms": 3297,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+     "query": {
+      "field_item": "bom-line.bom_child_material_key",
+      "object_item": "bom-line",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 4,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:22.932+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+    "duration_ms": 3183,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+     "query": {
+      "field_item": "bom-line.bom_version",
+      "object_item": "bom-line",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 4,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:27.430+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+    "duration_ms": 3085,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+     "query": {
+      "field_item": "stock-quantity.available_qty",
+      "object_item": "stock-quantity",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 5,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:30.521+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+    "duration_ms": 3090,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+     "query": {
+      "field_item": "inventory.inventory_material_key",
+      "object_item": "inventory",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 5,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:33.719+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+    "duration_ms": 3198,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+     "query": {
+      "field_item": "inventory.inventory_plant_id",
+      "object_item": "inventory",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 5,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:36.918+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+    "duration_ms": 3199,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+     "query": {
+      "field_item": "inventory.last_updated",
+      "object_item": "inventory",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 5,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   },
+   {
+    "at": "2026-12-16T16:47:40.075+00:00",
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+    "duration_ms": 3156,
+    "result": "OK",
+    "input": {
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+     "query": {
+      "field_item": "inventory.quantity",
+      "object_item": "inventory",
+      "operation": "LIST"
+     }
+    },
+    "output": {
+     "has_more": false,
+     "row_count": 5,
+     "scope_ref": "preprod-c2-scope-v1"
+    }
+   }
+  ],
+  "abc_boundary_count": 11
+ },
+ "evidence": {
+  "owner_status": 200,
+  "outsider_status": 404,
+  "unbound_status": 404,
+  "unknown_status": 404,
+  "graph_status": 200,
+  "owner_body": {
+   "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+   "status": "SUCCESS",
+   "actual_dependencies": [
+    {
+     "type": "ASSET",
+     "id": "7877fb757aed4d6dadbe9abf149e5329",
+     "version": "1.1.1"
+    }
+   ],
+   "source_references": [
+    {
+     "source": "GOVERNED_C2",
+     "package": "订单、物料清单及可用库存",
+     "as_of": "2026-04-02"
+    }
+   ],
+   "calculation_basis": {
+    "steps": [
+     {
+      "step": 1,
+      "capability_type": "BASIC_RULE",
+      "adapter": "rule",
+      "rule_ref": "rule.fg.so1002_replenishment",
+      "ref": "rule.fg.so1002_replenishment",
+      "duration_ms": 35285,
+      "ok": true
+     }
+    ],
+    "rules_applied": [
+     {
+      "id": "rule.fg.so1002_replenishment",
+      "version": "1.0.0",
+      "inputs": {
+       "order_id": "SO1002",
+       "target_quantity": 350
+      },
+      "result": true,
+      "detail": {
+       "columns": [
+        {
+         "name": "物料"
+        },
+        {
+         "name": "需求量"
+        },
+        {
+         "name": "当前可用"
+        },
+        {
+         "name": "原始缺口"
+        }
+       ],
+       "rows": [
+        [
+         "芯片",
+         "336.6",
+         "60",
+         "276.6"
+        ],
+        [
+         "电路板",
+         "333.3",
+         "320",
+         "13.3"
+        ],
+        [
+         "外壳",
+         "330",
+         "260",
+         "70"
+        ],
+        [
+         "测试套件",
+         "330",
+         "220",
+         "110"
+        ]
+       ],
+       "calculation_inputs": {
+        "target_quantity": 350,
+        "finished_available": "20.0000",
+        "production_quantity": "330.0000",
+        "material_factors": {
+         "芯片": "1.02",
+         "电路板": "1.01",
+         "外壳": "1",
+         "测试套件": "1"
+        }
+       },
+       "c2_query_count": 11,
+       "finished_item_id": "FG_A100",
+       "snapshot_date": "2026-04-02"
+      }
+     }
+    ],
+    "result_digest": "sha256:0553071ba7216cefe98242784acfd0fc01c48e3328b27c3cfe3f37860e35419b",
+    "limitations": [
+     "此处仅展示本次处理记录，不代表已完成独立审计。"
+    ]
+   },
+   "redactions": [],
+   "business_evidence": {
+    "contract": "de.business-evidence/1.0",
+    "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+    "status": "SUCCESS",
+    "answer": {
+     "type": "table",
+     "columns": [
+      {
+       "name": "物料"
+      },
+      {
+       "name": "需求量"
+      },
+      {
+       "name": "当前可用"
+      },
+      {
+       "name": "原始缺口"
+      }
+     ],
+     "rows": [
+      [
+       "芯片",
+       "336.6",
+       "60",
+       "276.6"
+      ],
+      [
+       "电路板",
+       "333.3",
+       "320",
+       "13.3"
+      ],
+      [
+       "外壳",
+       "330",
+       "260",
+       "70"
+      ],
+      [
+       "测试套件",
+       "330",
+       "220",
+       "110"
+      ]
+     ],
+     "summary": ""
+    },
+    "flow": [
+     {
+      "order": 1,
+      "business_step": "读取业务资料",
+      "what": "核对订单及其关联的成品、物料清单和可用库存",
+      "why": "确认物料需求和可用库存对应本次测算的订单口径",
+      "result": "核对订单 SO1002，确认可用成品 20.0000 件（业务时点 2026-04-02）。",
+      "data_sources": [
+       {
+        "name": "受权订单、物料清单及可用库存",
+        "as_of": "2026-04-02"
+       }
+      ]
+     },
+     {
+      "order": 2,
+      "business_step": "应用业务规则",
+      "what": "按业务口径计算物料需求和原始缺口",
+      "why": "先明确怎么计算，再核对结果是否覆盖了用户关心的问题",
+      "result": "先从目标订单数量中扣除可用成品，得到需要生产的数量；再按物料清单中的用量和损耗计算各物料需求，扣除该物料的可用库存，得到原始缺口。"
+     },
+     {
+      "order": 3,
+      "business_step": "核对数据来源",
+      "what": "确认数据时点、使用范围和未纳入的因素",
+      "why": "避免把业务快照误当成实时库存，也说明哪些情况不能据此推断",
+      "result": "本次使用受权订单、物料清单及可用库存（业务时点 2026-04-02）。库存是业务快照，不是实时库存。"
+     },
+     {
+      "order": 4,
+      "business_step": "形成业务结论",
+      "what": "汇总待生产数量、各物料原始缺口和限制条件",
+      "why": "把计算结果还原成可核对的业务结论，而不是只给一段解释",
+      "result": "目标 350 件，可用成品 20.0000 件，待生产 330.0000 件；材料清单共 4 种。"
+     }
+    ],
+    "basis": {
+     "limits": [
+      "未纳入替代料、后续到货和采购取整",
+      "原始缺口不等于下单数量，也不构成交期承诺",
+      "此处仅展示本次处理记录，不代表已完成独立审计。"
+     ]
+    },
+    "verification": {
+     "result_digest": "sha256:0553071ba7216cefe98242784acfd0fc01c48e3328b27c3cfe3f37860e35419b"
+    }
+   }
+  },
+  "internal": {
+   "evidence_id": "evd_f039cc75c628473c9a6f438b47a7f1d2",
+   "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+   "task_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+   "executed_at": "2026-12-16T16:47:40+00:00",
+   "capability": {
+    "type": "BASIC_RULE",
+    "version": "1.0.0"
+   },
+   "asset": {
+    "id": "7877fb757aed4d6dadbe9abf149e5329",
+    "version": "1.1.1",
+    "kind": "B1",
+    "digest": "102a8b5c437d3e906693bd7bb4698fd28afa093909fd2eb4f859686ad914f741",
+    "mapping_id": "abc-val-replenishment",
+    "b2_object_id": null,
+    "handler_ref": null,
+    "professional_ref": null,
+    "activation_revision": 1
+   },
+   "provider": "rule",
+   "config_ref": "6",
+   "mapping_id": "abc-val-replenishment",
+   "compatibility_proof": "preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4",
+   "scope_ref": "preprod-c2-scope-v1",
+   "query_digest": "sha256:9310f324bb0247665298893abad95eb1a366350e3636ee70bc35708efbe97506",
+   "plan_ref": null,
+   "plan_step_key": null,
+   "correlation": {
+    "request_id": "call_00_hSdl7s1VF4nONXOgTwl95534",
+    "application_id": "channel-replenishment-449",
+    "execution_namespace": "svc_de7d69d2cfe2f33095d67345",
+    "application_release_id": "release_4816824ac99c5f96f1a0f3b8",
+    "turn_id": "turn_72668d190d859064f78be3da",
+    "assistant_message_id": "message_492f25d6cde3fd5c92ce0944",
+    "tool_call_id": "call_00_hSdl7s1VF4nONXOgTwl95534"
+   },
+   "step_ref": null,
+   "mapping_version": "2",
+   "mapping_revision": 2,
+   "runtime_config_version": "6",
+   "principal": {
+    "user_id": "demo-u***",
+    "tenant_id": "42",
+    "application_id": "channel-replenishment-449",
+    "client_type": "AGENT"
+   },
+   "plan": [
+    {
+     "step": 1,
+     "capability_type": "BASIC_RULE",
+     "adapter": "rule",
+     "rule_ref": "rule.fg.so1002_replenishment",
+     "ref": "rule.fg.so1002_replenishment",
+     "duration_ms": 35285,
+     "ok": true
+    }
+   ],
+   "steps": [
+    {
+     "step": 1,
+     "capability_type": "BASIC_RULE",
+     "adapter": "rule",
+     "rule_ref": "rule.fg.so1002_replenishment",
+     "ref": "rule.fg.so1002_replenishment",
+     "duration_ms": 35285,
+     "ok": true
+    }
+   ],
+   "rules_applied": [
+    {
+     "id": "rule.fg.so1002_replenishment",
+     "version": "1.0.0",
+     "inputs": {
+      "order_id": "SO1002",
+      "target_quantity": 350
+     },
+     "result": true
+    }
+   ],
+   "data_snapshot": {
+    "as_of": "2026-04-02T08:00:00+08:00",
+    "source": "FG_VALIDATION"
+   },
+   "result_digest": "sha256:0553071ba7216cefe98242784acfd0fc01c48e3328b27c3cfe3f37860e35419b",
+   "obligations_applied": [],
+   "scope": {
+    "policy_id": "demo-policy-v1",
+    "digest": "sha256:661e650301c979c8cde5bcccd7ce3858fce1040aa4b28b22395204b30c3357b9"
+   },
+   "c2": [
+    {
+     "object_item": "customer-order",
+     "field_item": "orders",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "c2fb1e5825206b7b9d2ff955a57a9003df7bb88ab40e84acd186dde0b4509963"
+    },
+    {
+     "object_item": "finished-item",
+     "field_item": "finished-item.bom",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "26a4b1097c3e7dda4f2025583bafa4997286e68c17225d8f44214f35b13c54c2"
+    },
+    {
+     "object_item": "bom-line",
+     "field_item": "bom-line.quantity_per",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "470ae7a3086805510f36892a92e3148822428ce87f9cdf0dc4fc9ba79c445d58"
+    },
+    {
+     "object_item": "bom-line",
+     "field_item": "bom-line.scrap_factor",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "773aae6d80b5fe808d4b5a5d4149cfdef03c57e746f72dc97a726961a9b3ae97"
+    },
+    {
+     "object_item": "bom-line",
+     "field_item": "bom-line.bom_child_material_key",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "fb53e4c01dfe412a83a51123825e2cac7ffc732f5aeb8c348a69ea7b9b1bd092"
+    },
+    {
+     "object_item": "bom-line",
+     "field_item": "bom-line.bom_version",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "100f28e4523ff7305bd2d2896b161ffcb6b4f43fb95dbeb3e087222a7069af96"
+    },
+    {
+     "object_item": "stock-quantity",
+     "field_item": "stock-quantity.available_qty",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "a73cc3b27b76760404d8baac16467aeac2522c0741ca0b29255b1ea10bc54f77"
+    },
+    {
+     "object_item": "inventory",
+     "field_item": "inventory.inventory_material_key",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "4bda79673bc75e82f6668e6a66abbe74f45c11cf371e27ecc2a5c63961f9fb4f"
+    },
+    {
+     "object_item": "inventory",
+     "field_item": "inventory.inventory_plant_id",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "49a023a2ab158be51e3fb1b6fa78a9eee83d8fa29035f0a8e88b39c0cbeca917"
+    },
+    {
+     "object_item": "inventory",
+     "field_item": "inventory.last_updated",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "8cdb88f1877d15c881c230ecb865e0c8fc41654c6ef29d69bade29e1b1adfff7"
+    },
+    {
+     "object_item": "inventory",
+     "field_item": "inventory.quantity",
+     "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+     "config_ref": "7877fb757aed4d6dadbe9abf149e5329/abc-val-replenishment@6",
+     "config": {
+      "key": {
+       "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+       "mapping_id": "abc-val-replenishment"
+      },
+      "revision": 6,
+      "digest": "a1788ac9b7ac6dfc4789d71f660c43bec8635f700955022ae910c95d24a4c91a"
+     },
+     "scope_ref": "preprod-c2-scope-v1",
+     "mapping_revision": 2,
+     "has_more": false,
+     "submitted_sparql_digest": "48c8a0c91060f641f259ebe030446a8f5268eac3dd18fdb6301f9279997993de"
+    }
+   ],
+   "upstream": {
+    "source": "GOVERNED_C2",
+    "package": "订单、物料清单及可用库存"
+   }
+  },
+  "verify": {
+   "evidence_id": "evd_f039cc75c628473c9a6f438b47a7f1d2",
+   "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+   "task_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+   "result_digest": "sha256:0553071ba7216cefe98242784acfd0fc01c48e3328b27c3cfe3f37860e35419b",
+   "recomputed_digest": "sha256:0553071ba7216cefe98242784acfd0fc01c48e3328b27c3cfe3f37860e35419b",
+   "matches": true
+  },
+  "d3": {
+   "mapping_id": "abc-val-replenishment",
+   "mapping_version": "2",
+   "mapping_revision": 2,
+   "config_ref": "6",
+   "compatibility_proof": "preprod-c2-compat.d4a625b2338ccdabcf7ac609634d4ae4",
+   "scope_ref": "preprod-c2-scope-v1",
+   "result_digest": "sha256:0553071ba7216cefe98242784acfd0fc01c48e3328b27c3cfe3f37860e35419b",
+   "data_snapshot": {
+    "as_of": "2026-04-02T08:00:00+08:00",
+    "source": "FG_VALIDATION"
+   },
+   "c2_count": 11
+  }
+ },
+ "sql_reconcile": {
+  "target": 350,
+  "sql": "SELECT c.quantity, f.available_qty, b.child_item_id, b.quantity_per,\n       b.scrap_factor, i.available_qty\n  FROM customer_orders c\n  JOIN inventory f ON BINARY f.item_id=BINARY c.item_id AND f.plant_id='PLANT1'\n  JOIN replenishment_bom_lines b ON BINARY b.parent_item_id=BINARY c.item_id\n  JOIN inventory i ON BINARY i.item_id=BINARY b.child_item_id AND i.plant_id='PLANT1'\n WHERE c.order_id='SO1002'\n ORDER BY b.bom_item_id",
+  "raw_rows": [
+   [
+    "200.0000",
+    "20.0000",
+    "COMP_CHIP_X1",
+    "1.000000",
+    "1.020000",
+    "60.0000"
+   ],
+   [
+    "200.0000",
+    "20.0000",
+    "COMP_BOARD_A",
+    "1.000000",
+    "1.010000",
+    "320.0000"
+   ],
+   [
+    "200.0000",
+    "20.0000",
+    "COMP_CASE_A",
+    "1.000000",
+    "1.000000",
+    "260.0000"
+   ],
+   [
+    "200.0000",
+    "20.0000",
+    "COMP_TESTKIT",
+    "1.000000",
+    "1.000000",
+    "220.0000"
+   ]
+  ],
+  "order_quantity": "200.0000",
+  "finished_available": "20.0000",
+  "production": "330",
+  "computed_rows": [
+   [
+    "芯片",
+    "336.6",
+    "60",
+    "276.6"
+   ],
+   [
+    "电路板",
+    "333.3",
+    "320",
+    "13.3"
+   ],
+   [
+    "外壳",
+    "330",
+    "260",
+    "70"
+   ],
+   [
+    "测试套件",
+    "330",
+    "220",
+    "110"
+   ]
+  ],
+  "answer_rows": [
+   [
+    "芯片",
+    "336.6",
+    "60",
+    "276.6"
+   ],
+   [
+    "电路板",
+    "333.3",
+    "320",
+    "13.3"
+   ],
+   [
+    "外壳",
+    "330",
+    "260",
+    "70"
+   ],
+   [
+    "测试套件",
+    "330",
+    "220",
+    "110"
+   ]
+  ],
+  "match": true
+ },
+ "ui": {
+  "answer_screenshot": "/mnt/d/XXY/AI大模型/TOB多智能体/代码相关/联调harness/e2e-20261215/ui/mvpfinal-answer.png",
+  "answer_context_screenshot": "/mnt/d/XXY/AI大模型/TOB多智能体/代码相关/联调harness/e2e-20261215/ui/mvpfinal-answer-context.png",
+  "answer_card_screenshot": "/mnt/d/XXY/AI大模型/TOB多智能体/代码相关/联调harness/e2e-20261215/ui/mvpfinal-answer-card.png",
+  "evidence_screenshot": "/mnt/d/XXY/AI大模型/TOB多智能体/代码相关/联调harness/e2e-20261215/ui/mvpfinal-evidence.png",
+  "evidence_context_screenshot": "/mnt/d/XXY/AI大模型/TOB多智能体/代码相关/联调harness/e2e-20261215/ui/mvpfinal-evidence-context.png",
+  "drawer_text": "依据与来源\n本次上下文范围\n\n本次资产上下文范围：已提供：业务语义模型；未随上下文提供：业务运营资产、业务推理与行动资产、数据资源；上下文范围为有限内容；模型结构仅部分可见；上下文已按预算截断。回答仅依据已返回内容，未对缺失内容作补写。\n\n处理过程\n\n系统按以下步骤形成本次结论，每一步都说明做了什么、为什么做、结果是什么。\n\n1\n读取业务资料\n做了什么\n核对订单及其关联的成品、物料清单和可用库存\n为什么做\n确认物料需求和可用库存对应本次测算的订单口径\n结果\n核对订单 SO1002，确认可用成品 20.0000 件（业务时点 2026-04-02）。\n2\n应用业务规则\n做了什么\n按业务口径计算物料需求和原始缺口\n为什么做\n先明确怎么计算，再核对结果是否覆盖了用户关心的问题\n结果\n先从目标订单数量中扣除可用成品，得到需要生产的数量；再按物料清单中的用量和损耗计算各物料需求，扣除该物料的可用库存，得到原始缺口。\n3\n核对数据来源\n做了什么\n确认数据时点、使用范围和未纳入的因素\n为什么做\n避免把业务快照误当成实时库存，也说明哪些情况不能据此推断\n结果\n本次使用受权订单、物料清单及可用库存（业务时点 2026-04-02）。库存是业务快照，不是实时库存。\n4\n形成业务结论\n做了什么\n汇总待生产数量、各物料原始缺口和限制条件\n为什么做\n把计算结果还原成可核对的业务结论，而不是只给一段解释\n结果\n目标 350 件，可用成品 20.0000 件，待生产 330.0000 件；材料清单共 4 种。\n本次结果明细\n物料\t需求量\t当前可用\t原始缺口\n芯片\t336.6\t60\t276.6\n电路板\t333.3\t320\t13.3\n外壳\t330\t260\t70\n测试套件\t330\t220\t110\n处理状态\n成功\n未纳入替代料、后续到货和采购取整\n原始缺口不等于下单数量，也不构成交期承诺\n此处仅展示本次处理记录，不代表已完成独立审计。",
+  "checks": {
+   "answer_rows": [
+    [
+     "芯片",
+     "336.6",
+     "60",
+     "276.6"
+    ],
+    [
+     "电路板",
+     "333.3",
+     "320",
+     "13.3"
+    ],
+    [
+     "外壳",
+     "330",
+     "260",
+     "70"
+    ],
+    [
+     "测试套件",
+     "330",
+     "220",
+     "110"
+    ]
+   ],
+   "answer_text_length": 371,
+   "drawer_text_length": 812,
+   "evidence_owner_status": 200,
+   "context_note_visible": true,
+   "context_note_text": "本次资产上下文范围：已提供：业务语义模型；未随上下文提供：业务运营资产、业务推理与行动资产、数据资源；上下文范围为有限内容；模型结构仅部分可见；上下文已按预算截断。回答仅依据已返回内容，未对缺失内容作补写。",
+   "drawer_context_scope_visible": true,
+   "drawer_context_scope_text": "本次上下文范围\n\n本次资产上下文范围：已提供：业务语义模型；未随上下文提供：业务运营资产、业务推理与行动资产、数据资源；上下文范围为有限内容；模型结构仅部分可见；上下文已按预算截断。回答仅依据已返回内容，未对缺失内容作补写。",
+   "answer_contains_asset_id": false,
+   "answer_contains_internal_fields": false,
+   "drawer_contains_business_limits": true
+  }
+ },
+ "release_capabilities": {
+  "app_fc02ffb7323afb8284a6d236": {
+   "name": "E2E B Bundle 20261215",
+   "current_release_id": "release_e0f3c34aa9ff43a96128479f",
+   "tool_names": [
+    "cognitive_get_asset_context",
+    "cognitive_call_service"
+   ],
+   "asset_refs": [
+    {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329"
+    }
+   ],
+   "service_refs": [
+    {
+     "service_id": "replenishment-gap",
+     "version": "v1.1"
+    }
+   ]
+  },
+  "channel-replenishment-449": {
+   "name": "补货缺口验收 449",
+   "current_release_id": "release_4816824ac99c5f96f1a0f3b8",
+   "tool_names": [
+    "cognitive_get_asset_context",
+    "cognitive_call_service"
+   ],
+   "asset_refs": [
+    {
+     "asset_id": "7877fb757aed4d6dadbe9abf149e5329"
+    }
+   ],
+   "service_refs": [
+    {
+     "service_id": "replenishment-gap",
+     "version": "v1.1"
+    }
+   ]
+  }
+ },
+ "supplementary": {
+  "b2_metric_probe": {
+   "grant-execution.invoke": {
+    "status": 200,
+    "body": "{\"grant_id\":\"grant_f2712dc38e8e2c9fddbf6408\",\"tenant_id\":\"42\",\"subject_type\":\"APPLICATION\",\"subject_id\":\"app_fc02ffb7323afb8284a6d236\",\"resource_type\":\"ASSET\",\"resource_id\":\"6e06968946e1884650d4a753851ec88d\",\"action\":\"execution.invoke\",\"scope\":\"east\",\"active\":true}\n"
+   },
+   "grant-asset.context.read": {
+    "status": 200,
+    "body": "{\"grant_id\":\"grant_50b4dce548e6ad8469c45120\",\"tenant_id\":\"42\",\"subject_type\":\"APPLICATION\",\"subject_id\":\"app_fc02ffb7323afb8284a6d236\",\"resource_type\":\"ASSET\",\"resource_id\":\"6e06968946e1884650d4a753851ec88d\",\"action\":\"asset.context.read\",\"scope\":\"east\",\"active\":true}\n"
+   },
+   "a4_metric_context": {
+    "status": 200,
+    "body": {
+     "level": "EXECUTION_CONTEXT",
+     "asset": {
+      "asset_id": "6e06968946e1884650d4a753851ec88d",
+      "kind": "B2_METRIC",
+      "name": "物料缺口数量",
+      "domains": [],
+      "categories": [
+       "B2"
+      ],
+      "technical_types": [
+       "METRIC"
+      ],
+      "tags": [],
+      "status": "EFFECTIVE",
+      "lifecycle_revision": 1,
+      "description": "物料缺口数量",
+      "professional_ref": {
+       "domain": "",
+       "object_id": "metric-shortage-qty"
+      },
+      "version": {
+       "professional_version": "1",
+       "activation_revision": 1
+      },
+      "owner": {
+       "kind": "USER",
+       "subject": "abc-val-steward"
+      }
+     },
+     "professional": {
+      "title": "物料缺口数量",
+      "professional_domain": "supply-chain",
+      "definition_digest": "de43b250a8175b336b5cc36411487fe9124192b23ab85a74991f2e10a535c17d",
+      "review_revision": 1,
+      "technical_validation": "KNOWLEDGE_ONLY"
+     },
+     "associations": {
+      "visibility": "VISIBLE_ONLY",
+      "items": []
+     },
+     "execution": {
+      "status": "NOT_READY",
+      "references": null,
+      "hint": "Revalidate authorization and exact dependencies at execution."
+     }
+    }
+   },
+   "execution": {
+    "http_status": 200,
+    "elapsed_ms": 1543,
+    "response": {
+     "execution_id": "exe_fc34234a241b473482b828c6b3fcd8e3",
+     "status": "SUCCESS",
+     "result": {
+      "value": 330.0,
+      "detail": {
+       "order_id": "SO1002",
+       "item_id": "FG_A100",
+       "demand": 350.0,
+       "order_quantity": 200.0,
+       "target_quantity": 350,
+       "demand_source": "TARGET_QUANTITY",
+       "available": 20.0,
+       "gap": 330.0,
+       "formula": "max(0, target_quantity - inventory.available_qty)",
+       "snapshot": "SO1002 / FG_A100 C1 库存时点",
+       "calc": "B2-SHORTAGE-REAL",
+       "label": "物料缺口数量（真实 C1）"
+      },
+      "row_count": 1,
+      "rows": [
+       {
+        "order_id": "SO1002",
+        "item_id": "FG_A100",
+        "demand": 350.0,
+        "order_quantity": 200.0,
+        "target_quantity": 350,
+        "demand_source": "TARGET_QUANTITY",
+        "available": 20.0,
+        "gap": 330.0
+       }
+      ],
+      "reason": null,
+      "missing": null,
+      "gap": 330.0,
+      "demand": 350.0,
+      "available": 20.0,
+      "summary": "物料缺口 330（目标需求 350，可用 20；订单原始数量 200）。"
+     },
+     "actual_dependencies": [
+      {
+       "type": "ASSET",
+       "id": "6e06968946e1884650d4a753851ec88d",
+       "version": "1"
+      }
+     ],
+     "evidence_ref": {
+      "execution_id": "exe_fc34234a241b473482b828c6b3fcd8e3"
+     },
+     "error": null
+    }
+   },
+   "trace": [
+    {
+     "at": "2026-12-16T16:32:39.491+00:00",
+     "module": "A/B/C",
+     "action": "asset_context",
+     "result": "OK",
+     "call_id": "req_8c58fedf5fe4415fbdda4d5d6ce1a38f",
+     "trace_id": "fg_6b8925e5d2ec96ce1438537023e5c6f48510614975ce85e17a5a73b2c028",
+     "duration_ms": 580,
+     "input": {
+      "method": "GET"
+     },
+     "output": {
+      "http_status": 200
+     }
+    },
+    {
+     "at": "2026-12-16T16:32:39.493+00:00",
+     "module": "A4",
+     "action": "asset_context",
+     "result": "OK",
+     "call_id": "req_8c58fedf5fe4415fbdda4d5d6ce1a38f",
+     "trace_id": "fg_6b8925e5d2ec96ce1438537023e5c6f48510614975ce85e17a5a73b2c028",
+     "duration_ms": 595,
+     "input": {
+      "asset_id": "6e06968946e1884650d4a753851ec88d",
+      "level": "EXECUTION_CONTEXT"
+     },
+     "output": {
+      "asset": "6e06968946e1884650d4a753851ec88d",
+      "execution_status": "NOT_READY",
+      "version": "1"
+     }
+    },
+    {
+     "at": "2026-12-16T16:32:40.114+00:00",
+     "module": "A/B/C",
+     "action": "asset_context",
+     "result": "OK",
+     "call_id": "req_8c58fedf5fe4415fbdda4d5d6ce1a38f",
+     "trace_id": "fg_6b8925e5d2ec96ce1438537023e5c6f48510614975ce85e17a5a73b2c028",
+     "duration_ms": 581,
+     "input": {
+      "method": "GET"
+     },
+     "output": {
+      "http_status": 200
+     }
+    },
+    {
+     "at": "2026-12-16T16:32:40.115+00:00",
+     "module": "A4",
+     "action": "asset_context",
+     "result": "OK",
+     "call_id": "req_8c58fedf5fe4415fbdda4d5d6ce1a38f",
+     "trace_id": "fg_6b8925e5d2ec96ce1438537023e5c6f48510614975ce85e17a5a73b2c028",
+     "duration_ms": 594,
+     "input": {
+      "asset_id": "6e06968946e1884650d4a753851ec88d",
+      "level": "EXECUTION_CONTEXT"
+     },
+     "output": {
+      "asset": "6e06968946e1884650d4a753851ec88d",
+      "execution_status": "NOT_READY",
+      "version": "1"
+     }
+    },
+    {
+     "at": "2026-12-16T16:32:40.221+00:00",
+     "module": "D",
+     "action": "task_execution",
+     "result": "SUCCESS",
+     "execution_id": "exe_fc34234a241b473482b828c6b3fcd8e3",
+     "call_id": "fg_6b8925e5d2ec96ce1438537023e5c6f48510614975ce85e17a5a73b2c028",
+     "trace_id": "fg_6b8925e5d2ec96ce1438537023e5c6f48510614975ce85e17a5a73b2c028",
+     "duration_ms": 1323,
+     "input": {
+      "capability": "BASIC_METRIC"
+     },
+     "output": {
+      "http_status": 200
+     }
+    }
+   ]
+  }
+ },
+ "trace": [
+  {
+   "action": "asset_context",
+   "at": "2026-12-16T16:46:56.470+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 6571,
+   "input": {
+    "method": "GET"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "asset_context",
+   "at": "2026-12-16T16:46:56.471+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 6586,
+   "input": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "level": "EXECUTION_CONTEXT"
+   },
+   "module": "A4",
+   "output": {
+    "asset": "7877fb757aed4d6dadbe9abf149e5329",
+    "execution_status": "COMPATIBLE",
+    "version": null
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "asset_context",
+   "at": "2026-12-16T16:47:03.358+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 6850,
+   "input": {
+    "method": "GET"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "asset_context",
+   "at": "2026-12-16T16:47:03.359+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 6863,
+   "input": {
+    "asset_id": "7877fb757aed4d6dadbe9abf149e5329",
+    "level": "EXECUTION_CONTEXT"
+   },
+   "module": "A4",
+   "output": {
+    "asset": "7877fb757aed4d6dadbe9abf149e5329",
+    "execution_status": "COMPATIBLE",
+    "version": null
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:06.642+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3226,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:06.644+00:00",
+   "duration_ms": 3241,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-1",
+    "query": {
+     "field_item": "orders",
+     "object_item": "customer-order",
+     "operation": "LIST",
+     "subject": "urn:abc-val:customer-order/SO1002"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 1,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:09.901+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3243,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:09.902+00:00",
+   "duration_ms": 3257,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-2",
+    "query": {
+     "field_item": "finished-item.bom",
+     "object_item": "finished-item",
+     "operation": "LIST",
+     "subject": "urn:abc-val:finished-item/FG_A100"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:13.147+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3232,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:13.148+00:00",
+   "duration_ms": 3246,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-3",
+    "query": {
+     "field_item": "bom-line.quantity_per",
+     "object_item": "bom-line",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:16.449+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3284,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:16.451+00:00",
+   "duration_ms": 3302,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-4",
+    "query": {
+     "field_item": "bom-line.scrap_factor",
+     "object_item": "bom-line",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:19.748+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3284,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:19.749+00:00",
+   "duration_ms": 3297,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-5",
+    "query": {
+     "field_item": "bom-line.bom_child_material_key",
+     "object_item": "bom-line",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:22.931+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3165,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:22.932+00:00",
+   "duration_ms": 3183,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-6",
+    "query": {
+     "field_item": "bom-line.bom_version",
+     "object_item": "bom-line",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 4,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:27.429+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3069,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:27.430+00:00",
+   "duration_ms": 3085,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-7",
+    "query": {
+     "field_item": "stock-quantity.available_qty",
+     "object_item": "stock-quantity",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:30.520+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3077,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:30.521+00:00",
+   "duration_ms": 3090,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-8",
+    "query": {
+     "field_item": "inventory.inventory_material_key",
+     "object_item": "inventory",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:33.718+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3185,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:33.719+00:00",
+   "duration_ms": 3198,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-9",
+    "query": {
+     "field_item": "inventory.inventory_plant_id",
+     "object_item": "inventory",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:36.917+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3185,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:36.918+00:00",
+   "duration_ms": 3199,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-10",
+    "query": {
+     "field_item": "inventory.last_updated",
+     "object_item": "inventory",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:40.074+00:00",
+   "call_id": "request_e99537dddcae207603122dbb",
+   "duration_ms": 3142,
+   "input": {
+    "method": "POST"
+   },
+   "module": "A/B/C",
+   "output": {
+    "http_status": 200
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "semantic_query",
+   "at": "2026-12-16T16:47:40.075+00:00",
+   "duration_ms": 3156,
+   "input": {
+    "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation-d2-1-replenishment-11",
+    "query": {
+     "field_item": "inventory.quantity",
+     "object_item": "inventory",
+     "operation": "LIST"
+    }
+   },
+   "module": "C2",
+   "output": {
+    "has_more": false,
+    "row_count": 5,
+    "scope_ref": "preprod-c2-scope-v1"
+   },
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "task_execution",
+   "at": "2026-12-16T16:47:40.134+00:00",
+   "call_id": "tsk_svc_de7d69d2cfe2f33095d67345_gap-calculation",
+   "duration_ms": 48844,
+   "execution_id": "exe_62c972bee2ab4f888bdc3200a426c7bd",
+   "input": {
+    "capability": "BASIC_RULE"
+   },
+   "module": "D",
+   "output": {
+    "http_status": 200
+   },
+   "result": "SUCCESS",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "service_invoke",
+   "at": "2026-12-16T16:47:40.135+00:00",
+   "call_id": "svc_de7d69d2cfe2f33095d67345",
+   "duration_ms": 48858,
+   "input": {
+    "service_id": "replenishment-gap",
+    "version": "v1.1"
+   },
+   "module": "D/E",
+   "output": {
+    "execution_ids": [
+     "exe_62c972bee2ab4f888bdc3200a426c7bd"
+    ],
+    "status": "SUCCESS",
+    "steps": [
+     "SUCCESS"
+    ]
+   },
+   "result": "SUCCESS",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  },
+  {
+   "action": "agent_chat",
+   "at": "2026-12-16T16:47:41.964Z",
+   "input": {
+    "session_id": "session_55731098ebd935b4817fd2c0"
+   },
+   "module": "F/G",
+   "output": {
+    "http_status": 200
+   },
+   "request_id": "request_e99537dddcae207603122dbb",
+   "result": "OK",
+   "trace_id": "request_e99537dddcae207603122dbb"
+  }
+ ]
+}

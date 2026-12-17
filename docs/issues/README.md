@@ -34,6 +34,7 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 | 设计验收实测（31 条自动化） | `方案材料/交付设计/联调测试/设计验收实测_20261129.html` |
 | 测试脚本 | `代码相关/联调harness/`（`ask.py` / `run_56.py` / `run_design.py` / `ui_check.mjs`） |
 | 前端截图证据 | `代码相关/联调harness/ui_shots/` |
+| 最终 MVP 端到端报告（2026-12-17） | [`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)（证据：`docs/development/artifacts/mvp-final-20261217/`） |
 
 | [`VERIFY-284-plan-20261202.md`](VERIFY-284-plan-20261202.md) | —（#284 验收记录） | D/E | 已验收 | PLAN 多步编排 7 题实测 |
 
@@ -46,21 +47,28 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 - 新增条目时同步更新本索引与 GitHub Issue 链接
 - 2026-12-16 按任务要求对 #471–#475 直接修复并回归，修复记录见各 issue
   文档末尾；本轮改动提交 `ff17981`。
+- 2026-12-17 最终 MVP 运行时单例回归通过，代码提交 `04225b2`，报告见
+  [`docs/development/test-report-mvp-e2e-20261217.html`](../development/test-report-mvp-e2e-20261217.html)。
+  最终回归补充：基线应用发布 context+service；F/G `context_summaries` 持久化且
+  UI 可见；D/E 任务/证据保留 F/G 关联；C2 回执 `call_id` 对齐；B2/B3 上下文
+  授权读取 200，D/E B2 指标直连 HTTP 200 / SUCCESS。A1/B1 实时编制、完整
+  B2/B3/C1 多内容族装配和生产身份仍为平台/环境边界。
 
 | [`ISSUE-013-cost-master-data-gap.md`](ISSUE-013-cost-master-data-gap.md) | [#373](https://github.com/Jacksonhuf/enterprise_ai/issues/373) | D/E | 待补数据 | 成本主数据缺失（加班费率/物料单价） |
 | [`ISSUE-014-a1-asset-seeding.md`](ISSUE-014-a1-asset-seeding.md) | [#374](https://github.com/Jacksonhuf/enterprise_ai/issues/374) | A/B/C | 代码已交付，待真库验收 | A1 资产登记缺失，A4 目录恒为空 |
-| [`ISSUE-015-fg-b2-real-execution-routing.md`](ISSUE-015-fg-b2-real-execution-routing.md) | [#449](https://github.com/Jacksonhuf/enterprise_ai/issues/449) | F/G | 修复中 | 对话应走真实 B2 `BASIC_METRIC`，不再默认 `replenishment-gap` |
-| [`ISSUE-016-fg-a4-context-timeout.md`](ISSUE-016-fg-a4-context-timeout.md) | [#471](https://github.com/Jacksonhuf/enterprise_ai/issues/471) | F/G | 已修复 | 配置期 A4 上下文详情 8s 超时，B1 资产详情 503；已改为 20s 并回归 |
-| [`ISSUE-017-fg-evidence-basis-limits.md`](ISSUE-017-fg-evidence-basis-limits.md) | [#472](https://github.com/Jacksonhuf/enterprise_ai/issues/472) | F/G | 已修复 | 证据抽屉未展示 `business_evidence.basis.limits`；已合并展示并 UI 回归 |
-| [`ISSUE-018-fg-bundle-internal-fields.md`](ISSUE-018-fg-bundle-internal-fields.md) | [#473](https://github.com/Jacksonhuf/enterprise_ai/issues/473) | F/G | 已修复 | Context Bundle 后模型回答暴露内部字段；已加输出守卫并真实回归 |
-| [`ISSUE-019-de-evidence-mapping-revision.md`](ISSUE-019-de-evidence-mapping-revision.md) | [#474](https://github.com/Jacksonhuf/enterprise_ai/issues/474) | D/E | 已修复 | D3 证据缺 A5 修订；已写入修订、兼容证明、scope 与 C2 回执 |
-| [`ISSUE-020-abc-c2-unsupported-term-502.md`](ISSUE-020-abc-c2-unsupported-term-502.md) | [#475](https://github.com/Jacksonhuf/enterprise_ai/issues/475) | A/B/C | 已修复 | C2 不支持查询形状返回 502；已映射为 400 并回归 |
+| [`ISSUE-015-fg-b2-real-execution-routing.md`](ISSUE-015-fg-b2-real-execution-routing.md) | [#449](https://github.com/Jacksonhuf/enterprise_ai/issues/449) | F/G | 已关闭（历史验收）；2026-12-17 补充验证 | 最终报告补充：B2/B3 上下文授权读取 200、D/E B2 指标直连 200 SUCCESS；F/G B2 工具路径未在本 MVP 应用发布中启用 |
+| [`ISSUE-016-fg-a4-context-timeout.md`](ISSUE-016-fg-a4-context-timeout.md) | [#471](https://github.com/Jacksonhuf/enterprise_ai/issues/471) | F/G | 已修复并最终回归 | 配置期 A4 上下文详情 8s 超时，B1 资产详情 503；已改为 20s 并最终回归 |
+| [`ISSUE-017-fg-evidence-basis-limits.md`](ISSUE-017-fg-evidence-basis-limits.md) | [#472](https://github.com/Jacksonhuf/enterprise_ai/issues/472) | F/G | 已修复并最终回归 | 证据抽屉未展示 `business_evidence.basis.limits`；最终抽屉仍展示三条限制 |
+| [`ISSUE-018-fg-bundle-internal-fields.md`](ISSUE-018-fg-bundle-internal-fields.md) | [#473](https://github.com/Jacksonhuf/enterprise_ai/issues/473) | F/G | 已修复并最终回归 | Context Bundle 后模型回答暴露内部字段；输出守卫与最终 UI 验证通过 |
+| [`ISSUE-019-de-evidence-mapping-revision.md`](ISSUE-019-de-evidence-mapping-revision.md) | [#474](https://github.com/Jacksonhuf/enterprise_ai/issues/474) | D/E | 已修复并最终回归 | D3 证据缺 A5 修订；最终证据 mapping rev=2、11 C2、verify matched |
+| [`ISSUE-020-abc-c2-unsupported-term-502.md`](ISSUE-020-abc-c2-unsupported-term-502.md) | [#475](https://github.com/Jacksonhuf/enterprise_ai/issues/475) | A/B/C | 已修复并最终回归 | C2 非法查询形状返回 400；最终 11 个有效查询全部 200 |
 
-| 设计契约 | [#470](https://github.com/Jacksonhuf/enterprise_ai/issues/470) | A/B/C + D/E + F/G | 待三方评审 | [统一执行轨迹与业务证据契约](../architecture/execution-evidence-contract.md)：对话、API、MCP 共用同一份业务过程证据 |
+| 设计契约 | [#470](https://github.com/Jacksonhuf/enterprise_ai/issues/470) | A/B/C + D/E + F/G | 开放（2026-12-17 最终 MVP 单例通过；平台边界继续跟踪） | [统一执行轨迹与业务证据契约](../architecture/execution-evidence-contract.md)：对话、API、MCP 共用同一份业务过程证据 |
 
 ## 每日进展
 
 | 日期 | 记录 | 内容 |
 |---|---|---|
 | 2026-11-29 | [`PROGRESS-20261129.md`](PROGRESS-20261129.md) | 环境打通、11 条 issue、D/E 七项修复、六套回归全绿、64 题 34%→67%、页面去术语 |
+| 2026-12-17 | [最终 MVP 报告](../development/test-report-mvp-e2e-20261217.html) | MVP 运行时主链 12/12 通过；F2/F4/F5 修复，F1 限制显式呈现，B2 直连补充；#471–#475 最终回归，平台边界记录 |
 | [`ISSUE-012-aggregation-orchestration-gap.md`](ISSUE-012-aggregation-orchestration-gap.md) | [#284](https://github.com/Jacksonhuf/enterprise_ai/issues/284) | D/E + F/G | 部分实现 | 已有界PLAN、多工具凭据投影、无LLM订单比较、物料缺口、周风险、工作中心负荷、替代/齐套日期归因与成本推荐/差额数据缺口反馈；真实商业模型10题验收未完成 |
