@@ -181,6 +181,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		ExecutionIDs: append([]string(nil), result.ExecutionIDs...),
 		PlanID:       result.PlanID, PlanRevision: result.PlanRevision,
 		Resources:        append([]app.ResourceUse(nil), result.CheckedResources...),
+		HistoryResources: append([]app.ResourceUse(nil), pending.HistoryResources...),
 		ContextSummaries: append([]app.ContextSummary(nil), result.ContextSummaries...),
 	}
 	prepared, err := s.owned(p, session.ID)

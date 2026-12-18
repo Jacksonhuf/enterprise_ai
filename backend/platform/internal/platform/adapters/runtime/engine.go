@@ -19,11 +19,10 @@ import (
 )
 
 type Request struct {
-	Principal             governance.Principal
-	Release               app.Release
-	Session               app.Session
-	MessageID, Query      string
-	AllowUnexecutedAnswer bool
+	Principal        governance.Principal
+	Release          app.Release
+	Session          app.Session
+	MessageID, Query string
 }
 type Result struct {
 	Content          string
@@ -104,6 +103,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	historyStart := max(0, len(r.Session.Messages)-20)
 	safeHistory := true
 	historyResources := map[string]ResourceCheck{}
+	hasPriorExecution := false
 	for _, message := range r.Session.Messages[historyStart:] {
 		if message.ContentRedacted {
 			continue
@@ -118,6 +118,13 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 			}
 			historyResources[c.Type+":"+c.ID+":"+c.Action] = c
 		}
+		for _, c := range message.HistoryResources {
+			if e.Authorize == nil || !e.Authorize(r.Principal, c.Type, c.ID, c.Action) {
+				return Result{}, fmt.Errorf("history authorization changed")
+			}
+			historyResources[c.Type+":"+c.ID+":"+c.Action] = c
+		}
+		hasPriorExecution = hasPriorExecution || (message.Role == "assistant" && message.ExecutionID != "" && len(message.Resources) > 0)
 	}
 	tool.historyResources = historyResources
 	if e.RecordContinuation != nil || e.CheckRun != nil {
@@ -175,8 +182,8 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		planID, planRevision = tool.plan.ID, tool.plan.Revision
 	}
 	content, presentation := ParseModelAnswer(runResult.Final.Content, tool.last)
-	ordinaryConversation := len(runResult.Executions) == 0 && presentation != nil && presentation.Kind == "conversation"
-	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") && planID == "" && !r.AllowUnexecutedAnswer && !ordinaryConversation {
+	canAnswerWithoutExecution := len(runResult.Executions) == 0 && ((presentation == nil && hasPriorExecution) || (presentation != nil && presentation.Kind == "conversation"))
+	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") && planID == "" && !canAnswerWithoutExecution {
 		return Result{Content: "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。", ModelUsage: usage.Snapshot()}, nil
 	}
 	if runResult.Final.Content == "" {

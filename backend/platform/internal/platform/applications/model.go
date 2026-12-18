@@ -107,6 +107,7 @@ type ContextSummary struct {
 	ToolCallID             string   `json:"tool_call_id,omitempty"`
 }
 type Message struct {
+	HistoryResources     []ResourceUse       `json:"history_resource_uses,omitempty"`
 	Resources            []ResourceUse       `json:"resource_uses,omitempty"`
 	ContextSummaries     []ContextSummary    `json:"context_summaries,omitempty"`
 	AuthorizationProfile int                 `json:"authorization_profile,omitempty"`

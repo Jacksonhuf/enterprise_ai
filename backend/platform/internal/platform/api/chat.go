@@ -128,7 +128,6 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 				Principal: p, Release: release,
 				Session:   app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: visible},
 				MessageID: answer.ID, Query: req.Query,
-				AllowUnexecutedAnswer: historyFollowUp(req.Query, visible),
 			})
 			if err != nil {
 				var rejected *agentruntime.ToolRejectedError
@@ -263,6 +262,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	answer.Resources = append([]app.ResourceUse(nil), checks...)
+	answer.HistoryResources = historyChecks
 	// Revocation is checked again before persisting or exposing a remote result.
 	if _, e = s.owned(p, session.ID); e != nil {
 		return e

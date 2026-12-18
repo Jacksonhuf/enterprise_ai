@@ -38,7 +38,7 @@ func configureIntentModel(t *testing.T, f *fixture) *atomic.Int32 {
 		}
 		delta := map[string]any{"content": "已根据上一轮执行证据回答。"}
 		finish := "stop"
-		if !hasTool && !strings.Contains(lastUser, "缺口最大的物料") {
+		if !hasTool && !strings.Contains(lastUser, "为什么会有快照") {
 			args, _ := json.Marshal(map[string]any{
 				"service_id": "replenishment-gap",
 				"arguments":  map[string]any{"order_id": "SO1002", "target_quantity": 350},
@@ -103,9 +103,12 @@ func TestChatIntentClarificationAndHistoricalEvidenceIsolation(t *testing.T) {
 	}
 
 	beforeFollowUp := modelCalls.Load()
-	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "缺口最大的物料是什么"}, 200)
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "为什么会有快照？你查到了什么业务逻辑吗？是什么？"}, 200)
 	saved := f.store.Read().Sessions[id]
 	followUp := saved.Messages[len(saved.Messages)-1]
+	if followUp.Content != "已根据上一轮执行证据回答。" || len(followUp.HistoryResources) != 1 || followUp.HistoryResources[0] != serviceTurn.Resources[0] {
+		t.Fatalf("follow-up lost model answer or history authorization: %+v", followUp)
+	}
 	if len(followUp.Resources) != 0 || followUp.ExecutionID != "" || followUp.Result != nil {
 		t.Fatalf("historical evidence leaked into current answer: %+v", followUp)
 	}

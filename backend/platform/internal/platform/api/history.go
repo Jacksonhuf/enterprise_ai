@@ -41,6 +41,11 @@ func (s *Server) canReadMessage(st app.State, p governance.Principal, session ap
 				return false
 			}
 		}
+		for _, resource := range message.HistoryResources {
+			if !s.canResource(st, p, resource.Type, resource.ID, resource.Action) {
+				return false
+			}
+		}
 		return true
 	}
 	if message.AuthorizationProfile != 0 {
@@ -91,6 +96,7 @@ func (s *Server) visibleMessagesFromState(st app.State, p governance.Principal, 
 			m.ExecutionID = ""
 			m.ExecutionIDs = nil
 			m.Resources = nil
+			m.HistoryResources = nil
 			m.ContentRedacted = true
 		}
 		out = append(out, m)

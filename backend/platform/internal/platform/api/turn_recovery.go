@@ -137,6 +137,11 @@ func (s *Server) completeServiceTurn(ctx context.Context, p governance.Principal
 				return fail(403, "AUTHORIZATION_DENIED", "资源授权已撤销")
 			}
 		}
+		for _, c := range answer.HistoryResources {
+			if !s.canResource(*st, p, c.Type, c.ID, c.Action) {
+				return fail(403, "AUTHORIZATION_DENIED", "历史资源授权已撤销")
+			}
+		}
 		v, exists := st.Sessions[session.ID]
 		if !exists || v.TenantID != p.TenantID || v.OwnerID != p.UserID || v.ActiveTurnID != turn {
 			return fail(409, "VERSION_INCOMPATIBLE", "轮次已完成或状态已变更")
