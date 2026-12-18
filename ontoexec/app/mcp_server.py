@@ -6,7 +6,6 @@ adapter must not be distributed with shared service credentials.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import sys
@@ -14,6 +13,8 @@ import uuid
 from typing import Any
 
 import httpx
+
+from .fg_json_store import dumps_json, loads_json
 
 PROTOCOL = "2024-11-05"
 SERVER_NAME = "d-e-abc-business-gateway"
@@ -156,7 +157,7 @@ def handle_message(message: dict[str, Any]) -> dict[str, Any] | None:
         try:
             result = call_tool(str(params.get("name") or ""), params.get("arguments") or {})
             return {"jsonrpc": "2.0", "id": request_id, "result": {
-                "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
+                "content": [{"type": "text", "text": dumps_json(result)}],
                 "isError": False,
             }}
         except Exception:  # noqa: BLE001 Do not return downstream diagnostics.
@@ -173,13 +174,15 @@ def main() -> None:
         if not line:
             continue
         try:
-            message = json.loads(line)
+            message = loads_json(line)
+            if not isinstance(message, dict):
+                raise ValueError("MCP request must be an object")
             response = handle_message(message)
         except (ValueError, TypeError, RuntimeError):
             response = {"jsonrpc": "2.0", "id": None,
                         "error": {"code": -32700, "message": "Invalid request"}}
         if response is not None:
-            sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+            sys.stdout.write(dumps_json(response) + "\n")
             sys.stdout.flush()
 
 

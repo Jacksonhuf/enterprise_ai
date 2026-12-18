@@ -6,11 +6,12 @@ business flow without changing the contract or frontend code.
 """
 from __future__ import annotations
 
-import json
 import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+
+from .fg_json_store import read_json
 
 CONTRACT = "de.business-evidence/1.0"
 DEFAULT_DESCRIPTOR_PATH = Path(__file__).resolve().parents[1] / "config" / "business_evidence_descriptors.json"
@@ -97,10 +98,9 @@ def _flow(rule: dict[str, Any], detail: dict[str, Any], descriptor: dict[str, An
 @lru_cache(maxsize=4)
 def _load(path: str) -> dict[str, Any]:
     try:
-        value = json.loads(Path(path).read_text(encoding="utf-8"))
+        return read_json(Path(path))
     except (OSError, ValueError):
         return {}
-    return value if isinstance(value, dict) else {}
 
 
 def _descriptor(rule_id: str) -> dict[str, Any]:

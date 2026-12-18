@@ -102,7 +102,9 @@ def test_real_b2_shortage_qty_uses_c1_rows(monkeypatch):
     monkeypatch.setattr(capabilities_ext, "_c1_rows", rows)
     out = capabilities_ext.compute_metric("metric.shortage-qty.real", {"order_id": "SO1002"})
     assert out["value"] == 180.0
-    assert out["detail"]["source"] == "C1/customer_orders + C1/inventory"
+    assert out["detail"]["order_quantity"] == 200.0
+    assert out["detail"]["available"] == 20.0
+    assert out["detail"]["demand_source"] == "CUSTOMER_ORDER_QUANTITY"
     assert capabilities_ext.B2_METRIC_HANDLERS["metric-shortage-qty"] == "metric.shortage-qty.real"
 
 

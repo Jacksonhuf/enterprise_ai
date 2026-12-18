@@ -26,39 +26,53 @@ func rejectedTurn(rejected *agentruntime.ToolRejectedError) string {
 }
 
 func rejectedToolCall(pending *app.PendingToolTurn) (app.ToolCallReceipt, bool) {
-	if pending == nil || pending.PreparedAnswer != nil || pending.Continuation != nil {
+	// Prefer a recoverable model boundary after a worker interruption. A
+	// rejection without a boundary or after recovery attempts is status only.
+	if pending != nil && pending.Continuation != nil && pending.ResumeAttempts < 3 {
+		return app.ToolCallReceipt{}, false
+	}
+	return allRejectedToolCalls(pending)
+}
+
+func allRejectedToolCalls(pending *app.PendingToolTurn) (app.ToolCallReceipt, bool) {
+	if pending == nil || pending.PreparedAnswer != nil || pending.ResumeLeaseID != "" || pending.ResumeLeaseUntil != 0 {
 		return app.ToolCallReceipt{}, false
 	}
 	var rejected app.ToolCallReceipt
 	for _, call := range pending.Calls {
-		if call.State == "STARTED" || call.State == "UNCERTAIN" {
+		// Do not discard an earlier successful or unresolved execution merely
+		// because a later call was rejected. Such turns still need recovery.
+		if !agentruntime.IsTerminalToolRejection(call) || call.ID == "" || call.ID != call.IdempotencyKey ||
+			!validRecoveryDigest.MatchString(call.RequestDigest) || call.ResourceID == "" {
 			return app.ToolCallReceipt{}, false
 		}
-		if call.State == "REJECTED" {
-			rejected = call
-		}
+		rejected = call
 	}
-	return rejected, rejected.ID != "" && rejected.ResponseStatus >= 400 && rejected.ResponseStatus < 500 && rejected.ErrorCode != ""
+	return rejected, rejected.ID != ""
 }
 
-func (s *Server) completeRejectedTurn(
+// failedRejectedModelTurn is called only after the live model failed to produce
+// a final answer. The receipt is the source of truth, not the provider error.
+func (s *Server) failedRejectedModelTurn(ctx context.Context, p governance.Principal, session app.Session, turn, requestID string) error {
+	current := s.Store.ReadOperational().Sessions[session.ID]
+	call, ok := allRejectedToolCalls(current.PendingToolTurn)
+	if !ok || current.ActiveTurnID != turn || ctx.Err() != nil {
+		return nil
+	}
+	if err := s.closeRejectedTurn(ctx, p, session, turn, call, requestID); err != nil {
+		return err
+	}
+	return fail(call.ResponseStatus, "TOOL_REJECTED", rejectedTurn(&agentruntime.ToolRejectedError{Status: call.ResponseStatus, Code: call.ErrorCode}))
+}
+
+func (s *Server) closeRejectedTurn(
 	ctx context.Context,
 	p governance.Principal,
 	session app.Session,
 	turn string,
-	user app.Message,
-	answer *app.Message,
-	rejected *agentruntime.ToolRejectedError,
+	rejected app.ToolCallReceipt,
 	requestID string,
 ) error {
-	answer.Content = rejectedTurn(rejected)
-	answer.Completed = true
-	answer.AuthorizationProfile = 1
-	answer.Resources = nil
-	answer.ExecutionID = ""
-	answer.ExecutionIDs = nil
-	answer.Result = nil
-
 	coCommitTurnOutbox := s.Store.Dialect() != "mysql"
 	if s.Store.Dialect() == "mysql" {
 		var err error
@@ -80,17 +94,15 @@ func (s *Server) completeRejectedTurn(
 		if err := requireChatLease(v, session); err != nil {
 			return err
 		}
-		call, ok := rejectedToolCall(v.PendingToolTurn)
-		if !ok || call.ResponseStatus != rejected.Status || call.ErrorCode != rejected.Code {
+		call, ok := allRejectedToolCalls(v.PendingToolTurn)
+		if !ok || v.PendingToolTurn.TurnID != turn || v.PendingToolTurn.ReleaseID != p.ReleaseID ||
+			call.ID != rejected.ID || call.ResponseStatus != rejected.ResponseStatus || call.ErrorCode != rejected.ErrorCode {
 			return fail(409, "VERSION_INCOMPATIBLE", "受控工具拒绝状态已变更")
 		}
-		if len(v.Messages) == 0 && !v.TitleCustomized && (v.Title == "新对话" || v.Title == "新的补货分析") {
-			v.Title = string([]rune(user.Content)[:min(len([]rune(user.Content)), 30)])
-			v.Revision = app.ID("revision")
-		}
-		v.Messages = append(v.Messages, user, *answer)
 		if v.ActivePlan != nil && v.ActivePlan.TurnID == turn {
-			app.RecomputePlanStatus(v.ActivePlan)
+			for _, rejected := range v.PendingToolTurn.Calls {
+				markRejectedPlanStep(v.ActivePlan, rejected.ID)
+			}
 			v.ActivePlan.UpdatedAt = app.Now()
 		}
 		v.ActiveTurnID = ""
@@ -119,6 +131,20 @@ func (s *Server) completeRejectedTurn(
 	return nil
 }
 
+func markRejectedPlanStep(plan *app.ExecutionPlan, callID string) {
+	if plan == nil {
+		return
+	}
+	for i := range plan.Steps {
+		step := &plan.Steps[i]
+		if step.ToolCallID == callID && step.Status == app.PlanStepRunning {
+			step.Status, step.ErrorCode = app.PlanStepFailed, "CAPABILITY_UNAVAILABLE"
+			app.SkipPlanStepDependents(plan, step.Key)
+		}
+	}
+	app.RecomputePlanStatus(plan)
+}
+
 func (s *Server) recoverRejectedToolTurn(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -137,17 +163,11 @@ func (s *Server) recoverRejectedToolTurn(
 	}
 	pending := session.PendingToolTurn
 	p.ApplicationID, p.ReleaseID, p.TurnID, p.Purpose = session.AppID, pending.ReleaseID, pending.TurnID, "execution_recovery"
-	answer := app.Message{
-		ID: pending.AssistantMessageID, SessionID: session.ID, Role: "assistant",
-		CreatedAt: app.Now(), ReleaseID: pending.ReleaseID, TurnID: pending.TurnID,
-		Completed: true, AuthorizationProfile: 1,
-	}
-	rejected := &agentruntime.ToolRejectedError{Status: call.ResponseStatus, Code: call.ErrorCode}
-	if err := s.completeRejectedTurn(r.Context(), p, session, pending.TurnID, pending.UserMessage, &answer, rejected, requestID(r)); err != nil {
+	if err := s.closeRejectedTurn(r.Context(), p, session, pending.TurnID, call, requestID(r)); err != nil {
 		return err
 	}
 	Write(w, map[string]any{
-		"state": "FAILED", "turn_id": pending.TurnID, "message_id": answer.ID,
+		"state": "FAILED", "turn_id": pending.TurnID,
 		"reason": "TOOL_REJECTED", "safe_to_resubmit_same_key": false,
 	})
 	return nil

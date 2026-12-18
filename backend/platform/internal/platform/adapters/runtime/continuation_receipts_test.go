@@ -93,9 +93,9 @@ func TestContinuationIgnoresSoftRejectedExecutionCalls(t *testing.T) {
 		ID: "tool-1", ToolName: "cognitive_call_service", Operation: "SERVICE_EXECUTION",
 		IdempotencyKey: "tool-1",
 		RequestDigest:  "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		ResourceType: "SERVICE", ResourceID: "replenishment-gap",
+		ResourceType:   "SERVICE", ResourceID: "replenishment-gap",
 		RecoveryRequest: json.RawMessage(`{"service_ref":{"service_id":"replenishment-gap"}}`),
-		State: "RESPONSE_RECEIVED",
+		State:           "RESPONSE_RECEIVED",
 	}}
 	if err := ValidateContinuationReceipts(c, calls); err != nil {
 		t.Fatal(err)
@@ -105,15 +105,15 @@ func TestContinuationIgnoresSoftRejectedExecutionCalls(t *testing.T) {
 func TestContinuationReceiptsAllowReadOnlyToolsAndBindExecution(t *testing.T) {
 	c := continuationWithReadOnlyTool(t)
 	calls := []app.ToolCallReceipt{{
-		ID:             "tool-1",
-		ToolName:       "cognitive_call_service",
-		Operation:      "SERVICE_EXECUTION",
-		IdempotencyKey: "tool-1",
-		RequestDigest:  "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		ResourceType:   "SERVICE",
-		ResourceID:     "replenishment-gap",
+		ID:              "tool-1",
+		ToolName:        "cognitive_call_service",
+		Operation:       "SERVICE_EXECUTION",
+		IdempotencyKey:  "tool-1",
+		RequestDigest:   "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		ResourceType:    "SERVICE",
+		ResourceID:      "replenishment-gap",
 		RecoveryRequest: json.RawMessage(`{"service_ref":{"service_id":"replenishment-gap","version":"v1.1"},"arguments":{"order_id":"SO1002","target_quantity":350}}`),
-		State:          "RESPONSE_RECEIVED",
+		State:           "RESPONSE_RECEIVED",
 	}}
 	if err := ValidateContinuationReceipts(c, calls); err != nil {
 		t.Fatal(err)
@@ -136,5 +136,36 @@ func TestContinuationReceiptsAllowReadOnlyToolsAndBindExecution(t *testing.T) {
 	unbound.Resources = nil
 	if err := ValidateContinuationReceipts(unbound, calls); err == nil {
 		t.Fatal("continuation without bound resource accepted")
+	}
+}
+
+func TestContinuationBindsRejectedReceiptWithoutExecutionEvidence(t *testing.T) {
+	messages := continuationMessages(t)
+	messages[4].ToolCalls[0].Function.Name = "cognitive_execute_task"
+	messages[5].Content = `{"status":"REJECTED","http_status":403,"code":"AUTHORIZATION_DENIED"}`
+	raw, _ := json.Marshal(messages)
+	c := app.ModelContinuation{Version: 1, Messages: raw, CallCount: 1, Resources: []app.ResourceUse{
+		{Type: "ASSET", ID: "asset", Action: "execution.invoke"},
+		{Type: "ASSET", ID: "asset", Action: "asset.context.read"},
+	}}
+	calls := []app.ToolCallReceipt{{
+		ID: "tool-1", ToolName: "cognitive_execute_task", Operation: "DIRECT_EXECUTION", IdempotencyKey: "tool-1",
+		RequestDigest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		ResourceType:  "ASSET", ResourceID: "asset", State: "REJECTED", ResponseStatus: 403, ErrorCode: "AUTHORIZATION_DENIED",
+	}}
+	if err := ValidateContinuationReceipts(c, calls); err != nil {
+		t.Fatal(err)
+	}
+	for _, modify := range []func(*app.ToolCallReceipt){
+		func(call *app.ToolCallReceipt) { call.ResponseStatus = 401 },
+		func(call *app.ToolCallReceipt) { call.ErrorCode = "INVALID_REQUEST" },
+		func(call *app.ToolCallReceipt) { call.State = "UNCERTAIN" },
+		func(call *app.ToolCallReceipt) { call.ToolName = "cognitive_execute_relational" },
+	} {
+		mismatch := calls[0]
+		modify(&mismatch)
+		if ValidateContinuationReceipts(c, []app.ToolCallReceipt{mismatch}) == nil {
+			t.Fatalf("unbound rejection accepted: %+v", mismatch)
+		}
 	}
 }

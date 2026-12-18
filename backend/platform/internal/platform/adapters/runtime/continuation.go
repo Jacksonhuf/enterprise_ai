@@ -30,7 +30,7 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 	if m.tool.failure != nil {
 		return fmt.Errorf("controlled tool or model checkpoint failed: %w", m.tool.failure)
 	}
-	if (len(m.tool.last) == 0 || m.tool.executionID == "") && m.tool.plan == nil {
+	if m.tool.receiptCalls == 0 && m.tool.plan == nil {
 		return nil
 	}
 	if m.save == nil {
@@ -68,6 +68,29 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 // mistaken for business execution calls. Soft-rejected execution attempts stay
 // in the model loop without a receipt and must not count here.
 func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
+	calls, err := continuationExecutionCalls(c)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, call := range calls {
+		ids = append(ids, call.ID)
+	}
+	return ids, nil
+}
+
+type executionToolOutcome struct {
+	Status     string `json:"status"`
+	HTTPStatus int    `json:"http_status,omitempty"`
+	Code       string `json:"code,omitempty"`
+}
+
+type checkpointedExecutionCall struct {
+	ID, Name string
+	Outcome  executionToolOutcome
+}
+
+func continuationExecutionCalls(c app.ModelContinuation) ([]checkpointedExecutionCall, error) {
 	messages, err := ContinuationMessages(c)
 	if err != nil {
 		return nil, err
@@ -78,35 +101,27 @@ func ContinuationExecutionCallIDs(c app.ModelContinuation) ([]string, error) {
 			results[message.ToolCallID] = message.Content
 		}
 	}
-	var ids []string
+	var calls []checkpointedExecutionCall
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
 			switch call.Function.Name {
-			case "cognitive_call_service", "cognitive_execute":
-				if !dispatchedExecutionToolResult(results[call.ID]) {
+			case "cognitive_call_service", "cognitive_execute", "cognitive_execute_relational", "cognitive_execute_task":
+				var outcome executionToolOutcome
+				if json.Unmarshal([]byte(results[call.ID]), &outcome) != nil ||
+					!knownExecutionResultStatus(outcome.Status) && (outcome.Status != "REJECTED" || !validToolRejection(outcome.HTTPStatus, outcome.Code)) {
 					continue
 				}
-				ids = append(ids, call.ID)
+				calls = append(calls, checkpointedExecutionCall{ID: call.ID, Name: call.Function.Name, Outcome: outcome})
 			}
 		}
 	}
-	if len(ids) == 0 {
+	if len(calls) == 0 {
 		if c.Plan != nil {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("continuation has no execution tool call")
 	}
-	return ids, nil
-}
-
-func dispatchedExecutionToolResult(content string) bool {
-	var out struct {
-		Status string `json:"status"`
-	}
-	if json.Unmarshal([]byte(content), &out) != nil {
-		return false
-	}
-	return out.Status == "SUCCESS"
+	return calls, nil
 }
 
 func ContinuationBudget(c app.ModelContinuation) (rounds, calls int, err error) {
@@ -130,11 +145,11 @@ func ContinuationBudget(c app.ModelContinuation) (rounds, calls int, err error) 
 // journal. Read-only discovery/context calls are allowed; every execution call
 // must match the same ordered receipt and resource authorization.
 func ValidateContinuationReceipts(c app.ModelContinuation, calls []app.ToolCallReceipt) error {
-	ids, err := ContinuationExecutionCallIDs(c)
-	if err != nil || c.CallCount != len(ids) || len(calls) != len(ids) {
+	transcript, err := continuationExecutionCalls(c)
+	if err != nil || c.CallCount != len(transcript) || len(calls) != len(transcript) {
 		return fmt.Errorf("continuation execution calls do not match receipts")
 	}
-	if len(ids) == 0 {
+	if len(transcript) == 0 {
 		return nil
 	}
 	resources := map[app.ResourceUse]bool{}
@@ -142,9 +157,17 @@ func ValidateContinuationReceipts(c app.ModelContinuation, calls []app.ToolCallR
 		resources[resource] = true
 	}
 	for i, call := range calls {
-		if call.ID == "" || call.ID != ids[i] || call.IdempotencyKey != call.ID ||
-			call.State != "RESPONSE_RECEIVED" || call.RequestDigest == "" || call.ResourceID == "" {
+		observed := transcript[i]
+		if call.ID == "" || call.ID != observed.ID || call.IdempotencyKey != call.ID || call.ToolName != observed.Name ||
+			call.RequestDigest == "" || call.ResourceID == "" {
 			return fmt.Errorf("continuation receipt is incomplete or out of order")
+		}
+		if observed.Outcome.Status == "REJECTED" {
+			if !IsTerminalToolRejection(call) || call.ResponseStatus != observed.Outcome.HTTPStatus || call.ErrorCode != observed.Outcome.Code {
+				return fmt.Errorf("continuation rejection does not match receipt")
+			}
+		} else if ExecutionReceiptStatus(call) != observed.Outcome.Status {
+			return fmt.Errorf("continuation execution outcome does not match receipt")
 		}
 		switch {
 		case call.Operation == "SERVICE_EXECUTION" && call.ResourceType == "SERVICE":
@@ -184,7 +207,7 @@ func ContinuationMessages(c app.ModelContinuation) ([]chat.Message, error) {
 	bad := func() ([]chat.Message, error) { return nil, fmt.Errorf("unsupported or incomplete continuation") }
 	planOnly := c.Plan != nil
 	if c.Version != 1 || c.CallCount < 0 || c.CallCount > 8 || len(c.Messages) == 0 || len(c.Messages) > 2<<20 ||
-		(!planOnly && (c.CallCount < 1 || c.ExecutionID == "" || len(c.Resources) == 0)) {
+		(!planOnly && (c.CallCount < 1 || len(c.Resources) == 0)) {
 		return bad()
 	}
 	if planOnly && (c.Plan.ID == "" || c.Plan.Revision < 1 || c.Plan.TurnID == "" ||

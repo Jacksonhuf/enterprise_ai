@@ -1,9 +1,9 @@
-"""Async queue with real execute_service_execution (repo data plane)."""
+"""Async queue with real execute_service_execution and a temporary data plane."""
 from __future__ import annotations
 
-import importlib
 import os
 import sys
+import tempfile
 import time
 import uuid
 import unittest
@@ -14,7 +14,9 @@ from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app import config, d1, d3, fg_idempotency, store
 from app.fg_api import app
+from app.fg_support import ensure_data_plane
 
 
 def _mock_post(url, **kwargs):
@@ -39,10 +41,6 @@ def _mock_post(url, **kwargs):
     return _Resp()
 
 
-@unittest.skipUnless(
-    Path(__file__).resolve().parents[1].joinpath("data", "platform.db").is_file(),
-    "ontoexec data plane required",
-)
 class AsyncTaskE2ETests(unittest.TestCase):
     def test_real_service_execution_via_async_queue(self):
         headers = {
@@ -54,7 +52,11 @@ class AsyncTaskE2ETests(unittest.TestCase):
         }
         poll_headers = {**headers, "X-Invocation-Purpose": "execution_recovery"}
 
-        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            self._exercise_queue(Path(directory), headers, poll_headers)
+
+    def _exercise_queue(self, data_dir, headers, poll_headers):
+        db_path = data_dir / "platform.db"
         with unittest.mock.patch.dict(
             os.environ,
             {
@@ -62,14 +64,18 @@ class AsyncTaskE2ETests(unittest.TestCase):
                 "DE_FG_URL": "http://127.0.0.1:9",
                 "DE_FG_DOWNSTREAM": "rules",
                 "DE_FG_ASYNC_TASKS": "1",
-                "DE_DATA_DIR": str(root / "data"),
+                "DE_DATA_DIR": str(data_dir),
+                "DE_MODULE_TRACE_LOG": str(data_dir / "module_trace.jsonl"),
             },
             clear=False,
+        ), patch.object(config, "DATA_DIR", data_dir), patch.object(
+            config, "PLATFORM_DB", db_path
+        ), patch.object(d1, "DATA_DIR", data_dir), patch.object(
+            d3, "DATA_DIR", data_dir
+        ), patch.object(fg_idempotency, "DATA_DIR", data_dir), patch.object(
+            store, "PLATFORM_DB", db_path
         ):
-            from app import config as de_config
-            from app.fg_support import ensure_data_plane
-
-            importlib.reload(de_config)
+            store.init()
             ensure_data_plane()
             with patch("app.fg_api.httpx.post", side_effect=_mock_post):
                 with patch("app.fg_events.httpx.post", side_effect=_mock_post):
@@ -103,7 +109,7 @@ class AsyncTaskE2ETests(unittest.TestCase):
                             break
                         time.sleep(0.1)
                     self.assertEqual(state, "SUCCEEDED", body)
-                    self.assertEqual(body.get("result", {}).get("status"), "SUCCESS")
+                    self.assertEqual(body.get("result", {}).get("status"), "SUCCESS", body)
 
 
 if __name__ == "__main__":

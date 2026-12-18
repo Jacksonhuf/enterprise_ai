@@ -17,6 +17,10 @@ import (
 )
 
 func configureJournalModel(t *testing.T, f *fixture) *atomic.Int32 {
+	return configureJournalModelAnswer(t, f, true)
+}
+
+func configureJournalModelAnswer(t *testing.T, f *fixture, giveFinal bool) *atomic.Int32 {
 	t.Helper()
 	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
 	t.Setenv("COGNARA_JOURNAL_MODEL_KEY", "journal-protocol-key")
@@ -36,15 +40,29 @@ func configureJournalModel(t *testing.T, f *fixture) *atomic.Int32 {
 			return
 		}
 		hasTool := false
+		rejected := false
 		for _, m := range request.Messages {
 			if m["role"] == "tool" {
 				hasTool = true
+				content, _ := m["content"].(string)
+				if strings.Contains(content, `"status":"REJECTED"`) {
+					rejected = true
+					if !strings.Contains(content, `"code":"INVALID_REQUEST"`) || strings.Contains(content, "unsupported order") {
+						t.Errorf("model received unsafe or incomplete rejection: %s", content)
+					}
+				}
 			}
 		}
 		var delta any
 		finish := "stop"
 		if hasTool {
 			delta = map[string]string{"content": "已完成两次服务核查，请以服务结果和历史数据时点为准。"}
+			if rejected {
+				delta = map[string]string{"content": "工具没有提供这个订单的计算结果，请确认订单编号。"}
+			}
+			if !giveFinal {
+				delta = map[string]string{}
+			}
 		} else {
 			tools := []any{}
 			for i, quantity := range []int{350, 360} {
@@ -87,17 +105,21 @@ type inspectModelJournal struct {
 }
 
 type rejectServiceTransport struct {
-	next  http.RoundTripper
-	calls atomic.Int32
+	next   http.RoundTripper
+	calls  atomic.Int32
+	status int
+	after  int32
 }
 
 func (x *rejectServiceTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.URL.Path != "/internal/v1/service-executions" {
 		return x.next.RoundTrip(r)
 	}
-	x.calls.Add(1)
+	if x.calls.Add(1) <= x.after {
+		return x.next.RoundTrip(r)
+	}
 	return &http.Response{
-		StatusCode: http.StatusBadRequest,
+		StatusCode: x.status,
 		Header:     make(http.Header),
 		Body:       io.NopCloser(strings.NewReader(`{"error":{"code":"INVALID_REQUEST","message":"unsupported order"}}`)),
 		Request:    r,
@@ -222,16 +244,16 @@ func TestModelMultiToolJournalClearsOnlyWithCompletedMessage(t *testing.T) {
 	}
 }
 
-func TestModelDeterministicServiceRejectionReturnsAndUnlocksSession(t *testing.T) {
+func TestModelTerminalServiceRejectionReturnsModelAnswerAndUnlocksSession(t *testing.T) {
 	f, _, _ := recoveryFixture(t, false, true)
-	configureJournalModel(t, f)
-	reject := &rejectServiceTransport{next: f.client.HTTP.Transport}
+	modelCalls := configureJournalModel(t, f)
+	reject := &rejectServiceTransport{next: f.client.HTTP.Transport, status: http.StatusBadRequest}
 	f.client.HTTP.Transport = reject
 	id := f.session()
 
 	response := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "换 SO1003，目标数量 500"}, 200)
-	if !bytes.Contains(response, []byte("受控服务拒绝了本次调用")) || !bytes.Contains(response, []byte("INVALID_REQUEST")) {
-		t.Fatalf("rejection not projected to the user: %s", response)
+	if !bytes.Contains(response, []byte("工具没有提供这个订单的计算结果，请确认订单编号。")) || bytes.Contains(response, []byte("INVALID_REQUEST")) {
+		t.Fatalf("model answer not returned to the user: %s", response)
 	}
 	saved := f.store.Read().Sessions[id]
 	if saved.ActiveTurnID != "" || saved.PendingToolTurn != nil || saved.PendingServiceTurn != nil ||
@@ -239,12 +261,64 @@ func TestModelDeterministicServiceRejectionReturnsAndUnlocksSession(t *testing.T
 		saved.Messages[1].ExecutionID != "" || len(saved.Messages[1].ExecutionIDs) != 0 {
 		t.Fatalf("rejected turn was not closed safely: %+v", saved)
 	}
-	if reject.calls.Load() != 1 {
-		t.Fatalf("service calls=%d", reject.calls.Load())
+	if reject.calls.Load() != 2 || modelCalls.Load() != 2 {
+		t.Fatalf("service calls=%d, model calls=%d", reject.calls.Load(), modelCalls.Load())
 	}
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "再次查询"}, 200)
-	if reject.calls.Load() != 2 {
+	if reject.calls.Load() != 4 {
 		t.Fatal("rejected turn permanently blocked the session")
+	}
+}
+
+func TestModelRejectionWithoutFinalAnswerReturnsStatusOnly(t *testing.T) {
+	f, _, _ := recoveryFixture(t, false, true)
+	modelCalls := configureJournalModelAnswer(t, f, false)
+	reject := &rejectServiceTransport{next: f.client.HTTP.Transport, status: http.StatusBadRequest}
+	f.client.HTTP.Transport = reject
+	id := f.session()
+	out := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "换 SO1003，目标数量 500"}, 400)
+	saved := f.store.Read().Sessions[id]
+	if !bytes.Contains(out, []byte(`"TOOL_REJECTED"`)) || saved.ActiveTurnID != "" || saved.PendingToolTurn != nil || len(saved.Messages) != 0 || modelCalls.Load() != 2 || reject.calls.Load() != 2 {
+		t.Fatalf("known rejection was not closed without assistant message: %s %+v", out, saved)
+	}
+}
+
+func TestModelMixedRejectionAndSuccessCheckpointRecoversWithoutReplay(t *testing.T) {
+	f, loss, _ := recoveryFixture(t, false, false)
+	loss.lose.Store(false)
+	modelCalls := configureJournalModelAnswer(t, f, false)
+	reject := &rejectServiceTransport{next: f.client.HTTP.Transport, status: http.StatusBadRequest, after: 1}
+	f.client.HTTP.Transport = reject
+	id := f.session()
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "查询两个订单数量"}, 503)
+	saved := f.store.Read().Sessions[id]
+	pending := saved.PendingToolTurn
+	if saved.ActiveTurnID == "" || pending == nil || pending.Continuation == nil || pending.Continuation.ExecutionID == "" || len(pending.Calls) != 2 || pending.Calls[0].State != "RESPONSE_RECEIVED" || pending.Calls[1].State != "REJECTED" || len(saved.Messages) != 0 {
+		t.Fatalf("mixed turn lost success evidence or its recovery boundary: %+v", saved)
+	}
+	// Repoint the same release model to a provider that gives a final answer.
+	resumedCalls := configureJournalModel(t, f)
+	out := f.request("demo-user", "POST", "/api/v1/sessions/"+id+"/recover", map[string]any{}, 200)
+	saved = f.store.Read().Sessions[id]
+	if !bytes.Contains(out, []byte(`"state":"COMPLETED"`)) || saved.ActiveTurnID != "" || saved.PendingToolTurn != nil || len(saved.Messages) != 2 || saved.Messages[1].ExecutionID != pending.Continuation.ExecutionID || reject.calls.Load() != 2 || modelCalls.Load() != 2 || resumedCalls.Load() != 1 {
+		t.Fatalf("mixed turn did not recover exactly once from its checkpoint: %s %+v", out, saved)
+	}
+}
+
+func TestModelRetryableServiceStatusRemainsUncertain(t *testing.T) {
+	for _, status := range []int{408, 429, 503} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			f, _, _ := recoveryFixture(t, false, false)
+			modelCalls := configureJournalModel(t, f)
+			reject := &rejectServiceTransport{next: f.client.HTTP.Transport, status: status}
+			f.client.HTTP.Transport = reject
+			id := f.session()
+			f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "查询订单"}, 503)
+			saved := f.store.Read().Sessions[id]
+			if saved.ActiveTurnID == "" || saved.PendingToolTurn == nil || len(saved.PendingToolTurn.Calls) != 1 || saved.PendingToolTurn.Calls[0].State != "UNCERTAIN" || len(saved.Messages) != 0 || modelCalls.Load() != 1 || reject.calls.Load() != 1 {
+				t.Fatalf("ambiguous response released turn or advanced model: %+v", saved)
+			}
+		})
 	}
 }
 
@@ -292,8 +366,7 @@ func TestModelRejectedCheckpointRecoversAsFailureWithoutExecution(t *testing.T) 
 		t.Fatalf("invalid recovery response: %s", response)
 	}
 	saved := f.store.Read().Sessions[id]
-	if saved.ActiveTurnID != "" || saved.PendingToolTurn != nil || len(saved.Messages) != 2 ||
-		saved.Messages[1].ID != assistantID || !strings.Contains(saved.Messages[1].Content, "INVALID_REQUEST") {
+	if saved.ActiveTurnID != "" || saved.PendingToolTurn != nil || len(saved.Messages) != 0 || bytes.Contains(response, []byte(`"message_id"`)) {
 		t.Fatalf("rejected checkpoint not closed: %+v", saved)
 	}
 }

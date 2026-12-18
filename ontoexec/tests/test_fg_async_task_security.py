@@ -4,7 +4,8 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 import sys
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import httpx
 import pytest
@@ -60,10 +61,11 @@ def plane(tmp_path, monkeypatch):
             raise AssertionError(url)
         return httpx.Response(200, json=body, request=httpx.Request("POST", url))
 
-    # Deterministic PENDING records: no worker threads, timers or external services.
-    with patch("app.fg_api.httpx.post", side_effect=callback), patch(
-        "app.fg_async_tasks.threading.Thread"
-    ) as worker:
+    # Stub only the task module's worker constructor; TestClient needs real threads.
+    worker = Mock()
+    with patch("app.fg_api.httpx.post", side_effect=callback), patch.object(
+        tasks, "threading", SimpleNamespace(Thread=worker)
+    ):
         try:
             yield TestClient(app), denied, worker
         finally:

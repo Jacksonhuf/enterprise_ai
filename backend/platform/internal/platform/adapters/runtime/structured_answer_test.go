@@ -31,4 +31,8 @@ func TestParseModelAnswer(t *testing.T) {
 	if text, answer := ParseModelAnswer(`{"version":1,"kind":"conversation","markdown":"术语解释"}`, nil); text != "术语解释" || answer == nil || answer.IncludeToolTable {
 		t.Fatalf("conversation without a table reference must render as prose: %q %+v", text, answer)
 	}
+	raw := "{\"version\":1,\"kind\":\"conversation\",\"markdown\":\"目标数量须为正整数。\n\n- 请修正负数\",\"include_tool_table\":false}"
+	if text, answer := ParseModelAnswer(raw, nil); text != "目标数量须为正整数。\n\n- 请修正负数" || answer == nil {
+		t.Fatalf("model's literal line breaks were not preserved: %q %+v", text, answer)
+	}
 }

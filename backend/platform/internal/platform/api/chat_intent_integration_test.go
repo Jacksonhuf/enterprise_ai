@@ -38,16 +38,24 @@ func configureIntentModel(t *testing.T, f *fixture) *atomic.Int32 {
 		}
 		delta := map[string]any{"content": "已根据上一轮执行证据回答。"}
 		finish := "stop"
-		if !hasTool && !strings.Contains(lastUser, "为什么会有快照") {
-			args, _ := json.Marshal(map[string]any{
-				"service_id": "replenishment-gap",
-				"arguments":  map[string]any{"order_id": "SO1002", "target_quantity": 350},
-			})
-			delta = map[string]any{"tool_calls": []any{map[string]any{
-				"index": 0, "id": "intent-service-call", "type": "function",
-				"function": map[string]string{"name": "cognitive_call_service", "arguments": string(args)},
-			}}}
-			finish = "tool_calls"
+		switch lastUser {
+		case "你好":
+			delta["content"] = "你好，我可以协助查阅业务资料。"
+		case "查一下补货缺口":
+			delta["content"] = "请明确订单号和目标数量。"
+		case "为什么会有快照？你查到了什么业务逻辑吗？是什么？":
+		default:
+			if !hasTool {
+				args, _ := json.Marshal(map[string]any{
+					"service_id": "replenishment-gap",
+					"arguments":  map[string]any{"order_id": "SO1002", "target_quantity": 350},
+				})
+				delta = map[string]any{"tool_calls": []any{map[string]any{
+					"index": 0, "id": "intent-service-call", "type": "function",
+					"function": map[string]string{"name": "cognitive_call_service", "arguments": string(args)},
+				}}}
+				finish = "tool_calls"
+			}
 		}
 		body, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{
 			"index": 0, "delta": delta, "finish_reason": finish,
@@ -85,15 +93,15 @@ func TestChatIntentClarificationAndHistoricalEvidenceIsolation(t *testing.T) {
 	id := f.session()
 
 	greeting := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "你好"}, 200)
-	if !strings.Contains(string(greeting), "你好！我是渠道补货助手") {
+	if !strings.Contains(string(greeting), "你好，我可以协助查阅业务资料。") {
 		t.Fatalf("greeting failed: %s", greeting)
 	}
 	missing := f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "查一下补货缺口"}, 200)
 	if !strings.Contains(string(missing), "请明确订单号和目标数量") {
 		t.Fatalf("missing input was not clarified: %s", missing)
 	}
-	if modelCalls.Load() != 0 {
-		t.Fatalf("conversation or clarification reached the model: %d", modelCalls.Load())
+	if modelCalls.Load() != 2 {
+		t.Fatalf("conversation and clarification must both reach the model: %d", modelCalls.Load())
 	}
 
 	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "查询 SO1002，目标数量350的补货缺口"}, 200)

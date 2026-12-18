@@ -42,13 +42,13 @@ func ParseModelAnswer(raw string, serviceResult json.RawMessage) (string, *app.A
 			encoded = body
 		}
 	}
-	if json.Unmarshal([]byte(encoded), &answer) != nil || answer.Version != 1 ||
+	if json.Unmarshal(escapeAnswerControls(encoded), &answer) != nil || answer.Version != 1 ||
 		(answer.Kind != "conversation" && answer.Kind != "business") {
-		return UserFacingAnswer(raw), nil
+		return raw, nil
 	}
-	content := UserFacingAnswer(answer.Markdown)
-	if content == "" {
-		return UserFacingAnswer(raw), nil
+	content := answer.Markdown
+	if strings.TrimSpace(content) == "" {
+		return raw, nil
 	}
 	var service struct {
 		Status string `json:"status"`
@@ -62,4 +62,33 @@ func ParseModelAnswer(raw string, serviceResult json.RawMessage) (string, *app.A
 		service.Status == "SUCCESS" && strings.EqualFold(service.Result.Type, "TABLE") &&
 		len(service.Result.Columns) > 0 && len(service.Result.Rows) > 0
 	return content, &app.AnswerPresentation{Kind: answer.Kind, IncludeToolTable: includeTable}
+}
+
+// Some providers emit literal line breaks inside JSON strings. Escape those
+// control bytes before decoding so the Markdown value retains its exact text.
+func escapeAnswerControls(encoded string) []byte {
+	data := []byte(encoded)
+	if !strings.HasPrefix(encoded, "{") || json.Valid(data) {
+		return data
+	}
+	var normalized strings.Builder
+	quoted, escaped := false, false
+	for _, c := range data {
+		switch {
+		case escaped:
+			escaped = false
+		case quoted && c == '\\':
+			escaped = true
+		case c == '"':
+			quoted = !quoted
+		case quoted && c < 0x20:
+			const hex = "0123456789abcdef"
+			normalized.WriteString(`\u00`)
+			normalized.WriteByte(hex[c>>4])
+			normalized.WriteByte(hex[c&15])
+			continue
+		}
+		normalized.WriteByte(c)
+	}
+	return []byte(normalized.String())
 }

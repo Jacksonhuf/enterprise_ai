@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	agentruntime "github.com/Tencent/WeKnora/internal/platform/adapters/runtime"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
@@ -113,54 +112,36 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	var result json.RawMessage
 	var remoteErr error
 	if release.Config.ModelPrompt.ModelID != app.ValidationOnlyModelID {
-		if invalidExplicitReplenishmentQuantity(req.Query, release) {
-			answer.Content = "目标数量必须为 1 至 100000 的正整数。请修正数量后重试；本轮未执行计算。"
-		} else if intentHandled {
-			answer.Content = directReply
-		} else {
-			a4Client, err := s.runtimeA4ClientForRelease(p, release)
-			if err != nil {
-				return err
+		// The model can answer with no tool. An unavailable A4 connector
+		// is reported by the asset tool if the model chooses to call it.
+		a4Client, _ := s.runtimeA4ClientForRelease(p, release)
+		engine := &agentruntime.Engine{Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource, RecordPlan: s.planRevisionRecorder(p, session, turn, user, answer.ID), SavePlanState: s.savePlanState(p, session, turn), RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
+		visible := s.visibleMessages(p, session)
+		run, err := engine.Run(ctx, agentruntime.Request{
+			Principal: p, Release: release,
+			Session:   app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: visible},
+			MessageID: answer.ID, Query: req.Query,
+		})
+		if err != nil {
+			if failure := s.failedRejectedModelTurn(r.Context(), p, session, turn, requestID(r)); failure != nil {
+				return failure
 			}
-			engine := &agentruntime.Engine{Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource, RecordPlan: s.planRevisionRecorder(p, session, turn, user, answer.ID), SavePlanState: s.savePlanState(p, session, turn), RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
-			visible := s.visibleMessages(p, session)
-			run, err := engine.Run(ctx, agentruntime.Request{
-				Principal: p, Release: release,
-				Session:   app.Session{ID: session.ID, AppID: session.AppID, TenantID: session.TenantID, OwnerID: session.OwnerID, Title: session.Title, Messages: visible},
-				MessageID: answer.ID, Query: req.Query,
-			})
-			if err != nil {
-				var rejected *agentruntime.ToolRejectedError
-				if errors.As(err, &rejected) {
-					if e = s.completeRejectedTurn(r.Context(), p, session, turn, user, &answer, rejected, requestID(r)); e != nil {
-						return e
-					}
-					stream := completedStream(answer, req.Query)
-					w.Header().Set("Content-Type", "text/event-stream")
-					w.Header().Set("Cache-Control", "no-cache")
-					_, _ = w.Write(stream)
-					if f, ok := w.(http.Flusher); ok {
-						f.Flush()
-					}
-					return nil
-				}
-				return mapChatModelFailure(w, ctx, err)
-			}
-			answer.Content = run.Content
-			answer.Answer = run.Answer
-			answer.Result = run.ServiceResult
-			answer.ContextSummaries = append([]app.ContextSummary(nil), run.ContextSummaries...)
-			answer.ExecutionID = run.ExecutionID
-			answer.ExecutionIDs = append([]string(nil), run.ExecutionIDs...)
-			answer.PlanID = run.PlanID
-			answer.PlanRevision = run.PlanRevision
-			if len(answer.ExecutionIDs) == 0 && answer.ExecutionID != "" {
-				answer.ExecutionIDs = []string{answer.ExecutionID}
-			}
-			result = run.ServiceResult
-			checks = run.CheckedResources
-			historyChecks = run.HistoryResources
+			return mapChatModelFailure(w, ctx, err)
 		}
+		answer.Content = run.Content
+		answer.Answer = run.Answer
+		answer.Result = run.ServiceResult
+		answer.ContextSummaries = append([]app.ContextSummary(nil), run.ContextSummaries...)
+		answer.ExecutionID = run.ExecutionID
+		answer.ExecutionIDs = append([]string(nil), run.ExecutionIDs...)
+		answer.PlanID = run.PlanID
+		answer.PlanRevision = run.PlanRevision
+		if len(answer.ExecutionIDs) == 0 && answer.ExecutionID != "" {
+			answer.ExecutionIDs = []string{answer.ExecutionID}
+		}
+		result = run.ServiceResult
+		checks = run.CheckedResources
+		historyChecks = run.HistoryResources
 	} else if intentHandled {
 		answer.Content = directReply
 	} else if quantityPresent && (quantity < 1 || quantity > 100000) {

@@ -13,7 +13,7 @@ from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app import compat_api, config, fg_api, store  # noqa: E402
+from app import compat_api, config, d1, d3, fg_api, store  # noqa: E402
 from app.fg_support import ensure_data_plane  # noqa: E402
 
 
@@ -69,6 +69,8 @@ def isolated_store(tmp_path, monkeypatch):
     monkeypatch.setenv("DE_FG_URL", "http://fg-compat.invalid")
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     monkeypatch.setattr(config, "PLATFORM_DB", tmp_path / "platform.db")
+    monkeypatch.setattr(d1, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(d3, "DATA_DIR", tmp_path)
     monkeypatch.setattr(fg_api, "DATA_DIR", tmp_path)
     monkeypatch.setattr(store, "PLATFORM_DB", tmp_path / "platform.db")
     monkeypatch.setattr(fg_api, "flush_event_outbox", lambda *_: None)

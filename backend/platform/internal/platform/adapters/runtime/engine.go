@@ -4,11 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
@@ -75,7 +75,7 @@ func runtimePrompt(base string, release app.Release) string {
 			prompt += "\n发布已授权服务ID（仅用于工具参数，不得出现在面向用户的回答中；用于 cognitive_call_service）：" + strings.Join(ids, ", ") + "。"
 		}
 	}
-	prompt += "\n若用户问题已给出订单与目标数量，优先直接 cognitive_execute（BASIC_METRIC），不要先做无结果的资产发现；不要虚构 plan_step_key，除非刚通过 cognitive_update_plan 创建了计划。"
+	prompt += "\n工具拒绝、参数无效或能力不可用时，按工具返回解释情况或向用户提问，不把失败作为业务事实。不要虚构 plan_step_key，除非刚通过 cognitive_update_plan 创建了计划。"
 	prompt += answerFormatPrompt
 	return prompt
 }
@@ -103,7 +103,6 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	historyStart := max(0, len(r.Session.Messages)-20)
 	safeHistory := true
 	historyResources := map[string]ResourceCheck{}
-	hasPriorExecution := false
 	for _, message := range r.Session.Messages[historyStart:] {
 		if message.ContentRedacted {
 			continue
@@ -124,7 +123,6 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 			}
 			historyResources[c.Type+":"+c.ID+":"+c.Action] = c
 		}
-		hasPriorExecution = hasPriorExecution || (message.Role == "assistant" && message.ExecutionID != "" && len(message.Resources) > 0)
 	}
 	tool.historyResources = historyResources
 	if e.RecordContinuation != nil || e.CheckRun != nil {
@@ -147,7 +145,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 	}
 	conversation = append(conversation, agentloop.Message{Role: "user", Content: r.Query})
 	loop, err := agentloop.NewLoop(&chatLoopModel{inner: model}, registry, agentloop.Config{
-		MaxRounds: 5, MaxToolCalls: 8, MaxParallelReadOnly: 4,
+		MaxRounds: 5, MaxToolCalls: 8, MaxParallelReadOnly: 4, ToolTimeout: 80 * time.Second,
 	})
 	if err != nil {
 		return Result{}, fmt.Errorf("agent initialization failed")
@@ -157,9 +155,8 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		tool.mu.Lock()
 		toolFailure := tool.failure
 		tool.mu.Unlock()
-		var remote *cognitive.RemoteError
-		if errors.As(toolFailure, &remote) && terminalRemoteRejection(remote.Status) {
-			return Result{}, &ToolRejectedError{Status: remote.Status, Code: remoteRejectionCode(remote.Body)}
+		if toolFailure != nil {
+			return Result{ModelUsage: usage.Snapshot()}, toolFailure
 		}
 		if lastModelErr := usage.LastError(); lastModelErr != nil {
 			return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("agent execution incomplete: %w", lastModelErr)
@@ -182,11 +179,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		planID, planRevision = tool.plan.ID, tool.plan.Revision
 	}
 	content, presentation := ParseModelAnswer(runResult.Final.Content, tool.last)
-	canAnswerWithoutExecution := len(runResult.Executions) == 0 && ((presentation == nil && hasPriorExecution) || (presentation != nil && presentation.Kind == "conversation"))
-	if len(tool.resources) == 0 && (len(tool.last) == 0 || tool.executionID == "") && planID == "" && !canAnswerWithoutExecution {
-		return Result{Content: "本轮未取得已授权服务或正式指标的执行结果，尚不能生成业务结论。请明确业务对象、目标数量及需要调用的能力。", ModelUsage: usage.Snapshot()}, nil
-	}
-	if runResult.Final.Content == "" {
+	if strings.TrimSpace(content) == "" {
 		return Result{ModelUsage: usage.Snapshot()}, fmt.Errorf("empty agent answer")
 	}
 	checks := []ResourceCheck{}
@@ -275,7 +268,7 @@ func (e *Engine) ContinueRun(
 	}
 	conversation = append(conversation, agentloop.Message{Role: "user", Content: query})
 	loop, err := agentloop.NewLoop(&chatLoopModel{inner: model}, registry, agentloop.Config{
-		MaxRounds: 5 - rounds, MaxToolCalls: 8 - calls, MaxParallelReadOnly: 4,
+		MaxRounds: 5 - rounds, MaxToolCalls: 8 - calls, MaxParallelReadOnly: 4, ToolTimeout: 80 * time.Second,
 	})
 	if err != nil {
 		return Result{}, fmt.Errorf("agent continuation initialization failed")
@@ -435,6 +428,9 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 		raw, err = t.dispatchExecution(ctx, "SERVICE_EXECUTION", "SERVICE", ref.ServiceID, "/internal/v1/service-executions", body, id, t.Name())
 		if err != nil {
 			t.finishPlanDispatchError(ctx, input.PlanStepKey, err)
+			if result := t.rejectedExecutionResult(err, "SERVICE", ref.ServiceID); result != nil {
+				return result, nil
+			}
 			return fail(err)
 		}
 		t.mu.Lock()
@@ -447,7 +443,7 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 			ID string `json:"execution_id"`
 		} `json:"step_executions"`
 	}
-	if json.Unmarshal(raw, &out) != nil || out.Status != "SUCCESS" || len(out.Steps) == 0 {
+	if json.Unmarshal(raw, &out) != nil || !knownExecutionResultStatus(out.Status) || (out.Status == "SUCCESS" && len(out.Steps) == 0) {
 		_ = t.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 		return fail(fmt.Errorf("service did not return verified success"))
 	}
@@ -462,7 +458,6 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 	t.resources["SERVICE:"+ref.ServiceID+":service.invoke"] = ResourceCheck{
 		Type: "SERVICE", ID: ref.ServiceID, Action: "service.invoke",
 	}
-	t.last = append(json.RawMessage(nil), raw...)
 	t.mu.Unlock()
 	stepIDs := make([]string, 0, len(out.Steps))
 	for _, step := range out.Steps {
@@ -470,12 +465,13 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 			stepIDs = append(stepIDs, step.ID)
 		}
 	}
-	if len(stepIDs) > 0 {
-		t.mu.Lock()
-		t.executionID = stepIDs[0]
-		t.mu.Unlock()
-	}
 	t.mu.Lock()
+	if len(stepIDs) > 0 || t.executionID == "" {
+		t.last = append(json.RawMessage(nil), raw...)
+		if len(stepIDs) > 0 {
+			t.executionID = stepIDs[0]
+		}
+	}
 	for _, executionID := range stepIDs {
 		if !slices.Contains(t.executionIDs, executionID) {
 			t.executionIDs = append(t.executionIDs, executionID)
@@ -486,10 +482,10 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 	if len(stepIDs) > 0 {
 		executionID = stepIDs[0]
 	}
-	if err := t.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepSucceeded, executionID, executionID, "", resultDigest(raw), "", ""); err != nil {
+	if err := t.finishPlanStep(ctx, input.PlanStepKey, planStepStatusForExecution(out.Status), executionID, executionID, "", resultDigest(raw), "", ""); err != nil {
 		return fail(err)
 	}
-	return &ToolResult{Success: true, Output: string(raw)}, nil
+	return &ToolResult{Success: out.Status != "FAILED", Output: string(raw)}, nil
 }
 
 func (t *serviceTool) recordContext(summary app.ContextSummary) {

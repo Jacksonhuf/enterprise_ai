@@ -32,7 +32,7 @@ def chk(cond: bool, msg: str) -> None:
         FAILS.append(msg)
 
 
-def env(cap: str, asset: str, payload: dict, *, user: str = "u_planner",
+def env(cap: str, asset: str, payload: dict, *, user: str = "u_manager",
         limit: int = 100, version: str | None = None, tid: str | None = None) -> dict:
     e = {
         "task_id": tid or f"tsk_{uuid.uuid4().hex[:10]}",
@@ -167,15 +167,33 @@ def t_obligation_pushdown() -> None:
 
 
 def t_obligation_conflict() -> None:
-    """显式查 PLANT2 时，obligation 应把范围收回到 PLANT1，而不是放行。"""
+    """显式查询范围与行级约束不相交时，拒绝而非改写查询。"""
     e = env("RELATIONAL_SEMANTIC_QUERY", "asset:supplychain.inventory",
             {"entity_type": "Inventory",
              "filters": [{"property": "plantId", "operator": "eq", "value": "PLANT2"}]},
             user="u_warehouse")
     e["principal_context"]["roles"] = ["warehouse"]
     r = post(e)
-    rows = r.json()["data"]["rows"]
-    chk(all(row.get("plantId") == "PLANT1" for row in rows), "越权条件未被收回")
+    body = r.json()
+    chk(r.status_code == 403, "行级过滤交集为空应拒绝")
+    chk((body.get("error") or {}).get("detail", {}).get("reason") == "empty_filter_intersection",
+        "拒绝原因应为 empty_filter_intersection")
+    chk(body["data"] is None, "越权条件不得返回查询数据")
+
+
+def t_unsupported_obligation() -> None:
+    """无法下推 plantId 的关系/图查询必须拒绝。"""
+    for cap, payload in (
+        ("RELATIONAL_SEMANTIC_QUERY", {"entity_type": "CustomerOrder", "filters": []}),
+        ("GRAPH_QUERY", {"start": {"entity": "CustomerOrder", "id": "SO1001"},
+                         "relations": ["triggers"], "depth": 1}),
+    ):
+        r = post(env(cap, "asset:supplychain.customer_order", payload, user="u_planner"))
+        body = r.json()
+        chk(r.status_code == 403, f"{cap} 无法应用行级过滤时应拒绝")
+        chk((body.get("error") or {}).get("detail", {}).get("reason") == "unsupported_property",
+            f"{cap} 拒绝原因应为 unsupported_property")
+        chk(body["data"] is None, f"{cap} 不得返回未受行级过滤的数据")
 
 
 # ---------------------------------------------------------------- 4. 幂等与证据
@@ -226,7 +244,7 @@ def t_e_flow() -> None:
 
     inv = client.post(f"/e/v1/services/{svc['service_id']}/versions/1.0.0/invoke",
                       json={"input": {"order_id": "SO1001"}, "channel": "copilot",
-                            "principal_context": {"user_id": "u_planner", "roles": ["planner"]}})
+                             "principal_context": {"user_id": "u_manager", "roles": ["manager"]}})
     body = inv.json()
     chk(inv.status_code == 200, f"服务调用失败 {inv.text[:160]}")
     chk(body["data"]["customerId"] == "CUST_VIP_01", "输出映射错误")
@@ -236,7 +254,7 @@ def t_e_flow() -> None:
     # 未发布渠道
     bad = client.post(f"/e/v1/services/{svc['service_id']}/versions/1.0.0/invoke",
                       json={"input": {"order_id": "SO1001"}, "channel": "other",
-                            "principal_context": {"user_id": "u_planner", "roles": ["planner"]}})
+                             "principal_context": {"user_id": "u_manager", "roles": ["manager"]}})
     chk(bad.status_code == 422, "未发布渠道应被拒")
 
     # 服务定义禁止 loop
@@ -264,7 +282,7 @@ if __name__ == "__main__":
     bootstrap.ensure()
     for fn in (t_health, t_relational, t_empty, t_metric, t_rule, t_graph,
                t_invalid_sql, t_asset_revoked, t_version, t_auth, t_limit,
-               t_unknown_metric, t_obligation_pushdown, t_obligation_conflict,
+               t_unknown_metric, t_obligation_pushdown, t_obligation_conflict, t_unsupported_obligation,
                t_idempotent, t_evidence, t_e_flow, t_delivery_service):
         try:
             fn()

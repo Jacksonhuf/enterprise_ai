@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -118,8 +119,9 @@ func TestServiceJournalRecordsDeterministicRejection(t *testing.T) {
 	}
 	args := json.RawMessage(`{"service_id":"replenishment-gap","arguments":{"order_id":"SO1003","target_quantity":500}}`)
 	ctx := agentloop.WithToolCall(context.Background(), agentloop.ToolCall{ID: "rejected-call"})
-	if _, err := tool.Execute(ctx, args); err == nil {
-		t.Fatal("deterministic rejection was accepted")
+	result, err := tool.Execute(ctx, args)
+	if err != nil || result == nil || result.Success || !strings.Contains(result.Output, `"status":"REJECTED"`) || strings.Contains(result.Output, "unsupported order") || tool.failure != nil {
+		t.Fatalf("deterministic rejection did not become a safe model result: %+v, %v", result, err)
 	}
 	if len(records) != 2 {
 		t.Fatalf("journal records=%d", len(records))
@@ -128,6 +130,28 @@ func TestServiceJournalRecordsDeterministicRejection(t *testing.T) {
 	if rejected.State != "REJECTED" || rejected.ResponseStatus != http.StatusBadRequest ||
 		rejected.ErrorCode != "INVALID_REQUEST" || rejected.ID != "rejected-call" {
 		t.Fatalf("invalid rejection journal: %+v", rejected)
+	}
+}
+
+func TestDispatchClassificationKeepsAmbiguousConflictsRecoverable(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want string
+	}{
+		{`{"error":{"code":"VERSION_INCOMPATIBLE"}}`, "VERSION_INCOMPATIBLE"},
+		{`{"error":{"code":"REFERENCE_NOT_READY"}}`, ""},
+		{`{"error":{"code":"INVALID_REQUEST","retryable":true}}`, ""},
+		{`{"error":{"code":"IN_PROGRESS"}}`, ""},
+		{`gateway conflict`, ""},
+	} {
+		reject := remoteToolRejection(&cognitive.RemoteError{Status: http.StatusConflict, Body: tc.body})
+		got := ""
+		if reject != nil {
+			got = reject.Code
+		}
+		if got != tc.want {
+			t.Fatalf("classification of %s: got %q, want %q", tc.body, got, tc.want)
+		}
 	}
 }
 
@@ -153,5 +177,31 @@ func TestMetricExecutionIsJournaledAfterReadOnlyContext(t *testing.T) {
 	}
 	if executions.Load() != 1 || len(records) != 2 || records[1].State != "RESPONSE_RECEIVED" || records[1].ResourceID != "chip-gap-metric" {
 		t.Fatal(records)
+	}
+}
+
+func TestMetricJournalPassesVerifiedTerminalResultsToModel(t *testing.T) {
+	for _, tc := range []struct{ status, suffix string }{
+		{"EMPTY", `,"result":null`},
+		{"PARTIAL", `,"result":{"gap":12},"partial_reason":"incomplete"`},
+		{"FAILED", `,"result":null,"error":{"code":"EXECUTION_ERROR"}`},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			var records []app.ToolCallReceipt
+			host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprintf(w, `{"status":%q,"execution_id":"metric-1"%s}`, tc.status, tc.suffix)
+			}))
+			defer host.Close()
+			a4 := metricA4Host(t, "chip-gap-metric", "READY", "")
+			defer a4.Close()
+			request := runtimeRequest(t)
+			request.Release.Config.CapabilityRefs.AssetRefs = []app.AssetRef{{AssetID: "chip-gap-metric"}}
+			run := &serviceTool{request: request, client: &cognitive.Client{BaseURL: host.URL, ServiceToken: "fixture-service", SigningKey: []byte("fixture-key")}, a4: &abc.Client{BaseURL: a4.URL}, authorize: func(governance.Principal, string, string, string) bool { return true }, recordCall: func(_ context.Context, r app.ToolCallReceipt) error { records = append(records, r); return nil }}
+			tool := &assetTool{kind: "cognitive_execute", run: run}
+			result, err := tool.Execute(context.Background(), json.RawMessage(`{"asset_id":"chip-gap-metric","parameters":{"order_id":"SO1002","target_quantity":350}}`))
+			if err != nil || result == nil || result.Success != (tc.status != "FAILED") || len(records) != 2 || ExecutionReceiptStatus(records[1]) != tc.status || run.executionID != "metric-1" || !strings.Contains(string(run.last), fmt.Sprintf(`"status":%q`, tc.status)) {
+				t.Fatalf("unverified typed result, receipt or model evidence: result=%+v err=%v receipts=%+v evidence=%s", result, err, records, run.last)
+			}
+		})
 	}
 }

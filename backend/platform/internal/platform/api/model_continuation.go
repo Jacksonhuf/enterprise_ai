@@ -32,7 +32,7 @@ func continuationSession(session app.Session, c app.ModelContinuation) app.Sessi
 	if len(c.HistoryResources) > 0 {
 		pending.HistoryResources = append([]app.ResourceUse(nil), c.HistoryResources...)
 	}
-	pending.ReadOnlyEvidence = c.ExecutionID == "" && c.Plan != nil
+	pending.ReadOnlyEvidence = len(pending.Calls) == 0 && c.Plan != nil
 	session.PendingToolTurn = &pending
 	return session
 }
@@ -277,6 +277,31 @@ func (s *Server) recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessag
 			"asset_id":   call.ResourceID,
 			"parameters": request.Payload.Parameters,
 		})
+	case "cognitive_execute_relational":
+		var request struct {
+			Payload struct {
+				QueryIR struct {
+					Query map[string]any `json:"query"`
+				} `json:"query_ir"`
+			} `json:"payload"`
+		}
+		if json.Unmarshal(recoveryRequest, &request) != nil || len(request.Payload.QueryIR.Query) == 0 {
+			return nil, fmt.Errorf("invalid relational recovery request")
+		}
+		args := request.Payload.QueryIR.Query
+		args["asset_id"] = call.ResourceID
+		return json.Marshal(args)
+	case "cognitive_execute_task":
+		var request struct {
+			Capability string          `json:"capability_type"`
+			Payload    json.RawMessage `json:"payload"`
+		}
+		if json.Unmarshal(recoveryRequest, &request) != nil || request.Capability == "" || !json.Valid(request.Payload) {
+			return nil, fmt.Errorf("invalid task recovery request")
+		}
+		return json.Marshal(map[string]any{
+			"asset_id": call.ResourceID, "capability_type": request.Capability, "payload": request.Payload,
+		})
 	default:
 		return nil, fmt.Errorf("unsupported continuation tool")
 	}
@@ -310,7 +335,9 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 	lastResult := append(json.RawMessage(nil), base.Result...)
 	lastExecutionID := base.ExecutionID
 	for _, call := range pending.Calls[base.CallCount:] {
-		if call.State != "RESPONSE_RECEIVED" {
+		rejected := agentruntime.IsTerminalToolRejection(call)
+		status := agentruntime.ExecutionReceiptStatus(call)
+		if status == "" && !rejected {
 			return session, fail(409, "REFERENCE_NOT_READY", "原工具结果尚未确认，禁止续答")
 		}
 		actions, err := receiptActions(call)
@@ -327,6 +354,12 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 		if err != nil {
 			return session, fail(409, "REFERENCE_NOT_READY", "原工具参数快照不完整")
 		}
+		if rejected {
+			result, _ := json.Marshal(map[string]any{"status": "REJECTED", "http_status": call.ResponseStatus, "code": call.ErrorCode})
+			messages = appendRecoveryToolResult(messages, call, args, result)
+			markRejectedPlanStep(planState, call.ID)
+			continue
+		}
 		raw, err := s.Client.Do(ctx, p, "POST", "/internal/v1/execution-requests/lookup", map[string]any{
 			"operation": call.Operation, "idempotency_key": call.IdempotencyKey, "request_digest": call.RequestDigest,
 		}, "")
@@ -339,45 +372,50 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 		}
 		result := lookup.ServiceResult
 		var resultHeader struct {
-			Status string `json:"status"`
+			Status string          `json:"status"`
+			Result json.RawMessage `json:"result"`
 		}
 		if call.Operation == "DIRECT_EXECUTION" {
 			result = lookup.ExecutionResult
 		}
-		if len(result) == 0 || json.Unmarshal(result, &resultHeader) != nil || resultHeader.Status != "SUCCESS" {
-			return session, fail(409, "REFERENCE_NOT_READY", "原工具没有可续答的成功结果")
+		if len(result) == 0 || json.Unmarshal(result, &resultHeader) != nil || agentruntime.VerifiedExecutionResultStatus(result, call.Operation) != status {
+			return session, fail(409, "REFERENCE_NOT_READY", "原工具没有可核实的续答结果")
 		}
-		messages = append(messages,
-			chat.Message{
-				Role: "assistant",
-				ToolCalls: []chat.ToolCall{{
-					ID: call.ID, Type: "function",
-					Function: chat.FunctionCall{Name: call.ToolName, Arguments: string(args)},
-				}},
-			},
-			chat.Message{Role: "tool", Name: call.ToolName, ToolCallID: call.ID, Content: string(result)},
-		)
-		lastResult = append(json.RawMessage(nil), result...)
+		messages = appendRecoveryToolResult(messages, call, args, result)
 		if call.Operation == "DIRECT_EXECUTION" {
 			if lookup.ExecutionID == "" {
 				return session, fail(409, "REFERENCE_NOT_READY", "原执行ID缺失")
 			}
 			lastExecutionID = lookup.ExecutionID
+			lastResult, _ = json.Marshal(map[string]any{
+				"status": status, "result": resultHeader.Result, "target_asset_id": call.ResourceID,
+				"step_executions": []map[string]string{{"execution_id": lastExecutionID}},
+			})
 		} else {
 			var service struct {
 				Steps []struct {
 					ID string `json:"execution_id"`
 				} `json:"step_executions"`
 			}
-			if json.Unmarshal(result, &service) != nil || len(service.Steps) == 0 || service.Steps[len(service.Steps)-1].ID == "" {
+			if json.Unmarshal(result, &service) != nil {
 				return session, fail(409, "REFERENCE_NOT_READY", "原服务子执行ID缺失")
 			}
-			lastExecutionID = service.Steps[len(service.Steps)-1].ID
+			if len(service.Steps) == 0 {
+				markRecoveredPlanStep(planState, call.ID, status, "", result)
+				continue
+			}
+			lastResult = append(json.RawMessage(nil), result...)
+			lastExecutionID = service.Steps[0].ID
+			for _, step := range service.Steps {
+				if step.ID != "" && !containsString(executionIDs, step.ID) {
+					executionIDs = append(executionIDs, step.ID)
+				}
+			}
 		}
 		if !containsString(executionIDs, lastExecutionID) {
 			executionIDs = append(executionIDs, lastExecutionID)
 		}
-		app.CompletePlanStepFromResult(planState, call.ID, lastExecutionID, lastExecutionID, result)
+		markRecoveredPlanStep(planState, call.ID, status, lastExecutionID, result)
 	}
 	messagesJSON, err := json.Marshal(messages)
 	if err != nil {
@@ -428,6 +466,44 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 		return session, err
 	}
 	return s.owned(p, session.ID)
+}
+
+func markRecoveredPlanStep(plan *app.ExecutionPlan, callID, status, executionID string, result json.RawMessage) {
+	if !app.CompletePlanStepFromResult(plan, callID, executionID, executionID, result) || status == "SUCCESS" {
+		return
+	}
+	for i := range plan.Steps {
+		step := &plan.Steps[i]
+		if step.ToolCallID != callID {
+			continue
+		}
+		switch status {
+		case "EMPTY":
+			step.Status = app.PlanStepEmpty
+		case "PARTIAL":
+			step.Status = app.PlanStepPartial
+		default:
+			step.Status = app.PlanStepFailed
+		}
+		if !app.PlanStepSuccessful(step.Status) {
+			app.SkipPlanStepDependents(plan, step.Key)
+		}
+		app.RecomputePlanStatus(plan)
+		return
+	}
+}
+
+func appendRecoveryToolResult(messages []chat.Message, call app.ToolCallReceipt, args, result json.RawMessage) []chat.Message {
+	return append(messages,
+		chat.Message{
+			Role: "assistant",
+			ToolCalls: []chat.ToolCall{{
+				ID: call.ID, Type: "function",
+				Function: chat.FunctionCall{Name: call.ToolName, Arguments: string(args)},
+			}},
+		},
+		chat.Message{Role: "tool", Name: call.ToolName, ToolCallID: call.ID, Content: string(result)},
+	)
 }
 
 func containsString(values []string, wanted string) bool {

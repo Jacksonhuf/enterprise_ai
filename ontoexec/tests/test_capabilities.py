@@ -168,19 +168,22 @@ chk(rule("rule.priority.downgrade_cost",
 
 # ------------------------------------------------------------------ 注册与目录
 print("⑯ 注册表与目录一致性")
-chk(len(M.METRICS) == 12, f"应有 12 个指标，实际 {len(M.METRICS)}")
-chk(len(R.RULES) == 12, f"应有 12 条规则，实际 {len(R.RULES)}")
-for ref in ["metric.shortage-qty.real", "metric.operation.duration", "metric.wc.overtime_cost",
-            "metric.order.priority_downgrade_cost", "metric.supplier.lead_time",
-            "metric.order.completion_deviation", "metric.supplier.delivery_score",
-            "metric.commitment.confidence"]:
-    chk(ref in M.METRICS, f"{ref} 应已注册")
-for ref in ["rule.vip.protect", "rule.inventory.no_double_commit",
-            "rule.inventory.inbound_window", "rule.bom.alternative_allowed",
-            "rule.operation.no_skip", "rule.material.shelf_life",
-            "rule.overtime.cost_limit", "rule.priority.downgrade_cost",
-            "rule.fg.so1002_replenishment"]:
-    chk(ref in R.RULES, f"{ref} 应已注册")
+expected_metrics = {
+    "metric.inventory.available", "metric.wc.daily_capacity", "metric.order.earliest_completion",
+    "metric.shortage-qty.real", "metric.demo.so1002-chip-gap", "metric.operation.duration",
+    "metric.wc.overtime_cost", "metric.order.priority_downgrade_cost", "metric.supplier.lead_time",
+    "metric.order.completion_deviation", "metric.supplier.delivery_score",
+    "metric.order.projected_otd_rate", "metric.commitment.confidence",
+}
+expected_rules = {
+    "rule.atp.can_commit", "rule.moq.min_batch", "rule.capacity.overload",
+    "rule.demo.so1002-review", "rule.fg.so1002_replenishment", "rule.vip.protect",
+    "rule.inventory.no_double_commit", "rule.inventory.inbound_window", "rule.bom.alternative_allowed",
+    "rule.operation.no_skip", "rule.material.shelf_life", "rule.overtime.cost_limit",
+    "rule.priority.downgrade_cost",
+}
+for label, actual, expected in [("指标", M.METRICS, expected_metrics), ("规则", R.RULES, expected_rules)]:
+    chk(actual == expected, f"{label}目录不一致：缺 {sorted(expected - actual)}；多 {sorted(actual - expected)}")
 
 print(f"\nPASS {PASS} 项" + (f" / FAIL {FAIL} 项：" if FAIL else " / ALL GREEN"))
 for _ in range(0):

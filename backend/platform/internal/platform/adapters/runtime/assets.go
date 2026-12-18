@@ -235,22 +235,24 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		if strictDecode(args, &in) != nil || strings.TrimSpace(in.ID) == "" ||
 			strings.TrimSpace(in.ObjectItem) == "" || len(in.ObjectItem) > 64 ||
 			(in.Operation != "LIST" && in.Operation != "COUNT") ||
-			len(in.Subject) > 1024 || in.Limit < 0 || in.Limit > 1000 ||
+			len(in.FieldItem) > 64 || len(in.Subject) > 1024 || in.Limit < 0 || in.Limit > 1000 ||
 			in.Offset < 0 || in.Offset > 10000 || len(in.PlanStepKey) > 64 {
-			return bad(fmt.Errorf("invalid or unauthorized relational invocation"))
+			return soft("invalid relational query arguments; require asset_id, object_item and LIST or COUNT")
 		}
 		stepID, err := t.run.beginPlanStep(ctx, in.PlanStepKey, "RELATIONAL_SEMANTIC_QUERY", in.ID)
 		if err != nil {
-			return bad(err)
+			return soft("plan step correlation is unavailable for relational execution; omit plan_step_key or create a plan first")
 		}
 		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
-			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
-			return bad(fmt.Errorf("invalid or unauthorized relational invocation"))
+			if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED"); err != nil {
+				return bad(err)
+			}
+			return soft("asset is not selected or not authorized for relational execution")
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
-			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
-			return bad(e)
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
+			return soft("relational execution context is unavailable; no query was dispatched")
 		}
 		var c struct {
 			Items []struct {
@@ -265,11 +267,13 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		if json.Unmarshal(contextRaw, &c) != nil || len(c.Items) != 1 ||
 			c.Items[0].ID != in.ID || c.Items[0].Version == "" || c.Items[0].Ready != "READY" ||
 			len(c.Items[0].Execution.ConfigRef) == 0 {
-			return bad(fmt.Errorf("relational execution context not ready"))
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
+			return soft("relational execution context is not ready; no query was dispatched")
 		}
 		var configRef map[string]any
-		if json.Unmarshal(c.Items[0].Execution.ConfigRef, &configRef) != nil {
-			return bad(fmt.Errorf("invalid config reference"))
+		if json.Unmarshal(c.Items[0].Execution.ConfigRef, &configRef) != nil || len(configRef) == 0 {
+			t.run.releasePlanStep(ctx, in.PlanStepKey)
+			return soft("relational execution configuration is unavailable; no query was dispatched")
 		}
 		query := map[string]any{"object_item": in.ObjectItem, "operation": in.Operation}
 		if in.FieldItem != "" {
@@ -307,6 +311,9 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		raw, e := t.run.dispatchExecution(ctx, "DIRECT_EXECUTION", "ASSET", in.ID, "/internal/v1/executions", body, callID, t.kind)
 		if e != nil {
 			t.run.finishPlanDispatchError(ctx, in.PlanStepKey, e)
+			if result := t.run.rejectedExecutionResult(e, "ASSET", in.ID); result != nil {
+				return result, nil
+			}
 			return bad(e)
 		}
 		var out struct {
@@ -314,38 +321,26 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			Status string          `json:"status"`
 			Result json.RawMessage `json:"result"`
 		}
-		if json.Unmarshal(raw, &out) != nil || out.Status != "SUCCESS" || out.ID == "" ||
+		if json.Unmarshal(raw, &out) != nil || !knownExecutionResultStatus(out.Status) || out.ID == "" ||
 			!t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
 			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 			return bad(fmt.Errorf("relational execution failed or authorization changed"))
 		}
-		if t.run.resources == nil {
-			t.run.resources = map[string]ResourceCheck{}
-		}
-		t.run.resources["ASSET:"+in.ID+":asset.context.read"] = ResourceCheck{
-			Type: "ASSET", ID: in.ID, Action: "asset.context.read",
-		}
-		t.run.resources["ASSET:"+in.ID+":execution.invoke"] = ResourceCheck{
-			Type: "ASSET", ID: in.ID, Action: "execution.invoke",
-		}
+		t.record(in.ID, "asset.context.read")
+		t.record(in.ID, "execution.invoke")
 		// Persist the same verified answer envelope used by every controlled
 		// execution. The provider response alone has no step_executions field,
 		// so using it as-answer would make recovery reject an otherwise valid turn.
-		b, _ := json.Marshal(map[string]any{
-			"status":          out.Status,
-			"result":          out.Result,
-			"step_executions": []map[string]string{{"execution_id": out.ID}},
-			"target_asset_id": in.ID,
-		})
+		b := directExecutionAnswer(in.ID, out.ID, out.Status, out.Result)
 		t.run.mu.Lock()
 		t.run.last = b
 		t.run.executionID = out.ID
 		t.run.executionIDs = append(t.run.executionIDs, out.ID)
 		t.run.mu.Unlock()
-		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, out.ID, out.ID, "", resultDigest(out.Result), "", ""); err != nil {
+		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, planStepStatusForExecution(out.Status), out.ID, out.ID, "", resultDigest(out.Result), "", ""); err != nil {
 			return bad(err)
 		}
-		return &ToolResult{Success: true, Output: string(raw)}, nil
+		return &ToolResult{Success: out.Status != "FAILED", Output: string(raw)}, nil
 	default:
 		var in struct {
 			ID         string `json:"asset_id"`
@@ -364,8 +359,10 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			return soft("plan step correlation is unavailable for this metric call; omit plan_step_key or create a plan first")
 		}
 		if !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
-			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
-			return bad(fmt.Errorf("metric asset is not selected or not authorized for execution"))
+			if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED"); err != nil {
+				return bad(err)
+			}
+			return soft("metric asset is not selected or not authorized for execution")
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
@@ -404,6 +401,9 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		raw, e := t.run.dispatchExecution(ctx, "DIRECT_EXECUTION", "ASSET", in.ID, "/internal/v1/executions", body, id, t.kind)
 		if e != nil {
 			t.run.finishPlanDispatchError(ctx, in.PlanStepKey, e)
+			if result := t.run.rejectedExecutionResult(e, "ASSET", in.ID); result != nil {
+				return result, nil
+			}
 			return bad(e)
 		}
 		var out struct {
@@ -411,12 +411,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			Status string          `json:"status"`
 			Result json.RawMessage `json:"result"`
 		}
-		if json.Unmarshal(raw, &out) != nil || out.Status != "SUCCESS" || out.ID == "" || !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
+		if json.Unmarshal(raw, &out) != nil || !knownExecutionResultStatus(out.Status) || out.ID == "" || !t.allowed(in.ID, "execution.invoke") || !t.allowed(in.ID, "asset.context.read") {
 			_ = t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 			return bad(fmt.Errorf("metric failed or authorization changed"))
 		}
 		// Keep the existing message result shape for the UI while retaining the authoritative execution ID.
-		b, _ := json.Marshal(map[string]any{"status": out.Status, "result": out.Result, "step_executions": []map[string]string{{"execution_id": out.ID}}, "target_asset_id": in.ID})
+		b := directExecutionAnswer(in.ID, out.ID, out.Status, out.Result)
 		t.run.mu.Lock()
 		t.run.last = b
 		t.run.executionID = out.ID
@@ -424,12 +424,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			t.run.executionIDs = append(t.run.executionIDs, out.ID)
 		}
 		t.run.mu.Unlock()
-		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepSucceeded, out.ID, out.ID, "", resultDigest(out.Result), "", ""); err != nil {
+		if err := t.run.finishPlanStep(ctx, in.PlanStepKey, planStepStatusForExecution(out.Status), out.ID, out.ID, "", resultDigest(out.Result), "", ""); err != nil {
 			return bad(err)
 		}
 		t.record(in.ID, "execution.invoke")
 		t.record(in.ID, "asset.context.read")
-		return &ToolResult{Success: true, Output: string(raw)}, nil
+		return &ToolResult{Success: out.Status != "FAILED", Output: string(raw)}, nil
 	}
 }
 

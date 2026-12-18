@@ -150,9 +150,10 @@ def test_discover_classification_filters(boundary, filters):
 
 def test_governance_is_independent_and_only_reads_registered_supported_assets(boundary):
     query = DiscoverQuery(view=View.GOVERNANCE)
-    assert ids(boundary.service.discover(DIRECT, query)) == [ROOT, TARGET, INACTIVE, REGISTERED]
+    assert ids(boundary.service.discover(DIRECT, query)) == [ROOT, TARGET, INACTIVE, C1, REGISTERED]
     assert ids(boundary.service.discover(DIRECT, replace(query, status=Status.INACTIVE))) == [INACTIVE]
-    assert ids(boundary.service.discover(DIRECT, replace(query, status=Status.REGISTERED))) == [REGISTERED]
+    assert ids(boundary.service.discover(DIRECT, replace(query, status=Status.REGISTERED))) == [C1, REGISTERED]
+    assert ids(boundary.service.discover(DIRECT, replace(query, kind="C1_RESOURCE"))) == [C1]
     boundary.blocked.add((AGENT, "a4.discover.governance", "a4/catalog/governance"))
     with pytest.raises(AuthorizationDenied):
         boundary.service.discover(AGENT_CALL, query)

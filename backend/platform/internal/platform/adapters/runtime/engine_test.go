@@ -238,8 +238,8 @@ func TestUnselectedServiceAndIdentityInjectionNeverDispatch(t *testing.T) {
 		if dispatched.Load() != 0 || result.ExecutionID != "" || len(result.ServiceResult) != 0 {
 			t.Fatal("invalid tool call dispatched or acquired business evidence")
 		}
-		if e == nil && !strings.Contains(result.Content, "尚不能生成业务结论") {
-			t.Fatalf("unsafe call should not yield a verified business answer: %+v", result)
+		if e != nil || result.Content != "芯片原始缺口为276.6，需核对历史时点，不承诺交期。" {
+			t.Fatalf("expected original model text with no verified evidence: %+v %v", result, e)
 		}
 	}
 }
@@ -326,12 +326,12 @@ func TestRegistryNoCredentialLeakAndDefaultDeny(t *testing.T) {
 	}
 }
 
-func TestModelAnswerWithoutVerifiedExecutionRejected(t *testing.T) {
+func TestModelAnswerWithoutExecutionIsPreserved(t *testing.T) {
 	t.Setenv("COGNARA_TEST_MODEL_KEY", "local-protocol-fixture-key")
 	t.Setenv("SSRF_WHITELIST", "127.0.0.1")
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
-		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"芯片缺口为0，可以直接承诺交期\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+		fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"可以聊聊原始缺口。\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 	}))
 	defer host.Close()
 	models, err := New([]ModelConfig{{ID: "fixture-model", Name: "fixture", Model: "fixture", BaseURL: host.URL + "/v1", APIKeyEnv: "COGNARA_TEST_MODEL_KEY", HTTP: host.Client()}})
@@ -340,8 +340,8 @@ func TestModelAnswerWithoutVerifiedExecutionRejected(t *testing.T) {
 	}
 	engine := &Engine{Models: models}
 	result, err := engine.Run(context.Background(), runtimeRequest(t))
-	if err != nil || !strings.Contains(result.Content, "尚不能生成业务结论") || strings.Contains(result.Content, "缺口为0") || len(result.ServiceResult) != 0 {
-		t.Fatalf("unsupported model conclusion accepted: %+v %v", result, err)
+	if err != nil || result.Content != "可以聊聊原始缺口。" || len(result.ServiceResult) != 0 || result.ExecutionID != "" {
+		t.Fatalf("model reply was altered or got fabricated evidence: %+v %v", result, err)
 	}
 }
 

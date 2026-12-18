@@ -537,7 +537,10 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
                 "asset_id": step.get("target_asset") or default_asset,
             },
             "payload": payload,
-            "execution_options": {"limit": 100, "timeout_ms": 5000},
+            "execution_options": {
+                "limit": 100,
+                "timeout_ms": 8000 if payload.get("rule_ref") == "rule.fg.so1002_replenishment" else 5000,
+            },
             "correlation_context": correlation_context,
             "principal_context": principal or {},
         }
@@ -651,5 +654,4 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         "execution_ids": execution_ids,
         "evidence_refs": evidence_refs,
     }
-
 

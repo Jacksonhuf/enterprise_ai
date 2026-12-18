@@ -38,6 +38,9 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 		t.run.mu.Unlock()
 		return nil, fmt.Errorf("结构化任务执行失败；未生成业务结论")
 	}
+	soft := func(message string) (*ToolResult, error) {
+		return &ToolResult{Success: false, Output: message}, nil
+	}
 	var input struct {
 		CapabilityType string          `json:"capability_type"`
 		AssetID        string          `json:"asset_id"`
@@ -49,29 +52,31 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 		len(input.PlanStepKey) > 64 || len(input.Payload) == 0 ||
 		len(input.Payload) > 32<<10 || !isJSONObject(input.Payload) ||
 		app.ContainsForbiddenPlanInput(input.Payload) {
-		return fail(fmt.Errorf("invalid structured task"))
+		return soft("invalid structured task; provide an authorized asset, supported capability and logical payload only")
 	}
 	t.run.mu.Lock()
 	if t.run.failure != nil || t.run.calls >= 8 {
 		t.run.mu.Unlock()
-		return fail(fmt.Errorf("tool budget exceeded"))
+		return nil, fmt.Errorf("原工具未成功或达到调用上限，禁止继续派发")
 	}
 	t.run.calls++
 	t.run.mu.Unlock()
 	stepID, err := t.run.beginPlanStep(ctx, input.PlanStepKey, input.CapabilityType, input.AssetID)
 	if err != nil {
-		return fail(err)
+		return soft("plan step correlation is unavailable for this task; omit plan_step_key or create a plan first")
 	}
 	selection := &assetTool{run: t.run}
 	if !selection.allowed(input.AssetID, "execution.invoke") ||
 		!selection.allowed(input.AssetID, "asset.context.read") {
-		_ = t.run.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED")
-		return fail(fmt.Errorf("task asset is not authorized"))
+		if err := t.run.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED"); err != nil {
+			return fail(err)
+		}
+		return soft("task asset is not selected or not authorized for execution")
 	}
 	contextRaw, err := t.run.assetContext(ctx, input.AssetID, "EXECUTION_CONTEXT")
 	if err != nil {
-		_ = t.run.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
-		return fail(err)
+		t.run.releasePlanStep(ctx, input.PlanStepKey)
+		return soft("task execution context is unavailable; no task was dispatched")
 	}
 	var executionContext struct {
 		Items []struct {
@@ -85,8 +90,8 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 		executionContext.Items[0].ID != input.AssetID ||
 		executionContext.Items[0].Version == "" ||
 		executionContext.Items[0].Ready != "READY" {
-		_ = t.run.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "REFERENCE_NOT_READY")
-		return fail(fmt.Errorf("execution context is not ready"))
+		t.run.releasePlanStep(ctx, input.PlanStepKey)
+		return soft("task execution context is not ready; no task was dispatched")
 	}
 	callID := executionToolCallID(ctx)
 	body := map[string]any{
@@ -109,6 +114,9 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 	)
 	if err != nil {
 		t.run.finishPlanDispatchError(ctx, input.PlanStepKey, err)
+		if result := t.run.rejectedExecutionResult(err, "ASSET", input.AssetID); result != nil {
+			return result, nil
+		}
 		return fail(err)
 	}
 	var output struct {
@@ -116,18 +124,13 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 		Status string          `json:"status"`
 		Result json.RawMessage `json:"result"`
 	}
-	if json.Unmarshal(raw, &output) != nil || output.ID == "" || output.Status != "SUCCESS" ||
+	if json.Unmarshal(raw, &output) != nil || output.ID == "" || !knownExecutionResultStatus(output.Status) ||
 		!selection.allowed(input.AssetID, "execution.invoke") ||
 		!selection.allowed(input.AssetID, "asset.context.read") {
 		_ = t.run.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 		return fail(fmt.Errorf("task failed or authorization changed"))
 	}
-	answer := map[string]any{
-		"status": output.Status, "result": output.Result,
-		"step_executions": []map[string]string{{"execution_id": output.ID}},
-		"target_asset_id": input.AssetID,
-	}
-	answerRaw, _ := json.Marshal(answer)
+	answerRaw := directExecutionAnswer(input.AssetID, output.ID, output.Status, output.Result)
 	t.run.mu.Lock()
 	if t.run.resources == nil {
 		t.run.resources = map[string]ResourceCheck{}
@@ -143,12 +146,12 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 	t.run.executionIDs = append(t.run.executionIDs, output.ID)
 	t.run.mu.Unlock()
 	if err := t.run.finishPlanStep(
-		ctx, input.PlanStepKey, app.PlanStepSucceeded, output.ID, output.ID,
+		ctx, input.PlanStepKey, planStepStatusForExecution(output.Status), output.ID, output.ID,
 		"", resultDigest(output.Result), "", "",
 	); err != nil {
 		return fail(err)
 	}
-	return &ToolResult{Success: true, Output: string(raw)}, nil
+	return &ToolResult{Success: output.Status != "FAILED", Output: string(raw)}, nil
 }
 
 func taskCapabilitySupported(capability string) bool {

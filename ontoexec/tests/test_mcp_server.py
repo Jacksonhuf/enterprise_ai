@@ -1,3 +1,4 @@
+import io
 import json
 import pytest
 
@@ -11,6 +12,20 @@ def test_mcp_initialize_and_tools_list():
     listed = mcp_server.handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     names = [tool["name"] for tool in listed["result"]["tools"]]
     assert names == ["list_business_capabilities", "invoke_business_service", "get_execution_trace"]
+
+
+def test_mcp_stdio_rejects_ambiguous_json_and_continues(monkeypatch):
+    incoming = io.StringIO(
+        '[]\n{"id":1,"method":"tools/list","method":"initialize"}\n'
+        '{"id":2,"method":"initialize"}\n'
+    )
+    outgoing = io.StringIO()
+    monkeypatch.setattr(mcp_server.sys, "stdin", incoming)
+    monkeypatch.setattr(mcp_server.sys, "stdout", outgoing)
+    mcp_server.main()
+    non_object, duplicate, valid = map(json.loads, outgoing.getvalue().splitlines())
+    assert non_object["error"]["code"] == duplicate["error"]["code"] == -32700
+    assert valid["id"] == 2 and valid["result"]["protocolVersion"] == mcp_server.PROTOCOL
 
 
 def test_mcp_tool_call_returns_structured_content(monkeypatch):

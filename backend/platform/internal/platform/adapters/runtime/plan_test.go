@@ -298,7 +298,7 @@ func TestTaskToolRejectsAuthorityBearingPayload(t *testing.T) {
 		`{"capability_type":"BASIC_RULE","asset_id":"asset-rule","payload":{"scope_ref":"injected"}}`,
 		`{"capability_type":"RELATIONAL_SEMANTIC_QUERY","asset_id":"asset-rule","payload":{}}`,
 	} {
-		if _, err := tool.Execute(context.Background(), json.RawMessage(args)); err == nil {
+		if result, err := tool.Execute(context.Background(), json.RawMessage(args)); err != nil || result == nil || result.Success {
 			t.Fatalf("authority-bearing or unsupported task accepted: %s", args)
 		}
 	}
@@ -345,9 +345,9 @@ func TestPlanStepAuthorizationRevocationStopsDependents(t *testing.T) {
 		},
 		plan: app.CloneExecutionPlan(plan), resources: map[string]ResourceCheck{},
 	}
-	if _, err := (&taskTool{run: run}).Execute(context.Background(), json.RawMessage(
+	if result, err := (&taskTool{run: run}).Execute(context.Background(), json.RawMessage(
 		`{"capability_type":"BASIC_RULE","asset_id":"asset-rule-2","payload":{"rule_ref":"rule.atp.can_commit","inputs":{"qty":1}},"plan_step_key":"two"}`,
-	)); err == nil {
+	)); err != nil || result == nil || result.Success {
 		t.Fatal("revoked plan step was accepted")
 	}
 	run.mu.Lock()

@@ -94,6 +94,9 @@ func validatePreparedModelAnswer(session app.Session) error {
 		(len(answer.Resources) == 0 && answer.PlanID == "") {
 		return bad()
 	}
+	if err := validateHistoricalModelResources(pending.HistoryResources); err != nil {
+		return err
+	}
 	if answer.PlanID != "" {
 		if plan := session.ActivePlan; plan == nil || plan.ID != answer.PlanID ||
 			plan.Revision != answer.PlanRevision || plan.TurnID != pending.TurnID ||
@@ -127,27 +130,7 @@ func validatePreparedModelAnswer(session app.Session) error {
 		}
 		return nil
 	}
-	if err := validateHistoricalModelResources(pending.HistoryResources); err != nil {
-		return err
-	}
-	if len(pending.Calls) == 0 || answer.ExecutionID == "" {
-		return bad()
-	}
-	if len(answer.ExecutionIDs) == 0 {
-		answer.ExecutionIDs = []string{answer.ExecutionID}
-	}
-	for _, executionID := range answer.ExecutionIDs {
-		if executionID == "" {
-			return bad()
-		}
-	}
-	var result struct {
-		Status string `json:"status"`
-		Steps  []struct {
-			ID string `json:"execution_id"`
-		} `json:"step_executions"`
-	}
-	if json.Unmarshal(answer.Result, &result) != nil || result.Status != "SUCCESS" || len(result.Steps) == 0 || result.Steps[0].ID != answer.ExecutionID {
+	if len(pending.Calls) == 0 {
 		return bad()
 	}
 	resources := map[app.ResourceUse]bool{}
@@ -159,10 +142,17 @@ func validatePreparedModelAnswer(session app.Session) error {
 		resources[c] = true
 	}
 	seen := map[string]bool{}
+	outcomes := map[string]bool{}
+	directEvidence := false
 	for _, call := range pending.Calls {
+		outcome := agentruntime.ExecutionReceiptStatus(call)
 		if call.ID == "" || call.ID != call.IdempotencyKey || seen[call.ID] || !validRecoveryDigest.MatchString(call.RequestDigest) ||
-			call.State != "RESPONSE_RECEIVED" || call.ResourceID == "" {
+			outcome == "" && !agentruntime.IsTerminalToolRejection(call) || call.ResourceID == "" {
 			return bad()
+		}
+		if outcome != "" {
+			outcomes[outcome] = true
+			directEvidence = directEvidence || call.Operation == "DIRECT_EXECUTION"
 		}
 		seen[call.ID] = true
 		switch {
@@ -178,6 +168,30 @@ func validatePreparedModelAnswer(session app.Session) error {
 		default:
 			return bad()
 		}
+	}
+	if answer.ExecutionID == "" {
+		// Denials and terminal service executions can have no child execution.
+		if outcomes["SUCCESS"] || directEvidence || len(answer.ExecutionIDs) != 0 || len(answer.Result) != 0 {
+			return bad()
+		}
+		return nil
+	}
+	if len(answer.ExecutionIDs) == 0 {
+		answer.ExecutionIDs = []string{answer.ExecutionID}
+	}
+	for _, executionID := range answer.ExecutionIDs {
+		if executionID == "" {
+			return bad()
+		}
+	}
+	var result struct {
+		Status string `json:"status"`
+		Steps  []struct {
+			ID string `json:"execution_id"`
+		} `json:"step_executions"`
+	}
+	if json.Unmarshal(answer.Result, &result) != nil || !outcomes[result.Status] || len(result.Steps) == 0 || result.Steps[0].ID != answer.ExecutionID {
+		return bad()
 	}
 	return nil
 }

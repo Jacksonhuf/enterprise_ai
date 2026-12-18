@@ -92,6 +92,12 @@ func TestMetricOnlyAgentEvidenceAndRevocation(t *testing.T) {
 		for _, m := range req.Messages {
 			if m["role"] == "tool" {
 				hasTool = true
+				if content, _ := m["content"].(string); !strings.Contains(content, "276.6") {
+					b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]string{"content": "当前无法执行该指标。"}, "finish_reason": "stop"}}})
+					w.Header().Set("Content-Type", "text/event-stream")
+					fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", b)
+					return
+				}
 			}
 		}
 		var delta any
@@ -169,9 +175,10 @@ func TestMetricOnlyAgentEvidenceAndRevocation(t *testing.T) {
 	f.client.BaseURL = originalBaseURL
 	f.request("demo-admin", "DELETE", "/api/v1/cognitive/governance/grants/grant-metric-context", nil, 200)
 	f.request("demo-user", "GET", path, nil, 403)
-	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "再次执行正式指标"}, 503)
-	if len(f.store.Read().Sessions[id].Messages) != 2 {
-		t.Fatal("denied metric output was persisted")
+	f.request("demo-user", "POST", "/api/v1/agent-chat/"+id, map[string]string{"query": "再次执行正式指标"}, 200)
+	last := f.store.Read().Sessions[id].Messages[3]
+	if last.Content != "当前无法执行该指标。" || last.ExecutionID != "" || len(last.Result) != 0 {
+		t.Fatalf("denied metric must yield only the model's explanation: %+v", last)
 	}
 }
 

@@ -94,11 +94,11 @@ func TestRestartReplayRedactionAndModelHistoryIsolation(t *testing.T) {
 	greeting := f.request("demo-user", "POST", "/api/v1/agent-chat/"+session, map[string]string{"query": "你好"}, 200)
 	observedMu.Lock()
 	defer observedMu.Unlock()
-	if len(observed) != 0 {
-		t.Fatal("plain greeting sent revoked history to the model provider")
+	if len(observed) == 0 || bytes.Contains(observed, []byte("276.6")) {
+		t.Fatal("model did not receive the greeting or received revoked history")
 	}
-	if !bytes.Contains(greeting, []byte("你好！我是渠道补货助手")) {
-		t.Fatalf("greeting was not handled locally: %s", greeting)
+	if !bytes.Contains(greeting, []byte("当前消息已处理。")) {
+		t.Fatalf("model greeting was not preserved: %s", greeting)
 	}
 }
 func TestExceptionTraceRevisionAndTenantIsolation(t *testing.T) {
