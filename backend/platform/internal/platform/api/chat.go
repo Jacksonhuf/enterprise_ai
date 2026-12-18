@@ -113,7 +113,9 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 	var result json.RawMessage
 	var remoteErr error
 	if release.Config.ModelPrompt.ModelID != app.ValidationOnlyModelID {
-		if intentHandled {
+		if invalidExplicitReplenishmentQuantity(req.Query, release) {
+			answer.Content = "目标数量必须为 1 至 100000 的正整数。请修正数量后重试；本轮未执行计算。"
+		} else if intentHandled {
 			answer.Content = directReply
 		} else {
 			a4Client, err := s.runtimeA4ClientForRelease(p, release)
@@ -146,6 +148,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 				return mapChatModelFailure(w, ctx, err)
 			}
 			answer.Content = run.Content
+			answer.Answer = run.Answer
 			answer.Result = run.ServiceResult
 			answer.ContextSummaries = append([]app.ContextSummary(nil), run.ContextSummaries...)
 			answer.ExecutionID = run.ExecutionID

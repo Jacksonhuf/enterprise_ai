@@ -84,18 +84,10 @@
         <t-tag v-if="m.content_redacted" theme="warning" variant="light"
           >访问受限</t-tag
         >
-        <div v-if="m.content" class="message-content">{{ m.content }}</div>
-        <t-alert
-          v-if="resultNotice(m)"
-          class="message-result-alert"
-          :theme="resultNotice(m)?.tone"
-          :message="resultNotice(m)?.message"
-        />
-        <div v-if="m.result?.result?.rows && m.result?.result?.columns" class="result-card tool-result">
-          <div class="result-title">
-            物料原始缺口 <span class="badge">单位：件</span><span class="result-source-label">工具计算结果</span>
-          </div>
-          <table class="data-table compact" aria-label="物料原始缺口结果">
+        <div v-if="m.content && m.role === 'assistant' && !m.content_redacted" class="message-content">
+          <div class="message-markdown" v-html="renderedMessage(m)"></div>
+          <div v-if="m.answer?.include_tool_table === true && m.result?.result?.rows?.length && m.result?.result?.columns?.length" class="answer-table">
+          <table class="data-table compact" aria-label="本次计算明细">
             <thead>
               <tr>
                 <th
@@ -113,24 +105,22 @@
                 <td
                   v-for="(cell, j) in row"
                   :key="j"
-                  :class="{ numeric: j > 0 }"
+                  :class="{ numeric: m.result.result.columns[j]?.data_type === 'DECIMAL' }"
                 >
                   {{ cell }}
                 </td>
               </tr>
             </tbody>
           </table>
-          <footer v-if="replenishmentAnswers.get(m.id)" class="replenishment-limitations">
-            <h3>口径与限制</h3>
-            <p>{{ replenishmentAnswers.get(m.id)?.limitation }}</p>
-            <p
-              v-if="replenishmentAnswers.get(m.id)?.contextNote"
-              class="replenishment-context-note"
-            >
-              {{ replenishmentAnswers.get(m.id)?.contextNote }}
-            </p>
-          </footer>
+          </div>
         </div>
+        <div v-else-if="m.content" class="message-content message-plain">{{ m.content }}</div>
+        <t-alert
+          v-if="resultNotice(m)"
+          class="message-result-alert"
+          :theme="resultNotice(m)?.tone"
+          :message="resultNotice(m)?.message"
+        />
         <div v-if="m.role === 'assistant'" class="message-actions">
           <t-button
             v-if="evidenceExecutionIDs(m).length"
@@ -143,7 +133,7 @@
           ><t-button
             variant="text"
             size="small"
-            @click="copy(messageClipboardText(m, replenishmentAnswers.get(m.id)))"
+            @click="copyAnswer(m)"
             >复制回答</t-button
           ><span class="meta">{{
             formatDateTime(m.created_at, preferences.timezone, true)
@@ -372,6 +362,9 @@ import type { Message } from "../types";
 import AccessibleDrawer from "../components/AccessibleDrawer.vue";
 import { messageClipboardText } from "../messageClipboard";
 import { replenishmentAnswer } from "../replenishmentAnswer";
+import { Marked } from "marked";
+import DOMPurify from "dompurify";
+import { domPurifySecurityOptions } from "../../utils/markdownDomPurify";
 import { serviceResultNotice } from "../serviceResultNotice";
 import {
   remoteCancelNotice,
@@ -558,6 +551,20 @@ const evidenceGraphView = computed(() => evidenceGraphPresentation(evidenceGraph
 const evidenceContextNote = computed(() =>
   evidenceMessage.value ? replenishmentAnswer(evidenceMessage.value)?.contextNote ?? "" : "",
 );
+const markdown = new Marked({ gfm: true, breaks: true, async: false });
+function renderedMessage(message: Message): string {
+  return DOMPurify.sanitize(markdown.parse(message.content, { async: false }), {
+    ...domPurifySecurityOptions,
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: [...domPurifySecurityOptions.FORBID_TAGS, "img"],
+    FORBID_ATTR: [...domPurifySecurityOptions.FORBID_ATTR, "style"],
+  });
+}
+function copyAnswer(message: Message) {
+  return copy(message.answer?.include_tool_table === true && !message.content_redacted
+    ? messageClipboardText(message, replenishmentAnswers.value.get(message.id))
+    : message.content);
+}
 async function refreshHistory() {
   if (pageController.signal.aborted) return;
   evidenceVisible.value = false; evidence.value = null;
@@ -1145,6 +1152,7 @@ async function copy(text: string) {
 .evidence-result-table { margin-top: 12px; max-width: 100%; overflow-x: auto; }
 .evidence-result-table caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
 .message-result-alert { margin-top:12px; }
+.answer-table { margin-top: 12px; max-width: 100%; overflow-x: auto; }
 .replenishment-context-note {
   margin-top: 8px !important;
   padding: 9px 11px;

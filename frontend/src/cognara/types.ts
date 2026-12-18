@@ -44,6 +44,7 @@ export interface Message {
   session_id: string;
   role: "user" | "assistant";
   content: string;
+  answer?: { kind: "conversation" | "business"; include_tool_table: boolean };
   created_at: string;
   application_release_id?: string;
   turn_id?: string;

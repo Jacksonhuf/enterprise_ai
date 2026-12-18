@@ -81,3 +81,7 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 | 2026-11-29 | [`PROGRESS-20261129.md`](PROGRESS-20261129.md) | 环境打通、11 条 issue、D/E 七项修复、六套回归全绿、64 题 34%→67%、页面去术语 |
 | 2026-12-17 | [最终 MVP 报告](../development/20261217-MVP端到端联调测试报告-最终版.html) | MVP 运行时主链 12/12 通过；27 号总纲按当前架构判据 A 4/4、B 64/64、C 77/77；#471–#475 最终回归，平台边界记录 |
 | [`ISSUE-012-aggregation-orchestration-gap.md`](ISSUE-012-aggregation-orchestration-gap.md) | [#284](https://github.com/Jacksonhuf/enterprise_ai/issues/284) | D/E + F/G | 部分实现 | 已有界PLAN、多工具凭据投影、无LLM订单比较、物料缺口、周风险、工作中心负荷、替代/齐套日期归因与成本推荐/差额数据缺口反馈；真实商业模型10题验收未完成 |
+
+### 2026-12-18 F/G 对话复核
+
+[#470](https://github.com/Jacksonhuf/enterprise_ai/issues/470)：[对话与证据复核](../development/20261218-Cognara对话与证据复核.html)。记录初始化数据对账、异常输入回归及统一证据入口。

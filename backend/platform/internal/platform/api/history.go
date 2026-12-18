@@ -87,6 +87,7 @@ func (s *Server) visibleMessagesFromState(st app.State, p governance.Principal, 
 		if !s.canReadMessage(st, p, session, m) {
 			m.Content = "该消息包含当前无权访问的业务内容。"
 			m.Result = nil
+			m.Answer = nil
 			m.ExecutionID = ""
 			m.ExecutionIDs = nil
 			m.Resources = nil

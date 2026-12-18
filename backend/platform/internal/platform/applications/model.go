@@ -107,23 +107,30 @@ type ContextSummary struct {
 	ToolCallID             string   `json:"tool_call_id,omitempty"`
 }
 type Message struct {
-	Resources            []ResourceUse    `json:"resource_uses,omitempty"`
-	ContextSummaries     []ContextSummary `json:"context_summaries,omitempty"`
-	AuthorizationProfile int              `json:"authorization_profile,omitempty"`
-	ContentRedacted      bool             `json:"content_redacted,omitempty"`
-	ID                   string           `json:"id"`
-	SessionID            string           `json:"session_id"`
-	Role                 string           `json:"role"`
-	Content              string           `json:"content"`
-	CreatedAt            string           `json:"created_at"`
-	ReleaseID            string           `json:"application_release_id,omitempty"`
-	TurnID               string           `json:"turn_id,omitempty"`
-	ExecutionID          string           `json:"execution_id,omitempty"`
-	ExecutionIDs         []string         `json:"execution_ids,omitempty"`
-	PlanID               string           `json:"plan_id,omitempty"`
-	PlanRevision         int              `json:"plan_revision,omitempty"`
-	Result               json.RawMessage  `json:"result,omitempty"`
-	Completed            bool             `json:"is_completed"`
+	Resources            []ResourceUse       `json:"resource_uses,omitempty"`
+	ContextSummaries     []ContextSummary    `json:"context_summaries,omitempty"`
+	AuthorizationProfile int                 `json:"authorization_profile,omitempty"`
+	ContentRedacted      bool                `json:"content_redacted,omitempty"`
+	ID                   string              `json:"id"`
+	SessionID            string              `json:"session_id"`
+	Role                 string              `json:"role"`
+	Content              string              `json:"content"`
+	Answer               *AnswerPresentation `json:"answer,omitempty"`
+	CreatedAt            string              `json:"created_at"`
+	ReleaseID            string              `json:"application_release_id,omitempty"`
+	TurnID               string              `json:"turn_id,omitempty"`
+	ExecutionID          string              `json:"execution_id,omitempty"`
+	ExecutionIDs         []string            `json:"execution_ids,omitempty"`
+	PlanID               string              `json:"plan_id,omitempty"`
+	PlanRevision         int                 `json:"plan_revision,omitempty"`
+	Result               json.RawMessage     `json:"result,omitempty"`
+	Completed            bool                `json:"is_completed"`
+}
+
+// AnswerPresentation accompanies the assistant's Markdown in Message.Content.
+type AnswerPresentation struct {
+	Kind             string `json:"kind"`
+	IncludeToolTable bool   `json:"include_tool_table"`
 }
 
 // PendingServiceTurn is a trusted recovery receipt saved before sending a service call.

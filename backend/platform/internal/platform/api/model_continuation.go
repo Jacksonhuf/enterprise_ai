@@ -156,8 +156,9 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		}
 		return fail(503, "CAPABILITY_UNAVAILABLE", "模型恢复未完成，原执行仍需核对")
 	}
+	content, presentation := agentruntime.ParseModelAnswer(content, c.Result)
 	result := agentruntime.Result{
-		Content: content, ServiceResult: append(json.RawMessage(nil), c.Result...),
+		Content: content, Answer: presentation, ServiceResult: append(json.RawMessage(nil), c.Result...),
 		ExecutionID: c.ExecutionID, ExecutionIDs: append([]string(nil), c.ExecutionIDs...),
 		CheckedResources: append([]agentruntime.ResourceCheck(nil), c.Resources...),
 		ContextSummaries: append([]app.ContextSummary(nil), c.ContextSummaries...),
@@ -174,6 +175,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 	answer := app.Message{
 		ID: pending.AssistantMessageID, SessionID: session.ID, Role: "assistant",
 		Content: result.Content, Completed: true, CreatedAt: app.Now(),
+		Answer:    result.Answer,
 		ReleaseID: pending.ReleaseID, TurnID: pending.TurnID, AuthorizationProfile: 1,
 		Result: result.ServiceResult, ExecutionID: result.ExecutionID,
 		ExecutionIDs: append([]string(nil), result.ExecutionIDs...),

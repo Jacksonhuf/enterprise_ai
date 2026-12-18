@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>Cognara 对话与证据复核</title>
+<main><h1>2026-12-18 Cognara 对话与证据复核</h1>
+<h2>SO1002 数据血缘</h2><p>本地应用使用供应链初始化演示数据。订单、库存和 BOM 来自 Ontology_Demo_Database；库存日期 2026-04-02，SAP_SNAPSHOT 是种子记录的标签。350 是用户提供的测算目标，种子订单量 200 未被修改。成品可用 20，待产 330，工具展开 BOM 后返回芯片 276.6、电路板 13.3、外壳 70、测试套件 110。</p><p><a href="artifacts/mvp-final-20261217/out/mvpfinal_sql_reconcile.json">独立 SQL 对账：原始行及逐行计算</a> · <a href="artifacts/mvp-final-20261217/out/evidence_mvpfinal.json">执行证据</a></p>
+<h2>对话与证据展示</h2><p>模型正文保留 Markdown 并正常渲染。模型明确引用本轮成功执行的表格时，计算明细直接放在主回答内。执行过程和来源从「查看依据与来源」进入，不再额外放置「工具结果」卡片。历史会话不删除或改写模型正文。</p>
+<h2>浏览器和异常回归</h2><ul><li>真实模型 SO1002 目标 350：成功执行并返回四行；浏览器核对主回答内表格和唯一证据入口。</li><li>术语解释和举例：回复说明，无补货结果；实时库存及交期问题：明确适用边界。</li><li>缺少订单和数量：提示补充；不存在的 SO999999：拒绝并提示检查，不给出缺口。</li><li>明确给出非法目标数量时，应用补货契约校验提示范围，不派发计算。修复前负数用例曾返回通用 503。</li></ul>
+<p>跟踪：<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/470">#470 统一执行轨迹与业务证据契约</a>，继续跟踪跨入口契约。本次仅复核本地 F/G 对话，不变更 MCP。</p></main></html>

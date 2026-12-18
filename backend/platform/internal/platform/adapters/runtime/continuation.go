@@ -248,7 +248,7 @@ func (e *Engine) ExplainContinuation(ctx context.Context, modelID string, c app.
 	if err != nil {
 		return "", err
 	}
-	stream, err := model.ChatStream(ctx, messages, &chat.ChatOptions{MaxCompletionTokens: 8192, ToolChoice: "none", RuntimeNotice: "原工具执行已结束。当前是恢复后的最终说明阶段，只根据已保存结果作答；禁止请求新工具或假造缺失数据。"})
+	stream, err := model.ChatStream(ctx, messages, &chat.ChatOptions{MaxCompletionTokens: 8192, ToolChoice: "none", RuntimeNotice: "原工具执行已结束。当前是恢复后的最终说明阶段，只根据已保存结果作答；禁止请求新工具或假造缺失数据。" + answerFormatPrompt})
 	if err != nil {
 		return "", err
 	}
