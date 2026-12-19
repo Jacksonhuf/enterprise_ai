@@ -84,4 +84,4 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 
 ### 2026-12-18 F/G 对话复核
 
-[#470](https://github.com/Jacksonhuf/enterprise_ai/issues/470)：[对话与证据复核](../development/20261218-Cognara对话与证据复核.html)。记录初始化数据对账、异常输入回归及统一证据入口。
+[#470](https://github.com/Jacksonhuf/enterprise_ai/issues/470)：[端到端联调总报告 · 补充验收](../development/20261217-MVP端到端联调测试报告-最终版.html#follow-up-acceptance)。统一记录对话、真实图库、订单资料及跨场景应用的最终复验。
