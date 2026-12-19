@@ -23,4 +23,14 @@
 <tr><td>ALT-01 反向查 BOM 层级</td><td>BL-02；2 节点、1 边</td><td><code>session_f8dce93d37c480f3dd09ad41</code> / <code>exe_a609d2b4878e465ab4ba2f58e8652ef4</code></td></tr>
 </tbody></table>
 <p>两轮均由模型自行发起工具调用并作答。C1 查询证明为 <code>61ba98c5eb24d2e1561034bec97f7224cc92cd69c730a15868037003bc769838</code>。受控图事实和查询证明可以从执行结果核对；公开证据图仅展示元数据，不在缺少 C1 委托读取的路径中重放图事实。真实 C1 接口的 8 个未授权或越界用例保持拒绝。本次授权仅用于本地专用测试用户、应用与样本图。<a href="../../deployment/local/c1-app-publication.md">部署、发布与回退步骤</a>。</p>
+<h2>订单查询与跨场景应用复验</h2>
+<p>2026-12-19：补货应用发布关系查询工具，修复 A4 到 C2 配置引用格式及 D/E 本地真实 C2 路由。订单映射已正式激活到 A5 修订 3、C2 修订 7；保留原 24 个授权查询，新增下单时间、客户关联、客户名称三项。27 个授权查询通过，越界订单、客户及未经授权的应用均拒绝。</p>
+<table><thead><tr><th>实测场景</th><th>模型查得结果</th><th>证据</th></tr></thead><tbody>
+<tr><td>补货应用查订单客户与下单时间</td><td>华南渠道客户，2026-04-01 09:10:00</td><td><code>session_26d147eda954e8df2c4c6d25</code></td></tr>
+<tr><td>跨场景应用查同一订单</td><td>华南渠道客户，2026-04-01 09:10:00</td><td><code>session_b1698cc8d098a117534b6ed5</code></td></tr>
+<tr><td>查询订单商品</td><td>FG_A100，智能网关A100，原订单量 200</td><td><code>session_63e49cdeb5a1e517ebfa27b5</code></td></tr>
+<tr><td>跨场景应用测算补货</td><td>目标 350，成品可用 20，待产 330，四行缺口</td><td><code>exe_182e4507824645f3a6a0297890556da3</code></td></tr>
+<tr><td>跨场景应用读真实 Neo4j</td><td>BL-02 关联 ALT-01、ALT-02</td><td><code>exe_653e732c6f4d41028cbf2df7520df32f</code></td></tr>
+</tbody></table>
+<p>源库的订单记录直接关联订购商品；SO1002 的单位字段未填写。演示库没有独立销售订单行实体，不以 BOM、生产工单或补货结果代替销售明细。跨场景应用覆盖已发布并验证的授权样本，不代表未建设业务场景或生产数据均已接入。<a href="../../deployment/local/cross-business-publication.md">发布与复跑步骤</a>。</p>
 </main></html>

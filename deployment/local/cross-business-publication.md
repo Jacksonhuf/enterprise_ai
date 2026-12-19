@@ -102,3 +102,13 @@ in the replenishment app (`session_26d147eda954e8df2c4c6d25`) and cross-business
 pilot (`session_b1698cc8d098a117534b6ed5`, release
 `release_b6a10b2ffc85cb5b38cd2e3d`). Both returned 华南渠道客户 and
 2026-04-01 09:10:00 with three governed execution references each.
+
+Under the latest releases, Edge also verified FG_A100 / 智能网关A100 / ordered
+quantity 200 (`session_63e49cdeb5a1e517ebfa27b5`), replenishment at target 350
+with four material rows (`exe_182e4507824645f3a6a0297890556da3`), and real
+Neo4j alternatives for BL-02 (`exe_653e732c6f4d41028cbf2df7520df32f`). To replay:
+
+```sh
+cd frontend
+node scripts-check-local-order-chat.cjs app_fc02ffb7323afb8284a6d236 app_58321ea49e04ecc0129902e3
+```
