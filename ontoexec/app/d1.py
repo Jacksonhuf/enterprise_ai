@@ -47,6 +47,19 @@ def _c_envelope(env: dict, ctx: dict) -> str:
                         "allowed": sorted(payload.keys())},
             )
     contracts.envelope(env)
+    if env["capability_type"] == "GRAPH_QUERY":
+        mode = resolver.graph_mode()
+        if mode == "off":
+            raise DeError("CAPABILITY_UNAVAILABLE", "Graph traversal is disabled", stage="D1")
+        if mode == "http":
+            from .c1_graph_http import GraphSelector
+
+            try:
+                GraphSelector.parse(payload)
+            except DeError as error:
+                raise DeError(error.code, str(error), stage="D1") from error
+        elif not isinstance(payload["start"], dict):
+            raise DeError("INVALID_REQUEST", "Mock graph requires a fixture selector", stage="D1")
     return "六字段齐全，类型正确"
 
 
@@ -436,4 +449,3 @@ def apply_obligations(payload: dict[str, Any], obligations: list[dict[str, Any]]
     else:
         out = ir
     return out, skipped
-

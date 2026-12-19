@@ -32,6 +32,10 @@ WC_CN = {
 
 
 def _task_result(evidence: dict[str, Any]) -> dict[str, Any]:
+    # The legacy evidence exporter is not a delegated graph read and must not
+    # reuse live facts saved by the governed C1 execution path.
+    if (evidence.get("upstream") or {}).get("source") == "GOVERNED_C1_GRAPH":
+        return {}
     task = store.get_task(evidence.get("task_id") or "") or {}
     result = task.get("result")
     if isinstance(result, str):
@@ -39,7 +43,9 @@ def _task_result(evidence: dict[str, Any]) -> dict[str, Any]:
             result = loads_json(result)
         except ValueError:
             result = None
-    return result if isinstance(result, dict) else {}
+    if not isinstance(result, dict) or "c1_graph" in (result.get("data") or {}):
+        return {}
+    return result
 
 
 def _node(nodes: dict[str, dict], node_id: str, node_type: str, content: str, **props: Any) -> None:

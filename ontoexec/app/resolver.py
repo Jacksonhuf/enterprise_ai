@@ -46,6 +46,30 @@ def validate_config() -> None:
     # inproc 的 providers 由宿主在 create_app 时注入，启动阶段不强制存在
     if _mode("DE_G1_MODE") == "http":
         _http_url("DE_G1_URL")
+    if graph_mode() == "http":
+        _http_url("DE_GRAPH_URL")
+
+
+def graph_mode() -> str:
+    mode = os.getenv("DE_GRAPH_MODE", "off").strip().lower()
+    if mode not in ("off", "mock", "http"):
+        raise RuntimeError("DE_GRAPH_MODE must be off, mock or http")
+    return mode
+
+
+def graph() -> Any:
+    from .errors import DeError
+
+    mode = graph_mode()
+    if mode == "mock":
+        from .adapters import GraphAdapter
+
+        return GraphAdapter()
+    if mode == "http":
+        from .c1_graph_http import HttpGraphAdapter
+
+        return HttpGraphAdapter(_http_url("DE_GRAPH_URL"))
+    raise DeError("CAPABILITY_UNAVAILABLE", "Graph traversal is disabled", stage="D2")
 
 
 def c2() -> Any:
@@ -86,4 +110,6 @@ def mode() -> dict[str, Any]:
         "g1": os.getenv("DE_G1_MODE", "mock"),
         "c2_url_configured": bool(os.getenv("DE_C2_URL", "")),
         "g1_url_configured": bool(os.getenv("DE_G1_URL", "")),
+        "graph": graph_mode(),
+        "graph_url_configured": bool(os.getenv("DE_GRAPH_URL", "")),
     }

@@ -5,12 +5,11 @@ import time
 from typing import Any
 
 from . import resolver
-from .adapters import (DocAdapter, GraphAdapter, MetricAdapter, RuleAdapter)
+from .adapters import DocAdapter, MetricAdapter, RuleAdapter
 from .d1 import apply_obligations
 from .errors import DeError
 
 
-GRAPH = GraphAdapter()
 METRIC = MetricAdapter()
 RULE = RuleAdapter()
 DOC = DocAdapter()
@@ -63,6 +62,8 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
         "call_id": f"{env.get('task_id')}:d2:1",
         "evidence": _inproc_evidence(resolved),
     }
+    if cap == "GRAPH_QUERY" and ctx["obligations"]:
+        raise DeError("AUTHORIZATION_DENIED", "Graph traversal cannot apply row obligations", stage="D2")
     payload, skipped = apply_obligations(payload, resolved.get("obligations") or [])
 
     t0 = time.perf_counter()
@@ -84,11 +85,17 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
                     "c2": out.get("c2")}
 
         elif cap == "GRAPH_QUERY":
-            out = GRAPH.execute(payload, ctx)
-            step["adapter"] = GRAPH.adapter_id
+            adapter = resolver.graph()
+            step["adapter"] = adapter.adapter_id
+            out = adapter.execute(payload, ctx)
             step["rows"] = out["row_count"]
-            step["chain"] = out.get("chain")
             data = {"rows": out["rows"], "row_count": out["row_count"], "columns": out["columns"]}
+            if "c1_graph" in out:
+                graph = out["c1_graph"]
+                data["c1_graph"] = graph
+                step["c1_graph"] = {key: graph[key] for key in ("key", "proof", "observed_at", "complete")}
+            else:
+                step["chain"] = out.get("chain")
 
         elif cap == "DOCUMENT_RETRIEVAL":
             out = DOC.execute(payload, ctx)
@@ -140,7 +147,9 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     row_count = data.get("row_count", 0)
     limit = int(ctx.get("limit", 100))
     c2_receipt = data.get("c2")
-    if isinstance(c2_receipt, dict) and c2_receipt.get("config") is not None:
+    if "c1_graph" in data:
+        truncated = False  # C1 provides a complete bounded traversal or the call fails.
+    elif isinstance(c2_receipt, dict) and c2_receipt.get("config") is not None:
         # The governed provider fetches an extra row to determine completeness.
         # A page exactly at the row limit can still be complete.
         truncated = c2_receipt.get("has_more") is True
@@ -160,6 +169,5 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
         status = "SUCCESS"
     return {"status": status, "data": data, "steps": [step], "rules_applied": rules,
             "degraded": truncated, "c2": data.get("c2") if isinstance(data, dict) else None}
-
 
 

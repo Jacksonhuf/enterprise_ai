@@ -136,6 +136,19 @@ class DirectExecutionContractTests(unittest.TestCase):
             "principal_context": BODY["principal_context"],
         })
 
+    def test_graph_query_is_a_direct_execution_capability(self):
+        EXECUTION_REQUEST.validate({
+            **BODY,
+            "capability_type": "GRAPH_QUERY",
+            "target": {"asset_id": "f5406c9bee6d430992be8ec0c8c88972"},
+            "payload": {
+                "start": "https://example.invalid/t04/supply-chain/BOMLevel/BL-02",
+                "predicate": "urn:enterprise-cognitive-platform:supply-chain#has_line_alternative",
+                "direction": "OUT",
+                "depth": 1,
+            },
+        })
+
     def test_invalid_profile_is_rejected_before_authorization_and_dispatch(self):
         invalid = []
         for field in ("capability_type", "payload"):

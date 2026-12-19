@@ -21,6 +21,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from cognitive_platform.abc_provider import AbcProviders
+from cognitive_platform.c1_http import C1GraphHttpBinding, mount_c1_http
 from cognitive_platform.c2_http import mount_c2_http
 from cognitive_platform.composition import (
     TrustedHttpRuntime,
@@ -110,6 +111,7 @@ class TrustedHostBindings:
     providers: AbcProviders
     runtime: TrustedHttpRuntime
     readiness: Callable[[], None] = field(default=_always_ready, repr=False)
+    c1_graph: C1GraphHttpBinding | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.providers, AbcProviders):
@@ -118,6 +120,8 @@ class TrustedHostBindings:
             raise TypeError("runtime must be TrustedHttpRuntime")
         if not callable(self.readiness):
             raise TypeError("readiness must be callable")
+        if self.c1_graph is not None and not isinstance(self.c1_graph, C1GraphHttpBinding):
+            raise TypeError("c1_graph must be C1GraphHttpBinding")
 
 
 def _load_adapter(settings: TrustedHostSettings) -> TrustedHostBindings:
@@ -193,6 +197,8 @@ def create_app(
         bindings.providers, replace(runtime, a4_evidence=original.a4_evidence), a4_readiness=bindings.readiness,
     )
     mount_c2_http(app, bindings.providers, runtime)
+    if bindings.c1_graph is not None:
+        mount_c1_http(app, bindings.providers, runtime, bindings.c1_graph)
     app.state.trusted_host_environment = resolved.environment
     app.state.trusted_host_audience = resolved.audience
     app.state.trusted_host_routes = compose_route_inventory(app)
@@ -207,6 +213,7 @@ def create_app(
             path = request.url.path
             operation = (
                 "semantic_query" if path == "/c2/v1/semantic-query"
+                else "graph_query" if path == "/c1/v1/graph-query" and bindings.c1_graph is not None
                 else "asset_context" if _A4_CONTEXT.fullmatch(path)
                 else "asset_discover" if path == "/api/a4/assets"
                 else None

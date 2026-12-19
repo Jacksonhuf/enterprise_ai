@@ -711,8 +711,11 @@ def _execute_request(request: Request, body: dict):
             raise DeError("VERSION_INCOMPATIBLE", "Idempotency key reused with different input")
         body_digest = request_digest(body)
         owner = owner_key(auth.principal)
+        graph_query = body["capability_type"] == "GRAPH_QUERY"
         cached = get_completed(owner, "DIRECT_EXECUTION", key, body_digest)
         if cached:
+            if graph_query:
+                raise DeError("REFERENCE_NOT_READY", "Use a new idempotency key for a fresh C1 graph read")
             return JSONResponse(
                 status_code=200,
                 content=project_direct_execution(cached["result"]),
@@ -727,6 +730,8 @@ def _execute_request(request: Request, body: dict):
             # A different request may have completed after the initial cache read.
             cached = get_completed(owner, "DIRECT_EXECUTION", key, body_digest)
             if cached:
+                if graph_query:
+                    raise DeError("REFERENCE_NOT_READY", "Use a new idempotency key for a fresh C1 graph read")
                 confirm_completed()
                 return JSONResponse(
                     status_code=200,

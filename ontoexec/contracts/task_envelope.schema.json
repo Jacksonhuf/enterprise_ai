@@ -293,24 +293,26 @@
       "then": {
         "properties": {
           "payload": {
-            "required": [
-              "start",
-              "relations",
-              "depth"
-            ],
-            "properties": {
-              "start": {
-                "type": "object"
+            "oneOf": [
+              {
+                "required": ["start", "relations", "depth"],
+                "properties": {
+                  "start": {"type": "object"},
+                  "relations": {"type": "array"},
+                  "depth": {"type": "integer", "minimum": 1, "maximum": 5}
+                }
               },
-              "relations": {
-                "type": "array"
-              },
-              "depth": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 5
+              {
+                "required": ["start", "predicate", "direction", "depth"],
+                "additionalProperties": false,
+                "properties": {
+                  "start": {"type": "string", "minLength": 1, "maxLength": 1024},
+                  "predicate": {"type": "string", "minLength": 1, "maxLength": 1024},
+                  "direction": {"enum": ["OUT", "IN"]},
+                  "depth": {"type": "integer", "minimum": 1, "maximum": 8}
+                }
               }
-            }
+            ]
           }
         }
       }

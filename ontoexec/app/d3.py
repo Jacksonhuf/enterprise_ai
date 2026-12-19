@@ -217,6 +217,13 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     """记录这次执行引用了上游 A/B/C 的什么——联调时用来对账。"""
     from .fg_context import authorization
     from .fg_support import downstream_integrated
+    steps = outcome.get("steps") or []
+    if env.get("capability_type") == "GRAPH_QUERY":
+        if steps and steps[0].get("c1_graph"):
+            return {"source": "GOVERNED_C1_GRAPH", "receipt": steps[0]["c1_graph"]}
+        if steps:
+            return {"source": "DEMO_GRAPH"}
+        return {"source": "GRAPH_NOT_READ"}
     detail = (outcome.get("data") or {}).get("detail")
     if (isinstance(detail, dict) and detail.get("c2_receipts")
             and (env.get("payload") or {}).get("rule_ref") == "rule.fg.so1002_replenishment"):
@@ -230,7 +237,6 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     from . import scenario as scn
     from . import upstream
 
-    steps = outcome.get("steps") or []
     refs: list[str] = []
     for s in steps:
         refs.extend(upstream.b2_refs(s.get("ref")))

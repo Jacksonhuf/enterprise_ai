@@ -60,7 +60,9 @@ def _handle(env: dict[str, Any]) -> tuple[dict[str, Any], int]:
                 # 冲突不覆盖已存任务，否则会把原结果冲掉、重放也会失真
                 return _failed(env, err, int((time.perf_counter() - started) * 1000),
                                persist=False), 409
-            return loads_json(prev["result"]), 200
+            # C1 must reauthorize facts; a stored result may also be from demo mode.
+            if env.get("capability_type") != "GRAPH_QUERY":
+                return loads_json(prev["result"]), 200
 
     try:
         resolved = d1.validate(env)

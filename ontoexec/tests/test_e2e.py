@@ -13,6 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("DE_ADMIN", "1")
+if __name__ == "__main__":
+    os.environ.setdefault("DE_GRAPH_MODE", "mock")
 
 from fastapi.testclient import TestClient  # noqa: E402
 

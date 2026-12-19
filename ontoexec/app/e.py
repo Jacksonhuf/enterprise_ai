@@ -151,7 +151,7 @@ def _resolve(value: Any, scope: dict[str, Any]) -> Any:
 
 def _as_scope(data: dict[str, Any]) -> dict[str, Any]:
     # 值型结果（指标/规则）保持原样，不要把单行明细解包成 scope，否则 $step.value 取不到
-    if "value" in (data or {}):
+    if "value" in (data or {}) or "c1_graph" in (data or {}):
         return data
     rows = data.get("rows") or []
     if len(rows) == 1 and not data.get("value"):
@@ -654,4 +654,3 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
         "execution_ids": execution_ids,
         "evidence_refs": evidence_refs,
     }
-

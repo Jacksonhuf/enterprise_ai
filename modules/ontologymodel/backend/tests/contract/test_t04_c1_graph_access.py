@@ -5,11 +5,17 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from fastapi.testclient import TestClient
 import pytest
 
+from backend.tests.fixtures.int02_provider import OfflineScene
+from cognitive_platform.c1_http import C1GraphHttpBinding, C1GraphTarget
+from cognitive_platform.composition import TrustedHttpRuntime
 from cognitive_platform.domains.c_resources import c1_graph_access as graph
 from cognitive_platform.domains.c_resources.c1_model import C1Error
+from cognitive_platform.domains.g_governance.access_control import AccessControl
 from cognitive_platform.shared.errors import AuthorizationDenied
+from cognitive_platform.trusted_host import TrustedHostBindings, TrustedHostSettings, create_app
 from scripts.initialization.supply_chain.local_02_dev import DevelopmentAuthority
 
 
@@ -124,3 +130,137 @@ def test_no_partial_disclosure(ledger, case, monkeypatch):
         ledger.port.read(ledger.evidence, q)
     assert "private" not in str(exc.value)
     ledger.reader.read.assert_called_once()
+
+
+GRAPH_ROUTE = "/c1/v1/graph-query"
+ASSET = "01" * 16
+ASSET_SCOPE = f"a1/asset/{ASSET}"
+BODY = dict(asset_id=ASSET, start="urn:A", predicate="urn:next", direction="OUT", depth=2)
+HEADERS = {"Authorization": "Bearer test-user", "X-Delegation-Token": "test-app"}
+
+
+@pytest.fixture
+def http_graph(ledger):
+    ledger.auth.allow("a4.context.summary", "a4.asset", ASSET_SCOPE)
+    ledger.auth.allow("a4.context.summary", "a4.asset", f"a1/asset/{'02' * 16}")
+    authority = AccessControl(ledger.auth, ledger.auth)
+    providers = replace(OfflineScene().build(), authorize=authority.authorize)
+    target = C1GraphTarget(ledger.query.key, 3, 2, 4096, 2)
+    resolver = Mock(side_effect=lambda e, asset: target if asset == ASSET else None)
+    readiness = Mock()
+
+    def request_evidence(request):
+        if all(request.headers.getlist(name) == [value] for name, value in HEADERS.items()):
+            return ledger.evidence
+        return None
+
+    bindings = TrustedHostBindings(
+        providers=providers,
+        runtime=TrustedHttpRuntime(a4_evidence=request_evidence, verify_bearer=lambda _: None),
+        readiness=readiness,
+        c1_graph=C1GraphHttpBinding(ledger.port, resolver),
+    )
+    settings = TrustedHostSettings("test_host:build", "test", "", "", "", "test-db")
+
+    def app(config=bindings):
+        return create_app(settings=settings, adapter_factory=lambda _: config)
+
+    with TestClient(app()) as client:
+        yield SimpleNamespace(client=client, bindings=bindings, app=app, resolve=resolver,
+                              target=target, readiness=readiness)
+
+
+def assert_http_error(response, status, code):
+    assert response.status_code == status
+    assert response.json() == {"error": {"code": code}}
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_graph_http_is_opt_in(http_graph):
+    app = http_graph.app(replace(http_graph.bindings, c1_graph=None))
+    with TestClient(app) as client:
+        assert client.post(GRAPH_ROUTE, json=BODY, headers=HEADERS).status_code == 404
+    http_graph.resolve.assert_not_called()
+
+
+def test_graph_http_returns_exact_facts_and_proof(http_graph, ledger):
+    response = http_graph.client.post(GRAPH_ROUTE, json=BODY, headers=HEADERS)
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    facts = response.json()
+    assert set(facts) == {"kind", "key", "proof", "observed_at", "complete", "nodes", "edges"}
+    assert facts["kind"] == "FACTS" and facts["complete"] is True
+    assert datetime.fromisoformat(facts.pop("observed_at")).tzinfo is not None
+    ledger.reader.read.assert_called_once()
+    assert ledger.reader.read.call_args.kwargs["structure"] is False
+    assert http_graph.resolve.call_count == 2
+    http_graph.resolve.assert_called_with(ledger.evidence, ASSET)
+    expected = ledger.port.read(ledger.evidence, ledger.query)
+    expected.pop("observed_at")
+    assert facts == expected
+
+
+@pytest.mark.parametrize("mutation", [
+    {"cypher": "MATCH (n) RETURN n"}, {"key": {}}, {"nodes": 3}, {"edges": 2},
+    {"timeout": 1}, {"response_bytes": 9999}, {"scope": ["*"]}, {"depth": True},
+    {"depth": "2"}, {"depth": 9}, {"direction": "BOTH"}, {"start": ""},
+    {"asset_id": "*"}, {"predicate": None},
+])
+def test_graph_http_rejects_extra_fields_and_invalid_types(http_graph, ledger, mutation):
+    response = http_graph.client.post(GRAPH_ROUTE, json=BODY | mutation, headers=HEADERS)
+    assert_http_error(response, 400, "INVALID_REQUEST")
+    http_graph.resolve.assert_not_called()
+    ledger.reader.read.assert_not_called()
+
+
+def test_graph_http_refuses_malformed_duplicate_missing_and_oversize_bodies(http_graph, ledger):
+    for payload, status in [('[]', 400), ('{"depth":1,"depth":2}', 400), ('{', 400),
+                            (' ' * 32_769, 413)]:
+        response = http_graph.client.post(
+            GRAPH_ROUTE, content=payload, headers=HEADERS | {"Content-Type": "application/json"},
+        )
+        assert_http_error(response, status, "INVALID_REQUEST")
+    response = http_graph.client.post(GRAPH_ROUTE, json={k: v for k, v in BODY.items() if k != "depth"},
+                                      headers=HEADERS)
+    assert_http_error(response, 400, "INVALID_REQUEST")
+    http_graph.resolve.assert_not_called()
+    ledger.reader.read.assert_not_called()
+
+
+@pytest.mark.parametrize("case", [
+    "forged", "missing_delegation", "unready", "asset_denied", "unbound", "predicate", "graph_denied",
+])
+def test_graph_http_denies_before_reader(http_graph, ledger, case):
+    headers, body = HEADERS, BODY.copy()
+    if case == "forged":
+        headers = {"Authorization": "Bearer forged", "X-User-ID": "fixture", "X-Application-ID": "fixture"}
+    if case == "missing_delegation":
+        headers = {"Authorization": HEADERS["Authorization"]}
+    if case == "unready":
+        http_graph.readiness.side_effect = OSError("private readiness details")
+    if case == "asset_denied":
+        body["asset_id"] = "03" * 16
+    if case == "unbound":
+        body["asset_id"] = "02" * 16
+    if case == "predicate":
+        body["predicate"] = "MATCH (n) RETURN n"
+    if case == "graph_denied":
+        del ledger.auth.policy[ledger.auth.app][("c1.graph.read", "c1.graph")]
+    response = http_graph.client.post(GRAPH_ROUTE, json=body, headers=headers)
+    assert_http_error(response, 403, "AUTHORIZATION_DENIED")
+    ledger.reader.read.assert_not_called()
+    if case in ("forged", "missing_delegation", "unready", "asset_denied"):
+        http_graph.resolve.assert_not_called()
+
+
+def test_graph_http_withholds_facts_after_asset_binding_changes(http_graph, ledger):
+    http_graph.resolve.side_effect = [http_graph.target, None]
+    response = http_graph.client.post(GRAPH_ROUTE, json=BODY, headers=HEADERS)
+    assert_http_error(response, 403, "AUTHORIZATION_DENIED")
+    ledger.reader.read.assert_called_once()
+
+
+def test_graph_http_redacts_reader_failure(http_graph, ledger):
+    ledger.reader.read.side_effect = RuntimeError("private Neo4j connection details")
+    response = http_graph.client.post(GRAPH_ROUTE, json=BODY, headers=HEADERS)
+    assert_http_error(response, 503, "GRAPH_UNAVAILABLE")

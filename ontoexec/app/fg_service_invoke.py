@@ -66,13 +66,18 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
     validate_principal_binding(auth.principal, body.get("principal_context"))
     body_digest = request_digest(body)
     owner = owner_key(auth.principal)
+    definition = e.detail(service_id, version)
+    graph_query = any(
+        step.get("capability_type") == "GRAPH_QUERY" for step in definition.get("steps", ())
+    )
     cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
     if cached:
+        if graph_query:
+            raise DeError("REFERENCE_NOT_READY", "Use a new idempotency key for a fresh C1 graph read")
         return project_service_execution(cached)
     if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
         raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
     service_execution_id = service_execution_id_for(auth.principal, idem)
-    definition = e.detail(service_id, version)
     if not any(
         s["service_id"] == service_id
         and s["version"] == version
@@ -99,6 +104,8 @@ def execute_service_execution(auth, idem: str, body: dict[str, Any]) -> dict[str
             # Another request may have finished between the initial cache read and this claim.
             cached = get_completed(owner, "SERVICE_EXECUTION", idem, body_digest)
             if cached:
+                if graph_query:
+                    raise DeError("REFERENCE_NOT_READY", "Use a new idempotency key for a fresh C1 graph read")
                 return project_service_execution(cached)
             if digest_conflict(owner, "SERVICE_EXECUTION", idem, body_digest):
                 raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
