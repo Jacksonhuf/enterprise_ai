@@ -69,6 +69,7 @@ summary{cursor:pointer;color:#17476d;font-weight:600}
 </aside>
 <main class="wrap" id="top">
 <h1>MVP 端到端联调测试报告（最终版）</h1>
+<p class="callout"><strong>2026-12-19 补充验收：</strong>模型主导对话、MySQL 订单档案、真实 Neo4j 双向查询及跨场景应用均已在本地验证。<a href="#follow-up-acceptance">查看第 10 节最新结果与证据</a>。下文第 1–9 节保留 12 月 17 日基线及原验收口径。</p>
 <p class="meta">MVP 运行时单一示例逐步审查 · 测试窗口 2026-12-17 00:46:43–2026-12-17 00:47:43（Asia/Shanghai；trace UTC 2026-12-16 16:46–16:47） · 联调分支 <code>feature/e2e-fullstack-integration-20261209</code> · MVP 代码修复 <code>04225b2</code> · 当前架构验收代码 <code>cbfe4bc</code> · 合入 main <code>f029c38</code> · 报告生成 2026-12-17 00:53:56</p>
 <blockquote>
 <p><strong>最终判定：MVP 运行时主链全部通过。</strong>基线 MVP 应用 <strong>补货缺口验收 449</strong>（发布 <code>release_4816824ac99c5f96f1a0f3b8</code>）以真实模型 <code>local-agent-449</code> / <code>deepseek-chat</code> 完成单一示例：四行原始缺口与 MySQL 独立 SQL 对账一致，D3 证据 verify 命中，F/G 上下文摘要、D/E 任务/证据关联、C2 call_id 全部补齐，UI 主答案与证据抽屉显式展示上下文范围。</p>
@@ -400,6 +401,43 @@ summary{cursor:pointer;color:#17476d;font-weight:600}
 <li><strong>A 类验收路径</strong>：当前架构下 A 的 F/G 业务验收由 ATP 验收 harness 完成；D/E reference ATP 服务输出与 harness 答复双向核对。原 MVP 应用只承担 B1 补货缺口单例，不冒充完整 ATP 场景入口。</li>
 </ul>
 <p class="note">当前架构验收汇总：<a href="artifacts/mvp-final-20261217/out/plan_current_acceptance_20261217.json">out/plan_current_acceptance_20261217.json</a>；当前修订版总纲：<a href="27_测试总纲_三大类_20261127.html">27_测试总纲_三大类_20261127.html</a>。历史覆盖文件仍保留在 <code>out/plan_coverage_20261217.json</code>，仅作为上一轮原文口径记录。</p>
+<h2 id="follow-up-acceptance">10. 12 月 18–19 日补充端到端验收</h2>
+<p>本节记录基线发布后的本地复验，不把不同日期的发布版本、C2 修订或测试计数合并为一次执行。正式会话由模型自行决定是否调用工具及如何回答；应用不按意图或有无执行结果替答。工具拒绝和已知失败交由模型解释，超时、取消及结果不确定走状态提示和恢复流程。</p>
+
+<h3>10.1 模型对话、MySQL 血缘与证据</h3>
+<ul>
+<li>Edge 实测问候、SO1002 目标 350、快照和业务口径追问、无效订单、负数及缺参。模型原答保留，Markdown 正常渲染；明确引用的结构化计算表嵌入主回答，证据统一从「查看依据与来源」进入，无独立工具结果卡。历史会话正文不改写。浏览器会话 <code>session_f20675ebeb7bc7a18317e03f</code>，成功执行 <code>exe_095135067a1246a5a00ba44a00ed811f</code>。</li>
+<li>原追问在 <code>session_a86142de9c8be0116e05f5ff</code> 复验：模型依据历史讲清库存数据时点和待产算法，没有重新执行。修复了无证据时的固定替答及模型 JSON 字符串内直接换行露出结构标记的问题；单次 C2 查询在 5 秒预算下曾超时，调整为 8 秒并对齐 F/G 工具等待窗口后重算成功。</li>
+<li>数据源为 MySQL <code>Ontology_Demo_Database</code> 的供应链初始化数据。实际执行经 C2/Ontop 读取：成品及四种物料在 PLANT1 的 <code>inventory.last_updated</code> 均为 <code>2026-04-02 08:00:00</code>，标签 <code>SAP_SNAPSHOT</code>。这是库存记录的业务时点，不是查询时间，也不是实时库存。原订单量 200 未修改；目标 350 减成品可用 20 得待产 330，按 BOM 和损耗系数展开，再取 <code>max(0, 需求 − 可用库存)</code>。四项缺口 276.6、13.3、70、110 与<a href="artifacts/mvp-final-20261217/out/mvpfinal_sql_reconcile.json">独立 SQL 对账</a>一致，不构成交期承诺。</li>
+<li>执行 <code>exe_cae76c99d49649d6b85d9dcfad626d4e</code> 的只读证据图有一个业务对象、一个业务规则及一条关系。证据图是执行投影，不是库存数值来源。</li>
+</ul>
+
+<h3>10.2 Cognara → D/E → C1 → 真实 Neo4j</h3>
+<p>Neo4j Community 与 Cypher Shell 5.26.32 官方包校验后在回环环境运行。先用 C1 验证就绪、结构及双向读取，11 个越权、预算或撤销用例在物理读取前拒绝；再接通 D/E 的真实图查询模式，补齐 <code>GRAPH_QUERY</code> 执行枚举及 D1 请求格式，无演示回退。旧 D/E 演示适配器测试与真实图库测试分别计数：前者用测试 manager 走正向、保留 planner 行过滤不可下推的拒绝，58 条断言通过；后者 C1 HTTP 的 8 个未授权或越界用例按预期拒绝。</p>
+<div class="table-wrap"><table><thead><tr><th>浏览器查询</th><th>真实 Neo4j 结果</th><th>会话 / 执行</th></tr></thead><tbody>
+<tr><td>BL-02 正向查替代料</td><td>ALT-01、ALT-02；3 节点、2 边</td><td><code>session_005fcfb6380c101875b0c457</code> / <code>exe_6eeebb98731944daa5001e397bbeebce</code></td></tr>
+<tr><td>ALT-01 反向查 BOM 层级</td><td>BL-02；2 节点、1 边</td><td><code>session_f8dce93d37c480f3dd09ad41</code> / <code>exe_a609d2b4878e465ab4ba2f58e8652ef4</code></td></tr>
+</tbody></table></div>
+<p>专用应用 <code>app_b597f4f29e0c3385087b3e31</code> / <code>release_f0c79a2a85a515f9252f3c27</code>，租户 42 的 <code>demo-user</code> 和应用均获该图切片授权；两轮均由模型自主调用和作答。C1 证明：<code>61ba98c5eb24d2e1561034bec97f7224cc92cd69c730a15868037003bc769838</code>。图事实与证明在受控执行结果中核对；公开证据图仅展示元数据，不在无 C1 委托读取的路径重放图事实。</p>
+
+<h3>10.3 订单档案与跨场景应用</h3>
+<p>补货应用新增关系查询，修正 A4 到 C2 配置引用结构及本地 D/E 的真实 C2 路由。Edge 重发原句「SO1002订单是什么」，模型查询后给出已确认、原订单量 200、需求和承诺交期均为 2026-04-12（<code>session_7ecd1bebe8d29c7db8614f0d</code>）。后续 A5 修订 3、C2 修订 7 激活，下单时间、客户关联和客户名称加入原 24 个授权查询，27 项通过，越界订单、客户、未授权应用拒绝，旧 C2 修订不能继续执行。</p>
+<div class="table-wrap"><table><thead><tr><th>实测场景</th><th>结果</th><th>证据</th></tr></thead><tbody>
+<tr><td>补货应用查客户与下单时间</td><td>华南渠道客户，2026-04-01 09:10:00</td><td><code>session_26d147eda954e8df2c4c6d25</code></td></tr>
+<tr><td>跨场景应用查客户与下单时间</td><td>华南渠道客户，2026-04-01 09:10:00</td><td><code>session_b1698cc8d098a117534b6ed5</code></td></tr>
+<tr><td>查询订单商品</td><td>FG_A100，智能网关A100，原订单量 200</td><td><code>session_63e49cdeb5a1e517ebfa27b5</code></td></tr>
+<tr><td>跨场景应用测算补货</td><td>目标 350、成品可用 20、待产 330，四行物料缺口</td><td><code>exe_182e4507824645f3a6a0297890556da3</code></td></tr>
+<tr><td>跨场景应用读 Neo4j</td><td>BL-02 关联 ALT-01、ALT-02，区分批准和驳回</td><td><code>exe_653e732c6f4d41028cbf2df7520df32f</code></td></tr>
+</tbody></table></div>
+<p>跨场景应用 <code>app_58321ea49e04ecc0129902e3</code> / <code>release_b6a10b2ffc85cb5b38cd2e3d</code> 已验证资产发现、上下文、关系查询、图查询及已发布补货服务可共存。源订单记录直接关联订购商品，SO1002 未填写单位，演示库没有独立销售订单行实体；不以 BOM、生产工单或补货结果充作明细。本节只验收已接通、已授权的本地样本，不代表全业务或生产环境全覆盖。</p>
+
+<h3>10.4 回归、代码与跟踪记录</h3>
+<ul>
+<li>宽回归：A/B/C 单元与契约 1477 项；D/E 隔离回归 846 项、419 个子测试，4 个门禁通过独立入口补跑；F/G Go 平台测试、Cognara 207 项前端测试、类型检查及界面检查通过。后续定向回归另覆盖 C1 图桥、C2 HTTP 错误映射、A5 订单映射和跨场景发布脚本。</li>
+<li>代码：<a href="https://github.com/Jacksonhuf/enterprise_ai/commit/cdabb4d">模型主导对话 cdabb4d</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/commit/5815eba">真实 Neo4j 5815eba</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/commit/221d905">订单档案与跨场景应用 221d905</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/commit/0f84f97">本地验收记录 0f84f97</a>，均已进入 main。</li>
+<li>操作与回退：<a href="https://github.com/Jacksonhuf/enterprise_ai/blob/0f84f97/deployment/local/c1-app-publication.md">图应用</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/blob/0f84f97/deployment/local/order-dossier-activation.md">订单映射激活</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/blob/0f84f97/deployment/local/cross-business-publication.md">跨场景应用发布</a>。</li>
+<li>现有 #470 补充记录：<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/470#issuecomment-7844520860">对话与授权</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/470#issuecomment-7860235594">真实图库双向</a>、<a href="https://github.com/Jacksonhuf/enterprise_ai/issues/470#issuecomment-7862243265">订单与跨场景复验</a>。</li>
+</ul>
 </main><script>
 (function () {
   var main = document.querySelector('main');
