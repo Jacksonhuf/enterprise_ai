@@ -15,4 +15,12 @@
 <li>在 Edge 打开原会话 <code>session_a86142de9c8be0116e05f5ff</code>，通过输入框重发原句。模型解释了库存时点及 350 减去 20 得到待产 330 的计算过程。执行证据另外确认了物料需求按 BOM 单耗和损耗系数折算，原始缺口取需求减可用量与零的较大值。</li>
 </ul>
 <h2>宽回归结果</h2><ul><li>A/B/C 单元与契约 1477 项通过，含 C1 图及 C2 关系查询契约。</li><li>D/E 隔离回归 846 项通过，419 个子测试通过，4 个门禁跳过并通过独立入口补跑。已修正异步测试指向共享运行目录和旧能力目录断言。</li><li>F/G Go 平台测试、Cognara 207 项前端测试、类型检查和界面契约检查通过。</li></ul>
-<p>跟踪 <a href="https://github.com/Jacksonhuf/enterprise_ai/issues/470">#470 统一执行轨迹与业务证据契约</a>。</p></main></html>
+<p>跟踪 <a href="https://github.com/Jacksonhuf/enterprise_ai/issues/470">#470 统一执行轨迹与业务证据契约</a>。</p>
+<h2>Cognara 至真实 Neo4j 双向验收</h2>
+<p>本地专用应用 <code>app_b597f4f29e0c3385087b3e31</code>（发布 <code>release_f0c79a2a85a515f9252f3c27</code>）使用租户 42 的 demo-user 及专用图资产授权。联调修复了 D/E 请求枚举漏列 GRAPH_QUERY、D1 在真实图库模式仍用旧演示字段校验两处契约问题。真实模式没有演示回退。</p>
+<table><thead><tr><th>浏览器查询</th><th>Neo4j 返回</th><th>会话 / 执行记录</th></tr></thead><tbody>
+<tr><td>BL-02 正向查替代料</td><td>ALT-01、ALT-02；3 节点、2 边</td><td><code>session_005fcfb6380c101875b0c457</code> / <code>exe_6eeebb98731944daa5001e397bbeebce</code></td></tr>
+<tr><td>ALT-01 反向查 BOM 层级</td><td>BL-02；2 节点、1 边</td><td><code>session_f8dce93d37c480f3dd09ad41</code> / <code>exe_a609d2b4878e465ab4ba2f58e8652ef4</code></td></tr>
+</tbody></table>
+<p>两轮均由模型自行发起工具调用并作答。C1 查询证明为 <code>61ba98c5eb24d2e1561034bec97f7224cc92cd69c730a15868037003bc769838</code>。受控图事实和查询证明可以从执行结果核对；公开证据图仅展示元数据，不在缺少 C1 委托读取的路径中重放图事实。真实 C1 接口的 8 个未授权或越界用例保持拒绝。本次授权仅用于本地专用测试用户、应用与样本图。<a href="../../deployment/local/c1-app-publication.md">部署、发布与回退步骤</a>。</p>
+</main></html>
