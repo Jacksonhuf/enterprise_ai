@@ -760,6 +760,18 @@ func normalizeContextExecution(exec map[string]any) map[string]any {
 			}
 		}
 	}
+	// A4 projects the binding as flat fields; C2 expects those identity fields
+	// inside its ConfigKey. Preserve the pinned revision and digest verbatim.
+	if ref, ok := out["config_ref"].(map[string]any); ok && ref["key"] == nil {
+		asset, _ := ref["asset_id"].(string)
+		mapping, _ := ref["mapping_id"].(string)
+		if asset != "" && mapping != "" && ref["revision"] != nil && ref["digest"] != nil {
+			out["config_ref"] = map[string]any{
+				"key":      map[string]any{"asset_id": asset, "mapping_id": mapping},
+				"revision": ref["revision"], "digest": ref["digest"],
+			}
+		}
+	}
 	return out
 }
 

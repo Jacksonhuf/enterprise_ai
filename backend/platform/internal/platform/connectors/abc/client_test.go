@@ -11,6 +11,20 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/connectors/abc"
 )
 
+func TestMapContextItemProjectsFlatA4ConfigForC2(t *testing.T) {
+	ref := map[string]any{"asset_id": "order-asset", "mapping_id": "order-mapping", "revision": 6, "digest": "pinned"}
+	item := abc.MapContextItem("order-asset", map[string]any{"execution": map[string]any{
+		"status": "COMPATIBLE", "references": map[string]any{"config_ref": ref},
+	}})
+	got, err := json.Marshal(item["execution"].(map[string]any)["config_ref"])
+	if err != nil || string(got) != `{"digest":"pinned","key":{"asset_id":"order-asset","mapping_id":"order-mapping"},"revision":6}` {
+		t.Fatalf("unexpected C2 config: %s (%v)", got, err)
+	}
+	if ref["key"] != nil {
+		t.Fatal("modified the original A4 reference")
+	}
+}
+
 func TestDiscoverMapsA4Items(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/a4/assets" || r.URL.Query().Get("domain") != "supply" {

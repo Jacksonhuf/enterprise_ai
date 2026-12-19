@@ -117,6 +117,18 @@ class HTTPAdapterTests(unittest.TestCase):
         encoded = json.dumps(result.exception.to_dict())
         self.assertNotIn("private-c2", encoded)
 
+    def test_c2_explicit_rejections_keep_their_category_without_private_body(self):
+        adapter = HttpC2Adapter("http://private-c2.example")
+        for status, code in ((400, "INVALID_REQUEST"), (401, "AUTHENTICATION_REQUIRED"), (403, "AUTHORIZATION_DENIED")):
+            with self.subTest(status=status):
+                response = httpx.Response(status, text="private downstream body")
+                with patch("app.adapters_http.httpx.post", return_value=response):
+                    with self.assertRaises(DeError) as result:
+                        adapter.execute({}, {})
+                self.assertEqual(result.exception.code, code)
+                self.assertFalse(result.exception.retryable)
+                self.assertNotIn("private", json.dumps(result.exception.to_dict()))
+
     def test_c2_http_504_is_execution_timeout_without_body(self):
         adapter = HttpC2Adapter("http://private-c2.example")
         response = httpx.Response(

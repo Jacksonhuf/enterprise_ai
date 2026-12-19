@@ -109,6 +109,14 @@ class HttpC2Adapter:
                 detail={"adapter": self.adapter_id, "status": r.status_code},
             )
         if not 200 <= r.status_code < 300:
+            known_rejections = {
+                400: ("INVALID_REQUEST", "C2 不接受该查询参数"),
+                401: ("AUTHENTICATION_REQUIRED", "C2 未能验证当前身份"),
+                403: ("AUTHORIZATION_DENIED", "C2 未授权此查询范围"),
+            }
+            if r.status_code in known_rejections:
+                code, message = known_rejections[r.status_code]
+                raise DeError(code, message, stage="D2", detail={"adapter": self.adapter_id})
             raise DeError(
                 "EXECUTION_ERROR",
                 f"C2 返回 {r.status_code}",

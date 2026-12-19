@@ -25,6 +25,19 @@ ASSET = "f5406c9bee6d430992be8ec0c8c88972"
 USER = Principal(PrincipalKind.USER, "42/demo-user")
 APP = Principal(PrincipalKind.APPLICATION, "42/cognara-c1-neo4j-local")
 ASSET_SCOPE = AccessRequest("a4.context.summary", "a4.asset", frozenset({f"a1/asset/{ASSET}"}))
+MAX_PUBLISHED_APPS = 2  # Dedicated graph app and one coordinated pilot.
+
+
+def published_apps(environment, primary=None, additional=None):
+    if primary is None and additional is None:
+        return frozenset()
+    ids = [primary] if additional is None else [primary, additional]
+    if (environment != "test" or len(ids) > MAX_PUBLISHED_APPS
+            or any(app_id is None or re.fullmatch(r"app_[0-9a-f]{24}", app_id) is None
+                   for app_id in ids)
+            or len(set(ids)) != len(ids)):
+        raise ValueError("Local C1 fixture needs a primary and at most one distinct pilot app ID in test")
+    return frozenset(Principal(PrincipalKind.APPLICATION, f"42/{app_id}") for app_id in ids)
 
 
 def fixture():
@@ -40,10 +53,10 @@ def fixture():
 
 
 class ExactPolicy:
-    def __init__(self, grant, identity, app=APP):
+    def __init__(self, grant, identity, apps=frozenset({APP})):
         self._grant = grant
         self._identity = identity
-        self._app = app
+        self._apps = apps
         key = grant.key
         source, resource = f"c1/source/{key.source_id}", f"c1/resource/{key.resource_id}"
         self._metadata = frozenset({source, resource})
@@ -55,10 +68,10 @@ class ExactPolicy:
     def permits_pair(self, evidence):
         context = self._identity.authenticate(evidence)
         return (context is not None and context.mode is CallMode.DELEGATED
-                and context.user == USER and context.client == self._app)
+                 and context.user == USER and context.client in self._apps)
 
     def grant(self, principal, request):
-        if principal not in (USER, self._app):
+        if principal != USER and principal not in self._apps:
             return None
         target = request.action, request.resource
         if request == ASSET_SCOPE or (
@@ -210,17 +223,13 @@ class FixtureContext:
 
 
 def build_bindings(settings):
-    app_id = os.environ.get("C1_LOCAL_PUBLISHED_APP_ID")
-    if app_id is not None and (
-        settings.environment != "test" or re.fullmatch(r"app_[0-9a-f]{24}", app_id) is None
-    ):
-        raise ValueError("Published C1 fixture requires a generated app ID and test environment")
+    apps = published_apps(settings.environment, os.environ.get("C1_LOCAL_PUBLISHED_APP_ID"),
+                          os.environ.get("C1_LOCAL_PILOT_APP_ID"))
     bindings = base.build_bindings(settings)
     identity = base.WeKnoraAuthority(base.WeKnoraPreprodConfig.from_environment(settings))
     grant, _ = fixture()
     catalog, reader = runtime(grant)
-    app = Principal(PrincipalKind.APPLICATION, f"42/{app_id}") if app_id is not None else APP
-    policy = ExactPolicy(grant, identity, app)
+    policy = ExactPolicy(grant, identity, apps or frozenset({APP}))
     guard = AccessControl(_DelegatedIdentity(identity), policy)
     c1 = C1Service(catalog, identity_provider=identity, policy_provider=policy)
     access = C1GraphAccess(c1, identity_provider=identity, policy_provider=policy, policy=policy, reader=reader)
@@ -237,7 +246,7 @@ def build_bindings(settings):
             return None
         return C1GraphTarget(grant.key, len(grant.nodes), len(grant.edges), grant.response_bytes, grant.timeout)
 
-    a4 = FixtureContext(bindings.providers.a4, policy, grant) if app_id is not None else bindings.providers.a4
+    a4 = FixtureContext(bindings.providers.a4, policy, grant) if apps else bindings.providers.a4
     return replace(bindings, providers=replace(bindings.providers, authorize=authorize, a4=a4),
                    c1_graph=C1GraphHttpBinding(access, resolve))
 

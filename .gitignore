@@ -24,6 +24,7 @@ __pycache__/
 !/frontend/scripts-check-design-tokens.mjs
 !/frontend/scripts-check-accessibility.mjs
 !/frontend/scripts-check-ui-states.mjs
+!/frontend/scripts-check-local-order-chat.cjs
 !/frontend/scripts-check-keyboard-contract.mjs
 !/frontend/scripts-check-action-feedback.mjs
 !/frontend/scripts-check-announcement-policy.mjs
