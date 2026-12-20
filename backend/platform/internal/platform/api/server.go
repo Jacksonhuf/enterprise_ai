@@ -319,6 +319,18 @@ func (s *Server) canResource(st app.State, p governance.Principal, kind, id, act
 	if !ok || !s.canUse(st, p, a) {
 		return false
 	}
+	if kind == "SERVICE" && action == "service.discover" && p.Purpose == "application_turn" {
+		release, published := app.Current(a)
+		if !published || p.ReleaseID != release.ID {
+			return false
+		}
+		for _, ref := range release.Config.CapabilityRefs.ServiceRefs {
+			if ref.ServiceID == id {
+				return s.canResource(st, p, kind, id, "service.invoke")
+			}
+		}
+		return false
+	}
 	if kind == "EXECUTION" {
 		reqExecutionID := id
 		if action != "evidence.read" {

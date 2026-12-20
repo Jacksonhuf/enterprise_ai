@@ -1,0 +1,14 @@
+# Use the approved public DNS name. Expose only HTTPS /mcp, not port 18771.
+mcp.example.invalid {
+    @mcp path /mcp
+    handle @mcp {
+        reverse_proxy 127.0.0.1:18771 {
+            transport http {
+                response_header_timeout 175s
+            }
+        }
+    }
+    handle {
+        respond 404
+    }
+}

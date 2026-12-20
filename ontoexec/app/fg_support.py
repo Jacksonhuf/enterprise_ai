@@ -782,6 +782,8 @@ def ensure_data_plane() -> None:
 def invocation_purpose(path: str, header: str) -> str:
     if path.endswith("/evidence") or path.endswith("/evidence/graph"):
         return "evidence_read"
+    if path.endswith("/services/discover") and header == "application_turn":
+        return "application_turn"
     if path.endswith("/references/validate") or path.endswith("/services/discover"):
         return "application_configuration"
     if "/assets/" in path:

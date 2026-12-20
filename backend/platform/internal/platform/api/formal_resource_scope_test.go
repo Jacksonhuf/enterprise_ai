@@ -70,3 +70,30 @@ func TestCatalogPolicyStillDeniesUsersAndIncompletePrincipals(t *testing.T) {
 		})
 	}
 }
+
+func TestApplicationServiceDiscoveryRequiresActiveReleaseAndInvokeGrant(t *testing.T) {
+	s := &Server{}
+	releaseID := "release-1"
+	p := governance.Principal{TenantID: "42", UserID: "member", ApplicationID: "app-1", ReleaseID: releaseID, Purpose: "application_turn", Scope: "east"}
+	release := applications.Release{ID: releaseID}
+	release.Config.CapabilityRefs.ServiceRefs = []applications.ServiceRef{{ServiceID: "service-1", Version: "v1"}}
+	st := applications.State{
+		Apps: map[string]applications.App{"app-1": {ID: "app-1", TenantID: "42", CurrentReleaseID: &releaseID, Releases: []applications.Release{release}}},
+		Grants: []applications.Grant{
+			{TenantID: "42", SubjectType: "USER", SubjectID: "member", ResourceType: "APPLICATION", ResourceID: "app-1", Action: "application.use", Scope: "east", Active: true},
+			{TenantID: "42", SubjectType: "APPLICATION", SubjectID: "app-1", ResourceType: "SERVICE", ResourceID: "service-1", Action: "service.invoke", Scope: "east", Active: true},
+		},
+	}
+	if !s.canResource(st, p, "SERVICE", "service-1", "service.discover") || s.canResource(st, p, "SERVICE", "service-2", "service.discover") {
+		t.Fatal("only the published, invokable service is discoverable")
+	}
+	stale := p
+	stale.ReleaseID = "stale"
+	if s.canResource(st, stale, "SERVICE", "service-1", "service.discover") {
+		t.Fatal("stale release was accepted")
+	}
+	st.Grants[1].Active = false
+	if s.canResource(st, p, "SERVICE", "service-1", "service.discover") {
+		t.Fatal("revoked service was discoverable")
+	}
+}
