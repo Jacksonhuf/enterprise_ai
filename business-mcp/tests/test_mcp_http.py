@@ -14,7 +14,7 @@ def test_http_auth_and_rpc():
     client = TestClient(create_app(token, invoke=invoke))
     headers = {"Authorization": "Bearer " + token, "MCP-Protocol-Version": "2025-06-18"}
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": {"name": "query_relational_facts", "arguments": {}}}
+            "params": {"name": "list_business_capabilities", "arguments": {}}}
     assert client.post("/mcp", json=body).status_code == 401
     assert client.post("/mcp", json=body, headers={**headers, "Origin": "http://localhost"}).status_code == 403
     assert calls == []
@@ -25,4 +25,4 @@ def test_http_auth_and_rpc():
     assert client.get("/mcp", headers=headers).status_code == 405
     response = client.post("/mcp", headers=headers, json=body)
     assert response.json()["result"]["structuredContent"] == {"value": 200}
-    assert calls == [("query_relational_facts", {})]
+    assert calls == [("list_business_capabilities", {})]

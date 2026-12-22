@@ -1,0 +1,314 @@
+{
+  "describe_graph_queries": {
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "maxLength": 32,
+        "minLength": 1,
+        "pattern": "^[0-9a-f]{32}$",
+        "type": "string"
+      }
+    },
+    "required": [],
+    "type": "object"
+  },
+  "describe_relational_queries": {
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "maxLength": 32,
+        "minLength": 1,
+        "pattern": "^[0-9a-f]{32}$",
+        "type": "string"
+      }
+    },
+    "required": [
+      "asset_id"
+    ],
+    "type": "object"
+  },
+  "discover_business_assets": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "maxLength": 512,
+        "minLength": 1,
+        "type": "string"
+      },
+      "domain": {
+        "maxLength": 80,
+        "minLength": 1,
+        "type": "string"
+      },
+      "kind": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "limit": {
+        "maximum": 20,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "query": {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [],
+    "type": "object"
+  },
+  "get_asset_context": {
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "maxLength": 32,
+        "minLength": 1,
+        "pattern": "^[0-9a-f]{32}$",
+        "type": "string"
+      },
+      "exact": {
+        "additionalProperties": false,
+        "properties": {
+          "activation_revision": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "annotation_revision": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "digest": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "iri": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "pattern": "^(urn:|https?://)[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$",
+            "type": "string"
+          },
+          "semantic_kind": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "digest",
+          "activation_revision"
+        ],
+        "type": "object"
+      },
+      "level": {
+        "enum": [
+          "SUMMARY",
+          "STANDARD",
+          "EXECUTION_CONTEXT"
+        ]
+      }
+    },
+    "required": [
+      "asset_id"
+    ],
+    "type": "object"
+  },
+  "get_execution_trace": {
+    "additionalProperties": false,
+    "properties": {
+      "execution_id": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9_-]+$",
+        "type": "string"
+      }
+    },
+    "required": [
+      "execution_id"
+    ],
+    "type": "object"
+  },
+  "invoke_business_service": {
+    "additionalProperties": false,
+    "properties": {
+      "arguments": {
+        "type": "object"
+      },
+      "service_id": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "version": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "service_id",
+      "version",
+      "arguments"
+    ],
+    "type": "object"
+  },
+  "list_business_capabilities": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+  },
+  "query_graph_facts": {
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "maxLength": 32,
+        "minLength": 1,
+        "pattern": "^[0-9a-f]{32}$",
+        "type": "string"
+      },
+      "depth": {
+        "maximum": 8,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "direction": {
+        "enum": [
+          "OUT",
+          "IN"
+        ]
+      },
+      "predicate": {
+        "maxLength": 1024,
+        "minLength": 1,
+        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\x00-\\x20\\x7f\\s<>\"{}|\\\\^`]+(?![\\s\\S])",
+        "type": "string"
+      },
+      "start": {
+        "maxLength": 1024,
+        "minLength": 1,
+        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\x00-\\x20\\x7f\\s<>\"{}|\\\\^`]+(?![\\s\\S])",
+        "type": "string"
+      }
+    },
+    "required": [
+      "asset_id",
+      "start",
+      "predicate",
+      "direction",
+      "depth"
+    ],
+    "type": "object"
+  },
+  "query_relational_facts": {
+    "additionalProperties": false,
+    "properties": {
+      "config": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "key": {
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "maxLength": 32,
+                "minLength": 1,
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "mapping_id": {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "asset_id",
+              "mapping_id"
+            ],
+            "type": "object"
+          },
+          "revision": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "revision",
+          "digest"
+        ],
+        "type": "object"
+      },
+      "query": {
+        "additionalProperties": false,
+        "properties": {
+          "descending": {
+            "type": "boolean"
+          },
+          "field_item": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$",
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "object_item": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$",
+            "type": "string"
+          },
+          "offset": {
+            "maximum": 9223372036854775807,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "operation": {
+            "enum": [
+              "LIST",
+              "COUNT"
+            ]
+          },
+          "subject": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "pattern": "^(urn:|https?://)[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object_item"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "config",
+      "query"
+    ],
+    "type": "object"
+  }
+}

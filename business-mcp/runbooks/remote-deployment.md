@@ -1,6 +1,6 @@
 # 远端业务 MCP 部署和验收
 
-目标：独立部署于开发服务器，不覆盖或停止现有 D/E 服务。当前仅准备部署模板，未在远端启用。
+目标：独立部署于开发服务器，不覆盖或停止现有 D/E 服务。已知环境的预部署状态见[仓库验收记录](../../docs/development/enterprise-business-mcp.md#远端接入与验收)。
 
 ## 启用前
 
@@ -9,6 +9,8 @@
 3. 设置独立的服务账号，把已审查的 `business-mcp` 目录部署到 `/opt/enterprise-business-mcp/business-mcp`，将其中声明的 Python 依赖安装到专用 `/opt/enterprise-business-mcp/venv`；不需要部署 `ontoexec/` 或 `backend/` 源码。受信操作员另行配置回环代理，提供针对已授权应用和用户、限时且按用途签发的委托。服务凭据和平台签名密钥不得交给客户端，也不得使用本机 demo 签发器作为公网身份系统。
 
 ## 回环代理
+
+启用之前须核对同一条授权链：授权用户、发布应用、A4 资产与 C2 配置的租户及绑定必须一致；发布引用不能代替当前执行授权。分别确认 C1 图能力接口、C2 取数、D/E 服务版本及证据查询。若使用既有环境的 C2 manifest 或发布配置，先做只读核对；有跨租户或未绑定资产时另行配置独立试用应用，不改变现有应用的范围以消除拒绝。
 
 从独立目录运行 `/opt/enterprise-business-mcp/venv/bin/python -m business_mcp.mcp_broker`，用 `COGNARA_MCP_BROKER_CONFIG` 指定代理进程可读的私有 JSON 配置文件。已有部署沿用原配置和权限，只切换工作目录和模块名；不要将配置、凭据或签发器放进源码。配置字段如下：
 
@@ -21,11 +23,21 @@
 | `tools`, `delegations` | 已授权的 MCP 工具名称列表；按工具用途提供 `application_turn`、`application_configuration`、`evidence_read` 委托 |
 | `query_catalog`, `service_refs`, `port` | 可选；按资产 ID 索引的已授权 C2 `{config, selectors}`、授权 `{service_id, version}` 列表和回环端口（默认 `18770`） |
 
+持续部署使用 [`enterprise-business-mcp-broker.service`](../deploy/enterprise-business-mcp-broker.service)。为代理和 HTTP 入口分别创建无登录权限的 `enterprise-mcp-broker` 和 `enterprise-mcp` 服务账号；代理的配置由 systemd `LoadCredential` 注入，HTTP 入口不读取这份上游授权。先以受批准的委托配置 `broker.json` 并验证代理真实调用，再启动 HTTP 单元。HTTP 单元的 `broker-client-token` 必须与代理的 `client_token` 匹配；公网客户端使用另一个入口令牌。所有源凭据文件由管理员保存，权限 `0600`。代理到期正常退出，不自动重启或自行签发；续签时由操作员替换私有凭据并重新加载，保留客户端 URL。单元模板可用 `systemd-analyze verify` 检查，检查通过不代表运行时授权或业务数据通过。
+
 ## HTTPS 入口
+
+目标开发机实测为 systemd 239，不支持 `LoadCredential`。该机应使用 [`systemd-239` 单元](../deploy/systemd-239/)，不要混用上面的新版本凭据注入模板。将 `/etc/enterprise-business-mcp` 设为管理员可写、服务账号可穿越；其下 `broker`、`http` 分别由对应服务账号拥有、权限 `0700`，私有文件由对应账号拥有、权限 `0600`。凭据内容不写进单元、启动参数或源码。HTTP 账号不可读取 `broker/broker.json`；代理账号也无需读取 HTTPS 入口令牌。
 
 - [`enterprise-business-mcp-http.service`](../deploy/enterprise-business-mcp-http.service) 仅启动回环 HTTP 入口；它并不启动回环业务代理。先验证受信代理能在 `127.0.0.1:18770` 正常访问受控上游，再启用入口。按机器实际目录及 Python 环境调整单元。systemd 的 `LoadCredential` 将两个不同的令牌分别提供给进程；源文件由管理员独立配置并设为 `0600`，不得纳入源码。
 - 将 [`Caddyfile.example`](../deploy/Caddyfile.example) 的占位域名改成已验证域名，或在已有 HTTPS 反代中合并同等 `/mcp` 路由。只公开 HTTPS；不用自签证书绕过客户端校验，不对外开放两个回环监听端口。代理等待时间须覆盖 MCP 的长耗时工具。
 - 此模板适合一个已授权试用范围。不同人员若不应共用同一授权身份，应分别部署授权绑定，或接入实际身份与委托签发流程后再开放；不要传阅同一个试用令牌。
+
+### 现有 Cloudflare Tunnel 的路径规则
+
+确认业务代理和回环 HTTP 上游已经可用之后，由现有 Tunnel 管理员对 `app.bennusoar.com` 添加独立路径规则 `^/mcp$`，上游为 `http://127.0.0.1:18771`，置于同一主机的通用页面规则之前。保留主机默认路由，不替换 `/assets/ontology-models`，不另行开放机器的 18770/18771。部署前先记录现有规则，以便仅撤销新增条目。
+
+验收同时确认两件事：原页面仍返回 HTML；`POST https://app.bennusoar.com/mcp` 在不带凭据时应为 401，而带独立客户端令牌的 `initialize` 必须返回包含 `protocolVersion` 的 JSON-RPC 响应。**200 HTML 是落入旧站点，不是 MCP 成功。** 用户的 Bearer 头必须能送到 MCP；若 Tunnel 前另有访问控制，先确认目标客户端支持该控制层，不取消任一层认证以迁就客户端。
 
 ## 验收和客户端接入
 

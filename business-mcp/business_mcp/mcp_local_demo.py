@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 
 from .mcp_broker import Broker, PURPOSES, serve
-from .mcp_query_catalog import query_catalog
+from .mcp_query_catalog import aggregate_query_catalog
 from .mcp_server import strict_json
 
 
@@ -41,14 +41,17 @@ def demo_broker(grant, client_token):
         raise ValueError("The operator grant must match the active application release")
     snapshot = next(row for row in app["releases"] if row["release_id"] == release)
     refs = snapshot["config_snapshot"]["capability_refs"]
-    catalog = query_catalog(grant["query_manifest"], tenant=grant["tenant_id"],
-                            user=grant["user_id"], application=application_id,
-                            assets={row["asset_id"] for row in refs["asset_refs"]})
+    assets = {row["asset_id"] for row in refs["asset_refs"]}
+    if ("query_manifest" in grant) == ("query_manifests" in grant):
+        raise ValueError("Use one query manifest setting")
+    manifests = grant["query_manifests"] if "query_manifests" in grant else [grant["query_manifest"]]
+    catalog = aggregate_query_catalog(manifests, tenant=grant["tenant_id"],
+                                      user=grant["user_id"], application=application_id, assets=assets)
     return Broker(dict(de_url="http://127.0.0.1:8034", abc_url="http://127.0.0.1:18082",
                        service_token=grant["service_token"], client_token=client_token,
                        expires_at=expires, release_id=release, turn_id=grant["turn_id"],
                        delegations=grant["delegations"], tools=list(PURPOSES),
-                       query_catalog=catalog, service_refs=refs["service_refs"]))
+                       query_catalog=catalog, service_refs=refs["service_refs"], graph_asset_ids=assets))
 
 
 def main():

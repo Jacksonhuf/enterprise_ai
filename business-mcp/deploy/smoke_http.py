@@ -1,31 +1,47 @@
 """Verify HTTPS MCP from a client machine without printing credentials or facts."""
 
 import argparse
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
 
 
+def check_anonymous_route(client, url, headers, init):
+    response = client.post(url, headers=headers, json=init)
+    content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
+    if content_type == "text/html" and response.is_success:
+        raise SystemExit("MCP route not active: POST returned HTML (check Tunnel path precedence)")
+    if response.status_code != 401:
+        raise SystemExit(f"Expected anonymous HTTP 401, got {response.status_code}")
+    if not response.headers.get("www-authenticate", "").strip().lower() == "bearer":
+        raise SystemExit("Anonymous response lacks the MCP Bearer challenge; check the upstream route")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", help="Verified HTTPS /mcp URL")
-    parser.add_argument("--token-file", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--token-file", type=Path)
+    mode.add_argument("--route-only", action="store_true", help="Check TLS and anonymous routing without credentials")
     args = parser.parse_args()
     url = urlsplit(args.url)
     if (url.scheme != "https" or url.path != "/mcp" or not url.hostname
             or url.username is not None or url.password is not None or url.query or url.fragment):
         parser.error("Expected an HTTPS /mcp URL without embedded credentials")
-    token = args.token_file.read_text(encoding="ascii").strip()
-    if not token:
-        parser.error("An authorized client token is required")
     headers = {"Accept": "application/json, text/event-stream"}
-    with httpx.Client(timeout=175, follow_redirects=False, trust_env=False) as client:
+    with httpx.Client(timeout=15, follow_redirects=False, trust_env=False) as client:
         init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "protocolVersion": "2025-06-18", "capabilities": {},
             "clientInfo": {"name": "enterprise-mcp-remote-smoke", "version": "1"}}}
-        if client.post(args.url, headers=headers, json=init).status_code != 401:
-            raise SystemExit("Anonymous initialization was not rejected with 401")
+        check_anonymous_route(client, args.url, headers, init)
+        if args.route_only:
+            print("PASS: TLS and anonymous HTTP 401 with Bearer challenge; authenticated MCP and business data not tested")
+            return
+        token = args.token_file.read_text(encoding="ascii").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", token):
+            parser.error("An authorized client token is required")
         headers["Authorization"] = "Bearer " + token
         response = client.post(args.url, headers=headers, json=init)
         response.raise_for_status()
@@ -41,7 +57,7 @@ def main():
         if "discover_business_assets" not in tools:
             raise SystemExit("Authorized asset discovery is missing")
         response = client.post(args.url, headers=headers, json={"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                               "params": {"name": "discover_business_assets", "arguments": {}}})
+                                "params": {"name": "discover_business_assets", "arguments": {}}}, timeout=175)
         response.raise_for_status()
         result = response.json()["result"]
         if result.get("isError") is not False or not result.get("structuredContent", {}).get("items"):

@@ -1,0 +1,20 @@
+[Unit]
+Description=Enterprise Business MCP delegated loopback broker
+After=network.target
+
+[Service]
+Type=simple
+User=enterprise-mcp-broker
+Group=enterprise-mcp-broker
+WorkingDirectory=/opt/enterprise-business-mcp/business-mcp
+Environment=COGNARA_MCP_BROKER_CONFIG=%d/broker-config
+LoadCredential=broker-config:/etc/enterprise-business-mcp/broker.json
+ExecStart=/opt/enterprise-business-mcp/venv/bin/python -m business_mcp.mcp_broker
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

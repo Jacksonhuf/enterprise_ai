@@ -85,3 +85,11 @@ GitHub 上已建对应 Issue，编号与文件名一一对应，并按模块指�
 ### 2026-12-18 F/G 对话复核
 
 [#470](https://github.com/Jacksonhuf/enterprise_ai/issues/470)：[端到端联调总报告 · 补充验收](../development/20261217-MVP端到端联调测试报告-最终版.html#follow-up-acceptance)。统一记录对话、真实图库、订单资料及跨场景应用的最终复验。
+
+### 企业业务 MCP 接入与远端部署
+
+| 本地记录 | GitHub | 模块 | 状态 |
+|---|---|---|---|
+| [ISSUE-021 · 补齐本地 MCP 规划事实、计算与同轮证据](ISSUE-021-governed-planning-completion.md) | [#477](https://github.com/Jacksonhuf/enterprise_ai/issues/477) | A/B/C + D/E | 开放；原能力已回归，新增源数据、受控执行与发布仍待验收 |
+
+沿用 [#470](https://github.com/Jacksonhuf/enterprise_ai/issues/470) 跟踪。[配置、使用与验收](../development/enterprise-business-mcp.md) 记录固定 stdio/HTTPS 接入、WorkBuddy 已通过项、长调用边界及未完成的异机部署验收。远端尚未部署，不关闭跟踪。

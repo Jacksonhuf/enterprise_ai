@@ -1,11 +1,13 @@
 import json
 import os
 import time
+from copy import deepcopy
 
 import httpx
 import pytest
 
-from business_mcp import mcp_local_demo
+from business_mcp import mcp_local_demo, mcp_server
+from business_mcp.mcp_query_catalog import aggregate_query_catalog, active_query_catalog
 
 
 @pytest.fixture
@@ -49,8 +51,10 @@ def test_demo_broker_uses_published_refs_and_provisioned_delegations(monkeypatch
     assert broker.authorized("Bearer " + "b" * 43)
     assert broker.delegations == grant["delegations"]
     assert broker.query_catalog["a" * 32]["selectors"] == grant["query_manifest"]["scope"]["queries"]
-    with pytest.raises(PermissionError):
+    assert broker.graph_asset_ids == {"a" * 32}
+    with pytest.raises(mcp_server.BusinessToolError) as error:
         broker.call("invoke_business_service", {"service_id": "other", "version": "v1", "arguments": {}})
+    assert error.value.code == "SCOPE_DENIED"
     with pytest.raises(ValueError, match="active application release"):
         mcp_local_demo.demo_broker({**grant, "release_id": "release-stale"}, "b" * 43)
 
@@ -62,6 +66,25 @@ def test_expired_grant_is_rejected_before_network(monkeypatch, grant):
     monkeypatch.setattr(mcp_local_demo.httpx, "Client", unexpected_connection)
     with pytest.raises(ValueError, match="expired"):
         mcp_local_demo.demo_broker({**grant, "expires_at": int(time.time())}, "b" * 43)
+
+
+def test_multi_manifest_discovery_never_inherits_user_or_release_access(grant):
+    orders = grant["query_manifest"]
+    inbound = deepcopy(orders)
+    inbound["config"]["key"] = {"asset_id": "b" * 32, "mapping_id": "inbound"}
+    inbound["scope"]["queries"] = [{"object_item": "inbound", "operation": "COUNT", "subjects": ["urn:test:inbound"]}]
+    kwargs = dict(tenant="42", user="test-user", application="app_test", assets={"a" * 32, "b" * 32})
+    aggregate = aggregate_query_catalog([orders, inbound], **kwargs)
+    assert set(aggregate) == kwargs["assets"]
+    context = {"execution": {"references": {"config_ref": inbound["config"]}}}
+    assert active_query_catalog(context, aggregate)["selectors"][0]["object_item"] == "inbound"
+    context["execution"]["references"]["config_ref"] = {**inbound["config"], "digest": "0" * 64}
+    assert active_query_catalog(context, aggregate) is None
+    assert set(aggregate_query_catalog([orders, inbound], **{**kwargs, "assets": {"a" * 32}})) == {"a" * 32}
+    inbound["scope"]["users"] = ["42/other"]
+    assert set(aggregate_query_catalog([orders, inbound], **kwargs)) == {"a" * 32}
+    with pytest.raises(ValueError, match="Duplicate"):
+        aggregate_query_catalog([orders, orders], **kwargs)
 
 
 @pytest.mark.skipif(os.name != "posix", reason="WSL operator grant file protections")

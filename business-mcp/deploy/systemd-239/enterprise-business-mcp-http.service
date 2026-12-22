@@ -1,0 +1,22 @@
+[Unit]
+Description=Enterprise Business MCP HTTPS upstream
+After=network.target
+
+[Service]
+Type=simple
+User=enterprise-mcp
+Group=enterprise-mcp
+WorkingDirectory=/opt/enterprise-business-mcp/business-mcp
+Environment=COGNARA_MCP_BROKER_URL=http://127.0.0.1:18770
+Environment=COGNARA_MCP_HTTP_TOKEN_FILE=/etc/enterprise-business-mcp/http/http-token
+Environment=COGNARA_MCP_CLIENT_TOKEN_FILE=/etc/enterprise-business-mcp/http/broker-client-token
+ExecStart=/opt/enterprise-business-mcp/venv/bin/python -m uvicorn business_mcp.mcp_http:app_from_env --factory --host 127.0.0.1 --port 18771 --no-proxy-headers --no-access-log --limit-concurrency 8
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

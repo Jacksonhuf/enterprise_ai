@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from .mcp_server import MAX_LINE, PROTOCOLS, call_tool, handle_message, json_text, rpc_error, strict_json
+from .release_info import HTTP_PATH
 
 
 def create_app(token, *, invoke=call_tool):
@@ -23,7 +24,7 @@ def create_app(token, *, invoke=call_tool):
     expected = ("Bearer " + token).encode("ascii")
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
-    @app.post("/mcp")
+    @app.post(HTTP_PATH)
     async def dispatch(request: Request):
         # This deployment supports desktop/server clients, not browser origins.
         if "origin" in request.headers:
