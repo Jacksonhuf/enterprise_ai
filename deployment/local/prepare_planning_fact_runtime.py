@@ -24,7 +24,7 @@ def write_exact(path, data):
             stream.write(data)
 
 
-def prepare(kind):
+def assemble(kind):
     seed.connect = local_connect
     asset, digest, source = CANDIDATES[kind]
     mapping = f"abc-val-{kind}"
@@ -53,8 +53,9 @@ def prepare(kind):
     verifier = seed.B1LifecycleAdapter(b1, reviewer_verifier=MySQLReviewEvidence(local_connect, ROOT / f"{kind}-approval.json"))
     out = ROOT / f"{kind}-preview"
     out.mkdir(mode=0o700, exist_ok=True)
+    deployments = seed.Deployments(endpoint, None)
     _, _, a5, _, life, c2 = seed.build_services(auth, seed.StructureProofs(auth, resources, DB), verifier,
-                                                  seed.Deployments(endpoint, None), seed.Audit(out / "audit.jsonl"))
+                                                  deployments, seed.Audit(out / "audit.jsonl"))
     formal = a5.get_formal_revision(e, mapping)
     active = life.get_lifecycle(e, asset)
     if (formal is None or (formal.revision, formal.status) != (1, "PUBLISHED") or active is None
@@ -62,6 +63,11 @@ def prepare(kind):
             or verifier.read_approval(e, active.version.key)[0] != digest):
         raise ValueError("Expected the exact approved and published local candidate")
     key = seed.RuntimeKey(asset_id=asset, mapping_id=mapping)
+    return key, e, auth, life, c2, deployments, revision, out, endpoint
+
+
+def prepare(kind):
+    key, e, _, _, c2, _, _, out, endpoint = assemble(kind)
     status = c2.prepare_runtime_config(e, key)
     config = c2.export_candidate(e, status.ref)
     write_exact(out / "mapping.obda", config.obda.encode())
