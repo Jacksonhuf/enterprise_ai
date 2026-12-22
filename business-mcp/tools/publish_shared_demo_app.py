@@ -65,17 +65,18 @@ def matches(row, expected):
     )
 
 
-def exact_grants(fg):
+def exact_grants(fg, *, extra=()):
     query = {"query": APP_ID, "status": "ACTIVE", "limit": 100}
     result = fg.call("GET", "/governance/grants?" + urlencode(query), ADMIN)
     if result["next_cursor"] is not None:
         raise ValueError("Too many grants reference the shared application; review them manually")
     rows = [row for row in result["items"]
             if APP_ID in (row["subject_id"], row["resource_id"])]
+    expected = [*RUNTIME_GRANTS, USER_GRANT, READER_GRANT, *extra]
     for row in rows:
-        if not any(matches(row, grant) for grant in RUNTIME_GRANTS + [USER_GRANT, READER_GRANT]):
+        if not any(matches(row, grant) for grant in expected):
             raise ValueError("An unexpected active grant references the shared application")
-    for grant in RUNTIME_GRANTS + [USER_GRANT, READER_GRANT]:
+    for grant in expected:
         if sum(matches(row, grant) for row in rows) > 1:
             raise ValueError("Duplicate active grants reference the shared application")
     return rows
