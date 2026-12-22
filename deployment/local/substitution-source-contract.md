@@ -16,3 +16,5 @@
 计算核心使用 `[effective_from, effective_to)`；到失效日即不可抵扣。调用方必须传入独立核验的 `approvals_complete`，不能从空列表推导。作用域未证明完整时，即使读取到某一条批准记录，也保留原始缺口、净缺口返回未知，不据此分配库存。当前入口尚未注册为正式业务服务。
 
 本地接入 DDL 见 [qualified-planning-source.sql](qualified-planning-source.sql)。独立 MySQL 临时验收库已验证建表及无效区间拒绝，未写入现有演示库或发布权限。采购/工程关于工厂、单位和适用日期的原始记录仍是录入来源，不由系统猜测。
+
+收到可信来源的 CSV 后，可用 `PYTHONPATH=ontoexec:modules/ontologymodel/backend/src:modules/ontologymodel python deployment/local/validate_substitution_export.py <文件>` 只读预检。字段必须匹配 DDL 称谓；会比对本地 BOM 身份、版本和主单位及替代料工厂的库存标识，拒绝重复/重叠资格和不可存储的比例。预检不认定替代库存单位、不导入数据或发放权限，仍需后续权威验证与受控发布。
