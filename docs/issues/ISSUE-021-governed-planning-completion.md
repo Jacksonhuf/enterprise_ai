@@ -15,6 +15,7 @@
 - 本地已用实际生效 B1 模型提取词项并通过正式 B1/A1 接口登记两个未生效候选：供应商 `e6fef189117f4e9985d15d066d84b3db`（摘要 `99ee88069b37611df3113b660f3bbd3ee1fb0edf170e37df024f8a3e75c84fea`），历史承诺 `2b783c735856419d98b9efbc2190c2c2`（摘要 `d85c2be4ca42df972c79ef695a65399081219142c6b35626fe827aa88c94bcb9`）。实查两者均无 A6 事件、无 C2 槽位，未授予读取权限。`deployment/local/prepare_planning_fact_assets.py` 默认只预览；登记不会审核、生效或发布。
 - 本地已登记对应只读 C1 资源，准备 A5 `abc-val-supplier-performance` 与 `abc-val-commitment-history` 草稿 r1（`deployment/local/prepare_planning_fact_mappings.py --register-draft`）；重复读回一致。历史承诺使用 invoker 视图，只对齐订单关联列的排序规则，不改业务源表。两份草稿均未正式发布，无新增 C2 槽位；本地代理在线，原订单和在途槽位保留。
 - 已添加 `deployment/local/smoke_planning_fact_mcp.py`（本地只读，stdin 接受独立源库预期值），验证可发现、资产自己的精确配置、逐字段对账及越界拒绝。当前以原条目启动 MCP 的负向实测明确拒绝验收：两个候选均不在当前授权发布的可见资产中。不是连接参数错误，也不计为真实取数通过。
+- D/E 新增 `ontoexec/app/substitution_source.py`，把预先受控读取的资格记录与选中的 BOM 行、版本、主料和单位精确匹配，保留效期、显式换算和源修订，再交计算模块。它不自行证明权限或来源真实性、未注册正式服务；Q13 仍不得记净缺口通过。
 
 ## 完成条件
 
