@@ -25,7 +25,7 @@ def verify(call, kind, rows):
     asset, item = ASSETS[kind]
     ids = {x["asset_id"] for x in call("discover_business_assets", {"limit": 20})["items"]}
     if asset not in ids:
-        raise ValueError(f"{kind} is not visible in the current authorized MCP release")
+        return False
     catalog = call("describe_relational_queries", {"asset_id": asset})["relational_query_catalog"]
     config = catalog["config"]
     assert config["key"] == {"asset_id": asset, "mapping_id": f"abc-val-{kind}"}
@@ -34,9 +34,11 @@ def verify(call, kind, rows):
         return call("query_relational_facts", {"config": config, "query": {
             "object_item": root, "operation": operation, **params}})
 
-    assert query(item, "COUNT")["rows"][0]["count"] == str(len(rows))
+    if query(item, "COUNT")["rows"][0]["count"] != str(len(rows)):
+        raise ValueError("Authorized row count disagrees with the approved source")
     if kind == "supplier-performance":
-        assert len(rows) == 5
+        if len(rows) != 5 or any(not isinstance(row, (tuple, list)) or len(row) != 3 for row in rows):
+            raise ValueError("Expected the five reviewed supplier records")
         fields = [
             (item, "supplier.name", {f"urn:abc-val:supplier/{key}": name for key, name, _ in rows}, str),
             (item, "supplier.delivery_performance", {f"urn:abc-val:supplier/{key}": f"urn:abc-val:supplier-delivery-kpi/{key}"
@@ -45,7 +47,8 @@ def verify(call, kind, rows):
              {f"urn:abc-val:supplier-delivery-kpi/{key}": Decimal(value) for key, _, value in rows}, Decimal),
         ]
     else:
-        assert len(rows) == 2
+        if len(rows) != 2 or any(not isinstance(row, (tuple, list)) or len(row) != 7 for row in rows):
+            raise ValueError("Expected the two reviewed history records")
         fields = [(item, f"atp-commitment.{field}", {f"urn:abc-val:atp-commitment/{row[0]}": convert(row[i]) for row in rows}, convert)
                   for i, field, convert in [(2, "commitment_version", int), (3, "commitment_committed_date", str),
                                             (4, "confidence_score", Decimal), (5, "commitment_type", str),
@@ -59,6 +62,7 @@ def verify(call, kind, rows):
         call("query_relational_facts", {"config": config, "query": {"object_item": root, "operation": "LIST",
              "field_item": field, "subject": "urn:abc-val:outside/NOT_AUTHORIZED"}}, error_code="SCOPE_DENIED")
     print(f"{kind}: {len(rows)} rows, {len(fields)} fields reconciled, out-of-scope queries denied")
+    return True
 
 
 if __name__ == "__main__":
@@ -73,6 +77,7 @@ if __name__ == "__main__":
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
                           env={**os.environ, "COGNARA_MCP_CLIENT_TOKEN_FILE": str(args.token_file)}) as proc:
         try:
-            verify(envelopes(proc), args.kind, expected)
+            if not verify(envelopes(proc), args.kind, expected):
+                raise SystemExit(f"NOT_PUBLISHED: {args.kind} is not visible in the current authorized MCP release")
         finally:
             proc.stdin.close()
