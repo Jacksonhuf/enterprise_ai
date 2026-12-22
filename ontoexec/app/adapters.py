@@ -15,6 +15,7 @@ from . import capabilities_ext, scenario
 from .config import DATA_DIR
 from .errors import DeError
 from .fg_json_store import dumps_json, read_json
+from .replenishment_service import GOVERNED_RULE_REF, LEGACY_RULE_REF, REPLENISHMENT_RULE_REFS
 
 OPS = {
     "eq": "=", "ne": "!=", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=",
@@ -226,17 +227,21 @@ class MetricAdapter:
 # ---------------------------------------------------------------- Rule
 class RuleAdapter:
     adapter_id = "rule"
-    RULES = {"rule.atp.can_commit", "rule.moq.min_batch", "rule.capacity.overload", "rule.fg.so1002_replenishment"} \
-        | set(capabilities_ext.EXT_RULES)
+    RULES = {"rule.atp.can_commit", "rule.moq.min_batch", "rule.capacity.overload"} \
+        | REPLENISHMENT_RULE_REFS | set(capabilities_ext.EXT_RULES)
 
     def evaluate(self, rule_ref: str, inputs: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         if rule_ref not in self.RULES:
             raise DeError("CAPABILITY_UNAVAILABLE", f"规则未注册：{rule_ref}", stage="D1",
                           detail={"known": sorted(self.RULES)})
-        if rule_ref == "rule.fg.so1002_replenishment":
+        if rule_ref == LEGACY_RULE_REF:
             from . import fg_support
 
             return fg_support.evaluate_so1002_rule(inputs, ctx)
+        if rule_ref == GOVERNED_RULE_REF:
+            from .replenishment_service import evaluate_governed_rule
+
+            return evaluate_governed_rule(inputs, ctx)
         if rule_ref in capabilities_ext.EXT_RULES:
             return capabilities_ext.evaluate_rule(rule_ref, inputs)
         if rule_ref == "rule.atp.can_commit":
@@ -404,5 +409,3 @@ class FileAuditAdapter:
                 f.write(line)
                 f.flush()
                 os.fsync(f.fileno())
-
-

@@ -13,6 +13,9 @@ from jsonschema import Draft7Validator
 from . import e, store
 from .errors import DeError
 from .fg_json_store import loads_json, read_json, write_json
+from .replenishment_service import (
+    GOVERNED_RULE_REF, LABELS, ORDER_ID_PATTERN, REPLENISHMENT_RULE_REFS,
+)
 
 RULE_INPUTS = {
     "rule.moq.min_batch": {"qty", "min_batch"},
@@ -723,9 +726,32 @@ FG_REPLENISHMENT_GAP_V11: dict[str, Any] = {
 }
 
 
+def governed_replenishment_definition(asset_id: str) -> dict[str, Any]:
+    """Versioned, governed-only variant of the single-order shortage service."""
+    from copy import deepcopy
+
+    legacy = deepcopy(FG_REPLENISHMENT_GAP_V11)
+    return {
+        **legacy,
+        "version": "v1.2",
+        "input_schema": {
+            **legacy["input_schema"],
+            "properties": {
+                **legacy["input_schema"]["properties"],
+                "order_id": {"type": "string", "minLength": 1, "maxLength": 50,
+                             "pattern": ORDER_ID_PATTERN},
+            },
+        },
+        "dependencies": {"assets": [asset_id], "capabilities": ["BASIC_RULE"]},
+        "steps": [{**legacy["steps"][0], "rule_ref": GOVERNED_RULE_REF,
+                   "target_asset": asset_id}],
+    }
+
+
 def service_discovery_rows(auth, channel: str, query: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     q = (query or "").strip()
+    effective_channel = channel or "INTERNAL_APPLICATION"
     for service in e.catalog():
         if service.get("status") != "PUBLISHED":
             continue
@@ -735,18 +761,22 @@ def service_discovery_rows(auth, channel: str, query: str) -> list[dict[str, Any
             auth.check("SERVICE", sid, "service.discover")
         except DeError:
             continue
+        if not store.released_on(sid, version, effective_channel):
+            continue
         defn = store.get_service(sid, version) or {}
         purpose = defn.get("purpose") or service.get("purpose") or sid
         if q and q not in purpose and q not in sid and q not in "补货缺口":
             continue
-        contract = "gap-contract-v1" if sid == "replenishment-gap" else "fg-bridge-v1"
+        contract = "fg-bridge-v1"
+        if sid == "replenishment-gap":
+            contract = "gap-contract-v1.2" if version == "v1.2" else "gap-contract-v1"
         rows.append(
             {
                 "service_id": sid,
                 "service_version": version,
                 "name": purpose,
                 "service_kind": defn.get("kind", "SCENARIO"),
-                "channel": channel or "INTERNAL_APPLICATION",
+                "channel": effective_channel,
                 "input_schema": defn.get("input_schema") or {"type": "object"},
                 "output_schema": defn.get("output_schema") or {"type": "object"},
                 "contract_revision": contract,
@@ -764,6 +794,27 @@ def ensure_fg_validation_services() -> None:
         store.set_service_status(sid, ver, "PUBLISHED")
     if not store.released_on(sid, ver, channel):
         store.save_release(sid, ver, channel, {"allow_roles": ["planner", "manager"]}, now)
+
+    # Default/rules-only deployments retain the original fixture. A coordinated
+    # integrated startup must explicitly opt into the new governed version.
+    asset_id = os.getenv("DE_REPLENISHMENT_V12_ASSET", "").strip()
+    if not asset_id or not downstream_integrated():
+        return
+    if not re.fullmatch(r"[0-9a-f]{32}", asset_id) or asset_id == VALIDATION_RULE_ASSET_ID:
+        raise ValueError("DE_REPLENISHMENT_V12_ASSET must be a governed A4 asset ID")
+    definition = governed_replenishment_definition(asset_id)
+    version = definition["version"]
+    existing = store.get_service_record(sid, version)
+    if existing is None:
+        store.save_service(definition, now)
+    elif existing[0] != definition:
+        raise ValueError("Existing replenishment-gap@v1.2 definition does not match configured asset")
+    elif existing[1] == "RETIRED":
+        return
+    if not store.released_on(sid, version, channel):
+        store.save_release(sid, version, channel, {"allow_roles": ["planner", "manager"]}, now)
+    if existing is None or existing[1] != "PUBLISHED":
+        store.set_service_status(sid, version, "PUBLISHED")
 
 
 def ensure_data_plane() -> None:
@@ -1048,15 +1099,16 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
     result_digest = evidence.get("result_digest", "")
     rules = [dict(rule) if isinstance(rule, dict) else rule
              for rule in (evidence.get("rules_applied") or [])]
-    # Publish only the known validation table, from the authorized task and
+    # Publish only a known shortage table, from the authorized task and
     # the exact result covered by this evidence. Never project arbitrary detail.
     for rule in rules:
         if isinstance(rule, dict):
             rule.pop("detail", None)
     if (task and len(rules) == 1 and isinstance(rules[0], dict)
-            and rules[0].get("id") == "rule.fg.so1002_replenishment"):
+            and rules[0].get("id") in REPLENISHMENT_RULE_REFS):
         from .d3 import _digest
 
+        governed_only = rules[0]["id"] == GOVERNED_RULE_REF
         try:
             task_result = loads_json(task["result"]) if task.get("result") else {}
         except ValueError:
@@ -1066,27 +1118,34 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
                 and task_result.get("status") == "SUCCESS"):
             data = task_result.get("data")
             detail = data.get("detail") if isinstance(data, dict) and _digest(data) == result_digest else None
+            if governed_only and (upstream.get("source") != "GOVERNED_C2"
+                                  or not isinstance(detail, dict) or not detail.get("c2_receipts")):
+                detail = None
             if isinstance(detail, dict) and detail.get("type") == "TABLE":
                 columns, rows = detail.get("columns"), detail.get("rows")
                 names = ["物料", "需求量", "当前可用", "原始缺口"]
+                qty_pattern = r"[0-9]{1,41}(?:\.[0-9]{1,18})?" if governed_only else r"[0-9]{1,9}(?:\.[0-9]{1,4})?"
                 if (isinstance(columns, list) and all(isinstance(col, dict) for col in columns)
                         and [col.get("name") for col in columns] == names
-                        and isinstance(rows, list) and 0 < len(rows) <= 4
+                        and isinstance(rows, list) and 0 < len(rows) <= (100 if governed_only else 4)
                         and all(isinstance(row, list) and len(row) == 4
-                                and row[0] in ("芯片", "电路板", "外壳", "测试套件")
-                                and all(re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,4})?", str(q)) for q in row[1:])
+                                and (row[0] in LABELS.values()
+                                     or (governed_only and isinstance(row[0], str)
+                                         and re.fullmatch(ORDER_ID_PATTERN, row[0])))
+                                and all(re.fullmatch(qty_pattern, str(q)) for q in row[1:])
                                 for row in rows)):
                     projected = {"columns": [{"name": name} for name in names], "rows": rows}
                     inputs = detail.get("calculation_inputs")
                     if isinstance(inputs, dict):
                         factors = inputs.get("material_factors")
                         quantity_fields = ("target_quantity", "finished_available", "production_quantity")
+                        factor_pattern = r"[0-9]{1,36}(?:\.[0-9]{1,12})?" if governed_only else r"[0-9]{1,3}(?:\.[0-9]{1,4})?"
                         if (all(type(inputs.get(key)) in (int, str)
                                 and re.fullmatch(r"[0-9]{1,18}(?:\.[0-9]{1,6})?", str(inputs[key]))
                                 for key in quantity_fields)
                                 and isinstance(factors, dict)
                                 and all(isinstance(factors.get(row[0]), str)
-                                        and re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,4})?", factors[row[0]])
+                                        and re.fullmatch(factor_pattern, factors[row[0]])
                                         for row in rows)):
                             projected["calculation_inputs"] = {
                                 **{key: inputs[key] for key in quantity_fields},
@@ -1098,7 +1157,8 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
                                            "as_of": detail.get("snapshot_date")}
                         projected["c2_query_count"] = len(receipts)
                         finished_item = detail.get("finished_item_id")
-                        if isinstance(finished_item, str) and re.fullmatch(r"[A-Z0-9_-]{1,48}", finished_item):
+                        item_pattern = ORDER_ID_PATTERN if governed_only else r"[A-Z0-9_-]{1,48}"
+                        if isinstance(finished_item, str) and re.fullmatch(item_pattern, finished_item):
                             projected["finished_item_id"] = finished_item
                     as_of = (governed_source or {}).get("as_of") or (evidence.get("data_snapshot") or {}).get("as_of")
                     if isinstance(as_of, str) and re.match(r"^\d{4}-\d{2}-\d{2}(T|$)", as_of):

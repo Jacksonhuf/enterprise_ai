@@ -1,5 +1,8 @@
 {
   "contract": "de.business-evidence/1.0",
+  "aliases": {
+    "rule.fg.governed_replenishment": "rule.fg.so1002_replenishment"
+  },
   "rules": {
     "rule.fg.so1002_replenishment": {
       "rule_summary": "先从目标订单数量中扣除可用成品，得到需要生产的数量；再按物料清单中的用量和损耗计算各物料需求，扣除该物料的可用库存，得到原始缺口。",

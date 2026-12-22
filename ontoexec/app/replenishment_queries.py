@@ -11,6 +11,7 @@ from .errors import DeError
 class ReplenishmentQueries:
     adapter: HttpC2Adapter
     context: dict[str, Any] = field(repr=False)
+    strict_receipts: bool = False
     receipts: list[dict[str, Any]] = field(default_factory=list, init=False)
 
     def read(self, object_item: str, field_item: str, *, subject: str | None = None) -> dict[str, str]:
@@ -55,7 +56,10 @@ class ReplenishmentQueries:
             raise
         receipt = result.get('c2')
         if (not isinstance(receipt, dict) or receipt.get('config') != config
-                or receipt.get('has_more') is not False or not receipt.get('scope_ref')):
+                or receipt.get('has_more') is not False or not receipt.get('scope_ref')
+                or (self.strict_receipts and (receipt.get('call_id') != request_call_id
+                    or (self.receipts and any(receipt.get(key) != self.receipts[0].get(key)
+                                               for key in ('scope_ref', 'mapping_revision')))))):
             record("C2", "semantic_query", input={"query": query, "call_id": request_call_id},
                    result="ERROR", error={"code": "RECEIPT_MISMATCH"}, duration_ms=clock.elapsed_ms)
             raise DeError('EXECUTION_ERROR', '补货查询结果不完整或回执不匹配', stage='D2')

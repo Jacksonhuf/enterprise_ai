@@ -16,6 +16,7 @@ from .config import boolean_env, startup_bootstrap_enabled
 from .d import handle
 from .errors import DeError
 from .fg_support import validate_finite_json_numbers
+from .replenishment_service import GOVERNED_RULE_REF
 from . import scenario as scn
 
 def _validate_json_body(body: dict[str, Any]) -> None:
@@ -479,6 +480,9 @@ def d_rules() -> dict[str, Any]:
         {"ref": "rule.capacity.overload", "source": "B2.3 / RULE-001",
          "inputs": ["load", "capacity"], "semantics": "true=超负荷（注意方向与其他规则相反）",
          "label": "产能超负荷"},
+        {"ref": GOVERNED_RULE_REF, "source": "GOVERNED_C2",
+         "inputs": ["order_id", "target_quantity"], "semantics": "true=完成缺口计算",
+         "label": "受权订单补货缺口"},
     ]
     ext = [{"ref": ref, "source": m["source"], "inputs": m["inputs"],
             "semantics": m["semantics"], "label": m["label"]} for ref, m in EXT_RULES.items()]
@@ -930,7 +934,6 @@ def _status(code: str) -> int:
             "EXECUTION_TIMEOUT": 504,
             "IDEMPOTENCY_CONFLICT": 409,
             "INTERNAL_ERROR": 500}.get(code, 500)
-
 
 
 

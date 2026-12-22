@@ -15,6 +15,7 @@ from jsonschema import Draft7Validator, SchemaError
 
 from . import contracts, d, store
 from .errors import DeError
+from .replenishment_service import REPLENISHMENT_RULE_REFS
 
 
 def _now() -> str:
@@ -539,7 +540,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             "payload": payload,
             "execution_options": {
                 "limit": 100,
-                "timeout_ms": 8000 if payload.get("rule_ref") == "rule.fg.so1002_replenishment" else 5000,
+                "timeout_ms": 8000 if payload.get("rule_ref") in REPLENISHMENT_RULE_REFS else 5000,
             },
             "correlation_context": correlation_context,
             "principal_context": principal or {},

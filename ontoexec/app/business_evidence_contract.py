@@ -105,8 +105,13 @@ def _load(path: str) -> dict[str, Any]:
 
 def _descriptor(rule_id: str) -> dict[str, Any]:
     path = os.getenv("DE_BUSINESS_DESCRIPTORS", str(DEFAULT_DESCRIPTOR_PATH))
-    rules = _load(path).get("rules")
+    descriptor = _load(path)
+    rules = descriptor.get("rules")
     raw = rules.get(rule_id) if isinstance(rules, dict) else None
+    aliases = descriptor.get("aliases")
+    if raw is None and isinstance(rules, dict) and isinstance(aliases, dict):
+        target = aliases.get(rule_id)
+        raw = rules.get(target) if isinstance(target, str) else None
     return raw if isinstance(raw, dict) else {}
 
 

@@ -128,6 +128,16 @@ def _unique_receipt_value(receipts: list[dict[str, Any]], key: str, kind: type):
     return next(iter(values)) if len(values) == 1 else None
 
 
+def _execution_snapshot(env: dict, asset: dict, outcome: dict) -> dict:
+    from .replenishment_service import GOVERNED_RULE_REF
+
+    if (env.get("payload") or {}).get("rule_ref") == GOVERNED_RULE_REF:
+        detail = (outcome.get("data") or {}).get("detail") or {}
+        return {"as_of": detail.get("snapshot_as_of"),
+                "source": "GOVERNED_C2" if detail.get("c2_receipts") else None}
+    return _snapshot(asset)
+
+
 def _correlation(env: dict[str, Any]) -> dict[str, str]:
     correlation = env.get("correlation_context")
     if not isinstance(correlation, dict):
@@ -198,7 +208,7 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
         "plan": _mask(outcome.get("plan") or outcome.get("steps") or []),
         "steps": _mask(outcome.get("steps") or []),
         "rules_applied": _mask(outcome.get("rules_applied") or []),
-        "data_snapshot": _snapshot(asset),
+        "data_snapshot": _execution_snapshot(env, asset, outcome),
         "result_digest": _digest(outcome.get("data")),
         "obligations_applied": resolved.get("obligations") or [],
         "scope": {"policy_id": resolved.get("policy_id"),
@@ -217,6 +227,7 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     """记录这次执行引用了上游 A/B/C 的什么——联调时用来对账。"""
     from .fg_context import authorization
     from .fg_support import downstream_integrated
+    from .replenishment_service import GOVERNED_RULE_REF, REPLENISHMENT_RULE_REFS
     steps = outcome.get("steps") or []
     if env.get("capability_type") == "GRAPH_QUERY":
         if steps and steps[0].get("c1_graph"):
@@ -225,9 +236,12 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
             return {"source": "DEMO_GRAPH"}
         return {"source": "GRAPH_NOT_READ"}
     detail = (outcome.get("data") or {}).get("detail")
+    rule_ref = (env.get("payload") or {}).get("rule_ref")
     if (isinstance(detail, dict) and detail.get("c2_receipts")
-            and (env.get("payload") or {}).get("rule_ref") == "rule.fg.so1002_replenishment"):
+            and rule_ref in REPLENISHMENT_RULE_REFS):
         return {"source": "GOVERNED_C2", "package": "订单、物料清单及可用库存"}
+    if rule_ref == GOVERNED_RULE_REF:
+        return {"source": "C2_FACTS_NOT_VERIFIED"}
     if authorization.get() is not None and not downstream_integrated():
         return {
             "source": "EXPLICIT_REQUEST_INPUT",
@@ -247,7 +261,6 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     if not entity and ref in upstream.METRIC_SOURCE:
         entity, table = upstream.METRIC_SOURCE[ref]
         tables = sorted(set(tables) | {table})
-    rule_ref = (env.get("payload") or {}).get("rule_ref")
     if not entity and rule_ref in upstream.RULE_SOURCE:
         entity, related = upstream.RULE_SOURCE[rule_ref]
         tables = sorted(set(tables) | set(related))
