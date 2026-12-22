@@ -16,6 +16,8 @@
 - 本地已登记对应只读 C1 资源，准备 A5 `abc-val-supplier-performance` 与 `abc-val-commitment-history` 草稿 r1（`deployment/local/prepare_planning_fact_mappings.py --register-draft`）；重复读回一致。历史承诺使用 invoker 视图，只对齐订单关联列的排序规则，不改业务源表。两份草稿均未正式发布，无新增 C2 槽位；本地代理在线，原订单和在途槽位保留。
 - 已添加 `deployment/local/smoke_planning_fact_mcp.py`（本地只读，stdin 接受独立源库预期值），验证可发现、资产自己的精确配置、逐字段对账及越界拒绝。当前以原条目启动 MCP 的负向实测明确拒绝验收：两个候选均不在当前授权发布的可见资产中。不是连接参数错误，也不计为真实取数通过。
 - D/E 新增 `ontoexec/app/substitution_source.py`，把预先受控读取的资格记录与选中的 BOM 行、版本、主料和单位精确匹配，保留效期、显式换算和源修订，再交计算模块。它不自行证明权限或来源真实性、未注册正式服务；Q13 仍不得记净缺口通过。
+- 用户已明确批准本地试用范围。两项资产均已用精确包摘要通过 B1 审核 r1 与 A6 生效 r1，A5 r1 正式发布，C2 r1 编译和独立 Ontop 工件已生成（`PREPARED`），尚未激活或更新本地 MCP 发布引用。旧本地 MCP 在线。
+- 用户提供的 [Onto-SupplyChain 固定版本 `9599214`](https://github.com/sharptoolbox/Onto-SupplyChain/tree/9599214ca97152a2c7d1cfa2b7fabb114298aad8) 为参考来源。其演示 SQLite 中，`ALT_A100_1`、`INV007` 与本地历史记录相符，但仍缺替代资格的工厂、日期和单位。其 12 条工序也没有逐日计划/实际占用记录；两条 ATP 为历史承诺，不是新的正式计算。不能把相同来源当成独立证明，未从该仓复制记录进入业务库。
 
 ## 完成条件
 

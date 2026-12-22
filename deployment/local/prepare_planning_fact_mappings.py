@@ -4,7 +4,11 @@ import argparse
 import json
 
 from cognitive_platform.domains.a_assets.a5_model import Anchor, Resource, candidate_digest
+from cognitive_platform.domains.a_assets.a123_model import AssetKind, ProfessionalRef
+from cognitive_platform.domains.a_assets.be11_professional import EffectiveVersions
 from cognitive_platform.domains.c_resources.c1_model import DataResource, Relational
+from cognitive_platform.weknora_preprod_host import MySQLReviewEvidence
+from pathlib import Path
 from prepare_inbound_mapping_draft import DB, local_connect
 from scripts.poc.abc_val import commitment_history_mapping, supplier_performance_mapping
 from scripts.seeds import c2_minimum as seed
@@ -20,7 +24,7 @@ CANDIDATES = {
 }
 
 
-def prepare(kind, write=False):
+def prepare(kind, write=False, publish=False):
     seed.connect = local_connect
     asset, digest, source_spec = CANDIDATES[kind]
     model = seed.Model(f"abc-val-{kind}", kind)
@@ -31,17 +35,19 @@ def prepare(kind, write=False):
         specs.append(("abc-customer-orders", "customer_orders", "TABLE"))
 
     class DraftAuthority(seed.SeedSecurity):
-        ACTIONS = frozenset({"a5.read", "a5.create", "b1.read", "c1.read", "c1.register"})
+        ACTIONS = frozenset({"a5.read", "a5.create", "b1.read", "c1.read", "c1.register"}) | (
+            {"a5.publish", "a1.read", "a123.read", "a6.read"} if publish else set())
 
     auth = DraftAuthority(asset, DB, model_version=version)
     auth.scopes = {version.scope(), f"a5/mapping/{mapping_id}", f"c1/source/{seed.SOURCE_ID}",
                    *(f"c1/resource/{rid}" for rid, _, _ in specs)}
+    auth.scopes.update((f"a1/asset/{asset}", ProfessionalRef(AssetKind.B1_MODEL, model.model, model.domain).scope()))
     e = auth.operator
     providers = dict(identity_provider=auth, policy_provider=auth)
     b1 = seed.B1Service(seed.b1_mysql.MySQLRepository(local_connect), **providers)
     package = b1.read_package(e, version)
-    if package["digest"] != digest or package["reviews"]:
-        raise ValueError("Expected the exact unreviewed B1 draft")
+    if package["digest"] != digest or (not publish and package["reviews"]):
+        raise ValueError("Unexpected B1 package state")
     c1 = seed.C1Service(seed.c1_mysql.MySQLRepository(local_connect), **providers)
     source_revision = c1.get_source(e, seed.SOURCE_ID)["revision"]
     resources = {}
@@ -74,16 +80,30 @@ def prepare(kind, write=False):
                else commitment_history_mapping.candidate(anchor, resources["mcp_atp_commitment_history"], resources["customer_orders"]))
     result = {"asset_id": asset, "mapping_id": mapping_id, "digest": candidate_digest(mapping), "published": False}
     if write:
+        approval = MySQLReviewEvidence(local_connect, Path(f"/var/lib/abc-470/{kind}-approval.json"))
+        assets = seed.AssetService(seed.a123_mysql.MySQLRepository(local_connect),
+                                   seed.ProfessionalSources(b1=b1, c1=c1, a5=None), **providers)
+        verifier = seed.B1LifecycleAdapter(b1, reviewer_verifier=approval)
+        life = seed.LifecycleService(seed.a6_mysql.MySQLRepository(local_connect), assets, verifier, **providers)
         a5 = seed.A5Service(seed.a5_mysql.MySQLRepository(local_connect), b1=b1, c1=c1,
-                            structure=seed.StructureProofs(auth, resources, DB), **providers)
+                            structure=seed.StructureProofs(auth, resources, DB),
+                            publication_version=EffectiveVersions(assets, life, verifier).resolve, **providers)
         try:
             existing = a5.get(e, mapping_id)
         except seed.A5Error as exc:
-            if exc.code != "NOT_FOUND":
+            if exc.code != "NOT_FOUND" or publish:
                 raise
             existing = a5.create(e, mapping_id, mapping)
-        if existing.candidate != mapping or a5.get_formal_revision(e, mapping_id) is not None:
+        formal = a5.get_formal_revision(e, mapping_id)
+        if existing.candidate != mapping or existing.revision != 1 or (formal is not None and not publish):
             raise ValueError("Unexpected A5 state; refusing to revise or publish")
+        if publish:
+            if formal is None:
+                formal = a5.publish(e, mapping_id, 1, expected_generation=0,
+                                    expected_candidate_digest=result["digest"], expected_asset_id=asset)
+            if (formal.revision, formal.status) != (1, "PUBLISHED"):
+                raise ValueError("Unexpected A5 publication")
+            result["published"] = True
         result["revision"] = existing.revision
     return result
 
@@ -91,6 +111,8 @@ def prepare(kind, write=False):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("kind", choices=tuple(CANDIDATES))
-    cli.add_argument("--register-draft", action="store_true")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--register-draft", action="store_true")
+    mode.add_argument("--publish-approved", action="store_true")
     args = cli.parse_args()
-    print(json.dumps(prepare(args.kind, args.register_draft)))
+    print(json.dumps(prepare(args.kind, args.register_draft or args.publish_approved, args.publish_approved)))
