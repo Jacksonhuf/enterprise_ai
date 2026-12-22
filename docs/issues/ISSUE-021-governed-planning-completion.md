@@ -12,6 +12,7 @@
 - 运行 `python deployment/local/check_qualified_planning_sources.py`（需本地维护身份），分别检查替代资格、工序日工时。表存在或非空不等于事实已核验；缺失不能解释为零。
 - Q13 `replenishment-gap@v1.2` 只返回原始缺口。不得用替代库存数量推断净缺口。参考 ATP 和历史承诺不能替代此次受控执行。
 - 供应商名称和准时率、历史 ATP 承诺已有本地源库对账，有独立候选映射，尚未对试用主体发布。
+- 本地已用实际生效 B1 模型提取词项并通过正式 B1/A1 接口登记两个未生效候选：供应商 `e6fef189117f4e9985d15d066d84b3db`（摘要 `99ee88069b37611df3113b660f3bbd3ee1fb0edf170e37df024f8a3e75c84fea`），历史承诺 `2b783c735856419d98b9efbc2190c2c2`（摘要 `d85c2be4ca42df972c79ef695a65399081219142c6b35626fe827aa88c94bcb9`）。实查两者均无 A6 事件、无 C2 槽位，未授予读取权限。`deployment/local/prepare_planning_fact_assets.py` 默认只预览；登记不会审核、生效或发布。
 
 ## 完成条件
 
