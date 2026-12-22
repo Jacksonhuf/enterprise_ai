@@ -27,6 +27,7 @@ from cognitive_platform.shared.security_context import Principal, PrincipalKind
 from cognitive_platform.weknora_preprod_host import (
     ExplicitGrantPolicy,
     MySQLReviewEvidence,
+    ReviewedPackageEvidence,
     PreprodDiscoveryScope,
     PreprodModelScope,
     WeKnoraAuthority,
@@ -434,6 +435,31 @@ def test_review_proof_from_approved_row_must_match_effective_a6_event(config) ->
         providers.a4.get_context(evidence, expected.asset_id)
     config.approval_file.write_text(json.dumps(approval | {"revoked": True}), encoding="utf-8")
     assert providers.a4.discover(evidence)["items"] == []
+
+
+def test_supplemental_approval_is_bound_and_rechecked(tmp_path, monkeypatch):
+    base, extra = tmp_path / "base.json", tmp_path / "extra.json"
+    scene = OfflineScene()
+    v = scene.version
+    matched = {"domain": v.key.ref.domain, "model": v.key.ref.object_id, "version": v.key.version, "digest": v.digest}
+    base.write_text(json.dumps(matched | {"digest": "b" * 64}), encoding="utf-8")
+    extra.write_text(json.dumps(matched), encoding="utf-8")
+    called = []
+
+    def verify(self, claim):
+        called.append(self._approval_file)
+        return "delegated live verifier"
+
+    monkeypatch.setattr(MySQLReviewEvidence, "verify", verify)
+    verifier = ReviewedPackageEvidence(None, base, str(extra))
+    claim = SimpleNamespace(key=v.key, digest=v.digest)
+    assert verifier.verify(claim) == "delegated live verifier"
+    assert called == [extra]
+    assert verifier.verify(SimpleNamespace(key=v.key, digest="c" * 64)).decision.value == "UNKNOWN"
+    assert called == [extra]
+    extra.write_text(base.read_text(encoding="utf-8"), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate"):
+        ReviewedPackageEvidence(None, base, str(extra))
 
 
 def test_preprod_host_derives_stable_a4_search_cursor_key() -> None:

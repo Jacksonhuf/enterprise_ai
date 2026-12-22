@@ -85,12 +85,17 @@ def _scalar(value, kind):
     raise C1Error("GRAPH_TYPE_MISMATCH")
 
 
+def _valid_key(key):
+    return (type(key) is GraphKey
+            and all(valid_id(x) for x in (key.source_id, key.resource_id, key.mapping_id))
+            and all(type(x) is int and x > 0 for x in (
+                key.source_revision, key.revision, key.mapping_revision, key.generation)))
+
+
 def _validate(request):
     if type(request) is not GraphRequest or type(request.key) is not GraphKey:
         raise C1Error("INVALID_INPUT")
-    k = request.key
-    _check(all(valid_id(x) for x in (k.source_id, k.resource_id, k.mapping_id))
-           and all(type(x) is int and x > 0 for x in (k.source_revision, k.revision, k.mapping_revision, k.generation))
+    _check(_valid_key(request.key)
            and all(type(x) is str and 0 < len(x) <= 1024 for x in (request.start, request.predicate))
            and request.direction in ("OUT", "IN")
            and all(type(x) is int and 0 < x <= maximum for x, maximum in (
@@ -152,8 +157,7 @@ class C1GraphAccess:
         self._c1, self._policy, self._reader = c1, policy, reader
         self._access = AccessControl(_DelegatedIdentity(identity_provider), policy_provider)
 
-    def _binding(self, evidence, request, structure):
-        key = request.key
+    def _authorized_grant(self, evidence, key, structure):
         action = "c1.graph.inspect" if structure else "c1.graph.read"
         scope = frozenset((f"c1/source/{key.source_id}", f"c1/resource/{key.resource_id}",
                            f"c1/source/{key.source_id}/revision/{key.source_revision}",
@@ -162,13 +166,12 @@ class C1GraphAccess:
         self._access.authorize(evidence, AccessRequest(action, "c1.graph", scope))
         grant = self._policy.resolve(evidence, key)
         if (type(grant) is not GraphGrant or grant.key != key or not grant.evidence_ref
-                or grant.expires <= datetime.now(UTC) or request.direction not in grant.directions
-                or request.predicate != grant.predicate or request.start not in {n[0] for n in grant.nodes}
+                or grant.expires <= datetime.now(UTC)
                 or not grant.version or not 1 <= len(grant.nodes) <= 256 or len(grant.edges) > 512):
             raise AuthorizationDenied()
-        _check(request.depth <= grant.depth and request.nodes <= len(grant.nodes)
-               and request.edges <= len(grant.edges) and request.response_bytes <= grant.response_bytes
-               and request.timeout <= grant.timeout, "GRAPH_LIMIT")
+        return grant
+
+    def _resources(self, evidence, key):
         source = self._c1.get_source(evidence, key.source_id)
         row = self._c1.get_resource(evidence, key.resource_id, source_ids=(key.source_id,))
         location = row["location"]
@@ -176,8 +179,75 @@ class C1GraphAccess:
                 row["source_id"], row["kind"]) == (key.source_id, "NEO4J", key.source_revision,
                 key.resource_id, key.revision, key.source_id, "GRAPH") and source.get("credential_ref")
                and location.get("database") and location.get("subgraph") and location.get("load_batch_id"),
-               "GRAPH_VERSION_MISMATCH")
+                "GRAPH_VERSION_MISMATCH")
+        return source, location
+
+    def _binding(self, evidence, request, structure):
+        key = request.key
+        grant = self._authorized_grant(evidence, key, structure)
+        if (request.direction not in grant.directions or request.predicate != grant.predicate
+                or request.start not in {n[0] for n in grant.nodes}):
+            raise AuthorizationDenied()
+        _check(request.depth <= grant.depth and request.nodes <= len(grant.nodes)
+               and request.edges <= len(grant.edges) and request.response_bytes <= grant.response_bytes
+               and request.timeout <= grant.timeout, "GRAPH_LIMIT")
+        source, location = self._resources(evidence, key)
         return grant, source, location
+
+    def describe(self, evidence, key, *, nodes, edges, response_bytes, timeout):
+        """Derive viable selectors solely from the current read grant, not from graph storage."""
+        _check(_valid_key(key), "INVALID_INPUT")
+        begin = monotonic()
+
+        def live_binding():
+            return self._authorized_grant(evidence, key, False), self._resources(evidence, key)
+
+        binding = live_binding()
+        grant = binding[0]
+        max_depth = min(8, grant.depth)
+        _check(type(max_depth) is int and max_depth >= 1, "GRAPH_UNAVAILABLE")
+        request = GraphRequest(key, grant.nodes[0][0], grant.predicate, "OUT", max_depth,
+                               nodes, edges, response_bytes, timeout)
+        _validate(request)
+        _check(nodes <= len(grant.nodes) and edges <= len(grant.edges)
+               and response_bytes <= grant.response_bytes and timeout <= grant.timeout, "GRAPH_LIMIT")
+
+        # The policy already owns this exact topology. It is only used internally
+        # to avoid suggesting depths that would exceed traversal budgets or cycle.
+        topology = {iri: None for iri, *_ in grant.nodes}
+        links = {iri: dict(start=left, end=right) for iri, left, right in grant.edges}
+        _check(len(topology) == len(grant.nodes) and len(links) == len(grant.edges)
+               and all(left in topology and right in topology for _, left, right in grant.edges),
+               "GRAPH_UNAVAILABLE")
+        starts = []
+        for iri, _, _, business_key in grant.nodes:
+            directions = []
+            for direction in ("OUT", "IN"):
+                if direction not in grant.directions:
+                    continue
+                for depth in range(max_depth, 0, -1):
+                    _check(monotonic() - begin < timeout, "GRAPH_TIMEOUT")
+                    selector = GraphRequest(key, iri, grant.predicate, direction, depth, nodes,
+                                            edges, response_bytes, timeout)
+                    _validate(selector)
+                    try:
+                        _, walked = _walk(selector, topology, links)
+                    except C1Error as exc:
+                        if exc.code not in {"GRAPH_LIMIT", "GRAPH_CYCLE"}:
+                            raise
+                    else:
+                        directions.append(dict(direction=direction, min_depth=1, max_depth=depth,
+                                               has_neighbors=bool(walked)))
+                        break
+            if directions:
+                starts.append(dict(start=iri, business_key=business_key, directions=directions))
+        _check(live_binding() == binding, "GRAPH_CHANGED")
+        _check(monotonic() - begin < timeout, "GRAPH_TIMEOUT")
+        if not starts:
+            return dict(status="UNAVAILABLE", starts=[])
+        return dict(status="AVAILABLE", predicate=grant.predicate, starts=starts,
+                    limits=dict(max_nodes=nodes, max_edges=edges,
+                                max_response_bytes=response_bytes, timeout_seconds=timeout))
 
     def inspect(self, evidence, request):
         return self._execute(evidence, request, True)

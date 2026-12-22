@@ -25,18 +25,17 @@ ASSET = "f5406c9bee6d430992be8ec0c8c88972"
 USER = Principal(PrincipalKind.USER, "42/demo-user")
 APP = Principal(PrincipalKind.APPLICATION, "42/cognara-c1-neo4j-local")
 ASSET_SCOPE = AccessRequest("a4.context.summary", "a4.asset", frozenset({f"a1/asset/{ASSET}"}))
-MAX_PUBLISHED_APPS = 2  # Dedicated graph app and one coordinated pilot.
 
 
-def published_apps(environment, primary=None, additional=None):
-    if primary is None and additional is None:
+def published_apps(environment, primary=None, additional=None, *, shared=None):
+    """Resolve the dedicated app and optional pilot and shared demo apps in test."""
+    ids = [app_id for app_id in (primary, additional, shared) if app_id is not None]
+    if not ids:
         return frozenset()
-    ids = [primary] if additional is None else [primary, additional]
-    if (environment != "test" or len(ids) > MAX_PUBLISHED_APPS
-            or any(app_id is None or re.fullmatch(r"app_[0-9a-f]{24}", app_id) is None
-                   for app_id in ids)
+    if (environment != "test" or primary is None
+            or any(re.fullmatch(r"app_[0-9a-f]{24}", app_id) is None for app_id in ids)
             or len(set(ids)) != len(ids)):
-        raise ValueError("Local C1 fixture needs a primary and at most one distinct pilot app ID in test")
+        raise ValueError("Local C1 fixture requires test, a primary app ID, and distinct exact app IDs")
     return frozenset(Principal(PrincipalKind.APPLICATION, f"42/{app_id}") for app_id in ids)
 
 
@@ -224,7 +223,8 @@ class FixtureContext:
 
 def build_bindings(settings):
     apps = published_apps(settings.environment, os.environ.get("C1_LOCAL_PUBLISHED_APP_ID"),
-                          os.environ.get("C1_LOCAL_PILOT_APP_ID"))
+                          os.environ.get("C1_LOCAL_PILOT_APP_ID"),
+                          shared=os.environ.get("C1_LOCAL_SHARED_APP_ID"))
     bindings = base.build_bindings(settings)
     identity = base.WeKnoraAuthority(base.WeKnoraPreprodConfig.from_environment(settings))
     grant, _ = fixture()

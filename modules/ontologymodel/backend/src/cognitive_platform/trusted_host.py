@@ -198,7 +198,13 @@ def create_app(
     )
     mount_c2_http(app, bindings.providers, runtime)
     if bindings.c1_graph is not None:
-        mount_c1_http(app, bindings.providers, runtime, bindings.c1_graph)
+        def capability_evidence(request: Request) -> object | None:
+            # Discovery must distinguish an unavailable authority from a scope denial.
+            bindings.readiness()
+            return original.a4_evidence(request)
+
+        mount_c1_http(app, bindings.providers, runtime, bindings.c1_graph,
+                      capability_evidence=capability_evidence)
     app.state.trusted_host_environment = resolved.environment
     app.state.trusted_host_audience = resolved.audience
     app.state.trusted_host_routes = compose_route_inventory(app)
@@ -214,6 +220,7 @@ def create_app(
             operation = (
                 "semantic_query" if path == "/c2/v1/semantic-query"
                 else "graph_query" if path == "/c1/v1/graph-query" and bindings.c1_graph is not None
+                else "graph_capabilities" if path == "/c1/v1/graph-capabilities" and bindings.c1_graph is not None
                 else "asset_context" if _A4_CONTEXT.fullmatch(path)
                 else "asset_discover" if path == "/api/a4/assets"
                 else None

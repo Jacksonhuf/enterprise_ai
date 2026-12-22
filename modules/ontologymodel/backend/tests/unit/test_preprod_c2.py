@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import traceback
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -201,6 +202,117 @@ def test_scope_exposes_only_explicit_fields_and_bounded_relationship_targets(tmp
     payload["scope"]["queries"].append(payload["scope"]["queries"][0])
     with pytest.raises(PreprodC2ConfigurationError):
         write_manifest(tmp_path, payload)
+
+
+def test_application_query_override_is_exact_and_never_unions_with_defaults(tmp_path) -> None:
+    payload = manifest_payload(tmp_path)
+    wider = "urn:fixture:customer-order/2"
+    exclusive = "urn:fixture:customer-order/3"
+    base_target = "urn:fixture:finished-item/A100"
+    shared_target = "urn:fixture:finished-item/A200"
+    payload["scope"]["queries"] = [
+        {"object_item": "customer-order", "operation": "COUNT", "subjects": [SUBJECT]},
+        {"object_item": "customer-order", "operation": "LIST", "field_item": "quantity", "subjects": [SUBJECT]},
+        {"object_item": "customer-order", "operation": "LIST", "field_item": "orders", "subjects": [exclusive], "objects": [base_target]},
+    ]
+    payload["scope"]["applications"] = ["3/fixture-app", "3/shared-app", "3/denied-app"]
+    payload["scope"]["application_queries"] = {
+        "3/shared-app": [
+            {"object_item": "customer-order", "operation": "COUNT", "subjects": [SUBJECT, wider]},
+            {"object_item": "customer-order", "operation": "LIST", "field_item": "orders", "subjects": [SUBJECT, wider], "objects": [shared_target]},
+        ],
+        "3/denied-app": [],
+    }
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    ports = PreprodC2Ports(path, lambda: pytest.fail("unexpected database access"))
+    shared = context(application="3/shared-app")
+    count = request(subject=None)
+    edge = request(subject=None, field_item="orders", operation="LIST")
+    quantity = request(field_item="quantity", operation="LIST")
+
+    assert ports.resolve_scope(None, context(), count).subjects == (SUBJECT,)
+    assert ports.resolve_scope(None, context(), request(subject=wider)) is None
+    assert ports.resolve_scope(None, context(), quantity) is not None
+    assert ports.resolve_scope(None, context(), edge).subjects == (exclusive,)
+    assert ports.resolve_scope(None, context(), edge).objects == (base_target,)
+    assert ports.resolve_scope(None, shared, count).subjects == (SUBJECT, wider)
+    assert ports.resolve_scope(None, shared, edge).subjects == (SUBJECT, wider)
+    assert ports.resolve_scope(None, shared, edge).objects == (shared_target,)
+    assert ports.resolve_scope(None, shared, request(subject=exclusive, field_item="orders", operation="LIST")) is None
+    assert ports.resolve_scope(None, shared, quantity) is None
+    assert ports.resolve_scope(None, context(application="3/denied-app"), count) is None
+
+
+def test_application_override_never_falls_back_to_legacy_scope_or_bypasses_guards(tmp_path) -> None:
+    payload = manifest_payload(tmp_path)
+    payload["scope"]["applications"] += ["3/shared-app", "3/empty-app"]
+    payload["scope"]["application_queries"] = {
+        "3/shared-app": [
+            {"object_item": "customer-order", "operation": "LIST", "field_item": "quantity", "subjects": [SUBJECT]},
+        ],
+        "3/empty-app": [],
+    }
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    ports = PreprodC2Ports(path, lambda: pytest.fail("unexpected database access"))
+    shared = context(application="3/shared-app")
+    agent = SecurityContext(CallMode.DELEGATED, shared.user, Principal(PrincipalKind.AGENT, shared.client.subject), "fixture")
+    list_quantity = request(field_item="quantity", operation="LIST")
+
+    assert ports.resolve_scope(None, context(), request()) is not None
+    assert ports.resolve_scope(None, shared, list_quantity) is not None
+    assert ports.resolve_scope(None, shared, request()) is None
+    assert ports.resolve_scope(None, context(application="3/empty-app"), request()) is None
+    assert ports.resolve_scope(None, context(user="3/not-allowed", application="3/shared-app"), list_quantity) is None
+    assert ports.resolve_scope(None, context(application="3/shared-app-extra"), list_quantity) is None
+    assert ports.resolve_scope(None, shared, request(ref=config(2), field_item="quantity", operation="LIST")) is None
+    assert ports.resolve_scope(None, agent, list_quantity) is None
+
+
+@pytest.mark.parametrize("invalid_override", [None, [], {"3/not-allowed": []}, {"3/fixture-app": {}}, {"3/fixture-app": [None]}])
+def test_manifest_rejects_invalid_application_query_overrides(tmp_path, invalid_override) -> None:
+    payload = manifest_payload(tmp_path)
+    payload["scope"]["application_queries"] = invalid_override
+
+    with pytest.raises(PreprodC2ConfigurationError, match="^C2 deployment manifest is invalid$"):
+        write_manifest(tmp_path, payload)
+
+
+@pytest.mark.parametrize("copies", [2, 33])
+def test_application_override_rejects_duplicate_or_excessive_query_keys(tmp_path, copies) -> None:
+    payload = manifest_payload(tmp_path)
+    query = {"object_item": "customer-order", "operation": "COUNT", "subjects": [SUBJECT]}
+    payload["scope"]["application_queries"] = {"3/fixture-app": [query] * copies}
+
+    with pytest.raises(PreprodC2ConfigurationError):
+        write_manifest(tmp_path, payload)
+
+
+def test_manifest_rejects_duplicate_application_override_members(tmp_path) -> None:
+    payload = manifest_payload(tmp_path)
+    payload["scope"]["application_queries"] = {"3/fixture-app": []}
+    raw = json.dumps(payload).replace('"3/fixture-app": []', '"3/fixture-app": [], "3/fixture-app": []')
+    path = tmp_path / "manifest.json"
+    path.write_text(raw, encoding="utf-8")
+
+    with pytest.raises(PreprodC2ConfigurationError):
+        PreprodC2Manifest.load(path)
+
+
+def test_invalid_application_scope_diagnostics_redact_input(tmp_path) -> None:
+    payload = manifest_payload(tmp_path)
+    secret = "private-application-scope-not-an-iri"
+    payload["scope"]["application_queries"] = {
+        "3/fixture-app": [
+            {"object_item": "customer-order", "operation": "COUNT", "subjects": [secret]},
+        ],
+    }
+
+    with pytest.raises(PreprodC2ConfigurationError) as caught:
+        write_manifest(tmp_path, payload)
+
+    assert secret not in "".join(traceback.format_exception(caught.value))
 
 
 def test_execution_references_bind_the_authorized_current_runtime_and_manifest(tmp_path) -> None:

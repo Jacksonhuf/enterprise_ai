@@ -41,7 +41,7 @@ from cognitive_platform.domains.c_resources.c2_model import (
     Scope,
 )
 from cognitive_platform.domains.c_resources.c2_ontop import Deployment
-from cognitive_platform.shared.security_context import SecurityContext
+from cognitive_platform.shared.security_context import PrincipalKind, SecurityContext
 
 
 class PreprodC2ConfigurationError(ValueError):
@@ -102,23 +102,31 @@ class PreprodC2Manifest:
     audit_file: Path
     class_iri: str
     query_scopes: tuple[QueryScope, ...] = ()
+    application_queries: tuple[tuple[str, tuple[QueryScope, ...]], ...] = ()
+    count_object_item: str = "customer-order"
 
     @classmethod
     def load(cls, path: Path) -> "PreprodC2Manifest":
         try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_members)
             scope = raw["scope"]
             connection = raw["connection"]
-            query_scopes = scope.get("queries", [])
-            if type(query_scopes) is not list or len(query_scopes) > 32:
-                raise ValueError("invalid C2 query scopes")
+            if type(scope) is not dict:
+                raise ValueError("invalid C2 scope")
+            applications = tuple(_strings(scope["applications"]))
+            application_queries = scope.get("application_queries", {})
+            if (
+                type(application_queries) is not dict
+                or not application_queries.keys() <= set(applications)
+            ):
+                raise ValueError("invalid C2 application query scopes")
             return cls(
                 asset_id=_string(raw["asset_id"], 32),
                 mapping_id=_string(raw["mapping_id"], 64),
                 query_id=_string(raw["query_id"], 64),
                 tenant_id=_string(scope["tenant_id"], 20),
                 users=tuple(_strings(scope["users"])),
-                applications=tuple(_strings(scope["applications"])),
+                applications=applications,
                 subject_iris=tuple(_strings(scope["subject_iris"])),
                 config=ConfigRef.model_validate(raw["config"]),
                 binding=Binding.model_validate(raw["binding"]),
@@ -131,15 +139,31 @@ class PreprodC2Manifest:
                 dependency_revision=_string(raw["dependency_revision"], 64),
                 audit_file=Path(_string(raw["audit_file"], 512)),
                 class_iri=_IRI.validate_python(raw["class_iri"]),
-                query_scopes=tuple(QueryScope.load(item) for item in query_scopes),
+                count_object_item=_string(raw.get("count_object_item", "customer-order"), 64),
+                query_scopes=_query_scopes(scope.get("queries", [])),
+                application_queries=tuple(
+                    (app, _query_scopes(queries)) for app, queries in application_queries.items()
+                ),
             )
-        except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
-            raise PreprodC2ConfigurationError("C2 deployment manifest is invalid") from exc
+        except (OSError, KeyError, TypeError, ValueError):
+            # Validation errors can contain raw input, including other applications' scopes.
+            raise PreprodC2ConfigurationError("C2 deployment manifest is invalid") from None
 
     def __post_init__(self) -> None:
-        query_keys = [query.key for query in self.query_scopes]
-        if len(set(query_keys)) != len(query_keys):
-            raise PreprodC2ConfigurationError("C2 deployment manifest contains duplicate query scopes")
+        try:
+            Query(object_item=self.count_object_item, operation="COUNT")
+        except ValueError:
+            raise PreprodC2ConfigurationError("Invalid C2 count object selector") from None
+        app_ids = [app for app, _ in self.application_queries]
+        if len(set(app_ids)) != len(app_ids) or not set(app_ids) <= set(self.applications):
+            raise PreprodC2ConfigurationError(
+                "C2 deployment manifest contains invalid application query scopes"
+            )
+        for scopes in (self.query_scopes, *(scopes for _, scopes in self.application_queries)):
+            if len({query.key for query in scopes}) != len(scopes):
+                raise PreprodC2ConfigurationError(
+                    "C2 deployment manifest contains duplicate query scopes"
+                )
         if (self.config.key.asset_id != self.asset_id or self.config.key.mapping_id != self.mapping_id
                 or self.binding.config != self.config or not self.subject_iris
                 or re.fullmatch(r"[a-f0-9]{64}", self.dependency_revision) is None
@@ -168,6 +192,23 @@ class PreprodC2Manifest:
             and context.client.subject in self.applications
             and context.client.subject.startswith(tenant)
         )
+
+    def queries_for_application(self, application: str) -> tuple[QueryScope, ...] | None:
+        """Return the exact override; only None means that no override exists."""
+        return next((scopes for app, scopes in self.application_queries if app == application), None)
+
+
+def _unique_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate C2 manifest member")
+    return result
+
+
+def _query_scopes(raw: Any) -> tuple[QueryScope, ...]:
+    if type(raw) is not list or len(raw) > 32:
+        raise ValueError("invalid C2 query scopes")
+    return tuple(QueryScope.load(item) for item in raw)
 
 
 def _string(value: Any, maximum: int) -> str:
@@ -213,7 +254,7 @@ class PreprodC2Ports:
             def execute_semantic_query(self, evidence, request):
                 return providers.c2_query.execute_semantic_query(evidence, request)
 
-        query = Query(object_item="customer-order", operation="COUNT")
+        query = Query(object_item=manifest.count_object_item, operation="COUNT")
         fixed = _FixedQuery(manifest.query_id, query)
         self._queries = C2CountQueries(Provider(), manifest.key, fixed, query)
         self._compatibility = ExactCompatibility(_CompatibilityLookup(self._queries, manifest.dependency_revision))
@@ -308,17 +349,23 @@ class PreprodC2Ports:
 
     def resolve_scope(self, evidence, context, request: QueryRequest) -> Scope | None:
         manifest = self.manifest
-        if not manifest.permits(context) or request.config != manifest.config:
+        client = context.client
+        if client is None or not manifest.permits(context) or request.config != manifest.config:
             return None
         query = request.query
-        if manifest.query_scopes:
+        query_scopes = manifest.queries_for_application(client.subject)
+        if query_scopes is None:
+            query_scopes = manifest.query_scopes or None
+        elif client.kind is not PrincipalKind.APPLICATION:
+            return None
+        if query_scopes is not None:
             key = (query.object_item, query.field_item, query.operation)
-            allowed = next((item for item in manifest.query_scopes if item.key == key), None)
+            allowed = next((item for item in query_scopes if item.key == key), None)
             if allowed is None:
                 return None
             subjects, objects = allowed.subjects, allowed.objects
         else:
-            if query.object_item != "customer-order" or query.field_item is not None:
+            if query.object_item != manifest.count_object_item or query.field_item is not None:
                 return None
             subjects, objects = manifest.subject_iris, ()
         if query.subject is not None and query.subject not in subjects:

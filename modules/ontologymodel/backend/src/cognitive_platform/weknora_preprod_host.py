@@ -42,6 +42,7 @@ from cognitive_platform.domains.b_cognition.b32_model import B3Reference
 from cognitive_platform.domains.c_resources.c2_model import Limits
 from cognitive_platform.domains.g_governance.access_control import AccessRequest, Grant
 from cognitive_platform.preprod_c2 import PreprodC2Ports
+from cognitive_platform.preprod_c2_registry import PreprodC2Registry
 from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import (
     CallMode,
@@ -408,6 +409,23 @@ class ExplicitGrantPolicy:
         ):
             raise AuthorizationDenied()
         self._c2 = c2
+        additional_c2 = raw.get("additional_c2", []) if type(raw) is dict else []
+        if (type(additional_c2) is not list or len(additional_c2) > 7 or any(
+                type(binding) is not dict
+                or not all(isinstance(binding.get(name), str)
+                           and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", binding[name])
+                           for name in ("mapping_id", "query_id", "source_id"))
+                or re.fullmatch(r"[a-f0-9]{32}", str(binding.get("asset_id", ""))) is None
+                or re.fullmatch(r"[a-f0-9]{64}", str(binding.get("dependency_revision", ""))) is None
+                or type(binding.get("resource_ids")) is not list
+                or not 1 <= len(binding["resource_ids"]) <= 32
+                or not all(isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", value)
+                           for value in binding["resource_ids"])
+                for binding in additional_c2)):
+            raise AuthorizationDenied()
+        c2_bindings = ([c2] if c2 is not None else []) + additional_c2
+        if len({binding["asset_id"] for binding in c2_bindings}) != len(c2_bindings):
+            raise AuthorizationDenied()
         principals = raw.get("principals") if type(raw) is dict else None
         if type(principals) is not dict:
             raise AuthorizationDenied()
@@ -458,23 +476,25 @@ class ExplicitGrantPolicy:
                 ):
                     target = (action, resource)
                     by_target[target] = by_target.get(target, frozenset()) | {scope}
-            if c2 is not None and c2["asset_id"] in assets:
-                asset_scope = f"a1/asset/{c2['asset_id']}"
-                mapping_scope = f"a5/mapping/{c2['mapping_id']}"
-                source_scope = f"c1/source/{c2['source_id']}"
-                resource_scopes = frozenset(f"c1/resource/{value}" for value in c2["resource_ids"])
+            for binding in c2_bindings:
+                if binding["asset_id"] not in assets:
+                    continue
+                asset_scope = f"a1/asset/{binding['asset_id']}"
+                mapping_scope = f"a5/mapping/{binding['mapping_id']}"
+                source_scope = f"c1/source/{binding['source_id']}"
+                resource_scopes = frozenset(f"c1/resource/{value}" for value in binding["resource_ids"])
                 dependency_scope = (
-                    f"a4/dependency/be08.query/{c2['query_id']}/{c2['dependency_revision']}"
+                    f"a4/dependency/be08.query/{binding['query_id']}/{binding['dependency_revision']}"
                 )
                 c2_scopes = frozenset((asset_scope, mapping_scope))
-                by_target[("c2.read", "c2.runtime")] = c2_scopes
-                by_target[("c2.query", "c2.runtime")] = c2_scopes
-                by_target[("c1.read", "c1.metadata")] = frozenset((source_scope,)) | resource_scopes
-                by_target[("a5.read", "a5.mapping")] = frozenset((mapping_scope,)) | resource_scopes
-                by_target[("a5.derive", "a5.mapping")] = frozenset((mapping_scope,)) | resource_scopes
-                by_target[("a4.execution.references", "a4.asset")] = frozenset(
-                    (asset_scope, dependency_scope)
-                )
+                for target, approved in {
+                    ("c2.read", "c2.runtime"): c2_scopes, ("c2.query", "c2.runtime"): c2_scopes,
+                    ("c1.read", "c1.metadata"): {source_scope} | resource_scopes,
+                    ("a5.read", "a5.mapping"): {mapping_scope} | resource_scopes,
+                    ("a5.derive", "a5.mapping"): {mapping_scope} | resource_scopes,
+                    ("a4.execution.references", "a4.asset"): {asset_scope, dependency_scope},
+                }.items():
+                    by_target[target] = by_target.get(target, frozenset()) | approved
             grants[subject] = by_target
         self._loaded, self._mtime = grants, modified
         return grants
@@ -637,6 +657,32 @@ class MySQLReviewEvidence:
         except Exception:
             return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
         return ReviewerAuthorization(claim, ReviewDecision.ALLOW, reference)
+
+
+class ReviewedPackageEvidence:
+    """Route approval verification by exact reviewed package; never union claims."""
+
+    def __init__(self, connect, base: Path, extras: str):
+        extra_paths = tuple(Path(p.strip()) for p in extras.split(",") if p.strip()) if extras else ()
+        if len(extra_paths) > 7 or any(not p.is_absolute() for p in extra_paths):
+            raise WeKnoraPreprodConfigurationError("Invalid supplemental B1 approval paths")
+        self._verifiers = {}
+        try:
+            for path in (base, *extra_paths):
+                data = json.loads(path.read_text(encoding="utf-8"))
+                key = tuple(data[k] for k in ("domain", "model", "version", "digest"))
+                if not all(isinstance(k, str) and k for k in key) or key in self._verifiers:
+                    raise ValueError
+                self._verifiers[key] = MySQLReviewEvidence(connect, path)
+        except (OSError, KeyError, TypeError, ValueError):
+            raise WeKnoraPreprodConfigurationError("Invalid or duplicate B1 approval binding") from None
+
+    def verify(self, claim: ReviewClaim) -> ReviewerAuthorization:
+        key = (claim.key.ref.domain, claim.key.ref.object_id, claim.key.version, claim.digest)
+        verifier = self._verifiers.get(key)
+        # The selected verifier rereads its file and validates revocation, live
+        # clock, review revision and SQL actors; a replaced file cannot add scope.
+        return verifier.verify(claim) if verifier else ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
 
 
 class _ReadOnlyOptionalPorts:
@@ -813,9 +859,16 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         return _connect(projection_config)
 
     c2_manifest = os.getenv("ABC_C2_MANIFEST_FILE", "").strip()
-    c2_ports = PreprodC2Ports(Path(c2_manifest), connect) if c2_manifest else None
+    c2_manifests = os.getenv("ABC_C2_MANIFEST_FILES", "").strip()
+    if c2_manifest and c2_manifests:
+        raise WeKnoraPreprodConfigurationError("Configure only one C2 manifest setting")
+    c2_ports = (PreprodC2Registry.from_setting(c2_manifests, connect) if c2_manifests else
+                PreprodC2Ports(Path(c2_manifest), connect) if c2_manifest else None)
     optional = c2_ports or dependencies
     reviews = A6ProfessionalReviews(connect)
+    extra_approval_files = os.getenv("ABC_PREPROD_EXTRA_APPROVAL_FILES", "").strip()
+    b1_approval = (ReviewedPackageEvidence(connect, config.approval_file, extra_approval_files)
+                   if extra_approval_files else MySQLReviewEvidence(connect, config.approval_file))
 
     providers = build_abc_providers(
         connections=AbcConnections(
@@ -825,7 +878,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         identity_provider=authority,
         policy_provider=policy,
         discovery_scope=PreprodDiscoveryScope(authority, policy),
-        reviewer_verifier=MySQLReviewEvidence(connect, config.approval_file),
+        reviewer_verifier=b1_approval,
         structure_reader=optional,
         resource_readiness=optional,
         deployment_resolver=c2_ports.deployment_resolver if c2_ports is not None else dependencies,

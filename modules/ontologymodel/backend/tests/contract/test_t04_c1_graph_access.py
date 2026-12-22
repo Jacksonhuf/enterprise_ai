@@ -133,6 +133,7 @@ def test_no_partial_disclosure(ledger, case, monkeypatch):
 
 
 GRAPH_ROUTE = "/c1/v1/graph-query"
+DESCRIPTION_ROUTE = "/c1/v1/graph-capabilities"
 ASSET = "01" * 16
 ASSET_SCOPE = f"a1/asset/{ASSET}"
 BODY = dict(asset_id=ASSET, start="urn:A", predicate="urn:next", direction="OUT", depth=2)
@@ -180,6 +181,7 @@ def test_graph_http_is_opt_in(http_graph):
     app = http_graph.app(replace(http_graph.bindings, c1_graph=None))
     with TestClient(app) as client:
         assert client.post(GRAPH_ROUTE, json=BODY, headers=HEADERS).status_code == 404
+        assert client.post(DESCRIPTION_ROUTE, json={"asset_id": ASSET}, headers=HEADERS).status_code == 404
     http_graph.resolve.assert_not_called()
 
 
@@ -198,6 +200,84 @@ def test_graph_http_returns_exact_facts_and_proof(http_graph, ledger):
     expected = ledger.port.read(ledger.evidence, ledger.query)
     expected.pop("observed_at")
     assert facts == expected
+
+
+def test_graph_capabilities_describes_only_live_selectors_without_reading_graph(http_graph, ledger):
+    response = http_graph.client.post(DESCRIPTION_ROUTE, json={"asset_id": ASSET}, headers=HEADERS)
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    capabilities = response.json()
+    assert capabilities == {
+        "asset_id": ASSET, "status": "AVAILABLE", "predicate": "urn:next",
+        "starts": [dict(start=f"urn:{key}", business_key=key, directions=[
+            dict(direction="OUT", min_depth=1, max_depth=2, has_neighbors=key != "C"),
+            dict(direction="IN", min_depth=1, max_depth=2, has_neighbors=key != "A"),
+        ]) for key in "ABC"],
+        "limits": dict(max_nodes=3, max_edges=2, max_response_bytes=4096, timeout_seconds=2),
+    }
+    ledger.reader.read.assert_not_called()
+    assert http_graph.resolve.call_count == 2
+    candidate = capabilities["starts"][-1]
+    selector = next(direction for direction in candidate["directions"] if direction["has_neighbors"])
+    result = http_graph.client.post(GRAPH_ROUTE, json=dict(
+        asset_id=capabilities["asset_id"], start=candidate["start"], predicate=capabilities["predicate"],
+        direction=selector["direction"], depth=selector["max_depth"],
+    ), headers=HEADERS)
+    assert result.status_code == 200
+    assert len(result.json()["edges"]) == 2
+
+
+def test_graph_capabilities_reflects_grant_and_budget_without_caching(http_graph, ledger):
+    ledger.policy.resolve.return_value = replace(ledger.grant, directions=("OUT",))
+    http_graph.target = replace(http_graph.target, nodes=2, edges=1)
+    http_graph.resolve.side_effect = None
+    http_graph.resolve.return_value = http_graph.target
+    response = http_graph.client.post(DESCRIPTION_ROUTE, json={"asset_id": ASSET}, headers=HEADERS)
+    assert response.status_code == 200
+    a, b, c = response.json()["starts"]
+    assert a["directions"] == [dict(direction="OUT", min_depth=1, max_depth=1, has_neighbors=True)]
+    assert b["directions"] == [dict(direction="OUT", min_depth=1, max_depth=2, has_neighbors=True)]
+    assert c["directions"] == [dict(direction="OUT", min_depth=1, max_depth=2, has_neighbors=False)]
+    del ledger.auth.policy[ledger.auth.user][("c1.graph.read", "c1.graph")]
+    response = http_graph.client.post(DESCRIPTION_ROUTE, json={"asset_id": ASSET}, headers=HEADERS)
+    assert_http_error(response, 403, "AUTHORIZATION_DENIED")
+    ledger.reader.read.assert_not_called()
+
+
+def test_graph_capabilities_never_return_a_partial_oversize_catalog(http_graph, ledger):
+    iri, label, key, _ = ledger.grant.nodes[0]
+    ledger.policy.resolve.return_value = replace(
+        ledger.grant, nodes=((iri, label, key, "甲" * (64 * 1024)), *ledger.grant.nodes[1:]),
+    )
+    response = http_graph.client.post(DESCRIPTION_ROUTE, json={"asset_id": ASSET}, headers=HEADERS)
+    assert_http_error(response, 429, "GRAPH_LIMIT")
+    ledger.reader.read.assert_not_called()
+
+
+@pytest.mark.parametrize("case", ["no_delegation", "unknown_asset", "app", "expired", "scope_changed", "extra", "unready"])
+def test_graph_capabilities_denies_before_disclosing_selectors(http_graph, ledger, case):
+    payload, headers = {"asset_id": ASSET}, HEADERS
+    status, code = 403, "AUTHORIZATION_DENIED"
+    if case == "no_delegation":
+        headers = {"Authorization": HEADERS["Authorization"]}
+        status = 401
+    if case == "unknown_asset":
+        payload = {"asset_id": "02" * 16}
+    if case == "app":
+        del ledger.auth.policy[ledger.auth.app][("c1.graph.read", "c1.graph")]
+    if case == "expired":
+        ledger.policy.resolve.return_value = replace(ledger.grant, expires=datetime.now(UTC))
+    if case == "scope_changed":
+        ledger.policy.resolve.side_effect = [ledger.grant, replace(ledger.grant, directions=("OUT",))]
+        status, code = 409, "GRAPH_CHANGED"
+    if case == "extra":
+        payload["start"] = "urn:foreign"
+        status, code = 400, "INVALID_REQUEST"
+    if case == "unready":
+        http_graph.readiness.side_effect = OSError("private readiness details")
+        status, code = 503, "GRAPH_UNAVAILABLE"
+    assert_http_error(http_graph.client.post(DESCRIPTION_ROUTE, json=payload, headers=headers), status, code)
+    ledger.reader.read.assert_not_called()
 
 
 @pytest.mark.parametrize("mutation", [
