@@ -1,0 +1,2447 @@
+{
+  "profile": "0.14.0",
+  "scope": "合成契约样本。W01–09 顺序回放。其余为 W09 后的独立快照，W29–34 按同一工作稿回放，W37 继承 W22 的受限目标视图。actor 由测试宿主注入，不进入请求。W18 与 W36 故意违反输入结构。W06 保留原操作回执 ID。",
+  "cases": [
+    {
+      "id": "W01",
+      "actor": "editor",
+      "op": "wbSearch",
+      "headers": {
+        "X-Request-ID": "W01"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "limit": 20
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "差旅核对经验",
+            "selector": {
+              "asset_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "object_id": "exp-02",
+              "revision": 1,
+              "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            "draft_revision": null,
+            "display_status": "EFFECTIVE",
+            "allowed_actions": [
+              "read",
+              "revise"
+            ]
+          },
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "差旅核对经验",
+            "selector": {
+              "draft_id": "work-travel-02"
+            },
+            "draft_revision": 2,
+            "display_status": "PENDING",
+            "allowed_actions": [
+              "read",
+              "save"
+            ]
+          }
+        ],
+        "total": 2,
+        "next_cursor": null,
+        "can_create": true
+      }
+    },
+    {
+      "id": "W02",
+      "actor": "editor",
+      "op": "wbPick",
+      "headers": {
+        "X-Request-ID": "W02"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "position": "insights",
+        "query": "期间",
+        "parent": {
+          "source": "B1",
+          "domain": "finance",
+          "model": "expense",
+          "version": "v1",
+          "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "iri": "urn:finance:Expense",
+          "kind": "CLASS"
+        }
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "label": "报销申请.归属期间",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            }
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "W03",
+      "actor": "editor",
+      "op": "wbCreate",
+      "headers": {
+        "X-Request-ID": "W03",
+        "Idempotency-Key": "create-01"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "集中报销核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "draft_id": "work-budget-01",
+        "draft_revision": 1,
+        "display_status": "PENDING",
+        "allowed_actions": [
+          "read",
+          "save"
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.background",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ],
+        "request_id": "W03"
+      }
+    },
+    {
+      "id": "W04",
+      "actor": "editor",
+      "op": "wbSelector",
+      "headers": {
+        "X-Request-ID": "W04"
+      },
+      "request": {
+        "draft_id": "work-budget-01"
+      },
+      "status": 200,
+      "response": {
+        "row": {
+          "domain_id": "finance",
+          "kind": "B31_EXPERIENCE",
+          "name": "集中报销核对经验",
+          "selector": {
+            "draft_id": "work-budget-01"
+          },
+          "draft_revision": 1,
+          "display_status": "PENDING",
+          "allowed_actions": [
+            "read",
+            "save"
+          ]
+        },
+        "base": null,
+        "owner_display": "编制人甲",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.background",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W05",
+      "actor": "editor",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W05",
+        "Idempotency-Key": "save-01"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "集中报销核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 1
+      },
+      "status": 200,
+      "response": {
+        "draft_id": "work-budget-01",
+        "draft_revision": 2,
+        "display_status": "PENDING",
+        "allowed_actions": [
+          "read",
+          "save"
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ],
+        "request_id": "W05"
+      }
+    },
+    {
+      "id": "W06",
+      "actor": "editor",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W06",
+        "Idempotency-Key": "save-01"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "集中报销核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 1
+      },
+      "status": 200,
+      "response": {
+        "draft_id": "work-budget-01",
+        "draft_revision": 2,
+        "display_status": "PENDING",
+        "allowed_actions": [
+          "read",
+          "save"
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ],
+        "request_id": "W05"
+      }
+    },
+    {
+      "id": "W07",
+      "actor": "editor",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W07",
+        "Idempotency-Key": "save-01"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "不同载荷",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 1
+      },
+      "status": 409,
+      "response": {
+        "request_id": "W07",
+        "error": {
+          "code": "IDEMPOTENCY_CONFLICT",
+          "message": "请核对请求或刷新版本"
+        }
+      }
+    },
+    {
+      "id": "W08",
+      "actor": "editor",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W08",
+        "Idempotency-Key": "save-02"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "第二窗口修订",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 1
+      },
+      "status": 409,
+      "response": {
+        "request_id": "W08",
+        "error": {
+          "code": "REVISION_CONFLICT",
+          "message": "请核对请求或刷新版本"
+        }
+      }
+    },
+    {
+      "id": "W09",
+      "actor": "editor",
+      "op": "wbSelector",
+      "headers": {
+        "X-Request-ID": "W09"
+      },
+      "request": {
+        "draft_id": "work-budget-01"
+      },
+      "status": 200,
+      "response": {
+        "row": {
+          "domain_id": "finance",
+          "kind": "B31_EXPERIENCE",
+          "name": "集中报销核对经验",
+          "selector": {
+            "draft_id": "work-budget-01"
+          },
+          "draft_revision": 2,
+          "display_status": "PENDING",
+          "allowed_actions": [
+            "read",
+            "save"
+          ]
+        },
+        "base": null,
+        "owner_display": "编制人甲",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W10",
+      "actor": "reader",
+      "op": "wbSearch",
+      "headers": {
+        "X-Request-ID": "W10"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "limit": 20
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "差旅核对经验",
+            "selector": {
+              "asset_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "object_id": "exp-02",
+              "revision": 1,
+              "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            "draft_revision": null,
+            "display_status": "EFFECTIVE",
+            "allowed_actions": [
+              "read"
+            ]
+          },
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "集中报销核对经验",
+            "selector": {
+              "draft_id": "work-budget-01"
+            },
+            "draft_revision": 2,
+            "display_status": "PENDING",
+            "allowed_actions": [
+              "read",
+              "save"
+            ]
+          },
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "差旅核对经验",
+            "selector": {
+              "draft_id": "work-travel-02"
+            },
+            "draft_revision": 2,
+            "display_status": "PENDING",
+            "allowed_actions": [
+              "read",
+              "save"
+            ]
+          }
+        ],
+        "total": 3,
+        "next_cursor": null,
+        "can_create": false
+      }
+    },
+    {
+      "id": "W11",
+      "actor": "reader",
+      "op": "wbCreate",
+      "headers": {
+        "X-Request-ID": "W11",
+        "Idempotency-Key": "other-01"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "集中报销核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ]
+      },
+      "status": 403,
+      "response": {
+        "request_id": "W11",
+        "error": {
+          "code": "ACTION_DENIED",
+          "message": "当前无权执行此操作"
+        }
+      }
+    },
+    {
+      "id": "W12",
+      "actor": "no_resource_grant",
+      "op": "wbSearch",
+      "headers": {
+        "X-Request-ID": "W12"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "limit": 20
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "集中报销核对经验",
+            "selector": {
+              "draft_id": "work-budget-01"
+            },
+            "draft_revision": 2,
+            "display_status": "PENDING",
+            "allowed_actions": [
+              "read",
+              "save"
+            ]
+          },
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "差旅核对经验",
+            "selector": {
+              "draft_id": "work-travel-02"
+            },
+            "draft_revision": 2,
+            "display_status": "PENDING",
+            "allowed_actions": [
+              "read",
+              "save"
+            ]
+          }
+        ],
+        "total": 2,
+        "next_cursor": null,
+        "can_create": false
+      }
+    },
+    {
+      "id": "W13",
+      "actor": "foreign_tenant",
+      "op": "wbSelector",
+      "headers": {
+        "X-Request-ID": "W13"
+      },
+      "request": {
+        "draft_id": "work-budget-01"
+      },
+      "status": 404,
+      "response": {
+        "request_id": "W13",
+        "error": {
+          "code": "ASSET_UNAVAILABLE",
+          "message": "内容不可用"
+        }
+      }
+    },
+    {
+      "id": "W14",
+      "actor": "session_revoked",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W14",
+        "Idempotency-Key": "save-01"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "集中报销核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 1
+      },
+      "status": 401,
+      "response": {
+        "request_id": "W14",
+        "error": {
+          "code": "AUTHENTICATION_REQUIRED",
+          "message": "请重新登录"
+        }
+      }
+    },
+    {
+      "id": "W15",
+      "actor": "no_session",
+      "op": "wbSearch",
+      "headers": {
+        "X-Request-ID": "W15"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "limit": 20
+      },
+      "status": 401,
+      "response": {
+        "request_id": "W15",
+        "error": {
+          "code": "AUTHENTICATION_REQUIRED",
+          "message": "请重新登录"
+        }
+      }
+    },
+    {
+      "id": "W16",
+      "actor": "editor",
+      "op": "wbSearch",
+      "headers": {
+        "X-Request-ID": "W16"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "limit": 20,
+        "cursor": "expired"
+      },
+      "status": 409,
+      "response": {
+        "request_id": "W16",
+        "error": {
+          "code": "CURSOR_EXPIRED",
+          "message": "请核对请求或刷新版本"
+        }
+      }
+    },
+    {
+      "id": "W17",
+      "actor": "editor",
+      "op": "wbCreate",
+      "headers": {
+        "X-Request-ID": "W17",
+        "Idempotency-Key": "badref"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "集中报销核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": []
+      },
+      "status": 422,
+      "response": {
+        "request_id": "W17",
+        "error": {
+          "code": "UNRESOLVED_REFERENCE",
+          "message": "请检查输入"
+        }
+      }
+    },
+    {
+      "id": "W18",
+      "actor": "editor",
+      "op": "wbCreate",
+      "headers": {
+        "X-Request-ID": "W18",
+        "Idempotency-Key": "badowner"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "集中报销核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "owner": "other"
+      },
+      "status": 400,
+      "response": {
+        "request_id": "W18",
+        "error": {
+          "code": "INVALID_REQUEST",
+          "message": "请求格式不正确"
+        }
+      }
+    },
+    {
+      "id": "W19",
+      "actor": "editor",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W19",
+        "Idempotency-Key": "save-03"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "集中报销核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 2
+      },
+      "status": 503,
+      "response": {
+        "request_id": "W19",
+        "error": {
+          "code": "COMMIT_UNKNOWN",
+          "message": "暂时无法确认结果"
+        }
+      }
+    },
+    {
+      "id": "W20",
+      "actor": "editor",
+      "op": "wbSearch",
+      "headers": {
+        "X-Request-ID": "W20"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "limit": 20,
+        "display_status": "PENDING"
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "集中报销核对经验",
+            "selector": {
+              "draft_id": "work-budget-01"
+            },
+            "draft_revision": 2,
+            "display_status": "PENDING",
+            "allowed_actions": [
+              "read",
+              "save"
+            ]
+          },
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "差旅核对经验",
+            "selector": {
+              "draft_id": "work-travel-02"
+            },
+            "draft_revision": 2,
+            "display_status": "PENDING",
+            "allowed_actions": [
+              "read",
+              "save"
+            ]
+          }
+        ],
+        "total": 2,
+        "next_cursor": null,
+        "can_create": true
+      }
+    },
+    {
+      "id": "W21",
+      "actor": "no_resource_grant",
+      "op": "wbPick",
+      "headers": {
+        "X-Request-ID": "W21"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "position": "insights",
+        "query": "期间"
+      },
+      "status": 200,
+      "response": {
+        "items": [],
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "W22",
+      "actor": "reference_revoked",
+      "op": "wbSelector",
+      "headers": {
+        "X-Request-ID": "W22"
+      },
+      "request": {
+        "draft_id": "work-budget-01"
+      },
+      "status": 200,
+      "response": {
+        "row": {
+          "domain_id": "finance",
+          "kind": "B31_EXPERIENCE",
+          "name": "集中报销核对经验",
+          "selector": {
+            "draft_id": "work-budget-01"
+          },
+          "draft_revision": 2,
+          "display_status": "PENDING",
+          "allowed_actions": [
+            "read",
+            "save"
+          ]
+        },
+        "base": null,
+        "owner_display": "编制人甲",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "redacted": true
+          }
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W23",
+      "actor": "editor",
+      "op": "wbSearch",
+      "headers": {
+        "X-Request-ID": "W23"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "limit": 20
+      },
+      "status": 503,
+      "response": {
+        "request_id": "W23",
+        "error": {
+          "code": "STATUS_UNAVAILABLE",
+          "message": "暂时无法确认结果"
+        }
+      }
+    },
+    {
+      "id": "W24",
+      "actor": "editor",
+      "op": "wbSelector",
+      "headers": {
+        "X-Request-ID": "W24"
+      },
+      "request": {
+        "asset_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "object_id": "exp-02",
+        "revision": 1,
+        "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "status": 200,
+      "response": {
+        "row": {
+          "domain_id": "finance",
+          "kind": "B31_EXPERIENCE",
+          "name": "差旅核对经验",
+          "selector": {
+            "asset_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "object_id": "exp-02",
+            "revision": 1,
+            "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "draft_revision": null,
+          "display_status": "EFFECTIVE",
+          "allowed_actions": [
+            "read",
+            "revise"
+          ]
+        },
+        "base": null,
+        "owner_display": "编制人甲",
+        "content": {
+          "definition": "按申请归属期核对额度",
+          "summary": "跨期单据单独核对",
+          "aliases": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对报销期间。"
+                }
+              ]
+            }
+          ],
+          "applicability": [
+            {
+              "segments": [
+                {
+                  "text": "集中报销"
+                }
+              ]
+            }
+          ],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "多笔同时录入"
+                }
+              ]
+            }
+          ],
+          "limitations": [
+            {
+              "segments": [
+                {
+                  "text": "跨期需复核"
+                }
+              ]
+            }
+          ],
+          "sources": [
+            {
+              "segments": [
+                {
+                  "text": "费用核对规范第 2 节"
+                }
+              ]
+            }
+          ]
+        },
+        "references": [],
+        "issues": []
+      }
+    },
+    {
+      "id": "W25",
+      "actor": "editor",
+      "op": "wbSelector",
+      "headers": {
+        "X-Request-ID": "W25"
+      },
+      "request": {
+        "draft_id": "work-travel-02"
+      },
+      "status": 200,
+      "response": {
+        "row": {
+          "domain_id": "finance",
+          "kind": "B31_EXPERIENCE",
+          "name": "差旅核对经验",
+          "selector": {
+            "draft_id": "work-travel-02"
+          },
+          "draft_revision": 2,
+          "display_status": "PENDING",
+          "allowed_actions": [
+            "read",
+            "save"
+          ]
+        },
+        "base": {
+          "asset_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "object_id": "exp-02",
+          "revision": 1,
+          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "owner_display": "编制人甲",
+        "content": {
+          "definition": "按申请归属期核对额度",
+          "summary": "跨期单据单独核对",
+          "aliases": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对报销期间。"
+                }
+              ]
+            }
+          ],
+          "applicability": [
+            {
+              "segments": [
+                {
+                  "text": "集中报销"
+                }
+              ]
+            }
+          ],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "多笔同时录入"
+                }
+              ]
+            }
+          ],
+          "limitations": [
+            {
+              "segments": [
+                {
+                  "text": "跨期需复核"
+                }
+              ]
+            }
+          ],
+          "sources": [
+            {
+              "segments": [
+                {
+                  "text": "费用核对规范第 2 节"
+                }
+              ]
+            }
+          ]
+        },
+        "references": [],
+        "issues": []
+      }
+    },
+    {
+      "id": "W26",
+      "actor": "editor",
+      "op": "wbSearch",
+      "headers": {
+        "X-Request-ID": "W26"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "limit": 20,
+        "display_status": "INACTIVE"
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "domain_id": "finance",
+            "kind": "B31_EXPERIENCE",
+            "name": "旧报销经验",
+            "selector": {
+              "asset_id": "ffffffffffffffffffffffffffffffff",
+              "object_id": "exp-09",
+              "revision": 1,
+              "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            },
+            "draft_revision": null,
+            "display_status": "INACTIVE",
+            "allowed_actions": [
+              "read"
+            ]
+          }
+        ],
+        "next_cursor": null,
+        "total": 1,
+        "can_create": true
+      }
+    },
+    {
+      "id": "W27",
+      "actor": "colleague",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W27",
+        "Idempotency-Key": "submit-27"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "同事修订的核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 2
+      },
+      "status": 200,
+      "response": {
+        "draft_id": "work-budget-01",
+        "draft_revision": 3,
+        "display_status": "PENDING",
+        "allowed_actions": [
+          "read",
+          "save"
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ],
+        "request_id": "W27"
+      }
+    },
+    {
+      "id": "W28",
+      "op": "wbPick",
+      "actor": "editor",
+      "headers": {
+        "X-Request-ID": "W28"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "position": "insights",
+        "query": "报销申请"
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "label": "报销申请",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense",
+              "kind": "CLASS"
+            }
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "W29",
+      "actor": "editor",
+      "op": "wbCreate",
+      "headers": {
+        "X-Request-ID": "W29",
+        "Idempotency-Key": "submit-29"
+      },
+      "request": {
+        "name": "差旅预算核对",
+        "kind": "B31_EXPERIENCE",
+        "domain_id": "finance"
+      },
+      "status": 200,
+      "response": {
+        "draft_id": "work-empty-03",
+        "draft_revision": 1,
+        "display_status": "PENDING",
+        "allowed_actions": [
+          "read",
+          "save"
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.background",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.insights",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ],
+        "request_id": "W29"
+      }
+    },
+    {
+      "id": "W30",
+      "actor": "no_resource_grant",
+      "op": "wbSelector",
+      "headers": {
+        "X-Request-ID": "W30"
+      },
+      "request": {
+        "draft_id": "work-empty-03"
+      },
+      "status": 200,
+      "response": {
+        "row": {
+          "domain_id": "finance",
+          "kind": "B31_EXPERIENCE",
+          "name": "差旅预算核对",
+          "selector": {
+            "draft_id": "work-empty-03"
+          },
+          "draft_revision": 1,
+          "display_status": "PENDING",
+          "allowed_actions": [
+            "read",
+            "save"
+          ]
+        },
+        "base": null,
+        "owner_display": "编制人甲",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.background",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.insights",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W31",
+      "actor": "no_resource_grant",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W31",
+        "Idempotency-Key": "submit-31"
+      },
+      "request": {
+        "name": "差旅预算核对",
+        "kind": "B31_EXPERIENCE",
+        "domain_id": "finance",
+        "draft_id": "work-empty-03",
+        "expected_draft_revision": 1,
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "由另一位同事补充差旅核对要点。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": []
+      },
+      "status": 200,
+      "response": {
+        "draft_id": "work-empty-03",
+        "draft_revision": 2,
+        "display_status": "PENDING",
+        "allowed_actions": [
+          "read",
+          "save"
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.background",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ],
+        "request_id": "W31"
+      }
+    },
+    {
+      "id": "W32",
+      "actor": "editor",
+      "op": "wbSelector",
+      "headers": {
+        "X-Request-ID": "W32"
+      },
+      "request": {
+        "draft_id": "work-empty-03"
+      },
+      "status": 200,
+      "response": {
+        "row": {
+          "domain_id": "finance",
+          "kind": "B31_EXPERIENCE",
+          "name": "差旅预算核对",
+          "selector": {
+            "draft_id": "work-empty-03"
+          },
+          "draft_revision": 2,
+          "display_status": "PENDING",
+          "allowed_actions": [
+            "read",
+            "save"
+          ]
+        },
+        "base": null,
+        "owner_display": "编制人甲",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "由另一位同事补充差旅核对要点。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.background",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "W33",
+      "actor": "reader",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W33",
+        "Idempotency-Key": "submit-33"
+      },
+      "request": {
+        "name": "基于旧版本的修改",
+        "kind": "B31_EXPERIENCE",
+        "domain_id": "finance",
+        "draft_id": "work-empty-03",
+        "expected_draft_revision": 1,
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "由另一位同事补充差旅核对要点。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": []
+      },
+      "status": 409,
+      "response": {
+        "request_id": "W33",
+        "error": {
+          "code": "REVISION_CONFLICT",
+          "message": "请核对请求或刷新版本"
+        }
+      }
+    },
+    {
+      "id": "W34",
+      "actor": "foreign_tenant",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W34",
+        "Idempotency-Key": "submit-34"
+      },
+      "request": {
+        "name": "差旅预算核对",
+        "kind": "B31_EXPERIENCE",
+        "domain_id": "finance",
+        "draft_id": "work-empty-03",
+        "expected_draft_revision": 2,
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "由另一位同事补充差旅核对要点。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": []
+      },
+      "status": 404,
+      "response": {
+        "request_id": "W34",
+        "error": {
+          "code": "ASSET_UNAVAILABLE",
+          "message": "内容不可用"
+        }
+      }
+    },
+    {
+      "id": "W35",
+      "actor": "no_session",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W35",
+        "Idempotency-Key": "submit-35"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "同事修订的核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "target": {
+              "source": "B1",
+              "domain": "finance",
+              "model": "expense",
+              "version": "v1",
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "iri": "urn:finance:Expense.period",
+              "kind": "DATATYPE_PROPERTY"
+            },
+            "necessity": "REQUIRED",
+            "mode": "EXACT",
+            "purpose": "核对申请归属期间"
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 2
+      },
+      "status": 401,
+      "response": {
+        "request_id": "W35",
+        "error": {
+          "code": "AUTHENTICATION_REQUIRED",
+          "message": "请重新登录"
+        }
+      }
+    },
+    {
+      "id": "W36",
+      "actor": "editor",
+      "op": "wbCreate",
+      "headers": {
+        "X-Request-ID": "W36",
+        "Idempotency-Key": "submit-36"
+      },
+      "request": {
+        "name": "   ",
+        "kind": "B31_EXPERIENCE",
+        "domain_id": "finance"
+      },
+      "status": 400,
+      "response": {
+        "request_id": "W36",
+        "error": {
+          "code": "INVALID_REQUEST",
+          "message": "请求格式不正确"
+        }
+      }
+    },
+    {
+      "id": "W37",
+      "actor": "reference_revoked",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W37",
+        "Idempotency-Key": "submit-37"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "同事修订的核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "r1"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "r1",
+            "position": "insights",
+            "redacted": true
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 2
+      },
+      "status": 200,
+      "response": {
+        "draft_id": "work-budget-01",
+        "draft_revision": 3,
+        "display_status": "PENDING",
+        "allowed_actions": [
+          "read",
+          "save"
+        ],
+        "issues": [
+          {
+            "path": "content.definition",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.summary",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.applicability",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.limitations",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          },
+          {
+            "path": "content.sources",
+            "code": "REQUIRED_FOR_ACTIVATION",
+            "message": "正式提交前请补齐。"
+          }
+        ],
+        "request_id": "W37"
+      }
+    },
+    {
+      "id": "W38",
+      "actor": "reference_revoked",
+      "op": "wbSave",
+      "headers": {
+        "X-Request-ID": "W38",
+        "Idempotency-Key": "submit-38"
+      },
+      "request": {
+        "domain_id": "finance",
+        "kind": "B31_EXPERIENCE",
+        "name": "同事修订的核对经验",
+        "content": {
+          "definition": "",
+          "summary": "",
+          "aliases": [],
+          "background": [
+            {
+              "segments": [
+                {
+                  "text": "集中提交跨月报销时，需区分业务发生与报销期间。"
+                }
+              ]
+            }
+          ],
+          "insights": [
+            {
+              "segments": [
+                {
+                  "text": "先核对"
+                },
+                {
+                  "ref_id": "not-in-this-draft"
+                },
+                {
+                  "text": "，再判断额度。"
+                }
+              ]
+            }
+          ],
+          "applicability": [],
+          "limitations": [],
+          "sources": []
+        },
+        "references": [
+          {
+            "ref_id": "not-in-this-draft",
+            "position": "insights",
+            "redacted": true
+          }
+        ],
+        "draft_id": "work-budget-01",
+        "expected_draft_revision": 2
+      },
+      "status": 422,
+      "response": {
+        "request_id": "W38",
+        "error": {
+          "code": "UNRESOLVED_REFERENCE",
+          "message": "请检查输入"
+        }
+      }
+    }
+  ],
+  "actors": {
+    "editor": "同租户，有新建权和目标引用权，原工作稿创建人",
+    "reader": "同租户，可读正式版，无新建权，可读写工作稿",
+    "no_resource_grant": "同租户，无正式资产、资源、新建或引用权，仍可读写工作稿",
+    "foreign_tenant": "其他租户的有效用户",
+    "no_session": "未登录",
+    "session_revoked": "会话已撤销",
+    "reference_revoked": "同租户，失去某个目标访问权，保留工作稿读写",
+    "colleague": "同租户另一业务人员，非创建人，无单独工作稿授权或新建权，有本例目标引用权"
+  }
+}

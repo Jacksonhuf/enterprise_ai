@@ -4,6 +4,8 @@
 [异步任务增量契约](contracts/fg_async_tasks.md)。对应专项纳入 `make check-de` 与CI，
 不能以持有task_id代替权限。旧无归属任务拒绝访问，升级前须核对原执行状态。
 
+**工作台 V0.14 增量**　[三组协作入口](../docs/07-optimization/asset-workbench/README.md) · [D/E 与 F 接入任务](../docs/07-optimization/asset-workbench/03_DE执行与F接入_Codex.md) · [后端第 5 节](../modules/ontologymodel/docs/07-optimization/target-design/V0.14_ABCDE后端开发与优化说明.md) · [J11–12 与验收](../modules/ontologymodel/docs/07-optimization/target-design/V0.14_前后端接口与联调验收.md)。本目录承担服务提供侧，Go 客户端和应用编排归根目录 F/G。新增目标不改变本文已有的可信调用约束。
+
 ## 独立订单回归（2026-11-23）
 
 `python3 ontoexec/scripts/check_fg_integrated_orders.py` 从版本库中的

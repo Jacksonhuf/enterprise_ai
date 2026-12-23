@@ -1,0 +1,1027 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>认知资产工作台</title>
+<style>
+:root{--ink:#172944;--mut:#63748d;--edge:#dee5ef;--bg:#f4f6fa;--blue:#3259ce;--ice:#edf2ff;--green:#08776a;--mint:#e4f6f1;--gold:#975710;--cream:#fff4de;--white:white}*{box-sizing:border-box}body{margin:0;font:14px/1.65 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}button,input,select,textarea{font:inherit;color:inherit}button,summary,select{cursor:pointer}button,input,select,textarea,.paper{background:white;border:1px solid #d4ddea;border-radius:8px;padding:8px 12px;max-width:100%;min-width:0}button{font-weight:550;line-height:1.5;transition:.15s;vertical-align:middle}button:hover,button.on{border-color:#adc1ff;color:var(--blue);background:var(--ice)}button:disabled{opacity:.5;cursor:default}button.primary{color:white;background:var(--blue);border-color:var(--blue);box-shadow:0 2px 3px #163b8b14}button.primary:hover{background:#2447b6}button.link{background:none;border:none;padding:4px 6px;color:var(--blue);font-size:13px}button.link:hover{text-decoration:underline}button.sm{font-size:13px;padding:5px 10px}button.danger{color:#b44741}input[type=checkbox]{accent-color:var(--blue);width:auto}button:focus-visible,input:focus,textarea:focus,select:focus,.paper:focus,summary:focus-visible{outline:2px solid #6488f7;outline-offset:2px}small,.muted,p{color:var(--mut)}small{font-size:12px}p{margin:6px 0 12px}h1,h2,h3{line-height:1.45;margin:0}h1{font-size:25px;letter-spacing:.4px}h2{font-size:17px}h3{font-size:15px}hr{height:1px;background:var(--edge);border:0;margin:16px 0}.grow{flex:1;min-width:0}.line,.tools,.top,.tabs,.row,.wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wrap{gap:6px}.row{padding:13px 0;border-bottom:1px solid #edf0f5}.row:last-child{border:0}.row strong{display:block}.top{background:white;border-bottom:1px solid var(--edge);min-height:65px;padding:10px 24px;position:sticky;top:0;z-index:9}.top select{font-size:13px;border:none;padding:5px 0}.logo{display:flex;align-items:center;gap:10px;width:201px;font-size:17px}.logo svg{width:33px}.avatar,.index{display:inline-grid;place-items:center;border-radius:50%;width:30px;height:30px;font-weight:bold;background:var(--ice);color:var(--blue)}.shell{display:grid;grid-template-columns:215px minmax(0,1fr);margin:auto;max-width:1840px}.shell>aside{background:#fff;min-height:calc(100vh - 65px);border-right:1px solid var(--edge);padding:22px 12px}nav{position:sticky;top:88px;max-height:calc(100vh - 98px);overflow:auto}nav button{display:flex;align-items:center;gap:10px;width:100%;margin:3px 0;padding:11px 13px;border:none;background:none;text-align:left}nav button.on{font-weight:700}nav svg{width:18px;height:18px;flex-shrink:0}nav small{display:block;font-weight:bold;margin:22px 12px 8px;color:#7688a1;letter-spacing:1px}nav .sub{padding:8px 0 8px 42px;font-size:13px}main{padding:23px clamp(17px,2.15vw,38px) 90px;min-width:0}section,article,.card{background:white;border:1px solid var(--edge);border-radius:13px;box-shadow:0 2px 4px #122a5003;padding:20px;margin-top:15px;min-width:0;overflow-wrap:anywhere}article{background:#f9fbfe;box-shadow:none;padding:15px;margin:12px 0}.card{display:block;margin:0;text-align:left;width:100%}.card b{display:block;font-size:16px;margin:5px 0}.grid,.trio,.split,.model,.picker{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}.trio{grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:minmax(0,1fr) minmax(285px,30%);align-items:start;gap:18px}.model{grid-template-columns:minmax(190px,22%) minmax(0,1fr) minmax(210px,24%);align-items:stretch;gap:10px}.model section{padding:14px}.side{position:sticky;top:65px;max-height:calc(100vh - 80px);overflow:auto;scrollbar-width:thin;min-width:0}.sticky{position:sticky;bottom:0;background:#f4f6faf5;z-index:3;padding:12px 0}.pill,.notice,.chip{font-size:12px;border-radius:6px;color:var(--blue);background:var(--ice);padding:4px 9px;font-weight:550;display:inline-block}.pill{white-space:nowrap}.ok{color:var(--green)!important;background:var(--mint)!important}.warm{color:var(--gold)!important;background:var(--cream)!important}.neutral{background:#eef2f7;color:#576a83}.notice{margin:12px 0 0;display:block;padding:10px 13px;font-size:13px;line-height:1.8;font-weight:400}.tabs{flex-wrap:nowrap;overflow:auto;margin:14px 0 0;gap:5px;border-bottom:1px solid var(--edge);scrollbar-width:thin}.tabs button{padding:11px 14px;white-space:nowrap;background:none;border:none;border-radius:0;border-bottom:3px solid transparent;color:var(--mut)}.tabs button.on{color:var(--blue);border-color:var(--blue);font-weight:bold}.tabs button:hover{background:var(--ice)}.meta{margin:8px 0 0;display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--mut);font-size:13px}.field{display:block;margin:9px 0;min-width:0}.field>b,.caption{display:block;font-size:13px;color:#485b77;margin-bottom:5px}.field input,.field select,.field textarea{width:100%}.read{white-space:pre-wrap;overflow-wrap:anywhere}textarea{resize:vertical;min-height:72px}.paper{min-height:58px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}.paper:empty:before{content:attr(data-hint);color:#8493ab}.chip{border:0;font-size:13px;padding:2px 7px;margin:1px 2px;cursor:pointer;vertical-align:baseline;user-select:all}.chip[data-type="业务指标"]{background:#e4f6f1;color:#077564}.chip[data-type="业务规则"]{background:#f2edff;color:#6947b4}.chip[data-type="关联知识"]{color:#99502d;background:#fff0e8}.chip:hover{text-decoration:underline}.chapter{padding:19px 0;border-top:1px solid #e6ebf3}.chapter:last-child{padding-bottom:0}.chapter .index{font-size:12px;border-radius:8px;width:26px;height:26px}.prose{line-height:2.05;font-size:15px;margin:9px 0 0 36px;white-space:pre-wrap}.chapter .field{margin:9px 0 0 36px}.refrow{border-bottom:1px solid #edf0f5;padding:12px 0;font-size:13px}.refrow:last-child{border:0}.refrow small{display:block;line-height:1.75}.toolbox{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}.toolbox button{font-size:12px;padding:5px 9px}.tree{max-height:560px;overflow:auto;margin-top:12px;scrollbar-width:thin}.tree button{display:block;width:100%;border:0;text-align:left;background:transparent;font-size:13px;padding:8px 7px;overflow-wrap:anywhere}.tree button.on,.tree button:hover{background:var(--ice)}.tree .child{padding-left:22px;font-weight:400}.map{background:radial-gradient(#dfe6f2 .85px, transparent .85px) 0 0/15px 15px;border:1px solid var(--edge);border-radius:12px;margin-top:14px;background-color:#fbfcff}.map svg{width:100%;display:block}.node{cursor:pointer}.node:hover rect,.node:focus rect{stroke:#2454ec;stroke-width:2.5}.scroll{overflow:auto;margin:12px 0}table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}th,td{padding:11px 10px;border-bottom:1px solid #e6ebf2;vertical-align:top}th{color:#526682;background:#f4f7fb;white-space:nowrap}td select{min-width:115px}details{padding:12px 0}details+details{border-top:1px solid var(--edge)}summary{font-weight:600}summary::marker{color:#7f91ab}code,pre{font:12px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}pre{padding:13px;background:#f2f5fa;border-radius:8px;max-height:410px;overflow:auto}dialog{border:0;box-shadow:0 24px 90px #152d5044;border-radius:16px;padding:22px;width:min(830px,95vw);max-height:89vh;color:inherit}dialog::backdrop{background:#12234466;backdrop-filter:blur(2px)}.picker{grid-template-columns:1fr 1.25fr;gap:20px}.picker .tree,.results{max-height:44vh;overflow:auto}.pick{display:block;text-align:left;width:100%;padding:9px;border:0;border-radius:6px}.pick small{display:block;font-weight:400}.barhead{border-bottom:1px solid var(--edge);padding-bottom:12px;margin-bottom:12px}#msg{position:fixed;z-index:20;bottom:23px;left:50%;transform:translateX(-50%);background:#1b3151;color:white;box-shadow:0 10px 30px #223b6120;border-radius:10px;padding:11px 19px}#msg:empty{display:none}.flow{margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.flow span{background:#edf2ff;border-radius:8px;padding:7px 10px;font-size:13px}.step{border:1px solid var(--edge);border-radius:10px;padding:12px;margin:12px 0}.step summary{list-style:none}.step summary:before{content:"＋";color:var(--blue);float:right}.step[open] summary:before{content:"−"}.deck{display:flex;gap:8px;flex-wrap:wrap}.important{font-size:19px;font-weight:700}.brand{color:var(--blue)}.quiet{font-weight:400}.arr{color:#8b9ab3}.right{text-align:right}
+@media(max-width:1180px){.shell{grid-template-columns:185px minmax(0,1fr)}.shell>aside{padding:14px 6px}.model{grid-template-columns:205px minmax(0,1fr)}.model section:last-child{grid-column:1/-1}.split{grid-template-columns:minmax(0,1fr) 260px}section{padding:15px}.tabs button{padding:10px}.prose,.chapter .field{margin-left:0}}
+@media(max-width:960px){.shell,.split{display:block}.shell>aside{min-height:auto;padding:5px 12px}nav{display:flex;overflow:auto;position:static}nav small,nav hr{display:none}nav button,nav .sub{white-space:nowrap;width:auto;padding:9px}nav svg{display:none}.side{position:static;max-height:none}.top{position:static;padding:10px 14px}.logo{width:auto}.top .crumb{display:none}.trio{grid-template-columns:1fr 1fr}}
+@media(max-width:660px){.model,.grid,.trio,.picker{display:block}.model .tree{max-height:220px}.picker .tree{max-height:170px}.top .grow{display:none}main{padding:14px 12px 64px}.card{margin:7px 0}.top{gap:6px}h1{font-size:21px}.top .logo{width:100%}.sticky{position:static}.line>.grow{flex-basis:100%}.prose{margin-left:0}dialog{padding:14px}}
+.band{background:linear-gradient(110deg,#f1f5ff,#f7faff);padding:13px 16px;border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0}
+.subhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.subhead small{font-weight:400}.minor{font-size:13px;color:var(--mut);margin:6px 0}.actionrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.actionrow>*{max-width:100%}.actionrow>input{flex:1;min-width:120px}.operand{font-size:13px;text-align:left;color:var(--blue);white-space:normal;overflow-wrap:anywhere}
+.criteria{border-left:3px solid #bccef9;padding:4px 0 4px 14px;margin:12px 0}.criteria .wrap{margin:7px 0}.criteria .pill{white-space:normal}
+.chip[data-type=步骤结果]{background:#def3fa;color:#12647d}.chip[data-type=本次输入]{background:#ffefdc;color:#895025}
+.step[open]{border-color:#c2d0f5}.step[open]>summary{padding-bottom:12px;border-bottom:1px solid #e4ebf8;margin-bottom:14px}
+.step details summary:before{content:none}.step details summary{list-style:revert}
+.step,.chapter,article,[id^=view-]{scroll-margin-top:105px}
+.step .toolbox button{padding:4px 9px}.anchorbar{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.anchorbar button{font-size:12px;padding:6px 9px;background:#f6f8fd;color:#465f8a}.anchorbar button:hover{background:var(--ice)}
+.hintbox{font-size:13px;background:#f7f9fd;border-radius:8px;padding:12px;margin:10px 0;line-height:1.9}.hintbox small{display:block}
+.checklist{display:flex;flex-wrap:wrap;gap:6px;margin-block:10px}.checklist label{border-radius:7px;border:1px solid var(--edge);padding:5px 10px;cursor:pointer}.checklist label:has(:checked){background:#edf3ff;color:var(--blue);border-color:#c7d8ff}
+.grouped{border-top:1px solid var(--edge);padding:12px 0;margin-top:8px}.grouped:first-child{border:none}
+.rollup{font-size:13px;color:var(--mut);margin:10px 0}.rollup .chip{margin:3px 2px}
+@media(max-width:660px){.chapter .field,.prose{margin-left:0}.top{position:static}.actionrow>*{flex:auto}.step{padding:10px}section{padding:14px}.pill{white-space:normal}.shell>aside{min-height:0}}
+
+.paper{min-height:68px;padding:12px 14px}.paper:focus{border-color:#7095eb;outline:3px solid #e4ecff;outline-offset:0}.toolbox{align-items:center;gap:5px;margin:9px 0}.toolbox button{background:#f8fafd;border-color:#dce4ee;padding:5px 10px}.toolbox button:hover,.toolbox button.on{background:var(--ice);color:var(--blue);border-color:#bcd0fc}.toolbox .link{background:none;border:0;margin-left:auto}.toolbox .op{font:600 13px/1.5 Consolas,monospace;min-width:34px}.toolbox .splitter{height:18px;width:1px;background:#dfe5ef;margin:0 3px}.paper:has(br:only-child):not(:focus):before{content:attr(data-hint);color:#8493ab}.chapter .field{margin-top:11px}.chapter .prose+.prose{margin-top:4px}.side h2{margin-bottom:12px}.side .grouped{padding:6px 0}.chip[data-type="前序步骤"]{background:#def3fa;color:#12647d}.step>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.step>summary:before{order:4}.step>summary>span:nth-child(2){flex:1}.step details>summary{display:list-item}.chapter details{margin:6px 0 0 36px;padding:4px 0}.chapter details .field{margin-left:0}.chapter details summary,.step details summary{font-size:13px;color:#4e6590;font-weight:500}.subpart{display:block;margin:12px 0 0 36px}.route{font-size:13px;padding:9px 12px;border-radius:8px;background:#f4f7fc;margin:10px 0}.route select{width:100%}.route .field{margin:6px 0}.compact .paper{min-height:54px}.hintline{font-size:13px;color:#60728c;margin-top:8px}.dimlabel{font-size:12px;color:#697c97}.alignbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.alignbox .field{flex:1 1 180px}.alignbox>.pill{align-self:center}.side .refrow select,.side .refrow input{width:100%;margin-top:6px}.refrow{overflow-wrap:anywhere}.pertype{color:var(--green);font-size:12px}.group-block{background:#fbfcff;border-left:3px solid #adbef2}.toolbox .link{background:transparent}.statusnote:empty{display:none}.statusnote{font-size:13px;margin-top:5px;color:var(--green)}.compact details{padding:6px 0}.chip{white-space:normal;overflow-wrap:anywhere}.paper,.field input,.field select{scroll-margin:100px 0}.side .rollup{margin-top:6px}.chapter details[open]>summary{margin:6px 0}.card:hover{background:#f7faff}.paper:empty:before{pointer-events:none}.meta{gap:12px}button,summary{touch-action:manipulation}
+@media(max-width:1180px){.chapter details,.subpart{margin-left:0}}@media(max-width:660px){.toolbox button{padding:5px 7px}.step>summary{gap:5px}.group-block{padding:10px}.step>summary>span:nth-child(2){flex-basis:42%}.chapter .index{flex-shrink:0}.chapter h3{flex:1}.step>summary:before{margin-left:auto}}
+.toolbox select{font-size:12px;padding:5px 6px;background:#f8fafd;border-color:#dce4ee}.chapter .toolbox{margin:0}.chapter .field:has(.toolbox){display:grid;grid-template-columns:1fr auto;gap:5px;align-items:center}.chapter .field:has(.toolbox)>.paper{grid-column:1/-1}.chapter .field:has(.toolbox)>b{margin:0}.chapter .field:has(.toolbox)>.toolbox{grid-column:2}.chapter .field:has(.toolbox):not(:has(b)){display:block}.chapter .field:not(:has(b)) .toolbox{margin:5px 0}.chapter .paper{min-height:58px}.perstep{background:#f4f7fc;border-radius:8px;padding:0 10px;margin:12px 0}.step .perstep details>summary{color:#3559b7}.step .perstep details{padding:10px 0}.route .field>.read{font-weight:500}.statusnote{grid-column:1/-1}.chapter .field:has(.toolbox) .paper{padding-block:10px}.group-block .alignbox .pill{margin-top:21px}.toolbar-guide{font-size:12px;color:var(--mut)}
+.field .toolbox select{width:auto;min-width:90px}.toolbox button.link{color:#3458b7}.field>.toolbox{margin-bottom:8px}.field .toolbox button.on{padding-inline:11px}.split .side h3{font-size:14px}.chapter .field>.toolbox{margin-bottom:0}.chapter .field:not(:has(b))>.toolbox{margin-bottom:6px}.chapter .field .paper{font-size:14px;line-height:1.95}.route select{overflow:hidden;text-overflow:ellipsis}
+.m-over{border-color:#d6e0f3;padding:17px 20px 14px}.m-over h2 small{margin-left:7px;font-weight:400}.lanes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:14px 0}.lane{padding:10px 12px;text-align:left;line-height:1.45;border-color:#d9e2ee;min-width:0;overflow-wrap:anywhere}.lane.current{background:#f4f7ff;box-shadow:inset 0 3px #4465d2;border-color:#c0cdf3}.lane>div{display:flex;justify-content:space-between;align-items:center;gap:4px}.lane b{font:600 12px Consolas,monospace;color:#4262c9}.lane small{font-weight:400;display:block;font-size:12px}.lane strong{display:block;margin:5px 0;font-size:14px}.attention>small{color:#a66213}.issuebar{font-size:13px;color:#556682;padding:8px 13px;background:#f3f7fb;border-radius:8px}.issuebar.pending{background:#fff6e6;color:#835018}.issuebar .line+.line{border-top:1px solid #ebdabc;padding-top:6px;margin-top:6px}.issuebar .sm{font-size:12px;padding:4px 10px}.evidence11{padding:0 12px;background:#f5f8fe;border-radius:9px;margin:10px 0}.evidence11 details>summary{color:#315399;font-weight:600}.evidence11 .inputrow{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;font-size:13px;gap:6px;border-bottom:1px solid #e1e8f2;padding:10px 0}.inputrow>div>div{font-size:13px;color:var(--mut)}.evidence11 .pill{white-space:normal}.evidence11 .wrap{margin:10px 0}.candidate{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--edge);border-radius:10px;padding:14px 16px;margin:12px 0}.candidate input{margin:5px 0;accent-color:var(--blue)}.candidate:has(:checked),.candidate.chosen:not(:has(input)){border-color:#8caaf3;background:#f4f7ff}.candidate:has(input){cursor:pointer}.candidate p{font-size:13px;margin:4px 0}.ex11{display:inline-block;border-radius:6px;padding:4px 8px;font-size:12px;background:#e7f4f2;color:#186d64}.checktitle{margin-top:20px;margin-bottom:8px}.step>summary span:empty{display:none}.evidence11>small{display:block;padding-bottom:10px}.evidence11 details details{padding-bottom:3px}
+@media(max-width:1180px){.lanes{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:660px){.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}.m-over{padding:12px}.lane{padding:8px}.inputrow>div{grid-column:1/-1}.evidence11 .inputrow{display:flex;flex-wrap:wrap}.inputrow>div{width:100%}.step>summary>span:nth-child(2){flex-basis:34%}.evidence11{padding:0 9px}.m-over h2 small{display:block;margin:6px 0}.issuebar .line .grow{flex-basis:45%}}
+.casebar{background:white;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 13px;border:1px solid var(--line,#dae4f3);border-radius:12px;margin:0 0 15px}.casebar button{font-size:13px;font-weight:600;padding:7px 11px;border-color:transparent}.casebar button.on{background:#eaf1ff;color:#244fc2;border-color:#bed0fa}.casebar small{margin-right:6px}.casebar .dot{color:#8390a7}.casebar button:hover{border-color:#c0d0ef}.strip12{background:#edf5ff;border-left:3px solid #4271cf;padding:12px 16px;margin:10px 0;border-radius:6px;line-height:1.65}.strip12 strong{color:#1c4797}.strip12 small,.row12 small{display:block;margin-top:3px}.row12{border-top:1px solid #e5eaf1;display:grid;grid-template-columns:minmax(116px,1fr) 2.7fr;gap:12px;align-items:start;padding:12px 0;overflow-wrap:anywhere}.row12 b{font-size:14px;color:#254577}.guide12{font-size:13px;color:#526886;line-height:1.75;padding:3px 0 8px}.item12{border:1px solid #d9e4f3;background:#fafcff;padding:13px 15px;border-radius:12px;margin:10px 0}.item12 .field{margin:9px 0}.step .paper{min-height:92px}.step[open]{border-color:#b1c5ec}.chip[data-type="步骤产出"],.chip[data-type="前序结果"]{color:#16655e;background:#e2f6f2}.casebar+section{margin-top:0}.lane.current{box-shadow:inset 0 0 0 1px #4576d9}.hint12{font-size:13px;color:#566e88}.param12{background:#f6f9fe;border:1px solid #d3deed;border-radius:12px;padding:12px;margin:8px 0}.param12 select,.param12 input{max-width:100%;width:100%}.inputrow>div{min-width:0;overflow-wrap:anywhere}.issuebar .line+.line{margin-top:6px}.casebar b{font-size:13px;color:#42618b}.guide12 code{white-space:normal}.row12 .chip{text-align:left;white-space:normal}.step .toolbox{flex-wrap:wrap}.step .notice{overflow-wrap:anywhere}@media(max-width:620px){.row12{grid-template-columns:1fr;gap:4px}.casebar button{padding:5px 7px}.casebar{gap:3px}.casebar small{width:100%}.item12{padding:9px}}
+ .prose,.read,.refrow{overflow-wrap:anywhere} .split .prose{margin-left:0} .split .prose+.prose{margin-top:16px} .split .caption{color:#425578;font-weight:600} .split .statusnote:empty{display:none} .split .side .scroll td{min-width:90px;white-space:normal} .split .side .scroll{font-size:12px}
+.statusTag{border-radius:18px;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:550;padding:4px 10px;line-height:1.5;white-space:nowrap}
+.statusTag:before{content:"";border-radius:50%;width:6px;height:6px;background:currentColor}
+.effective{color:#116453;background:#e6f6ef}.pending{background:#fff4d9;color:#935500}.inactive{color:#576473;background:#edf0f4}
+.todoMark{display:inline-block;padding:2px 7px;font-size:11px;background:#f0f3fb;border-radius:5px;color:#5d6780;font-weight:500;vertical-align:middle;letter-spacing:0;line-height:1.65;margin-left:6px}
+nav .sub:has(.todoMark){display:block}nav .sub .todoMark{display:block;width:fit-content;margin:3px 0 0} .card .todoMark{display:block;width:fit-content;margin:0 0 6px} .sticky .line{justify-content:flex-end}.top #login{background:transparent;border-color:transparent;font-weight:550}.top #login:hover{border-color:#d4ddea}
+</style></head><body><div class="top"><b class="logo"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#3158cf"/><path d="M8 12l10-5 10 5-10 5zM8 18l10 5 10-5M8 24l10 5 10-5" fill="none" stroke="white" stroke-width="2.1" stroke-linejoin="round"/></svg>认知资产工作台</b><span class="crumb muted" id="crumb"></span><div class="grow"></div><span class="avatar" id="avatar">林</span><select id="login" aria-label="当前用户" onchange="loginAs(this.selectedIndex)"><option>林悦</option><option>周航</option><option>陈宁</option></select></div><div class="shell"><aside><nav id="nav"></nav></aside><main id="main"></main></div><dialog id="dialog"></dialog><div id="msg" role="status"></div>
+<script>
+const DATA={"obj":{"ATPCommitment":["交期承诺","独立的交期承诺记录，支持同一订单多版本承诺的历史追溯、结果反馈和数据快照。"],"AlternativeItem":["替代料明细",""],"BOMHeader":["BOM 版本头",""],"BOMLevel":["BOM层级","物料清单中的父子物料层级记录，包含版本、用量、损耗、生效期及替代料信息。"],"BOMSnapshot":["工单BOM快照","源文档仅说明工单创建时保存BOM快照以隔离后续BOM变更，未定义快照内部字段。"],"CapacityModel":["产能模型",""],"ComponentItem":["组件物料",""],"ContractTerms":["合同条款集合",""],"CoreBusinessEntity":["核心业务实体","用于标识本模型列出的11个核心业务实体；本类为抽象分类类，不代表额外业务实体。"],"Customer":["客户","客户业务主体；包含客户等级、合同条款、交付表现和客户经理等属性。"],"CustomerContract":["客户合同版本",""],"CustomerOrder":["客户订单","供应链需求域的中心枢纽，描述客户需求的产品、数量、日期、优先级、类型和状态。"],"DataSnapshot":["承诺数据快照",""],"DeliveryKPI":["交付绩效指标集合",""],"FinishedItem":["成品物料","可供销售、库存承诺或生产的成品物料，关联BOM和工艺路线。"],"InTransitItem":["在途明细",""],"Inventory":["库存","特定物料在工厂/库位上的库存对象，包含现货、在途、预留和可用数量模型。"],"Item":["物料",""],"ItemSupplier":["物料供货资格",""],"LeadTimeDef":["供货提前期定义",""],"MaintenancePlan":["计划性维护计划","源文档未给出维护计划内部字段，故只保留值对象类型。"],"OTDResult":["审核候选的交付统计结果",""],"Operation":["工序","生产工单中的工序节点，关联工作中心、时间模型、前序工序和执行状态。"],"OperationDependency":["工序依赖关系记录","对一条前序工序→后续工序的具体依赖进行实例化描述，以承载依赖自身的重叠比例。它不是Operation，不计入11个核心业务实体；其语义来自源文档的precedes特殊结构及Demo SQL中的operation_dependencies。"],"OperationTemplate":["工序模板",""],"Plant":["工厂",""],"ProductionOrder":["生产工单","描述生产任务、计划/实际/预测时间、数量、优先级、状态及工序组成。"],"PurchaseOrder":["采购订单",""],"QualityCertification":["质量认证",""],"QuantityModel":["库存数量模型",""],"Routing":["工艺路线","适用于成品物料的工艺路线，包含路线版本、工序模板、关键路径、瓶颈工作中心及替代路线。"],"RoutingAlternative":["替代工艺记录",""],"RoutingTemplateDependency":["工艺模板依赖",""],"SetupTimeMatrix":["换模时间矩阵","源文档仅定义矩阵及非对称换模语义，未定义矩阵内部字段结构；此处保留结构槽位，不推定矩阵数据格式。"],"ShiftDef":["班次配置",""],"StorageLocation":["库存库位",""],"Supplier":["供应商","提供物料或供应能力的外部供应主体，包含供货提前期、采购限制和历史交付绩效。"],"TimeModel":["工序时间模型",""],"ValueObject":["结构化值对象","用于承载核心实体属性树中明确出现的嵌套结构。值对象不是本次11个核心业务实体之一，不作为独立核心业务对象登记。"],"WorkCenter":["工作中心","承载生产资源、产能模型、班次、换模矩阵、维护计划和利用率目标的生产资源对象。"]},"props":{"abc_classification":["ABC分类","源文档枚举：A / B / C。",["FinishedItem"],["string"],0],"account_manager":["客户经理","",["Customer"],["string"],0],"actual_delivery_date":["实际交货日期","",["ATPCommitment"],["date"],0],"actual_end":["实际完工时间","",["ProductionOrder"],["dateTime"],0],"actual_processing_time":["实际加工时间","",["Operation"],["decimal"],0],"actual_setup_time":["实际准备时间","",["Operation"],["decimal"],0],"actual_start":["实际开工时间","",["ProductionOrder"],["dateTime"],0],"approval_status":["替代料批准状态","源文档枚举：Approved / Conditional / Pending。",["AlternativeItem"],["string"],0],"available_days":["班次适用工作日","多值属性；源文档类型为WeekDay[]，具体枚举表未提供。",["ShiftDef"],["string"],0],"available_qty":["可用数量","源文档将其列为四维数量模型字段；available_qty的计算定义及ATP时点口径归B2.2/B2.3，本体只声明字段。",["QuantityModel"],["decimal"],0],"average_delay_days":["平均延误天数","",["DeliveryKPI"],["decimal"],0],"bom_id":["BOM记录标识","",["BOMLevel"],["string"],0],"bom_level":["BOM层级","源文档示例：0=成品，1=一级组件，2=原材料。",["BOMLevel"],["integer"],0],"bom_version":["BOM版本号","",["BOMLevel"],["string"],0],"bottleneck_flag":["瓶颈标识","",["WorkCenter"],["boolean"],0],"capacity_limit":["供应商产能上限","源文档单位示例为件/月。",["Supplier"],["decimal"],0],"commitment_committed_date":["承诺交期","",["ATPCommitment"],["date"],0],"commitment_created_at":["承诺创建时间","",["ATPCommitment"],["dateTime"],0],"commitment_id":["承诺唯一标识","",["ATPCommitment"],["string"],0],"commitment_type":["承诺类型","源文档枚举：Standard / Overtime / PrioritySwap / PartialDelivery / AlternativeRouting。",["ATPCommitment"],["string"],0],"commitment_version":["承诺版本","",["ATPCommitment"],["integer"],0],"committed_date":["系统最新承诺交期","",["CustomerOrder"],["date"],0],"competing_orders":["竞争资源订单列表","多值属性；源文档类型为String[]。",["DataSnapshot"],["string"],0],"complaint_sensitivity":["投诉敏感度","源文档枚举：High / Medium / Low。",["Customer"],["string"],0],"completion_percentage":["完成百分比","源文档给定范围0-100。",["Operation"],["decimal"],0],"confidence_score":["承诺置信度","源文档给定范围0-100且标注为ML计算；算法不在本体中表达。",["ATPCommitment"],["decimal"],0],"confirmed_quantity":["已确认完工数量","",["ProductionOrder"],["decimal"],0],"cost_impact":["额外成本影响","",["ATPCommitment"],["decimal"],0],"created_at":["下单时间","",["CustomerOrder"],["dateTime"],0],"created_by":["承诺创建来源","源文档枚举：AI_AUTO / HUMAN_CONFIRMED / HUMAN_OVERRIDE。",["ATPCommitment"],["string"],0],"credit_limit":["信用额度","",["Customer"],["decimal"],0],"customer_id":["客户唯一标识","",["Customer"],["string"],0],"customer_name":["客户名称","",["Customer"],["string"],0],"data_source":["库存数据来源","源文档枚举：SAP_LIVE / SAP_SNAPSHOT / MES_ADJUSTED。",["Inventory"],["string"],0],"delay_risk_score":["延误风险评分","源文档标注范围0-1且由ML计算；本体不包含模型算法。",["ProductionOrder"],["decimal"],0],"delivery_reliability":["历史交期履约率","源文档给定取值范围为0到1。",["Customer"],["decimal"],0],"dependency_id":["工序依赖记录标识","",["OperationDependency"],["string"],0],"deviation_days":["实际交付偏差天数","源文档定义为actual_delivery_date - committed_date；负值代表提前，正值代表延误。计算/统计口径归B2.2。",["ATPCommitment"],["integer"],0],"effective_from":["生效日期","",["BOMLevel"],["date"],0],"effective_to":["失效日期","",["BOMLevel"],["date"],0],"efficiency_factor":["实际效率系数","源文档属性描述范围0.6-1.0；C-01注释中的常见经验范围0.75-0.85归入B3.1，不在此重复固化为约束。",["CapacityModel"],["decimal"],0],"end_time":["班次结束时间","",["ShiftDef"],["time"],0],"expected_arrival":["预计到货日","",["InTransitItem"],["date"],0],"force_majeure_clause":["是否包含不可抗力条款","",["ContractTerms"],["boolean"],0],"forecast_end":["AI预测完工时间","源文档标注由ML模型计算；本体只声明属性，不包含预测算法。",["ProductionOrder"],["dateTime"],0],"geo_risk_level":["地缘风险等级","源文档枚举：Low / Medium / High。",["Supplier"],["string"],0],"in_transit_detail_quantity":["在途明细数量","",["InTransitItem"],["decimal"],0],"in_transit_qty":["在途数量","",["QuantityModel"],["decimal"],0],"inventory_id":["库存记录标识","",["Inventory"],["string"],0],"inventory_on_hand":["inventory_on_hand","",["Inventory"],["decimal"],0],"inventory_plant_id":["库存所在工厂","",["Inventory"],["string"],0],"inventory_reserved":["inventory_reserved","",["Inventory"],["decimal"],0],"item_base_unit":["item_base_unit","",["Item"],["string"],0],"item_category":["物料类别","源文档枚举：MTS / MTO / ATO。具体业务处理规则归B2.3。",["Item"],["string"],0],"item_description":["物料描述","",["Item"],["string"],0],"item_id":["物料号","",["Item"],["string"],0],"last_updated":["最后更新时间","",["Inventory"],["dateTime"],0],"lot_size_rule":["批量规则","源文档枚举：Fixed / EconomicOrderQty / Multiples；批量规则的执行判断不在本体中定义。",["FinishedItem"],["string"],0],"lt_variability":["提前期变异系数","",["LeadTimeDef"],["decimal"],0],"max_batch_size":["最大批量","",["Routing"],["decimal"],0],"max_penalty_cap":["最高罚款上限","",["ContractTerms"],["decimal"],0],"metric_value":["metric_value","",["OTDResult"],["decimal"],0],"min_batch_size":["最小批量","",["Routing"],["decimal"],0],"min_order_quantity":["最小生产批量","",["FinishedItem"],["decimal"],0],"moq":["供应商最小订购量","",["Supplier"],["decimal"],0],"move_time":["工序间转移时间","",["TimeModel"],["decimal"],0],"on_hand_qty":["现货库存数量","",["QuantityModel"],["decimal"],0],"on_time_rate":["准时交货率","源文档统计窗口为近12个月。",["DeliveryKPI"],["decimal"],0],"op_description":["工序描述","",["Operation"],["string"],0],"op_id":["工序标识","",["Operation"],["string"],0],"op_sequence":["工序序号","源文档示例为10、20、30等步进序号。",["Operation"],["integer"],0],"operation_actual_start":["工序实际开工时间","源文档第十章MES字段映射明确出现Operation.actual_start，但第三章初始属性树未列出；本次作为来源映射中出现的候选B1属性保留，需确认是否正式纳入。",["Operation"],["dateTime"],0],"operation_status":["工序状态","源文档枚举：Planned / InProgress / Completed / Skipped。",["Operation"],["string"],0],"order_customer_grade":["order_customer_grade","",["CustomerOrder"],["string"],0],"order_id":["订单唯一标识","",["CustomerOrder"],["string"],0],"order_plant_key":["order_plant_key","",["CustomerOrder"],["string"],0],"order_priority":["当前排程优先级","源文档说明数值1为最高优先级。",["CustomerOrder"],["integer"],0],"order_status":["订单状态","源文档状态值/流程图涉及：新建、已确认、生产中、完工、发货、关闭、暂挂、取消。状态转换属于B2.4，不在本体中表达为规则。",["CustomerOrder"],["string"],0],"order_type":["订单类型","源文档枚举：Standard / Rush / Frame / Sample。",["CustomerOrder"],["string"],0],"overlap_percentage":["依赖关系的部分完工触发比例","描述某条具体工序依赖中，前序工序完成到何种比例后允许后续工序启动。它不是Operation的单值属性；具体触发判定属于B2运营规则，不在B1定义。",["OperationDependency"],["decimal"],0],"overtime_capacity":["加班最大产能","",["CapacityModel"],["decimal"],0],"overtime_cost_rate":["加班单位成本","",["CapacityModel"],["decimal"],0],"parallel_flag":["是否可与前序工序并行","",["Operation"],["boolean"],0],"penalty_rate":["罚款比率","",["ContractTerms"],["decimal"],0],"penalty_threshold_days":["罚款起算延误天数","",["ContractTerms"],["integer"],0],"period_end":["period_end","",["OTDResult"],["date"],0],"period_start":["period_start","",["OTDResult"],["date"],0],"phantom_flag":["是否虚拟件","源文档说明虚拟件展开时跳过且不产生工单；具体展开行为不在本体中表达。",["BOMLevel"],["boolean"],0],"planned_end":["计划完工时间","",["ProductionOrder"],["dateTime"],0],"planned_quantity":["计划数量","",["ProductionOrder"],["decimal"],0],"planned_start":["计划开工时间","",["ProductionOrder"],["dateTime"],0],"plant_id":["所属工厂标识","",["WorkCenter"],["string"],0],"po_id":["采购订单号","",["InTransitItem"],["string"],0],"priority_level":["客户战略等级","源文档枚举：VIP / Key / Standard / Trial。",["Customer"],["string"],0],"processing_time":["单位加工时间","",["TimeModel"],["decimal"],0],"production_order_status":["生产工单状态","源文档类型为WOStatus，但未提供完整枚举值。",["ProductionOrder"],["string"],0],"production_priority":["生产工单优先级","",["ProductionOrder"],["integer"],0],"purchase_or_make":["自制或外购方式","源文档枚举：Make / Buy / Either。",["BOMLevel"],["string"],0],"quality_hold_flag":["是否因质量问题暂停","",["Operation"],["boolean"],0],"quality_pass_rate":["来料合格率","",["DeliveryKPI"],["decimal"],0],"quantity":["需求数量","",["CustomerOrder"],["decimal"],0],"quantity_per":["单位父项需用量","",["BOMLevel"],["decimal"],0],"queue_time":["标准等待时间","",["TimeModel"],["decimal"],0],"reason_chain":["推理原因链","多值属性；源文档说明由AI生成。",["ATPCommitment"],["string"],0],"reorder_point":["再订货点","",["Inventory"],["decimal"],0],"requested_date":["客户要求交期","",["CustomerOrder"],["date"],0],"reserved_qty":["已预留数量","",["QuantityModel"],["decimal"],0],"result_contributor_scope":["result_contributor_scope","",["OTDResult"],["string"],0],"result_eligible_count":["result_eligible_count","",["OTDResult"],["integer"],0],"result_grain":["result_grain","",["OTDResult"],["string"],0],"result_metric_revision":["result_metric_revision","",["OTDResult"],["string"],0],"result_observation_batch":["result_observation_batch","",["OTDResult"],["string"],0],"result_qualified_count":["result_qualified_count","",["OTDResult"],["integer"],0],"result_time_role":["result_time_role","",["OTDResult"],["string"],0],"risk_level":["风险等级","源文档属性枚举列出High / Medium / Low；T-03另出现Critical，枚举冲突待确认，运营风险分级归B2.3。",["ATPCommitment"],["string"],0],"routing_id":["工艺路线标识","",["Routing"],["string"],0],"routing_total_lead_time":["总理论提前期","源文档将其列为路线属性；具体计算逻辑归B2.2，不在本体中表达。",["Routing"],["decimal"],0],"routing_type":["路线类型","源文档枚举：Standard / Alternative / Rework。",["Routing"],["string"],0],"routing_version":["工艺路线版本","",["Routing"],["string"],0],"rush_lt":["紧急供货提前期","",["LeadTimeDef"],["integer"],0],"safety_stock":["安全库存水位","",["FinishedItem"],["decimal"],0],"scrap_factor":["损耗系数","",["BOMLevel"],["decimal"],0],"scrap_quantity":["报废数量","",["ProductionOrder"],["decimal"],0],"setup_time":["准备时间","",["TimeModel"],["decimal"],0],"shelf_life_days":["保质期天数","源文档说明0表示无限制；保质期承诺约束归B2.3。",["FinishedItem"],["integer"],0],"shift_name":["班次名称","",["ShiftDef"],["string"],0],"single_source_flag":["是否单一来源供应商","",["Supplier"],["boolean"],0],"special_requirements":["特殊要求","多值属性；源文档示例包括包装、认证、分批。",["CustomerOrder"],["string"],0],"standard_capacity":["标准产能","单位在源文档中给出两种可能形式：件/小时或小时/天；具体单位体系需确认。",["CapacityModel"],["decimal"],0],"standard_lt":["标准供货提前期","",["LeadTimeDef"],["integer"],0],"start_time":["班次开始时间","",["ShiftDef"],["time"],0],"storage_location":["库位","",["Inventory"],["string"],0],"substitution_ratio":["替代比例","",["AlternativeItem"],["decimal"],0],"supplier_id":["供应商标识","",["Supplier"],["string"],0],"supplier_name":["供应商名称","",["Supplier"],["string"],0],"supplier_tier":["供应商层级","源文档枚举：Tier1 / Tier2 / Approved / Backup。",["Supplier"],["string"],0],"template_op_sequence":["模板工序序号","",["OperationTemplate"],["integer"],0],"template_standard_process":["标准单位加工时间","",["OperationTemplate"],["decimal"],0],"template_standard_setup":["标准准备时间","",["OperationTemplate"],["decimal"],0],"total_lead_time":["总提前期","源文档将其列为时间模型属性；其计算组成/公式归B2.2，不在TTL中表达。",["TimeModel"],["decimal"],0],"unit":["计量单位","源文档示例：PCS / KG / SET。",["CustomerOrder"],["string"],0],"usage_priority":["替代使用优先级","",["AlternativeItem"],["integer"],0],"utilization_target":["目标利用率","源文档说明超过目标时触发预警；触发条件属于B2.3。",["WorkCenter"],["decimal"],0],"wc_id":["工作中心标识","",["WorkCenter"],["string"],0],"wc_name":["工作中心名称","",["WorkCenter"],["string"],0],"wc_type":["工作中心类型","源文档枚举：Machine / Labor / Mixed。",["WorkCenter"],["string"],0],"wo_id":["生产工单号","",["ProductionOrder"],["string"],0],"active_pos":["当前有效采购订单","源文档目标类型为PurchaseOrder；PurchaseOrder不在本次11个核心实体清单中，故保留外部对象引用，不新增核心类。",["Supplier"],["Thing"],1],"alt_item_ref":["替代物料引用","统一引用物料身份；成品和组件是可重叠的角色。",["AlternativeItem"],["Item"],1],"alternative_items":["替代料清单","多值结构化属性；替代料是否可用的判断条件归B2.3。",["BOMLevel"],["AlternativeItem"],1],"alternative_route":["alternative_route","",["RoutingAlternative"],["Routing"],1],"alternative_routings":["替代工艺路线","多值属性；适用条件的判断与路线选择决策归B2/B3。",["Routing"],["Routing"],1],"atp_commitment_order_ref":["关联客户订单","",["ATPCommitment"],["CustomerOrder"],1],"bom_ref":["关联BOM层级","",["FinishedItem"],["BOMLevel"],1],"bom_snapshot":["工单BOM快照","保存工单创建时的BOM快照，防止后续BOM变更影响在制工单；快照内部结构未定义。",["ProductionOrder"],["BOMSnapshot"],1],"bottleneck_wc":["当前识别的瓶颈工作中心","",["Routing"],["WorkCenter"],1],"capacity_model":["产能模型","",["WorkCenter"],["CapacityModel"],1],"capacity_snapshot":["产能状态快照","源文档以省略号表示内部结构，故只保留快照槽位；具体结构OPEN。",["DataSnapshot"],["Thing"],1],"certification_for":["certification_for","",["QualityCertification"],["ItemSupplier"],1],"child_item":["子项物料","统一引用物料身份；成品和组件是可重叠的角色。",["BOMLevel"],["Item"],1],"contains":["工单包含工序","生产工单包含工序；源文档基数：1:N。",["ProductionOrder"],["Operation"],1],"contains_bom_line":["contains_bom_line","",["BOMHeader"],["BOMLevel"],1],"contract_customer":["contract_customer","",["CustomerContract"],["Customer"],1],"contract_item":["contract_item","",["CustomerContract"],["Item"],1],"contract_terms":["合同条款集合","",["Customer"],["ContractTerms"],1],"critical_path_ops":["关键路径工序","源文档明确标注目标类型Operation[]，故保持该语义范围；Demo SQL中的路线工序明细属于OperationTemplate，存在实例/模板层级差异，未经业务确认不擅自改成OperationTemplate。关键路径计算方法归B2.2/B3.2。",["Routing"],["Operation"],1],"customer_order_item_ref":["订单指定成品","该属性与orders均为CustomerOrder→FinishedItem同向关系；等价属性而非反向属性。",["CustomerOrder"],["FinishedItem"],1],"customer_ref":["所属客户","",["CustomerOrder"],["Customer"],1],"data_snapshot":["承诺时数据快照","",["ATPCommitment"],["DataSnapshot"],1],"defined_by":["成品由BOM层级定义","成品物料关联其BOM层级；源文档基数：1:N。",["FinishedItem"],["BOMLevel"],1],"delivery_performance":["历史交货绩效","",["Supplier"],["DeliveryKPI"],1],"dependency_predecessor":["依赖记录的前序工序","",["OperationDependency"],["Operation"],1],"dependency_successor":["依赖记录的后续工序","",["OperationDependency"],["Operation"],1],"destination_plant":["destination_plant","",["InTransitItem"],["Plant"],1],"executed_at":["工序在工作中心执行","工序由工作中心执行；源文档基数：N:1。",["Operation"],["WorkCenter"],1],"generates":["订单生成交期承诺","客户订单生成交期承诺记录；源文档基数：1:N。",["CustomerOrder"],["ATPCommitment"],1],"governed_by":["订单遵循工艺路线","客户订单遵循工艺路线；源文档基数：N:1。需要已确认的实际选用路线事实，不能把同一物料的所有备选工艺路线均断言为订单实际遵循的路线。",["CustomerOrder"],["Routing"],1],"has_bom_header":["has_bom_header","",["Item"],["BOMHeader"],1],"has_line_alternative":["has_line_alternative","",["BOMLevel"],["AlternativeItem"],1],"has_routing":["成品适用工艺路线","源文档FinishedItem.routing_ref / Routing.item_ref明确给出；不计入关系表列出的12种核心关系。",["FinishedItem"],["Routing"],1],"has_shift":["包含班次配置","",["CapacityModel"],["ShiftDef"],1],"in_transit_details":["在途明细","多值属性；明细包括采购订单号、预计到货日期和数量。",["Inventory"],["InTransitItem"],1],"inbound_item":["inbound_item","",["InTransitItem"],["Item"],1],"inventory_item_ref":["库存对应物料","统一引用物料身份；成品和组件是可重叠的角色。",["Inventory"],["Item"],1],"inventory_snapshot":["库存状态快照","源文档以省略号表示内部结构，故只保留快照槽位；具体结构OPEN。",["DataSnapshot"],["Thing"],1],"main_route":["main_route","",["RoutingAlternative"],["Routing"],1],"maintenance_schedule":["计划性维护窗口","多值属性；维护计划内部字段未在源文档中定义。",["WorkCenter"],["MaintenancePlan"],1],"operation_wc_ref":["执行工作中心","该属性与executed_at均为Operation→WorkCenter同向关系；等价属性而非反向属性。",["Operation"],["WorkCenter"],1],"operation_wo_ref":["所属生产工单","源文档字段名wo_ref。",["Operation"],["ProductionOrder"],1],"orders":["订单指定产品","客户订单指定成品物料；源文档基数：N:1。",["CustomerOrder"],["FinishedItem"],1],"parent_item":["父项物料","统一引用物料身份；成品和组件是可重叠的角色。",["BOMLevel"],["Item"],1],"places":["下达订单","客户下达客户订单；源文档基数：1:N。",["Customer"],["CustomerOrder"],1],"precedes":["工序先后依赖","表达工序间先后依赖；源文档基数：N:N。该关系不声明为传递属性，亦不在本体中强制DAG校验。",["Operation"],["Operation"],1],"predecessor_ops":["前置工序","允许多前置；可表达线性、并行以及跨工序依赖。DAG/关键路径计算方法归B2.2/B3.2。",["Operation"],["Operation"],1],"predecessor_orders":["前置生产工单","源文档在跨工单依赖建模段落中提出，但未出现在ProductionOrder初始属性树；本次按建议扩展保留，需确认是否进入正式B1属性。",["ProductionOrder"],["ProductionOrder"],1],"production_order_item_ref":["生产物料","源文档字段名为item_ref；为避免与CustomerOrder/Inventory中的同名字段产生域范围冲突，本体中按实体上下文区分属性IRI。",["ProductionOrder"],["FinishedItem"],1],"production_order_operations":["工单包含工序","",["ProductionOrder"],["Operation"],1],"production_order_order_ref":["来源客户订单","源文档允许为空，表示预测性工单。",["ProductionOrder"],["CustomerOrder"],1],"production_order_routing_ref":["生产工单实际采用的工艺路线","SQL候选关联：production_orders.routing_id→routings.routing_id。源文档的11个实体初始属性树未列出该关联，因此属于待业务确认的结构补充，不自动推导订单与路线的governed_by事实。",["ProductionOrder"],["Routing"],1],"purchase_reference":["purchase_reference","",["InTransitItem"],["PurchaseOrder"],1],"qualification_item":["qualification_item","",["ItemSupplier"],["Item"],1],"qualification_supplier":["qualification_supplier","",["ItemSupplier"],["Supplier"],1],"quantity_model":["四维库存数量模型","",["Inventory"],["QuantityModel"],1],"replenishes":["供应商补充库存","供应商补充库存；源文档基数：N:N。需要采购/入库等可识别实际补库来源的业务事实；供应商被配置为可供货者不足以断言该关系。",["Supplier"],["Inventory"],1],"requires":["需要库存","客户订单在MTS场景下关联所需库存；源文档基数：N:N。此语义关系不等于订单已实际预留/扣减库存；不能仅凭订单物料号与库存物料号相同而断言具体库存记录被订单占用。",["CustomerOrder"],["Inventory"],1],"routing_item":["routing_item","",["Routing"],["Item"],1],"routing_item_ref":["适用成品物料","",["Routing"],["FinishedItem"],1],"routing_operations":["工艺路线工序模板","多值属性；源文档目标类型为OperationTemplate，不等同于ProductionOrder中的Operation实例。",["Routing"],["OperationTemplate"],1],"routing_ref":["关联工艺路线","",["FinishedItem"],["Routing"],1],"setup_from_item":["setup_from_item","",["SetupTimeMatrix"],["Item"],1],"setup_matrix":["换模时间矩阵","用于表达不同产品切换的耗时；非对称性是源文档明确指出的语义特征。矩阵的内部结构未在源文档定义。",["WorkCenter"],["SetupTimeMatrix"],1],"setup_to_item":["setup_to_item","",["SetupTimeMatrix"],["Item"],1],"sourced_from":["物料来源于供应商","BOM层级所需物料可从供应商采购；源文档基数：N:N。该关系表示供应来源/供货能力，不自动证明某次实际采购由该供应商交付。",["BOMLevel"],["Supplier"],1],"storage_plant":["storage_plant","",["StorageLocation"],["Plant"],1],"supply_lead_time":["供货提前期定义","",["Supplier"],["LeadTimeDef"],1],"template_dependency_route":["template_dependency_route","",["RoutingTemplateDependency"],["Routing"],1],"template_predecessor":["template_predecessor","",["RoutingTemplateDependency"],["OperationTemplate"],1],"template_resource":["template_resource","",["OperationTemplate"],["WorkCenter"],1],"template_successor":["template_successor","",["RoutingTemplateDependency"],["OperationTemplate"],1],"template_wc_ref":["模板工序工作中心","",["OperationTemplate"],["WorkCenter"],1],"time_model":["工序时间模型","",["Operation"],["TimeModel"],1],"triggers":["订单触发工单","MTO场景下客户订单触发生产工单；源文档基数：1:N。",["CustomerOrder"],["ProductionOrder"],1]},"db":{"plants":["工厂",["plant_id key 工厂编号","plant_name text 工厂名称"]],"storage_locations":["工厂库位",["storage_location key 库位编号","plant_id key 所属工厂","location_name text 库位名称"]],"items":["统一物料身份与角色",["item_id key 全局物料号","item_description text 物料名称","item_category code 物料分类","base_unit code 基础计量单位","is_finished flag 成品角色","is_component flag 组件角色","procurement_mode code 自制或外购"]],"customers":["客户主数据",["customer_id key 客户编号","customer_name text 客户名称","priority_level code 客户履约等级"]],"suppliers":["供应商主数据",["supplier_id key 供应商编号","supplier_name text 供应商名称"]],"finished_items":["成品角色专用属性",["item_id key 统一物料号","item_description text 成品名称","item_category code 成品分类","safety_stock qty 安全库存数量","min_order_quantity qty 最小订单量"]],"component_items":["组件角色专用属性",["item_id key 统一物料号","item_description text 组件名称","unit code 组件计量单位","safety_stock qty 安全库存数量"]],"customer_contracts":["客户合同及适用产品版本",["contract_version_id key 合同版本记录号","contract_id key 合同业务号","version int 合同版本","customer_id key 客户编号","item_id key 合同适用产品","plant_id key 适用工厂","valid_from date 生效日起含","valid_to date 失效日起不含","status code 审核适用状态","allows_substitution flag 明确的替代许可"]],"item_suppliers":["物料供货资格",["qualification_id key 供货资格记录编号","item_id key 供货物料","supplier_id key 供应商编号","plant_id key 供货工厂","valid_from date 生效日起含","valid_to date 失效日起不含","status code 供货资格状态"]],"quality_certifications":["独立质量认证记录",["cert_id key 认证编号","qualification_id key 对应供货资格","valid_from date 生效日起含","valid_to date 失效日起不含","status code 质量认证状态","purpose code 质量认证适用范围"]],"customer_orders":["客户销售订单",["order_id key 销售订单编号","customer_id key 客户编号","item_id key 订购物料","quantity qty 订单数量","unit code 订单单位","requested_date date 订单需求日","committed_date date 订单登记承诺日，有效实际承诺使用 ATP","status code 订单状态","created_at at 建单时间 UTC","plant_id key 订单工厂","customer_grade code 由源客户生成的最小客户统计维度"]],"atp_commitments":["订单有效承诺及实际交付",["commitment_id key 承诺记录编号","order_id key 销售订单编号","commitment_version int 同订单承诺版本号","committed_date date 该版本承诺日","actual_delivery_date date? 该版本对应实际交付日","committed_qty qty 该版本承诺数量","quantity_unit code 承诺数量单位","created_at at 生成时间 UTC"]],"inventory":["物料库存余额快照",["inventory_id key 库存记录号","item_id key 统一物料号","plant_id key 工厂编号","storage_location key 库位编号","on_hand_qty qty 现有库存","in_transit_qty qty 该库位汇总快照在途，用于对账","reserved_qty qty 已预留数量","available_qty qty 当前余额现货减预留","reorder_point qty 补货阈值","last_updated at 快照观察时间 UTC","data_source code 来源系统标识","unit code 库存数量单位","reservation_scope code 预留包含的需求范围"]],"purchase_orders":["采购订单首期单行",["po_id key 采购订单行编号","supplier_id key 供应商编号","item_id key 采购物料","ordered_quantity qty 订单数量","expected_arrival_date date 预计到达日","status code 采购状态","plant_id key 目的工厂","storage_location key 目的库位","unit code 采购数量单位","received_quantity qty 截至观察点已到货量","observed_at at 采购观察时间 UTC"]],"inventory_inbound":["独立在途余额",["inbound_id key 在途明细主键","item_id key 统一物料号","source_type code 来源单据类型","source_id key 对应采购行","expected_arrival_date date 当前预计到货日期","quantity qty 观察点未到货数量","status code 在途状态","plant_id key 目的工厂","storage_location key 目的库位","unit code 余额单位","observed_at at 在途观察点 UTC"]],"bom_headers":["按工厂及生效期管理的 BOM 版本头",["bom_id key BOM 版本头记录键","item_id key 父项物料","bom_version code BOM 版本","plant_id key 适用工厂","effective_from date 生效日起含","effective_to date 失效日起不含","status code BOM 版本状态"]],"bom_items":["独立 BOM 行",["bom_line_id key BOM 独立明细键","bom_id key BOM 版本头键","component_item_id key 子项物料键","quantity_per qty 每父项消耗量","unit code 子件用量单位","scrap_rate qty 用量放大比例，不是良率分母","line_no int 头内行号"]],"bom_alternatives":["附着具体 BOM 行的替代资格",["alternative_id key 替代记录键","bom_line_id key 适用 BOM 行键","alternate_item_id key 替代物料","plant_id key 适用工厂","effective_from date 生效日起含","effective_to date 失效日起不含","status code 批准状态","substitution_ratio qty 每一替代单位可覆盖的原料单位","unit code 替代库存计量单位"]],"work_centers":["工厂工作中心",["wc_id key 工作中心编号","wc_name text 工作中心名称","plant_id key 工厂编号","wc_type code 资源类型","standard_capacity_per_day hours 日标准工时"]],"work_center_calendar":["工作中心日期容量",["calendar_id key 资源日历键","wc_id key 工作中心编号","work_date date 容量业务日期","available_hours hours 当天基础工时","maintenance_hours hours 经校验维护占用工时","overtime_hours hours 审核的加班额度"]],"work_center_shifts":["工作中心班次",["shift_id key 班次编号","wc_id key 工作中心编号","shift_name code 班次名称","start_time time 起始时刻","end_time time 结束时刻","available_days json ISO 工作日序号"]],"work_center_maintenance_schedule":["工作中心维护窗口",["maintenance_id key 维护记录编号","wc_id key 工作中心编号","maintenance_type code 维护类别","start_datetime at 维护开始 UTC","end_datetime at 维护结束 UTC","status code 维护状态","description text 维护描述"]],"work_center_setup_matrix":["工作中心有向换型耗时",["setup_id key 换型记录键","wc_id key 工作中心编号","from_item_id key 原物料","to_item_id key 新物料","setup_hours hours 换型占用工时"]],"routings":["版本化工艺路线",["routing_id key 工艺路线版本键","item_id key 加工物料","routing_version code 工艺版本","plant_id key 适用工厂","effective_from date 生效日起含","effective_to date 失效日起不含","status code 路线状态"]],"routing_operations":["路线工序模板",["routing_operation_id key 工序模板键","routing_id key 路线版本键","wc_id key 默认工作中心","operation_sequence int 计划工序顺序","operation_name text 工序模板名称","standard_hours hours 模板标准工时"]],"routing_alternatives":["独立的替代工艺关系",["routing_alternative_id key 替代工艺记录键","routing_id key 主路线","alternative_routing_id key 替代路线","status code 替代工艺状态"]],"routing_operation_dependencies":["工序模板依赖",["dependency_id key 模板依赖记录键","routing_id key 工艺路线版本","predecessor_id key 前置工序模板","successor_id key 后续工序模板"]],"production_orders":["带 BOM 和工艺版本快照的生产工单",["prod_order_id key 工单号","order_id key 关联客户订单","item_id key 生产物料","quantity qty 工单数量","unit code 工单数量单位","plant_id key 工厂编号","bom_id key 采用 BOM 头版本","routing_id key 采用路线版本","planned_start at 计划开工 UTC","planned_end at 计划完工 UTC","status code 工单状态"]],"operations":["实际工单工序",["operation_id key 工单工序号","prod_order_id key 工单编号","routing_operation_id key 实际采用工序模板","wc_id key 实际工作中心","planned_hours hours 工时计划","actual_hours hours? 实际有效工时","status code 工序状态"]],"operation_dependencies":["实际工序依赖",["dependency_id key 实际工序依赖键","prod_order_id key 工单编号","predecessor_id key 前置实际工序","successor_id key 后续实际工序"]],"metric_results":["OTD 固定切片的结果直读样板",["result_id key 结果样板键","metric_revision code 候选指标口径版本","plant_id key 固定工厂范围","customer_grade code 客户等级","period_start date 承诺日范围起始含","period_end date 承诺日范围结束不含","value qty 比例结果","unit code 指标单位","eligible_count int 有效已交付订单数","qualified_count int 准时有效订单数","observed_at at 来源观察点 UTC","observation_batch key 同源批次","time_role code 日期角色","grain code 结果粒度","contributor_scope text 来源切片标识，真实授权和审计另核验"]]},"assets":[{"id":"otd-term","category":"B2.1","version":"1.0.0","name":"履约及时率","definition":"订单选定有效承诺后，准时或提前交付订单占有效已交付订单的百分比。","approval":"PENDING","owner":"供应链专业责任人","semantic":"CustomerOrder","aliases":["OTD","On-time delivery"],"support":"TERM_DRAFT"},{"id":"atp-term","category":"B2.1","version":"1.0.0","name":"可承诺交期","definition":"针对客户订单正式确认的交付日期或数量；存在多个版本时按正式选择规则使用。","approval":"PENDING","owner":"供应链专业责任人","semantic":"ATPCommitment","aliases":["ATP"],"support":"TERM_DRAFT"},{"id":"bom-term","category":"B2.1","version":"1.0.0","name":"物料清单","definition":"指定工厂时点采用的产品结构；版本头和独立行分别识别。","approval":"PENDING","owner":"供应链专业责任人","semantic":"BOMHeader","aliases":["BOM"],"support":"TERM_DRAFT"},{"id":"readiness-term","category":"B2.1","version":"1.0.0","name":"物料齐套","definition":"受同一版本和观察点约束的全部必需叶子物料需求均已满足。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Item","aliases":["齐套"],"support":"TERM_DRAFT"},{"id":"customer-grade","category":"B2.1","version":"1.0.0","name":"客户等级","definition":"客户战略分组，用于订单履约分层统计；示例仅传递订单上的受控维度。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Customer","aliases":[],"support":"TERM_DRAFT"},{"id":"on-hand-term","category":"B2.1","version":"1.0.0","name":"现货","definition":"同一观察点在库数量，按物料、工厂、库位和基本单位识别。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","aliases":[],"support":"TERM_DRAFT"},{"id":"reservation-term","category":"B2.1","version":"1.0.0","name":"预留","definition":"已锁定给其他需求的库存数量，当前需求已归属的数量不重复扣减。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","aliases":[],"support":"TERM_DRAFT"},{"id":"inbound-term","category":"B2.1","version":"1.0.0","name":"有效在途","definition":"观察点尚未到货且预计不晚于需求日、状态有效的明细余额。","approval":"PENDING","owner":"供应链专业责任人","semantic":"InTransitItem","aliases":["预计到货"],"support":"TERM_DRAFT"},{"id":"available-term","category":"B2.1","version":"1.0.0","name":"预计可用","definition":"同一切片现货减预留，加上截至需求日有效的在途余额。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","aliases":[],"support":"TERM_DRAFT"},{"id":"safety-stock","category":"B2.1","version":"1.0.0","name":"安全库存","definition":"用于补给预警的下限；本轮不计为硬性扣减。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","aliases":[],"support":"TERM_DRAFT"},{"id":"bottleneck","category":"B2.1","version":"1.0.0","name":"瓶颈资源","definition":"在所查工艺与日期范围中，可用能力相对负荷最紧张的工作中心。","approval":"PENDING","owner":"供应链专业责任人","semantic":"WorkCenter","aliases":[],"support":"TERM_DRAFT"},{"id":"otd","category":"B2.2","version":"1.0.0","name":"履约及时率","definition":"沿用 BE-11 口径；同一订单先选最大承诺版本，同版最大承诺 ID，再按承诺交付日筛选；缺实际日不进分母。","approval":"PENDING","owner":"供应链专业责任人","semantic":"CustomerOrder","formula":"准时订单数 ÷ 有效已交付订单数 × 100","unit":"%","dimensions":["工厂","客户等级","周期"],"time":"选定承诺日期 [开始,结束)","mode":"REVIEWED_RESULT","scenarios":["SC-01"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"delivery-deviation","category":"B2.2","version":"1.0.0","name":"交付偏差","definition":"按有效承诺比较实际交付，缺实际日期时返回未知。","approval":"PENDING","owner":"供应链专业责任人","semantic":"ATPCommitment","formula":"实际交付日 − 有效承诺交付日","unit":"DAY","dimensions":["订单"],"time":"有效承诺日与实际交付日","mode":"CANDIDATE_COMPUTE","scenarios":["SC-01"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"on-hand","category":"B2.2","version":"1.0.0","name":"观察点现货","definition":"按独立库存主键汇总。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","formula":"SUM(on_hand_qty)","unit":"EA","dimensions":["物料","工厂","库位"],"time":"库存观察时点","mode":"FACTS","scenarios":["SC-02"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"reserved","category":"B2.2","version":"1.0.0","name":"观察点他单预留","definition":"只扣属于其他需求的有效锁定量。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","formula":"SUM(reserved_qty)","unit":"EA","dimensions":["物料","工厂","库位"],"time":"库存观察时点","mode":"FACTS","scenarios":["SC-02"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"effective-inbound","category":"B2.2","version":"1.0.0","name":"需求日前有效在途","definition":"同观察点下按独立在途键聚合已发货/确认且 ETA 不晚于需求日的余额。","approval":"PENDING","owner":"供应链专业责任人","semantic":"InTransitItem","formula":"SUM(未到货余额)","unit":"EA","dimensions":["物料","工厂","库位"],"time":"观察时点 / 需求日","mode":"FACTS","scenarios":["SC-02"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"current-availability","category":"B2.2","version":"1.0.0","name":"当前可用","definition":"在同一物料、工厂和观察点用独立记录减他单预留。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","formula":"现货 − 预留","unit":"EA","dimensions":["物料","工厂"],"time":"库存观察时点","mode":"FACTS","scenarios":["SC-02"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"projected-availability","category":"B2.2","version":"1.0.0","name":"预计可用","definition":"现货与预留按各自键聚合，在途按独立明细键聚合，禁止错联和重复计量。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","formula":"现货 − 预留 + 有效在途","unit":"EA","dimensions":["物料","工厂"],"time":"观察时点 / 需求日","mode":"FACTS","scenarios":["SC-02"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"shortfall","category":"B2.2","version":"1.0.0","name":"需求缺口","definition":"在同一单位和需求时点，计算未满足数量，保留缺证。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Item","formula":"MAX(需求 − 对应可用量, 0)","unit":"EA","dimensions":["物料","订单","工厂"],"time":"需求日","mode":"CANDIDATE_COMPUTE","scenarios":["SC-04"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"bom-demand","category":"B2.2","version":"1.0.0","name":"BOM 叶子需求量","definition":"锁定适用 BOM 版本，沿多级路径相乘并按同单位物料汇总。","approval":"PENDING","owner":"供应链专业责任人","semantic":"BOMHeader","formula":"订单量 × 每级用量 × (1 + 每级损耗率) 的路径和","unit":"EA","dimensions":["订单","物料","工厂","BOM版本"],"time":"适用业务时点","mode":"REQUIRES_D","scenarios":["SC-04"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"alt-equivalent","category":"B2.2","version":"1.0.0","name":"替代等效可用量","definition":"认可的替代库存经倍率转换为原料单位，不能重复分配。","approval":"PENDING","owner":"供应链专业责任人","semantic":"AlternativeItem","formula":"替代净量 × 每替代单位覆盖原料量","unit":"EA","dimensions":["BOM行","替代记录","工厂"],"time":"需求日和观察点","mode":"REQUIRES_D","scenarios":["SC-03"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"net-hours","category":"B2.2","version":"1.0.0","name":"工作中心净工时","definition":"将班次内维护时间取并集后从基础工时扣除。","approval":"PENDING","owner":"供应链专业责任人","semantic":"WorkCenter","formula":"基础工时 + 审核加班 − 不重复维护工时","unit":"HOUR","dimensions":["工厂","工作中心","日期"],"time":"工作日","mode":"CANDIDATE_COMPUTE","scenarios":["SC-07"],"support":"DRAFT_WITH_PENDING_ACQUISITION","evidence":"精确专业版本与摘要、范围、粒度、来源、时点、单位和完整性；读取失败保留未知或技术状态。"},{"id":"stock-sufficient","category":"B2.3","version":"1.0.0","name":"库存满足","definition":"依据同一物料、单位、范围和观察点比较可用量与需求。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","applicability":"存在授权且完整的需求与库存证据","decision":"预计可用 ≥ 需求","scenarios":["SC-02"],"support":"RULE_DRAFT","outcomes":"满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"},{"id":"cr03","category":"B2.3","version":"1.0.0","name":"CR-03 替代料许可","definition":"批准且适用的 BOM 行替代、等效库存、有效质量认证、客户合同许可均成立时才许可。","approval":"PENDING","owner":"供应链专业责任人","semantic":"AlternativeItem","applicability":"指定工厂、合同、BOM 行、需求时点和替代候选","decision":"按逐项证据做四项 AND；不允许临时切换政策","scenarios":["SC-03"],"support":"RULE_DRAFT","outcomes":"满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。","policies":[{"version":"v1-candidate","logic":"STRONG_KLEENE","mixed":"UNSATISFIED"},{"version":"v2-review-only","logic":"REQUIRE_COMPLETE","mixed":"UNKNOWN"}],"depends":["alt-equivalent","cert-validity","contract-allows"]},{"id":"cert-validity","category":"B2.3","version":"1.0.0","name":"认证有效性","definition":"认证记录和供货资格在指定工厂与用途生效，并可追溯。","approval":"PENDING","owner":"供应链专业责任人","semantic":"QualityCertification","applicability":"替代场景存在明确用途、资质与候选","decision":"记录被批准且开始 ≤ 需求日 \u003c 终止","scenarios":["SC-03"],"support":"RULE_DRAFT","outcomes":"满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"},{"id":"contract-allows","category":"B2.3","version":"1.0.0","name":"合同适用与许可","definition":"适用产品、客户、工厂、版本和有效期，明确允许替代。","approval":"PENDING","owner":"供应链专业责任人","semantic":"CustomerContract","applicability":"存在可确定适用的正式合同","decision":"合同版本为有效且允许；明确禁止、无证、明确不适用分别返回","scenarios":["SC-03"],"support":"RULE_DRAFT","outcomes":"满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"},{"id":"delivery-exception","category":"B2.3","version":"1.0.0","name":"实际交付异常","definition":"相同有效承诺口径下判定延期。","approval":"PENDING","owner":"供应链专业责任人","semantic":"ATPCommitment","applicability":"有效承诺日期在当期","decision":"实际交付日 > 承诺日时为异常","scenarios":["SC-01"],"support":"RULE_DRAFT","outcomes":"满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"},{"id":"bom-validity","category":"B2.3","version":"1.0.0","name":"BOM 版本有效","definition":"每个工厂物料在同一时点只能选一个适用发布版本。","approval":"PENDING","owner":"供应链专业责任人","semantic":"BOMHeader","applicability":"物料需要生产且查询范围含其工厂","decision":"有且仅有一个范围匹配的发布版本，按 [起,止) 判断","scenarios":["SC-04"],"support":"RULE_DRAFT","outcomes":"满足、明确反证、未知与已证不适用分别保留。禁止将拒绝、超时或读错当业务反证。"},{"id":"order-process","category":"B2.4","version":"1.0.0","name":"订单履约规范","definition":"按审核后的承诺版本检查交期和实际交付，转交异常。","approval":"PENDING","owner":"供应链专业责任人","body":["计划员核对订单工厂和等级","按版本/ID 锁定承诺","交付员登记实际日期","统计员关闭或上报未决异常"],"support":"OFFLINE_CONTENT_ONLY","scope":"标准供应链演示及人工审核","source":"初始化主设计 §7，未发布的演示专业文件"},{"id":"purchase-process","category":"B2.4","version":"1.0.0","name":"采购补货规范","definition":"按同一观察点评估缺口，核对有效在途。","approval":"PENDING","owner":"供应链专业责任人","body":["仓库确认余额及预留归属","采购核对未到货和预计日期","只对经批准的采购单跟进","记录回执并留待下一观察点复核"],"support":"OFFLINE_CONTENT_ONLY","scope":"标准供应链演示及人工审核","source":"初始化主设计 §7，未发布的演示专业文件"},{"id":"substitution-process","category":"B2.4","version":"1.0.0","name":"替代审批规范","definition":"在缺口存在时复核四项证据，批准后才建议执行。","approval":"PENDING","owner":"供应链专业责任人","body":["工程确认 BOM 行替代","仓库验证替代库存和倍率","质量及合同责任人分别复核","计划员只提交人工核准的建议"],"support":"OFFLINE_CONTENT_ONLY","scope":"标准供应链演示及人工审核","source":"初始化主设计 §7，未发布的演示专业文件"},{"id":"readiness-process","category":"B2.4","version":"1.0.0","name":"齐套检查规范","definition":"对冻结范围逐层展开并判断缺证与短缺。","approval":"PENDING","owner":"供应链专业责任人","body":["锁定工厂及 BOM 版本","汇总共享叶子需求","读取分集合库存并记录缺口","缺证由相应专业责任人补齐"],"support":"OFFLINE_CONTENT_ONLY","scope":"标准供应链演示及人工审核","source":"初始化主设计 §7，未发布的演示专业文件"},{"id":"delivery-policy","category":"B2.5","version":"1.0.0","name":"交付管理制度","definition":"有效承诺及实际交付日必须可追溯。","approval":"PENDING","owner":"供应链专业责任人","body":["订单仅按一条正式承诺统计","零分母无值","客户等级仅在授权范围使用"],"support":"OFFLINE_CONTENT_ONLY","scope":"标准供应链演示及人工审核","source":"初始化主设计 §7，未发布的演示专业文件"},{"id":"stock-policy","category":"B2.5","version":"1.0.0","name":"库存管理制度","definition":"库存与在途使用独立业务键和共同观察。","approval":"PENDING","owner":"供应链专业责任人","body":["当前需求预留不可重复扣","采购到货不能重复计入在途","发现数量冲突暂停统计"],"support":"OFFLINE_CONTENT_ONLY","scope":"标准供应链演示及人工审核","source":"初始化主设计 §7，未发布的演示专业文件"},{"id":"quality-policy","category":"B2.5","version":"1.0.0","name":"供应商质量制度","definition":"认证独立于供应商 KPI，适用性按质量记录判定。","approval":"PENDING","owner":"供应链专业责任人","body":["状态、有效期与适用厂必须齐全","到期认证不能满足硬约束","缺证须由质量责任人签认"],"support":"OFFLINE_CONTENT_ONLY","scope":"标准供应链演示及人工审核","source":"初始化主设计 §7，未发布的演示专业文件"},{"id":"substitution-policy","category":"B2.5","version":"1.0.0","name":"物料替代制度","definition":"替代必须满足 BOM 行批准、等效数量、有效认证与客户许可。","approval":"PENDING","owner":"供应链专业责任人","body":["替代不得未经批准跨订单占用","合同例外须附正式来源","残留缺证不承诺交期"],"support":"OFFLINE_CONTENT_ONLY","scope":"标准供应链演示及人工审核","source":"初始化主设计 §7，未发布的演示专业文件"},{"id":"supply-risk","category":"B3.1","version":"1.0.0","name":"供应延期风险经验","definition":"到货预测变化、认证和运输拥塞是独立信号，避免把供应商单次异常直接推断为长期风险。","approval":"PENDING","owner":"供应链专业责任人","semantic":"ItemSupplier","body":{"background":["采购补货和齐套日评审"],"insights":["复核同厂采购余额与供应资格、查看 ETA 连续变化"],"applicability":["供货资格有效且观察窗口一致"]},"scenarios":["SC-04"],"support":"B3_DRAFT"},{"id":"readiness-method","category":"B3.2","version":"1.0.0","name":"物料齐套综合分析","definition":"用版本明确的订单与多层 BOM，结合共同观察库存和条件替代判断齐套。","approval":"PENDING","owner":"供应链专业责任人","semantic":"BOMHeader","steps":[{"id":"S01","perspective":"supply","order":1,"objective":"确定需求","method":"锁定工厂、订单、BOM 版本和单位，沿稳定行键展开共享叶子。","description":"确定需求并保留依据。","necessity":"REQUIRED","condition":null,"prerequisites":[],"inputs":["订单","有效 BOM"],"outputs":["叶子需求"]},{"id":"S02","perspective":"supply","order":2,"objective":"读取库存","method":"分集合读取现货、预留、在途，按均获权的范围核对观察与覆盖。","description":"读取库存并保留依据。","necessity":"REQUIRED","condition":null,"prerequisites":["S01"],"inputs":["叶子需求","观察及需求时间"],"outputs":["预计可用","覆盖证明"]},{"id":"S03","perspective":"supply","order":3,"objective":"判断缺口","method":"同物料和单位比较可用与需求，缺证保留未知。","description":"判断缺口并保留依据。","necessity":"REQUIRED","condition":null,"prerequisites":["S02"],"inputs":["预计可用","叶子需求"],"outputs":["缺口或未知"]},{"id":"S04","perspective":"supply","order":4,"objective":"评价替代","method":"根据 CR-03 核对四类证据及等效数量。","description":"评价替代并保留依据。","necessity":"CONDITIONAL","condition":"存在已证实的缺口且业务要求评价替代","prerequisites":["S03"],"inputs":["缺口","BOM 适用替代"],"outputs":["候选及证据"]},{"id":"S05","perspective":"supply","order":5,"objective":"评价方案","method":"按硬约束过滤，再考虑到货和资源冲突。","description":"评价方案并保留依据。","necessity":"OPTIONAL","condition":null,"prerequisites":["S03"],"inputs":["缺口及候选"],"outputs":["建议方案及限制"]},{"id":"S06","perspective":"supply","order":6,"objective":"综合说明","method":"把事实、缺证、技术失败、待批准动作和结论分别说明。","description":"综合说明并保留依据。","necessity":"REQUIRED","condition":null,"prerequisites":["S03"],"inputs":["齐套结论及证据"],"outputs":["可追溯说明"]}],"scenarios":["SC-04","SC-05"],"support":"B3_DRAFT"},{"id":"root-cause","category":"B3.3","version":"1.0.0","name":"短缺主因判断","definition":"区分库存不足、需求超出、在途延期与数据缺证，保留证据冲突。","approval":"PENDING","owner":"供应链专业责任人","semantic":"Inventory","body":{"questions":["缺口是数量不足还是未能证明？"],"scenarios":["可用量低于需求"],"evidence_basis":["同观察点库存、在途与订单需求"],"reasoning":["先排除重复扣减和错联，再追踪逾期在途"],"conclusions":["标记主因或列最小待证集合"]},"scenarios":["SC-04"],"support":"B3_DRAFT"},{"id":"select-alternative","category":"B3.4","version":"1.0.0","name":"替代方案选择","definition":"四项硬约束均通过后才按交期、库存占用和质量风险排序。","approval":"PENDING","owner":"供应链专业责任人","semantic":"AlternativeItem","body":{"questions":["候选替代是否可用且不占用其他需求？"],"scenarios":["存在已确认缺口"],"factors":["数量覆盖、合同限制、认证、采购时效"],"evaluation":["先硬约束过滤，再比较覆盖量与风险，不做自动执行"],"principles":["未知不准入，建议须人工批准"]},"scenarios":["SC-03","SC-04"],"support":"B3_DRAFT"},{"id":"follow-up","category":"B3.5","version":"1.0.0","name":"催交与备料建议","definition":"对已确认的缺口提供可核查催交与备料建议，保留来源和权限边界。","approval":"PENDING","owner":"供应链专业责任人","semantic":"PurchaseOrder","body":{"situations":["在途逾期或只有部分到货"],"objectives":["获得可追踪的预计到货更新"],"recommendations":["交给采购负责人核对采购行和新 ETA"],"constraints":["不自动催单、不作客户交付承诺"],"implementation":["记录负责人、目标日期和后续审核"],"risks":["ETA 再延期、重复占用和无权披露"]},"scenarios":["SC-04"],"support":"B3_DRAFT"}],"deps":[{"from":"readiness-method","to":"bom-validity","necessity":"REQUIRED","position":"S01"},{"from":"readiness-method","to":"bom-demand","necessity":"REQUIRED","position":"S01"},{"from":"readiness-method","to":"projected-availability","necessity":"REQUIRED","position":"S02"},{"from":"readiness-method","to":"shortfall","necessity":"REQUIRED","position":"S03"},{"from":"readiness-method","to":"stock-sufficient","necessity":"REQUIRED","position":"S03"},{"from":"readiness-method","to":"cr03","necessity":"CONDITIONAL","position":"S04","condition":"已确认缺口且要求评价替代"},{"from":"readiness-method","to":"select-alternative","necessity":"CONDITIONAL","position":"S05","condition":"存在已通过硬约束的候选"},{"from":"readiness-method","to":"supply-risk","necessity":"OPTIONAL","position":"S05"},{"from":"readiness-method","to":"follow-up","necessity":"OPTIONAL","position":"S06"},{"from":"cr03","to":"cert-validity","necessity":"REQUIRED","position":"asset"},{"from":"cr03","to":"contract-allows","necessity":"REQUIRED","position":"asset"},{"from":"cr03","to":"alt-equivalent","necessity":"REQUIRED","position":"asset"},{"from":"root-cause","to":"projected-availability","necessity":"REQUIRED","position":"evidence_basis"}]}
+const {obj:O,props:P,db:DB,assets:seed,deps}=DATA,$=x=>document.getElementById(x),E=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"),Q=JSON.stringify,copy=structuredClone,ent=Object.entries,keys=Object.keys,by=id=>seed.find(x=>x.id===id),unique=arr=>[...new Set(arr)],html=(id,s)=>$(id).innerHTML=s
+for(let prop of Object.values(P))prop[1]=prop[1]?.replace(/源文档(单位)?示例[为：]?/g,'$1').replace(/^包括/,'')
+const kinds=['业务语义资产','业务术语与别名','业务指标','业务规则','流程与操作规范','制度与业务知识','业务经验','分析方法与路径','业务推理判断','决策逻辑与方法','业务行动知识','数据与知识资源','数据映射'],cats=['业务语义资产','业务运营资产','推理与行动资产'],family=k=>k===0?0:k<6?1:2,users=['林悦','周航','陈宁'],b3=[6,7,8,9,10],glyphs=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4M6 16v-4h12v4','M3 6h7l2 2h9v12H3z M3 11h18','M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4z M12 6v14','M3 6a9 3 0 1 0 18 0a9 3 0 1 0 -18 0 M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0','M9 9l4-4a5 5 0 0 1 7 7l-4 4M15 15l-4 4a5 5 0 0 1-7-7l4-4M9 15l6-6']
+const B=(label,action,c='',ico)=>'<button type="button" class="'+c+'" onclick="'+E(action)+'">'+(ico===undefined?'':'<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[ico]+'"/></svg>')+E(label)+'</button>',pill=(s,c='')=>'<span class="pill '+c+'">'+E(s)+'</span>',note=(s,w=false)=>'<div class="notice '+(w?'warm':'')+'">'+s+'</div>',sec=(h,s)=>'<section>'+(h?'<h2>'+h+'</h2>':'')+s+'</section>',line=s=>'<div class="line">'+s+'</div>',grid=s=>'<div class="grid">'+s+'</div>',wrap=s=>'<div class="wrap">'+s+'</div>',grow=s=>'<div class="grow">'+s+'</div>',row=s=>'<div class="row">'+s+'</div>',tabs=s=>'<div class="tabs">'+s+'</div>',table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>',details=(title,s,open=false)=>'<details '+(open?'open':'')+'><summary>'+title+'</summary>'+s+'</details>'
+const opt=(values,val)=>values.map(x=>{let [key,label]=Array.isArray(x)?x:[x,x];return '<option value="'+E(key)+'" '+(String(key)===String(val)?'selected':'')+'>'+E(label)+'</option>'}).join(''),select=(arr,v,action,title='选项')=>'<select aria-label="'+E(title)+'" onchange="'+E(action)+'">'+opt(arr,v)+'</select>',objList=keys(O).map(k=>[k,O[k][0]+' · '+k]),domains=['供应链','采购','财务']
+let user=0,page=6,a,mode='view',serial=0,term='',filter='',category='',state='',dom='',obj='CustomerOrder',prop='',ctype='source',origin=null,timeout,activeStep='',balanceDraft='',returnTo=null
+const edit=()=>mode!=='view',can=k=>user===0||user===1&&k>=1&&k<=10,all=[],codes=['B1','B2.1','B2.2','B2.3','B2.4','B2.5','B3.1','B3.2','B3.3','B3.4','B3.5'],refs={},proof={},ids=seed.filter(x=>['B2.2','B2.3'].includes(x.category)||x.category.startsWith('B3')).map(x=>x.id)
+const rev=id=>['cr03','alt-equivalent','projected-availability'].includes(id)?2:1,txt=key=>refs[key]?.name||key,mark=key=>'⟦'+key+'⟧',get=(o,path)=>path.split('.').reduce((x,k)=>x?.[k],o),put=(o,path,v)=>{let p=path.split('.'),k=p.pop();(p.length?get(o,p.join('.')):o)[k]=v}
+const names={has_line_alternative:'清单行对应替代料',contract_item:'合同对应物料',contract_customer:'合同对应客户',inventory_item_ref:'库存对应物料',inventory_on_hand:'库存现货量',inventory_reserved:'库存预留量',qualification_item:'资格对应物料',qualification_supplier:'资格对应供应商',purchase_reference:'对应采购订单',destination_plant:'目的工厂',contains_bom_line:'包含清单行',inbound_item:'在途物料',order_plant_key:'订单工厂',order_customer_grade:'客户等级',certification_for:'认证对应供货资格'}
+const pname=k=>names[k]||P[k]?.[0]||k
+for(let [id,[name,desc]] of ent(O))refs[id]={name,type:'业务对象',desc,version:'1.2.0',kind:'CLASS'}
+for(let [id,[name,desc,ds,rs,rel]] of ent(P))refs[id]={name:O[ds[0]][0]+'.'+pname(id),type:rel?'业务关系':'对象属性',desc:(desc||'')+' · '+rs.map(r=>O[r]?.[0]||r).join('、'),version:'1.2.0',kind:rel?'OBJECT_PROPERTY':'DATATYPE_PROPERTY'}
+for(let id of ids){let x=by(id);refs[id]={name:x.name,type:x.category==='B2.2'?'业务指标':x.category==='B2.3'?'业务规则':'关联知识',desc:x.definition,version:'修订 '+rev(id),kind:x.category}}
+refs.balance={name:'采购余额',type:'待确认',desc:'需要先明确数量或金额、观察点及订单范围。',version:'无正式绑定'}
+refs.p_at={name:'本次需求日',type:'本次输入',desc:'使用时由业务上下文提供日期。',version:'任务输入'}
+const states=['已生效','待生效','已失效']
+const statusTag=s=>states.includes(s)?'<span class="statusTag '+['effective','pending','inactive'][states.indexOf(s)]+'">'+s+'</span>':''
+const todo=k=>k===4||k===5?'<span class="todoMark">待进一步优化</span>':''
+const add=(k,id,name,x={})=>all.push({k,id,name,domain:'供应链',owner:'供应链专业责任人',def:'',meta:{},...x,status:id==='bottleneck'?states[2]:['safety-stock','rbom_leaf_result','substitution-policy','readiness-process'].includes(id)?states[1]:states[0]})
+add(0,'supply-chain','供应链业务语义资产',{model:'supply-chain',version:'1.2.0',files:'B1_supply_chain_ontology_v1.2.0.ttl',def:'订单、交付、物料、库存与供应关系'})
+const ank=['ItemSupplier','BOMHeader','Inventory','AlternativeItem','PurchaseOrder']
+const preset={
+ 'supply-risk':{background:'复核采购补货或齐套风险时，关注同一采购行在多个观察日的变化。',insights:'沿 ⟦purchase_reference⟧ 核对同厂的 ⟦balance⟧ 和 ⟦ItemSupplier⟧。对同一采购行，若 ⟦expected_arrival⟧ 连续后移，先核实供应商反馈，再分别排查认证变化与运输拥塞。',applicability:'确认 ⟦qualification_item⟧ 和 ⟦qualification_supplier⟧ 对应本次供货，资格有效，且各次观察窗口一致。',limitations:'单次异常不能证明长期风险。缺少同一采购行的历史记录时，不能判断预计到货日是否持续后移。'},
+ 'root-cause':{scenarios:'评估生产备料时，⟦shortfall⟧ > 0，或现有证据无法确认物料是否齐套。',questions:'是否存在实际短缺？如果有，哪些证据能说明主要原因？',evidence_basis:'按 ⟦inventory_item_ref⟧、⟦inventory_plant_id⟧、需求日和单位对齐 ⟦bom-demand⟧ 与 ⟦projected-availability⟧。在同一观察时点核对 ⟦stock-sufficient⟧。',reasoning:'先排除错联和重复扣减。若仍有缺口，沿 ⟦in_transit_details⟧ 核对 ⟦expected_arrival⟧ 与需求日，再比较需求变化和可用库存记录。',conclusions:'只有到货变化能解释缺口且其他原因已排除时，才将延期列为主因。否则列出可能原因和待补证据。',limitations:'预计晚到与实际逾期分开。数据不全或证据冲突时保留未知。'},
+ 'select-alternative':{scenarios:'已确认 ⟦shortfall⟧ > 0，且需要比较替代方案。',questions:'哪些替代方案可以覆盖缺口，并避免挤占其他需求？',factors:'按清单行识别 ⟦alt_item_ref⟧。只有 ⟦cr03⟧ 的清单许可、等效库存、认证与合同约束全部通过，才纳入比较。',evaluation:'在同一需求和单位下，比较 ⟦alt-equivalent⟧ 可覆盖的缺口，再比较交期、库存占用和质量风险。',principles:'优先满足需求日和数量要求。候选间存在无法消除的取舍时，列出差异交由负责人决定。',limitations:'许可未知的候选暂不入选。没有可用候选时说明原因，选择建议须人工批准。'},
+ 'follow-up':{situations:'已确认 ⟦shortfall⟧ > 0，相关在途采购行逾期或仅部分到货。',objectives:'取得可复核的预计到货安排，明确是否需要调整备料。',recommendations:'建议采购负责人沿 ⟦purchase_reference⟧ 核对采购行，确认 ⟦in_transit_detail_quantity⟧ 与新的 ⟦expected_arrival⟧。由计划人员复核对备料的影响。',implementation:'保留反馈依据、责任人和复核日期。若仍无法按需到货，提交计划负责人评估备选安排。',constraints:'仅向获授权的人员提供采购信息。催交、调拨和交付承诺均需另行审批。',risks:'参考 ⟦supply-risk⟧，防范再次延期、重复占用及无权披露。',limitations:'缺口未核实或无法定位采购行时，先核对事实，暂缓催交。'}
+}
+const templates={
+ 6:[['有哪些值得参考的经验？','insights'],['适用范围与限制','background','applicability','limitations']],
+ 8:[['需要判断什么？','questions'],['依据什么，如何判断？','evidence_basis','reasoning'],['如何解释结论？','conclusions'],['适用范围与限制','scenarios','limitations']],
+ 9:[['需要作出什么决策？','questions'],['哪些方案可以参与比较？','factors'],['如何比较和选择？','evaluation','principles'],['适用范围与限制','scenarios','limitations']],
+ 10:[['希望达到什么目标？','objectives'],['建议谁做什么？','recommendations','implementation'],['需要遵守什么，防范什么？','constraints','risks'],['适用范围与限制','situations','limitations']]
+}
+const labels={background:'使用场景',insights:'实践发现',applicability:'适用条件',limitations:'限制与例外',scenarios:'适用范围与条件',questions:'关键问题',evidence_basis:'判断依据',reasoning:'推理过程',conclusions:'结论与解释',factors:'候选方案与准入依据',evaluation:'比较方法',principles:'选择原则',situations:'触发情境与条件',objectives:'预期目标',recommendations:'行动建议',implementation:'实施要点',constraints:'实施约束',risks:'风险提示',sources:'来源依据',subject:'业务对象',method:'整体方法',asset:'整体知识',inputs:'必要输入',outputs:'预期输出'}
+const priorities={REQUIRED:'必须使用',CONDITIONAL:'条件使用',OPTIONAL:'仅供参考'}
+function methodSample(x){
+ let steps=x.steps.map(s=>({...s,need:s.necessity==='OPTIONAL'?'可选步骤':priorities[s.necessity],pre:s.prerequisites,inputs:s.inputs.join('、'),outputs:s.outputs.join('、'),condition:s.condition||'',method:s.method+' '+deps.filter(d=>d.from===x.id&&d.position===s.id).map(d=>mark(d.to)).join(' ')}))
+ for(let s of steps)s.pre=[]
+ steps[0].method='针对 ⟦ProductionOrder⟧，按 ⟦planned_quantity⟧ 核对本次生产量。依据 ⟦bom-validity⟧ 核验版本，读取同一工单、版本和批次的 ⟦bom-demand⟧，保留清单行贡献。'
+ steps[1].method='按每项物料的需求日与工厂，分别核对现货、其他需求预留和有效在途，取得 ⟦projected-availability⟧。'
+ steps[2].method='按相同物料、工厂、需求日和单位，使用 ⟦stock-sufficient⟧ 判断，列出 ⟦shortfall⟧。证据不足时保留未知。'
+ steps[3].condition='⟦ask_sub⟧ = 是'
+ steps[3].method='对 ⟦prior_S03_gap⟧ > 0 的物料，回到对应的清单行，用 ⟦cr03⟧ 核验替代批准、等效数量、质量认证和客户合同。'
+ steps[4].roles={'select-alternative':'业务依据'};
+ steps[4].method='仅比较已通过准入的候选。依据 ⟦select-alternative⟧ 比较覆盖量、交期、占用与风险。必要时参考 ⟦supply-risk⟧。'
+ steps[5].method='汇总 ⟦prior_S03_verdict⟧ 和 ⟦prior_S03_gap⟧，形成 ⟦finalNote12⟧。如已评价替代，再说明 ⟦out_S04⟧ 和 ⟦out_S05⟧ 的依据与局限。区分事实、缺证、技术失败和建议。必要时参考 ⟦follow-up⟧。'
+ steps[5].soft=['S04','S05']
+ return {subject:'ProductionOrder',objectives:'判断指定 ⟦production_order_item_ref⟧ 所需的零部件能否按需求日齐套，明确缺口，并在需要时评估替代。',scenarios:'已明确生产工单，需要检查物料齐套或评价替代时。',applicability:'⟦production_order_status⟧ = "RELEASED"',views:[{id:'supply',name:'物料供需',desc:'物料供需 · 按 ⟦Plant⟧、⟦Item⟧ 和需求日，核对 ⟦bom-demand⟧ 与 ⟦projected-availability⟧，用 ⟦stock-sufficient⟧ 判断是否满足。'}],steps}
+}
+for(let x of seed){
+ let k=codes.indexOf(x.category),id=x.id
+ if(k>=6){
+ let p=k===7?'method':'asset',links=[{to:x.semantic,position:p,necessity:'REQUIRED'},...deps.filter(d=>d.from===id)]
+ if(k===9)links.push({to:'cr03',position:'asset',necessity:'REQUIRED'})
+ if(k===10)links.push({to:'supply-risk',position:'risks',necessity:'OPTIONAL'})
+ proof[id]=links
+ let meta=Object.fromEntries(links.map(l=>[l.position+':'+l.to,{need:priorities[l.necessity],condition:l.condition||''}]))
+  if(k===8)for(let key of ['evidence_basis:bom-demand','evidence_basis:stock-sufficient'])meta[key]={need:'必须使用'}
+ add(k,id,x.name,{sample:id,subject:x.semantic,sources:'',def:x.definition,limitations:'缺少完整证据时保留未知。不同工厂的库存不能直接合并，同一份库存不能重复承诺。',meta,...(k===7?methodSample(x):preset[id])})
+ }else if(k===1||k===4||k===5)add(k,id,x.name,{def:x.definition.replace('；示例仅传递订单上的受控维度。','。'),aliases:x.aliases?.join?.('，')||'',subject:x.semantic||'',scope:[4,5].includes(k)?'':x.scope,body:x.body?.join('\n'),sources:[4,5].includes(k)?'':x.source})
+}
+
+const sampleTable='mart.order_delivery_summary'
+const leafView='bom_leaf_result'
+DB[leafView]=['按工单、物料、需求日记录叶子需求和行贡献',['wo_id code 生产工单','bom_version code 版本标识','item_id code 叶子物料','plant_id code 工厂','need_date date 物料需求日','unit code 数量单位','leaf_qty qty 叶子需求量','run_id code 结果批次','trace_ref code 行贡献引用']]
+DB[sampleTable]=['订单交付月度汇总',['month date 统计月份','plant_code code 工厂','customer_code code 客户','on_time_rate qty 准时交付率','order_amount qty 订单金额','load_batch_id key 加载批次']]
+const cols=t=>(DB[t]?.[1]||[]).map(s=>s.split(' ')),measures=t=>cols(t).filter(c=>['qty','int'].includes(c[1])).map(c=>c[0])
+const dims=(t,m)=>t===leafView?['wo_id','bom_version','item_id','plant_id','need_date','unit']:t==='metric_results'?['plant_id','customer_grade','period_start','period_end']:t===sampleTable?['month','plant_code',...(m==='on_time_rate'?['customer_code']:[])]:[]
+add(2,'otd','履约及时率',{def:by('otd').definition,subject:'CustomerOrder',acq:'直接读取结果',table:'metric_results',measure:'value',confirmDims:true,dims:dims('metric_results'),time:'承诺交期 · 月'})
+add(2,'projected-availability','预计可用',{def:by('projected-availability').definition,subject:'Inventory',acq:'基于明细计算',formula:'SUM(⟦inventory_on_hand⟧) − SUM(⟦inventory_reserved⟧) + SUM(⟦in_transit_detail_quantity⟧)',cond:'',itemFilters:[{field:'in_transit_detail_quantity',expr:'⟦expected_arrival⟧ ≤ ⟦p_at⟧ AND (⟦inboundStatus12⟧ = "SHIPPED" OR ⟦inboundStatus12⟧ = "CONFIRMED")'}],routes:{metric_InTransitItem:{route:'>in_transit_details',many:'先分别汇总，避免重复累计'}},analysis:['inventory_plant_id','inventory_item_ref'],nulls:'保留未知',sample:'projected-availability'})
+const rc=(id,name,subject)=>({id,name,subject,scopeExpr:'',testExpr:'',testMode:'直接判断',countOp:'=',countN:'1'})
+const needInput=(id,name)=>refs[id]={name,type:'本次输入',desc:'使用时从任务上下文或明确的前序结果获得。',version:'任务输入'}
+needInput('ask_demand','本次需求数量')
+needInput('ask_alt','本次需替代数量')
+needInput('ask_line','本次 BOM 行标识')
+const runtimeSpec=(id,name,datatype,semantic,description)=>{needInput(id,name);Object.assign(refs[id],{datatype,semantic,desc:description,version:'使用时提供'})}
+runtimeSpec('p_at','需求日期','日期','','在途的到货截止日。由方法或任务确定，不等同于库存观察时点。')
+runtimeSpec('ask_demand','本次需求数量','数值','Item','同一物料的需求量，按统一计量单位比较。来源由使用场景确定。')
+runtimeSpec('askItem12','待核验物料','对象','Item','核验版本的物料。')
+runtimeSpec('askPlant12','用料工厂','对象','Plant','本次生产使用的工厂。')
+runtimeSpec('askDate12','版本适用日','日期','','按业务确认的日期核对版本。')
+const mockFields12=[['inboundStatus12','在途状态','InTransitItem','string'],['headerItem12','所属物料','BOMHeader','string'],['headerPlant12','适用工厂','BOMHeader','string'],['headerStatus12','发布状态','BOMHeader','string'],['headerFrom12','有效起日','BOMHeader','date'],['headerEnd12','有效止日','BOMHeader','date']]
+for(let [k,n,o,t] of mockFields12){P[k]=[n,'候选字段',[o],[t],0];refs[k]={type:'对象属性',name:txt(o)+'.'+n+'（候选）',kind:'候选',version:'映射待核',desc:'尚未确认语义映射。'}}
+add(2,'bom-demand','BOM 叶子需求量',{sample:'bom-demand',subject:'Item',acq:'直接读取结果',def:'按生产工单、版本、工厂和需求日期读取各叶子物料的汇总需求，保留来源行。',table:leafView,measure:'leaf_qty',dims:dims(leafView),confirmDims:false})
+add(3,'bom-validity','BOM 版本有效',{sample:'bom-validity',subject:'BOMHeader',strength:'必须满足',def:by('bom-validity').definition,scopeExpr:'',groups:[{...rc('C1','唯一有效版本','BOMHeader'),testMode:'筛选后计数',countOp:'=',countN:'1',testExpr:'⟦headerItem12⟧ = ⟦askItem12⟧ AND ⟦headerPlant12⟧ = ⟦askPlant12⟧ AND ⟦headerStatus12⟧ = "RELEASED" AND ⟦headerFrom12⟧ ≤ ⟦askDate12⟧ AND ⟦headerEnd12⟧ > ⟦askDate12⟧'}],expr:'C1'})
+add(3,'cr03',by('cr03').name,{sample:'cr03',def:by('cr03').definition,subject:'AlternativeItem',strength:'必须满足',scopeExpr:'⟦alt_item_ref⟧ 存在',groups:[
+{...rc('C1','清单允许替代','BOMLevel'),ownSubject:true,testExpr:'⟦bom_id⟧ = ⟦ask_line⟧ AND ⟦approval_status⟧ = "APPROVED"'},
+{...rc('C2','等效库存充足','AlternativeItem'),testExpr:'⟦alt-equivalent⟧ ≥ ⟦ask_alt⟧'},
+{...rc('C3','质量认证有效','QualityCertification'),ownSubject:true,testExpr:'⟦cert-validity⟧ 满足'},
+{...rc('C4','合同允许','CustomerContract'),ownSubject:true,testExpr:'⟦contract-allows⟧ 满足'}],expr:'C1 AND C2 AND C3 AND C4'})
+add(3,'stock-sufficient','库存满足',{sample:'stock-sufficient',examples:{ask_demand:['bom-demand']},def:by('stock-sufficient').definition,subject:'Inventory',scopeExpr:'',strength:'必须满足',groups:[{...rc('C1','可用量足够','Inventory'),testExpr:'⟦projected-availability⟧ ≥ ⟦ask_demand⟧'}],expr:'C1'})
+
+add(11,'mysql','供应链 MySQL',{ctype:'source',kind:'MySQL',host:'',port:'3306',cred:'关系库只读凭据'})
+add(11,'neo','制造关系图',{ctype:'source',kind:'Neo4j',host:'',port:'7687',cred:'图数据库只读凭据'})
+add(11,'doc','业务资料库',{ctype:'source',kind:'文档库',host:'',cred:'无'})
+for(let t of ['metric_results','inventory','inventory_inbound','purchase_orders','item_suppliers','customer_orders',sampleTable,leafView])add(11,'r'+t,t,{ctype:'resource',source:'mysql',db:t===leafView?'':t===sampleTable?'mart':'supply_chain',table:t,kind:t===sampleTable||t===leafView?'视图':'表',supply:'引用',discovered:true,def:DB[t][0]})
+add(11,'graph','物料替代关系图',{ctype:'resource',source:'neo',kind:'图集合',db:'manufacturing',table:'BOM 与替代料',discovered:true})
+add(11,'purchase-doc','采购补货规范',{ctype:'document',source:'doc',file:'purchase-guide.pdf',docType:'流程规范',author:'采购部门',def:by('purchase-process').definition})
+const maprow=(sem,physical,role)=>({sem,physical,role})
+add(12,'map1','库存与在途字段',{source:'mysql',resource:'rinventory',model:'supply-chain',kind:'事实映射',subject:'Inventory',key:'inventory_id',template:'urn:example:inventory/{inventory_id}',links:[maprow('inventory_on_hand','on_hand_qty','属性'),maprow('inventory_reserved','reserved_qty','属性'),maprow('inventory_plant_id','plant_id','属性')]})
+add(12,'map2','履约及时率结果绑定',{source:'mysql',resource:'rmetric_results',model:'supply-chain',kind:'结果绑定',subject:'OTDResult',key:'result_id',measure:'value',metric:'otd',dims:dims('metric_results'),grain:'工厂 × 客户等级 × 承诺月',roll:'仅原粒度',time:'承诺交期 · 月',contrib:'qualified_count / eligible_count'})
+add(12,'map3','清单行与替代料',{source:'neo',resource:'graph',model:'supply-chain',kind:'图映射',subject:'BOMLevel',start:'BOMLine',end:'AlternativeItem',direction:'起点 → 终点',rel:'HAS_ALTERNATIVE',key:'line_id',target:'AlternativeItem',attr:'quantity_ratio'})
+const base=all.map(x=>x.id)
+for(let x of all)if(refs[x.id]&&x.status!==states[0])refs[x.id].version=x.status+' · '+refs[x.id].version
+function flash(s){clearTimeout(timeout);$('msg').textContent=s;timeout=setTimeout(()=>$('msg').textContent='',3650)}
+function closePop(){$('dialog').close()}
+function popup(title,body){html('dialog','<div class="barhead">'+line(grow('<h2>'+title+'</h2>')+B('关闭','closePop()','sm'))+'</div>'+body);if(!$('dialog').open)$('dialog').showModal();$('dialog').scrollTop=0}
+
+function nav(){
+ const n=(i,label,k,cl='')=>B(label,'go('+i+')',cl+(page===i?' on':''),k).replace('</button>',todo(i)+'</button>')
+ html('nav',n(-1,'资产浏览',0)+'<hr>'+n(0,kinds[0],1)+n(-2,cats[1],2)+[1,2,3,4,5].map(i=>n(i,kinds[i],undefined,'sub')).join('')+n(6,cats[2],3)+'<hr><small>数据配置</small>'+n(11,kinds[11],4)+n(12,kinds[12],5))
+ $('crumb').textContent=(page===-1?'资产浏览':page===-2?cats[1]:page===6?cats[2]:kinds[page])
+ $('avatar').textContent=users[user][0]
+}
+function leave(){return !edit()||confirm('离开会放弃未保存的更改，继续吗？')}
+function loginAs(i){if(!leave()){$('login').selectedIndex=user;return}user=i;mode='view';origin=null;go(-1);flash(['全部页面可编辑','可维护运营和推理知识，模型与配置只读','仅可查看业务资产，技术资源不可见'][i])}
+function clearFilters(){term=dom=filter=state=category=''}
+function go(i){if(!leave())return;mode='view';origin=null;page=i;clearFilters();if(i===11)ctype='source';list()}
+function permitted(x){return !(user===2&&x.k>=11)}
+function switchResource(t){ctype=t;clearFilters();list()}
+function list(){mode='view';nav();scrollTo(0,0)
+ if(user===2&&page>=11)return html('main',sec('无查看权限',note('当前账号无权访问数据配置。',true)))
+ if(page===-2)return html('main','<h1>业务运营资产</h1><p>选择要维护的资产类型</p><div class="trio">'+[1,2,3,4,5].map(i=>'<button class="card" onclick="go('+i+')"><b>'+kinds[i]+'</b>'+todo(i)+all.filter(x=>x.k===i).length+' 项　→</button>').join('')+'</div>')
+ let title=page===-1?'资产浏览':page===6?cats[2]:kinds[page]
+ html('main',line(grow('<h1>'+title+todo(page)+'</h1>')+(page===-1&&user===2||page>=0&&!can(page)?'':B(page===11?'＋ 登记'+({source:'数据源',resource:'数据资源',document:'文档'})[ctype]:'＋ 新建','createEntry()','primary')))+(page===11?tabs([['source','数据源'],['resource','数据资源'],['document','文档资源']].map(([id,t])=>B(t,"switchResource('"+id+"')",ctype===id?'on':'')).join('')):'')+'<p>'+(page===11?'先登记数据源，再选表、视图或图集合。文档按独立资源登记。':page===12?'物理结构与语义定义在这里关联。正式配置和运行状态独立管理。':'')+'</p><div id="cards" class="trio"></div>'+sec('',line('<input id="search" class="grow" type="search" aria-label="搜索" placeholder="搜索名称、别名或描述" value="'+E(term)+'" oninput="term=this.value;draw()">'+select([['','全部业务域'],...domains],dom,'dom=this.value;draw()','业务域筛选')+(page===6||page===-1?select([['','全部类型'],...kinds.map((x,i)=>[i,x]).slice(page===6?6:0,11)],filter,'filter=this.value;draw()','资产类型'):'')+select([['','全部状态'],...states],state,'state=this.value;draw()','状态筛选')+B('清空','clearFilters();list()','link'))+'<div id="results"></div>'));draw()}
+function matchesPage(x){return permitted(x)&&(page===-1?x.k<=10:page===6?b3.includes(x.k):x.k===page&&(page!==11||x.ctype===ctype))}
+function draw(){
+ const list=all.filter(x=>matchesPage(x)&&(!dom||x.domain===dom)&&(!state||x.status===state)&&(!filter||x.k==filter)&&[x.name,x.def,x.aliases,x.table,x.model,x.body].join(' ').toLowerCase().includes(term.toLowerCase()))
+ if(page===-1)html('cards',cats.map((s,i)=>'<button class="card '+(category===i?'on':'')+'" onclick="category=category==='+i+'?\'\':'+i+';draw()">'+s+'<b>'+list.filter(x=>family(x.k)===i).length+' 项</b></button>').join(''))
+ html('results',list.filter(x=>category===''||category===family(x.k)).map(x=>row(grow('<strong>'+E(x.name)+'</strong>'+'<small>'+E(x.domain)+'　·　'+(x.k>0&&x.k<11?cats[family(x.k)]+' / ':'')+E(x.k===11?x.kind||x.docType:kinds[x.k])+'</small>')+statusTag(x.status)+B('查看',"openItem('"+x.id+"')",'sm')+(can(x.k)?B(x.status==='已失效'?'修订':'编辑',"openItem('"+x.id+"',true)",'sm'):''))).join('')||note('没有匹配的记录。'))
+}
+function allow(k){if(can(k))return true;flash('当前用户不能编辑此类资产。');return false}
+function createEntry(){if(page>=0&&page!==6)return start(page)
+ popup('选择要创建的知识','<div class="grid">'+kinds.map((x,i)=>i>10||page===6&&i<6||!can(i)?'':'<button class="card" onclick="start('+i+')"><b>'+x+'</b><small>'+(['什么做法值得借鉴？','应从哪些视角、按哪些步骤分析？','根据哪些证据得出结论？','如何选择方案？','建议谁做什么？'][i-6]||'录入专业定义')+'</small></button>').join('')+'</div>')}
+function blank(k){return {id:'new',k,name:'',domain:'',owner:users[user],def:'',meta:{},subject:'',acq:'直接读取结果',measure:'',table:'',dims:[],strength:'必须满足',scopeExpr:'',analysis:[],nulls:'保留未知',groups:[rc('C1','条件 1','')],expr:'C1',views:[{id:'V1',name:'',focus:'',basis:'',desc:''}],steps:[],ctype,source:k===11&&ctype==='document'?'doc':'',kind:k===11?(ctype==='source'?'MySQL':ctype==='resource'?'表':'文档'):k===12?'事实映射':'',supply:'引用',docType:'制度',db:'',resource:'',model:'',links:[],roll:'仅原粒度',direction:'起点 → 终点'}}
+function start(k){closePop();if(!allow(k))return;a=blank(k);if(k===11&&ctype==='source'){a.port='3306';a.cred=''};mode='new';origin=null;page=b3.includes(k)?6:k;obj='CustomerOrder';prop='';activeStep='';if(k===7)addStep(false);if(k===12)mapDefaults();render();scrollTo(0,0)}
+function openItem(id,write=false){if(!leave())return;let x=all.find(v=>v.id===id);if(!x||!permitted(x))return flash('无权查看或记录不存在');if(write&&!allow(x.k))return;a=copy(x);page=b3.includes(a.k)?6:a.k;if(a.k===11)ctype=a.ctype;mode=write?'edit':'view';obj='CustomerOrder';prop='';graphPage=0;activeStep='';if(write&&!x.draft&&x.k===0){a.version='';a.files='';a.checked=false}if(write&&x.k===12){a.stage=0}render();scrollTo(0,0)}
+function back(){if(origin){if(!leave())return;({a,page,mode,ctype}=origin);origin=null;render();return}if(!leave())return;clearFilters();list()}
+function save(){if(!edit()||!allow(a.k))return
+ if(!a.name.trim())return flash('请填写资产名称。')
+ if(a.k===7&&new Set(a.steps.map(x=>x.id)).size!==a.steps.length)return flash('步骤标识重复')
+ let x=copy(a);if(!a.draft&&(a.status!==states[1]||useCatalog[a.id])){x.id='draft'+(++serial);x.draft=true;all.unshift(x)}else{ x.draft=true;all[all.findIndex(v=>v.id===x.id)]=x }
+ x.status=states[1];if(b3.includes(x.k)){x.def=templates[a.k]&&!a.sample?summaryText():a.def||summaryText();x.summary=summaryText()};indexRef(x);mode='view';a=copy(x);clearFilters();render();scrollTo(0,0);flash('已保存，待生效。')}
+function field(path,label,type='',action='',lock=false,hint=''){let v=get(a,path)??'',id='f-'+path,arr=Array.isArray(type),attr=' id="'+id+'" placeholder="'+E(hint)+'" '+(arr?'onchange':'oninput')+'="'+E("put(a,'"+path+"',this.value);mapChange();"+action)+'"'
+ return '<label class="field"><b>'+label+'</b>'+(!edit()||lock?'<div class="read">'+E(arr?type.find(x=>Array.isArray(x)&&x[0]==v)?.[1]||v:v||'—')+'</div>':arr?'<select'+attr+'>'+opt(type,v)+'</select>':type==='area'?'<textarea'+attr+'>'+E(v)+'</textarea>':'<input'+attr+' value="'+E(v)+'">')+'</label>'}
+function headline(){let k=a.k,r=b3.includes(k)
+ return line(grow(B('‹ '+(origin?'返回来源':'返回列表'),'back()','link')+' '+pill(kinds[k])+todo(k)+(edit()?statusTag(states[1]):''))+(origin||!can(k)?'':(r?B('＋ 新建','if(leave())createEntry()','sm'):'')+(edit()?B('取消','back()')+B('保存','save()','primary'):B(a.status==='已失效'?'修订':'编辑',"openItem('"+a.id+"',true)",'primary'))))+
+ (r?tabs(b3.map(i=>B(kinds[i],"openItem('"+all.find(x=>x.k===i&&base.includes(x.id)).id+"')",k===i?'on':'')).join('')):'')+
+ '<div style="margin-top:16px">'+(edit()?grid(field('name','资产名称 *','','',false,'请填写名称')+domainField()):line('<h1>'+E(a.name)+'</h1>'+statusTag(a.status)))+
+ '<div class="meta"><span>领域　<span id="activeDomain">'+E(a.domain||'待选择')+'</span></span><span>责任人　'+E(a.owner)+'</span><span>'+(edit()?'本次录入　'+users[user]:'只读查看')+'</span>'+(r?B(k===7?'结构预览':'检查'+kinds[k],'validateDemo()',k===7?'link':'on'):'')+'</div></div>'}
+function render(){if(a.k===7)bindOutputs();nav();html('main',headline()+(a.k===0?ontology():a.k===1?aliasPage():a.k===2?metric():a.k===3?rule():a.k<6?documents():a.k<=10?knowledge():a.k===11?resource():mapping())+(edit()?'<div class="sticky">'+line(B('保存','save()','primary'))+'</div>':''));update()}
+function expressionTools(path,tools){
+ let buttons=tools.filter(t=>!['为空','不为空','包含','属于','存在','不存在','满足','不满足'].includes(t))
+ let rest=tools.filter(t=>!buttons.includes(t))
+ if(buttons.at(-1)==='|')buttons.pop()
+ return buttons.map(t=>t==='|'?'<i class="splitter"></i>':B(t,'insertText('+Q(path)+','+Q(t)+')','op')).join('')+(rest.length?select([['','更多判断'],...rest],'','if(this.value)insertText('+Q(path)+',this.value);this.value=""','更多判断'):'')
+}
+const re=/⟦([A-Za-z0-9_.-]+)⟧/g
+function chip(key){let r=refs[key];return !r?E(key):'<button type="button" class="chip '+(r.type==='待确认'?'warm':'')+'" data-key="'+key+'" data-type="'+r.type+'" title="'+E(r.type+' · '+r.version)+'" contenteditable="false" onclick="explain(\''+key+'\')">@'+E(r.name)+'</button>'}
+const plain=s=>(s||'').replace(re,(_,k)=>txt(k)),rich=s=>E(s).replace(re,(_,k)=>chip(k)),tokens=s=>unique([...(s||'').matchAll(re)].map(x=>x[1]).filter(x=>refs[x]))
+let pickPath='',pickRange=null,pickMode='',pickObj='',pickType=0
+function serialize(el){return [...el.childNodes].map(n=>n.nodeType===3?n.nodeValue:n.dataset?.key?mark(n.dataset.key):n.tagName==='BR'?'\n':serialize(n)).join('').replaceAll('\u200b','')}
+function sync(el){put(a,el.dataset.path,serialize(el));if($('check-'+el.dataset.path))html('check-'+el.dataset.path,'');update()}
+function editor(path,label,hint='',tools=[]){
+ let v=get(a,path)||''
+ let action="pick('"+path+"')"
+ return '<div class="field">'+(label?'<b>'+label+'</b>':'')+(edit()?'<div class="toolbox" onmousedown="if(event.target.closest(&quot;button&quot;))event.preventDefault()">'+B(path==='sources'?'@ 关联知识':'@ 引用',action,'on')+expressionTools(path,tools)+stepTools12(path)+([2,3].includes(a.k)||a.k===7&&(path==='applicability'||/\.(condition|filter)$/.test(path))?B('检查','checkExpr('+Q(path)+')','link'):'')+'</div><div id="e-'+path+'" class="paper" contenteditable="true" role="textbox" aria-label="'+E(label||hint)+'" data-path="'+path+'" data-hint="'+E(hint||'输入文字，键入 @ 选择引用')+'" oninput="sync(this)" onkeydown="keyIn(event,this)" onbeforeinput="before(event,this)" onpaste="pasteText(event,this)" ondrop="event.preventDefault()">'+rich(v)+'</div><div class="statusnote" role="status" id="check-'+path+'"></div>':'<div class="read">'+(rich(v)||'—')+'</div>')+'</div>'
+}
+function keyIn(e,el){if(e.key==='@'||e.key==='＠'){e.preventDefault();pick(el.dataset.path)}else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();insertText(el.dataset.path,'\n')}}
+function before(e,el){if(e.data==='@'||e.data==='＠'){e.preventDefault();pick(el.dataset.path)}}
+function pasteText(e,el){e.preventDefault();let t=e.clipboardData.getData('text/plain').replace(/[⟦⟧]/g,'');if(t){let r=caret(el);r.deleteContents();let n=document.createTextNode(t);r.insertNode(n);r.setStartAfter(n);r.collapse(true);getSelection().removeAllRanges();getSelection().addRange(r);sync(el)}}
+function caret(el){let s=getSelection();if(s.rangeCount&&el.contains(s.getRangeAt(0).commonAncestorContainer))return s.getRangeAt(0).cloneRange();if(lastRange?.el===el&&el.contains(lastRange.range.commonAncestorContainer))return lastRange.range.cloneRange();let r=document.createRange();r.selectNodeContents(el);r.collapse(false);return r}
+function insertText(path,t,key=false){let el=$('e-'+path),r=key&&pickRange?pickRange:lastRange?.el===el&&!el.contains(getSelection()?.anchorNode)?lastRange.range:caret(el);el.focus();r.deleteContents();let fn=['SUM','AVG','MAX','MIN','COUNT','COUNT DISTINCT'].includes(t),frag=document.createDocumentFragment(),n=document.createTextNode(key?' ':fn?t+'()':t==='\n'?t:' '+t+' ')
+ if(key){let temp=document.createElement('span');temp.innerHTML=chip(t);frag.append(temp.firstChild)}frag.append(n);r.insertNode(frag);r.setStart(n,n.length-(fn?1:0));r.collapse(true);let sel=getSelection();sel.removeAllRanges();sel.addRange(r);sync(el)}
+function update(){
+ if(a.k===7){bindOutputs();methodRefresh()}
+ if($('summary'))$('summary').textContent=summaryText()
+ if($('refpanel')){let open=[...$('refpanel').querySelectorAll('details')].map(d=>d.open);html('refpanel',businessRefs());$('refpanel').querySelectorAll('details').forEach((d,i)=>{if(open[i])d.open=true})}
+ if($('overview'))html('overview',metricChecks())
+ if($('calcview'))html('calcview',rulePreview())
+ if(a.k===3)refreshRule();if($('summary12'))html('summary12',summary12())
+}
+let onPicked=null,pickTypes=[],pickerSubject=''
+function pick(path){
+ pickPath=path;pickRange=caret($('e-'+path))
+ let types=['对象与属性','业务指标','业务规则','关联知识'],sub=a.subject
+ if(a.k===2)types=['对象与属性','本次输入']
+ if(a.k===3){let g=path.startsWith('groups.')?a.groups[+path.split('.')[1]]:null;sub=g?.subject||a.subject;types=['对象与属性','业务指标',...(path.endsWith('testExpr')?['业务规则']:[])]}
+ if(path==='sources')types=['关联知识']
+ if(templates[a.k]){
+ if(path==='background')types=['对象与属性','业务指标']
+ else if(['scenarios','situations','objectives','questions','limitations','constraints','applicability'].includes(path))types=['对象与属性','业务指标','业务规则']
+ }
+ if(a.k===7){
+ if(path.startsWith('steps.')){if(+path.split('.')[1]>0)types.push('前序步骤');if(path.endsWith('.method'))types.push('步骤产出')}
+ if(path.startsWith('views.')||path==='objectives')types=['对象与属性','业务指标','业务规则']
+ if(path==='scenarios')types=['对象与属性','业务指标']
+ if(['applicability','limitations'].includes(path))types=['对象与属性','业务指标','业务规则']
+ }
+ openPicker(types,k=>{insertText(path,k,true);pickRange=null},sub,path)
+}
+function openPicker(types,fn,subject='',path=''){
+ pickTypes=types;pickType=0;pickObj=pickerSubject=subject||'';onPicked=fn;pickPath=path
+ popup('选择业务引用','<input style="width:100%" id="find" placeholder="按名称或标识搜索" oninput="choices()"><div id="ptabs"></div><div id="choices"></div>');choices();$('find').focus()
+}
+function propsOf(o){return keys(P).filter(k=>((a?.k===2||a?.k===3)||refs[k]?.kind!=='候选')&&P[k][2].includes(o))}
+function edges(o){return ent(P).filter(([k,v])=>v[4]&&(v[2].includes(o)||v[3].includes(o))).flatMap(([k,v])=>{let direct=v[2].includes(o);return (direct?v[3]:v[2]).filter(y=>O[y]).map(y=>({k,y,direct}))})}
+function choice(k,sub){return '<button class="pick" onclick="choose(\''+k+'\')">'+E(txt(k))+'<small>'+E(sub||refs[k].type+' · '+refs[k].version)+'</small></button>'}
+function choices(){let q=$('find').value.trim().toLowerCase(),t=pickTypes,match=k=>[txt(k),k].join(' ').toLowerCase().includes(q)
+ let pathIndex=pickPath.startsWith('steps.')?Number(pickPath.split('.')[1]):-1
+ let ok=k=>{let r=refs[k];return r&&(!r.doc||permitted(r.doc))&&k!==a.id&&k!==a.sample&&(!r.parent||r.parent!==a.sample)&&(r.type!=='步骤产出'||tokens(a.steps?.[pathIndex]?.method).includes(k))&&(r.type==='前序步骤'?a.k===7&&a.steps.slice(0,pathIndex).some(s=>'out_'+s.id===k):r.type==='本次输入'?a.k===7?a.steps.some(s=>tokens(stepFields(s)).includes(k)):a.k===3?tokens(ruleFields()).includes(k):tokens(metricText12(a)).includes(k):true)}
+
+ html('ptabs',tabs(t.map((n,i)=>B(n==='本次输入'?'使用时提供':n==='步骤产出'?'本步结果':n,'pickType='+i+';choices()',i===pickType?'on':'')).join('')))
+ let left=unique([pickerSubject,...edges(pickerSubject).map(e=>e.y),...keys(O)]).filter(o=>O[o]&&(match(o)||propsOf(o).some(match)))
+ let shared=q?keys(refs).filter(k=>!O[k]&&!P[k]&&match(k)&&ok(k)&&refs[k].type!==t[pickType]&&(t.includes(refs[k].type)||pickPath!=='sources'&&a.k>=6&&refs[k].type==='待确认'&&t.includes('关联知识'))):[]
+ let bulk=keys(refs).filter(k=>refs[k].type===t[pickType]&&match(k)&&ok(k)&&k!==a.sample&&k!==a.id&&(!refs[k].parent||refs[k].parent!==a.sample)).sort((x,y)=>Number(refs[y].domain===a.domain)-Number(refs[x].domain===a.domain))
+ let extra=shared.length?'<div class="results">'+shared.map(k=>choice(k)).join('')+'</div>':''
+ if(q&&pickPath!=='sources'&&a.k>=6&&t.includes('关联知识')&&!keys(refs).some(k=>txt(k).toLowerCase()===q&&ok(k)))extra+=wrap(B('记录待确认用语「'+$('find').value.trim()+'」','missingRef()','sm'))
+ if(t[pickType]==='步骤产出')extra=note('仅在没有可引用指标或规则时，为正文中的业务结果命名，供后续步骤指明来源。')+line(grow('<input id="newOutcome12" maxlength="56" placeholder="例如，可用额度" style="width:100%">')+B('插入结果','newOutcome12()','on'))+'<div id="outErr12"></div>'
+ if(t[pickType]==='本次输入')extra=paramForm12()
+ if(t[pickType]==='前序步骤')extra=note('选择上一步的具体结果可建立取值关系。只引用步骤名称时作为说明，可选为必要前提。')
+ if(t[pickType]==='前序步骤')extra+=priorPicker12(pathIndex)
+ if(t[pickType]==='对象与属性'){
+ if(!left.includes(pickObj))pickObj=q?left[0]:''
+ let o=pickObj,attr=o?propsOf(o).filter(k=>!q||match(o)||match(k)):[],rel=o?edges(o):[]
+ html('choices',extra+'<div class="picker"><div><h3>1　选择对象</h3><div class="tree">'+(left.map(k=>B(O[k][0],"pickObj='"+k+"';choices()",k===o?'on':'')).join('')||'<p>未找到对象</p>')+'</div></div><div><h3>2　引用对象或选择属性</h3><div class="tree">'+(o?(pickPath==='dimension'?'':choice(o,'引用整个对象 · '+refs[o].version))+attr.map(k=>choice(k,(P[k][4]?'关系':'属性')+' · '+P[k][3].join(' / '))).join('')+(attr.length?'':'<p>当前模型没有该对象的直接属性。</p>')+rel.map(e=>B((e.direct?'→ ':'← ')+pname(e.k)+' · '+txt(e.y),"pickObj='"+e.y+"';$('find').value='';choices()",'link')).join(''):'')+'</div></div></div>'+note('引用语义定义，不在正文中冻结运行值。需明确路径时可另选关系。'))
+ }else html('choices',extra+'<div class="results">'+(bulk.map(k=>choice(k,refs[k].desc)).join('')||(['本次输入','步骤产出'].includes(t[pickType])?'':'<p>当前分类中没有匹配项。</p>'))+(pickPath!=='sources'&&a.k>=6&&(!templates[a.k]||a.sample==='supply-risk'&&pickPath==='insights')&&t[pickType]==='业务指标'&&match('balance')&&!q?choice('balance','仅为待确认用语'):'')+'</div>')
+}
+function choose(k){let fn=onPicked;onPicked=null;closePop();fn(k)}
+function explain(k){let r=refs[k];popup(E(r.name),wrap(pill(r.type)+pill(r.version,'neutral'))+'<p>'+E(r.desc)+'</p>'+(k==='balance'?note('建议先确认采购余额的业务含义。采购未收数量、在途余额和采购金额是不同口径。此标记不会生成正式指标引用。',true)+table(['候选含义','依据与限制'],[['采购未收量','purchase_orders.ordered_quantity − received_quantity，需确认订单状态和观察时点'],['在途余额','inventory_inbound.quantity，需按采购行去重，确认工厂、状态与范围'],['金额余额','金额口径待核对']]):'<code>'+E((r.kind!=='候选'&&(O[k]||P[k])?'urn:enterprise-cognitive-platform:supply-chain#':'')+k)+'</code>')+(k==='expected_arrival'?note('在途明细 → 对应采购订单。定义只能说明应读哪项数据。判断连续延期需要同一业务键的多次历史观察，不能从单日快照推出。',true):k==='ItemSupplier'?note('物料供货资格与质量认证分开核对。资格状态和有效期来自物理记录，仍需正式映射及授权。'):k==='cr03'?note('四项均满足方可许可。未取得可信判定时不显示已通过。'):'')+(r.datatype?note(E(r.datatype+'　·　'+(r.semantic?txt(r.semantic):'未指定业务引用'))):'')+(r.kind==='候选'?note('未纳入正式 B1 映射。',true):O[k]||P[k]?note('B1 供应链语义包 1.2.0 · '+r.kind+'。分析时由受控服务按版本、范围和权限读取。'):'')+(by(k)?.formula?'<article>'+E(by(k).formula)+'</article>':''))}
+
+function chipPlain(k){return E(txt(k)+' · '+refs[k].version)}
+function summaryText(){return plain(a.definitionOverride||a[({6:'insights',7:'objectives',8:'questions',9:'questions',10:'recommendations'})[a.k]]||a.scenarios||a.situations||a.background||'').trim().slice(0,130)}
+function positions(){
+ let arr=[]
+ function addAt(pos,path,label){if(!get(a,path))return;for(let id of tokens(get(a,path)))arr.push({id,pos,label:label||labels[pos]||pos,path})}
+ if(a.subject)arr.push({id:a.subject,pos:a.k===7?'method':'asset',label:'主要业务对象'})
+ if(a.k===7){
+ for(let k of ['objectives','scenarios','applicability','limitations','sources'])addAt(k==='sources'?'sources':'method',k,labels[k])
+ a.views.forEach((v,i)=>['desc'].forEach(k=>addAt(v.id,'views.'+i+'.'+k,'分析视角')))
+ a.steps.forEach((s,i)=>['method','filter',...(s.need==='条件使用'?['condition']:[])].forEach(k=>addAt(s.id,'steps.'+i+'.'+k,s.id+' · '+(s.objective||'未命名')+(k==='condition'?' · 触发条件':k==='filter'?' · 筛选':' · 分析内容'))))
+ }else for(let k of [...templates[a.k].flatMap(g=>g.slice(1)),'sources'])addAt(k,k)
+ if(a.sample)for(let link of proof[a.sample])if(!arr.some(r=>r.id===link.to&&r.pos===link.position)&&!a.removed?.includes(link.position+':'+link.to)&&(templates[a.k]||!['asset','method'].includes(link.position)||!O[link.to])&&(!/^S\d+$/.test(link.position)||a.steps.some(s=>s.id===link.position)))arr.push({id:link.to,pos:link.position,label:labels[link.position]||link.position,retained:true})
+ return arr.filter((x,i)=>arr.findIndex(t=>x.pos===t.pos&&x.id===t.id)===i)
+}
+function businessRefs(){
+ let list=positions(),types=unique(list.filter(x=>!['前序步骤','前序结果','步骤产出','本次输入'].includes(refs[x.id].type)).map(x=>refs[x.id].type)),objectIds=unique(list.flatMap(({id})=>O[id]?[id]:P[id]?P[id][2]:[]))
+ let primary=a.subject?chip(a.subject):pill('未指定','neutral')+(edit()&&objectIds.length?'<div class="minor">根据引用推荐</div>'+wrap(objectIds.map(k=>B('选用 '+txt(k),'a.subject='+Q(k)+';update()','sm')).join('')):'')
+ let selection=edit()?details('选择或调整主要对象',field('subject','可保留空白',objectOptions(),'update()')+wrap(objectIds.filter(id=>a.subject&&id!==a.subject).map(k=>B('选用 '+txt(k),'a.subject='+Q(k)+';update()','sm')).join(''))):''
+ let grouped=types.map(type=>{
+ let group=unique(list.filter(r=>refs[r.id].type===type).map(r=>r.id))
+ return '<div class="grouped"><div class="minor">'+E(type)+'　'+group.length+'</div>'+wrap(group.map(chip).join(''))+'</div>'
+ }).join('')
+ return '<h2>业务关联</h2><div class="minor">主要业务对象</div>'+primary+selection+'<hr>'+line(grow('<h3>已引用的资产</h3>')+B('明细','refSummary()','link'))+(grouped||'<p>输入 @ 可关联业务资产，也可以先写正文。</p>')+
+ (objectIds.filter(k=>!list.some(r=>r.id===k)).length?'<div class="minor">由属性关联的对象</div>'+wrap(objectIds.filter(k=>!list.some(r=>r.id===k)).map(chip).join('')):'')+
+ (list.some(r=>r.retained&&(!templates[a.k]||r.pos!=='asset'||O[r.id]||!list.some(x=>x.id===r.id&&!x.retained)))?note('原有依赖与当前内容有差异，请在引用设置中复核。',true):'')+
+ (list.some(r=>r.id==='balance')?B('采购余额 · 查看候选口径',"explain('balance')",'link'):'')+
+ (a.sample==='supply-risk'&&list.some(r=>r.id==='expected_arrival')?note('查看连续变化需要多个观察时点的记录。'):'')+
+ (templates[a.k]?declaredNeeds(list):'')+
+ (list.length?details('使用位置与引用设置 · '+list.length,refPanel()):'')+'<small>点击标签查看定义。取值由本次任务确定。</small>'
+}
+function refPanel(){
+ let ar=positions()
+ return line(grow('<h2>引用依据　'+ar.length+'</h2>')+B('明细','refSummary()','link'))+'<small>按使用位置记录 · 点击引用查看定义</small>'+ar.map(({id,pos,label,retained})=>{
+ if(['前序步骤','前序结果','步骤产出','本次输入'].includes(refs[id].type))return '<div class="refrow">'+chip(id)+'<small>'+E(label)+' · '+refs[id].type+'</small></div>';let key=pos+':'+id,m=(a.meta[key]??={}),inherited=templates[a.k]&&pos!=='asset'&&pos!=='sources'&&!m.need&&ar.some(t=>t.id===id&&t.pos==='asset')&&a.meta['asset:'+id]?.need==='必须使用',need=m.need||(['asset','method'].includes(pos)&&id===a.subject?'必须使用':'仅供参考')
+ return '<div class="refrow">'+chip(id)+'<small>'+E(label)+'　·　'+(knowledgeOrigin(pos,id))+(retained?(pos==='asset'&&!O[id]?' · 整体依赖':' · 保留原依赖'):'')+'</small>'+(refs[id].type==='待确认'&&id!=='balance'?pill('未绑定','warm'):id==='balance'?B('查看候选口径',"explain('balance')",'link'):id!=='balance'&&pos==='sources'?pill('出处','neutral'):inherited?pill('沿用整体必需依赖','neutral'):edit()?select(['必须使用','条件使用','仅供参考'],need,"setMeta('"+key+"','need',this.value)",'使用方式')+(need==='条件使用'?'<input placeholder="何时需要？" value="'+E(m.condition)+'" oninput="setMeta(\''+key+'\',\'condition\',this.value)">':'')+(retained?B('解除保留',"detach('"+key+"')",'link'):''):pill(need,need==='条件使用'?'warm':'neutral')+(need==='条件使用'?'<p>'+E(m.condition||'触发条件待补')+' · 待判定</p>':''))+'</div>'}).join('')+(!ar.length?note('正文中键入 @ 添加引用。'):'')+note('使用方式表示知识依赖程度。仅凭引用不会触发执行。')
+}
+function setMeta(k,p,v){let m=a.meta[k]??={};m[p]=v;if(p==='condition')return;if(p==='need'&&v!=='条件使用')delete m.condition;update()}
+function detach(k){(a.removed??=[]).push(k);update()}
+function refSummary(){popup('引用明细',table(['使用位置','目标','版本','来源'],positions().map(r=>[E(r.label)+'<br><code>'+r.pos+'</code>',E(txt(r.id))+'<br><code>'+r.id+'</code>',E(refs[r.id].version),['前序步骤','前序结果','步骤产出','本次输入'].includes(refs[r.id].type)?refs[r.id].type:knowledgeOrigin(r.pos,r.id)]))+note('正文移除已有依赖后，须显式解除保留。'))}
+function knowledge(){return simpleKnowledge()}
+
+
+
+function addStep(refresh=true){if(a.steps.length>=24)return flash('当前专业模型最多 24 步');let n=a.nextStep||1+Math.max(0,...a.steps.map(s=>+s.id.slice(1)));a.nextStep=n+1;let id='S'+String(n).padStart(2,'0');a.steps.push({id,objective:'',perspective:a.views[0]?.id||'',pre:[],need:'必须使用',method:'',inputs:'',outputs:''});if(refresh){activeStep=id;render();$('step-'+id).scrollIntoView({block:'center'})}}
+function stepMove(i,d){let s=copy(a.steps),j=i+d;if(!s[j])return;[s[i],s[j]]=[s[j],s[i]];if(s.some((x,t)=>allBefore(x).some(k=>s.findIndex(y=>y.id===k)>=t)))return flash('该位置会让前置步骤晚于当前步骤。');a.steps=s;activeStep=s[j].id;render()}
+function delStep(i){if(a.steps.some(s=>allBefore(s).includes(a.steps[i].id)))return flash('其他步骤仍有前置引用，请先调整。');if(confirm('移除此步骤及其引用？')){a.steps.splice(i,1);activeStep=a.steps[0]?.id||'';render()}}
+
+
+const prompts={
+ background:'哪些情况会让你想到这条经验？',insights:'写下观察到的信号、有效做法和原因，可用 @ 引用依据。',applicability:'哪些前提成立时，这条经验才适用？',limitations:'哪些情形不适用，或不能得出哪些结论？',
+ scenarios:'描述触发场景或业务背景。',questions:'写下要回答的具体问题。',evidence_basis:'写下可核实的证据，可用 @ 选择属性、指标和规则。',reasoning:'这些证据说明什么？还应排除哪些可能？',conclusions:'区分有证据支持的结论和仍需核实的解释。',factors:'说明候选范围和准入要求，可用 @ 引用准入规则。',evaluation:'符合条件的方案如何比较？有哪些取舍？',principles:'描述优先原则、冲突处理或需要人工决定的情况。',situations:'描述触发情境，可引用对象属性、指标或规则。',objectives:'希望解决什么问题？',recommendations:'描述由谁采取什么行动，必要时引用已有依据。',implementation:'如何跟进、交接或复核？',constraints:'写下授权范围、业务前提或禁止事项。',risks:'可能有什么风险，如何防范？'
+}
+const professionalFields=()=>templates[a.k].flatMap(g=>g.slice(1)).concat('sources')
+function writing(){
+ let guide={6:'写下反复观察到的信号，以及何时值得借鉴。',8:'分清已知事实、可能原因和仍需验证的解释。',9:'先确认准入依据，再比较可行方案。',10:'说明建议、责任和停止条件。这里不会发起实际操作。'}[a.k]
+ return templates[a.k].map(([title,...fields],i)=>{
+ let blocks=fields.map(k=>{
+ let label=fields.length>1?labels[k]:''
+ if(!edit())return a[k]?.trim()?'<div class="prose">'+(label?'<span class="caption">'+E(label)+'</span>':'')+rich(a[k])+'</div>':''
+ return editor(k,label,prompts[k])
+ }).join('')
+ return sec(title,(!i&&edit()?'<small>'+guide+'</small>':'')+(blocks||'<div class="read">—</div>'))
+ }).join('')
+}
+function knowledgeOrigin(pos,id){
+ let original=proof[a.sample]?.find(l=>l.position===pos&&l.to===id)
+ return refs[id].type==='待确认'?'未绑定':original?pos==='asset'||pos==='method'?'整体依赖':'原有关联':'正文引用'
+}
+function declaredNeeds(list){
+ const ids=unique(list.filter(x=>x.pos!=='sources'&&(!x.retained||x.pos==='asset')&&['业务指标','业务规则'].includes(refs[x.id].type)).map(x=>x.id))
+ if(!ids.length)return ''
+ const rows=ids.map(id=>[chip(id),E(refs[id].version?.startsWith('待生效')?'输入声明待核实':useCatalog[id]?.needs.map(outcomeTitle).join('、')||'暂无输入声明')])
+ return details('引用需要哪些数据？',table(['业务依据','定义声明的输入'],rows)+note('请按使用场景核对日期、单位和范围。'))
+}
+function reviewText(path){
+ const text=(a[path]||'').trim(),ids=tokens(text)
+ if(!text)return '尚未填写，可先保存。'
+ if(plain(text).split(/\n+/).filter(x=>x.trim()).length>12)return '超过当前模型每个字段 12 条的限制，请核对分段。'
+ if(plain(text).split(/\n+/).some(x=>Array.from(x.trim()).length>2000))return '单段文字超过 2000 字，请拆分或精简。'
+ let unresolved=ids.filter(k=>refs[k].type==='待确认'||refs[k].kind==='候选'||refs[k].version?.startsWith('待生效'))
+ if(unresolved.length)return '请核实引用 · '+unresolved.map(txt).join('、')
+ let depth=0
+ for(let c of text.replace(/"[^"]*"|“[^”]*”|⟦[^⟧]+⟧/g,'')){if(c==='(')depth++;if(c===')'&&--depth<0)break}
+ if(depth)return '请检查括号是否配对。'
+ if(/[=<>!≥≤≠]$|\b(AND|OR|NOT)$/i.test(text))return '请补全比较或逻辑表达。'
+ if(/(^|[^a-zA-Z0-9_.-])[@＠]/.test(text))return '文字中的 @ 尚未绑定，请从引用列表选择。'
+ return ''
+}
+function checkWriting(path){
+ let el=$('check-'+path),msg=reviewText(path),n=tokens(a[path]).length
+ el.textContent=msg||(n?'已识别 '+n+' 项引用，未执行判断。':'仅有文字说明，未建立引用。')
+ el.style.color=msg?'var(--gold)':'var(--green)'
+}
+function locateText(path){
+ closePop()
+ const el=$('e-'+path)
+ el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true})
+}
+function reviewKnowledge(){
+ const fields=professionalFields(),list=positions(),issues=[],gap=fields.filter(k=>!a[k]?.trim())
+ let focusFields={6:['insights'],8:['questions','evidence_basis','reasoning','conclusions'],9:['questions','factors','evaluation','principles'],10:['objectives','recommendations','constraints']}[a.k]
+ if(!a.name.trim())issues.push('请填写名称。')
+ if(Array.from(a.name.trim()).length>160)issues.push('名称超过 160 字。')
+ if(!a.domain)issues.push('业务域待选择。')
+ for(let path of fields){
+ let msg=reviewText(path)
+ if(msg&&(a[path]?.trim()||focusFields.includes(path)))issues.push(labels[path]+' · '+msg)
+ }
+ for(let original of proof[a.sample]||[]){
+ if(original.position==='asset'&&original.necessity==='REQUIRED'&&!O[original.to]&&
+ (!list.some(r=>r.id===original.to&&r.pos==='asset')||a.meta['asset:'+original.to]?.need!=='必须使用'))issues.push('整体必需依赖已变更，正式生效前须复核 · '+txt(original.to))
+ }
+ for(let r of list){
+ let meta=a.meta[r.pos+':'+r.id]
+ if(r.pos==='asset'&&r.retained&&O[r.id])issues.push('主要对象已改变，请复核旧对象 '+txt(r.id)+' 的保留依据。')
+ else if(meta?.need==='条件使用'&&!meta.condition?.trim())issues.push(r.label+' · 请说明何时使用 '+txt(r.id))
+ if(r.retained&&!(r.pos==='asset'&&O[r.id])&&!(r.pos==='asset'&&list.some(x=>!x.retained&&x.id===r.id)))issues.push(r.label+' · 原有依赖 '+txt(r.id)+' 仍保留，请复核。')
+ }
+ if(list.filter(r=>refs[r.id].type!=='待确认').length>32)issues.push('引用位置超过当前模型的 32 项上限。')
+ let overview=table(['位置','当前内容'],fields.map(path=>[edit()?B(labels[path],'locateText('+Q(path)+')','link'):E(labels[path]),E(plain(a[path])||'—')]))
+ popup('检查'+kinds[a.k],(issues.length?note(unique(issues).map(E).join('<br>'),true):note('未发现明显的录入问题。仅检查正文、引用和书写，不验证业务结论。'))+
+ (gap.length?'<p>生效前请补齐 '+E(gap.map(k=>labels[k]).join('、'))+'。</p>':'')+
+ overview+declaredNeeds(list)+B('查看引用位置','refSummary()','sm'))
+}
+function simpleKnowledge(){
+ let method=a.k===7,main=method?methodPage():writing()
+ let scope=method?sec('适用范围与限制',editor('scenarios','适用范围','适合处理哪些业务问题？')+editor('applicability','适用条件（选填）','可用 @ 选择属性或指标，再选择比较符。',comparisonTools)+editor('limitations','限制与例外','哪些情况下应停止或保留判断？')):''
+ let tail=sec('来源与说明',editor('sources',method?'关联知识或出处（选填）':'关联知识或出处','可直接说明出处，也可用 @ 选择文档、规范或已有知识。')+
+ details('摘要与别名','<p id="summary">'+E(summaryText())+'</p><small>默认截取核心段落的前 130 字，未使用大模型。</small>'+field('definitionOverride','自定义摘要（选填）','area','update()')+field('aliases','别名（选填）')))
+ return (method?'<section id="methodOverview" class="m-over"></section>':'')+'<div class="split"><div>'+main+scope+tail+'</div><div class="side"><section id="refpanel"></section></div></div>'
+}
+refs.ask_sub={name:'本次是否评价替代',desc:'在使用分析方法时确认',version:'使用时提供',type:'本次输入'}
+Object.assign(refs.ask_sub,{datatype:'是或否'})
+refs.finalNote12={name:'可追溯说明',type:'步骤产出',version:'本方法内声明',desc:'汇总已取得的结论、证据与限制。'}
+for(let [role,n] of [['verdict','库存满足结论'],['gap','逐项缺口']])refs['prior_S03_'+role]={name:'S03 · '+n,type:'前序结果',step:'S03',role,version:'当前方法内引用',desc:'步骤 S03 的 '+n}
+function bindOutputs(){
+ for(let id of keys(refs))if(refs[id].type==='前序步骤')delete refs[id]
+ for(let s of a.steps)refs['out_'+s.id]={type:'前序步骤',name:s.id+' · '+(s.objective||'未命名步骤'),desc:'来自 '+s.id+' '+(s.objective||'未命名步骤')+ '。仅关联分析步骤，实际取数需有正式结果定义。',version:'当前方法内引用'}
+}
+const stepFields=s=>[s.method,s.filter,s.need==='条件使用'?s.condition:''].join(' ')
+const fromSteps=s=>unique(tokens(stepFields(s)).flatMap(k=>refs[k].type==='前序结果'?[refs[k].step]:k.startsWith('out_')?[k.slice(4)]:[]))
+const manualBefore=s=>unique([...s.pre,...fromSteps(s)])
+const allBefore=s=>unique([...manualBefore(s),...((s.autoBefore)||[])])
+const priorRequired=s=>allBefore(s).filter(k=>!s.soft?.includes(k)).sort((x,y)=>a.steps.findIndex(t=>t.id===x)-a.steps.findIndex(t=>t.id===y))
+function methodRefresh(){
+ review=resolveMethod()
+ if($('methodOverview'))html('methodOverview',methodOverview())
+ for(let b of document.querySelectorAll('main .chip[data-type="前序步骤"]'))if(refs[b.dataset.key])b.textContent='@'+txt(b.dataset.key)
+ a.steps.forEach((s,i)=>{
+ if($('head-'+s.id))$('head-'+s.id).textContent=s.objective||'新步骤'
+ if($('io-'+s.id))html('io-'+s.id,stepInfo(s))
+ if($('badge-'+s.id))html('badge-'+s.id,badgeFor(review[i]))
+ let usage=$('usage-'+s.id)
+ if(usage){let keep=usage.querySelector('details')?.open;usage.innerHTML=usageHints(i);if(keep&&usage.querySelector("details"))usage.querySelector('details').open=true}
+
+ })
+}
+function stepInfo(s){
+ let r=priorRequired(s),extra=(s.soft||[]).filter(id=>fromSteps(s).includes(id))
+ return r.length||extra.length?'<div class="hintline">'+(r.length?'必要前置　'+E(r.join('、')):'')+(extra.length?'　可选参考　'+E(extra.join('、')):'')+'</div>':''
+}
+function jumpStep(i){if(!a.steps[i])return;let d=$('step-'+a.steps[i].id);d.open=true;d.scrollIntoView({block:'start'});activeStep=a.steps[i].id;document.querySelectorAll('.lane').forEach((b,n)=>b.classList.toggle('current',n===i))}
+
+function methodPage(){
+ let begin=sec('分析目标',editor('objectives','希望解决什么问题？','描述分析对象、希望回答的问题和期望结论'))
+ let views=sec('分析视角',editor('views.0.desc','从哪些角度分析？','可分段说明多个视角，输入 @ 引用分析依据。'))
+ let steps=sec('分析步骤 · '+a.steps.length,'<p>用 @ 选择依据，系统按引用和输入声明整理来源。只需处理存在歧义或缺失的项目。</p>'+a.steps.map((s,i)=>{
+ let p='steps.'+i+'.',refresh="activeStep='"+s.id+"';render()"
+ let view=''
+ let form=edit()?field(p+'objective','步骤名称','',"refreshNames()"):''
+ let nature=[['必须使用','必须分析'],['条件使用','满足条件时分析'],['可选步骤','可选分析']]
+ let io=''
+ return '<details class="step" id="step-'+s.id+'" '+((activeStep?activeStep===s.id:i===0)?'open':'')+' ontoggle="if(this.open)focus11(\''+s.id+'\')"><summary>'+pill(s.id)+'　<span id="head-'+s.id+'">'+E(s.objective||'新步骤')+'</span>　'+'<span id="badge-'+s.id+'"></span>'+pill(nature.find(n=>n[0]===s.need)[1],s.need==='条件使用'?'warm':'neutral')+'</summary>'+view+(edit()?grid(form+field(p+'need','步骤性质',nature,refresh)):'')+(s.need==='条件使用'?editor(p+'condition','何时进行这一步？','可引用前序步骤或规则，所需参数直接写在正文中',comparisonTools):'')+editor(p+'method','如何分析？','说明分析思路和依据，输入 @ 引用资产或前序步骤')+'<div id="io-'+s.id+'"></div><div id="usage-'+s.id+'"></div>'+io+(edit()?wrap((i?B('上移','stepMove('+i+',-1)','sm'):'')+(i<a.steps.length-1?B('下移','stepMove('+i+',1)','sm'):'')+B('删除步骤','delStep('+i+')','danger sm')):'')+'</details>'
+ }).join('')+(edit()?B('＋ 添加步骤','addStep()','on'):''))
+ return begin+views+steps
+}
+function refreshNames(){document.querySelectorAll('.anchorbar button').forEach((el,i)=>el.textContent=a.steps[i].id+' '+(a.steps[i].objective||'新步骤'));update()}
+
+// 目录声明输入用途和结果。通用解析器只按类型与稳定引用匹配。
+const useCatalog={
+ 'bom-validity':{needs:['product','factory','bomDate'],offers:['validVersion']},
+ 'bom-demand':{needs:['workOrder','quantity','needDate','unit','version','validVersion','resultBatch'],offers:['leaf','demand','origin']},
+ 'projected-availability':{needs:['leaf','snapshot','ledger'],offers:['available']},
+ 'stock-sufficient':{needs:['demand','available'],offers:['verdict']},
+ 'shortfall':{needs:['demand','available'],offers:['gap']},
+ 'cr03':{needs:['gap','origin','alternatives','contract','qualification','subNeed'],offers:['admitted']},
+ 'select-alternative':{needs:['admitted','gap'],offers:['ranking']},
+
+}
+const resultKeys11={demand:['物料','工厂','需求日','单位'],available:['物料','工厂','需求日','单位']}
+const slotNames={workOrder:'生产工单',resultBatch:'结果批次',product:'生产物料',factory:'用料工厂',bomDate:'版本适用日',version:'结果版本依据',quantity:'生产数量',unit:'数量单位',needDate:'物料需求日',validVersion:'版本有效性结论',leaf:'物料、工厂、需求日、单位',demand:'本次物料需求数量',origin:'清单行贡献',available:'预计可用数量',gap:'逐项缺口',verdict:'库存满足结论',snapshot:'库存观察时点',ledger:'现货、预留和有效在途',alternatives:'适用的替代候选',contract:'订单、客户、产品和合同',qualification:'供货资格与质量认证',subNeed:'需替代数量',admitted:'通过许可的候选及证据',ranking:'方案比较与限制'}
+const sourceDemo={
+ workOrder:[['work','运行任务 · 指定工单','使用时选择获准的生产工单，定义中不固化工单号。','task']],
+ resultBatch:[['batch','结果视图 · 唯一结果批次','按工单、版本和需求日校验批次唯一，重复或过期结果不能混用。','asset']],
+ product:[['production_order_item_ref','工单 · 生产物料','工单标识对应生产物料，关系映射待核。']],
+ factory:[['plant_key','工单 · 所属工厂','取用料工厂，不能混用其他地点库存。']],
+ quantity:[['planned_quantity','工单 · 计划数量','按工单计划量，避免误用订单总量。']],
+ unit:[['fact_unit','工单 · 数量单位','与每级用量、物料单位核对。']],
+ version:[['bom_snapshot','按工单绑定版本核对','工单有 bom_id，是否等同冻结快照待核。版本冲突时停止并复核。'],['effective','按适用日的唯一有效版本核对','仅适用于允许重新选版的业务。版本有效性结论不能代替具体版本记录。']],
+ bomDate:[['planned_start','工单 · 计划开工日','按开工日核对已绑定版本的有效期。']],
+ needDate:[['planned_start','生产工单 · 计划开工日','按投产前备齐物料的要求检查。'],['requested_date','来源客户订单 · 客户要求交期','按客户要求交付的日期检查。需有唯一订单关联。']],
+ snapshot:[['now','本次任务 · 获准库存快照','观察时点与在途截止日分别保留。','task']],
+ ledger:[['stock','预计可用 · 库存与在途集合','先按独立业务键汇总，再合并。订单占用范围须一致。','asset']],
+ alternatives:[['alt','清单行 · 替代关系','按清单行、工厂及有效期选取。','asset']],
+ contract:[['order','工单 → 来源订单 → 有效合同','按客户、产品和工厂定位，遇多份有效合同须复核。','asset']],
+ qualification:[['cert','候选物料 → 供货资格 → 认证','按候选、用途、工厂和有效期检查。','asset']],
+ subNeed:[['split','按清单行分配已确认的缺口','一个来源行可沿用该行缺口。多行须先有分配政策。','asset']]
+}
+const configGaps={resultBatch:'结果视图与映射待核对',factory:'确认生产工厂能否代表用料工厂',unit:'工单单位映射待核对',version:'工单 BOM 快照映射待核对',bomDate:'工单计划开工时间映射待核对',quantity:'核对 planned_amount 与计划数量属性的对应关系',product:'核对物料键与生产物料的关系',subNeed:'多行缺口分配政策待确认'}
+const fieldRequirements12={quantity:'planned_quantity'}
+function extendCatalog12(){
+ for(let x of all.filter(t=>t.k===2||t.k===3)){
+ if(base.includes(x.id)&&useCatalog[x.id])continue
+ let keys=tokens(x.k===2?(x.acq==='直接读取结果'?'':metricText12(x)):[x.scopeExpr,...x.groups.flatMap(g=>[g.scopeExpr,g.testExpr])].join(' '))
+ let input=keys.filter(k=>refs[k].type==='本次输入')
+ if(x.k===3)input.push(...keys.filter(k=>refs[k].type==='业务指标').flatMap(k=>useCatalog[k]?.offers.slice(0,1)||[k]))
+ useCatalog[x.id]={needs:unique(input),offers:[x.id]}
+ }
+}
+const actionIds=s=>tokens(s.method).filter(k=>useCatalog[k]&&s.roles?.[k]!=='仅参考'&&(s.roles?.[k]==='取得结果'||a.meta[s.id+':'+k]?.need!=='仅供参考'&&['业务指标','业务规则'].includes(refs[k].type)||s.roles?.[k]==='业务依据'))
+const outputIds=s=>unique([...actionIds(s).flatMap(k=>useCatalog[k].offers),...tokens(s.method).filter(k=>refs[k].type==='步骤产出')])
+function outcomeTitle(k){return slotNames[k]||txt(k)}
+const softSource=s=>s.need!=='必须使用'
+let review=[]
+const srcLabel=(s,name)=>s.id+' · '+(s.objective||'未命名步骤')+' / '+name
+function resolveMethod(){
+ extendCatalog12()
+ let done=[],pool=[]
+ const context=tokens([a.objectives,a.subject?mark(a.subject):''].join(' '))
+ for(let [i,s] of a.steps.entries()){
+ let direct=tokens(stepFields(s)),contextIds=unique([...context,...tokens(s.method)]),entry=contextIds.includes('ProductionOrder')
+ let explicit=direct.map(k=>refs[k]).filter(r=>r.type==='前序结果')
+ let priorTokens=direct.filter(k=>refs[k].type==='前序步骤')
+ s.soft=(s.soft||[]).filter(id=>priorTokens.includes('out_'+id))
+ for(let r of explicit)s.soft=s.soft.filter(x=>x!==r.step)
+ let names=actionIds(s),made=outputIds(s),uses=unique(names.flatMap(k=>useCatalog[k].needs))
+ let local=unique([...uses,...tokens(stepFields(s)).filter(k=>refs[k].type==='本次输入'),...explicit.map(r=>r.role),...tokens([s.condition&&s.need==='条件使用'?s.condition:'',s.filter].join(' ')).flatMap(k=>!names.includes(k)&&useCatalog[k]?useCatalog[k].offers.slice(0,1):[])])
+ let links=[],notes=[],manual=s.choices||{}
+ for(let role of local){
+ let runtime=refs[role]?.type==='本次输入'
+ let name=slotNames[role]||txt(role)
+ let candidates=pool.filter(t=>t.role===role).map(x=>({...x}))
+ if(runtime)candidates=[{id:'task:'+role,label:'本次任务 · '+txt(role)+(refs[role].datatype?' · '+refs[role].datatype:''),about:'由使用者或已授权会话提供。',kind:'task'}]
+ if(sourceDemo[role])for(let [key,label,about,kind] of sourceDemo[role]){
+ if(!kind&&!entry||fieldRequirements12[role]&&!contextIds.includes(fieldRequirements12[role]))continue
+ candidates.push({id:'base:'+key,label,about,kind:kind||'field',ref:refs[key]?key:''})
+ }
+ if(made.includes(role)&&names.some(n=>useCatalog[n].offers.includes(role)))candidates.push({id:'here:'+role,label:'本步 · '+txt(names.find(k=>useCatalog[k].offers.includes(role))),about:'先核验适用性，具体版本仍需受控读取。'})
+ let specified=explicit.filter(t=>t.role===role)
+ if(specified.length)candidates=candidates.filter(o=>specified.some(t=>t.step===o.step))
+ let choice=manual[role],match=choice&&candidates.find(t=>t.id===choice.id)
+ if(choice?.id==='ask'&&!specified.length)match={id:'ask',kind:'task',label:'使用时由本次任务提供',about:'不在方法内保存具体值。'}
+ let pick=choice?match:candidates.length===1?candidates[0]:null
+ let state=choice?(match&&(!choice.sig||choice.sig===match.sig)?'已确认':'需复核'):!candidates.length?'缺少来源':candidates.length>1?'待确认':pick?.kind==='task'?'使用时提供':'自动识别'
+ let soft=pick?.soft&&s.need!=='必须使用'
+ if(pick?.step&&pick.soft&&!soft&&s.need==='必须使用'&&state==='自动识别')state='需复核'
+ if(pick?.step&&s.soft?.includes(pick.step)&&!soft)state='需复核'
+ let impact=pick?.step&&done.find(d=>d.s.id===pick.step)?.blocked
+ links.push({role,name,candidates,pick,state,choice,soft,impact})
+ }
+ let auto=unique(links.map(r=>r.pick?.step).filter(Boolean))
+ s.autoBefore=auto
+ let warning=links.filter(x=>needsFix(x.state))
+ if(s.filter)notes.push('本步筛选仅作用于当前记录范围，尚未执行。')
+ if(!entry&&names.includes('bom-demand'))notes.push('请在目标或正文引用结果视图所属的工单对象。')
+ let unknown=direct.filter(k=>['业务指标','业务规则'].includes(refs[k].type)&&!useCatalog[k]&&s.roles?.[k]!=='仅参考')
+ if(unknown.length)notes.push('未提供可核对的输入声明 · '+unknown.map(txt).join('、'))
+ if(!s.objective?.trim()||!s.method?.trim())notes.push('请填写步骤名称和分析内容')
+ if(s.need==='条件使用'&&!s.condition?.trim())notes.push('请填写触发条件')
+ if(s.need==='条件使用'&&s.condition?.trim())notes.push('触发条件尚未绑定正式判据，仅供理解')
+ if(direct.some(k=>refs[k]?.type==='待确认'||refs[k]?.version?.startsWith('待生效')))notes.push('有未确认的引用或待生效的引用')
+ let blocked=!!warning.length||links.some(r=>r.impact)||!!unknown.length||!s.method?.trim()
+ let key=Q([a.subject,a.objectives,a.applicability,s.perspective,s.objective,s.method,s.need,s.condition,s.filter,s.roles,made,links.map(x=>[x.role,x.pick?.id,x.state,x.candidates.map(t=>t.id)]),priorRequired(s),s.soft])
+ let upstream=priorRequired(s).map(id=>done.find(d=>d.s.id===id)).filter(Boolean)
+ let sig=Q([...unique(upstream.flatMap(d=>d.keys)),key])
+ let checkable=!!s.objective?.trim()&&!blocked&&(!upstream.some(x=>x.blocked))&&(!s.need.includes('条件')||!!s.condition?.trim())
+ let item={i,s,made,links,auto,notes,warning,blocked:blocked||!checkable,names,unknown,keys:[...new Set([...upstream.flatMap(d=>d.keys),key])],sig,checkable};done.push(item)
+ let inherited=unique(links.flatMap(x=>x.pick?.scope||[])),boundDates=links.filter(x=>x.role==='needDate'||x.role==='version').map(x=>x.pick?.label||'待确认')
+ item.scope=unique([...boundDates,...inherited])
+ for(let role of made){
+ let name=outcomeTitle(role),by=names.find(n=>useCatalog[n].offers.includes(role));if(by&&resultKeys11[role])name=txt(by)+" · "+name
+ pool.push({role,scope:item.scope,step:s.id,id:'prev:'+s.id+':'+role,kind:'prev',label:srcLabel(s,name),soft:softSource(s),sig:sig,about:by?'来自 @'+txt(by)+' 的输出声明。'+(role==='admitted'?'仅有获准候选时比较。':'按同一业务对象、范围、时间和单位复核。'):'由作者说明的产出，尚无正式可执行定义。'})
+ }
+ }
+ return done
+}
+function needsFix(s){return ['缺少来源','待确认','需复核'].includes(s)}
+function badgeFor(d){
+ let n=d.warning.length
+ return n?pill(n+' 项待处理','warm'):d.links.some(x=>x.impact)?pill('待上游确认','neutral'):d.links.length?pill('来源已整理','neutral'):''
+}
+const askLink=(i,r,title='选择来源')=>B(title,'sourceWindow('+i+','+Q(r.role)+')','sm '+(needsFix(r.state)?'on':'link'))
+function methodOverview(){
+ let flat=review.flatMap(x=>x.links),flags=review.flatMap(x=>x.warning.map(r=>[x.i,r])),auto=flat.filter(r=>r.state==='自动识别').length
+ let banner=flags.length?flags.slice(0,3).map(([i,r])=>line(grow('<b>'+a.steps[i].id+'　'+E(r.name)+'</b>　'+(r.state==='待确认'?'有 '+r.candidates.length+' 个候选来源':E(r.state)))+askLink(i,r,edit()?'处理':'查看候选'))).join(''):flat.length?'没有待选来源。系统仅按声明整理引用，映射、权限和正式执行需另验。':'用 @ 指明业务依据，也可在步骤中手动补充来源。'
+ let links=review.map(d=>{
+ let s=d.s
+ return '<button class="lane '+(d.warning.length?'attention ':'')+((activeStep||a.steps[0]?.id)===s.id?'current':'')+'" onclick="reviewGo('+d.i+')"><div><b>'+s.id+'</b><small>'+({'必须使用':'必须','条件使用':'条件','可选步骤':'可选'}[s.need])+'</small></div><strong>'+E(s.objective||'新步骤')+'</strong><small>'+E(d.warning.length?d.warning.length+' 项待处理':priorRequired(s).length?'依赖 '+priorRequired(s).join(' · '):'无必要前置')+'</small></button>'
+ }).join('')
+ return line(grow('<h2>分析路径　<small>'+a.steps.length+' 个步骤　·　'+auto+' 项来源建议　·　'+flat.filter(x=>x.state==='已确认').length+' 项已确认</small></h2>')+B('检查分析方法','inspectMethod()','on'))
+ +'<div class="lanes">'+links+'</div><div class="issuebar '+(flags.length?'pending':'')+'">'+banner+'</div>'
+}
+function usageHints(i){
+ let d=review[i],s=d.s
+ let rowlist=d.links.map(r=>{
+ let hint=r.state==='需复核'?'原选择已变化 · 请重新确认':r.pick?.label||(r.candidates.length?r.candidates.length+' 个候选':'没有匹配的前序产出或已声明来源')
+ return '<div class="inputrow"><div><b>'+E(r.name)+'</b><div>'+E(hint)+'</div>'+(r.impact?'<small>上游来源待确认，可继续录入。</small>':'')+(r.state==='已确认'?'<small>由 '+E(r.choice.by)+' 确认</small>':'')+'</div>'+pill(r.state==='自动识别'?'建议来源':r.state,needsFix(r.state)?'warm':r.state==='使用时提供'||r.state==='自动识别'?'neutral':'ok')+askLink(i,r,edit()?'调整':'依据')+'</div>'
+ }).join('')
+ let compared=d.links.filter(r=>r.pick?.step&&resultKeys11[r.role])
+ if(compared.length>=2){
+ let keys=resultKeys11[compared[0].role].filter(k=>compared.every(r=>resultKeys11[r.role].includes(k)))
+ rowlist+='<div class="rollup">逐项比较时，哪些信息必须一致？</div>'+wrap(keys.map(k=>pill(k,'neutral')).join(''))+'<small>只比较同一任务范围的结果。共享库存不可重复承诺，计量单位或观察范围不一致时停止比较。</small>'
+ }
+ let outputs=d.made.map(k=>pill(outcomeTitle(k),'neutral')).join('')
+ let actions=priorUse12(s,i)
+ let roles=tokens(s.method).filter(k=>['业务指标','业务规则'].includes(refs[k].type))
+ let badges=roles.length?details('本步引用用途',roles.map(k=>row(grow(chip(k))+(edit()?select(['取得结果','仅参考'],s.roles?.[k]||(a.meta[s.id+':'+k]?.need==='仅供参考'?'仅参考':'取得结果'),'setRole('+i+','+Q(k)+',this.value)',txt(k)+'的用途'):E(s.roles?.[k]||(a.meta[s.id+':'+k]?.need==='仅供参考'?'仅参考':'取得结果'))))).join('')+'<small>取得结果仅表示分析意图。仅参考时，系统不推导该引用的输入和产出。</small>'):''
+ let confirmBar=d.auto.length&&d.scope.length?'<div class="strip12"><strong>沿用的业务依据</strong><small>'+E(d.scope.join(' · '))+'</small></div>':''
+ let noteBody=d.notes.map(n=>'<div class="hintline">'+E(n)+'</div>').join('')
+ let bar=d.warning.map(r=>line(grow('<b>'+E(r.name)+'</b>　'+E(r.state))+askLink(i,r,edit()?'选择来源':'查看候选'))).join('')
+ return '<div class="evidence11">'+(bar?'<div class="issuebar pending">'+bar+'</div>':'')+details('输入来源与分析结果　'+d.links.length+' 项输入 · '+d.made.length+' 项产出',rowlist+(outputs?'<div class="rollup">本步产出</div>'+wrap(outputs):'')+noteBody+actions+badges+confirmBar,false)+
+ (!d.links.length&&!d.made.length?'<small>可仅保留分析说明。用 @ 引用结果，所需参数可在正文中说明。</small>':'')+'</div>'
+}
+function setRole(i,k,role){let s=a.steps[i];(s.roles??={})[k]=role;update()}
+function reviewGo(i){closePop();jumpStep(i);let d=$('usage-'+a.steps[i].id).querySelector('details');if(d)d.open=true}
+function sourceWindow(i,role){
+ let d=review[i],r=d?.links.find(x=>x.role===role);if(!r)return
+ let options=[...r.candidates],date=role==='needDate',s=d.s
+ if(!tokens(stepFields(s)).some(k=>refs[k].type==='前序结果'&&refs[k].role===role)&&(date||['product','factory','quantity','unit','bomDate','demand','leaf'].includes(role)||r.choice?.id==='ask'))options.push({id:'ask',label:'使用时由本次任务提供',about:role==='demand'?'指定当前物料的需求数量。必须匹配物料、工厂、日期和单位，不能用成品计划量替代。':role==='leaf'?'使用时指定要分析的物料、工厂、需求日期和单位。':'适用于每次任务都可能改变的业务值。运行时缺失则补问。'})
+ let allowEdit=edit(),isDate=date&&a.sample==='readiness-method'
+ let explain=needsFix(r.state)?(r.state==='需复核'?'原来源已变化或前置条件不再满足，请重新选择。':r.state==='缺少来源'?'请核对前序步骤和业务引用。可稍后再确认来源。':'请选择这个方法应采用的业务依据。'):'已根据引用及来源声明整理。'
+ let causes=d.names.filter(k=>useCatalog[k]?.needs.includes(role))
+ if(causes.length)explain+='　依据 '+causes.map(k=>'@'+txt(k)).join('、')+' 的输入声明。'
+ let optionList=options.map((o,n)=>'<label class="candidate '+(r.pick?.id===o.id?'chosen':'')+'">'+(allowEdit?'<input type="radio" name="source11" value="'+E(o.id)+'" '+(r.pick?.id===o.id?'checked':'')+'>':'')+'<div><b>'+E(o.label)+'</b>'+(r.pick?.id===o.id?'　'+pill('当前','ok'):'')+'<p>'+E(o.about)+'</p>'+'</div></label>').join('')
+ let detail=role==='version'?note('规则只核验有效版本数量。工单版本需与冻结快照核对，存在冲突时暂停取数。',true):role==='quantity'&&!r.candidates.length?note('原文缺少计划数量引用。如按工单计划量核对，请在“如何分析”中用 @ 选择相应属性。也可以明确改为使用时提供。',true):role==='demand'&&a.sample==='readiness-method'?note('采用叶子物料需求，不能误用成品量。'):''
+ popup(E(s.id+' · '+r.name+'的来源'),'<p>'+E(explain)+'</p>'+optionList+detail+(isDate?note('不同日期可能影响可用量。请选择日期依据，具体日期在使用时读取。'):'')+(r.impact?note('当前上游有待处理的输入，来源选择不代表已经具备执行条件。',true):'')+
+ (allowEdit?'<hr>'+line(grow(r.choice?B('恢复来源建议','resetSource('+i+','+Q(role)+')','link'):'')+B('暂不处理','closePop()')+(options.length?B('确认来源','commitSource('+i+','+Q(role)+')','primary'):''))+'<div id="sourceErr" role="alert"></div>':can(7)?line(grow('<small>只读查看 · 可进入编辑后确认</small>')+B('编辑并确认','editChoice('+i+','+Q(role)+')','primary')):''))
+}
+function editChoice(i,key){closePop();openItem(a.id,true);jumpStep(i);sourceWindow(i,key)}
+function resetSource(i,k){if(!edit())return;delete a.steps[i].choices[k];closePop();update();flash('已重新匹配来源。')}
+function commitSource(i,key){
+ if(!edit())return
+ let r=review[i].links.find(t=>t.role===key),id=$('dialog').querySelector('input[name=source11]:checked')?.value
+ if(!id)return html('sourceErr',note('请选择来源，或暂不处理。',true))
+ let o=r.candidates.find(t=>t.id===id)
+ if(o?.step&&a.steps[i].soft?.includes(o.step))a.steps[i].soft=a.steps[i].soft.filter(t=>t!==o.step)
+ let s=a.steps[i];(s.choices??={})[key]={id,sig:o?.sig,label:o?.label||'本次任务',by:users[user]};closePop();update();flash('已确认「'+r.name+'」来源，已重新检查后续步骤。')
+}
+
+function inspectMethod(){
+ let unresolved=review.flatMap(d=>d.warning.map(r=>[d,r])),notes=review.flatMap(d=>d.notes.map(n=>[d,n]))
+ let missing=[!a.name?.trim()?'方法名称':'',!a.domain?'业务域':'',!a.objectives?.trim()?'分析目标':'',...a.views.filter(v=>!v.desc?.trim()).map(v=>'分析视角'),!a.steps.length?'分析步骤':''].filter(Boolean)
+ let inputs=unresolved.map(([d,r])=>row(grow('<b>'+d.s.id+'　'+E(r.name)+'</b>　'+pill(r.state,'warm')+'<div class="minor">'+E(r.candidates.map(o=>o.label).join(' / ')||'检查前序引用或正式输入声明')+'</div>')+askLink(d.i,r,edit()?'确认来源':'查看候选'))).join('')
+ let checks=notes.map(([d,n])=>row(grow(E(d.s.id+' · '+n))+B('定位','reviewGo('+d.i+')','link'))).join('')
+ let gaps=unique(review.flatMap(d=>d.links.map(t=>configGaps[t.role]).filter(Boolean)))
+ let old=positions().filter(x=>x.retained);let retained=old.length?note('正文未包含的原始依赖仍保留 · '+E(old.map(x=>x.pos+' '+txt(x.id)).join('、'))+'。请在业务关联中复核。',true):''
+ let caps=unique(review.flatMap(d=>d.names).filter(k=>['业务指标','业务规则'].includes(refs[k].type)))
+ popup('检查分析方法','<h3 class="checktitle">需要作者处理</h3>'+(missing.length?note('尚缺 '+E(missing.join('、')),true):'')+(inputs||(!missing.length?pill('当前没有待选来源','ok'):''))+checks+retained+
+ '<h3 class="checktitle">前序关系与产出</h3>'+table(['步骤','来源','必要前置','可选参考','识别的产出'],review.map(d=>[B(d.s.id+' '+(d.s.objective||'新步骤'),'reviewGo('+d.i+')','link'),E(d.warning.length?'待处理':d.links.some(x=>x.impact)?'待上游':d.links.some(x=>x.choice)?'已确认':d.links.length?'已整理':'说明'),E(priorRequired(d.s).join('、')||'—'),E(d.s.soft?.join('、')||'—'),E(d.made.map(outcomeTitle).join('、')||'—')]))+
+ '<h3 class="checktitle">数据与执行准备</h3>'+(gaps.length?'<ul>'+gaps.map(x=>'<li>'+E(x)+'</li>').join('')+'</ul>':'')+note(caps.length?'尚未验证这些能力的正式版本、授权和执行绑定 · '+E(caps.map(txt).join('、')):'已记录知识内容。当前未验证任何正式取数或执行资格。',true))
+}
+
+function focus11(id){activeStep=id;document.querySelectorAll('.lane').forEach((b,n)=>b.classList.toggle('current',a.steps[n]?.id===id))}
+function stepTools12(path){
+ if(templates[a.k]&&path!=='sources'){
+ let ops=['insights','applicability','scenarios','situations','evidence_basis','reasoning','factors','evaluation','constraints'].includes(path)
+ return (ops?expressionTools(path,['AND','OR','NOT','(',')','|','>=','<=','=','!=','>','<']):'')+B('检查','checkWriting('+Q(path)+')','link')
+ }
+ if(a.k!==7||!/^steps\.\d+\.method$/.test(path))return ''
+ return expressionTools(path,['AND','OR','NOT','(',')','|','>=','<=','=','!=','>','<'])+B('检查','checkMethodTemp('+Q(path)+')','link')
+}
+function checkMethodTemp(path){
+ let el=$('check-'+path),s=get(a,path)||'',d=review[Number(path.split('.')[1])],msg='',depth=0
+ if(!s.trim())msg='请先填写分析内容。'
+ else if(!tokens(s).length)msg='当前内容为文字说明，尚未选择业务引用。'
+ else if(/[=<>!]\s*$|\b(AND|OR|NOT)\s*$/i.test(s.trim()))msg='请补全表达式。'
+ else {for(let c of s.replace(/"[^"]*"|⟦[^⟧]+⟧/g,'')){if(c==='(')depth++;if(c===')'&&--depth<0)break}
+ if(depth)msg='请检查括号。'
+ else if(d.warning.length)msg='请核对来源 · '+d.warning.map(x=>x.name).join('、')
+ else if(d.unknown.length)msg='部分引用缺少输入声明。'
+ }
+ el.textContent=msg||'已识别 '+tokens(s).length+' 项引用。仅检查引用与基本书写，不执行分析。'
+ el.style.color=msg?'var(--gold)':'var(--green)'
+}
+function newOutcome12(){
+ let name=$('newOutcome12').value.trim()
+ if(!name)return html('outErr12',note('请为结果命名。',true))
+ let key='authored'+(++serial);refs[key]={name,type:'步骤产出',version:'本方法内声明',desc:'作者在步骤正文中命名的业务结果，尚无正式计算绑定。'};choose(key)
+}
+function priorPicker12(i){
+ return a.steps.slice(0,i).map(s=>{let made=outputIds(s)
+ return made.map(role=>{
+ let key='prior_'+s.id+'_'+role
+ refs[key]={name:s.id+' · '+outcomeTitle(role),type:'前序结果',step:s.id,role,desc:'取自 '+s.objective+'。确认用途后仍需校验结果定义和权限。',version:'当前方法内引用'}
+ return choice(key,'取用结果 · '+(s.objective||s.id))
+ }).join('')}).join('')
+}
+function priorUse12(s,i){
+ return tokens(stepFields(s)).filter(k=>refs[k].type==='前序步骤').map(k=>{
+ let target=k.slice(4),picked=s.soft?.includes(target)?'可选参考':'必要前提'
+ return row(grow(chip(k))+(s.autoBefore?.includes(target)?pill('取值依赖'):edit()?select(['必要前提','可选参考'],picked,'changePurpose12('+i+','+Q(target)+',this.value)','引用 '+target+' 的用途'):E(picked)))
+ }).join('')
+}
+function changePurpose12(i,id,v){
+ let s=a.steps[i];s.soft=(s.soft||[]).filter(x=>x!==id)
+ if(v==='可选参考')s.soft.push(id)
+ update()
+}
+
+let graphPage=0
+function see(o,p='',pg=0){obj=o;prop=p;graphPage=pg;html('model',modelView());$('tree').scrollTop=Math.max(0,$('treeActive').offsetTop-$('tree').offsetTop-15)}
+function modelView(){
+ let group=propsOf(obj),near=edges(obj),list=near.slice(graphPage*4,graphPage*4+4)
+ let tree=unique(['CustomerOrder','Item','Inventory','Plant','Customer','InTransitItem','ItemSupplier','PurchaseOrder',...keys(O)]).map(k=>k===obj?'<div id="treeActive">'+B('▾ '+txt(k),"see('"+k+"')",prop?'':'on')+group.map(x=>B((P[x][4]?'↗ ':'· ')+pname(x),"see('"+k+"','"+x+"',"+graphPage+")",'child '+(prop===x?'on':''))).join('')+'</div>':B('▸ '+txt(k),"see('"+k+"')")).join('')
+ function node(k,x,y,active=false){return '<g class="node" transform="translate('+x+' '+y+')" tabindex="0" role="button" aria-label="'+E(txt(k))+'" onclick="see(\''+k+'\')" onkeydown="if(event.key===\'Enter\')this.dispatchEvent(new MouseEvent(\'click\'))"><rect x="-94" y="-38" width="188" height="76" rx="13" fill="'+(active?'#eaf0ff':'white')+'" stroke="'+(active?'#3862dc':'#9cafd3')+'" stroke-width="'+(active?3:1.7)+'"/><text font-size="17" font-weight="600" fill="#1e355c" y="-4">'+E(txt(k))+'</text><text font-size="12" y="20" fill="#60779b">'+E(k)+'</text></g>'}
+ let svg='<div class="map"><svg viewBox="0 0 540 500" text-anchor="middle"><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#819ac3"/></marker></defs>'
+ list.forEach(({y:k,k:edge,direct},i)=>{let x=i%2?414:126,y=i<2?78:422,sign=i<2?-1:1,yy=250+sign*91
+ svg+='<path d="M'+(i%2?317:223)+' '+(250+sign*38)+' Q'+x+' '+yy+' '+x+' '+(y-sign*40)+'" stroke="#819ac3" fill="none" stroke-width="2" marker-'+(direct?'end':'start')+'="url(#arrow)"/><rect x="'+(x-110)+'" y="'+(yy-14)+'" width="220" height="28" rx="5" fill="white"/><text x="'+x+'" y="'+(yy+5)+'" font-size="14" fill="#426195">'+E(pname(edge))+'</text>'+node(k,x,y)})
+ svg+=node(obj,270,250,true)+'</svg></div>'
+ let id=prop||obj,links=near.map(e=>B((e.direct?'→ ':'← ')+pname(e.k)+' · '+txt(e.y),"see('"+e.y+"')",'link')).join('')
+ return sec('模型层级结构','<small>点选对象或属性</small><div class="tree" id="tree">'+tree+'</div>')+
+ sec('模型关系图','<small>语义关系 · 点击节点切换中心</small>'+svg+(near.length>4?line(B('上一组',"see(obj,prop,Math.max(0,graphPage-1))",'sm')+pill((graphPage+1)+' / '+Math.ceil(near.length/4))+B('下一组',"see(obj,prop,Math.min("+Math.floor((near.length-1)/4)+",graphPage+1))",'sm')):!near.length?note('该对象未找到直接声明的一跳关系。'):'')+'<p>当前选中　'+E(txt(id))+'</p>')+
+ sec('对象 / 属性详情','<p>'+pill(prop?P[prop][4]?'关系':'属性':'Class')+'</p><small>标准名称</small><h3>'+E(prop?pname(prop):txt(obj))+'</h3><small>'+E(id)+'</small><hr><small>业务描述</small><p>'+E((prop?P[prop][1]:O[obj][1])||'当前语义包未提供说明')+'</p><small>模型标识 / IRI</small><p><code>'+'urn:enterprise-cognitive-platform:supply-chain#'+id+'</code></p>'+(prop?'<small>所属对象 / 值域</small><p>'+E(txt(obj)+' / '+P[prop][3].join('、'))+'</p>':'<small>主要属性</small><p>'+E(group.filter(k=>!P[k][4]).map(pname).join('、')||'无直接声明')+'</p>')+'<small>业务关系</small>'+wrap(links||'暂无')+'<hr><small>来源　'+'供应链 TTL 1.2.0'+'</small>'+(edit()?field('annotations.'+id,'语义标注','area'):a.annotations?.[id]?'<p>'+E(a.annotations[id])+'</p>':''))
+}
+function ontology(){a.annotations??={};return sec('模型身份与版本',grid(field('model','模型键','','',mode==='edit')+field('version',edit()?'本次版本':'模型版本'))+(edit()?'<label class="field"><b>TTL 模型包</b><input type="file" accept=".ttl" multiple onchange="filesPicked(this)"></label>'+B('检查文件清单','checkFiles()','sm')+' <span id="fileStatus">'+E(a.files)+'</span>':note(E(a.files||'未选择文件'))))+(mode==='new'||a.draft?note('请核对文件清单，解析后可查看对象与属性。')+'<div class="trio">'+['模型层级结构','模型关系图','对象 / 属性详情'].map(x=>sec(x,'<p>等待模型包解析</p>')).join('')+'</div>':'<div id="model" class="model">'+modelView()+'</div>')+(user===2?'':sec(edit()?'模型内容确认':'关联配置',(edit()?'<label><input type="checkbox" '+(a.checked?'checked':'')+' onchange="a.checked=this.checked"> 已核对模型内容</label>':'')+B('进入数据映射','deepLink()','sm')))}
+function filesPicked(el){let f=[...el.files];a.files=f.map(x=>x.name).join('、');a.valid=f.length&&f.length<=16&&f.every(x=>/^[a-z0-9][\w.+-]*\.ttl$/i.test(x.name)&&x.size<=524288)&&f.reduce((v,x)=>v+x.size,0)<=2097152;a.checked=false;render()}
+function checkFiles(){$('fileStatus').textContent=a.valid?'文件清单符合要求，RDF 内容待校验。':'请选 1–16 个 TTL 文件，单件 ≤512 KiB，总计 ≤2 MiB。'}
+function aliasPage(){return sec('术语含义',field('def','正式定义','area')+field('subject','相关对象',[['','可选'],...objList]))+sec('同义词与别名',wrap((a.aliases||'').split('，').filter(Boolean).map((s,i)=>edit()?B(s+' ×','dropAlias('+i+')','sm'):pill(s)).join(''))+(edit()?'<hr>'+line('<input id="alias" placeholder="输入别名，按回车追加" onkeydown="if(event.key===\'Enter\')addAlias()">'+B('添加','addAlias()')+B('检查重复','checkAlias()','sm')):''))}
+function addAlias(){let s=$('alias').value.trim();if(!s||s.includes('，')||[a.name,...(a.aliases||'').split('，')].some(x=>x.toLowerCase()===s.toLowerCase()))return flash('请填写一个不重复的别名');a.aliases=[a.aliases,s].filter(Boolean).join('，');render();$('alias').focus()}
+function dropAlias(i){a.aliases=a.aliases.split('，').filter((x,j)=>i!==j).join('，');render()}
+function checkAlias(){let ok=all.some(x=>x.k===1&&x.id!==a.id&&[x.name,...(x.aliases||"").split('，')].some(s=>a.aliases?.split('，').includes(s)));flash(ok?'与术语存在重名，请核对。':'当前未发现重复')}
+function documents(){return sec('业务内容',field('def','定义','area')+field('scope','适用范围')+field('body',a.k===4?'步骤与责任 · 每行一项':'制度条款 · 每行一项','area')+field('sources','来源')+details('选填 · 更多专业信息',a.k===4?grid(field('roles','责任角色')+field('io','输入与输出')+field('control','控制点')+field('exceptions','异常处理')):grid(field('clause','条款位置')+field('doc','文档引用',[['','未选择'],...optionsOf(all.filter(x=>x.ctype==='document'))]))))}
+function switchValue(table){mapChange();if(table)a.measure=measures(a.table).length===1?measures(a.table)[0]:'';a.dims=a.measure?dims(a.table,a.measure):[];a.time='';if(a.k===2&&a.table==='metric_results')a.time='承诺交期';a.confirmDims=false;render()}
+function toggleDim(k,flag){mapChange();a.dims=flag?[...a.dims,k]:a.dims.filter(x=>x!==k);a.confirmDims=false;render()}
+function measureGrid(){if(a.k===12)a.table=getResource()?.table||'';if(!a.table)return note('待选择数据资源。');
+ let list=cols(a.table),rec=dims(a.table,a.measure)
+ return field('measure','取哪个度量值？',[['','请选择度量字段'],...measures(a.table).map(k=>[k,k+' · '+list.find(v=>v[0]===k).slice(2).join(' ')])],'switchValue(false)')+table(['物理字段','说明','建议用途','参与本指标'],list.map(([id,t,...n])=>{
+ let use=!!a.measure&&rec.includes(id),chosen=a.dims?.includes(id),technical=/id$|batch|contributor|revision|trace_ref/.test(id)&&!use
+ return ['<code>'+E(id)+'</code>',E(n.join(' ')),id===a.measure?pill('指标值','ok'):use?pill(/period|month|date/.test(id)?'时间维度':'维度候选'):['eligible_count','qualified_count'].includes(id)?'贡献项':id==='trace_ref'?'行贡献索引':technical?'技术 / 追溯':'其他',id===a.measure?'当前度量':!a.measure?'—':a.k===2&&!use&&(technical||['qty','int'].includes(t))?'—':edit()?'<label><input type="checkbox" aria-label="'+id+'" '+(chosen?'checked':'')+' onchange="toggleDim(\''+id+'\',this.checked)"> 维度</label>':chosen?'已选维度':'未使用']
+ }))+(edit()&&a.measure?B(a.confirmDims?'维度已确认':'确认本度量的维度','mapChange();a.confirmDims=true;render()','sm'):'')+note('当前维度　'+E(a.dims?.join('、')||(a.measure?'未指定':'请先选择度量'))+'。仅定义可用维度，查询时再选范围与分组。')
+}
+const sourceFields={inventory_on_hand:'inventory.on_hand_qty',inventory_reserved:'inventory.reserved_qty',in_transit_detail_quantity:'inventory_inbound.quantity',expected_arrival:'inventory_inbound.expected_arrival_date',quantity:'customer_orders.quantity',order_id:'customer_orders.order_id',requested_date:'customer_orders.requested_date',order_status:'customer_orders.status',po_id:'inventory_inbound.source_id（采购行关联待核）'}
+Object.assign(sourceFields,{inventory_plant_id:'inventory.plant_id',storage_location:'inventory.storage_location'})
+Object.assign(sourceFields,{inventory_item_ref:'inventory.item_id · 语义待核',inboundStatus12:'inventory_inbound.status · 语义待核',headerItem12:'bom_headers.item_id',headerPlant12:'bom_headers.plant_id',headerStatus12:'bom_headers.status',headerFrom12:'bom_headers.effective_from',headerEnd12:'bom_headers.effective_to'})
+const comparisonTools=['=','≠','>','≥','<','≤','|','AND','OR','NOT','(',')','|','为空','不为空','包含','属于']
+function metric(){
+ let read=a.acq==='直接读取结果'
+ let core=sec('指标定义',grid(field('subject','统计主体',objectOptions(),"a.dateRole='';a.analysis=[];a.routes={};render()")+field('acq','指标值来源',['直接读取结果','基于明细计算'],'switchAcq()'))+field('def','指标说明（选填）','area','','','说明这个指标衡量什么')+line(pill('数值型','neutral')+'<small>查询时再指定时间范围、筛选值和分组方式。</small>'))
+ let direct=()=>sec('结果来源',(a.table===leafView?note('结果视图与映射待确认。',true):'')+field('table','数据表或视图',[['','请选择结构化资源'],...unique(resList().filter(x=>x.discovered&&DB[x.table]&&measures(x.table).length).map(x=>x.table))],'switchValue(true)')+(a.table?'<h3>度量与可分析维度</h3>'+measureGrid():'')+(a.measure?note('读取字段　<code>'+E(a.table+'.'+a.measure)+'</code>　·　'+(a.confirmDims?'已确认维度':'请确认该度量支持的维度')):'')+(a.table===leafView?note('按工单、结果批次和版本选定唯一结果集，行贡献单独追溯，禁止叠加多个批次。',true):'')+(a.table==='metric_results'?note('当前资源为固定切片，日期按承诺交期。可用范围受已登记结果限制。'):'')+(a.measure==='value'&&a.table==='metric_results'||a.measure==='on_time_rate'?note('比例不能直接平均。跨组汇总需核实可加总的分子和分母、覆盖范围及去重方式。',true):''))
+ let detail=()=>sec('明细计算',editor('formula','计算定义','选择函数或输入 @ 引用对象和属性',['SUM','AVG','MAX','MIN','COUNT','COUNT DISTINCT','+','−','×','÷','(',')'])+filters12()+editor('cond','整体计算条件（选填）','可按关联对象属性过滤。文字用引号，具体查询范围在使用时选择。',comparisonTools)+(a.sample==='projected-availability'?note('按同一观察快照读取，扣除其他需求预留。各集合按独立记录键汇总，再按物料、工厂、单位对齐。缺少覆盖证据时保留未知。'):'')+ '<p class="minor">表达式用于讨论，未编译或执行。对缺失数据按零处理可能改变结果。</p>')
+ return core+(read?direct():detail())+'<div id="overview"></div>'+'<div id="summary12"></div>'+(user!==2?B('查看数据映射','deepLink()','link'):'')
+}
+
+function routesTo(start,end){
+ if(!start||!end||start===end)return []
+ let state=[{id:start,seen:[start],keys:[],label:txt(start)}]
+ for(let n=1;n<=3;n++){
+ let next=[],found=[]
+ for(let p of state)for(let edge of edges(p.id)){
+ let {k,y,direct}=edge
+ if(p.seen.includes(y))continue
+ let keys=[...p.keys,(direct?'>':'<')+k],label=p.label+(direct?' → ':' ← ')+pname(k)+(direct?' → ':' ← ')+txt(y)
+ if(y===end)found.push([keys.join('/'),label])
+ else next.push({id:y,seen:[...p.seen,y],keys,label})
+ }
+ if(found.length)return found
+ state=next
+ }
+ return []
+}
+const refObjects=ids=>unique(ids.flatMap(id=>O[id]?[id]:P[id]?P[id][2]:[]))
+function relationUI(from,to,slot,metric=false){
+ if(!from||!to||from===to)return ''
+ let list=routesTo(from,to),key=slot+'_'+to,base='routes.'+key+'.'
+ a.routes??={};let cfg=a.routes[key]??={}
+ if(!list.length)return note(E(txt(from)+' 与 '+txt(to))+' 在当前模型的三跳内未找到路径。可先保存，需核实正式关系。',true)
+ let uniquePath=list.length===1
+ if(uniquePath)cfg.route=list[0][0]
+ if(!list.some(([v])=>v===cfg.route))cfg.route=''
+ let multiple=[['','暂不指定，关系数量待核'],...(metric?['先分别汇总，避免重复累计','按主体去重']:[]),'任意一条满足','所有记录均满足','不存在匹配记录']
+ let path=uniquePath?'<div class="minor">候选路径　'+E(list[0][1])+'</div>':field(base+'route','通过哪条关系关联'+E(txt(to))+'？',[['','请选择关系路径'],...list])
+ let extra=edit()?details('关联到多条记录时',field(base+'many','如何处理？',multiple),!!cfg.many):cfg.many?'<small>'+E(cfg.many)+'</small>':''
+ return '<div class="route">'+path+extra+'</div>'
+}
+function toggleAnalysis(k,v){a.analysis=v?unique([...(a.analysis||[]),k]):(a.analysis||[]).filter(x=>x!==k);update()}
+function switchAcq(){a.table??='';a.measure??='';a.dims??=dims(a.table,a.measure);a.nulls??='保留未知';render()}
+function chooseDimension(){
+ openPicker(['对象与属性'],k=>{
+ if(!P[k])return flash('请在对象下选择具体属性或业务关系。')
+ toggleAnalysis(k,true)
+ },a.subject,'dimension')
+}
+function metricChecks(){
+ if(a.acq==='直接读取结果')return ''
+ let ids=tokens(metricText12(a)),chosen=a.analysis||[],props=propsOf(a.subject)
+ let candidates=unique([...props.filter(k=>!P[k][4]),...chosen]),linked=chosen.filter(k=>!props.includes(k)||P[k][4])
+ let set=arr=>'<div class="checklist">'+arr.map(k=>'<label><input type="checkbox" '+(chosen.includes(k)?'checked':'')+' onchange="toggleAnalysis(\''+k+'\',this.checked)"> '+E(props.includes(k)?pname(k):txt(k))+'</label>').join('')+'</div>'
+ let control=edit()?(a.subject?set(candidates.filter(k=>!linked.includes(k)))+(linked.length?'<div class="dimlabel">关联维度</div>'+set(linked):'')+B('＋ 选择关联维度','chooseDimension()','sm'):'<p>请先选择统计主体。</p>'):wrap(chosen.map(chip).join('')||'—')
+ let dates=unique([...props,...ids,...chosen]).filter(k=>P[k]&&!P[k][4]&&['date','dateTime'].includes(P[k][3][0]))
+ if(a.dateRole&&a.dateRole!=='none'&&!dates.includes(a.dateRole))a.dateRole=''
+ let date=field('dateRole','统计日期选择',[['','暂不指定'],...dates.map(k=>[k,txt(k)]),['none','不限定默认日期']],'update()')
+ let fields=unique([...ids,...chosen,a.dateRole].filter(k=>P[k])),related=refObjects([...fields,...ids]).filter(o=>o!==a.subject)
+ let rel=related.map(k=>relationUI(a.subject,k,'metric',true)).join('')
+ let mapping=fields.length?sec('引用字段与数据映射','<p>按公式、条件和分析方式整理引用字段。</p>'+table(['业务引用','表与字段','使用位置'],fields.map(k=>[chip(k),E(sourceFields[k]||(P[k][4]?'关系路径待核':'暂无映射')),E([tokens(a.formula).includes(k)?'计算':'',tokens(filterText12(a)).includes(k)?'过滤':'',chosen.includes(k)?'维度':'',a.dateRole===k?'统计日期':''].filter(Boolean).join('、'))]))):''
+ let missing=ids.filter(k=>refs[k].type==='本次输入')
+ return sec('分析方式',line(grow('<h3>可分析维度</h3>')+pill('已选 '+chosen.length,'neutral'))+'<p>候选来自统计主体的全部属性，可多选或留空。查询时再决定分组。</p>'+control+'<hr>'+grid(date+field('nulls','缺值处理',['保留未知','排除未知','按零处理'],'update()'))+(a.nulls==='按零处理'?note('请确认缺值确实代表零。没有访问权限或取数失败时仍不能补零。',true):'')+rel+(missing.length?'<div class="hintline">使用时提供　'+missing.map(chip).join('')+'</div>':''))+mapping
+}
+function checkExpr(path){
+ const el=$('check-'+path),v=(get(a,path)||'').trim(),calc=path==='formula'
+ let failure=''
+ try{
+ if(!v)throw Error(path==='cond'||path.endsWith('scopeExpr')?'没有设置额外限制。':'请先填写表达式。')
+ let list=v.match(/⟦[^⟧]+⟧|"[^"]*"|'[^']*'|“[^”]*”|COUNT\s+DISTINCT|[A-Za-z_]+|\d+(?:\.\d+)?|>=|<=|!=|==|不为空|为空|不存在|存在|不满足|满足|包含|属于|[^\s]/gi)||[],i=0
+ const next=()=>list[i]||'',take=(...ss)=>ss.includes(next().toUpperCase())?(i++,true):false,fail=s=>{throw Error(s+' '+(next()?'（'+next()+' 附近）':''))}
+ function atom(){
+ if(take('(')){(calc?sum:or)();if(!take(')'))fail('缺少右括号');return}
+ if(calc&&take('SUM','AVG','MIN','MAX','COUNT','COUNT DISTINCT')){let f=list[i-1].toUpperCase();if(!take('('))fail('函数需要括号');let r=sum();if(!take(')'))fail('请检查函数参数或右括号');if(r==='object'&&!f.startsWith('COUNT'))fail('请选择数值属性');return}
+ let t=next()
+ if(t.startsWith('⟦')){
+ let k=t.slice(1,-1);if(!refs[k])fail('引用不存在');i++
+ if(calc&&P[k]&&!P[k][4]&&!['decimal','integer','double','float','int','long'].includes(P[k][3][0])&&!/^COUNT/i.test(list[i-3]||''))fail('此处需要数值属性或计数函数')
+ return O[k]||P[k]?.[4]?'object':refs[k].type
+ }
+ if(take('-','−')){if(!/^\d/.test(next()))fail('负号后需要数字');i++;return}
+ if(/^\d/.test(t)||!calc&&(/^(["'“])/.test(t)||takeBool(t))){i++;return}
+ fail('请选择引用、输入数值或给文字加引号')
+ }
+ function takeBool(t){return /^(true|false|是|否)$/i.test(t)}
+ function product(){let r=atom();while(take('×','÷','*','/'))atom();return r}
+ function sum(){let r=product();while(take('+','−','-'))product();return r}
+ function predicate(){
+ if(take('NOT'))return predicate()
+ if(take('(')){or();if(!take(')'))fail('缺少右括号');return}
+ let r=atom()
+ if(take('存在','不存在','为空','不为空','满足','不满足'))return
+ if(!take('=','≠','!=','>','<','>=','<=','≥','≤','包含','属于')){if(r==='业务规则')return;fail('请补充比较符和比较值')}
+ atom()
+ }
+ function and(){predicate();while(take('AND'))predicate()}
+ function or(){and();while(take('OR'))and()}
+ if(calc)sum();else or()
+ if(i!==list.length)fail('请检查连接符、括号或多余的内容')
+ }catch(e){failure=e.message}
+ el.textContent=failure||'基础写法检查通过 · 未核对映射、业务适用性或执行结果'
+ el.style.color=failure?'var(--gold)':'var(--green)'
+}
+function rememberRange(el){if(el?.classList.contains('paper'))lastRange={el,range:caret(el)}}
+let lastRange=null
+document.addEventListener('selectionchange',()=>rememberRange(document.activeElement))
+const filterText12=x=>[x.cond,...(x.itemFilters||[]).map(f=>f.expr)].join(' ')
+const metricText12=x=>[x.formula,filterText12(x)].join(' ')
+function filters12(){
+ let fields=tokens(a.formula).filter(k=>P[k]),items=a.itemFilters||[]
+ if(!edit()&&!items.length)return ''
+ return '<div class="rollup">'+line(grow('<b>计算项筛选</b>')+(edit()?B('＋ 添加筛选','addFilter12()','sm'):''))+'</div>'+items.map((f,i)=>{
+ let p='itemFilters.'+i+'.'
+ return '<div class="item12">'+line(grow(field(p+'field','只对哪个计算项生效？',[['','选择公式中的属性'],...unique([...fields,f.field].filter(Boolean)).map(k=>[k,txt(k)])],'update()'))+(edit()?B('移除','a.itemFilters.splice('+i+',1);render()','link danger'):''))
+ +editor(p+'expr','筛选条件','只限定该计算项，其他项不受影响',comparisonTools)+'</div>'
+ }).join('')
+}
+function addFilter12(){(a.itemFilters??=[]).push({field:tokens(a.formula).find(k=>P[k]&&!a.itemFilters.some(f=>f.field===k))||'',expr:''});render();$('f-itemFilters.'+(a.itemFilters.length-1)+'.field').focus()}
+const pair12=(label,body)=>'<div class="row12"><b>'+E(label)+'</b><div>'+body+'</div></div>'
+const inputLabel12=k=>chip(k)+' <small>'+E([refs[k].datatype,refs[k].semantic&&txt(refs[k].semantic)].filter(Boolean).join(' · ')||'类型待核')+'</small>'
+function summary12(){
+ let rule=a.k===3,read=!rule&&a.acq==='直接读取结果',ids=tokens(rule?ruleFields():read?'':metricText12(a)),needs=ids.filter(k=>refs[k].type==='本次输入'),fields=ids.filter(k=>P[k]),metrics=ids.filter(k=>refs[k].type==='业务指标')
+ let body='',warnings=[]
+ if(read){
+ let d=a.dims||[]
+ body+=pair12('读取来源',a.measure?'<code>'+E(a.table+'.'+a.measure)+'</code>':'待选择结果列')+pair12('本指标维度',E(d.join(' · ')||'未选择'))
+ if(a.table===leafView){
+ body+=pair12('按批次读取','run_id 锁定一次计算，trace_ref 回查行贡献。')
+ if(dims(leafView).some(k=>!d.includes(k)))warnings.push('当前维度未覆盖所需的比较依据，不能直接跨组相加。')
+ }
+ }else{
+ if(fields.length)body+=pair12('属性依据',wrap(fields.map(chip).join('')));if(rule&&fields.some(k=>sourceFields[k]))body+=pair12('候选数据列',fields.filter(k=>sourceFields[k]).map(k=>'<code>'+E(sourceFields[k])+'</code>').join(' · ')+'<small>仅供配置核对，未验证 A5 映射。</small>')
+ if(metrics.length)body+=pair12('引用指标',wrap(metrics.map(chip).join(''))+(metrics.includes('projected-availability')?'<small>需物料、工厂、需求日和获准的库存快照。只有相同范围的结果可以复用。</small>':''))
+ if(needs.length)body+=pair12('使用时提供',needs.map(inputLabel12).join(''))
+ if(rule){
+ for(let g of a.groups)if(g.testMode==='筛选后计数'){
+ body+=pair12(g.name||g.id,'符合条件的 '+E(txt(g.subject)||'对象')+' 数量 '+E(g.countOp+' '+g.countN))
+ if(!/^\d+$/.test(g.countN)||!g.testExpr.trim())warnings.push('请补齐筛选条件和非负整数。')
+ }
+ }else{
+ for(let f of a.itemFilters||[])if(!f.field||!tokens(a.formula).includes(f.field)||!f.expr.trim())warnings.push('请核对筛选对应的计算项和条件。')
+ if(a.analysis?.length)body+=pair12('可分析维度',wrap(a.analysis.map(chip).join('')))
+ }
+ }
+ body+=pair12('结果含义',E(a.name||'未命名')+' · '+(rule?'满足 / 不满足 / 未知 / 不适用。技术失败单独报告。':'数值 · 分组和单位须与消费方一致。'))
+ if(a.sample==='bom-validity')body+=pair12('核验结果用途','作为分析前提。若要取得具体版本，还需单独选择版本记录。')
+ return sec('输入与结果预览','<p class="guide12">根据引用和选择整理，仅供核对。未执行取数或判断。</p>'+body+unique(warnings).map(x=>note(E(x),true)).join(''))
+}
+
+
+
+
+
+
+
+
+
+
+
+let serialCond=0,combiError=''
+function addGroup(){let i=1;while(a.groups.some(g=>g.id==='C'+i)||new RegExp('\\bC'+i+'\\b').test(a.expr))i++
+ let id='C'+i;a.groups.push(rc(id,'条件 '+i,a.subject));a.expr=a.expr?'('+a.expr+') AND '+id:id;render();$('f-groups.'+(a.groups.length-1)+'.name').focus()}
+function logic(s,groups,vals){
+ let list=s.toUpperCase().match(/C\d+|AND|OR|NOT|\(|\)|[^\s]/g)||[],i=0,seen=[]
+ function atom(){let v=list[i++];if(v==='('){let r=or();if(list[i++]!==')')throw Error('请补全括号');return r}
+ if(v==='NOT')return !atom()
+ if(!groups.some(x=>x.id===v))throw Error(v?'无法识别 '+v:'请选择一个条件')
+ seen.push(v);return !!vals[v]}
+ function and(){let v=atom();while(list[i]==='AND'){i++;let x=atom();v=v&&x}return v}
+ function or(){let v=and();while(list[i]==='OR'){i++;let x=and();v=v||x}return v}
+ let result=or();if(i!==list.length)throw Error('检查括号和相邻条件之间的运算符')
+ if(groups.some(g=>!seen.includes(g.id)))throw Error('存在未参与组合的条件')
+ return result
+}
+function rulePreview(){
+ try{logic(a.expr,a.groups,{});return note(E(a.expr.toUpperCase().replace(/C\d+/g,id=>'「'+(a.groups.find(g=>g.id===id)?.name||id)+'」')))}
+ catch(e){return note(E(e.message)+'。请调整组合。',true)}
+}
+
+
+
+
+
+
+function insertCondition(t){let el=$('expression');el.setRangeText(' '+t+' ',el.selectionStart,el.selectionEnd,'end');a.expr=el.value;el.focus();update()}
+function removeGroup(i){if(a.groups.length===1)return flash('请保留一个条件。');if(!confirm('移除后将用 AND 重新组合剩余条件，继续？'))return;let tag=a.groups[i].id;for(let k of keys(a.routes||{}))if(k.startsWith(tag+'_')||k.startsWith(tag+'sub_'))delete a.routes[k];a.groups.splice(i,1);a.expr=a.groups.map(g=>g.id).join(' AND ');render();flash('已按 AND 重排，请复核组合。')}
+const ruleFields=()=>[a.scopeExpr,...a.groups.flatMap(g=>[g.scopeExpr,g.testExpr])].join(' ')
+function refreshRule(){
+ let q=tokens(ruleFields()),needs=q.filter(k=>refs[k].type==='本次输入')
+ if($('ruleText'))html('ruleText',needs.length?'<div class="hintline">使用时提供　'+needs.map(chip).join('')+'</div>':'')
+ if($('ruleScope'))html('ruleScope',refObjects(tokens(a.scopeExpr)).map(o=>relationUI(a.subject,o,'scope')).join(''))
+ a.groups.forEach((g,i)=>{
+ let sub=g.subject||a.subject,area=$('relrule-'+i)
+ if(!area)return
+ let other=refObjects(tokens([g.scopeExpr,g.testExpr].join(' '))).filter(o=>o!==a.subject&&o!==sub)
+ area.innerHTML=relationUI(a.subject,sub,g.id)+other.map(o=>relationUI(sub,o,g.id+'sub')).join('')
+ let head=$('combo-'+i);if(head)head.textContent='@ '+g.id+' '+g.name
+ })
+}
+function ruleSubject(){
+ for(let g of a.groups)if(!g.ownSubject)g.subject=a.subject
+ a.routes={};render()
+}
+function rule(){
+ let show=edit(),ops=[...comparisonTools,'存在','不存在'],text='用 @ 选属性或指标，输入比较值。文字请加引号。'
+ let build=(path,label,hint)=>editor(path,label,hint,path.endsWith('testExpr')?[...ops,'满足','不满足']:ops)
+ return sec('规则定义',grid(field('subject','主要业务对象',objectOptions(),'ruleSubject()')+field('strength','约束强度',['必须满足','建议满足']))+
+ (show||a.scopeExpr?build('scopeExpr','整条规则何时适用？','留空表示不额外限定。可用 @ 选属性，再点击比较符。'):'<p>未设置额外适用条件。</p>')+'<div id="ruleScope"></div>'+
+ (a.sample==='bom-validity'?note('生产在适用范围内是前提。下方字段待映射。唯一有效只说明数量为一，不代表已取得工单冻结快照。'):a.sample==='cr03'?note('选择关联路径后，仍需核对订单、合同、工厂、有效期和授权。'):a.sample==='stock-sufficient'?note('依赖完整且获授权的库存和需求证据。需求数量由使用场景提供。'):'')+
+ details('业务说明（选填）',field('def','说明','area'),!show&&!!a.def))+
+ sec('判断条件',(show?'<p>一个条件可以包含多项比较。不同对象或需要单独组合时，再添加条件。</p>':'')+
+ a.groups.map((g,i)=>{
+ let p='groups.'+i+'.'
+ return '<article class="compact group-block">'+(show?'<div class="alignbox">'+pill(g.id)+field(p+'name','条件名称','','update()')+field(p+'subject','判断对象',objectOptions(),"a.groups["+i+"].ownSubject=!!this.value;if(!this.value)a.groups["+i+"].subject=a.subject;render()")+(a.groups.length>1?B('移除条件','removeGroup('+i+')','sm link danger'):'')+'</div>':line(pill(g.id)+grow('<h3>'+E(g.name||'未命名条件')+'</h3>')+(g.subject?chip(g.subject):'')))+
+ (show||g.scopeExpr?details('仅此条件的适用范围',build(p+'scopeExpr','','留空沿用整条规则的适用范围'),!!g.scopeExpr):'')+
+ field(p+'testMode','判断方式',['直接判断','筛选后计数'],'render()')+(g.testMode==='筛选后计数'?build(p+'testExpr','筛选哪些记录？','选择参与计数的记录')+grid(field(p+'countOp','符合条件的记录数',['=','≠','≥','>','≤','<'],'update()')+field(p+'countN','比较数量','','update()'))+'<small>按判断对象的唯一标识计数，证据不完整时保留未知。</small>':build(p+'testExpr','判断条件',text))+'<div id="relrule-'+i+'"></div></article>'
+ }).join('')+(show?B('＋ 添加条件','addGroup()','on'):''))
+
+
+
+
+
+
+
+
+
+ +sec('条件组合',(show?wrap(a.groups.map((g,i)=>B('@ '+g.id+' '+g.name,"insertCondition('"+g.id+"')",'sm on').replace('<button','<button id="combo-'+i+'"')).join('')+['AND','OR','NOT','(',')'].map(t=>B(t,"insertCondition('"+t+"')",'sm')).join('')+B('清空',"a.expr='';$('expression').value='';update()",'link'))+'<textarea style="width:100%;margin-top:10px" aria-label="条件组合表达式" id="expression" oninput="a.expr=this.value;update()">'+E(a.expr)+'</textarea>':'<code>'+E(a.expr)+'</code>')+'<div id="calcview"></div><div id="ruleText"></div>'+'<p class="hintline">缺少证据时保留未知。不适用不自动算作满足。这里只检查组合写法。</p>')+'<div id="summary12"></div>'
+}
+function sources(){return all.filter(x=>x.k===11&&x.ctype==='source')}
+function resList(){return [...(a?.previewResource?[a.previewResource]:[]),...all.filter(x=>x.k===11&&x.ctype==='resource')]}
+const optionsOf=xs=>xs.map(x=>[x.id,x.name]),sourceFor=id=>sources().find(x=>x.id===id),getResource=()=>resList().find(x=>x.id===a.resource),tables=()=>keys(DB).map(t=>[t,t+' · '+DB[t][0]])
+function changeSource(){let s=sourceFor(a.source);a.kind=s?.kind==='Neo4j'?'图集合':'表';a.table='';a.discovered=false;render()}
+function resource(){let type=a.ctype
+ if(type==='source')return sec('数据源连接',grid(field('kind','数据源类型',['MySQL','Neo4j','文档库'],"a.port=a.kind==='Neo4j'?'7687':a.kind==='MySQL'?'3306':'';render()",mode==='edit')+field('cred','凭据引用',[['','选择安全引用'],'关系库只读凭据','图数据库只读凭据','无']))+(a.kind!=='文档库'?grid(field('host','主机','','',false,'输入主机名')+field('port','端口')):'')+(edit()?B('检查连接配置','probe()'):''))
+ if(type==='document')return sec('登记文档',grid(field('source','文档库',optionsOf(sources().filter(x=>x.kind==='文档库')))+field('docType','类型',['制度','流程规范','业务说明','报告','其他']))+field('author','来源或归属')+field('file','存储位置或文件名')+(edit()?'<label class="field">选择文件<input type="file" onchange="a.file=this.files[0]?.name||\'\';render()"></label>':'')+field('def','摘要','area'))
+ let isGraph=a.kind==='图集合'
+ return sec('物理资源',grid(field('source','所属数据源',[['','请选择数据源'],...optionsOf(sources().filter(x=>x.kind!=='文档库'))],'changeSource()')+field('kind','资源类型',isGraph?['图集合']:['表','视图'],"a.discovered=false;render()"))+
+ grid(field('db','数据库 / Schema','','a.discovered=false;')+field('table',isGraph?'图集合名称':'选择表或视图',isGraph?'':[['','请选择'],...tables(),['manual','自定义资源（无快照）']],"a.discovered=false;"+(isGraph?'':"if(!a.name&&a.table!=='manual')a.name=a.table;render()")))+
+ (a.table==='manual'?field('customTable','物理表或视图名'):'')+field('supply','供给方式',['引用','持有'])+field('def','说明','area')+(edit()?B('发现结构','discover()','primary'):''))
+ +(!a.discovered?note('选择来源和资源后进行结构发现。',true):sec('结构快照',isGraph?table(['节点标签','关系类型','终点'],[['BOMLine','HAS_ALTERNATIVE','AlternativeItem'],['Item','SUPPLIED_BY','Supplier']]):table(['字段','字段类型','业务说明'],cols(a.table).map(([k,t,...s])=>[k,t,s.join(' ')])))+B('配置数据映射','deepLink()','sm'))
+}
+function probe(){flash(a.kind==='文档库'||a.host&&/^\d+$/.test(a.port)&&+a.port<=65535&&+a.port>0&&a.cred?'连接配置完整，连通性待验证。':'请补齐主机、有效端口和凭据引用。')}
+function discover(){if(a.table==='manual')return flash('暂无结构快照，已保留资源名称。');if(!a.table||!a.db)return flash('请先指定数据库和资源。');a.discovered=true;render();flash('已载入结构快照。')}
+function deepLink(){if(user===2)return flash('无数据配置权限。')
+ let x=a;origin={a,page,mode,ctype};page=12;mode=can(12)?'new':'view';a=blank(12)
+ let r=x.k===11?x:resList().find(y=>y.table===(x.k===2&&x.acq==='直接读取结果'?x.table:x.subject==='Inventory'?'inventory':''))
+ if(x.k===11&&x.id==='new'){a.previewResource={...copy(x),id:'tempResource'};r=a.previewResource}a.name=(x.name||'当前资产')+' · 数据映射';a.source=r?.source||'';a.resource=r?.id||'';a.model=x.k===0?x.model:x.domain==='供应链'?'supply-chain':'';a.domain=x.domain;a.context=(x.name||'未命名')+' · '+(x.version||x.acq||x.table||'')
+ if(x.k===0){a.source='';a.resource=''}
+ a.kind=x.k===2&&x.acq==='直接读取结果'?'结果绑定':r?.kind==='图集合'?'图映射':'事实映射'
+ mapDefaults();if(a.kind==='结果绑定'){a.measure=x.measure;a.dims=copy(x.dims);a.metric=x.id;a.time=x.time}
+ render();scrollTo(0,0)}
+function mapDefaults(){let r=getResource();a.stage=0;a.links=[];a.subject='';a.key=cols(r?.table)[0]?.[0]||'';a.template='';a.measure=measures(r?.table)[0]||'';a.dims=dims(r?.table,a.measure);a.metric='';a.target='';a.contribution='';a.grain='';a.time='';a.contrib='';a.confirmDims=false}
+function mapSelect(t){if(t==='source')a.resource=resList().find(x=>x.source===a.source)?.id||'';if(t!=='kind')a.kind=getResource()?.kind==='图集合'?'图映射':'事实映射';mapDefaults();render()}
+function mapChange(){if(a.k===12&&a.stage){a.stage=0;html('stages',stages())}}
+function stepsStatus(){return ['检查映射','保存候选','核对版本','发布映射','启用关系配置']}
+function stages(){let stage=a.stage||0,steps=stepsStatus().slice(0,a.kind==='图映射'?4:5)
+ return wrap(steps.map((s,i)=>i<stage?pill('✓ '+s,'ok'):i===stage&&edit()?B(s,'advance()','primary'):pill(s,'neutral')).join(''))}
+function advance(){let r=getResource()
+ if(!a.model||!r||!a.key||!a.name.trim())return flash('请补齐名称、语义包、数据资源和唯一键。')
+ if(a.kind==='事实映射'&&(!a.subject||!a.template||!a.links.length||a.links.some(x=>!x.sem||!x.physical)))return flash('请填写标识模板和映射项。')
+ if(a.kind==='图映射'&&(!a.subject||!a.target||!a.start||!a.end||!a.rel))return flash('请补齐端点和关系。')
+ if(a.kind==='结果绑定'&&(!a.metric||!a.measure||!a.time||!a.grain||!a.confirmDims||!a.contrib))return flash('请补齐指标、维度确认、时间与粒度、贡献依据。')
+ if(a.stage>=2)return flash('需完成服务端版本与授权核验后才能发布。')
+ if(a.stage===1){a.stage=2;save();return}
+ a.stage=1;html('stages',stages());flash('已检查映射必填项。')}
+function mapping(){let r=getResource(),g=a.kind==='图映射',val=a.kind==='结果绑定',t=r?.table,physical=cols(t).map(c=>c[0]),opts=physical.map(c=>[c,c]),models=all.filter(x=>x.k===0).map(x=>[x.model,x.name+' · '+x.version])
+ let controls=grid(field('model','业务语义包',[['','请选择'],...models],'mapSelect("model")')+field('source','物理数据源',[['','请选择'],...optionsOf(sources().filter(x=>x.kind!=='文档库'))],"mapSelect('source')"))+grid(field('resource','数据资源',[['','请选择'],...optionsOf(resList().filter(y=>y.source===a.source)),...(r&&!r.id.startsWith('draft')&&!resList().includes(r)?[[r.id,r.name]]:[])],"mapSelect('resource')")+field('kind','映射类型',r?.kind==='图集合'?['图映射']:['事实映射','结果绑定'],"mapSelect('kind')"))
+ let form=!r?note('先选择物理数据源和资源。',true):g?sec('图结构对应关系',grid(field('subject','起点业务对象',objectOptions())+field('target','终点业务对象',objectOptions())+field('start','起点标签')+field('end','终点标签')+field('rel','关系类型')+field('direction','关系方向',['起点 → 终点','终点 → 起点'])+field('key','节点业务键')+field('attr','关系属性'))+note('图映射无需启用关系型配置。')):!physical.length?note('请先登记可识别的结构。',true):val?sec('逐度量结果绑定',field('metric','业务指标',[['','选择指标'],...optionsOf(all.filter(x=>x.k===2)),...(a.metric==='new'?[['new','来源指标']]:[])])+field('key','结果行键',opts)+measureGrid()+grid(field('grain','完整结果粒度')+field('time','时间角色与粒度')+field('roll','合并策略',['仅原粒度','合并分子分母','可加总量','禁止合并'])+field('contrib','贡献字段或范围证明说明'))):sec('对象与字段映射',grid(field('subject','语义对象',objectOptions(),"a.links=[];render()")+field('key','物理标识列',opts))+field('template','业务标识模板','','',false,'例如 urn:example:item/{item_id}')+a.links.map((x,i)=>{let p='links.'+i+'.';return '<article>'+line(grow('<b>映射项 '+(i+1)+'</b>')+(edit()?B('删除','a.links.splice('+i+',1);render()','link'):''))+grid(field(p+'sem','对象属性或关系',[['','请选择'],...propsOf(a.subject).map(k=>[k,pname(k)])],'render()')+field(p+'physical',P[x.sem]?.[4]?'关联键':'物理列',[['','请选择'],...opts]))+(P[x.sem]?.[4]?grid(field(p+'end','目标对象',objectOptions())+field(p+'other','目标键')+field(p+'via','关联资源',optionsOf(resList()))+field(p+'card','基数',['待确认','一对一','一对多','多对多'])):'')+'</article>'}).join('')+(edit()?B('＋ 添加映射项',"a.links.push(maprow('','','属性'));render()"):''))
+ return (a.context?note('来自　'+E(a.context)+''):'')+sec('映射上下文',controls)+form+sec('检查与发布','<div id="stages">'+stages()+'</div>')}
+
+function indexRef(x){if([4,5].includes(x.k)||x.ctype==='document'){refs[x.id]={name:x.name,type:'关联知识',kind:codes[x.k]||'文档',version:x.status,desc:(codes[x.k]||'登记文档')+' · '+(x.def||x.name),doc:x};return}if(![2,3,...b3].includes(x.k))return
+ refs[x.id]={name:x.name,type:x.k===2?'业务指标':x.k===3?'业务规则':'关联知识',desc:x.summary||x.def||'尚未填写说明',kind:codes[x.k],version:x.draft?'待生效':'已生效',domain:x.domain}}
+function objectOptions(){return [['','选择业务对象'],...keys(O).map(id=>[id,txt(id)+' · '+id])]}
+function domainField(){return mode==='new'||a.draft&&!a.domain?'<label class="field"><b>业务域 · 可输入新领域</b><input id="f-domain" list="domains" value="'+E(a.domain)+'" placeholder="输入或选择业务域" onchange="setDomain(this.value)"><datalist id="domains">'+opt(domains,'')+'</datalist></label>':field('domain','业务域','','',true)}
+function setDomain(v){a.domain=v.trim();if($('activeDomain'))$('activeDomain').textContent=a.domain;if(v&&!domains.includes(v))domains.push(v);if(a.k===0){obj='CustomerOrder';prop=''}}
+function missingRef(){
+ let text=$('find').value.trim();if(!text)return
+ let key='unresolved'+(++serial);refs[key]={name:text,type:'待确认',domain:a.domain,version:'无正式绑定',desc:'尚未找到已确认的定义。仅保留待澄清的业务用语。'};choose(key)
+}
+function paramForm12(){
+ return '<div class="param12"><b>使用时提供</b><p class="guide12">为每次可能不同的值命名。选择已有属性可带出类型，具体值留到使用时。</p><label>业务名称<input id="askName" maxlength="60" placeholder="例如，申请金额" value="'+E($('find').value)+'"></label>'+grid('<label>业务含义（选填）'+select([['','不关联'],...objList,...keys(P).filter(k=>!P[k][4]&&refs[k]?.kind!=='候选').map(k=>[k,txt(k)])],'','inferParam12(this.value)','业务含义').replace('<select','<select id="meaning12"')+'</label><label>值的类型'+select(['数值','日期','日期时间','对象','文本','是或否'],'数值','','值的类型').replace('<select','<select id="type12"')+'</label>')+'<div id="paramErr12"></div>'+B('插入使用时输入','addParam()','on')+'</div>'
+}
+function inferParam12(k){
+ let t=P[k]?.[3]?.[0],kind=O[k]?'对象':t==='date'?'日期':t==='dateTime'?'日期时间':t==='boolean'?'是或否':/^(double|decimal|int|integer|long|float)$/.test(t)?'数值':'文本'
+ if(k){$('type12').value=kind;if(!$('askName').value)$('askName').value=txt(k)}
+ $('type12').disabled=!!P[k]
+}
+function addParam(){
+ let n=$('askName').value.trim(),meaning=$('meaning12').value,t=$('type12').value
+ if(!n)return html('paramErr12',note('请填写业务名称。',true))
+ let id='ask_'+(++serial);runtimeSpec(id,n,t,meaning,'使用时提供'+t+'。'+(meaning?'关联 '+txt(meaning):'未指定业务含义'));choose(id)
+}
+
+function validateDemo(){if(templates[a.k])return reviewKnowledge();if(!a.name?.trim())return flash('请填写名称。')
+ const fields=positions(),issues=fields.filter(r=>refs[r.id].type==='待确认'||refs[r.id].version?.startsWith('待生效')).map(r=>'待确认引用 · '+txt(r.id))
+ for(let {pos,id} of fields){let m=a.meta[pos+':'+id];if(m?.need==='条件使用'&&!m.condition)issues.push('请明确触发条件 · '+txt(id))}
+ if(!a.domain)issues.push('待选择业务域');
+ {if(!a.objectives?.trim())issues.push('请说明分析目标');if(!a.views.length||!a.steps.length)issues.push('方法需要视角和步骤');for(let v of a.views)if(!v.desc)issues.push('请补充分析视角');for(let s of a.steps)if(!s.objective||!s.method||s.need==='条件使用'&&!s.condition)issues.push('请补齐步骤 '+s.id+' 的内容或条件')}
+ popup('知识结构预览',note('执行前需核实来源和授权。')+unique(issues).map(x=>note(E(x),true)).join('')+table(['结构','当前输入'],(a.k===7?[['目标',plain(a.objectives)],...a.views.map(v=>['分析视角',plain(v.desc)]),...a.steps.map((s,i)=>['步骤 '+s.id,(i+1)+' · '+s.objective+' · 前置 '+(priorRequired(s).join('、')||'无')+' · 参考 '+(s.soft?.join('、')||'无')])]:templates[a.k].flatMap(g=>g.slice(1).map(k=>[labels[k]+' · '+k,plain(a[k])]))).map(x=>x.map(E)))+B('查看引用位置','refSummary()','sm'))
+}
+all.filter(x=>[4,5].includes(x.k)||x.ctype==='document').forEach(indexRef)
+for(let x of all.filter(x=>x.k===7))for(let local of [...x.views,...x.steps]){let id='local_'+local.id;refs[id]={name:x.name+' / '+(local.name||local.objective),type:'关联知识',kind:local.objective?'STEP':'PERSPECTIVE',version:'修订 1 · '+local.id,desc:'局部引用，锚定所属方法及精确修订。'+(local.desc||local.method||'').replace(re,(_,k)=>txt(k)),parent:x.id}}
+activeStep=''
+const initial11=location.hash.slice(1)
+if(!initial11)go(-1)
+else if(/^page-(?:[0-6]|11|12)$/.test(initial11))go(Number(initial11.slice(5)))
+else if(initial11==='new')start(7)
+else{
+ openItem(base.includes(initial11)?initial11:'readiness-method',initial11==='edit')
+ if(/^S0[1-6]$/.test(initial11))reviewGo(+initial11.slice(1)-1)
+ if(initial11==='check')inspectMethod()
+
+}
+</script></body></html>

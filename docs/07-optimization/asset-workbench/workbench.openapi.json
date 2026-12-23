@@ -1,0 +1,1505 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "认知资产工作台 V0.14 · 业务经验编制接口",
+    "version": "0.14.0",
+    "description": "开发协作契约，覆盖 B3.1 工作稿及 B1 精确引用。用于实现、对照和验收，未在生产注册。旧接口独立。每次请求均由认证服务核实用户与当前租户，不采信客户端自报身份或权限。",
+    "x-business-decisions": {
+      "Q1": "同一租户全部有效登录用户均可查看、编辑该租户的工作稿。无需是创建人、同业务域编辑者或单独受权人。新建、从正式版修订、正式资产和引用目标的权限独立。",
+      "Q2": "新建空白工作稿只需名称、业务域、类型。存储后可跨会话重开。业务必填不足阻止正式提交，不阻止保存。",
+      "Q3": "OPEN。组合规则中的不适用语义另议。"
+    }
+  },
+  "servers": [
+    {
+      "url": "/api/v1/cognitive/workbench/v1",
+      "description": "Go 网关开发契约前缀。浏览器只能调用网关。"
+    }
+  ],
+  "security": [
+    {
+      "userBearer": []
+    }
+  ],
+  "paths": {
+    "/catalog/search": {
+      "post": {
+        "operationId": "wbSearch",
+        "summary": "查询指定域和类型的授权目录与新建权限",
+        "x-work-items": "J01/J02",
+        "description": "本租户工作稿对所有有效登录人可见。正式版、候选目标各自校验。先过滤再分页和计数。 Go 端从当前会话校验身份。请求 ID 可由网关生成，转至 ABC 时必传。",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Search"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "查询指定域和类型的授权目录与新建权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Directory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "结构错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录或委托不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不可见或不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "修订、游标或幂等冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "请求过大",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入校验未通过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "上游不可用或提交结果待查",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-abc-path": "/api/workbench/v1/catalog/search"
+      }
+    },
+    "/versions/read": {
+      "post": {
+        "operationId": "wbSelector",
+        "summary": "按工作稿或精确专业版本回读",
+        "x-work-items": "J02/J09",
+        "description": "同租户登录即可查看工作稿。仅屏蔽未授权目标，编辑入口可用。跨租户返回 404。 Go 端从当前会话校验身份。请求 ID 可由网关生成，转至 ABC 时必传。",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Selector"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "按工作稿或精确专业版本回读",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "结构错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录或委托不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不可见或不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "修订、游标或幂等冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "请求过大",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入校验未通过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "上游不可用或提交结果待查",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-abc-path": "/api/workbench/v1/versions/read"
+      }
+    },
+    "/references/search": {
+      "post": {
+        "operationId": "wbPick",
+        "summary": "按输入位置检索 B1 语义单元",
+        "x-work-items": "J05",
+        "description": "可编写工作稿并不授予全部目标可见权。只返回允许引用的精确语义单元。 Go 端从当前会话校验身份。请求 ID 可由网关生成，转至 ABC 时必传。",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Pick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "按输入位置检索 B1 语义单元",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Picks"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "结构错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录或委托不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不可见或不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "修订、游标或幂等冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "请求过大",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入校验未通过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "上游不可用或提交结果待查",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-abc-path": "/api/workbench/v1/references/search"
+      }
+    },
+    "/drafts/create": {
+      "post": {
+        "operationId": "wbCreate",
+        "summary": "新建或基于正式版创建工作稿",
+        "x-work-items": "J03/J09",
+        "description": "按域和类别校验新建权，来自正式版本时校验修订权。支持不完整业务正文。 Go 端从当前会话校验身份。请求 ID 可由网关生成，转至 ABC 时必传。同一次逻辑提交使用同一幂等键。",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Create"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建或基于正式版创建工作稿",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "结构错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录或委托不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不可见或不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "修订、游标或幂等冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "请求过大",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入校验未通过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "上游不可用或提交结果待查",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-abc-path": "/api/workbench/v1/drafts/create"
+      }
+    },
+    "/drafts/save": {
+      "post": {
+        "operationId": "wbSave",
+        "summary": "按预期修订更新工作稿",
+        "x-work-items": "J03/J09",
+        "description": "同租户所有登录用户均可编辑。先查会话和租户，再检查幂等和并发。保留原责任人并审计实际修改人。 Go 端从当前会话校验身份。请求 ID 可由网关生成，转至 ABC 时必传。同一次逻辑提交使用同一幂等键。",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Save"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "按预期修订更新工作稿",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "结构错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录或委托不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不可见或不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "修订、游标或幂等冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "请求过大",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入校验未通过",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "上游不可用或提交结果待查",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-abc-path": "/api/workbench/v1/drafts/save"
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "userBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "认证服务独立验证的登录凭据。会话所属租户由服务端确定。"
+      }
+    },
+    "schemas": {
+      "Exact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "object_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "asset_id",
+          "object_id",
+          "revision",
+          "digest"
+        ]
+      },
+      "Selector": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "draft_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+              }
+            },
+            "required": [
+              "draft_id"
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/Exact"
+          }
+        ]
+      },
+      "Row": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "domain_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "B31_EXPERIENCE"
+            ]
+          },
+          "selector": {
+            "$ref": "#/components/schemas/Selector"
+          },
+          "draft_revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_status": {
+            "type": "string",
+            "enum": [
+              "EFFECTIVE",
+              "PENDING",
+              "INACTIVE"
+            ]
+          },
+          "allowed_actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "save",
+                "revise",
+                "reference"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "name",
+          "domain_id",
+          "kind",
+          "selector",
+          "draft_revision",
+          "display_status",
+          "allowed_actions"
+        ],
+        "description": "工作稿的 allowed_actions 必含 read、save，draft_revision 为正数。对正式行根据正式权限独立返回。"
+      },
+      "Search": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "B31_EXPERIENCE"
+            ]
+          },
+          "display_status": {
+            "type": "string",
+            "enum": [
+              "EFFECTIVE",
+              "PENDING",
+              "INACTIVE"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 160
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        },
+        "required": [
+          "domain_id",
+          "kind"
+        ]
+      },
+      "Directory": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "minItems": 0
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "can_create": {
+            "type": "boolean",
+            "description": "此类型和域的新建权限，不能用于判断工作稿编辑权限。"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "total",
+          "can_create"
+        ]
+      },
+      "Target": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "B1"
+            ]
+          },
+          "domain": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "model": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "iri": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s<>]+$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CLASS",
+              "DATATYPE_PROPERTY",
+              "OBJECT_PROPERTY"
+            ]
+          },
+          "annotation_revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "source",
+          "domain",
+          "model",
+          "version",
+          "digest",
+          "iri",
+          "kind"
+        ]
+      },
+      "Pick": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "B31_EXPERIENCE"
+            ]
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "background",
+              "insights",
+              "applicability",
+              "limitations"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 160
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "parent": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Target"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "CLASS"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "domain_id",
+          "kind",
+          "position"
+        ]
+      },
+      "Picks": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "target": {
+                  "$ref": "#/components/schemas/Target"
+                }
+              },
+              "required": [
+                "label",
+                "target"
+              ]
+            },
+            "minItems": 0
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "Use": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ref_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "background",
+              "insights",
+              "applicability",
+              "limitations"
+            ]
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "necessity": {
+            "type": "string",
+            "enum": [
+              "REQUIRED",
+              "OPTIONAL"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "EXACT"
+            ]
+          }
+        },
+        "required": [
+          "ref_id",
+          "position",
+          "target",
+          "purpose",
+          "necessity",
+          "mode"
+        ]
+      },
+      "Paragraph": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "ref_id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+                    }
+                  },
+                  "required": [
+                    "ref_id"
+                  ]
+                }
+              ]
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "segments"
+        ]
+      },
+      "Body": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "minItems": 0,
+            "maxItems": 12
+          },
+          "background": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Paragraph"
+            },
+            "minItems": 0,
+            "maxItems": 12
+          },
+          "insights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Paragraph"
+            },
+            "minItems": 0,
+            "maxItems": 12
+          },
+          "applicability": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Paragraph"
+            },
+            "minItems": 0,
+            "maxItems": 12
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Paragraph"
+            },
+            "minItems": 0,
+            "maxItems": 12
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Paragraph"
+            },
+            "minItems": 0,
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "definition",
+          "summary",
+          "aliases",
+          "background",
+          "insights",
+          "applicability",
+          "limitations",
+          "sources"
+        ],
+        "description": "新建无正文时填充空字符串和空数组，保存传完整当前编辑投影。空段落不伪造业务值。"
+      },
+      "Create": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          },
+          "domain_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "B31_EXPERIENCE"
+            ]
+          },
+          "base": {
+            "$ref": "#/components/schemas/Exact"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Use"
+            },
+            "minItems": 0,
+            "maxItems": 32
+          }
+        },
+        "required": [
+          "name",
+          "domain_id",
+          "kind"
+        ],
+        "description": "新建校验域和类型的创建权，自动记录当前责任人。省略 content 或 references 时分别初始化为空正文或空列表。带 base 时校验正式版修订权，从授权的基准复制内容及原责任人，切勿用空默认值覆盖。"
+      },
+      "Save": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "expected_draft_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          },
+          "domain_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "B31_EXPERIENCE"
+            ]
+          },
+          "content": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Use"
+                },
+                {
+                  "$ref": "#/components/schemas/MaskedUse"
+                }
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 32
+          }
+        },
+        "required": [
+          "draft_id",
+          "expected_draft_revision",
+          "name",
+          "domain_id",
+          "kind",
+          "content",
+          "references"
+        ],
+        "description": "同租户登录人可保存。expected_draft_revision 必须命中，保存不得变更原责任人、域、种类和基准。受限引用可以保留或移除，不能凭 ref_id 提权。"
+      },
+      "Issue": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "path",
+          "code",
+          "message"
+        ]
+      },
+      "Receipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "draft_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "display_status": {
+            "type": "string",
+            "enum": [
+              "PENDING"
+            ]
+          },
+          "allowed_actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "save",
+                "revise",
+                "reference"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "minItems": 0
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "draft_id",
+          "draft_revision",
+          "display_status",
+          "allowed_actions",
+          "issues",
+          "request_id"
+        ]
+      },
+      "Detail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "row": {
+            "$ref": "#/components/schemas/Row"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner_display": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "description": "原资产责任人或新稿创建人。协作者编辑不移交责任。"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Use"
+                },
+                {
+                  "$ref": "#/components/schemas/MaskedUse"
+                }
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 32
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "minItems": 0
+          }
+        },
+        "required": [
+          "row",
+          "base",
+          "owner_display",
+          "content",
+          "references",
+          "issues"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Issue"
+                },
+                "minItems": 0
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "request_id",
+          "error"
+        ]
+      },
+      "MaskedUse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ref_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "background",
+              "insights",
+              "applicability",
+              "limitations"
+            ]
+          },
+          "redacted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ref_id",
+          "position",
+          "redacted"
+        ],
+        "description": "对受限目标只发放本工作稿内的引用标记，隐藏名称、目标、用途和摘要。保存时服务端按同稿同修订同位置保留原引用，禁止跨稿复用。"
+      }
+    }
+  }
+}

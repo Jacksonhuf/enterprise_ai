@@ -1,5 +1,7 @@
 # OntoExec
 
+[认知资产工作台 V0.14 · D/E 与 F 接入开发提示词](../docs/07-optimization/asset-workbench/03_DE执行与F接入_Codex.md) · [三组协作入口](../docs/07-optimization/asset-workbench/README.md) · [可信集成边界](FG_INTEGRATION.md)
+
 D（通用受控执行）+ E（固定认知服务）的可运行实现。
 
 **一个进程、一个端口、一套页面**：控制台 / 手册 / 对话演示 / 三个 Mock 全部挂在 `8033` 上。
