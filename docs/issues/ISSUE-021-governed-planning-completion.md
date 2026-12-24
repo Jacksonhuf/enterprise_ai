@@ -17,6 +17,8 @@ Q13 已通过**实际 A/B/C → D/E → 本地 MCP** 的合成验收，但仍不
 - 原异步补货回归在 v1.3 重新通过：SO1001 / 300 的 `exe_92863924704b46098c715f913ec3b0de` 以旧原始字段对账；订单/在途/图谱读取和分页也复验通过。该验证只证明原始字段兼容及本次合成资格抵扣，不证明其他订单有真实替代资格。
 - 仍缺：真实业务替代资格与单位、工序逐日计划/实绩（`mcp_operation_day_allocation` 仍 0 行）、新 ATP 方案/成本/时点数据；ATP 与工作中心负荷尚未接入正式 E 服务。详见后续历史记录与下方未完成条件。
 
+**工作中心日负荷候选（尚未发布或接入 E/MCP）**：新建独立合成验收表 `mcp_work_center_load_acceptance`，写入 WC_SMT_01 / OP2001（WO1002、SO1002）在 2026-04-03、2026-04-04 的计划 4.5/5.5 小时与实绩 4.2/5.0 小时，快照 2026-04-02 08:00 UTC、时区 Asia/Shanghai，全部标记 `SYNTHETIC_LOCAL_TEST_ONLY:work-center-2026-04`。写入前已逐项核对 `work_center_calendar` 的 16/0/4 小时；原日历、production_orders、operations 未改。`seed_synthetic_work_center.py` 可幂等预览，实际仅写专用表。新增未发布的 A/B/C 映射候选 `work_center_acceptance_mapping.py`（14 个字段，含资源工时与日历容量），2 项映射测试通过；尚无 B1/A1/A5/C2/服务接入，不能计作负荷已交付。新 ATP 仍缺方案/成本数据。
+
 ## 现状与复现
 
 - 当前本地共享试用：原 MCP 配置已验证订单和在途、图查询、补货原始缺口与异步证据。范围及复跑见[本地 MCP 说明](../development/enterprise-business-mcp.md)。
