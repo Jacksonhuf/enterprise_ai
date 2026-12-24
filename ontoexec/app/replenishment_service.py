@@ -16,6 +16,7 @@ LABELS = {"COMP_CHIP_X1": "芯片", "COMP_BOARD_A": "电路板",
 LEGACY_RULE_REF = "rule.fg.so1002_replenishment"
 GOVERNED_RULE_REF = "rule.fg.governed_replenishment"
 REPLENISHMENT_RULE_REFS = frozenset({LEGACY_RULE_REF, GOVERNED_RULE_REF})
+NETTED_RULE_REF = "rule.fg.governed_replenishment_netted"
 # Match an entire IRI path key (including rejecting a trailing newline). The
 # source order_id column allows up to 50 characters; scope is decided by C2.
 ORDER_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,49}(?![\s\S])"
@@ -43,7 +44,7 @@ def evaluate_governed_rule(inputs: dict, ctx: dict) -> dict:
         raise DeError("EXECUTION_ERROR", "补货事实缺失、不一致或无效", stage="D2") from None
 
 
-def run(order: str, target: int, ctx: dict, *, governed_version: bool = False):
+def run(order: str, target: int, ctx: dict, *, governed_version: bool = False, facts: dict | None = None):
     asset = ctx.get("asset") or {}
     config = asset.get("config_ref") or {}
     if (config.get("key") or {}).get("mapping_id") != "abc-val-replenishment":
@@ -86,12 +87,17 @@ def run(order: str, target: int, ctx: dict, *, governed_version: bool = False):
         raise DeError("EXECUTION_ERROR", "BOM 物料标识无效", stage="D2")
     selected_items = {finished_id} | {child[path] for path in bom_paths}
     by_item = {}
+    all_inventory = []
     seen_stock = set()
     for inventory_iri, item in item_key.items():
         targets = inventory_quantities[inventory_iri]
         if len(targets) != 1 or targets[0] not in available or targets[0] in seen_stock:
             raise DeError("EXECUTION_ERROR", "库存记录不完整或不唯一", stage="D2")
         seen_stock.add(targets[0])
+        all_inventory.append({
+            "stock_id": inventory_iri, "item_id": item, "plant_id": plant[inventory_iri],
+            "available": Decimal(available[targets[0]]), "updated": updated[inventory_iri],
+        })
         if item in selected_items:
             if item in by_item:
                 raise DeError("EXECUTION_ERROR", "目标物料库存记录不唯一", stage="D2")
@@ -132,6 +138,19 @@ def run(order: str, target: int, ctx: dict, *, governed_version: bool = False):
         material_factors = {LABELS.get(line.item_id, line.item_id):
                             display(line.quantity_per * line.scrap_factor)
                             for line in lines.values()}
+    if facts is not None:
+        gap_paths = sorted(bom_paths)
+        facts.update({
+            "plant_id": finished[1], "snapshot": as_of, "snapshot_text": finished[2],
+            "finished_item_id": finished_id, "production_quantity": make,
+            "bom_version": version[bom_paths[0]],
+            "gaps": [{"path": path, "required": gap.required, "available": gap.available, "gap": gap.gap}
+                     for path, gap in zip(gap_paths, gaps)],
+            "lines": {path: {"bom_version": version[path], "primary_item_id": child[path],
+                             "quantity_per": Decimal(quantity[path]), "scrap_factor": Decimal(scrap[path])}
+                      for path in gap_paths},
+            "inventory": all_inventory,
+        })
     return {"value": True, "detail": {
         "type": "TABLE",
         "columns": [{"name": "物料", "data_type": "STRING"},

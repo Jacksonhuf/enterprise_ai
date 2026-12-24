@@ -17,6 +17,10 @@ PROFILES = {
     "commitment-history": ("ATPCommitment", ("atp_commitments", "commitment_id,order_id,commitment_version,committed_date,confidence_score,commitment_type,cost_impact"),
                            ("mcp_atp_commitment_history", "commitment_id,order_id,commitment_version,committed_date,confidence_score,commitment_type,cost_impact"),
                            ("customer_orders", "order_id")),
+    "substitution-qualification": ("urn:abc-val:substitution-qualification-model:Qualification",
+        ("mcp_substitution_qualification", "qualification_id,bom_line_id,bom_version,primary_item_id,alternate_item_id,"
+         "plant_id,effective_from,effective_to,primary_unit,alternate_unit,primary_units_per_alternate_unit,"
+         "decision,source_ref,source_revision")),
 }
 
 
@@ -56,8 +60,9 @@ def start(kind):
         with httpx.Client(timeout=2, trust_env=False) as client:
             for _ in range(45):
                 try:
+                    class_iri = expected_class if ":" in expected_class else "urn:enterprise-cognitive-platform:supply-chain#" + expected_class
                     r = client.post(f"http://127.0.0.1:{port}/sparql",
-                                    content=f"ASK {{ ?s a <urn:enterprise-cognitive-platform:supply-chain#{expected_class}> }}".encode(),
+                                    content=f"ASK {{ ?s a <{class_iri}> }}".encode(),
                                     headers={"Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json"})
                     if r.is_success and r.json().get("boolean"):
                         print(f"{kind}: loopback read-only Ontop responded with mapped facts")

@@ -37,6 +37,41 @@
           "result_template": "目标 {target} 件，可用成品 {finished} 件，待生产 {production} 件；材料清单共 {material_count} 种。"
         }
       ]
+    },
+    "rule.fg.governed_replenishment_netted": {
+      "rule_summary": "在原始物料缺口基础上，按指定快照、工厂和需求日期核对经审核的替代资格、单位与比例，再用同一替代库存计算抵扣量和净缺口。",
+      "limits": [
+        "本次替代资格为 SYNTHETIC_LOCAL_TEST_ONLY 合成验收记录，不代表真实业务的替代批准或真实库存承诺",
+        "仅按清单声明的资格与库存计算，不含在途、采购取整、损耗之外的损耗或后续替代链",
+        "原始缺口保留；无适用资格的行不进行抵扣，不能把未收录当成真实世界没有替代料"
+      ],
+      "steps": [
+        {
+          "business_step": "读取业务资料",
+          "what": "核对订单、物料清单、库存快照，并读取已发布的替代资格",
+          "why": "确认原始缺口、替代资格与库存属于同一工厂和快照口径",
+          "result_template": "核对订单 {order}，可用成品 {finished} 件（业务时点 {snapshot}）；资格为合成验收记录。",
+          "data_sources": true
+        },
+        {
+          "business_step": "应用替代规则",
+          "what": "按资格的有效期、单位、比例与库存计算抵扣和净缺口",
+          "why": "保留原始缺口，单独展示抵扣量，避免把抵扣后的净缺口误当成原始需求",
+          "result_template": "{rule_summary}"
+        },
+        {
+          "business_step": "核对数据来源",
+          "what": "确认数据时点、合成标记和未纳入因素",
+          "why": "避免把验收数据当成真实业务结论，也说明哪些情况不能据此推断",
+          "result_template": "本次使用{source_name}（业务时点 {snapshot}）。库存是业务快照；合成替代资格仅用于验收。"
+        },
+        {
+          "business_step": "形成业务结论",
+          "what": "汇总各物料原始缺口、抵扣和净缺口",
+          "why": "把计算结果还原成可核对的业务结论，而不是只给一段解释",
+          "result_template": "目标 {target} 件，可用成品 {finished} 件，待生产 {production} 件；材料清单共 {material_count} 种。"
+        }
+      ]
     }
   }
 }

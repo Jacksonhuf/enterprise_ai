@@ -43,15 +43,17 @@ MCP 是面向第三方的统一业务消费入口。已发布且已授权的资�
 | 能力 | 已证实的口径 | 交付前置 |
 |---|---|---|
 | 业务定义与实际查询 | A4 提供定义与消费上下文；C1/C2 提供授权内的图与表数据 | 按返回的完整性及内容族判读，不从术语推断数据存在或规则已经执行 |
-| 补货原始缺口 | `replenishment-gap@v1.2` 使用授权订单、BOM 与库存快照；不抵扣替代料 | Q13 仅验收原始缺口：芯片 174.6、测试套件 10；净缺口未验收 |
-| 按替代料计算净缺口 | 历史样本存在 `COMP_CHIP_X1_ALT` 候选；当前 C1 的 BL-02 是不同数据切片，不能代证 Q13 | 开放同版本 BOM 行、物料身份、适用工厂及日期、比例方向和同快照库存，再由 D/E 输出抵扣和证据 |
+| 补货原始缺口 | `replenishment-gap@v1.3` 保留原 v1.2 的 `columns/rows` 原始缺口字段；SO1002 / 250 仍为芯片 174.6、测试套件 10 | 不抵扣未获资格的事实 |
+| 按替代料计算净缺口（合成验收） | `replenishment-gap@v1.3` 另返 `net_columns/net_rows/net_summary/provenance`；当前本地合成资格下芯片净缺口 0、测试套件 10 | 仅对 `SYNTHETIC_LOCAL_TEST_ONLY` 一条合成资格有效；真实业务资格仍缺 |
 | 承诺日、置信度、成本排序 | 仓库已有 reference ATP 演示与默认渠道场景；并非当前 MCP 应用已批准的服务 | 发布到实际消费渠道、核对数据来源和行级授权、经 MCP 逐项回归 |
 | 采购在途、供应商准时率、历史 ATP 承诺 | 本地试用发布已验收：分别为 2 条、5 家、2 条，使用各自独立的查询配置 | 仅限源库已存字段，不代表新 ATP 或供应商与采购单挂接 |
 | 工作中心负荷 | 数据结构和计算已准备，实际工序日工时仍缺 | 完成授权事实、计算服务与 MCP 证据回归，不能用名义容量代替负荷 |
 
 当前本地 `2.4.0` 已切换。在订单资产验收中，上下文为 `LIMITED`，试用授权的 B2 规则、指标目录为空，旧验收指标不在该授权范围。目录支持读取这些专业定义并不等同于当前已发布。下文保留了接入过程和早期探测结果，当前状态以最新发布验收为准。
 
-隔离合成验收（仅测试，不是当前试用服务）：`python ontoexec/scripts/smoke_synthetic_planning_mcp.py` 以真实 stdio 客户端和 Broker 连接临时回环测试服务，分别提交 `synthetic-planning-q13`、`synthetic-planning-atp`、`synthetic-planning-work-center`，验证发现、同步和异步执行、同键去重、轮询及同次证据。数据统一标记 `SYNTHETIC_LOCAL_TEST_ONLY`；临时凭据、端口和内存证据不会进入默认服务。不修改业务库或现有发布，不回答真实订单的新 ATP、净缺口或负荷。
+**当前 Q13 状态（2026-12-24）**：共享应用已升级到 `release_f95074c65e4e97990ecc2584`，服务版本 `replenishment-gap@v1.3`。原始缺口字段不变，新增净缺口字段；这是同一服务的版本升级，未增加服务 ID 或 grant。原 stdio 入口异步调用成功（执行 `exe_a0c01b53fd0d4f508f93655fe56f5d85`），证据中 `answer` 为原始缺口、`net_gap` 为合成净缺口。净缺口只依据一条明确标记的合成替代资格；真实业务资格、真实单位、ATP 方案和工作中心日工时仍未完成。旧 v1.2 定义保留在 D/E，但 F/G 单应用只能引用一个版本，旧历史段落中的 v1.2 可见性描述不再代表当前发布。
+
+隔离合成验收（仅测试，不是当前试用服务；不同于上述 Q13 合成资格已进入本地 D/E）：`python ontoexec/scripts/smoke_synthetic_planning_mcp.py` 以真实 stdio 客户端和 Broker 连接临时回环测试服务，分别提交 `synthetic-planning-q13`、`synthetic-planning-atp`、`synthetic-planning-work-center`，验证发现、同步和异步执行、同键去重、轮询及同次证据。数据统一标记 `SYNTHETIC_LOCAL_TEST_ONLY`；临时凭据、端口和内存证据不会进入默认服务。ATP 与负荷仍只有该临时隔离验收，**没有**进入当前本地 E/MCP 服务。
 
 **已验收的本地只读用例**（`release_efdd3cd6d78cccf045d7ef98`）：用现有配置在 `discover_business_assets` 查各业务主题，再从对应资产的 `describe_relational_queries` 取 `config`；用 `query_relational_facts` 的 `LIST`/`COUNT`，只用该目录声明的字段。可以问：“列出获准查阅的供应商及已存准时率”“查历史 ATP 承诺的订单、版本、承诺日、置信度及历史记录成本”“列出采购在途的采购单号、预计到货日和数量”。前两项已在本地 stdio 实测分别 5 家、2 条，与 MySQL 逐字段一致，越界被拒。该轮未验收 WorkBuddy GUI、未重跑补货，不涉及远端 HTTPS。
 

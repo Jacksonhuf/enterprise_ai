@@ -121,7 +121,7 @@ def verify(call, asset_id, run_services):
     assert len(reverse["edges"]) == 1 and {n["key"] for n in reverse["nodes"]} == {"ALT-01", "BL-02"}
     print("GRAPH DISCOVERY, LIVE READ AND SCOPE DENIAL PASS", flush=True)
     services = call("list_business_capabilities", {})["items"]
-    service = next(s for s in services if s["service_id"] == "replenishment-gap" and s["service_version"] == "v1.2")
+    service = next(s for s in services if s["service_id"] == "replenishment-gap" and s["service_version"] == "v1.3")
     ref = {"service_id": service["service_id"], "version": service["service_version"]}
     call("invoke_business_service", {**ref, "arguments": {"order_id": "SO1002", "target_quantity": -1}},
          error_code="INVALID_ARGUMENTS")

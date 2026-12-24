@@ -15,7 +15,7 @@ from . import capabilities_ext, scenario
 from .config import DATA_DIR
 from .errors import DeError
 from .fg_json_store import dumps_json, read_json
-from .replenishment_service import GOVERNED_RULE_REF, LEGACY_RULE_REF, REPLENISHMENT_RULE_REFS
+from .replenishment_service import GOVERNED_RULE_REF, LEGACY_RULE_REF, NETTED_RULE_REF, REPLENISHMENT_RULE_REFS
 
 OPS = {
     "eq": "=", "ne": "!=", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=",
@@ -231,6 +231,10 @@ class RuleAdapter:
         | REPLENISHMENT_RULE_REFS | set(capabilities_ext.EXT_RULES)
 
     def evaluate(self, rule_ref: str, inputs: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        if rule_ref == NETTED_RULE_REF:
+            from .netted_replenishment_service import evaluate_netted_rule
+
+            return evaluate_netted_rule(inputs, ctx)
         if rule_ref not in self.RULES:
             raise DeError("CAPABILITY_UNAVAILABLE", f"规则未注册：{rule_ref}", stage="D1",
                           detail={"known": sorted(self.RULES)})

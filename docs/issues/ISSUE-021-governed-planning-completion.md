@@ -6,6 +6,17 @@
 | 类型 | 能力缺口 |
 | 状态 | 开放；部分实现已具备本地验收记录，整体未完成 |
 
+## 最新进展（2026-12-24，合成验收）
+
+Q13 已通过**实际 A/B/C → D/E → 本地 MCP** 的合成验收，但仍不是真实业务替代资格或生产承诺：
+
+- 用户授权构造合理验收数据后，只向专用表 `mcp_substitution_qualification` 写入 1 条明确标记 `SYNTHETIC_LOCAL_TEST_ONLY:q13-alt-2026-04` 的资格：BOM 行 `BOMI_A100_1@V1`、主料 `COMP_CHIP_X1`、替代料 `COMP_CHIP_X1_ALT`、`PLANT1`、有效期 `2026-04-01` 至 `2026-05-01`、主/替代单位合成假设 `EA`、比例 1。已有订单、BOM、库存及替代行未改；主料单位在 `component_items` 为空，故单位明确标为合成语义。
+- 新 B1 模型 `abc-val-qualification/substitution-qualification@1.0.0` 已审核生效，资产 `c305d7944bdb4d3ba56918206449755f`；A5 `abc-val-substitution-qualification` r1 已发布；独立 C2 r1 已激活并使用回环只读 Ontop `18736`。ABC 在原 `18082` 同时加载 5 份清单，原 4 份保留。
+- 当前 E 服务为 `replenishment-gap@v1.3`：保留 v1.2 的原始缺口字段 `columns/rows`，并新增 `net_columns/net_rows/net_summary/provenance` 等字段；证据保留原始缺口答案，并附 `net_gap` 合成净缺口表。`v1.2` 定义仍保留在 D/E，但 F/G 同一应用仅允许一个服务版本，当前发布只引用 v1.3，且 F/G 只允许既有 `replenishment-gap` 服务授权；未新增服务 ID、未放宽 grant。
+- 原 stdio 客户端（默认 broker URL、原凭据路径）实测：发现 `replenishment-gap@v1.3`，提交 SO1002 / 目标 250 / 要求日期 2026-04-02，同键去重，轮询成功。执行 `exe_a0c01b53fd0d4f508f93655fe56f5d85`，handle `pUkrpzHg2CiWbJSoh3cyA24F8T8WJe2Yreah_h1LjF8`。原始缺口芯片 174.6、测试套件 10；净缺口芯片 0、测试套件 10；证据 `answer` 保留原始缺口，`net_gap` 附抵扣量 174.6 / 0 与合成资格标识。来源与同轮回执可查；正常结果不能作为真实替代批准或交期承诺。
+- 原异步补货回归在 v1.3 重新通过：SO1001 / 300 的 `exe_92863924704b46098c715f913ec3b0de` 以旧原始字段对账；订单/在途/图谱读取和分页也复验通过。该验证只证明原始字段兼容及本次合成资格抵扣，不证明其他订单有真实替代资格。
+- 仍缺：真实业务替代资格与单位、工序逐日计划/实绩（`mcp_operation_day_allocation` 仍 0 行）、新 ATP 方案/成本/时点数据；ATP 与工作中心负荷尚未接入正式 E 服务。详见后续历史记录与下方未完成条件。
+
 ## 现状与复现
 
 - 当前本地共享试用：原 MCP 配置已验证订单和在途、图查询、补货原始缺口与异步证据。范围及复跑见[本地 MCP 说明](../development/enterprise-business-mcp.md)。

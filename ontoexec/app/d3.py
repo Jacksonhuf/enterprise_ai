@@ -129,12 +129,17 @@ def _unique_receipt_value(receipts: list[dict[str, Any]], key: str, kind: type):
 
 
 def _execution_snapshot(env: dict, asset: dict, outcome: dict) -> dict:
-    from .replenishment_service import GOVERNED_RULE_REF
+    from .replenishment_service import GOVERNED_RULE_REF, NETTED_RULE_REF
 
     if (env.get("payload") or {}).get("rule_ref") == GOVERNED_RULE_REF:
         detail = (outcome.get("data") or {}).get("detail") or {}
         return {"as_of": detail.get("snapshot_as_of"),
                 "source": "GOVERNED_C2" if detail.get("c2_receipts") else None}
+    if (env.get("payload") or {}).get("rule_ref") == NETTED_RULE_REF:
+        detail = (outcome.get("data") or {}).get("detail") or {}
+        return {"as_of": detail.get("snapshot_as_of"),
+                "source": "GOVERNED_C2" if detail.get("c2_receipts") else None,
+                "provenance": detail.get("provenance")}
     return _snapshot(asset)
 
 
@@ -227,7 +232,7 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     """记录这次执行引用了上游 A/B/C 的什么——联调时用来对账。"""
     from .fg_context import authorization
     from .fg_support import downstream_integrated
-    from .replenishment_service import GOVERNED_RULE_REF, REPLENISHMENT_RULE_REFS
+    from .replenishment_service import GOVERNED_RULE_REF, NETTED_RULE_REF, REPLENISHMENT_RULE_REFS
     steps = outcome.get("steps") or []
     if env.get("capability_type") == "GRAPH_QUERY":
         if steps and steps[0].get("c1_graph"):
@@ -240,6 +245,9 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     if (isinstance(detail, dict) and detail.get("c2_receipts")
             and rule_ref in REPLENISHMENT_RULE_REFS):
         return {"source": "GOVERNED_C2", "package": "订单、物料清单及可用库存"}
+    if (isinstance(detail, dict) and detail.get("c2_receipts") and rule_ref == NETTED_RULE_REF):
+        return {"source": "GOVERNED_SYNTHETIC_C2",
+                "package": "受权订单、物料清单、可用库存及合成替代资格（仅验收）"}
     if rule_ref == GOVERNED_RULE_REF:
         return {"source": "C2_FACTS_NOT_VERIFIED"}
     if authorization.get() is not None and not downstream_integrated():

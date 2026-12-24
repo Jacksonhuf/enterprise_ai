@@ -14,7 +14,7 @@ from . import e, store
 from .errors import DeError
 from .fg_json_store import loads_json, read_json, write_json
 from .replenishment_service import (
-    GOVERNED_RULE_REF, LABELS, ORDER_ID_PATTERN, REPLENISHMENT_RULE_REFS,
+    GOVERNED_RULE_REF, LABELS, NETTED_RULE_REF, ORDER_ID_PATTERN, REPLENISHMENT_RULE_REFS,
 )
 
 RULE_INPUTS = {
@@ -1070,6 +1070,72 @@ def _principal_matches(task_envelope: dict[str, Any], auth_principal: dict[str, 
     return True
 
 
+def _project_netted_detail(task, evidence, execution_id, result_digest, upstream):
+    """Project the reviewed raw and additive net tables, never arbitrary detail."""
+    from .d3 import _digest
+
+    try:
+        task_result = loads_json(task["result"]) if task and task.get("result") else {}
+    except ValueError:
+        return None, None
+    if not (isinstance(task_result, dict) and task_result.get("execution_id") == execution_id
+            and task_result.get("task_id") == evidence.get("task_id")
+            and task_result.get("status") == "SUCCESS"):
+        return None, None
+    data = task_result.get("data")
+    if not isinstance(data, dict) or _digest(data) != result_digest:
+        return None, None
+    detail = data.get("detail")
+    raw_names = ("物料", "需求量", "当前可用", "原始缺口")
+    net_names = ("物料", "需求量", "当前可用", "原始缺口", "替代抵扣", "净缺口")
+    if (not isinstance(detail, dict) or detail.get("provenance") != "SYNTHETIC_LOCAL_TEST_ONLY"
+            or not isinstance(detail.get("c2_receipts"), list) or not detail["c2_receipts"]
+            or upstream.get("source") != "GOVERNED_SYNTHETIC_C2"):
+        return None, None
+    columns, rows = detail.get("columns"), detail.get("rows")
+    net_columns, net_rows = detail.get("net_columns"), detail.get("net_rows")
+    if (not isinstance(columns, list) or len(columns) != 4
+            or [c.get("name") for c in columns if isinstance(c, dict)] != list(raw_names)
+            or not isinstance(rows, list) or not 0 < len(rows) <= 100
+            or not isinstance(net_columns, list) or len(net_columns) != 6
+            or [c.get("name") for c in net_columns if isinstance(c, dict)] != list(net_names)
+            or not isinstance(net_rows, list) or not 0 < len(net_rows) <= 100):
+        return None, None
+    number = r"(?:[0-9]{1,41}(?:\.[0-9]{1,18})?|[0-9]{1,41}/[1-9][0-9]{0,41}|未知)"
+    if any(not isinstance(row, list) or len(row) != 4 or not isinstance(row[0], str)
+           or not 1 <= len(row[0]) <= 64 or any(not isinstance(v, str) or not re.fullmatch(number, v) for v in row[1:])
+           for row in rows):
+        return None, None
+    if any(not isinstance(row, list) or len(row) != 6 or not isinstance(row[0], str)
+           or not 1 <= len(row[0]) <= 64 or any(not isinstance(v, str) or not re.fullmatch(number, v) for v in row[1:])
+           for row in net_rows):
+        return None, None
+    projected = {
+        "columns": [{"name": name} for name in raw_names], "rows": rows,
+        "summary": detail.get("summary") if isinstance(detail.get("summary"), str) else "",
+        "net_type": "table", "net_columns": [{"name": name} for name in net_names], "net_rows": net_rows,
+        "net_summary": detail.get("net_summary") if isinstance(detail.get("net_summary"), str) else "",
+        "net_status": detail.get("net_status") if detail.get("net_status") in ("COMPLETE", "INCOMPLETE") else None,
+        "provenance": "SYNTHETIC_LOCAL_TEST_ONLY",
+    }
+    inputs = detail.get("calculation_inputs")
+    if isinstance(inputs, dict):
+        quantities = {key: str(inputs[key]) for key in ("target_quantity", "finished_available", "production_quantity")
+                      if type(inputs.get(key)) in (int, str)
+                      and re.fullmatch(r"[0-9]{1,36}(?:\.[0-9]{1,18})?", str(inputs[key]))}
+        fields = {key: inputs[key] for key in ("required_date", "snapshot_date", "plant_id")
+                  if isinstance(inputs.get(key), str) and re.fullmatch(r"[A-Za-z0-9_:-]{1,50}", inputs[key])}
+        projected["calculation_inputs"] = {**quantities, **fields}
+    projected["c2_query_count"] = len(detail["c2_receipts"])
+    snapshot = detail.get("snapshot_date")
+    if isinstance(snapshot, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", snapshot):
+        projected["snapshot_date"] = snapshot
+    source_reference = {"source": "GOVERNED_SYNTHETIC_C2",
+                        "package": "受权订单、物料清单、库存及合成替代资格（仅验收）",
+                        "as_of": snapshot}
+    return projected, source_reference
+
+
 def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict[str, Any]:
     auth_id = auth_principal.get("actor_user_id", "")
     evidence = store.get_evidence_by_execution(execution_id)
@@ -1164,6 +1230,12 @@ def evidence_response(execution_id: str, auth_principal: dict[str, Any]) -> dict
                     if isinstance(as_of, str) and re.match(r"^\d{4}-\d{2}-\d{2}(T|$)", as_of):
                         projected["snapshot_date"] = as_of[:10]
                     rules[0]["detail"] = projected
+    if (task and len(rules) == 1 and isinstance(rules[0], dict)
+            and rules[0].get("id") == NETTED_RULE_REF):
+        projected, governed_source = _project_netted_detail(
+            task, evidence, execution_id, result_digest, upstream)
+        if projected is not None:
+            rules[0]["detail"] = projected
     effective_status = status if status in ("SUCCESS", "EMPTY", "PARTIAL", "FAILED") else "SUCCESS"
     source_reference = governed_source or {
         "source": upstream.get("source", "ontoexec"),

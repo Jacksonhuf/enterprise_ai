@@ -42,7 +42,7 @@ def business_evidence(
         }
     flow = _flow(rule, detail, descriptor, source_reference) if answer is not None else []
     limits = [item for item in descriptor.get("limits", []) if isinstance(item, str)] + DEFAULT_LIMITS
-    return {
+    evidence = {
         "contract": CONTRACT,
         "execution_id": execution_id,
         "status": status,
@@ -51,6 +51,17 @@ def business_evidence(
         "basis": {"limits": limits},
         "verification": {"result_digest": result_digest},
     }
+    # v1.3 keeps the raw-gap answer untouched and supplies the additive net view.
+    # Only a descriptor-backed rule may publish this second reviewed table.
+    if descriptor and status == "SUCCESS":
+        net = _table({"columns": detail.get("net_columns"), "rows": detail.get("net_rows")})
+        if net is not None:
+            evidence["net_gap"] = {
+                "type": "table", "columns": net["columns"], "rows": net["rows"],
+                "summary": _summary({"summary": detail.get("net_summary")}),
+                "provenance": detail.get("provenance") if isinstance(detail.get("provenance"), str) else "",
+            }
+    return evidence
 
 
 def _flow(rule: dict[str, Any], detail: dict[str, Any], descriptor: dict[str, Any],
@@ -151,6 +162,7 @@ def _date(value: Any) -> str | None:
 def _source(reference: dict[str, Any]) -> dict[str, Any]:
     name = {
         "GOVERNED_C2": "受权订单、物料清单及可用库存",
+        "GOVERNED_SYNTHETIC_C2": "受权订单、物料清单、库存及合成替代资格（仅验收）",
         "EXPLICIT_REQUEST_INPUT": "本地验证数据",
     }.get(str(reference.get("source")), "来源未核实的数据")
     return {"name": name}
