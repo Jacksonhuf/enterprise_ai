@@ -17,6 +17,8 @@ ADDED = {
     "DE_SYNTHETIC_QUALIFICATION_MANIFEST": "/var/lib/abc-470/substitution-qualification-preview/manifest.json",
     "DE_ENABLE_SYNTHETIC_WORKCENTER_LOAD": "1",
     "DE_SYNTHETIC_WORKCENTER_MANIFEST": "/var/lib/abc-470/work-center-acceptance-preview/manifest.json",
+    "DE_ENABLE_SYNTHETIC_ATP": "1",
+    "DE_SYNTHETIC_ATP_MANIFEST": "/var/lib/abc-470/atp-plan-acceptance-preview/manifest.json",
 }
 
 

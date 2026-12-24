@@ -27,13 +27,19 @@ LOAD_ROWS = [
     ["2026-04-03", "16.00", "4.5000", "4.2000", "0.281250", "0.262500"],
     ["2026-04-04", "16.00", "5.5000", "5.0000", "0.343750", "0.312500"],
 ]
+ATP_ROWS = [
+    ["SYN-LATE", "未入选", "2026-04-05", "否", "800.0000", "CNY", "synthetic://atp/late"],
+    ["SYN-LOW-ONTIME", "1", "2026-04-02", "是", "1250.0000", "CNY", "synthetic://atp/low-ontime"],
+    ["SYN-MID-ONTIME", "2", "2026-04-01", "是", "1400.0000", "CNY", "synthetic://atp/mid-ontime"],
+    ["SYN-PARTIAL", "未入选", "不适用", "否", "300.0000", "CNY", "synthetic://atp/partial"],
+]
 
 
 def verify(call):
     services = call("list_business_capabilities", {})["items"]
-    service = next(s for s in services if s["service_id"] == "replenishment-gap" and s["service_version"] == "v1.4")
+    service = next(s for s in services if s["service_id"] == "replenishment-gap" and s["service_version"] == "v1.5")
     assert "合成" in service.get("name", "") or "v1.3" in service.get("name", "")
-    args = {"service_id": "replenishment-gap", "version": "v1.4",
+    args = {"service_id": "replenishment-gap", "version": "v1.5",
             "request_key": "q13-net-accept-" + uuid.uuid4().hex,
             "arguments": {"order_id": "SO1002", "target_quantity": 250, "required_date": "2026-04-02"}}
     started = time.monotonic()
@@ -66,6 +72,12 @@ def verify(call):
     assert result["load_status"] == "COMPLETE" and result["work_center_id"] == "WC_SMT_01"
     assert result["load_plant_id"] == "PLANT1" and result["load_policy"] == "include_approved_overtime=false"
     assert result["work_center_provenance"] == "SYNTHETIC_LOCAL_TEST_ONLY:work-center-2026-04"
+    assert result["atp_status"] == "EVALUATED" and result["atp_rows"] == ATP_ROWS, result.get("atp_rows")
+    assert result["atp_ranked_plan_ids"] == ["SYN-LOW-ONTIME", "SYN-MID-ONTIME"]
+    assert result["atp_confidence_score"] is None
+    assert result["atp_currency"] == "CNY" and result["atp_as_of"] == "2026-04-01"
+    assert result["atp_requested_on"] == "2026-04-02" and result["atp_quantity"] == "250"
+    assert result["atp_provenance"] == "SYNTHETIC_LOCAL_TEST_ONLY:atp-plan-2026-04"
     eid = execution["execution_ids"][0]
     evidence = call("get_execution_trace", {"execution_id": eid})
     assert evidence["contract"] == "de.business-evidence/1.0" and evidence["status"] == "SUCCESS"
@@ -75,11 +87,16 @@ def verify(call):
     assert evidence["work_center_load"]["rows"] == LOAD_ROWS
     assert evidence["work_center_load"]["work_center_id"] == "WC_SMT_01"
     assert evidence["work_center_load"]["policy"] == "include_approved_overtime=false"
+    atp = evidence["atp_plan_comparison"]
+    assert atp["status"] == "EVALUATED" and atp["rows"] == ATP_ROWS
+    assert atp["ranked_on_time_plan_ids"] == ["SYN-LOW-ONTIME", "SYN-MID-ONTIME"]
+    assert atp["confidence_score"] is None and atp["currency"] == "CNY"
+    assert atp["provenance"] == "SYNTHETIC_LOCAL_TEST_ONLY:atp-plan-2026-04"
     assert [step["order"] for step in evidence["flow"]] == [1, 2, 3, 4]
     assert any("SYNTHETIC_LOCAL_TEST_ONLY" in limit for limit in evidence["basis"]["limits"])
     assert evidence["verification"]["result_digest"].startswith("sha256:")
-    print(f"Q13 NET GAP + WORK-CENTER LOAD MCP PASS: {eid}; chip net 0, testkit net 10; load ratios {LOAD_ROWS[0][4]}/{LOAD_ROWS[0][5]} and {LOAD_ROWS[1][4]}/{LOAD_ROWS[1][5]}")
-    print(f"Handle {handle}; raw={result['rows']}; net={result['net_rows']}; load={result['load_rows']}")
+    print(f"Q13 + WORK-CENTER LOAD + ATP MCP PASS: {eid}; chip net 0, testkit net 10; load ratios {LOAD_ROWS[0][4]}/{LOAD_ROWS[0][5]} and {LOAD_ROWS[1][4]}/{LOAD_ROWS[1][5]}; ATP ranked {result['atp_ranked_plan_ids']}")
+    print(f"Handle {handle}; raw={result['rows']}; net={result['net_rows']}; load={result['load_rows']}; atp={result['atp_rows']}")
 
 
 if __name__ == "__main__":

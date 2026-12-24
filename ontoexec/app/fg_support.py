@@ -1140,6 +1140,32 @@ def _project_netted_detail(task, evidence, execution_id, result_digest, upstream
         projected["load_snapshot_utc"] = detail.get("load_snapshot_utc") if isinstance(detail.get("load_snapshot_utc"), str) else None
         projected["load_policy"] = detail.get("load_policy") if isinstance(detail.get("load_policy"), str) else None
         projected["work_center_provenance"] = detail.get("work_center_provenance") if isinstance(detail.get("work_center_provenance"), str) else None
+    atp_status = detail.get("atp_status")
+    if atp_status in ("EVALUATED", "NOT_APPLICABLE"):
+        atp_columns, atp_rows = detail.get("atp_columns"), detail.get("atp_rows")
+        atp_names = ("方案", "排名", "全量可用日", "满足要求日", "增量成本", "币种", "证据引用")
+        if (not isinstance(atp_columns, list) or not isinstance(atp_rows, list) or len(atp_rows) > 32
+                or (atp_status == "EVALUATED" and (
+                    len(atp_columns) != 7 or [c.get("name") for c in atp_columns if isinstance(c, dict)] != list(atp_names)
+                    or not 0 < len(atp_rows) <= 32))
+                or (atp_status == "NOT_APPLICABLE" and (atp_columns or atp_rows))
+                or any(not isinstance(row, list) or len(row) != 7
+                       or any(not isinstance(v, str) or len(v) > 256 for v in row) for row in atp_rows)):
+            return None, None
+        projected["atp_status"] = atp_status
+        projected["atp_columns"] = [{"name": n} for n in atp_names] if atp_status == "EVALUATED" else []
+        projected["atp_rows"] = atp_rows
+        for key in ("atp_summary", "atp_provenance", "atp_currency", "atp_as_of", "atp_requested_on", "atp_quantity"):
+            if isinstance(detail.get(key), str) and len(detail[key]) <= 500:
+                projected[key] = detail[key]
+        if detail.get("atp_confidence_score") is not None:
+            return None, None
+        projected["atp_confidence_score"] = None
+        for key in ("atp_plan_ids", "atp_ranked_plan_ids"):
+            ids = detail.get(key)
+            if not isinstance(ids, list) or any(not isinstance(x, str) or len(x) > 64 for x in ids):
+                return None, None
+            projected[key] = ids
     inputs = detail.get("calculation_inputs")
     if isinstance(inputs, dict):
         quantities = {key: str(inputs[key]) for key in ("target_quantity", "finished_available", "production_quantity")

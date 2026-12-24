@@ -207,4 +207,18 @@ def evaluate_netted_rule(inputs: dict, ctx: dict) -> dict:
             raise
         except (KeyError, TypeError, ValueError, ArithmeticError):
             raise DeError("EXECUTION_ERROR", "工作中心日负荷事实缺失、不一致或无效", stage="D2") from None
+    if inputs.get("include_atp_plans") is True:
+        if os.getenv("DE_ENABLE_SYNTHETIC_ATP", "").strip() != "1":
+            raise DeError("CAPABILITY_UNAVAILABLE", "ATP 方案验收未启用", stage="D2")
+        try:
+            from .atp_acceptance_service import load_atp_for_acceptance
+
+            atp = load_atp_for_acceptance(ctx, order_id=order, quantity=target, requested_on=required)
+            receipts = atp.pop("atp_receipts")
+            detail.update(atp)
+            detail["c2_receipts"] = list(detail["c2_receipts"]) + list(receipts)
+        except DeError:
+            raise
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            raise DeError("EXECUTION_ERROR", "ATP 方案事实缺失、不一致或无效", stage="D2") from None
     return {"value": True, "detail": detail}

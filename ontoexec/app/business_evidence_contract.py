@@ -73,6 +73,23 @@ def business_evidence(
                 "policy": detail.get("load_policy"),
                 "provenance": detail.get("work_center_provenance"),
             }
+        if detail.get("atp_status") in ("EVALUATED", "NOT_APPLICABLE"):
+            atp_table = _table({"columns": detail.get("atp_columns"), "rows": detail.get("atp_rows")})
+            evidence["atp_plan_comparison"] = {
+                "status": detail.get("atp_status"),
+                "type": "table" if atp_table is not None else None,
+                "columns": atp_table["columns"] if atp_table is not None else [],
+                "rows": atp_table["rows"] if atp_table is not None else [],
+                "summary": _summary({"summary": detail.get("atp_summary")}),
+                "plan_ids": list(detail.get("atp_plan_ids") or []),
+                "ranked_on_time_plan_ids": list(detail.get("atp_ranked_plan_ids") or []),
+                "confidence_score": detail.get("atp_confidence_score"),
+                "currency": detail.get("atp_currency"),
+                "as_of": detail.get("atp_as_of"),
+                "requested_on": detail.get("atp_requested_on"),
+                "quantity": detail.get("atp_quantity"),
+                "provenance": detail.get("atp_provenance"),
+            }
     return evidence
 
 

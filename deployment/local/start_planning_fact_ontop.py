@@ -25,6 +25,9 @@ PROFILES = {
         ("mcp_work_center_load_acceptance", "allocation_id,operation_id,work_center_id,plant_id,business_date,"
          "business_timezone,observed_at_utc,allocation_kind,resource_hours,capacity_available_hours,"
          "capacity_maintenance_hours,capacity_overtime_hours,source_ref,source_revision")),
+    "atp-plan-acceptance": ("urn:abc-val:atp-plan-model:AtpPlan",
+        ("mcp_atp_plan_acceptance", "plan_id,receipt_id,order_id,available_on,quantity,incremental_cost,"
+         "currency,evidence_ref,source_ref,source_revision")),
 }
 
 

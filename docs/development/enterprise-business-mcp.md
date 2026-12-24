@@ -44,14 +44,14 @@ MCP 是面向第三方的统一业务消费入口。已发布且已授权的资�
 |---|---|---|
 | 业务定义与实际查询 | A4 提供定义与消费上下文；C1/C2 提供授权内的图与表数据 | 按返回的完整性及内容族判读，不从术语推断数据存在或规则已经执行 |
 | 补货原始缺口 | `replenishment-gap@v1.3` 保留原 v1.2 的 `columns/rows` 原始缺口字段；SO1002 / 250 仍为芯片 174.6、测试套件 10 | 不抵扣未获资格的事实 |
-| 按替代料计算净缺口（合成验收） | `replenishment-gap@v1.4` 保留 `net_columns/net_rows/net_summary/provenance`；当前本地合成资格下芯片净缺口 0、测试套件 10 | 仅对 `SYNTHETIC_LOCAL_TEST_ONLY` 一条合成资格有效；真实业务资格仍缺 |
-| 承诺日、置信度、成本排序 | 仓库已有 reference ATP 演示与默认渠道场景；并非当前 MCP 应用已批准的服务 | 发布到实际消费渠道、核对数据来源和行级授权、经 MCP 逐项回归 |
+| 按替代料计算净缺口（合成验收） | `replenishment-gap@v1.5` 保留 `net_columns/net_rows/net_summary/provenance`；当前本地合成资格下芯片净缺口 0、测试套件 10 | 仅对 `SYNTHETIC_LOCAL_TEST_ONLY` 一条合成资格有效；真实业务资格仍缺 |
+| ATP 方案比较（合成验收） | `replenishment-gap@v1.5` 返回 `atp_columns/atp_rows/atp_ranked_plan_ids` 等；仅同币种、按期、全量方案按成本排序，不生成置信度 | 仅 SO1002 的 `SYNTHETIC_LOCAL_TEST_ONLY` 合成备选，不是历史承诺或真实供给承诺 |
 | 采购在途、供应商准时率、历史 ATP 承诺 | 本地试用发布已验收：分别为 2 条、5 家、2 条，使用各自独立的查询配置 | 仅限源库已存字段，不代表新 ATP 或供应商与采购单挂接 |
-| 工作中心日负荷（合成验收） | `replenishment-gap@v1.4` 返回 `load_columns/load_rows` 等；WC_SMT_01 两日计划/实绩负荷比已按同快照容量计算 | 仅 `SYNTHETIC_LOCAL_TEST_ONLY` 合成工时；真实工序日工时仍缺，不能把日历容量当负荷 |
+| 工作中心日负荷（合成验收） | `replenishment-gap@v1.5` 返回 `load_columns/load_rows` 等；WC_SMT_01 两日计划/实绩负荷比已按同快照容量计算 | 仅 `SYNTHETIC_LOCAL_TEST_ONLY` 合成工时；真实工序日工时仍缺，不能把日历容量当负荷 |
 
 当前本地 `2.4.0` 已切换。在订单资产验收中，上下文为 `LIMITED`，试用授权的 B2 规则、指标目录为空，旧验收指标不在该授权范围。目录支持读取这些专业定义并不等同于当前已发布。下文保留了接入过程和早期探测结果，当前状态以最新发布验收为准。
 
-**当前规划状态（2026-12-24）**：共享应用已升级到 `release_81fabc8c1be955528b6a5059`，服务版本 `replenishment-gap@v1.4`。原始缺口字段不变，新增净缺口与工作中心日负荷字段；这是同一服务的版本升级，未增加服务 ID 或 grant。原 stdio 入口执行 `exe_39cd49688af348a7a95943248d9b159a`：证据 `answer` 为原始缺口、`net_gap` 为合成净缺口、`work_center_load` 为合成日负荷。WC_SMT_01 两日可用 16 小时，计划/实绩负荷比分别为 0.281250/0.262500、0.343750/0.312500（未计未批准加班）。两项仅依据明确标记的合成替代资格和合成工时；真实业务资格、真实单位、真实工序日工时和 ATP 方案仍未完成。旧 v1.2/v1.3 定义保留在 D/E，但 F/G 单应用只能引用一个版本，旧历史段落中的版本可见性描述不再代表当前发布。
+**当前规划状态（2026-12-24）**：共享应用已升级到 `release_c234f8717ea195c0f97c43ce`，服务版本 `replenishment-gap@v1.5`。原始缺口字段不变，新增/保留净缺口、工作中心日负荷与 ATP 方案比较字段；这是同一服务的版本升级，未增加服务 ID 或 grant。原 stdio 入口执行 `exe_267619f26ff642e586b9fb13583a3031`：证据 `answer` 为原始缺口、`net_gap` 为合成净缺口、`work_center_load` 为合成日负荷、`atp_plan_comparison` 为合成 ATP 方案比较。ATP 对 SO1002 / 250 的同币种 CNY 合成方案排序为 `SYN-LOW-ONTIME`（1250）→ `SYN-MID-ONTIME`（1400）；迟到和不足方案未入选，`confidence_score=null`。三项均只依据明确标记的合成资格、合成工时和合成 ATP 备选；真实业务资格、真实单位、真实工序日工时和真实 ATP 供给仍未完成。旧 v1.2–v1.4 定义保留在 D/E，但 F/G 单应用只能引用一个版本，旧历史段落中的版本可见性描述不再代表当前发布。
 
 隔离合成验收（仅测试，不是当前试用服务；不同于上述 Q13 合成资格已进入本地 D/E）：`python ontoexec/scripts/smoke_synthetic_planning_mcp.py` 以真实 stdio 客户端和 Broker 连接临时回环测试服务，分别提交 `synthetic-planning-q13`、`synthetic-planning-atp`、`synthetic-planning-work-center`，验证发现、同步和异步执行、同键去重、轮询及同次证据。数据统一标记 `SYNTHETIC_LOCAL_TEST_ONLY`；临时凭据、端口和内存证据不会进入默认服务。ATP 与负荷仍只有该临时隔离验收，**没有**进入当前本地 E/MCP 服务。
 

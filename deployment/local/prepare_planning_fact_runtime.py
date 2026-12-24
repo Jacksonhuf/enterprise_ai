@@ -12,7 +12,7 @@ from scripts.seeds import c2_minimum as seed
 
 
 PORTS = {"supplier-performance": 18734, "commitment-history": 18735, "substitution-qualification": 18736,
-         "work-center-acceptance": 18737}
+         "work-center-acceptance": 18737, "atp-plan-acceptance": 18738}
 ROOT = Path("/var/lib/abc-470")
 
 

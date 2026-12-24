@@ -48,7 +48,7 @@ def verify(call):
     old = call("describe_relational_queries", {"asset_id": ORDER_ASSET})["relational_query_catalog"]
     assert call("query_relational_facts", {"config": old["config"],
                 "query": {"object_item": "customer-order", "operation": "COUNT"}})["rows"][0]["count"] == "4"
-    assert any(x["service_id"] == "replenishment-gap" and x["service_version"] == "v1.4"
+    assert any(x["service_id"] == "replenishment-gap" and x["service_version"] == "v1.5"
                for x in call("list_business_capabilities", {})["items"])
     print("INBOUND MCP PASS: discoverable, 2 subjects, all three fields and pagination, scope denial, old orders and service catalog",
           flush=True)
