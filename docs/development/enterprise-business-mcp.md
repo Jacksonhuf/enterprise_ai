@@ -51,6 +51,8 @@ MCP 是面向第三方的统一业务消费入口。已发布且已授权的资�
 
 当前本地 `2.4.0` 已切换。在订单资产验收中，上下文为 `LIMITED`，试用授权的 B2 规则、指标目录为空，旧验收指标不在该授权范围。目录支持读取这些专业定义并不等同于当前已发布。下文保留了接入过程和早期探测结果，当前状态以最新发布验收为准。
 
+隔离合成验收（仅测试，不是当前试用服务）：`python ontoexec/scripts/smoke_synthetic_planning_mcp.py` 以真实 stdio 客户端和 Broker 连接临时回环测试服务，分别提交 `synthetic-planning-q13`、`synthetic-planning-atp`、`synthetic-planning-work-center`，验证发现、同步和异步执行、同键去重、轮询及同次证据。数据统一标记 `SYNTHETIC_LOCAL_TEST_ONLY`；临时凭据、端口和内存证据不会进入默认服务。不修改业务库或现有发布，不回答真实订单的新 ATP、净缺口或负荷。
+
 **已验收的本地只读用例**（`release_efdd3cd6d78cccf045d7ef98`）：用现有配置在 `discover_business_assets` 查各业务主题，再从对应资产的 `describe_relational_queries` 取 `config`；用 `query_relational_facts` 的 `LIST`/`COUNT`，只用该目录声明的字段。可以问：“列出获准查阅的供应商及已存准时率”“查历史 ATP 承诺的订单、版本、承诺日、置信度及历史记录成本”“列出采购在途的采购单号、预计到货日和数量”。前两项已在本地 stdio 实测分别 5 家、2 条，与 MySQL 逐字段一致，越界被拒。该轮未验收 WorkBuddy GUI、未重跑补货，不涉及远端 HTTPS。
 
 已进一步从本地权威演示 MySQL 只读核对待发布数据，不再把有数据但未映射的项目记为“没有数据”：`inventory_inbound` 2 行、`purchase_orders` 2 行、`suppliers` 5 行、`work_centers` 5 行、`work_center_calendar` 70 行、`atp_commitments` 2 行。这些是源表行数，不是 MCP 可见数。应逐批发布、查询及核对：在途按来源单和状态展示；供应商按实际 `on_time_rate` 字段及其业务口径展示；工作中心日历是**可用工时，不是负荷**；历史承诺记录是**已存快照，不是重新计算的承诺日或方案排序**。
