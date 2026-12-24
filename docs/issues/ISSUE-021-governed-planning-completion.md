@@ -15,9 +15,11 @@ Q13 已通过**实际 A/B/C → D/E → 本地 MCP** 的合成验收，但仍不
 - 当前 E 服务为 `replenishment-gap@v1.3`：保留 v1.2 的原始缺口字段 `columns/rows`，并新增 `net_columns/net_rows/net_summary/provenance` 等字段；证据保留原始缺口答案，并附 `net_gap` 合成净缺口表。`v1.2` 定义仍保留在 D/E，但 F/G 同一应用仅允许一个服务版本，当前发布只引用 v1.3，且 F/G 只允许既有 `replenishment-gap` 服务授权；未新增服务 ID、未放宽 grant。
 - 原 stdio 客户端（默认 broker URL、原凭据路径）实测：发现 `replenishment-gap@v1.3`，提交 SO1002 / 目标 250 / 要求日期 2026-04-02，同键去重，轮询成功。执行 `exe_a0c01b53fd0d4f508f93655fe56f5d85`，handle `pUkrpzHg2CiWbJSoh3cyA24F8T8WJe2Yreah_h1LjF8`。原始缺口芯片 174.6、测试套件 10；净缺口芯片 0、测试套件 10；证据 `answer` 保留原始缺口，`net_gap` 附抵扣量 174.6 / 0 与合成资格标识。来源与同轮回执可查；正常结果不能作为真实替代批准或交期承诺。
 - 原异步补货回归在 v1.3 重新通过：SO1001 / 300 的 `exe_92863924704b46098c715f913ec3b0de` 以旧原始字段对账；订单/在途/图谱读取和分页也复验通过。该验证只证明原始字段兼容及本次合成资格抵扣，不证明其他订单有真实替代资格。
-- 仍缺：真实业务替代资格与单位、工序逐日计划/实绩（`mcp_operation_day_allocation` 仍 0 行）、新 ATP 方案/成本/时点数据；ATP 与工作中心负荷尚未接入正式 E 服务。详见后续历史记录与下方未完成条件。
+- 仍缺：真实业务替代资格与单位、真实工序逐日计划/实绩、新 ATP 方案/成本/时点数据。ATP 尚未接入正式 E/MCP 服务。
 
-**工作中心日负荷候选（尚未发布或接入 E/MCP）**：新建独立合成验收表 `mcp_work_center_load_acceptance`，写入 WC_SMT_01 / OP2001（WO1002、SO1002）在 2026-04-03、2026-04-04 的计划 4.5/5.5 小时与实绩 4.2/5.0 小时，快照 2026-04-02 08:00 UTC、时区 Asia/Shanghai，全部标记 `SYNTHETIC_LOCAL_TEST_ONLY:work-center-2026-04`。写入前已逐项核对 `work_center_calendar` 的 16/0/4 小时；原日历、production_orders、operations 未改。`seed_synthetic_work_center.py` 可幂等预览，实际仅写专用表。新增未发布的 A/B/C 映射候选 `work_center_acceptance_mapping.py`（14 个字段，含资源工时与日历容量），2 项映射测试通过；尚无 B1/A1/A5/C2/服务接入，不能计作负荷已交付。新 ATP 仍缺方案/成本数据。
+**工作中心日负荷数据准备（随后已发布，见下段）**：新建独立合成验收表 `mcp_work_center_load_acceptance`，写入 WC_SMT_01 / OP2001（WO1002、SO1002）在 2026-04-03、2026-04-04 的计划 4.5/5.5 小时与实绩 4.2/5.0 小时，快照 2026-04-02 08:00 UTC、时区 Asia/Shanghai，全部标记 `SYNTHETIC_LOCAL_TEST_ONLY:work-center-2026-04`。写入前已逐项核对 `work_center_calendar` 的 16/0/4 小时；原日历、production_orders、operations 未改。`seed_synthetic_work_center.py` 可幂等预览，实际仅写专用表。新增未发布的 A/B/C 映射候选 `work_center_acceptance_mapping.py`（14 个字段，含资源工时与日历容量），2 项映射测试通过；尚无 B1/A1/A5/C2/服务接入，不能计作负荷已交付。新 ATP 仍缺方案/成本数据。
+
+**工作中心日负荷已通过实际 A/B/C → D/E → 本地 MCP 合成验收（2026-12-24）**：B1 `abc-val-workcenter/work-center-acceptance@1.0.0` 资产 `f0c9bd327aa947ff9634bfc55e1d446b` 已审核生效；A5 `abc-val-work-center-acceptance` r1 发布；独立 C2 r1 在 `18737` 激活，4 条事实、15 个选择器与专用表逐项对账。ABC 宿主同时加载 6 份清单，应用发布 `release_81fabc8c1be955528b6a5059` 引用 `replenishment-gap@v1.4`（保留 v1.2 原始缺口字段与 v1.3 净缺口字段，新增 `load_columns/load_rows/load_summary/load_status/work_center_id/...`）。原 stdio 入口执行 `exe_39cd49688af348a7a95943248d9b159a`：WC_SMT_01 在 2026-04-03 可用 16、计划 4.5、实绩 4.2，计划/实际负荷比 0.281250/0.262500；2026-04-04 可用 16、计划 5.5、实绩 5.0，负荷比 0.343750/0.312500。`include_approved_overtime=false`，证据 `work_center_load` 附表及合成来源；原日历与业务记录未改。该验收使用合成工时，不代表真实工作中心占用。
 
 ## 现状与复现
 

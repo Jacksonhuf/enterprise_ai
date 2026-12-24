@@ -1118,6 +1118,28 @@ def _project_netted_detail(task, evidence, execution_id, result_digest, upstream
         "net_status": detail.get("net_status") if detail.get("net_status") in ("COMPLETE", "INCOMPLETE") else None,
         "provenance": "SYNTHETIC_LOCAL_TEST_ONLY",
     }
+    load_columns, load_rows = detail.get("load_columns"), detail.get("load_rows")
+    load_names = ("日期", "可用工时", "计划工时", "实际工时", "计划负荷比", "实际负荷比")
+    if load_columns is not None or load_rows is not None:
+        if (not isinstance(load_columns, list) or len(load_columns) != 6
+                or [c.get("name") for c in load_columns if isinstance(c, dict)] != list(load_names)
+                or not isinstance(load_rows, list) or not 0 < len(load_rows) <= 31
+                or any(not isinstance(row, list) or len(row) != 6
+                       or not isinstance(row[0], str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", row[0])
+                       or any(not isinstance(v, str) or not re.fullmatch(number, v) for v in row[1:])
+                       for row in load_rows)):
+            return None, None
+        projected["load_columns"] = [{"name": name} for name in load_names]
+        projected["load_rows"] = load_rows
+        projected["load_summary"] = detail.get("load_summary") if isinstance(detail.get("load_summary"), str) else ""
+        projected["load_status"] = detail.get("load_status") if detail.get("load_status") in ("COMPLETE", "INCOMPLETE") else None
+        projected["work_center_id"] = detail.get("work_center_id") if isinstance(detail.get("work_center_id"), str) else None
+        projected["load_plant_id"] = detail.get("load_plant_id") if isinstance(detail.get("load_plant_id"), str) else None
+        projected["load_start_date"] = detail.get("load_start_date") if isinstance(detail.get("load_start_date"), str) else None
+        projected["load_end_date"] = detail.get("load_end_date") if isinstance(detail.get("load_end_date"), str) else None
+        projected["load_snapshot_utc"] = detail.get("load_snapshot_utc") if isinstance(detail.get("load_snapshot_utc"), str) else None
+        projected["load_policy"] = detail.get("load_policy") if isinstance(detail.get("load_policy"), str) else None
+        projected["work_center_provenance"] = detail.get("work_center_provenance") if isinstance(detail.get("work_center_provenance"), str) else None
     inputs = detail.get("calculation_inputs")
     if isinstance(inputs, dict):
         quantities = {key: str(inputs[key]) for key in ("target_quantity", "finished_available", "production_quantity")

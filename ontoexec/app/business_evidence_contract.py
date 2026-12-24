@@ -61,6 +61,18 @@ def business_evidence(
                 "summary": _summary({"summary": detail.get("net_summary")}),
                 "provenance": detail.get("provenance") if isinstance(detail.get("provenance"), str) else "",
             }
+        load = _table({"columns": detail.get("load_columns"), "rows": detail.get("load_rows")})
+        if load is not None:
+            evidence["work_center_load"] = {
+                "type": "table", "columns": load["columns"], "rows": load["rows"],
+                "summary": _summary({"summary": detail.get("load_summary")}),
+                "work_center_id": detail.get("work_center_id"),
+                "plant_id": detail.get("load_plant_id"),
+                "window": {"start": detail.get("load_start_date"), "end": detail.get("load_end_date")},
+                "snapshot_utc": detail.get("load_snapshot_utc"),
+                "policy": detail.get("load_policy"),
+                "provenance": detail.get("work_center_provenance"),
+            }
     return evidence
 
 

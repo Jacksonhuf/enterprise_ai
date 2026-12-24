@@ -12,7 +12,7 @@ from smoke_shared_demo import envelopes, verify_service_evidence
 
 
 def verify_job(call):
-    args = {"service_id": "replenishment-gap", "version": "v1.3", "request_key": "demo-" + uuid.uuid4().hex,
+    args = {"service_id": "replenishment-gap", "version": "v1.4", "request_key": "demo-" + uuid.uuid4().hex,
             "arguments": {"order_id": "SO1001", "target_quantity": 300}}
     started = time.monotonic()
     admitted = call("submit_service_execution", args)

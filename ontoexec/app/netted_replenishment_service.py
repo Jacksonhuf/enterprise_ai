@@ -193,4 +193,18 @@ def evaluate_netted_rule(inputs: dict, ctx: dict) -> dict:
         "c2_receipts": base_c2 + list(reader.receipts),
         "raw_rule_ref": "rule.fg.governed_replenishment", "rule_ref": NETTED_RULE_REF,
     }
+    if inputs.get("include_work_center_load") is True:
+        if os.getenv("DE_ENABLE_SYNTHETIC_WORKCENTER_LOAD", "").strip() != "1":
+            raise DeError("CAPABILITY_UNAVAILABLE", "工作中心负荷验收未启用", stage="D2")
+        try:
+            from .work_center_acceptance_service import load_for_acceptance
+
+            load = load_for_acceptance(ctx)
+            receipts = load.pop("work_center_receipts")
+            detail.update(load)
+            detail["c2_receipts"] = list(detail["c2_receipts"]) + list(receipts)
+        except DeError:
+            raise
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            raise DeError("EXECUTION_ERROR", "工作中心日负荷事实缺失、不一致或无效", stage="D2") from None
     return {"value": True, "detail": detail}

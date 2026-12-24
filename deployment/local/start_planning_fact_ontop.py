@@ -21,6 +21,10 @@ PROFILES = {
         ("mcp_substitution_qualification", "qualification_id,bom_line_id,bom_version,primary_item_id,alternate_item_id,"
          "plant_id,effective_from,effective_to,primary_unit,alternate_unit,primary_units_per_alternate_unit,"
          "decision,source_ref,source_revision")),
+    "work-center-acceptance": ("urn:abc-val:work-center-load-model:WorkCenterDayLoad",
+        ("mcp_work_center_load_acceptance", "allocation_id,operation_id,work_center_id,plant_id,business_date,"
+         "business_timezone,observed_at_utc,allocation_kind,resource_hours,capacity_available_hours,"
+         "capacity_maintenance_hours,capacity_overtime_hours,source_ref,source_revision")),
 }
 
 

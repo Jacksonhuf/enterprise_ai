@@ -11,11 +11,12 @@ from publish_shared_demo_app import (
 from publish_shared_inbound import ASSET as INBOUND
 from publish_shared_planning_facts import ASSETS as PLANNING_ASSETS
 from publish_shared_qualification_fact import QUALIFICATION
+from publish_shared_work_center_fact import WORK_CENTER
 
 
-NET_VERSION = "v1.3"
+NET_VERSION = "v1.4"
 ASSET_READ = lambda asset: grant_payload("APPLICATION", APP_ID, "ASSET", asset, "asset.context.read")
-EXTRA_GRANTS = tuple(map(ASSET_READ, (INBOUND, *PLANNING_ASSETS, QUALIFICATION)))
+EXTRA_GRANTS = tuple(map(ASSET_READ, (INBOUND, *PLANNING_ASSETS, QUALIFICATION, WORK_CENTER)))
 
 
 def publish(fg, expected_release, apply=False):
@@ -29,9 +30,9 @@ def publish(fg, expected_release, apply=False):
     if current["app_id"] != APP_ID or current["current_release_id"] != expected_release:
         raise ValueError("Unexpected app or active release")
     snapshot = next(r["config_snapshot"] for r in current["releases"] if r["release_id"] == expected_release)
-    assets = [{"asset_id": a} for a in (INBOUND, *PLANNING_ASSETS, QUALIFICATION)]
+    assets = [{"asset_id": a} for a in (INBOUND, *PLANNING_ASSETS, QUALIFICATION, WORK_CENTER)]
     baseline = {**REFS, "asset_refs": [*REFS["asset_refs"], *assets],
-                "service_refs": [{"service_id": SERVICE, "version": "v1.2"}]}
+                "service_refs": [{"service_id": SERVICE, "version": "v1.3"}]}
     if snapshot["capability_refs"] != baseline:
         raise ValueError("Current release differs from the four read-only assets and raw gap service")
     config = deepcopy(snapshot)
@@ -55,7 +56,7 @@ def publish(fg, expected_release, apply=False):
             result = fg.call("POST", APP_PATH + "/releases", USER, {
                 "check_id": result["check_id"], "expected_draft_revision": revision,
                 "expected_current_release_id": expected_release,
-                "release_note": "Add synthetic-only replenishment net-gap service v1.3",
+                "release_note": "Upgrade to synthetic net-gap and work-center day load fields in replenishment-gap v1.4",
             })
             committed = True
             if result["config_snapshot"] != config:

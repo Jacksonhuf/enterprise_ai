@@ -15,6 +15,8 @@ PID_FILE = Path("/var/lib/abc-470/de-synthetic.pid")
 ADDED = {
     "DE_ENABLE_SYNTHETIC_NETTED_RULE": "1",
     "DE_SYNTHETIC_QUALIFICATION_MANIFEST": "/var/lib/abc-470/substitution-qualification-preview/manifest.json",
+    "DE_ENABLE_SYNTHETIC_WORKCENTER_LOAD": "1",
+    "DE_SYNTHETIC_WORKCENTER_MANIFEST": "/var/lib/abc-470/work-center-acceptance-preview/manifest.json",
 }
 
 

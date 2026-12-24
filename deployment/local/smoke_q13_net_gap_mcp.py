@@ -23,13 +23,17 @@ NET_ROWS = [
     ["芯片", "234.6", "60", "174.6", "174.6", "0"], ["电路板", "232.3", "320", "0", "0", "0"],
     ["外壳", "230", "260", "0", "0", "0"], ["测试套件", "230", "220", "10", "0", "10"],
 ]
+LOAD_ROWS = [
+    ["2026-04-03", "16.00", "4.5000", "4.2000", "0.281250", "0.262500"],
+    ["2026-04-04", "16.00", "5.5000", "5.0000", "0.343750", "0.312500"],
+]
 
 
 def verify(call):
     services = call("list_business_capabilities", {})["items"]
-    service = next(s for s in services if s["service_id"] == "replenishment-gap" and s["service_version"] == "v1.3")
+    service = next(s for s in services if s["service_id"] == "replenishment-gap" and s["service_version"] == "v1.4")
     assert "合成" in service.get("name", "") or "v1.3" in service.get("name", "")
-    args = {"service_id": "replenishment-gap", "version": "v1.3",
+    args = {"service_id": "replenishment-gap", "version": "v1.4",
             "request_key": "q13-net-accept-" + uuid.uuid4().hex,
             "arguments": {"order_id": "SO1002", "target_quantity": 250, "required_date": "2026-04-02"}}
     started = time.monotonic()
@@ -57,17 +61,25 @@ def verify(call):
     assert result["line_outcomes"][0]["approval_id"] == "SYNTHETIC-Q13-ALT-A100-1"
     assert result["line_outcomes"][0]["reason"] == "applied" and result["line_outcomes"][0]["alternate_used"] == "174.6"
     assert result["line_outcomes"][3]["reason"] == "no_applicable_approval"
+    assert result["load_columns"][0]["name"] == "日期" and len(result["load_columns"]) == 6
+    assert result["load_rows"] == LOAD_ROWS, result.get("load_rows")
+    assert result["load_status"] == "COMPLETE" and result["work_center_id"] == "WC_SMT_01"
+    assert result["load_plant_id"] == "PLANT1" and result["load_policy"] == "include_approved_overtime=false"
+    assert result["work_center_provenance"] == "SYNTHETIC_LOCAL_TEST_ONLY:work-center-2026-04"
     eid = execution["execution_ids"][0]
     evidence = call("get_execution_trace", {"execution_id": eid})
     assert evidence["contract"] == "de.business-evidence/1.0" and evidence["status"] == "SUCCESS"
     assert evidence["answer"]["type"] == "table" and evidence["answer"]["rows"] == RAW_ROWS
     assert evidence["net_gap"]["type"] == "table" and evidence["net_gap"]["rows"] == NET_ROWS
     assert evidence["net_gap"]["provenance"] == "SYNTHETIC_LOCAL_TEST_ONLY"
+    assert evidence["work_center_load"]["rows"] == LOAD_ROWS
+    assert evidence["work_center_load"]["work_center_id"] == "WC_SMT_01"
+    assert evidence["work_center_load"]["policy"] == "include_approved_overtime=false"
     assert [step["order"] for step in evidence["flow"]] == [1, 2, 3, 4]
     assert any("SYNTHETIC_LOCAL_TEST_ONLY" in limit for limit in evidence["basis"]["limits"])
     assert evidence["verification"]["result_digest"].startswith("sha256:")
-    print(f"Q13 NET GAP MCP PASS: {eid}; raw gaps preserved, chip net 0, testkit net 10; synthetic evidence attached")
-    print(f"Handle {handle}; raw={result['rows']}; net={result['net_rows']}")
+    print(f"Q13 NET GAP + WORK-CENTER LOAD MCP PASS: {eid}; chip net 0, testkit net 10; load ratios {LOAD_ROWS[0][4]}/{LOAD_ROWS[0][5]} and {LOAD_ROWS[1][4]}/{LOAD_ROWS[1][5]}")
+    print(f"Handle {handle}; raw={result['rows']}; net={result['net_rows']}; load={result['load_rows']}")
 
 
 if __name__ == "__main__":
