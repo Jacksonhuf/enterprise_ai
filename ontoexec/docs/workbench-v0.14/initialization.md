@@ -1,5 +1,7 @@
 # P0-07 · D/E 执行绑定与服务样本调整原则
 
+当前本机演示使用供应链 2.0.0 和 B1 1.3.0。[本机发布记录](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-release.md) · [F/G 业务用例与期望结果 HTML](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-business-cases.html)。F 应用接入后按用例联调，页面中的期望留给验收方。
+
 [总体方案](README.md) · [ABC 样本与独立预期](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/initialization.md) · [P1 任务书](P1.md)
 
 D/E 维护调用样本、正式能力适配及服务定义。业务事实、TTL、B2/B3 种子、A5 与 C2 配置均由 ABC 维护。通过公开契约引用确切版本，不复制另一份业务权威。本轮不写入 `data/`、`fixtures/`，不运行 bootstrap 或组件。

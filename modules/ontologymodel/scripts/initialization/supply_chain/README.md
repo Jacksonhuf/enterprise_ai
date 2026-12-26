@@ -1,6 +1,12 @@
 # T04 ABC 供应链标准初始化
 
-版本 `1.0.0`，B1 `1.2.0` 已在本机开发环境生效。独立模块工件，运行方向为初始化工程 → A/B/C 正式管理契约。每次生成使用固定业务数据及同一 Oracle 摘要。离线生成入口不读取本机凭据，也不建立数据库连接。
+**演示选版**　使用 [package_v2](package_v2/manifest.json) 的 2.0.0、B1 1.3.0。[本机发布记录](../../../docs/07-optimization/workbench-v0.14/supply-chain-P2-release.md) · [F/G 业务用例与期望结果 HTML](../../../docs/07-optimization/workbench-v0.14/supply-chain-P2-business-cases.html)。
+
+在模块根目录按下文设置 Python 路径，运行 `python -B -m scripts.initialization.supply_chain.v2 preview` 看预检，将末尾参数换成 `check` 逐文件复核，`prepare` 仅写新目录或核对相同工件。foundation 为中间步骤。新包 SQL 只供经批准的空目标使用。以下 1.0.0 的 initialize、LOCAL 命令及既有审批不可用于 P2。
+
+## 历史 1.0.0 工程说明 · 不用于当前演示写入
+
+旧 package 与 B1 1.2.0 保留为生成器输入、原图校核和历史回归依据。以下状态均为当时记录。
 
 LOCAL-01 的实际进度见 [当前运行状态](CURRENT_STATE.md)。 [变更记录](CHANGELOG.md) 记录新版结构与消费者影响，[一次性审批单](validation/LOCAL-01_APPROVAL.md) 提供认证预检、白名单和恢复步骤。
 

@@ -1,5 +1,7 @@
 # 认知资产工作台 V0.14 · 三人协作入口
 
+**供应链 P2 联调入口**　演示包 2.0.0，B1 1.3.0。[发布与复验记录](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-release.md) · [资产索引](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-catalog.json) · [业务用例与期望结果 HTML](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-business-cases.html)。先按业务域 `supply-chain` 和标签 `supply-chain-p2` 核对本版目录，再做编制和应用联调。具备完整本版权限时预期 32 项生效资产，C1 另查 4 个来源和 50 个资源。本机部署结果与团队环境独立核验。
+
 V0.14　｜　工程对照 `23afa12d`　｜　编制协作契约 `0.14.0`　｜　三组并行、按结果验收
 
 [接口核查与联调说明](接口核查与联调说明.md) · [业务决策与验收边界](业务决策与验收边界.md) · [编制编制 OpenAPI](workbench.openapi.json) · [38 组样本](workbench-cases.json)
@@ -39,9 +41,9 @@ V0.14　｜　工程对照 `23afa12d`　｜　编制协作契约 `0.14.0`　｜�
 ## 已确认的协作方式
 
 - **Q1 已更新**　同一租户内，每个有效登录用户都可以查看和编辑该租户的全部业务资产工作稿，不按作者、岗位或业务域另设工作稿授权。页面查看模式保持只读。新建、从正式版发起修订、受保护的引用、技术配置、审核、生效和执行继续独立鉴权。
-- **Q2 已确认**　名称、业务域与类型即可保存不完整工作稿，服务端跨会话保留。补全和审核后才能正式使用。
-- **Q3 已确认**　新组合采用[保守处理](业务决策与验收边界.md#L27)，保留不适用明细及旧契约。早期任务提示词中 Q3 后议的说明以此为准。
-- **开发边界**　这是文档和契约交接。接口实现、正式数据迁移、发布和真实联调各自留证。原型演示不能证明服务已上线。配置用途与应用运行用途的服务发现按 J12 分别验证。
+- **Q2 已确认**　一般资产可凭名称、业务域与类型建稿。[术语 F04](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/interfaces.md#p3-术语与别名交接)保存即要求选择相关对象及名称来源。已开放的业务资产“保存”和“发布”分开验权。
+- **Q3 已确认**　新组合采用[保守处理](业务决策与验收边界.md#L27)，保留不适用明细及旧契约。
+- **验证边界**　[ABC 接口](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/interfaces.md)与 [D 接入](../../../ontoexec/docs/workbench-v0.14/interfaces.md)按实际装配核对。原型的版本切换仅保留在当前标签页。真实联调须持久化回读，并按 J12 分别验证配置和运行用途。
 
 ## 交付物和验收
 

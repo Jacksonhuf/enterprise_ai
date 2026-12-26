@@ -18,7 +18,7 @@ from .initialize import ROOT, digest, load
 from .local_02_accounts import HOST, PORT, STORE, account, admin
 from .local_02_activation import check_serial, fingerprint, now, persist, read_record, sealed_bytes
 from .local_02_dev import Connections, native_structure, verify_connection
-from .metadata.calls import c1_graph, c1_relational
+from .metadata.calls import c1_graph, c1_relational, matches_initial_source, matches_location
 from .validation.checks import require
 from .validation.local_verify import TABLES, build_rows, read_new_rows
 
@@ -280,7 +280,8 @@ def catalog(active, db, resources, scope, records, graph, *, register=False):
         if isinstance(item, DataSource):
             value = reader.list_sources(evidence, (item.source_id,))
             if value:
-                require(len(value) == 1 and value[0] == {**asdict(item), "revision": 1}, "Different C1 source")
+                require(len(value) == 1 and matches_initial_source(value[0], item),
+                        "Different C1 source")
         else:
             value = reader.list_resources(evidence, (item.resource_id,), source_ids=(item.source_id,),
                                           related_ids=tuple(o.resource_id for o in item.origins))
@@ -294,7 +295,8 @@ def catalog(active, db, resources, scope, records, graph, *, register=False):
                             "Missing native observation")
                 require(len(value) == 1 and row["revision"] == 1 and row["kind"] == item.kind
                         and row["resource_id"] == item.resource_id and row["source_id"] == item.source_id
-                        and row["title"] == item.title and row["location"] == location and row["supply_mode"] == mode
+                        and row["title"] == item.title and matches_location(row["location"], location)
+                        and row["supply_mode"] == mode
                         and row["origins"] == sorted((asdict(o) for o in item.origins), key=lambda x: x["resource_id"]),
                         "C1 record differs")
         return bool(value)
@@ -395,8 +397,8 @@ class Publication:
         return ap3.A5Service(ap3.a5_mysql.MySQLRepository(lambda: db("a5")), b1=self.active.b1, c1=self.c1,
                              publication_version=self.effective.resolve, **self.active.providers)
 
-    def inventory(self):
-        ids = set(ap3.catalog_ids(self.db))
+    def inventory(self, *, verification=False):
+        ids = set(ap3.catalog_ids(self.db, verification=verification))
         require(ap3.TARGET in ids and ids <= {ap3.TARGET, self.target, ap3.RESULT_TARGET, ap3.STOCK_TARGET, ap3.EVIDENCE_TARGET}, "Unknown Mapping")
         rows = self.reader.list(self.evidence, (self.target,))
         require(len(rows) == int(self.target in ids) and all(
@@ -477,10 +479,11 @@ class Publication:
         require(snapshot.candidate == self.value and release.generation == release.revision == 1
                 and version.asset_id == ap3.ASSET and version.digest == ap3.DIGEST and version.review_ref == ap3.REVIEW_REF
                 and version.lifecycle_revision == version.review_revision == 1
-                and all(self.c1.get_source(evidence, s.source_id) == {**asdict(s), "revision": 1} for s in sources())
+                and all(matches_initial_source(self.c1.get_source(evidence, s.source_id), s) for s in sources())
                 and {r["resource_id"]: r["revision"] for r in origins} == dict.fromkeys(ids, 1)
                 and row["origins"] == [dict(resource_id=i, batch_id=self.graph["batch"]) for i in sorted(ids)]
-                and row["location"] == graph_location(self.graph), "Graph dependencies drifted")
+                and matches_location(row["location"], graph_location(self.graph)),
+                "Graph dependencies drifted")
         proof = fingerprint(json.dumps([self.binding, approval["reference"], release.approval_ref,
                                         self.auth.grant_id], sort_keys=True))
         return replace(self.grant, evidence_ref=proof, expires=min(self.auth.expiry,
@@ -554,7 +557,7 @@ def verify(publication):
         auth.graph = original
     require(p.resolve(evidence, value.key) == value, "Authorization or dependency drift")
     record = dict(call_id=uuid4().hex, daily=auth.grant_id, binding=p.binding, proof=ready,
-                  approval=p.approved()["reference"], release=p.inventory()[1].approval_ref,
+                  approval=p.approved()["reference"], release=p.inventory(verification=True)[1].approval_ref,
                   denials=denials, outgoing=digest(ap3.json_bytes([result["nodes"], result["edges"]])),
                   incoming=digest(ap3.json_bytes([reverse["nodes"], reverse["edges"]])))
     path = STORE / ("05f-read-" + record["call_id"] + ".dpapi")

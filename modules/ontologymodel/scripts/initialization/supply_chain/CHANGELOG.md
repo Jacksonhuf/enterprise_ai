@@ -1,5 +1,9 @@
 # T04 ABC 初始化工程变更记录
 
+## 2026-12-26 ｜供应链 P2 原位升级与正式发布
+
+当前 [2.0.0 / B1 1.3.0](package_v2/manifest.json) 已原位应用，含四月和六月样本、工单冻结和采购观察。33 张业务源表、16 张事实及结果表，Neo4j 199 节点、311 关系。C1 本版 4 来源、50 资源。31 项 A5 映射已发布，三组关系映射的 C2 均已激活。A4 按 supply-chain-p2 筛选返回 1 模型和 31 项业务资产。[本机发布记录](../../../docs/07-optimization/workbench-v0.14/supply-chain-P2-release.md) · [F/G 业务用例与期望结果 HTML](../../../docs/07-optimization/workbench-v0.14/supply-chain-P2-business-cases.html)。下方为历史记录。
+
 ## T04-05O 工程交付 · 2026-12-13
 
 包仍为 1.0.0。无数据、种子、模型、oracle 或签发摘要变更。[当前状态](CURRENT_STATE.md)将原种子、05I/L/M 正式版本与实际回执逐组连接。[操作指南](README.md)拆分已有实例及全新隔离环境。包目录固定 LF，避免 Windows 检出破坏字节校验。旧 LOCAL-01 一次性工具以当前用户主目录定位同一备份子目录，未重放。换机不得沿用历史审批。

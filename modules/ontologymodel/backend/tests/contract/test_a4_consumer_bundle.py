@@ -81,7 +81,7 @@ def add_second_model(scene):
                      digest, "馆藏目录", revision=key.version)
 
 
-def professional_options(scene, second):
+def professional_options(scene, second, extra_terms=0):
     def semantic(version, iri, kind):
         return b2.B1Reference(domain=version.key.ref.domain, model=version.key.ref.object_id,
                               version=version.key.version, digest=version.digest, iri=iri, kind=kind)
@@ -107,6 +107,13 @@ def professional_options(scene, second):
         b2_rows[key] = b2.Snapshot(key, 1, digest, definition)
         add_asset(scene, asset_id, ProfessionalRef(AssetKind(("B2", key.kind)), key.object_id), digest, definition.name)
     term_row = next(row for row in b2_rows.values() if row.key.kind == "TERM")
+    for number in range(extra_terms):
+        key = b2.Key(kind="TERM", object_id=f"catalog-{number}")
+        definition = term_row.definition.model_copy(update={"name": f"展场服务{number}"})
+        digest = b2.fingerprint(definition)
+        b2_rows[key] = b2.Snapshot(key, 1, digest, definition)
+        add_asset(scene, f"{number + 100:032x}", ProfessionalRef(AssetKind.B2_TERM, key.object_id),
+                  digest, definition.name)
     resource = method.ResourceReference(resource_id="orders", revision=1, kind="RELATIONAL")
     add_asset(scene, RESOURCE, ProfessionalRef(AssetKind.C1_RESOURCE, "orders"), "e" * 64, "藏品统计资源")
     relation = method.ReferenceUse(target=resource, position="S2", purpose="复核来源",
@@ -174,7 +181,7 @@ def professional_options(scene, second):
 
 
 @pytest.fixture
-def host():
+def host(request):
     scene = OfflineScene()
     second = add_second_model(scene)
     scene.c1.resources["orders"].update(title="藏品统计资源", supply_mode="REFERENCED")
@@ -182,7 +189,7 @@ def host():
     scene.c1.list_resources = lambda ids, source_ids, **filters: list_resources(
         ids, source_ids or tuple(scene.c1.sources), **filters,
     )
-    b2_repo, b3_repo, b2_options, b3_options = professional_options(scene, second)
+    b2_repo, b3_repo, b2_options, b3_options = professional_options(scene, second, getattr(request, "param", 0))
     first_endpoint = Endpoint(asset_id=KEY.asset_id, version=scene.version.key.version, digest=scene.version.digest)
     other_endpoint = Endpoint(asset_id=OTHER, version=second.key.version, digest=second.digest)
     edge = OrdinaryAssociation(kind="RELATED_TO", source=first_endpoint, target=other_endpoint)

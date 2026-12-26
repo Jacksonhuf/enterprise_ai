@@ -34,7 +34,7 @@ from cognitive_platform.shared.security_context import CallMode, Principal, Prin
 from .initialize import ROOT, digest, load
 from .local_02_accounts import CONFIG, DOMAINS, HOST, PORT, STORE, account, protected_store
 from .local_02_foundation import dry_run
-from .metadata.calls import c1_relational
+from .metadata.calls import c1_relational, matches_initial_source, matches_location
 from .ontology.v1_2 import canonical_turtle
 from .validation.checks import require
 from .validation.local_verify import management_layout, query
@@ -303,7 +303,7 @@ def run_c1(connections, authority, apply):
     def read_source(source):
         row = optional(lambda: c1.get_source(evidence, source.source_id))
         if row is not None:
-            require(all(row[name] == value for name, value in asdict(source).items()) and row["revision"] == 1,
+            require(matches_initial_source(row, source),
                     f"Existing C1 source differs for {source.source_id}")
         return row
 
@@ -318,7 +318,7 @@ def run_c1(connections, authority, apply):
             require(row["source_id"] == resource.source_id and row["title"] == resource.title
                     and row["kind"] == resource.kind and row["supply_mode"] == mode and row["revision"] == 1
                     and row["origins"] == [asdict(origin) for origin in resource.origins]
-                    and row["location"] == location and stored_time is not None
+                    and matches_location(row["location"], location) and stored_time is not None
                     and datetime.fromisoformat(stored_time).utcoffset() is not None,
                     f"Existing C1 resource differs for {resource.resource_id}")
         return row

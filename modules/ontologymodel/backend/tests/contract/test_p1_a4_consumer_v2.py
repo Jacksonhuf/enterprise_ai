@@ -169,3 +169,79 @@ def test_search_alias_and_overflow_cannot_mean_unique(host, monkeypatch):
     original = service._search_sources.contents
     monkeypatch.setattr(service._search_sources, "contents", lambda *args, **kwargs: original(*args, **kwargs) * 1025)
     assert_error(host.client.get(url, params=params, headers=HEADERS), 503, "UNAVAILABLE")
+
+
+@pytest.mark.parametrize("host", [40], indirect=True)
+def test_ambiguous_across_pages_and_batches(host, monkeypatch):
+    scene = host.scene
+    service = host.providers.a4._service
+    monkeypatch.setattr(service._discovery_scope, "batched_discovery", True, raising=False)
+    monkeypatch.setattr(service, "_cursor_key", b"q" * 32)
+    monkeypatch.setattr(service._projection, "read", lambda ids: {}, raising=False)
+    batches = []
+
+    def latest(ids):
+        batches.append(len(ids))
+        return {key: scene.lifecycle.latest(key) for key in ids}
+
+    monkeypatch.setattr(scene.lifecycle, "latest_many", latest, raising=False)
+    url = "/api/a4/assets"
+    params = dict(query="开馆", kind="B2_TERM", include_related="false", limit=20)
+    seen = []
+    for page in range(3):
+        response = host.client.get(url, params=params, headers=HEADERS)
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["ambiguous"] is True and len(body["items"]) == (20 if page < 2 else 1)
+        seen.extend(row["asset_id"] for row in body["items"])
+        params["cursor"] = body["next_cursor"]
+        if page == 0:
+            first_cursor = params["cursor"]
+    assert params["cursor"] is None and len(set(seen)) == 41
+    assert batches == [32, 9] * 6
+    endpoints = []
+
+    def active(ids, *, target_ids):
+        endpoints.append((ids, target_ids))
+        return ()
+
+    monkeypatch.setattr(scene.mapping, "active_associations", active, raising=False)
+    related = dict(query="开馆", kind="B2_TERM", include_related="true", limit=1)
+    response = host.client.get(url, params=related, headers=HEADERS)
+    assert response.status_code == 200 and response.json()["ambiguous"] is True
+    assert len(endpoints) == 2 and all(set(left) == set(right) == set(seen) for left, right in endpoints)
+    params["cursor"] = first_cursor
+    scene.security.asset_ids_allowed = tuple(k for k in scene.security.asset_ids_allowed if k != seen[-1])
+    assert_error(host.client.get(url, params=params, headers=HEADERS), 409, "CURSOR_STALE")
+
+
+def test_batched_scope_search_and_context(host, monkeypatch):
+    scene = host.scene
+    service = host.providers.a4._service
+    monkeypatch.setattr(service._discovery_scope, "batched_discovery", True, raising=False)
+    monkeypatch.setattr(service, "_cursor_key", b"q" * 32)
+    monkeypatch.setattr(service._projection, "read", lambda ids: {}, raising=False)
+    monkeypatch.setattr(scene.lifecycle, "latest_many", lambda ids: {k: scene.lifecycle.latest(k) for k in ids},
+                        raising=False)
+    original = service._assets.list_assets
+    batches = []
+
+    def traced(evidence, ids):
+        batches.append(ids)
+        return original(evidence, ids)
+
+    monkeypatch.setattr(service._assets, "list_assets", traced)
+    scene.security.asset_ids_allowed += tuple(f"{i:032x}" for i in range(1, 34))
+    params = dict(query="开馆", kind="B2_TERM", include_related="false")
+    url = "/api/a4/assets"
+    response = host.client.get(url, params=params, headers=HEADERS)
+    assert response.status_code == 200, response.text
+    assert [row["asset_id"] for row in response.json()["items"]] == [TERM]
+    assert len(batches) == 4 and all(0 < len(batch) <= 32 for batch in batches)
+    assert TERM in batches[1]
+    assert read(host, TERM)["primary"][0]["asset_id"] == TERM
+    scene.security.asset_ids_allowed = tuple(i for i in scene.security.asset_ids_allowed if i != TERM)
+    assert not host.client.get(url, params=params, headers=HEADERS).json()["items"]
+    assert_error(request(host, TERM, contract_revision=REVISION), 404, "ASSET_UNAVAILABLE")
+    scene.security.asset_ids_allowed = tuple(f"{i:032x}" for i in range(65))
+    assert_error(host.client.get(url, params=params, headers=HEADERS), 503, "UNAVAILABLE")

@@ -45,11 +45,11 @@ def confirm(title, text):
                                             0x40000 | 0x10000 | 0x100 | 0x24) == 6, "Declined")
 
 
-def enrollment():
-    sid = protected_store()
-    config = json.loads(CONFIG.read_text(encoding="utf8"))
+def enrollment(directory=STORE):
+    sid = protected_store(directory)
+    config = json.loads((directory / CONFIG.name).read_text(encoding="utf8"))
     require(config["sid"] == sid and fingerprint(config["uuid"]).startswith("6b9d0cbbf615")
-            and not (STORE / "revoked").exists(), "Untrusted or revoked enrollment")
+            and not (directory / "revoked").exists(), "Untrusted or revoked enrollment")
     return sid, config
 
 

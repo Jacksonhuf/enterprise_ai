@@ -27,18 +27,28 @@ ORDER = (
 )
 
 
-def migration_plan(migrations):
+WORKBENCH = (
+    "b_workbench/001_create_drafts.sql", "b2/002_create_term_review_event.sql",
+    "c1/002_source_enabled.sql", "b2/003_create_metric_review_event.sql",
+    "b2/004_metric_fact_review.sql", "b2/005_rule_review_event.sql",
+    "b3/001_knowledge_review_event.sql", "b3/002_method_review_kind.sql",
+)
+
+
+def migration_plan(migrations, *, workbench=False):
     changes, seen = [], set()
     header = f"-- Apply only to the approved new, empty schema.\nUSE {TARGET};\n"
     sql = [header]
     table_rx = re.compile(r"(?im)^CREATE TABLE (?:IF NOT EXISTS )?(\w+)")
     depends_rx = re.compile(r"\b(?:REFERENCES|ALTER TABLE)\s+(\w+)", re.IGNORECASE)
-    for relative in ORDER:
+    for relative in ORDER + (WORKBENCH if workbench else ()):
         raw = (migrations / relative).read_bytes()
         content = raw.decode("utf-8-sig").replace("\r\n", "\n")
         statements = re.sub(r"(?m)^[ \t]*--[^\n]*$", "", content)
         for statement in statements.split(";"):
             command = statement.strip()
+            if relative == WORKBENCH[0] and command == f"USE {TARGET}":
+                continue
             if not command or re.match(r"(?:CREATE|ALTER) TABLE\b", command, re.IGNORECASE):
                 continue
             if relative == "b2/001_create_b2_definitions.sql" and command == (

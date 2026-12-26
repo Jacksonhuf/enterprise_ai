@@ -1,0 +1,106 @@
+{
+  "SC-01": {
+    "denominator": 4,
+    "detail_reads_for_direct": 0,
+    "eligible": [
+      "SO-001",
+      "SO-002",
+      "SO-003",
+      "SO-004"
+    ],
+    "late": [
+      "SO-004"
+    ],
+    "value": "75.00",
+    "winning": [
+      "ATP-001-B",
+      "ATP-002",
+      "ATP-003",
+      "ATP-004"
+    ]
+  },
+  "SC-02": {
+    "current": 90,
+    "inbound": 70,
+    "inbound_keys": [
+      "IN-01",
+      "IN-02",
+      "IN-03"
+    ],
+    "invalid_join": 410,
+    "on_hand": 120,
+    "on_hand_keys": [
+      "INV-01",
+      "INV-02"
+    ],
+    "projected": 160,
+    "reserved": 30,
+    "reserved_keys": [
+      "INV-01",
+      "INV-02"
+    ],
+    "short": 20
+  },
+  "SC-03": {
+    "alternative_unit": "EA",
+    "base": "SATISFIED",
+    "converted_stock": 24,
+    "mixed_kleene": "UNSATISFIED",
+    "mixed_require_complete": "UNKNOWN",
+    "not_applicable": "NOT_APPLICABLE",
+    "one_false": "UNSATISFIED",
+    "one_missing": "UNKNOWN",
+    "unknown_applicability": "UNKNOWN"
+  },
+  "SC-04": {
+    "baseline": "UNSATISFIED",
+    "conditional_candidate": "ALT-01",
+    "leaves": {
+      "M002": 180,
+      "M003": 120,
+      "M004": 120
+    },
+    "short": {
+      "M002": 20,
+      "M003": 0,
+      "M004": 0
+    }
+  },
+  "SC-05": {
+    "conditional": "cr03",
+    "local_steps": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06"
+    ],
+    "public": [
+      "bom-validity",
+      "projected-availability",
+      "shortfall",
+      "stock-sufficient"
+    ]
+  },
+  "SC-06": {
+    "expected_term": "Room occupancy",
+    "independent_domain": "facilities"
+  },
+  "SC-07": {
+    "net_hours": 7,
+    "ordered_operations": [
+      "OP-01",
+      "OP-02"
+    ],
+    "route": "RT-01"
+  },
+  "SC-08": {
+    "absent_identity": "DENY",
+    "mock_claims_live": false,
+    "old_fallback": false,
+    "unavailable_authority": "FAIL_CLOSED"
+  },
+  "basis": "Independently specified from §10 and fixed domain keys before testing. Edit only with a new reviewed fixture version.",
+  "version": "1.0.0"
+}

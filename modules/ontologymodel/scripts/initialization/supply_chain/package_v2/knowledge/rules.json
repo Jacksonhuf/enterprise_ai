@@ -1,0 +1,414 @@
+{
+  "arrival": {
+    "combination": {
+      "id": "compare",
+      "op": "GROUP"
+    },
+    "constraint": "HARD",
+    "definition": "同一采购行的预计到达日期不晚于需求日，仅判断时间条件。",
+    "domain": "supply-chain",
+    "groups": [
+      {
+        "id": "compare",
+        "test": {
+          "left": {
+            "name": "eta",
+            "source": "INPUT"
+          },
+          "op": "LE",
+          "right": {
+            "name": "need_date",
+            "source": "INPUT"
+          }
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "datatype": "date",
+        "name": "eta",
+        "purpose": "预计到货日"
+      },
+      {
+        "datatype": "date",
+        "name": "need_date",
+        "purpose": "需求日"
+      }
+    ],
+    "kind": "B2_RULE",
+    "name": "预计到货未晚于需求日",
+    "source_note": "参数比较。调用前核对主体、时间、单位和证据，缺失不代入默认值，不自动承诺。",
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseOrder",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "batch": {
+    "combination": {
+      "id": "compare",
+      "op": "GROUP"
+    },
+    "constraint": "HARD",
+    "definition": "单批计划量不超过路线最大批量。最小批量、可用性和排程另核。",
+    "domain": "supply-chain",
+    "groups": [
+      {
+        "id": "compare",
+        "test": {
+          "left": {
+            "name": "lot",
+            "source": "INPUT"
+          },
+          "op": "LE",
+          "right": {
+            "name": "ceiling",
+            "source": "INPUT"
+          }
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "datatype": "decimal",
+        "name": "lot",
+        "purpose": "计划批量",
+        "scale": 4,
+        "unit": "EA"
+      },
+      {
+        "datatype": "decimal",
+        "name": "ceiling",
+        "purpose": "路线批量上限",
+        "scale": 4,
+        "unit": "EA"
+      }
+    ],
+    "kind": "B2_RULE",
+    "name": "路线单批数量未超上限",
+    "source_note": "参数比较。调用前核对主体、时间、单位和证据，缺失不代入默认值，不自动承诺。",
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#Routing",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "coverage": {
+    "combination": {
+      "id": "compare",
+      "op": "GROUP"
+    },
+    "constraint": "HARD",
+    "definition": "经核准的同厂、同料、同日可用量不低于需求量。",
+    "domain": "supply-chain",
+    "groups": [
+      {
+        "id": "compare",
+        "test": {
+          "left": {
+            "name": "available",
+            "source": "INPUT"
+          },
+          "op": "GE",
+          "right": {
+            "name": "required",
+            "source": "INPUT"
+          }
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "datatype": "decimal",
+        "name": "available",
+        "purpose": "合格可用量",
+        "scale": 4,
+        "unit": "EA"
+      },
+      {
+        "datatype": "decimal",
+        "name": "required",
+        "purpose": "需求量",
+        "scale": 4,
+        "unit": "EA"
+      }
+    ],
+    "kind": "B2_RULE",
+    "name": "同口径可用量满足需求",
+    "source_note": "参数比较。调用前核对主体、时间、单位和证据，缺失不代入默认值，不自动承诺。",
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#Inventory",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "delay": {
+    "combination": {
+      "id": "compare",
+      "op": "GROUP"
+    },
+    "constraint": "HARD",
+    "definition": "同一采购行相邻两次日观察，最新预计到货日晚于前次。",
+    "domain": "supply-chain",
+    "groups": [
+      {
+        "id": "compare",
+        "test": {
+          "left": {
+            "name": "current_eta",
+            "source": "INPUT"
+          },
+          "op": "GT",
+          "right": {
+            "name": "prior_eta",
+            "source": "INPUT"
+          }
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "datatype": "date",
+        "name": "current_eta",
+        "purpose": "最新预计到货日"
+      },
+      {
+        "datatype": "date",
+        "name": "prior_eta",
+        "purpose": "上次预计到货日"
+      }
+    ],
+    "kind": "B2_RULE",
+    "name": "采购预计到货日后移",
+    "source_note": "参数比较。调用前核对主体、时间、单位和证据，缺失不代入默认值，不自动承诺。",
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseETAObservation",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "promise": {
+    "combination": {
+      "id": "compare",
+      "op": "GROUP"
+    },
+    "constraint": "HARD",
+    "definition": "已验证的方案交付日不晚于订单要求日，仅用于方案比较。",
+    "domain": "supply-chain",
+    "groups": [
+      {
+        "id": "compare",
+        "test": {
+          "left": {
+            "name": "planned_date",
+            "source": "INPUT"
+          },
+          "op": "LE",
+          "right": {
+            "name": "requested_date",
+            "source": "INPUT"
+          }
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "datatype": "date",
+        "name": "planned_date",
+        "purpose": "模拟方案交付日"
+      },
+      {
+        "datatype": "date",
+        "name": "requested_date",
+        "purpose": "客户要求日"
+      }
+    ],
+    "kind": "B2_RULE",
+    "name": "模拟交期满足客户要求",
+    "source_note": "参数比较。调用前核对主体、时间、单位和证据，缺失不代入默认值，不自动承诺。",
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerOrder",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "receipt": {
+    "combination": {
+      "id": "compare",
+      "op": "GROUP"
+    },
+    "constraint": "HARD",
+    "definition": "同一采购行的累计收货量不大于订单量。",
+    "domain": "supply-chain",
+    "groups": [
+      {
+        "id": "compare",
+        "test": {
+          "left": {
+            "name": "received",
+            "source": "INPUT"
+          },
+          "op": "LE",
+          "right": {
+            "name": "ordered",
+            "source": "INPUT"
+          }
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "datatype": "decimal",
+        "name": "received",
+        "purpose": "已收数量",
+        "scale": 4,
+        "unit": "EA"
+      },
+      {
+        "datatype": "decimal",
+        "name": "ordered",
+        "purpose": "采购数量",
+        "scale": 4,
+        "unit": "EA"
+      }
+    ],
+    "kind": "B2_RULE",
+    "name": "累计收货不超过订购量",
+    "source_note": "参数比较。调用前核对主体、时间、单位和证据，缺失不代入默认值，不自动承诺。",
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseOrder",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "reserve": {
+    "combination": {
+      "id": "compare",
+      "op": "GROUP"
+    },
+    "constraint": "HARD",
+    "definition": "同一库存快照的现货数量不低于已占用数量。",
+    "domain": "supply-chain",
+    "groups": [
+      {
+        "id": "compare",
+        "test": {
+          "left": {
+            "name": "on_hand",
+            "source": "INPUT"
+          },
+          "op": "GE",
+          "right": {
+            "name": "reserved",
+            "source": "INPUT"
+          }
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "datatype": "decimal",
+        "name": "on_hand",
+        "purpose": "在库量",
+        "scale": 4,
+        "unit": "EA"
+      },
+      {
+        "datatype": "decimal",
+        "name": "reserved",
+        "purpose": "占用量",
+        "scale": 4,
+        "unit": "EA"
+      }
+    ],
+    "kind": "B2_RULE",
+    "name": "库存占用未超现货",
+    "source_note": "参数比较。调用前核对主体、时间、单位和证据，缺失不代入默认值，不自动承诺。",
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#Inventory",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "safety": {
+    "combination": {
+      "id": "compare",
+      "op": "GROUP"
+    },
+    "constraint": "HARD",
+    "definition": "本次分配后的成品净余额不低于成品安全库存。",
+    "domain": "supply-chain",
+    "groups": [
+      {
+        "id": "compare",
+        "test": {
+          "left": {
+            "name": "after_allocation",
+            "source": "INPUT"
+          },
+          "op": "GE",
+          "right": {
+            "name": "floor",
+            "source": "INPUT"
+          }
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "datatype": "decimal",
+        "name": "after_allocation",
+        "purpose": "分配后净余额",
+        "scale": 4,
+        "unit": "EA"
+      },
+      {
+        "datatype": "decimal",
+        "name": "floor",
+        "purpose": "成品安全库存",
+        "scale": 4,
+        "unit": "EA"
+      }
+    ],
+    "kind": "B2_RULE",
+    "name": "成品安全库存保护",
+    "source_note": "参数比较。调用前核对主体、时间、单位和证据，缺失不代入默认值，不自动承诺。",
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#FinishedItem",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  }
+}

@@ -12,6 +12,7 @@ from .a6_model import AssetVersion, ConsumerDependency
 
 
 MAX_CANDIDATES = 32  # A123 public batch limit
+MAX_DISCOVERY_IDS = 2 * MAX_CANDIDATES  # opt-in complete scope, never an HTTP parameter
 MAX_PAGE = 20
 MAX_LINKS = 8
 MAX_RESPONSE_BYTES = 65_536

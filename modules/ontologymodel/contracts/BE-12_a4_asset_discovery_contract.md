@@ -24,7 +24,9 @@ Discover 保留 view/domain/kind/category/technical_type/tag/status/after/limit�
 | include_related | 可选布尔值，默认 true。HTTP 使用小写 true 或 false。 |
 | cursor | 上一页 next_cursor，连同原参数、筛选、分页大小原样重发。参数有变更时从首页搜索。 |
 
-domain 按 A2 业务领域，专业领域单列。硬筛选约束关联种子与候选两端。增强请求硬筛选 C1_RESOURCE 时，在正式有效性接线可用前返回 503。单次有权目录至多 32 个资产、1024 个专业条目，limit 1–20。HTTP 查询字符串最多 2048 字节。认证证据由可信装配注入，委托调用须同时满足 User、Application/Agent 和实际应用允许资产的交集。DiscoveryScope.asset_ids 提供完整有界范围。
+domain 按 A2 业务领域，专业领域单列。硬筛选约束关联种子与候选两端。增强请求硬筛选 C1_RESOURCE 时，在正式有效性接线可用前返回 503。单次有权目录默认至多 32 个资产，受信范围提供方显式声明 `batched_discovery=True` 的 CONSUMER 至多 64 个。总计至多 1024 个专业条目，limit 1–20。HTTP 查询字符串最多 2048 字节。认证证据由可信装配注入，委托调用须同时满足 User、Application/Agent 和实际应用允许资产的交集。DiscoveryScope.asset_ids 提供完整有界范围。
+
+分批由 A4 在内部完成。A123 和 A6 每次至多 32 项，归并后以同一授权集合查询 A5 活动关联，保留跨批端点。整体复核、排序、消歧、游标签名与 2 秒预算均跨批。超限拒绝，禁止截断后推断唯一。HTTP 没有扩容参数，治理视图和维护批量上限不变。
 
 ## 输出、分页与失败
 

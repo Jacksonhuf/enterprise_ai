@@ -1,5 +1,7 @@
 # ① F/G 前端、应用与权限 · V0.14 开发提示词
 
+当前本机演示使用供应链 2.0.0 和 B1 1.3.0。[本机发布记录](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-release.md) · [F/G 业务用例与期望结果 HTML](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-business-cases.html)。F 应用接入后按用例联调，页面中的期望留给验收方。
+
 在 `C:\team-project` 打开 Codex，复制下方整个文本块。各组并行，按结果验收，负责人自行决定实现顺序。
 
 ```text
@@ -20,8 +22,9 @@
 - workbench-cases.json
 业务决策已更新，按以下结果开发。
 Q1　所有同租户的有效登录用户都能查看和编辑本租户全部业务资产工作稿，创建者、岗位、业务域和有无新建权限均不限制该操作。查看界面保持只读，点击编辑后允许保存。编辑不能更改责任人，保留实际修改人与并发审计。未登录、会话失效、跨租户仍拒绝。创建、正式版修订、审核、启停、引用目标及数据与执行权限独立。不可因单个目标受限而阻止其他正文的读写。
-Q2　有创建权的用户只提供非空名称、业务域、类型即可存工作稿。跨会话回读。正式校验不放宽，工作稿不进入普通消费或执行。
-Q3　不适用的组合政策后议，NOT_APPLICABLE 不直接判为满足。与此无关的开发照常推进。
+Q2　一般资产可凭名称、业务域与类型建稿。B2.1 保存前须先选对象，再从该对象、其数据属性或关联生效指标中选名，禁止手填。定义可空。工作稿跨会话回读，正式校验不放宽，工作稿不进入普通消费或执行。
+Q3　按《业务决策与验收边界》P6-3 的已确认组合口径处理，保留 NOT_APPLICABLE 明细，不能直接判为满足。
+供应链 P2 交接目录为 R/modules/ontologymodel/docs/07-optimization/workbench-v0.14。先读 supply-chain-P2-release.md，核对本机资产索引 supply-chain-P2-catalog.json。业务验收使用 supply-chain-P2-business-cases.html，期望结果仅供独立判定。先验 A4 业务域 supply-chain 和标签 supply-chain-p2，再验 C1 来源及资源。业务资产编辑发布先保存、待生效详情直接发布，分别验权和留证。前端按用户及应用实际范围查询，不能用样本替代接口。
 工作台 0.14.0 为开发协作规格，五个操作只覆盖业务经验和 B1 精确引用，其余需求按专业定义实现。不得把样本测试成功表述为真实上线。
 
 一、修改范围

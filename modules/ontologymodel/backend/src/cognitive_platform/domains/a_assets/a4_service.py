@@ -21,7 +21,7 @@ from .a4_bundle import assemble
 from .a4_model import (
     A4Error, AssociationKind, ConsumerContextQuery, ContextLevel, ContextQuery, DirectAssociation, DiscoverQuery,
     ContextBudget, ContextReference, ExactReference, ExecutionCandidate, KnowledgeQuery,
-    MAX_CANDIDATES, MAX_LINKS, MAX_RESPONSE_BYTES, OBSERVATION_SECONDS, Status, View, asset_key,
+    MAX_CANDIDATES, MAX_DISCOVERY_IDS, MAX_LINKS, MAX_RESPONSE_BYTES, OBSERVATION_SECONDS, Status, View, asset_key,
 )
 from .a4_rank import ambiguous, rank, reference
 from .a6_model import ConsumerDependency, LifecycleStatus
@@ -201,10 +201,7 @@ class A4Service:
                 continue
             selected.append(asset_id)
 
-        rows = observe.need(self._assets.list_assets, tuple(selected)) if selected else ()
-        by_id = {asset.asset_id: asset for asset in rows}
-        if len(by_id) != len(rows) or not by_id.keys() <= set(selected):
-            raise A4Error("UNAVAILABLE")
+        by_id = self._catalog_rows(observe, tuple(selected))
         status = Status.EFFECTIVE if query.view is View.CONSUMER else query.status
         visible = []
         for asset_id in selected:
@@ -243,9 +240,21 @@ class A4Service:
         if self._discovery_scope is None:
             raise A4Error("UNAVAILABLE")
         values = observe.need(self._discovery_scope.asset_ids, view)
-        if type(values) is not tuple or len(values) > MAX_CANDIDATES or not all(asset_key(value) for value in values):
+        batched = getattr(self._discovery_scope, "batched_discovery", False) is True and view is View.CONSUMER
+        limit = MAX_DISCOVERY_IDS if batched else MAX_CANDIDATES
+        if type(values) is not tuple or len(values) > limit or not all(asset_key(value) for value in values):
             raise A4Error("UNAVAILABLE")
         return tuple(sorted(set(values)))
+
+    def _catalog_rows(self, observe, candidates):
+        result = {}
+        for start in range(0, len(candidates), MAX_CANDIDATES):
+            batch = candidates[start:start + MAX_CANDIDATES]
+            for asset in observe.need(self._assets.list_assets, batch):
+                if asset.asset_id not in batch or asset.asset_id in result:
+                    raise A4Error("UNAVAILABLE")
+                result[asset.asset_id] = asset
+        return result
 
     def _document(self, observe, asset, event, *, require_content=False):
         self._check_binding(asset, event)
@@ -286,13 +295,16 @@ class A4Service:
                            if observe.allows("a4.discover", "a4.catalog", _scope(asset_id))
                            and observe.allows("a123.read", "a123.asset", _scope(asset_id))
                            and observe.allows("a6.read", "a6.lifecycle", _scope(asset_id)))
-        rows = observe.need(self._assets.list_assets, candidates) if candidates else ()
-        keys = {asset.asset_id for asset in rows}
-        if len(keys) != len(rows) or not keys <= set(candidates):
-            raise A4Error("UNAVAILABLE")
+        rows = self._catalog_rows(observe, candidates).values()
         rows = [asset for asset in rows if self._supported(asset.snapshot.ref.kind) and _matches(asset, query)]
         ids = tuple(asset.asset_id for asset in rows if asset.snapshot.ref.kind is not AssetKind.C1_RESOURCE)
-        events = observe.need(self._lifecycle.get_lifecycles, ids) if ids else {}
+        events = {}
+        for start in range(0, len(ids), MAX_CANDIDATES):
+            batch = ids[start:start + MAX_CANDIDATES]
+            current = observe.need(self._lifecycle.get_lifecycles, batch)
+            if not current.keys() <= set(batch):
+                raise A4Error("UNAVAILABLE")
+            events.update(current)
         docs, versions = {}, {}
         for asset in rows:
             try:

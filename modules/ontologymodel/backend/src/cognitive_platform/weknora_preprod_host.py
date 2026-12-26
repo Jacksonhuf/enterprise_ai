@@ -26,7 +26,7 @@ from cognitive_platform.abc_provider import (
     AbcConnections, AbcProviders, B2Dependencies, B3Dependencies, build_abc_providers,
 )
 from cognitive_platform.composition import TrustedHttpRuntime
-from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, View, asset_key
+from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, MAX_DISCOVERY_IDS, View, asset_key
 from cognitive_platform.domains.a_assets.a6_service import (
     ReviewClaim,
     ReviewDecision,
@@ -514,7 +514,7 @@ class ExplicitGrantPolicy:
         prefix = "a1/asset/"
         assets = tuple(sorted(scope.removeprefix(prefix)
                               for scope in frozenset.intersection(*allowed) if scope.startswith(prefix)))
-        if len(assets) > MAX_CANDIDATES:
+        if len(assets) > MAX_DISCOVERY_IDS:
             raise A4Error("UNAVAILABLE")
         return assets
 
@@ -547,6 +547,8 @@ class ExplicitGrantPolicy:
 
 
 class PreprodDiscoveryScope:
+    batched_discovery = True
+
     def __init__(self, authority: WeKnoraAuthority, policy: ExplicitGrantPolicy):
         self._authority = authority
         self._policy = policy

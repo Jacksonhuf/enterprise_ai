@@ -57,18 +57,19 @@ def iri(label, key):
     return INSTANCE_NS + label + "/" + quote(key, safe="")
 
 
-def project(data, manifest):
+def project(data, manifest, *, tables=TABLES):
     dataset, batch = manifest["version"], manifest["observation"]["batch"]
     nodes, edges = [], []
     for table, kind in LABELS.items():
-        key = TABLES[table].key
+        key = tables[table].key
         for row in data[table]:
             labels = [kind]
             if table == "items":
                 labels += [label for field, label in (("is_finished", "FinishedItem"), ("is_component", "ComponentItem"))
                            if row[field]]
             props = {column.name: (str(row[column.name]) if column.sql_type.startswith("DECIMAL")
-                                   else row[column.name]) for column in TABLES[table].columns}
+                                   else row[column.name]) for column in tables[table].columns
+                     if row[column.name] is not None}
             nodes.append({"iri": iri(kind, row[key]), "labels": labels, "source": {"table": table, "key": row[key]},
                           "properties": props})
     for table, column, target, predicate, forwards in RELATIONS:

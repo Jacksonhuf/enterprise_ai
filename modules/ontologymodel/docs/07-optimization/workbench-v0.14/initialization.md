@@ -2,6 +2,8 @@
 
 [总体方案](README.md) · [D/E 场景配合](../../../../../ontoexec/docs/workbench-v0.14/initialization.md)
 
+2026-12-26 [供应链 P2 专题](supply-chain-P2.md)已在演示环境原位应用。[实库盘点与变更](supply-chain-P2-1-inventory.md) · [本机发布记录](supply-chain-P2-release.md) · [F/G 业务用例与期望结果 HTML](supply-chain-P2-business-cases.html)。下表 P2 指此前的 B1 工作台阶段。
+
 ## 分阶段核查，最后统一优化
 
 后续各阶段核查发现的供应链问题统一追加到[待优化清单](supply-chain-issues.md)。下表是核查范围。阶段内推进通用能力、隔离验证和证据整理，供应链资产、数据与预期的实际调整留到最后统一评审。

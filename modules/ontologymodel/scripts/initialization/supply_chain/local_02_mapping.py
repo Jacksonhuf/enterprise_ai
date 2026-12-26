@@ -98,10 +98,16 @@ def candidate():
     return value
 
 
-def catalog_ids(connections):
+def catalog_ids(connections, *, verification=False):
     # A5Service.list requires a bounded ID set. The local A5 scope provider reads identifiers only.
     with connections("a5") as connection, connection.cursor() as cursor:
-        cursor.execute("SELECT mapping_id FROM a5_mapping ORDER BY mapping_id LIMIT 6")
+        if verification:
+            ids = (TARGET, GRAPH_TARGET, RESULT_TARGET, STOCK_TARGET, EVIDENCE_TARGET)
+            cursor.execute("SELECT mapping_id FROM a5_mapping WHERE mapping_id IN (%s,%s,%s,%s,%s) ORDER BY mapping_id",
+                           ids)
+        else:
+            # Keep the original duplicate guard for registration, approval and publication.
+            cursor.execute("SELECT mapping_id FROM a5_mapping ORDER BY mapping_id LIMIT 6")
         return tuple(bytes(row[0]).decode("ascii") for row in cursor.fetchall())
 
 
@@ -283,8 +289,8 @@ class LocalMapping:
         return A5Service(a5_mysql.MySQLRepository(lambda: connections("a5")), b1=active.b1, c1=self.c1,
                          structure=self.structure, publication_version=effective.resolve, **active.providers)
 
-    def inspect(self):
-        ids = catalog_ids(self.connections)
+    def inspect(self, *, verification=False):
+        ids = catalog_ids(self.connections, verification=verification)
         require(not set(ids) - {TARGET, GRAPH_TARGET, RESULT_TARGET, STOCK_TARGET, EVIDENCE_TARGET}, "Additional catalog IDs require explicit read scope before deduplication")
         self.authority.allow("a5.read", "a5.mapping", f"a5/mapping/{TARGET}", RESOURCE_SCOPE)
         rows = self.reader.list(self.evidence, (TARGET,))
@@ -319,7 +325,7 @@ class LocalMapping:
         self.authority.allow("a5.validate", "a5.mapping", f"a5/mapping/{mapping_id}", RESOURCE_SCOPE)
         require(self.reader.validate(self.evidence, mapping_id, self.value) == (), "Invalid A5 candidate")
 
-    def denied_publish(self, snapshot, release):
+    def denied_publish(self, snapshot, release, *, verification=False):
         mapping_id = snapshot.mapping_id
         for principal in (self.authority.app, self.authority.user):
             policy = self.authority.policy[principal]
@@ -335,7 +341,8 @@ class LocalMapping:
                     raise ValueError("Single-principal publication accepted")
             finally:
                 policy.pop(("a5.publish", "a5.mapping"))
-            require(self.inspect() == (snapshot, release), "Formal state changed during denial check")
+            require(self.inspect(verification=verification) == (snapshot, release),
+                    "Formal state changed during denial check")
 
     def write(self, snapshot, release):
         require(release is None, "Refuse to replace a release")
@@ -369,7 +376,7 @@ class LocalMapping:
         return current, formal
 
     def run(self, mode, phase):
-        snapshot, release = self.inspect()
+        snapshot, release = self.inspect(verification=mode == "verify")
         self.validate(snapshot.mapping_id if snapshot else TARGET)
         before = dict(revision=snapshot.revision if snapshot else None,
                       formal=release.model_dump() if release else None)
@@ -390,7 +397,7 @@ class LocalMapping:
             require(release is not None, "Formal release missing")
         approval_ref = None
         if snapshot:
-            self.denied_publish(snapshot, release)
+            self.denied_publish(snapshot, release, verification=mode == "verify")
             denials += 2
             if APPROVAL.exists():
                 record = read_record(APPROVAL)
@@ -409,7 +416,7 @@ class LocalMapping:
                     "Formal derivation input differs")
             require(approval_ref is not None, "No independent local approval for existing release")
         check_upstream(self.activation)
-        require(self.inspect() == (snapshot, release), "State changed during verification")
+        require(self.inspect(verification=mode == "verify") == (snapshot, release), "State changed during verification")
         return dict(before=before, mapping_id=snapshot.mapping_id if snapshot else TARGET,
                     revision=snapshot.revision if snapshot else None, candidate=CANDIDATE,
                     native=NATIVE, structure=STRUCTURE, approval=approval_ref,

@@ -105,8 +105,10 @@ PURPOSE = {"fulfilment": "承诺及履约指标", "stock-and-purchasing": "库�
            "product-structure": "工厂与版本化 BOM/替代", "constraints": "合同、供货资格、质量认证"}
 
 
-def catalog(manifest):
+def catalog(manifest, *, schema=None):
     from ..business_data.schema import TABLES
+
+    definitions = TABLES if schema is None else schema
 
     mappings = {}
     for group, tables in RELATIONAL.items():
@@ -136,7 +138,7 @@ def catalog(manifest):
                                                "graph_storage": ("decimal-string" if column.sql_type.startswith("DECIMAL")
                                                                  else "iso-date-string" if column.sql_type == "DATE"
                                                                  else "native")}
-                                              for column in TABLES[table].columns]}
+                                              for column in definitions[table].columns]}
                        for table in tables},
             "relationships": [{"source": table, "field": column, "target": target, "type": predicate,
                                "iri": str(SC[predicate]), "forward": forwards}

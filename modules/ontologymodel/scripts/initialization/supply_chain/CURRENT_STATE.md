@@ -1,5 +1,9 @@
 # T04 ABC 当前运行状态
 
+## 2026-12-26 ｜供应链 P2 原位升级与正式发布
+
+当前 [2.0.0 / B1 1.3.0](package_v2/manifest.json) 已原位应用，含四月和六月样本、工单冻结和采购观察。33 张业务源表、16 张事实及结果表，Neo4j 199 节点、311 关系。C1 本版 4 来源、50 资源。31 项 A5 映射已发布，三组关系映射的 C2 均已激活。A4 按 supply-chain-p2 筛选返回 1 模型和 31 项业务资产。[本机发布记录](../../../docs/07-optimization/workbench-v0.14/supply-chain-P2-release.md) · [F/G 业务用例与期望结果 HTML](../../../docs/07-optimization/workbench-v0.14/supply-chain-P2-business-cases.html)。下方为历史记录。
+
 ## 2026-12-13（Asia/Shanghai）｜05O 受控增量及移交状态
 
 [交付导航](../../../docs/07-optimization/T04_ABC优化成果总览与交付导航.md) · [验收与审批](../../../docs/07-optimization/06-execution-records/T04-05O_ABC优化最终收口与正式工程基线交付执行报告.md) · [操作指南](README.md) · [IF 交接](../../../docs/07-optimization/02-impact-analysis/T04-03_接口变更与跨模块协作台账.md)。受控增量已写入根架构 §15 和修订登记 §0.4。实际团队联调及 GATE2 未验。下方历史“未启动”按当时状态解释。

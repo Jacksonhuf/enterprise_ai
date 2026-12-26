@@ -1,5 +1,9 @@
 # P0-06 · D/E 接口差异与兼容清单
 
+## 供应链 P2 · 本机记录及 F/G 验收入口
+
+[发布与复验记录](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-release.md) · [资产索引](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-catalog.json) · [业务用例与期望结果 HTML](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/supply-chain-P2-business-cases.html)。6 项 FACTS 和 1 项 RESULT 指标已完成工作台绑定及回读，8 项规则比较已核对的输入。即时可用量不含在途，不能代替预计可用量。当前 B3.2 为两步核查方法，原六步作为扩展验收目标。F 经 A4 确认身份与输入，D 只接收结构化单能力请求。运行时复核授权、来源与批次，缺少证据即停止。真实应用调用与 D 执行回执另验，排程、分配、预测和评分待后续 E 专题。
+
 ## 查询专题 P1 · 交 F/G 评审
 
 [P1-3 调用顺序及能力边界](P1-semantic-query.md)已按提供方验收结果更新。F/G 接入重点为双版本选择、游标续取、授权复核和可信步骤凭据。真实组件与隔离样本的验证范围见[验收记录](../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P1-3-acceptance.md)。

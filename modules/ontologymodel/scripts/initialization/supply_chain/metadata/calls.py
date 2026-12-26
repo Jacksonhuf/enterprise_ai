@@ -1,9 +1,19 @@
 """Model-only builders and the ordered protocol for a separately approved LOCAL run."""
 
 from base64 import b64encode
+from dataclasses import asdict
 
 from ..business_data.schema import TABLES
 from ..graph_data.projection import LABELS, RELATIONS
+
+
+def matches_initial_source(row, source):
+    return row == {**asdict(source), "revision": 1, "enabled": True}
+
+
+def matches_location(actual, expected):
+    # Earlier registrations omitted only the optional description.
+    return {"description": None, **actual} == {"description": None, **expected}
 
 
 def authoring_request(manifest, member, content):
@@ -16,11 +26,11 @@ def authoring_request(manifest, member, content):
                        }])
 
 
-def resource_catalog(manifest):
+def resource_catalog(manifest, *, tables=TABLES):
     raw, facts = (manifest["schemas"][name] for name in ("source", "facts"))
-    source_resources = [f"erp.{table}" for table in TABLES]
+    source_resources = [f"erp.{table}" for table in tables]
     resources = []
-    for table, spec in TABLES.items():
+    for table, spec in tables.items():
         for source, schema in (("erp", raw), ("facts", facts)):
             if source == "facts" and table not in manifest["facts"]:
                 continue

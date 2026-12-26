@@ -1,0 +1,578 @@
+{
+  "available": {
+    "axes": [
+      "plant_id",
+      "item_id",
+      "storage_location"
+    ],
+    "form": {
+      "date_policy": "NONE",
+      "definition": "按工厂、物料、库位统计各厂基准时点的各库位现货减预留后逐行取非负值，不含在途，未扣安全库存。四月 PLANT1 与六月 P-N、P-S 分开解读。",
+      "domain": "supply-chain",
+      "execution_version": 3,
+      "kind": "B2_METRIC",
+      "name": "库存即时可用量",
+      "scale": 4,
+      "source": {
+        "dimensions": [
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_plant_id",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_item_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#storage_location",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          }
+        ],
+        "expression": {
+          "collection": "INDEPENDENT",
+          "field": {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#nonnegative_stock_balance",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          "id": "available_qty",
+          "op": "SUM",
+          "unit": "EA"
+        },
+        "mode": "FACTS"
+      },
+      "subject": {
+        "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+        "domain": "supply-chain",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Inventory",
+        "kind": "CLASS",
+        "model": "supply-chain",
+        "source": "B1",
+        "version": "1.3.0"
+      },
+      "unit": "EA"
+    },
+    "group": "stock-and-purchasing",
+    "table": "inventory"
+  },
+  "onhand": {
+    "axes": [
+      "plant_id",
+      "item_id",
+      "storage_location"
+    ],
+    "form": {
+      "date_policy": "NONE",
+      "definition": "按工厂、物料、库位统计各厂基准时点的库位实存量，含已预留部分。四月 PLANT1 与六月 P-N、P-S 分开解读。",
+      "domain": "supply-chain",
+      "execution_version": 3,
+      "kind": "B2_METRIC",
+      "name": "库存现货量",
+      "scale": 4,
+      "source": {
+        "dimensions": [
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_plant_id",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_item_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#storage_location",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          }
+        ],
+        "expression": {
+          "collection": "INDEPENDENT",
+          "field": {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_on_hand",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          "id": "on_hand_qty",
+          "op": "SUM",
+          "unit": "EA"
+        },
+        "mode": "FACTS"
+      },
+      "subject": {
+        "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+        "domain": "supply-chain",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Inventory",
+        "kind": "CLASS",
+        "model": "supply-chain",
+        "source": "B1",
+        "version": "1.3.0"
+      },
+      "unit": "EA"
+    },
+    "group": "stock-and-purchasing",
+    "table": "inventory"
+  },
+  "ordered": {
+    "axes": [
+      "plant_id",
+      "item_id",
+      "order_id"
+    ],
+    "form": {
+      "date_policy": "FIELD",
+      "definition": "按要求交付日汇总客户订单数量，含已交付单，未扣已交量。",
+      "domain": "supply-chain",
+      "execution_version": 3,
+      "kind": "B2_METRIC",
+      "name": "客户订单需求量",
+      "scale": 4,
+      "source": {
+        "date_field": {
+          "field": {
+            "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+            "domain": "supply-chain",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#requested_date",
+            "kind": "DATATYPE_PROPERTY",
+            "model": "supply-chain",
+            "source": "B1",
+            "version": "1.3.0"
+          }
+        },
+        "dimensions": [
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#order_plant_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#order_item_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#order_id",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          }
+        ],
+        "expression": {
+          "collection": "INDEPENDENT",
+          "field": {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#quantity",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          "id": "quantity",
+          "op": "SUM",
+          "unit": "EA"
+        },
+        "mode": "FACTS"
+      },
+      "subject": {
+        "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+        "domain": "supply-chain",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerOrder",
+        "kind": "CLASS",
+        "model": "supply-chain",
+        "source": "B1",
+        "version": "1.3.0"
+      },
+      "unit": "EA"
+    },
+    "group": "fulfilment",
+    "table": "customer_orders"
+  },
+  "otd": {
+    "axes": [
+      "plant_id",
+      "customer_grade"
+    ],
+    "form": {
+      "date_policy": "FIELD",
+      "definition": "六月北厂战略客户按承诺日归属，取每单最终承诺，按时单数除以到期单数。仅取已核对的月度结果，禁止累计百分比。",
+      "domain": "supply-chain",
+      "execution_version": 3,
+      "kind": "B2_METRIC",
+      "name": "战略客户准时交付率",
+      "scale": 2,
+      "source": {
+        "batch": "t04-otd-20260702-v1",
+        "date_column": "period_start",
+        "dimensions": [
+          "plant_id",
+          "customer_grade"
+        ],
+        "grain": [
+          "plant_id",
+          "customer_grade",
+          "period_start"
+        ],
+        "measure": "value",
+        "merge": "NONE",
+        "mode": "RESULT",
+        "row_key": [
+          "result_id"
+        ],
+        "time_role": "COMMITTED_DATE"
+      },
+      "subject": {
+        "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+        "domain": "supply-chain",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#OTDResult",
+        "kind": "CLASS",
+        "model": "supply-chain",
+        "source": "B1",
+        "version": "1.3.0"
+      },
+      "unit": "%"
+    },
+    "group": "fulfilment",
+    "table": "metric_results"
+  },
+  "outstanding": {
+    "axes": [
+      "plant_id",
+      "item_id",
+      "po_id"
+    ],
+    "form": {
+      "date_policy": "NONE",
+      "definition": "基准时点订购量减已收量。不得与同一采购行的在途拆分重复相加。",
+      "domain": "supply-chain",
+      "execution_version": 3,
+      "kind": "B2_METRIC",
+      "name": "采购未收数量",
+      "scale": 4,
+      "source": {
+        "dimensions": [
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_plant_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_item_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          }
+        ],
+        "expression": {
+          "left": {
+            "collection": "INDEPENDENT",
+            "field": {
+              "field": {
+                "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+                "domain": "supply-chain",
+                "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_ordered",
+                "kind": "DATATYPE_PROPERTY",
+                "model": "supply-chain",
+                "source": "B1",
+                "version": "1.3.0"
+              }
+            },
+            "id": "ordered_quantity",
+            "op": "SUM",
+            "unit": "EA"
+          },
+          "op": "SUB",
+          "right": {
+            "collection": "INDEPENDENT",
+            "field": {
+              "field": {
+                "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+                "domain": "supply-chain",
+                "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_received",
+                "kind": "DATATYPE_PROPERTY",
+                "model": "supply-chain",
+                "source": "B1",
+                "version": "1.3.0"
+              }
+            },
+            "id": "received_quantity",
+            "op": "SUM",
+            "unit": "EA"
+          }
+        },
+        "mode": "FACTS"
+      },
+      "subject": {
+        "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+        "domain": "supply-chain",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseOrder",
+        "kind": "CLASS",
+        "model": "supply-chain",
+        "source": "B1",
+        "version": "1.3.0"
+      },
+      "unit": "EA"
+    },
+    "group": "stock-and-purchasing",
+    "table": "purchase_orders"
+  },
+  "planned": {
+    "axes": [
+      "plant_id",
+      "item_id",
+      "prod_order_id"
+    ],
+    "form": {
+      "date_policy": "NONE",
+      "definition": "按工厂、物料和工单汇总计划量，包含各状态工单，不能代替完工量。",
+      "domain": "supply-chain",
+      "execution_version": 3,
+      "kind": "B2_METRIC",
+      "name": "工单计划生产量",
+      "scale": 4,
+      "source": {
+        "dimensions": [
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_plant_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_item_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_id",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          }
+        ],
+        "expression": {
+          "collection": "INDEPENDENT",
+          "field": {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#planned_quantity",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          "id": "quantity",
+          "op": "SUM",
+          "unit": "EA"
+        },
+        "mode": "FACTS"
+      },
+      "subject": {
+        "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+        "domain": "supply-chain",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#ProductionOrder",
+        "kind": "CLASS",
+        "model": "supply-chain",
+        "source": "B1",
+        "version": "1.3.0"
+      },
+      "unit": "EA"
+    },
+    "group": "production-and-capacity",
+    "table": "production_orders"
+  },
+  "reserved": {
+    "axes": [
+      "plant_id",
+      "item_id",
+      "storage_location"
+    ],
+    "form": {
+      "date_policy": "NONE",
+      "definition": "按工厂、物料、库位统计各厂基准时点的其他需求已占用量，可超过实存。四月 PLANT1 与六月 P-N、P-S 分开解读。",
+      "domain": "supply-chain",
+      "execution_version": 3,
+      "kind": "B2_METRIC",
+      "name": "库存预留量",
+      "scale": 4,
+      "source": {
+        "dimensions": [
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_plant_id",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_item_key",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#storage_location",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          }
+        ],
+        "expression": {
+          "collection": "INDEPENDENT",
+          "field": {
+            "field": {
+              "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+              "domain": "supply-chain",
+              "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_reserved",
+              "kind": "DATATYPE_PROPERTY",
+              "model": "supply-chain",
+              "source": "B1",
+              "version": "1.3.0"
+            }
+          },
+          "id": "reserved_qty",
+          "op": "SUM",
+          "unit": "EA"
+        },
+        "mode": "FACTS"
+      },
+      "subject": {
+        "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+        "domain": "supply-chain",
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Inventory",
+        "kind": "CLASS",
+        "model": "supply-chain",
+        "source": "B1",
+        "version": "1.3.0"
+      },
+      "unit": "EA"
+    },
+    "group": "stock-and-purchasing",
+    "table": "inventory"
+  }
+}

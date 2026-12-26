@@ -1,5 +1,11 @@
 # 认知资产工作台 V0.14 · ABC 后端 P0 实施方案
 
+[本机发布记录](supply-chain-P2-release.md) · [F/G 业务用例与期望结果 HTML](supply-chain-P2-business-cases.html)。本版筛选标签为 `supply-chain-p2`。
+
+[供应链 P2 · 已确认方案与三单元计划](supply-chain-P2.md) · [实库盘点与原位升级](supply-chain-P2-1-inventory.md) · [四月场景及问答](supply-chain-P2-1-scenarios.md) · [SCU-01～54](supply-chain-issues.md)。与早期 B1 专题 P2 分开。
+
+**独立后续专项 · A4 大规模资产查询性能 · DEFERRED**　接续 [SCU-46 及首轮测量](supply-chain-P2-1.md)。保持当前 A1/A6 单批 32、A4 候选上限 64。后续单独评估授权范围下的摘要发现、精确详情按需获取、搜索投影复用和分批读取。比较 32～256 项、冷暖缓存、并发、往返和 p50/p95，复验撤权、版本漂移和完整消歧。本次供应链包不扩大上限，不引入索引或缓存。
+
 [接口差异](interfaces.md) · [初始化调整原则](initialization.md) · [P1 任务书](P1.md) · [D/E 配套方案](../../../../../ontoexec/docs/workbench-v0.14/README.md)
 
 [Issue #478](https://github.com/Jacksonhuf/enterprise_ai/issues/478) · 工程基点 `01cbae76` · P0-06～08 方案基线。[P2 任务与实施记录](P2.md) · P1 开发与验证状态见 [实施记录](P1.md#工作台-http-提供方与交接)。
