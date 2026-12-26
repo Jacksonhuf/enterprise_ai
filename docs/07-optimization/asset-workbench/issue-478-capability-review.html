@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从专用处理器到正式定义驱动执行 · #478 工作台能力对比</title>
+<style>
+:root{--ink:#102e36;--teal:#006b61;--sea:#0b7566;--slate:#456166;--line:#d7e2e1;--back:#f0f6f4;--mist:#e4f3ec;--warm:#fff3dd;--rust:#8d460f;--soft:#f7f9f8;--white:#fff;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:76px;scroll-behavior:smooth}
+body{margin:0;font:16px/1.75 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:var(--ink);background:white;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0}
+h1,h2,h3,h4,strong,b,th{font-weight:700}
+h1,h2,h3,h4{line-height:1.33;text-wrap:balance}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:#083939}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #d59137;outline-offset:4px}
+button{font:inherit;color:inherit;cursor:pointer}
+code,.mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+code{font-size:.92em;overflow-wrap:anywhere}
+::selection{color:#092b2d;background:#bcefe0}
+.wrap{width:min(1136px,89%);margin-inline:auto}
+.bar{position:sticky;top:0;background:#fffffffa;border-bottom:1px solid var(--line);z-index:5}
+.bar .wrap,.brand,nav,.print,.label,.caption,.case-id,.choice,.type,.mark,.folio{display:flex;align-items:center}
+.bar .wrap{height:69px;justify-content:space-between;gap:18px}
+.brand{gap:10px;font-weight:700;line-height:1.3;white-space:nowrap}
+.brand small{color:var(--teal);font:600 14px var(--mono);margin-left:2px}
+.brand svg{width:30px;height:30px}
+nav{height:100%;gap:clamp(14px,2.3vw,34px)}
+nav a{color:var(--slate);font-size:14px;text-decoration:none;position:relative;padding:20px 0;white-space:nowrap}
+nav a[aria-current]{color:var(--teal);font-weight:700}
+nav a[aria-current]:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--teal)}
+.print{background:white;border:1px solid #b7caca;border-radius:7px;padding:7px 13px;gap:8px;font-size:14px;line-height:1.5;white-space:nowrap}
+.print:hover{background:var(--back)}
+.hero{background:linear-gradient(115deg,#f3f8f5 15%,#e3f2ef 100%);border-bottom:1px solid var(--line)}
+.intro{padding:62px 0 52px;display:grid;grid-template-columns:1.24fr 1fr;align-items:center;gap:6%}
+.label,.case-id,.caption,.mark{gap:10px;font-size:13px;font-weight:650;color:var(--teal)}
+.label{letter-spacing:.06em}
+.label:before,.case-id:before{content:"";width:24px;height:2px;background:currentColor}
+h1{font-size:clamp(36px,4.2vw,61px);letter-spacing:-.045em;line-height:1.23;margin:22px 0 19px}
+h1 em{font-style:normal;color:var(--teal)}
+.lead{font-size:18px;line-height:1.85;color:#294c50;max-width:35em}
+.caption{margin-top:23px;gap:13px;font-weight:500;color:var(--slate);flex-wrap:wrap}
+.caption span+span{border-left:1px solid #afc7c3;padding-left:13px}
+.hero-chart{background:#103a3d;color:white;padding:28px 31px;border-radius:18px;box-shadow:0 13px 28px #16444412}
+.hstat{display:flex;justify-content:space-between;gap:14px;align-items:center;color:#ccebe5;font-size:14px}
+.hstat .mono{font-size:12px;letter-spacing:.12em}
+.total{display:flex;align-items:baseline;gap:16px;margin:13px 0 19px}
+.total b{font:600 60px/1.16 var(--mono);letter-spacing:-.06em;color:#baf1d0}
+.total span,.hero-chart figcaption{color:#d2e9e4;font-size:14px}
+.viz{display:grid;grid-template-columns:3.5em 1fr auto;align-items:center;gap:12px;font-size:14px;margin-top:10px}
+.cells{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.cells i{height:18px;border-radius:3px;background:#88dfbd}
+.cells .late{background:repeating-linear-gradient(135deg,#ffcb7a 0 4px,#906334 4px 6px)}
+.hero-chart figcaption{border-top:1px solid #3b6060;margin-top:21px;padding-top:15px;line-height:1.65}
+.hero-chart figcaption a{color:inherit}
+.page{padding:57px 0;border-bottom:1px solid var(--line)}
+.heading{display:flex;gap:18px;align-items:baseline;margin-bottom:16px}
+.num{font-size:23px;font-weight:600;color:var(--teal);letter-spacing:-.02em}
+h2{font-size:clamp(26px,2.5vw,34px);letter-spacing:-.03em}
+h3{font-size:23px;letter-spacing:-.018em}
+h4{font-size:17px}
+p{overflow-wrap:anywhere}
+.summary{font-size:17px;color:var(--slate);max-width:58em}
+.baseline{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin:28px 0}
+.baseline article{border-top:2px solid var(--line);padding-top:19px}
+.baseline h3{font-size:19px;margin:0 0 9px}
+.baseline p,.note,.small,.scenario p,.stages p,.actions p,.legend,.text p{color:var(--slate);font-size:15px}
+.note{border-left:3px solid var(--teal);background:var(--back);padding:15px 20px}
+.note b,.small b,.scenario b,.actions b,.text b{color:var(--ink)}
+.note.warm{background:#ffF7e9;border-color:#cc8a38}
+.tinted{background:var(--soft)}
+.scenario{margin-top:32px;background:white;border:1px solid var(--line);border-radius:14px;padding:30px 34px}
+.scenario h3{margin:7px 0 16px}
+.case-id{font-size:13px;letter-spacing:.035em}
+.case-id:before{width:14px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin:18px 0 24px}
+.compare>div+div{padding-left:30px;border-left:1px solid var(--line)}
+.compare h4{margin-bottom:6px}
+.compare>div+div h4{color:var(--teal)}
+.lab{border-radius:10px;background:#f0f6f4;padding:20px 23px;margin:20px 0 14px}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.controls strong{font-size:16px}
+.controls small{font-size:13px;color:var(--slate);display:block;margin-top:2px}
+.choice{background:#fff;border:1px solid #c2d6d2;border-radius:8px;padding:3px;gap:3px;flex-wrap:wrap}
+.choice button{font-size:14px;line-height:1.5;border:0;border-radius:5px;padding:7px 14px;background:none;font-weight:600;color:#3f6060}
+.choice button:hover{background:var(--back)}
+.choice button[aria-pressed=true]{background:var(--teal);color:white}
+.data{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:19px 0}
+.rate{border-top:1px solid #c6dcd5;padding-top:12px}
+.rate span,.rate small{display:block;color:var(--slate);font-size:14px}
+.rate strong{display:block;font-size:21px;color:var(--teal);line-height:1.4;margin:5px 0;font-variant-numeric:tabular-nums}
+.rate strong.low{color:var(--rust)}
+.scenario>.lab~p+p{margin-top:6px}
+.lab .out{font-size:15px;color:#164741;background:#fff;padding:12px 15px;border-radius:6px}
+.lab .legend{margin-top:10px;font-size:13px}
+.scenario .small,.small{font-size:14px}
+.flowline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:#164741;font-weight:650;margin:13px 0}
+.flowline i{font-style:normal;color:var(--teal);font-weight:400}
+.flowline b{background:white;border:1px solid #c3dbd4;border-radius:6px;padding:4px 12px}
+.factory{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;margin-top:14px;align-items:center}
+.factory output{display:block;background:white;border-radius:7px;padding:16px 18px;min-height:118px}
+.factory output strong{font-size:22px;display:block;margin-bottom:5px;color:var(--teal)}
+.factory output span{color:var(--slate);font-size:14px}
+.factory table{font-size:14px}
+.factory td,.factory th{padding:5px 8px;border-bottom:1px solid #d2e1dd}
+.factory th{color:var(--slate);font-size:13px}
+.factory tr:last-child td{border-bottom:none}
+.references{font-size:13px;line-height:1.85;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 18px;margin-top:18px;color:var(--slate)}
+.references a{text-decoration-color:#a1c4bb}
+.stages{padding:0;list-style:none;margin:28px 0;position:relative}
+.stages:before{content:"";position:absolute;top:15px;bottom:24px;left:18px;width:1px;background:#bfd7d2}
+.stages li{display:grid;grid-template-columns:38px 175px 1fr;gap:20px;align-items:start;position:relative;padding-bottom:21px}
+.stages li:last-child{padding-bottom:0}
+.stages .dot{width:37px;height:37px;background:#e1f3eb;color:var(--teal);border-radius:50%;display:grid;place-items:center;font:600 15px var(--mono);border:1px solid #abd7c8}
+.stages h4{padding-top:6px}
+.stages p{border-bottom:1px solid var(--line);padding:4px 0 18px}
+.stages li:last-child p{border-bottom:none;padding-bottom:0}
+.limits{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin:26px 0 16px}
+.limits h4{margin-bottom:7px}
+.limits>div{padding:22px 24px;background:var(--back);border-radius:9px}
+.limits>div:nth-child(2){background:#f7f4ed}
+table{border-spacing:0;border-collapse:collapse;width:100%;text-align:left;line-height:1.7}
+td,th{vertical-align:top}
+.matrix{margin:28px 0 20px;font-size:15px}
+.matrix th,.matrix td{padding:15px 16px;border-bottom:1px solid var(--line)}
+.matrix thead th{background:#143f42;color:white;vertical-align:middle}
+.matrix tr>th:first-child{width:14%}
+.matrix tr>td:nth-child(2){width:26%}
+.matrix tr>td:nth-child(3){width:32%;background:#edf7f3;color:#164f46}
+.matrix tbody th{color:#143e42}
+.matrix td{color:#3b565a}
+.matrix tbody tr:hover{background:#f4f7f6}
+.execution-paths{margin:22px 0;border-radius:9px;overflow:hidden}
+.execution-paths div{display:grid;grid-template-columns:1fr 1.45fr auto 1.8fr auto 1.85fr;align-items:center;gap:10px;padding:14px 18px;background:#f0f3f3;color:#3e585d;font-size:15px}
+.execution-paths div+div{color:white;background:#113e40}
+.execution-paths i{font-style:normal}
+.execution-paths div+div i,.execution-paths div+div b{color:#a3edce}
+.matrix .key-row th{color:var(--teal);border-left:3px solid var(--teal)}
+.matrix .key-row td{font-weight:600;background:#f2f8f6}
+.matrix .key-row td:nth-child(3){background:#ddf2e9}
+.actions{margin:23px 0 0;padding:0;list-style:none}
+.actions li{display:grid;grid-template-columns:1fr 3.35fr;gap:22px;padding:17px 0;border-top:1px solid var(--line)}
+.actions h4{font-size:16px;padding-top:2px}
+.next{margin-top:33px;font-size:22px}
+.sources{padding:29px 0 45px;font-size:14px;background:var(--soft)}
+summary{font-weight:650;color:var(--teal);cursor:pointer}
+details[open] summary{margin-bottom:15px}
+.src-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 35px}
+.src-grid p{padding:13px 0;border-top:1px solid var(--line);color:var(--slate)}
+.src-grid b{display:block;color:var(--ink)}
+.src-grid a{margin-right:12px;display:inline-block}
+.folio{gap:15px;justify-content:space-between;color:var(--slate);font-size:13px;margin-top:18px}
+.printonly{display:none}
+@media(max-width:990px){
+ .wrap{width:92%}.intro{gap:4%;grid-template-columns:1.12fr 1fr}.hero-chart{padding:22px}
+ .brand small,.print span{display:none}.bar .wrap{gap:10px}.print{padding:9px}
+ .baseline{gap:20px}.compare{gap:20px}.compare>div+div{padding-left:20px}.lead{font-size:16px}
+ .matrix th,.matrix td{padding:12px 10px;font-size:14px}.scenario{padding:26px}
+}
+@media(max-width:760px){
+ html{scroll-padding-top:98px}.bar .wrap{height:auto;display:grid;grid-template-columns:1fr auto;gap:0;padding-top:8px}
+ nav{grid-row:2;grid-column:1/-1;justify-content:space-between;gap:6px}
+ nav a{font-size:13px;padding:9px 0}.brand{font-size:15px}.brand small,.print span{display:inline}
+ .print{padding:5px 9px;font-size:12px}.print svg{width:15px;height:15px}
+ .wrap{width:90%}.intro,.baseline,.compare,.factory,.limits,.src-grid,.actions li{grid-template-columns:1fr}
+ .intro{padding:35px 0;gap:26px}.caption{margin-top:12px;font-size:12px}.hero-chart{padding:21px}
+ h1{font-size:clamp(34px,8.8vw,49px);margin:15px 0}.total b{font-size:48px}
+ .page{padding:35px 0}.heading{gap:10px}.num{font-size:19px}.baseline{margin:20px 0}
+ .scenario{padding:20px 17px;margin-top:20px}.scenario h3{font-size:20px}
+ .compare{gap:15px;margin:15px 0}.compare>div+div{padding-left:0;border:0}
+ .lab{padding:15px;margin:16px 0 12px}.data{grid-template-columns:1fr;gap:9px;margin:14px 0}
+ .rate{display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:4px;padding:9px 0 0}
+ .rate strong{font-size:16px;grid-row:2;margin:0}.rate span{grid-column:1/-1;font-size:13px}
+ .rate small{font-size:13px;text-align:right}
+ .controls .choice:has([data-gate]){grid-template-columns:.83fr 1fr 1.3fr}
+ .controls [data-gate]{padding:6px 1px;font-size:12px}
+ .execution-paths div{grid-template-columns:auto;gap:4px;padding:13px 18px}
+ .execution-paths i{display:none}.execution-paths span:before{content:"→ ";opacity:.75}
+ .matrix .key-row th{color:white}
+ .choice{width:100%;display:grid;grid-template-columns:1fr 1fr}.choice button{padding:7px 6px;font-size:13px}
+ .controls,.factory,.limits,.actions li{gap:12px}.factory output{min-height:0;padding:12px}
+ .flowline{gap:7px}.flowline b{padding:4px 8px}
+ .stages li{grid-template-columns:38px 1fr;gap:6px 12px}.stages p{grid-column:2}
+ .matrix,.matrix tbody,.matrix tr,.matrix th,.matrix td{display:block}
+ .matrix thead{display:none}.matrix tr>th:first-child,.matrix tr>td:nth-child(n){width:auto;border:0}
+ .matrix tbody tr{border:1px solid var(--line);border-radius:9px;margin-bottom:15px;overflow:hidden}
+ .matrix tbody th{background:#143f42;color:white;font-size:16px;padding:10px 15px}
+ .matrix td:before{content:attr(data-label);display:block;font-weight:700;color:var(--ink);margin-bottom:2px}
+ .matrix td{padding:10px 15px}
+ .folio{align-items:flex-start;flex-wrap:wrap}.references{gap:3px 12px}.note{padding:13px 15px}
+}
+@media screen and (max-width:365px){
+ .brand small,.print span{display:none}.print{padding:6px 9px}
+ nav{gap:3px}nav a{font-size:12px}.caption{gap:6px}.caption span+span{padding-left:6px}
+ .hstat{gap:6px}.hstat .mono{font-size:11px}.hero-chart{padding:16px}.viz{gap:6px}
+ .rate{grid-template-columns:1fr}.rate small{text-align:left}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@page{size:A4;margin:14mm 14mm 15mm}
+@media print{
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body{font-size:10pt;line-height:1.58}.wrap{width:100%}.bar,.choice,.print,.sources,.screenonly{display:none!important}
+ .printonly{display:block}.page,.hero{border:0}.page{padding:0}.intro{padding:22px;display:grid;grid-template-columns:1.1fr 1fr;gap:17px}
+ .hero{margin-bottom:28px}.hero-chart{padding:18px;box-shadow:none}.hero-chart figcaption,.hstat,.total span,.caption,.label,.viz,.case-id{font-size:9pt}
+ .hstat .mono{font-size:8pt}.total b{font-size:34px}.total{margin:10px 0}.cells i{height:12px}.hero-chart figcaption{margin-top:12px;padding-top:10px}
+ h1{font-size:30px;margin:14px 0}h2{font-size:22px}h3,.scenario h3,.next{font-size:17px}h4,.compare h4,.actions h4,.baseline h3{font-size:12pt}
+ .lead,.summary,.note,.small,.legend,.scenario p,.stages p,.actions p,.text p{font-size:10pt;line-height:1.6}
+ .num{font-size:18px}.heading{margin-bottom:11px}.caption{margin-top:12px}
+ .baseline{display:block;margin:18px 0}.baseline article{padding:14px 0 12px}
+ .baseline h3{margin-bottom:4px}.note{padding:11px 15px}
+ .tinted{background:white}.scenario{padding:15px 18px;margin:16px 0;border:1px solid var(--line);break-inside:avoid}
+ .scenario h3{margin:4px 0 8px}.compare,.factory,.limits{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+ .compare>div+div{border-left:1px solid var(--line);padding-left:14px}
+ .lab{padding:12px 15px;margin:15px 0 10px}.lab .out{font-size:10pt;padding:9px 12px}
+ .data{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0}.rate{display:block}.rate span,.rate small{font-size:9pt;text-align:left}.rate strong{font-size:13pt}
+ .controls strong{font-size:11pt}.flowline{font-size:9pt}
+ .references{font-size:8.5pt;margin-top:11px}.references a{text-decoration:none}
+ #cases,#design,#comparison,#next,.newpage{break-before:page}
+ .newpage{margin-top:0}.next{margin-top:19px}
+ .stages{margin:22px 0}.stages li{display:grid;grid-template-columns:36px 112px 1fr;gap:12px;padding-bottom:14px}
+ .stages p{grid-column:auto;padding:4px 0 12px}.limits>div{padding:14px}.matrix{display:table;margin:17px 0}
+ .matrix thead{display:table-header-group}.matrix tbody{display:table-row-group}.matrix tr{display:table-row;break-inside:avoid}
+ .matrix tr>th,.matrix tr>td,.matrix tr>td:nth-child(n){display:table-cell;font-size:9.4pt;line-height:1.5;border-bottom:1px solid var(--line);padding:7px 8px}
+ .matrix tr>th:first-child{width:15%}.matrix tr>td:nth-child(2){width:25%}.matrix tr>td:nth-child(3){width:33%}
+ .matrix tbody th{background:white;color:var(--ink);font-size:9.4pt}.matrix td:before{display:none}
+ .execution-paths{margin:15px 0}.execution-paths div{grid-template-columns:1fr 1.45fr auto 1.8fr auto 1.85fr;font-size:9pt;gap:6px;padding:10px 11px}
+ .execution-paths i{display:inline}.execution-paths span:before{content:none}.matrix .key-row th{color:var(--teal)}
+ .matrix tr>th,.matrix tr>td,.matrix tr>td:nth-child(n){padding:6px 7px;font-size:9.1pt}
+ .actions{margin-top:13px}.actions li{grid-template-columns:120px 1fr;gap:12px;padding:11px 0;break-inside:avoid}
+}
+</style>
+</head>
+<body id="top">
+<header class="bar">
+ <div class="wrap">
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#123e40" d="M2 8 18 0 34 8 18 16Z"/><path fill="#2a9b87" d="M2 14 18 22 34 14V21L18 29 2 21Z"/><path fill="#87cdb3" d="M2 25 18 33 34 25V29L18 37 2 29Z"/></svg>认知资产工作台 <small>#478</small></div>
+  <nav aria-label="报告目录"><a href="#overview" aria-current="location">原有问题</a><a href="#cases">业务场景</a><a href="#design">能力升级</a><a href="#comparison">前后对比</a><a href="#next">后续方向</a></nav>
+  <button type="button" class="print" id="print" aria-label="打印或存为 PDF"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM16 11.5h2"/></svg><span>打印 / PDF</span></button>
+ </div>
+</header>
+<main>
+<section id="overview" aria-labelledby="report-title">
+ <div class="hero">
+  <div class="wrap intro">
+   <div>
+    <div class="label">V0.14　·　工作台与确定性执行评估</div>
+    <h1 id="report-title">从专用处理器<br><em>到按正式定义执行</em></h1>
+    <p class="lead"><strong>本轮最具平台价值的变化发生在执行层 D。</strong>在支持的运算和数据范围内，业务人员发布新指标、调整统计口径或规则门槛后，D 能按正式定义执行，无需开发人员为每个指标另写计算程序。</p>
+    <div class="caption"><span><a href="#cases">查看同一批工单的三种结果 ↓</a></span><span>2026.12.26</span></div>
+   </div>
+   <figure class="hero-chart" aria-label="隔离验收中，甲园区两单有一单按时，乙园区八单全部按时。合计十单，九单按时。">
+    <div class="hstat"><b>报修按时完成率</b><span class="mono">隔离实测 · 06 月</span></div>
+    <div class="total"><b>90%</b><span>9 单按时 / 10 单应计</span></div>
+    <div class="viz"><span>甲园区</span><div class="cells" aria-hidden="true"><i></i><i class="late"></i></div><span class="mono">1 / 2</span></div>
+    <div class="viz"><span>乙园区</span><div class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="mono">8 / 8</span></div>
+    <figcaption>按已审核的分子和分母汇总，与逐单去重计算一致。若直接平均两个园区的百分比，只会得到 75%。</figcaption>
+   </figure>
+  </div>
+ </div>
+ <div class="wrap page">
+  <div class="heading"><span class="num">01</span><h2>原有系统能跑既定场景，新增口径却常要改代码</h2></div>
+  <p class="summary">原有系统已经具备资产目录、本体导入、授权和执行证据。关键问题是，业务人员在 B2 中登记了一个新指标，D 能否据此确定从哪里取数、统计哪些记录、怎样汇总，以及哪条规则可以引用结果？</p>
+  <div class="baseline">
+   <article><h3>能登记，业务编写还不连贯</h3><p>已有页面能导入模型、登记资产、下载草稿。业务人员仍需要把指标的统计主体、口径、来源和发布审核串起来，才能将修改交给其他人继续使用。</p></article>
+   <article><h3>登记了指标，D 仍可能算不了</h3><p>原有 D 按指标或规则标识查找已注册的处理函数。超出函数预设的口径时，即使业务定义完整，开发人员仍要补写逻辑并接入执行入口。</p></article>
+   <article><h3>能查到，结果未必能继续用</h3><p>目录命中、查询到一个数值、规则可引用这个数值，是三个不同条件。名称相同也可能对应不同资产，缺少版本、期间和分组键就容易误用结果。</p></article>
+  </div>
+  <div class="note"><b>比较范围。</b> <a href="https://github.com/Jacksonhuf/enterprise_ai/issues/478">Issue #478</a> 固定的 <a href="https://github.com/Jacksonhuf/enterprise_ai/commit/01cbae761b33ba7bd919db706ebd6e49a8b3bdda">01cbae76</a> 作为优化前的依据。优化后以本地 ABC、D 实现及验收记录为准。当前 Vue 与 Go 代码未变，V0.14 原型描述的目标交互仍需联调。</div>
+  <div class="references">核查依据 <a href="../../../frontend/src/cognara/components/AssetCreationDraft.vue">当前资产登记页</a><a href="../../../frontend/src/cognara/views/OntologyWorkbench.vue">当前本体工作台</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/../target-design/asset_workbench_v0_14.html">V0.14 原型</a><a href="https://github.com/Jacksonhuf/enterprise_ai/blob/01cbae761b33ba7bd919db706ebd6e49a8b3bdda/ontoexec/app/adapters.py#L175">基线处理器</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P1-3-acceptance.md">跨模块验收记录</a></div>
+ </div>
+</section>
+<section class="tinted page" id="cases" aria-labelledby="cases-title">
+ <div class="wrap">
+  <div class="heading"><span class="num">02</span><h2 id="cases-title">业务问题不变，执行方式有何不同</h2></div>
+  <p class="summary">以下对照固定输入和业务口径。报修与工厂案例取自隔离测试。供应链新资产用于推演，假定数据、映射、审核和授权齐备。页面交互只演示已列出的样本，不调用在线服务。</p>
+  <article class="scenario">
+   <div class="case-id">场景 A　/　D 按正式定义执行　·　跨行业报修隔离验收</div>
+   <h3>十张工单，改规则和改指标有什么不同？</h3>
+   <div class="compare">
+    <div><h4>优化前 · 先找能算这项业务的函数</h4><p>要查“六月报修按时完成率”，D 先查已注册的处理器。若没有匹配项，执行会被拒绝。即便新增了指标名称，仍要由开发人员实现按到期日筛选、按工单号去重和计算占比的逻辑。</p></div>
+    <div><h4>优化后 · 同一个执行器读取不同定义</h4><p>B2.2 定义统计对象、日期、去重键及分子条件，B2.3 定义门槛和引用的指标。D 核验已发布的定义与数据来源，先按定义算比例，再按正式规则比较。用户也可用别名“准时完工率”找到指标。</p></div>
+   </div>
+   <div class="lab">
+    <div class="controls">
+     <div><strong>六月全域 · 同一批 10 张工单</strong><small>9 张按时，1 张未按时。选择一项已验证的业务变更。</small></div>
+     <div class="choice" role="group" aria-label="选择已验证的业务口径"><button type="button" data-gate="90" aria-pressed="true">原口径</button><button type="button" data-gate="95" aria-pressed="false">只改门槛</button><button type="button" data-gate="late" aria-pressed="false">改统计条件</button></div>
+    </div>
+    <div id="trial" aria-live="polite" aria-atomic="true">
+     <div class="data">
+      <div class="rate"><span>指标定义 · B2.2</span><strong id="measure">按时完成率</strong><small id="formula">按时 9 张 ÷ 应计 10 张</small></div>
+      <div class="rate"><span>计算结果 · D</span><strong id="amount">90%</strong><small id="change">按工单号去重后汇总</small></div>
+      <div class="rate"><span>规则判断 · B2.3 与 D</span><strong id="gate-result">达标</strong><small id="rule">90% ≥ 90%</small></div>
+     </div>
+     <p class="out" id="gate-desc">按时完成率恰好达到 90% 的门槛。读取已审核结果和按工单明细重算，两条路径得到相同的数值。</p>
+    </div>
+    <p class="legend">这里展示隔离测试中的已发布定义。实际查询只能传入获准的业务参数，不能临时改写公式和门槛。</p>
+   </div>
+   <p><b>改规则，数值不变。</b> 门槛由 90% 提到 95%，按时完成率仍为 90%，结论变为未达标。</p>
+   <p><b>改指标，数值随之变化。</b> 把分子条件改为“未按时”并重新审核发布，D 算出 1 ÷ 10 = 10%。仍引用原指标的规则会被拒绝，避免把按时率门槛套到未按时率上。</p>
+   <p><b>交给下一步，结果可以复用。</b> 在按时率门槛为 90% 的独立园区测试中，甲为 50%，乙为 100%。D 按园区键复核正式结果，F 模拟宿主只安排甲进入复核。指标来源共读取一次。</p>
+   <div class="references">复核 <a href="../../../ontoexec/tests/test_d2_program.py">两种来源及定义换版</a><a href="../../../ontoexec/tests/test_p13_acceptance.py">园区与复核步骤</a><a href="../../../ontoexec/docs/workbench-v0.14/D2-execution.md">计算和规则边界</a></div>
+  </article>
+  <aside class="note" style="margin-top:18px"><b>业务人员将怎样修改口径？</b> 按已确定的前端交互，打开已生效的指标后点击“编辑”，修改并“保存”，退出后可以从待生效版本继续编辑。此时应用仍读原版。点击“发布”并通过审核和来源核验后，新版生效，原版失效。这里描述的是待 F/G 联验的页面流程，后端已提供对应操作。</aside>
+  <article class="scenario newpage">
+   <div class="case-id">场景 B　/　制造业关联查询　·　隔离验收</div>
+   <h3>华东有哪些工厂能生产 P-1？这些工厂还能生产什么？</h3>
+   <div class="compare">
+    <div><h4>旧入口只能分段取数</h4><p>原 C2 进程内查询支持一跳、单字段、列表和计数。若由 F 逐厂查产品再拼名单，必须自行处理同名工厂、重复边、分页和授权变化，容易漏项或重复计数。</p></div>
+    <div><h4>新入口先筛主体，再选返回粒度</h4><p>区域条件落在工厂，产品条件通过关联路径判断是否存在。C2 在同一获准配置内按键关联。每页一次 D 请求，内部按谓词分批读取。A、C 同名也按不同业务键保留。</p></div>
+   </div>
+   <div class="lab">
+    <div class="controls">
+     <strong>换一种问法，核对返回的行</strong>
+     <div class="choice" role="group" aria-label="选择查询粒度"><button type="button" data-mode="subject" aria-pressed="true">工厂名单</button><button type="button" data-mode="match" aria-pressed="false">命中明细</button><button type="button" data-mode="all" aria-pressed="false">全部产品</button><button type="button" data-mode="none" aria-pressed="false">未登记 P-1</button></div>
+    </div>
+    <div class="factory">
+     <table aria-label="工厂和产品关系样本"><thead><tr><th>工厂键</th><th>区域</th><th>登记的产品</th></tr></thead><tbody>
+      <tr><td>A</td><td>华东</td><td>P-1、P-2</td></tr><tr><td>B</td><td>华西</td><td>P-1</td></tr>
+      <tr><td>C</td><td>华东</td><td>P-1</td></tr><tr><td>D</td><td>华东</td><td>无</td></tr>
+     </tbody></table>
+     <output id="factory-result" aria-live="polite"><strong>A、C · 2 家</strong><span>先按工厂键去重，再分页。即使 A 与 P-1 的同一条关系重复出现，A 仍只占一行。</span></output>
+    </div>
+   </div>
+   <p><b>业务差别。</b> A、C 各有一条 P-1 命中记录，展开入选工厂的全部产品则有 3 行。只有登记完整性得到证明时，才能说工厂 D 未登记 P-1 的生产关系。图只装载了部分关系时，找不到一条边不能证明工厂没有这项能力。</p>
+   <div class="references">复核 <a href="https://github.com/Jacksonhuf/enterprise_ai/blob/01cbae761b33ba7bd919db706ebd6e49a8b3bdda/ontoexec/app/c2_inproc.py#L49">旧版一跳约束</a><a href="../../../modules/ontologymodel/contracts/c2.semantic-query.v2.md">集合查询契约</a><a href="../../../ontoexec/tests/test_p12_semantic.py">分页与证据</a><a href="../../../ontoexec/tests/test_p13_boundaries.py">关系与图对照</a></div>
+  </article>
+  <article class="scenario">
+   <div class="case-id">场景 C　/　新建供应链资产　·　业务推演</div>
+   <h3>新增一个“承诺交付达成率”，低于门槛时怎样进入复核？</h3>
+   <p>假设已核准按承诺日统计，订单按业务键去重，四张应计订单中三张按时交付。该新指标的别名、来源、规则和复核方法均已按各自流程发布。</p>
+   <div class="flowline"><b>名称或别名</b><i>→</i><b>3 ÷ 4 = 75%</b><i>→</i><b>规则要求 ≥ 90%</b><i>→</i><b>进入复核</b></div>
+   <div class="compare">
+    <div><h4>优化前</h4><p>可以使用已有的履约处理器，但要确认其日期、订单粒度和过滤条件是否一致。新口径超出预设实现时，需要开发适配，并约定下一步使用哪次计算。</p></div>
+    <div><h4>优化后</h4><p>可绑定已审核的结果，或从明细按正式表达式计算。跨期汇总比例需要分子与分母。规则读取对应期间的正式结果，方法引用规则结论，由 F 安排下一步。</p></div>
+   </div>
+   <p class="small">假设只用于展示新增资产的使用方式。复核是分析步骤，未自动改订单、承诺交期或调用外部算法。</p>
+  </article>
+ </div>
+</section>
+<section class="page" id="design" aria-labelledby="design-title">
+ <div class="wrap">
+  <div class="heading"><span class="num">03</span><h2 id="design-title">D 从调用特定业务处理器升级为按正式定义执行</h2></div>
+  <p class="summary">以前，D 通过业务标识找到开发人员预先写好的函数。现在，D 的正式执行入口用标识定位已生效的资产，再读取结构化定义来确定计算和判断方法。平台可以把同一套运算复用到不同业务。</p>
+  <div class="execution-paths" aria-label="D 执行方式对比">
+   <div><b>原有路径</b><span>指标或规则标识</span><i>→</i><span>匹配已注册的业务函数</span><i>→</i><span>执行函数中的预设逻辑</span></div>
+   <div><b>新增正式路径</b><span>生效资产与业务参数</span><i>→</i><span>核对定义、来源和授权</span><i>→</i><span>按定义执行并保留证据</span></div>
+  </div>
+  <ol class="stages">
+   <li><span class="dot">1</span><h4>编写与生效<br><small>B1 / B2 / B3 · A</small></h4><p>模型给出业务含义，术语连接业务叫法，指标和规则给出计算与判断依据，知识和方法说明何时使用。保存进入待生效，审核发布成功后新版本生效，原生效版失效。新版本发布失败时保留原有效版。</p></li>
+   <li><span class="dot">2</span><h4>确定数据范围<br><small>C1 · A5 · C2</small></h4><p>C1 登记来源和结构。A5 将语义对象、属性及关系映射到受控资源。关系查询还要确认 C2 运行配置已激活。B1 模型可单独生效，映射与取数资格另行核实。</p></li>
+   <li><span class="dot">3</span><h4>发现与提问<br><small>A4 · F · G</small></h4><p>A4 按授权返回候选、正式参数和依赖。F 可让大模型建议业务对象、期间和分组，宿主校验歧义、版本及实际权限。找到定义只说明有权了解它，执行资格须再核实。本轮使用固定提议模拟这一步。</p></li>
+   <li><span class="dot">4</span><h4>计算与判断<br><small>D1 · D2</small></h4><p>D 每次接收一个结构化任务。先复核用户与应用身份、正式引用和受审范围，再调用专业取数能力、按指标表达式计算或按规则条件判断。缺少正式绑定时停止，不能用旧样例给出一个近似答案。</p></li>
+   <li><span class="dot">5</span><h4>传递可信结果<br><small>D3 · B3.2 · F</small></h4><p>B3.2 定义步骤、结果名称、前序依赖和触发条件。F 组织调用，D 按运行标识、版本、期间和分组键复核证据。报修样例中一次读取指标来源就支持了后续判断，普通查询页无法冒充正式指标结果。</p></li>
+  </ol>
+  <div class="limits text">
+   <div><h4>什么变化可以通过配置完成</h4><p>在已有数据能力内，更换模型和字段映射，改变指标的聚合、四则运算或过滤条件，调整正式门槛、分组及前序引用。更新后仍要经过审核、发布和依赖检查。</p></div>
+   <div><h4>什么变化仍需工程投入</h4><p>新数据连接方式、尚不支持的运算、跨库关联与大规模下推需单独设计。预测、排产求解、最优分配由后续 E 服务承接。D 不执行大模型生成的查询语言或程序。</p></div>
+  </div>
+  <aside class="note"><b>查询能力有明确范围。</b> 当前关系集合查询限定在同一激活配置内，沿已映射出向关系最多 4 跳，一次展开一条明细路径。图查询从已获准的起点出发，深度还受授权和预算约束。两边使用相同语义模型，也须分别核对实例范围与时间。</aside>
+  <div class="references">复核 <a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/D2-provider.md">输入与审核</a><a href="../../../ontoexec/docs/workbench-v0.14/D1-execution.md">正式执行入口</a><a href="../../../ontoexec/docs/workbench-v0.14/D3-execution.md">跨步证据</a><a href="../../../ontoexec/docs/workbench-v0.14/P1-semantic-query.md">F/G 调用边界</a></div>
+ </div>
+</section>
+<section class="page" id="comparison" aria-labelledby="comparison-title">
+ <div class="wrap">
+  <div class="heading"><span class="num">04</span><h2 id="comparison-title">逐项对比，为什么这些改动有效</h2></div>
+  <p class="summary">以新增业务口径为例，平台能否复用已有执行能力，取决于正式定义、数据来源和上下游接口能否共同表达这项需求。</p>
+  <table class="matrix" aria-label="基线、优化和作用机制">
+   <thead><tr><th scope="col">业务环节</th><th scope="col">原有能力与问题</th><th scope="col">优化后的能力</th><th scope="col">解决问题的原因</th></tr></thead>
+   <tbody>
+   <tr class="key-row"><th scope="row">D 执行方式</th><td data-label="原有能力与问题">按业务标识选取特定处理器。新口径若超出预设逻辑，需开发适配。</td><td data-label="优化后的能力">正式入口解析已审核的指标表达式、规则条件和依赖，交给通用执行器。</td><td data-label="解决问题的原因">分离业务口径与通用运算。改分子条件会改变计算值，改门槛只影响判断。</td></tr>
+   <tr><th scope="row">工作稿与发布</th><td data-label="原有能力与问题">登记专业对象和下载草稿已有入口。跨会话协作、冲突处理和正式发布缺少连贯流程。</td><td data-label="优化后的能力">提供方支持持久化、回读、按修订保存、审核发布与三态切换。</td><td data-label="解决问题的原因">记录已编辑的修订，拒绝旧窗口覆盖。待生效内容与当前有效版分开。</td></tr>
+   <tr><th scope="row">B1 语义模型</th><td data-label="原有能力与问题">可导入、浏览、比较版本。编写时还需识别一个属性能否沿某条关系引用。</td><td data-label="优化后的能力">可独立发布模型，联动层级、关系图和详情，校验路径、类型与基数。</td><td data-label="解决问题的原因">按模型版本和语义标识选取，减少同名误连及把多值当单值。</td></tr>
+   <tr><th scope="row">B2.1 术语</th><td data-label="原有能力与问题">已有术语搜索与冲突基础。名称命中仍可能混淆术语解释与指标求值。</td><td data-label="优化后的能力">先选对象，再选对象、属性或指标的名称。别名和正式名称关联到确切来源。</td><td data-label="解决问题的原因">通过来源定位目标，按业务域与类型消歧。换版后复核旧引用。</td></tr>
+   <tr><th scope="row">C1 / A5 / C2</th><td data-label="原有能力与问题">已有专业访问与映射能力。配置存在、资源可用、能按当前版本取数容易混淆。</td><td data-label="优化后的能力">来源启停、结构发现、候选映射、正式代次和实际运行配置分别核验。</td><td data-label="解决问题的原因">来源停用、结构变化或配置失配可被拦截，减少沿用过时数据。</td></tr>
+   <tr><th scope="row">B2.2 指标</th><td data-label="原有能力与问题">D 支持已登记的计算项。新增名称或专业版本不能自动扩展处理器。</td><td data-label="优化后的能力">正式通路支持直接结果和明细表达式，允许六类聚合、四则、条件过滤和获批分组。</td><td data-label="解决问题的原因">把运算、粒度、键和贡献写入定义及审核依据。新增受支持口径可复用执行器。</td></tr>
+   <tr><th scope="row">B2.3 规则</th><td data-label="原有能力与问题">原有入口按已注册规则处理。新的门槛、组合条件和指标引用需要对应适配。</td><td data-label="优化后的能力">支持条件树、子规则、分组与量词，分别保留满足、不满足、未知和不适用。</td><td data-label="解决问题的原因">判断取自正式条件和精确依赖。缺证不能被当作许可，技术拒绝单列。</td></tr>
+   <tr><th scope="row">B3 知识与方法</th><td data-label="原有能力与问题">已有知识及方法模型。仅靠文字难以确定引用哪次运行、哪个分组的结果。</td><td data-label="优化后的能力">五类知识可编写、发布和换版。方法支持命名结果、前序绑定及预期规则结论。</td><td data-label="解决问题的原因">将步骤、结果、分组键和证据绑定，避免取首行、跨期间或跨对象套用。</td></tr>
+   <tr><th scope="row">A4 与 F</th><td data-label="原有能力与问题">原有接口能发现资产和读取上下文，部分新定义所需的参数、分组和依赖信息不完整。</td><td data-label="优化后的能力">按授权返回正式参数、时间范围、依赖和选定步骤的前置信息。</td><td data-label="解决问题的原因">F 可据此约束模型提议。执行资格、凭据和物理配置由受信服务单独取得。</td></tr>
+   <tr><th scope="row">D 语义查询</th><td data-label="原有能力与问题">一跳入口难以一次表达“筛关联对象，再返回去重主体”以及命中明细。</td><td data-label="优化后的能力">新增相关存在、带覆盖证明的不存在、按主体去重、路径展开及游标分页。</td><td data-label="解决问题的原因">按同一关联对象判断条件，先明确行粒度再分页，续页复核范围与批次。</td></tr>
+   </tbody>
+  </table>
+  <aside class="note warm"><b>前端用户今天能直接体验到什么？</b> 当前可核查的 Vue 仍有资产登记、模型导入、版本浏览与比较。Go 上下文客户端仍选择 A4 v1，原关系工具仍使用单字段和偏移量分页。三态按钮、专业表单、分组选择、跨步回执及新式续页需要 F/G 接入后再做用户验收。</aside>
+  <div class="references">复核 <a href="../../../backend/platform/internal/platform/connectors/abc/client.go">Go 上下文客户端</a><a href="../../../backend/platform/internal/platform/adapters/runtime/assets.go">Go 工具参数</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/interfaces.md">ABC 接口差异</a><a href="../../../ontoexec/docs/workbench-v0.14/interfaces.md">D 与 F/G 交接</a></div>
+ </div>
+</section>
+<section class="page" id="next" aria-labelledby="next-title">
+ <div class="wrap">
+  <div class="heading"><span class="num">05</span><h2 id="next-title">下一步，验证业务人员能否独立用好新定义</h2></div>
+  <p class="summary">现有验收已经证明，在支持的范围内，D 可以读懂正式定义并作出可复核的计算和判断。接下来要验证的是，业务人员能否从页面完成编写、发布和查询，并在真实授权与数据规模下把结果用于后续分析。</p>
+  <div class="limits text">
+   <div><h4>已经验证的能力</h4><p>报修案例覆盖指标两种来源、口径变化、规则门槛和分组结果复用。工厂案例覆盖跨对象过滤、去重和明细展开。两组均为隔离验证。真实组件另行核对了班次读取和局部图关系。</p></div>
+   <div><h4>还需联合验证的体验</h4><p>真实用户经 Vue 和 Go 完成业务编写与发布，在线大模型基于 A4 组织参数，G 核对实际权限，D 返回结果与证据。当前测试使用模拟宿主和固定提议，尚未覆盖这条完整路径。</p></div>
+  </div>
+  <h3 class="next">后续四项验证重点</h3>
+  <ol class="actions">
+   <li><h4>1　业务编写与使用</h4><p>从一个全新指标开始，验证保存、重开、发布、别名查询和规则引用。选择已支持的聚合与筛选条件，让业务人员改变统计口径，核对结果是否随定义变化，全程不为该指标新增专用处理器。</p></li>
+   <li><h4>2　真实应用与权限</h4><p>F 负责意图识别、歧义澄清和步骤组织，G 核验用户与应用范围。联验同名指标、过期引用、中途撤权和跨步骤传值。对缺证、未达标、无权和无数据分别给出清楚的反馈。</p></li>
+   <li><h4>3　复杂查询与性能</h4><p>在获准的真实来源上扩大主体数和关联数，核对完整性、分页稳定性、读取量、时延和并发。现有小样本可说明批量读取避免了逐厂请求，大规模性能仍需实测。</p></li>
+   <li><h4>4　复杂算法调用</h4><p>确定性统计与规则判断继续交给 D。需要预测、排产或最优分配时，后续由 E 提供获准的专业服务，明确输入、输出、适用条件与结果依据。</p></li>
+  </ol>
+  <div class="note"><b>衡量平台价值的关键问题</b>　换一个行业，业务人员能否用已有能力配置出新指标和新规则，得到可解释、可核验的结果？这比多接入一个特定场景更能说明通用执行能力的提升。</div>
+ </div>
+</section>
+</main>
+<footer class="sources">
+ <div class="wrap">
+  <details id="sources">
+   <summary>查阅依据与验收范围</summary>
+   <p>正文可以离线阅读。相对链接按当前仓库目录定位，GitHub 链接指向 #478 及原始工程依据。</p>
+   <div class="src-grid">
+    <p><b>01　需求与前端</b><a href="https://github.com/Jacksonhuf/enterprise_ai/issues/478">Issue #478</a><a href="https://github.com/Jacksonhuf/enterprise_ai/blob/01cbae761b33ba7bd919db706ebd6e49a8b3bdda/docs/07-optimization/asset-workbench/README.md">原始分工与验收</a><a href="workbench.openapi.json">共享契约</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/../target-design/asset_workbench_v0_14.html">V0.14 原型</a></p>
+    <p><b>02　原有执行范围</b><a href="https://github.com/Jacksonhuf/enterprise_ai/blob/01cbae761b33ba7bd919db706ebd6e49a8b3bdda/ontoexec/app/d2.py">五类能力分派</a><a href="https://github.com/Jacksonhuf/enterprise_ai/blob/01cbae761b33ba7bd919db706ebd6e49a8b3bdda/ontoexec/app/adapters.py#L227">规则处理器</a><a href="https://github.com/Jacksonhuf/enterprise_ai/blob/01cbae761b33ba7bd919db706ebd6e49a8b3bdda/ontoexec/app/capabilities_ext.py#L694">原业务引用绑定</a><a href="https://github.com/Jacksonhuf/enterprise_ai/blob/01cbae761b33ba7bd919db706ebd6e49a8b3bdda/modules/ontologymodel/contracts/a4.context-bundle.consumer.v1.md">A4 v1</a></p>
+    <p><b>03　从工作稿到专业版本</b><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P1.md">保存与重开</a><a href="../../../modules/ontologymodel/contracts/B1_workbench_provider.md">模型浏览</a><a href="../../../modules/ontologymodel/contracts/B21_workbench_provider.md">术语</a><a href="../../../modules/ontologymodel/contracts/B22_workbench_provider.md">指标</a><a href="../../../modules/ontologymodel/contracts/B23_workbench_provider.md">规则</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P7.md">五类知识</a></p>
+    <p><b>04　专业来源与实库验证</b><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P4-1-mysql.md">来源与结构</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P4-2-mysql.md">关系映射</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P4-3-graph.md">图映射</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P5-2-mysql.md">已审结果</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P5-3-mysql.md">明细计算</a></p>
+    <p><b>05　现有提供方代码</b><a href="../../../modules/ontologymodel/backend/src/cognitive_platform/domains/c_resources/c2_sets.py">集合查询</a><a href="../../../ontoexec/app/d2.py">正式与兼容分派</a><a href="../../../ontoexec/app/metric_program.py">指标解释执行</a><a href="../../../ontoexec/app/rule_groups.py">规则组合</a><a href="../../../modules/ontologymodel/contracts/B32_method_workbench_provider.md">步骤契约</a></p>
+    <p><b>06　跨模块验收</b><a href="../../../modules/ontologymodel/contracts/a4.context-bundle.consumer.v2.md">A4 v2</a><a href="../../../modules/ontologymodel/docs/07-optimization/workbench-v0.14/P1-3-acceptance.md">P1-3 验收报告</a><a href="../../../ontoexec/docs/workbench-v0.14/P1-semantic-query.md">F/G 交接</a><br>报告记录 652 项回归通过。真实班次和局部图分别只读核查。在线模型、真实委托和 Vue 端到端仍待验证。</p>
+   </div>
+  </details>
+  <div class="folio"><span>企业认知与认知服务平台　/　#478　·　业务能力评估</span><a href="#top">回到顶部 ↑</a></div>
+ </div>
+</footer>
+<script>
+const byId = id => document.getElementById(id);
+byId('print').addEventListener('click', () => window.print());
+function selectOne(attribute, update) {
+ const buttons = [...document.querySelectorAll('[data-' + attribute + ']')];
+ buttons.forEach(button => button.addEventListener('click', () => {
+   buttons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+   update(button.dataset[attribute]);
+ }));
+}
+const trials = {
+ '90':['按时完成率','按时 9 张 ÷ 应计 10 张','90%','按工单号去重后汇总','达标','90% ≥ 90%','按时完成率恰好达到 90% 的门槛。读取已审核结果和按工单明细重算，两条路径得到相同的数值。'],
+ '95':['按时完成率','按时 9 张 ÷ 应计 10 张','90%','计算口径保持不变','未达标','90% < 95%','只变更规则门槛，指标定义与来源都未变。D 仍算出 90%，按新门槛判断后低了 5 个百分点。'],
+ late:['未按时占比','未按时 1 张 ÷ 应计 10 张','10%','仅分子条件发生变化','拒绝执行','原规则仍引用旧指标','新的统计条件已经生效，D 算出 10%。原规则指向的定义已经失效，不能沿用原来的达标结论。']
+};
+selectOne('gate', value => {
+ ['measure','formula','amount','change','gate-result','rule','gate-desc'].forEach((key,i) => {
+   byId(key).textContent = trials[value][i];
+ });
+ byId('gate-result').classList.toggle('low', value !== '90');
+});
+const answers = {
+ subject:['A、C · 2 家','先按工厂键去重，再分页。即使 A 与 P-1 的同一条关系重复出现，A 仍只占一行。'],
+ match:['A / P-1，C / P-1','共 2 行。只展开满足 P-1 条件的关系，不带出 A 的其他产品。'],
+ all:['A / P-1，A / P-2，C / P-1','共 3 行。先确定入选工厂，再展开它们的全部获准产品。'],
+ none:['D · 1 家','仅在授权范围内登记完整时成立。若缺完整覆盖证明，必须停止否定判断。']
+};
+selectOne('mode', value => {
+ const box = byId('factory-result');
+ box.querySelector('strong').textContent = answers[value][0];
+ box.querySelector('span').textContent = answers[value][1];
+});
+const links = [...document.querySelectorAll('nav a')];
+function locate() {
+ let current = links[0];
+ for(const link of links) if (document.querySelector(link.hash).getBoundingClientRect().top <= 130) current = link;
+ for(const link of links) {
+   if(link === current) link.setAttribute('aria-current','location');
+   else link.removeAttribute('aria-current');
+ }
+}
+window.addEventListener('scroll', locate, {passive:true});
+locate();
+</script>
+</body>
+</html>

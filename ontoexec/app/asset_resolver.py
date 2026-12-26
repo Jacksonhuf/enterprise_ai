@@ -13,6 +13,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from .b2_binding import registered_handler
 from .errors import DeError
 from .fg_json_store import loads_json
 
@@ -182,9 +183,21 @@ class A4AssetResolver:
             professional["object_id"] = asset["professional_ref"].get("object_id")
         execution = body.get("execution") or {}
         asset_kind = str(asset.get("kind") or "")
-        # B2 指标/规则由 D/E 受控处理器执行，不依赖 C2 Mapping COMPATIBLE。
         if asset_kind in ("B2_METRIC", "B2_RULE"):
-            readiness = "READY"
+            capability = "BASIC_METRIC" if asset_kind == "B2_METRIC" else "BASIC_RULE"
+            ref = asset.get("professional_ref")
+            if (not isinstance(ref, dict) or ref.get("object_id") != professional.get("object_id")
+                    or resolved != version.get("professional_version")):
+                raise DeError("ASSET_UNAVAILABLE", "B2 专业对象或版本不一致")
+            handler = registered_handler(capability, professional.get("object_id"))
+            revision = version.get("activation_revision")
+            digest = professional.get("definition_digest") or asset.get("digest")
+            readiness = "READY" if (
+                handler and asset.get("status") == "EFFECTIVE" and type(revision) is int and revision > 0
+                and isinstance(digest, str) and DIGEST.fullmatch(digest)
+            ) else "NOT_READY"
+        elif asset_kind == "B2_TERM" or asset_kind.startswith("B3"):
+            readiness = "NOT_READY"
         else:
             readiness = (
                 "READY"
@@ -276,8 +289,14 @@ class A4AssetResolver:
         if version != resolved:
             return "VERSION_INCOMPATIBLE"
         contract_revision = reference.get("contract_revision")
-        digest = (body.get("professional") or {}).get("package_digest")
+        field = "definition_digest" if asset.get("kind") in ("B2_TERM", "B2_METRIC", "B2_RULE") else "package_digest"
+        digest = (body.get("professional") or {}).get(field)
         activation = asset["version"].get("activation_revision")
+        if field == "definition_digest" and (
+            not isinstance(digest, str) or not DIGEST.fullmatch(digest)
+            or type(activation) is not int or activation < 1
+        ):
+            return "NOT_READY"
         if contract_revision is not None and contract_revision not in {
             digest,
             str(activation),

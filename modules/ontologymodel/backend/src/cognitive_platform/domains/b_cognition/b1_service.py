@@ -4,9 +4,11 @@ import re
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 
+from .b1_browser import Browse, model_view
 from .b1_comparison import compare_entity_values, compare_structure
 from .b1_model import B1Error, Limits, Member, Model, Version, level, package, token
 from .b1_rdf import inspect_version, validation_levels
+from .b1_references import Candidates, ValidateReference, reference_view
 
 
 class _VerifiedIdentity:
@@ -176,14 +178,34 @@ class B1Service:
             return {"key": key, "technical_status": "CANDIDATE", **row, "members": store.members(stored_id),
                     "reviews": store.reviews(stored_id)}
 
+    def version_summary(self, evidence, key):
+        """Read a package manifest without transferring TTL bytes or reviewer identities."""
+        self._authorize(evidence, "read", "version", (key,))
+        with self._repository.transaction() as store:
+            row = self._require(store.version(key))
+            reviews = store.reviews(row["id"])
+            return dict(digest=row["digest"], technical_status="CANDIDATE", validation=row["validation"],
+                        members=store.manifest(row["id"]), review_revision=reviews[-1]["revision"] if reviews else 0,
+                        review_outcome=reviews[-1]["outcome"] if reviews else None)
+
+    def _verified_members(self, store, row):
+        stored = store.members(row["id"])
+        members, digest, level = package([Member(name, raw) for name, raw, _ in stored], self._limits)
+        if digest != row["digest"] or any(m.digest != src[2] for m, src in zip(members, stored, strict=True)):
+            raise B1Error("SOURCE_INTEGRITY_ERROR")
+        return members, digest, level
+
+    def verify_package(self, evidence, key):
+        self._authorize(evidence, "read", "version", (key,))
+        with self._repository.transaction() as store:
+            row = self._require(store.version(key))
+            return self._verified_members(store, row)[1]
+
     def rebuild_index(self, evidence, key):
         self._authorize(evidence, "rebuild", "version", (key,))
         with self._repository.transaction() as store:
             row = self._require(store.version(key, lock=True))
-            stored_members = store.members(row["id"])
-            members, digest, package_level = package([Member(name, content) for name, content, _ in stored_members], self._limits)
-            if digest != row["digest"] or any(member.digest != record[2] for member, record in zip(members, stored_members, strict=True)):
-                raise B1Error("SOURCE_INTEGRITY_ERROR")
+            members, _, package_level = self._verified_members(store, row)
             _, index = inspect_version(key, members, package_level, self._limits)
             store.rebuild(row["id"], index)
 
@@ -191,6 +213,54 @@ class B1Service:
         self._authorize(evidence, "read", "version", (key,))
         with self._repository.transaction() as store:
             return store.browse(self._id(store, key))
+
+    def browse_model(self, evidence, request):
+        """Authorize the complete set before opening one consistent version snapshot."""
+        if type(request) is not Browse:
+            raise B1Error("INVALID_REQUEST")
+        selectors = (request, *request.peers)
+        keys = tuple(s.key() for s in selectors)
+        self._authorize(evidence, "read", "version", keys)
+        self._cross_domain(keys[1:], request.domain)
+        with self._repository.transaction() as store:
+            rows = [self._require(store.version(key)) for key in keys]
+            if any(row["digest"] != sel.digest for row, sel in zip(rows, selectors, strict=True)):
+                raise B1Error("VERSION_CONFLICT")
+            peers = {row["id"]: sel.model_dump() for row, sel in zip(rows[1:], request.peers, strict=True)}
+            return model_view(store, rows[0]["id"], request, peers)
+
+    def references(self, evidence, request, *, visible, effective):
+        """Resolve only explicit versions and their immutable import-time bindings."""
+        if type(request) not in (Candidates, ValidateReference):
+            raise B1Error("INVALID_REQUEST")
+        selectors = (request.package(), *request.peers)
+        keys = tuple(s.key() for s in selectors)
+        self._authorize(evidence, "read", "version", keys)
+        before = effective(selectors)
+        with self._repository.transaction() as store:
+            rows = [self._require(store.version(key)) for key in keys]
+            packages = {row["id"]: sel for row, sel in zip(rows, selectors, strict=True)}
+            entities, bindings = {}, {}
+            for row in rows:
+                uid = row["id"]
+                if row["digest"] != packages[uid].digest:
+                    raise B1Error("VERSION_CONFLICT")
+                items = store.browse(uid)["entities"]
+                if any("functional" not in item and ("DATATYPE_PROPERTY" in item["kinds"]
+                       or "OBJECT_PROPERTY" in item["kinds"]) for item in items):
+                    # Pre-P2-3 index. Re-read verified TTL in the bounded worker without writing it back.
+                    members, _, level = self._verified_members(store, row)
+                    _, index = inspect_version(packages[uid].key(), members, level, self._limits)
+                    items = index["entities"]
+                entities[uid] = {item["iri"]: item for item in items if not item["external_placeholder"]}
+                others = tuple(k for k in packages if k != uid)
+                for edge in store.outgoing(uid, others) if others else ():
+                    if edge["status"] == "RESOLVED" and edge["bound_id"] in others:
+                        bindings[uid, edge["source_iri"], edge["relation_iri"], edge["target_iri"]] = edge["bound_id"]
+        result = reference_view(request, packages, entities, bindings, visible)
+        if effective(selectors) != before:
+            raise B1Error("VERSION_CONFLICT")
+        return result
 
     def compare_versions(self, evidence, baseline, target, *, offset=0, iri=None, action="", query="", change_type="", export_batch=False):
         self._authorize(evidence, "read", "version", (baseline, target))
@@ -291,11 +361,29 @@ class B1Service:
             return [{"source": permitted[row.pop("source_version_id")], "target": target, **row}
                     for row in store.incoming(self._id(store, target), _iri(iri), tuple(permitted))]
 
-    def record_review(self, evidence, key, outcome):
+    def record_review(self, evidence, key, outcome, *, expected_revision=None, expected_digest=None):
         identity = self._authorize(evidence, "review", "version", (key,))
         if outcome not in ("APPROVED", "REJECTED", "CHANGES_REQUESTED"):
             raise B1Error("INVALID_REVIEW")
         actors = {principal.kind.value: sha256(principal.subject.encode("utf-8")).hexdigest()
                   for principal in (identity.user, identity.client) if principal is not None}
         with self._repository.transaction() as store:
-            return store.review(self._id(store, key, lock=True), outcome, actors)
+            row = self._require(store.version(key, lock=True))
+            if expected_digest is not None and row["digest"] != expected_digest:
+                raise B1Error("VERSION_CONFLICT")
+            if expected_revision is not None:
+                self._verified_members(store, row)
+                reviews = store.reviews(row["id"])
+                # A retry of this exact decision by the same verified actor cannot append another review.
+                if (reviews and reviews[-1]["revision"] == expected_revision + 1
+                        and reviews[-1]["outcome"] == outcome
+                        and store.review_actors(row["id"], expected_revision + 1) == actors):
+                    return {"revision": expected_revision + 1, "outcome": outcome,
+                            "reviewed_at": reviews[-1]["created_at"].isoformat()}
+                if (reviews[-1]["revision"] if reviews else 0) != expected_revision:
+                    raise B1Error("REVISION_CONFLICT")
+            result = store.review(row["id"], outcome, actors)
+            if expected_revision is not None:
+                latest = store.reviews(row["id"])[-1]
+                return dict(revision=latest["revision"], outcome=outcome, reviewed_at=latest["created_at"].isoformat())
+            return result

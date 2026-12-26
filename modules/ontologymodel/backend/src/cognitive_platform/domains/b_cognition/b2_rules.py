@@ -13,6 +13,17 @@ from .b2_model import (
 )
 
 
+def program_bindings(metric, bindings, inputs):
+    """D additionally checks axis types and permission against the exact reviewed source."""
+    expected = {p.name: (p.datatype, None, None) for p in metric.program.inputs}
+    for key, local in bindings.items():
+        spec = inputs.get(local)
+        if spec and spec[1] is None and (key in metric.dimensions or
+                                        key in expected and spec[0] == expected[key][0] == "decimal"):
+            expected[key] = spec
+    return expected
+
+
 def references(expression):
     yield expression.subject
     for node in (*(expression.applies or ()), *expression.decision):
@@ -72,7 +83,13 @@ def _validate(expression, semantic, targets):
             if declared is not None:
                 _require((item.datatype, item.scale) == (("integer", None) if declared.aggregation == "COUNT"
                                                         else ("decimal", declared.decimal_places)), "INVALID_FIELD_TYPE")
-            arguments(item.bindings, {p.name: (p.datatype, None, None) for p in declared.inputs} if declared else {})
+            if target.program:
+                declared = target.program
+                _require((item.datatype, item.scale) == (declared.output, declared.scale), "INVALID_FIELD_TYPE")
+            expected = {p.name: (p.datatype, None, None) for p in declared.inputs} if declared else {}
+            if target.program:
+                expected = program_bindings(target, dict(item.bindings), inputs)
+            arguments(item.bindings, expected)
         return item.signature()
 
     seen = set()

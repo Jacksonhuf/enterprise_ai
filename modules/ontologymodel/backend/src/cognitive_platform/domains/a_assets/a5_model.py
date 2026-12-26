@@ -86,6 +86,33 @@ class GraphImport(Record):
     compatibility: Literal["UNVERIFIED", "DECLARED_COMPATIBLE", "INCOMPATIBLE"] = "UNVERIFIED"
 
 
+GraphName = Annotated[str, StringConstraints(min_length=1, max_length=160, pattern=r"^[\p{L}_][\p{L}\p{N}_.-]*$")]
+
+
+class GraphEndpoint(Record):
+    iri: IRI
+    label: GraphName
+    keys: Annotated[tuple[GraphName, ...], Field(min_length=1, max_length=32)]
+
+
+class GraphField(Record):
+    owner: Literal["START", "END", "EDGE"]
+    name: GraphName
+    datatype: Literal["string", "integer", "decimal", "date"]
+    iri: IRI | None = None
+
+
+class GraphDetail(Record):
+    manifest_digest: Digest
+    load_batch_id: Token
+    start: GraphEndpoint
+    end: GraphEndpoint
+    predicate: IRI
+    relationship: GraphName
+    direction: Literal["OUT", "IN"]
+    fields: Annotated[tuple[GraphField, ...], Field(max_length=256)] = ()
+
+
 class Candidate(Record):
     name: Annotated[str, Field(min_length=1, max_length=160)]
     description: Annotated[str, Field(max_length=2048)] = ""
@@ -98,6 +125,8 @@ class Candidate(Record):
     source_note: Annotated[str, Field(max_length=512)] = ""
     review_note: Annotated[str, Field(max_length=512)] = ""
     graph_import: GraphImport | None = None
+    # Omit an absent extension to preserve every historical candidate digest.
+    graph: GraphDetail | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Diagnostic(Record):

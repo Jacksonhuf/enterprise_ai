@@ -6,7 +6,7 @@ from pydantic import AwareDatetime
 
 from cognitive_platform.shared.errors import AuthorizationDenied
 
-from .b2_model import B2Reference, Digest, Record, Revision, Token, fingerprint
+from .b2_model import B2Error, B2Reference, Digest, Record, Revision, Token, fingerprint
 
 
 class ReviewGrant(Record):
@@ -42,7 +42,10 @@ class ReviewAuthority:
     def issue_first(self, evidence, grant, evidence_ref):
         """Commit only an authenticated first approval. Never retry an uncertain write here."""
         grant = ReviewGrant.model_validate(grant)
-        if self.commit is None or grant.reference.kind not in ("METRIC", "RULE"):
+        if self.commit is None or grant.reference.kind not in ("TERM", "METRIC", "RULE"):
+            raise AuthorizationDenied()
+        if grant.reference.kind == "TERM" and self.latest(evidence, grant.reference) is not None:
+            # A rejection, withdrawal or expired grant is not a new first decision.
             raise AuthorizationDenied()
         digest = fingerprint(grant)
         decision = ReviewDecision(grant_digest=digest, revision=1, decided=self.clock(),
@@ -58,7 +61,7 @@ class ReviewAuthority:
 
     def read_approval(self, evidence, reference):
         try:
-            if type(reference) is not B2Reference or reference.kind not in ("METRIC", "RULE"):
+            if type(reference) is not B2Reference or reference.kind not in ("TERM", "METRIC", "RULE"):
                 return None
             grant, decision, head = self.latest(evidence, reference)
             grant = ReviewGrant.model_validate(grant)
@@ -70,7 +73,7 @@ class ReviewAuthority:
                     or not decision.decided <= self.clock() < grant.expires):
                 return None
             return self.approval(reference, decision.revision, decision.evidence_ref)
-        except AuthorizationDenied:
+        except (AuthorizationDenied, B2Error):
             raise
         except Exception:
             return None

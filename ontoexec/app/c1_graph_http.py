@@ -1,7 +1,6 @@
 """D2 bridge to the governed C1 graph slice on the trusted ABC host."""
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,6 +12,7 @@ import httpx
 
 from .adapters_http import _request_id
 from .errors import DeError
+from .fg_json_store import loads_json
 
 
 MAX_RESPONSE_BYTES = 1024 * 1024
@@ -34,13 +34,6 @@ def _iri(value: Any) -> bool:
     except (ValueError, UnicodeError):
         return False
     return parts.scheme not in ("http", "https") or bool(parts.hostname)
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate C1 JSON key")
-    return result
 
 
 @dataclass(frozen=True)
@@ -163,7 +156,7 @@ class HttpGraphAdapter:
                     if len(raw) + len(chunk) > MAX_RESPONSE_BYTES:
                         raise ValueError("C1 graph response too large")
                     raw.extend(chunk)
-            facts = _facts(json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object), selector)
+            facts = _facts(loads_json(raw.decode("utf-8")), selector)
             if monotonic() >= deadline:
                 raise httpx.ReadTimeout("C1 graph deadline exceeded")
         except httpx.TimeoutException:

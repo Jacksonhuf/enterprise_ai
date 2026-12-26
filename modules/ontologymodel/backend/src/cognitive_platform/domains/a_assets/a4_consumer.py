@@ -417,6 +417,12 @@ def _professional(kind, row):
         if definition.get("calculation"):
             raise A4Error("UNAVAILABLE")
         expression = definition["expression"]
+        if definition.get("program"):
+            inputs = definition["program"]["inputs"]
+            if any(p["datatype"] not in ("integer", "string", "date") for p in inputs):
+                raise A4Error("UNAVAILABLE")
+            return dict(body, parameters=[_fields(p, Parameter.model_fields) for p in inputs],
+                        grain=definition["population"])
         if expression and (expression.get("schema_version") == 2 or any(
                 p["datatype"] not in ("integer", "string", "date") for p in expression["inputs"])):
             # v1 cannot express policy, fixed-point scale, units or four-state outcomes.
@@ -427,7 +433,7 @@ def _professional(kind, row):
     return body
 
 
-def _content(row):
+def _content(row, professional=_professional):
     common = {"reference": _reference(row["reference"]), "roles": row["roles"], "untrusted": True}
     if "asset" not in row:
         data = row["professional"]
@@ -438,7 +444,7 @@ def _content(row):
     source, _ = PROFESSIONAL[kind]
     result = dict(common, asset_kind=kind, source=source, label=asset["name"], description=asset["description"])
     if "professional" in row:
-        result["content"] = _professional(kind, row["professional"])
+        result["content"] = professional(kind, row["professional"])
     return result
 
 

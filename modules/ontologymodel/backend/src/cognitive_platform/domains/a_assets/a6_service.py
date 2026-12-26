@@ -218,7 +218,7 @@ class LifecycleService:
             raise AssetError("WRITE_CONFLICT")
         return current
 
-    def activate(self, evidence, asset_id, key, *, expected_revision, reason, request_id=None):
+    def activate(self, evidence, asset_id, key, *, expected_revision, reason, request_id=None, expected_digest=None):
         scope = self._professional.scope(key)
         context = self._authorize(evidence, "a6.activate", asset_id, scope)
         reason = text(reason, 512)
@@ -228,6 +228,8 @@ class LifecycleService:
         if self._binding(evidence, asset_id) != key.ref:
             raise AuthorizationDenied()
         digest, review_revision, review_ref = self._professional.read_approval(evidence, key)
+        if expected_digest is not None and digest != expected_digest:
+            raise AssetError("PROFESSIONAL_EVIDENCE_CHANGED")
         if key.ref.kind in B3_TYPES:
             validate = getattr(self._professional, "validate_activation", None)
             if validate is None:

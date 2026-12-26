@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ABC wbPublish · POST /api/workbench/v1/drafts/publish · X-Workbench-Profile: 0.14.1",
+  "description": "提供方增量，Bearer 与 Idempotency-Key 必填。错误响应沿用 0.14.0 Error。",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Request"
+    },
+    {
+      "$ref": "#/$defs/Receipt"
+    }
+  ],
+  "$defs": {
+    "Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "draft_id",
+        "expected_draft_revision"
+      ],
+      "properties": {
+        "draft_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        },
+        "expected_draft_revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_id",
+        "selector",
+        "display_status",
+        "lifecycle_revision"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "selector": {
+          "$ref": "#/$defs/Exact"
+        },
+        "display_status": {
+          "const": "EFFECTIVE"
+        },
+        "lifecycle_revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Exact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        },
+        "object_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "asset_id",
+        "object_id",
+        "revision",
+        "digest"
+      ]
+    }
+  }
+}

@@ -18,7 +18,7 @@ from fastapi import Body, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from . import asset_resolver, d, e, resolver, scenario, store
+from . import asset_resolver, c2_inproc, d, e, formal_execution, resolver, scenario, store
 from .config import DATA_DIR, boolean_env, startup_bootstrap_enabled
 from .errors import DeError
 from .fg_context import authorization
@@ -716,6 +716,7 @@ def _execute_request(request: Request, body: dict):
         if cached:
             if graph_query:
                 raise DeError("REFERENCE_NOT_READY", "Use a new idempotency key for a fresh C1 graph read")
+            formal_execution.check_cached(auth, cached)
             return JSONResponse(
                 status_code=200,
                 content=project_direct_execution(cached["result"]),
@@ -732,6 +733,7 @@ def _execute_request(request: Request, body: dict):
             if cached:
                 if graph_query:
                     raise DeError("REFERENCE_NOT_READY", "Use a new idempotency key for a fresh C1 graph read")
+                formal_execution.check_cached(auth, cached)
                 confirm_completed()
                 return JSONResponse(
                     status_code=200,
@@ -739,8 +741,12 @@ def _execute_request(request: Request, body: dict):
                 )
             if digest_conflict(owner, "DIRECT_EXECUTION", key, body_digest):
                 raise DeError("IDEMPOTENCY_CONFLICT", "同键载荷不同")
-            result, status = d.handle(env)
+            with c2_inproc.delegated(auth):
+                result, status = d.handle(env)
             if status == 200 and isinstance(result, dict):
+                if asset_resolver.configured() is not None and (c2_inproc.configured() is not None
+                        or body["capability_type"] in ("RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY")):
+                    resource = dict(resource, formal=True)
                 response_result = project_direct_execution(result)
                 audit, usage = direct_completion_events(
                     auth.principal,

@@ -203,6 +203,25 @@ def test_scope_exposes_only_explicit_fields_and_bounded_relationship_targets(tmp
         write_manifest(tmp_path, payload)
 
 
+def test_complete_scope_requires_trusted_batch_and_is_optional(tmp_path):
+    payload = manifest_payload(tmp_path)
+    item = dict(object_item="customer-order", operation="LIST", subjects=[SUBJECT])
+    payload["scope"]["queries"] = [item]
+    path = tmp_path / "manifest.json"
+
+    def scope():
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        ports = PreprodC2Ports(path, lambda: pytest.fail("unexpected database access"))
+        return ports.resolve_scope(None, context(), request(operation="LIST"))
+
+    assert scope().coverage_ref is None
+    item.update(coverage_ref="approved")
+    with pytest.raises(PreprodC2ConfigurationError):
+        scope()
+    item.update(batch_ref="batch-7")
+    assert scope().batch_ref == "batch-7" and scope().coverage_ref == "approved"
+
+
 def test_execution_references_bind_the_authorized_current_runtime_and_manifest(tmp_path) -> None:
     scene = OfflineScene()
     providers = scene.build()

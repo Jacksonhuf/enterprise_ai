@@ -1,5 +1,6 @@
 """Internal application service for C1 professional metadata."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from hashlib import sha256
 import json
@@ -8,7 +9,7 @@ from cognitive_platform.domains.g_governance.access_control import AccessControl
 from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import CallMode, SecurityContext
 
-from .c1_model import C1Error, DataResource, DataSource, Derivative, Relational, text, valid_id
+from .c1_model import C1Error, ColumnComment, DataResource, DataSource, Derivative, Relational, text, valid_id
 from .c1_structure import NativeRelation, RelationObservation, RelationReadiness
 
 _SOURCE_KIND = {
@@ -60,14 +61,26 @@ class C1Service:
                            *(f"c1/resource/{key}" for key in resources)])
         self._access.authorize(evidence, AccessRequest(f"c1.{action}", "c1.metadata", scope))
 
-    def register_source(self, evidence, source):
+    def register_source(self, evidence, source, *, require_enabled=False):
         if type(source) is not DataSource:
             raise C1Error("INVALID_INPUT")
         self._authorize(evidence, "register", sources=_selectors((source.source_id,)))
         source.validate()
         with self._repository.transaction() as store:
             store.insert_source(source)
+            if require_enabled:
+                store.check_source(source.source_id, 1)
         return 1
+
+    def set_enabled(self, evidence, source_id, *, expected_revision, enabled):
+        self._authorize(evidence, "enable" if enabled else "disable", sources=_selectors((source_id,)))
+        _revision(expected_revision)
+        if type(enabled) is not bool:
+            raise C1Error("INVALID_INPUT")
+        with self._repository.transaction() as store:
+            if not store.set_enabled(source_id, expected_revision, enabled):
+                raise C1Error("WRITE_CONFLICT")
+        return expected_revision + 1
 
     def update_source(self, evidence, source, *, expected_revision):
         if type(source) is not DataSource:
@@ -115,17 +128,37 @@ class C1Service:
         if type(resource.location) is Derivative and kinds[resource.location.document_id] != "DOCUMENT":
             raise C1Error("INVALID_ASSOCIATION")
 
-    def register_resource(self, evidence, resource):
+    def register_resource(self, evidence, resource, *, source_revision=None):
         related = self._authorize_resource_write(evidence, "register", resource)
         with self._repository.transaction() as store:
+            if source_revision is not None:
+                _revision(source_revision)
+                store.check_source(resource.source_id, source_revision)
             self._check_associations(store, resource, store.resource_kinds(related), related)
             store.insert_resource(resource)
         return 1
 
-    def update_resource(self, evidence, resource, *, expected_revision):
+    def update_resource(self, evidence, resource, *, expected_revision, source_revision=None):
         related = self._authorize_resource_write(evidence, "update", resource)
         _revision(expected_revision)
         with self._repository.transaction() as store:
+            if source_revision is not None:
+                _revision(source_revision)
+                store.check_source(resource.source_id, source_revision)
+                # Prevent replacing a hidden binding or dropping inaccessible lineage.
+                previous = store.lock_binding(resource.resource_id, expected_revision)
+                self._authorize(evidence, "update", sources=(previous["source_id"],),
+                                resources=(resource.resource_id, *previous["origins"]))
+                location, old = resource.location, previous["location"]
+                if (type(location) is Relational and previous["source_id"] == resource.source_id
+                        and all(getattr(location, k) == old.get(k)
+                                for k in ("database", "schema", "object_name", "object_type"))):
+                    # The workbench edits descriptions, never the observed database comments.
+                    location = replace(location, table_comment=old.get("table_comment"),
+                                       column_comments=tuple(ColumnComment(**c) for c in old.get("column_comments", ())),
+                                       comments_observed_at=old.get("comments_observed_at"))
+                    location.validate()
+                    resource = replace(resource, location=location)
             kinds = store.resource_kinds((resource.resource_id, *related))
             previous_kind = kinds.get(resource.resource_id)
             if previous_kind is None:
@@ -147,12 +180,25 @@ class C1Service:
             evidence, (resource_id,), source_ids, related_ids, catalog=False,
         ))
 
-    def describe_resource(self, evidence, resource_id):
+    def describe_resource(self, evidence, resource_id, *, require_enabled=False):
         """Supply authorized resource metadata without physical locators or connection details."""
-        row = self.get_resource(evidence, resource_id)
+        row = _detail(self._read_resources(evidence, (resource_id,), (), (), catalog=False,
+                                           require_enabled=require_enabled))
         if row["kind"] not in ("RELATIONAL", "GRAPH", "DOCUMENT"):
             raise AuthorizationDenied()
         return {key: row[key] for key in ("resource_id", "kind", "title", "supply_mode", "revision")}
+
+    def editable_resource(self, evidence, resource_id, source_id):
+        """Editing a full replacement requires read access to every existing origin."""
+        self._authorize(evidence, "read", sources=_selectors((source_id,)), resources=_selectors((resource_id,)))
+        with self._repository.transaction(readonly=True) as store:
+            row = _detail(store.list_resources((resource_id,), (source_id,), kind=None, mode=None,
+                                               document_id=None, query=None, primary_only=True))
+            origins = _selectors(store.origin_ids(resource_id), optional=True)
+            self._authorize(evidence, "read", sources=(source_id,), resources=(resource_id, *origins))
+            row["origins"] = [dict(resource_id=item["origin_resource_id"], batch_id=item["batch_id"])
+                              for item in store.list_origins((resource_id,), origins)]
+        return row
 
     def read_relation_structure(self, evidence, *, source_id, source_revision, resource_id, revision):
         """Read precise metadata for candidate inspection without granting runtime access."""
@@ -184,6 +230,8 @@ class C1Service:
                 source = _detail(store.list_sources(sources, None))
                 resource = _detail(store.list_resources(resources, sources, kind=None, mode=None, document_id=None,
                                                         query=None, primary_only=False))
+            if not source.get("enabled", True):
+                raise C1Error("SOURCE_DISABLED")
             if (source["source_id"], source["revision"], source["kind"], resource["resource_id"],
                 resource["revision"], resource["source_id"], resource["kind"]) != (
                 source_id, source_revision, "MYSQL", resource_id, revision, source_id, "RELATIONAL"
@@ -225,7 +273,7 @@ class C1Service:
         return RelationReadiness(observation, "c1.mysql." + sha256(json.dumps(target).encode()).hexdigest())
 
     def _read_resources(self, evidence, resource_ids, source_ids, related_ids, *,
-                        catalog, kind=None, mode=None, document_id=None, query=None):
+                        catalog, kind=None, mode=None, document_id=None, query=None, require_enabled=False):
         resource_ids = _selectors(resource_ids)
         source_ids = _selectors(source_ids, optional=True)
         related_ids = _selectors(related_ids, optional=True)
@@ -243,6 +291,12 @@ class C1Service:
                 resource_ids, source_ids, kind=kind, mode=mode, document_id=document_id, query=query,
                 primary_only=catalog and kind is None and document_id is None,
             )
+            if require_enabled and rows:
+                sources = _selectors(tuple(dict.fromkeys(row["source_id"] for row in rows)))
+                self._authorize(evidence, "read", sources=sources, resources=visible_ids)
+                active = {s["source_id"] for s in store.list_sources(sources, None) if s.get("enabled", True)}
+                if active != set(sources):
+                    raise AuthorizationDenied()
             origin_rows = store.list_origins(tuple(row["resource_id"] for row in rows), visible_ids)
         by_resource = {row["resource_id"]: [] for row in rows}
         for origin in origin_rows:

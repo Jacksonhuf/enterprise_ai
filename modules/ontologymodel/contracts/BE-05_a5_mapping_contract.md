@@ -31,7 +31,9 @@ D01-B 受信进程内应用入口为 `PublishAndEnableService.execute(evidence, 
 
 `StructureReader.read(evidence, ref)` 是 A5 的可信只读输入 Port，不是 C1 新接口。当前 C1 的关系资源公开定位/注释及修订，不提供可验证的列类型清单。结构提供方必须从独立获批的非敏感快照提供列名及 `string/integer/decimal/boolean/date/dateTime/time/unsupported` 分类；A5 核对 C1 授权、定位、种类、修订后才采用。缺失或不匹配拒绝，不从注释猜字段类型，也不自动查询业务库。生产提供方和真实 C1 登记均未接入。
 
-关系型只接受结构化 `CLASS`、`DATA_PROPERTY`、`OBJECT_PROPERTY`。类声明非空候选键、互不重叠的 IRI 模板；数据属性支持原类型或显式整数 `0/1` 到布尔、可选受限等值筛选、跳过 NULL；对象属性声明端点、桥接资源和两侧与端点键一一对应的等值连接，同一来源/库内运行。术语种类和命名 domain/range/父类以 B1 公共索引为准。本期不支持复杂 OWL 约束推理。`PROPERTY_GRAPH` 保存已有图资源引用、来源清单标识、摘要、格式版本及兼容声明；不解析清单、不生成图映射项、不加载 Neo4j。
+关系型只接受结构化 `CLASS`、`DATA_PROPERTY`、`OBJECT_PROPERTY`。类声明非空候选键、互不重叠的 IRI 模板；数据属性支持原类型或显式整数 `0/1` 到布尔、可选受限等值筛选、跳过 NULL；对象属性声明端点、桥接资源和两侧与端点键一一对应的等值连接，同一来源/库内运行。术语种类和命名 domain/range/父类以 B1 公共索引为准。本期不支持复杂 OWL 约束推理。初版 `PROPERTY_GRAPH` 保存已有图资源引用、来源清单标识、摘要、格式版本及兼容声明；不解析清单、不生成图映射项、不加载 Neo4j。
+
+**P4-3 已确认增量**　[图明细契约](A5_graph_workbench_provider.md)在候选内引入可选 graph，记录一个获准图资源和一个语义谓词的两端 IRI、标签和有序键，物理关系、方向、字段归属、批次及清单摘要。新工作台写入时与旧 graph_import 互斥，禁止关系型 items。缺 graph 时不序列化新增字段，保留既有摘要与内部导入路径。旧清单在新工作台只读。发布继续使用 A5 正式代次，操作 PUBLISH_GRAPH 不接入 C2。C1 获权后单独核验实际切片，A5 不执行图查询或加载。
 
 ## 持久化
 

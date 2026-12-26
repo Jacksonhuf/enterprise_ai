@@ -9,6 +9,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from cognitive_platform.domains.b_cognition.b1_model import B1Error, Model, Version
 from cognitive_platform.domains.c_resources.c1_model import C1Error
+from cognitive_platform.domains.c_resources.c1_inputs import ResourceKey, Selection
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 from cognitive_platform.shared.security_context import CallMode, SecurityContext
@@ -16,7 +17,10 @@ from cognitive_platform.shared.security_context import CallMode, SecurityContext
 from .a123_model import AssetKind, ProfessionalRef
 from .a5_model import (A5Error, Candidate, DerivationInput, FormalRevision, RelationStructure, Resource, Snapshot,
                        Token, candidate_digest, publication_owner)
-from .a5_validation import ObservedRelationStructure, inspect, structure_digest, structure_matches
+from .a5_graph import inspect_graph
+from .a5_validation import (
+    ObservedRelationStructure, SelectedRelation, check_selection, inspect, structure_digest, structure_matches,
+)
 from .a6_model import AssetVersion, ProfessionalVersion
 
 
@@ -37,8 +41,9 @@ _MYSQL_SCALARS = {
 class C1StructureReader:
     """Project a C1 observation into the existing A5 StructureReader contract."""
 
-    def __init__(self, c1):
+    def __init__(self, c1, *, selection_scope=None):
         self._c1 = c1
+        self._selection_scope = selection_scope
 
     def read(self, evidence: object, ref: Resource) -> RelationStructure | None:
         try:
@@ -47,12 +52,23 @@ class C1StructureReader:
                                                       resource_id=ref.resource_id, revision=ref.revision)
         except C1Error:
             return None
-        return ObservedRelationStructure(
+        args = (
             result.source_id, result.source_revision, result.resource_id, result.revision,
             result.database, result.table,
             tuple((column.name, _MYSQL_SCALARS.get(column.data_type, "unsupported")) for column in result.native.columns),
             result.native.digest,
         )
+        if self._selection_scope is None:
+            return ObservedRelationStructure(*args)
+        key = ResourceKey(source_id=ref.source_id, source_revision=ref.source_revision,
+                          resource_id=ref.resource_id, resource_revision=ref.revision)
+        native = result.native
+        visible, digest = self._selection_scope(evidence, key, native)
+        unique = [native.primary_key] if native.primary_key else []
+        unique.extend(tuple(name for name, _ in parts) for _, parts in native.unique_keys
+                      if parts and all(prefix is None for _, prefix in parts))
+        return SelectedRelation(*args, digest, visible, tuple(unique),
+                                frozenset(c.name for c in native.columns if c.nullable), native.foreign_keys)
 
 
 class _Authenticated:
@@ -89,7 +105,9 @@ def _candidate(value):
 
 class A5Service:
     def __init__(self, repository, *, b1, c1, structure=None, identity_provider=None, policy_provider=None,
-                 publication_version: Callable[[object, ProfessionalRef], AssetVersion] | None = None):
+                 publication_version: Callable[[object, ProfessionalRef], AssetVersion] | None = None,
+                 graph_structure=None):
+        self._graph_structure = graph_structure
         self._repository = repository
         self._b1, self._c1, self._structure = b1, c1, structure
         self._identity, self._policy = identity_provider, policy_provider
@@ -152,6 +170,8 @@ class A5Service:
             if (source["source_id"], resource["resource_id"], resource["source_id"]) != (
                     ref.source_id, ref.resource_id, ref.source_id):
                 raise A5Error("INVALID_C1_RESOURCE")
+            if not source.get("enabled", True):
+                raise A5Error("INVALID_C1_RESOURCE")
             if source["kind"] != expected_source or resource["kind"] != expected_kind:
                 raise A5Error("C1_KIND_MISMATCH")
             if exact and (resource["revision"], source["revision"]) != (ref.revision, ref.source_revision):
@@ -165,26 +185,63 @@ class A5Service:
             raise A5Error("DUPLICATE_RELATION_LOCATION")
         return key, package, relations
 
+    def _manifest(self, evidence, candidate):
+        if candidate.kind != "PROPERTY_GRAPH" or len(candidate.resources) != 1 or candidate.graph_import is not None:
+            raise A5Error("INVALID_GRAPH_MAPPING")
+        if self._graph_structure is None:
+            raise A5Error("STRUCTURE_UNAVAILABLE")
+        ref, detail = candidate.resources[0], candidate.graph
+        key = Selection(source_id=ref.source_id, source_revision=ref.source_revision,
+                        resource_id=ref.resource_id, resource_revision=ref.revision)
+        manifest = self._graph_structure(evidence, key)
+        if (manifest["kind"] != "GRAPH" or manifest["digest"] != detail.manifest_digest
+                or manifest["load_batch_id"] != detail.load_batch_id):
+            raise A5Error("C1_STRUCTURE_MISMATCH")
+        return manifest
+
+    @staticmethod
+    def _digest(candidate, relations):
+        return candidate.graph.manifest_digest if candidate.graph else structure_digest(relations)
+
     def _inspect(self, evidence, candidate):
         key, package, relations = self._dependencies(evidence, candidate, exact=True)
-        entities = self._b1.browse(evidence, key)["entities"] if candidate.kind == "RELATIONAL" else ()
-        return inspect(candidate, entities, relations), package, relations
+        entities = self._b1.browse(evidence, key)["entities"] if candidate.kind == "RELATIONAL" or candidate.graph else ()
+        issues = inspect(candidate, entities, relations)
+        if candidate.graph:
+            issues += inspect_graph(candidate.graph, entities, self._manifest(evidence, candidate))
+        return issues, package, relations
 
-    def validate(self, evidence, mapping_id, candidate):
+    def validate(self, evidence, mapping_id, candidate, *, selections=None):
         _token(mapping_id)
         access, _ = self._access(evidence)
         candidate = _candidate(candidate)
         self._authorize(access, evidence, "validate", mapping_id, candidate)
-        return self._inspect(evidence, candidate)[0]
+        issues, _, relations = self._inspect(evidence, candidate)
+        if not check_selection(candidate, relations, selections):
+            raise A5Error("C1_STRUCTURE_MISMATCH")
+        return issues
 
-    def create(self, evidence, mapping_id, candidate):
-        return self._write(evidence, mapping_id, candidate, None)
+    def verify_version(self, evidence, mapping_id, *, revision, mapping_digest, asset_id, selections):
+        snapshot = self.get(evidence, mapping_id, revision=revision)
+        if candidate_digest(snapshot.candidate) != mapping_digest or (
+                snapshot.candidate.kind != "RELATIONAL" and not snapshot.candidate.graph):
+            raise A5Error("WRITE_CONFLICT")
+        access, _ = self._access(evidence)
+        self._authorize(access, evidence, "validate", mapping_id, snapshot.candidate)
+        self._effective_b1(evidence, snapshot.candidate, asset_id)
+        derived = self._checked_derivation(evidence, snapshot)
+        if not check_selection(snapshot.candidate, {r.resource_id: r for r in derived.relations}, selections):
+            raise A5Error("C1_STRUCTURE_MISMATCH")
+        return snapshot
 
-    def revise(self, evidence, mapping_id, candidate, *, expected_revision):
+    def create(self, evidence, mapping_id, candidate, *, selections=None):
+        return self._write(evidence, mapping_id, candidate, None, selections)
+
+    def revise(self, evidence, mapping_id, candidate, *, expected_revision, selections=None):
         _revision(expected_revision)
-        return self._write(evidence, mapping_id, candidate, expected_revision)
+        return self._write(evidence, mapping_id, candidate, expected_revision, selections)
 
-    def _write(self, evidence, mapping_id, candidate, expected):
+    def _write(self, evidence, mapping_id, candidate, expected, selections):
         _token(mapping_id)
         access, identity = self._access(evidence)
         action = "create" if expected is None else "revise"
@@ -196,29 +253,37 @@ class A5Service:
             self._readable(access, evidence, mapping_id, previous, action)
             if previous.revision != expected:
                 raise A5Error("WRITE_CONFLICT")
-            if previous.candidate.kind != candidate.kind:
+            if previous.candidate.kind != candidate.kind or bool(previous.candidate.graph) != bool(candidate.graph):
                 raise A5Error("IMMUTABLE_KIND")
         diagnostics, package, relations = self._inspect(evidence, candidate)
+        if not check_selection(candidate, relations, selections):
+            raise A5Error("C1_STRUCTURE_MISMATCH")
         if diagnostics:
             raise A5Error("STATIC_INVALID", diagnostics)
         context = identity.context
         snapshot = Snapshot(mapping_id=mapping_id, revision=(expected or 0) + 1, candidate=candidate,
                             members=tuple((name, digest) for name, _, digest in package["members"]),
                             user=context.user.subject, client=context.client.subject if context.client else None,
-                            recorded_at=datetime.now(UTC).isoformat(), structure_digest=structure_digest(relations),
+                            recorded_at=datetime.now(UTC).isoformat(), structure_digest=self._digest(candidate, relations),
                             diagnostics=diagnostics)
         with self._repository.transaction() as store:
             store.append(snapshot, expected)
         return snapshot
 
-    def _readable(self, access, evidence, mapping_id, snapshot, action):
+    def _readable(self, access, evidence, mapping_id, snapshot, action, *, check_structure=False):
         if snapshot is None:
             raise A5Error("NOT_FOUND")
         self._authorize(access, evidence, action, mapping_id, snapshot.candidate)
-        self._dependencies(evidence, snapshot.candidate, exact=False)
+        _, _, relations = self._dependencies(evidence, snapshot.candidate, exact=check_structure)
+        if check_structure:
+            check_selection(snapshot.candidate, relations)
+            if snapshot.candidate.graph:
+                self._manifest(evidence, snapshot.candidate)
+            if self._digest(snapshot.candidate, relations) != snapshot.structure_digest:
+                raise A5Error("C1_STRUCTURE_MISMATCH")
         return snapshot
 
-    def get(self, evidence, mapping_id, *, revision=None):
+    def get(self, evidence, mapping_id, *, revision=None, check_structure=False):
         _token(mapping_id)
         if revision is not None:
             _revision(revision)
@@ -226,7 +291,7 @@ class A5Service:
         self._authorize(access, evidence, "read", mapping_id)
         with self._repository.transaction(readonly=True) as store:
             snapshot = store.get(mapping_id, revision)
-        return self._readable(access, evidence, mapping_id, snapshot, "read")
+        return self._readable(access, evidence, mapping_id, snapshot, "read", check_structure=check_structure)
 
     @staticmethod
     def _formal_snapshot(store, release):
@@ -263,11 +328,11 @@ class A5Service:
                                    expected_candidate_digest=expected_candidate_digest,
                                    expected_asset_id=expected_asset_id)
 
-    def revoke(self, evidence, mapping_id, *, expected_generation):
-        return self._change_formal(evidence, mapping_id, None, expected_generation)
+    def revoke(self, evidence, mapping_id, *, expected_generation, expected_kind=None):
+        return self._change_formal(evidence, mapping_id, None, expected_generation, expected_kind=expected_kind)
 
     def _change_formal(self, evidence, mapping_id, revision, expected_generation, operation_id=None, *,
-                       expected_candidate_digest=None, expected_asset_id=None):
+                       expected_candidate_digest=None, expected_asset_id=None, expected_kind=None):
         _token(mapping_id)
         if type(expected_generation) is not int or not 0 <= expected_generation < 2**64 - 1:
             raise A5Error("INVALID_REVISION")
@@ -303,6 +368,9 @@ class A5Service:
                     raise A5Error("FORMAL_REVISION_NOT_FOUND")
                 if current.status == "REVOKED":
                     raise A5Error("FORMAL_REVISION_REVOKED")
+                if expected_kind is not None and (previous.candidate.kind != expected_kind or
+                        (expected_kind == "PROPERTY_GRAPH" and not previous.candidate.graph)):
+                    raise A5Error("IMMUTABLE_KIND")
                 revision = current.revision
         if snapshot is not None:
             effective = self._effective_b1(evidence, snapshot.candidate, expected_asset_id)
@@ -363,6 +431,16 @@ class A5Service:
                 results.append(item)
         return tuple(results)
 
+    def published_graph(self, evidence, mapping_id, *, revision, generation):
+        formal = self.get_effective_revision(evidence, mapping_id)
+        if (formal.revision, formal.generation) != (revision, generation):
+            raise A5Error("WRITE_CONFLICT")
+        row = self.get(evidence, mapping_id, revision=revision, check_structure=True)
+        if row.candidate.kind != "PROPERTY_GRAPH" or row.candidate.graph is None:
+            raise A5Error("INVALID_GRAPH_MAPPING")
+        self._effective_b1(evidence, row.candidate, None)
+        return row
+
     def derivation_input(self, evidence, mapping_id, *, revision):
         _revision(revision)
         snapshot = self.get(evidence, mapping_id, revision=revision)
@@ -376,7 +454,7 @@ class A5Service:
         diagnostics, package, relations = self._inspect(evidence, snapshot.candidate)
         if diagnostics:
             raise A5Error("STATIC_INVALID", diagnostics)
-        if structure_digest(relations) != snapshot.structure_digest:
+        if self._digest(snapshot.candidate, relations) != snapshot.structure_digest:
             raise A5Error("C1_STRUCTURE_MISMATCH")
         members = tuple(package["members"])
         if (not members or tuple((name, digest) for name, _, digest in members) != snapshot.members

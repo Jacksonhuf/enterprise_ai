@@ -138,6 +138,16 @@ def scene():
     return catalog, feed, auth, c1, port, a5, candidate
 
 
+def test_disabled_source_rejected_even_with_current_revisions(scene):
+    catalog, feed, _, c1, _, a5, candidate = scene
+    catalog.source["enabled"] = 0
+    with pytest.raises(C1Error, match="STRUCTURE_UNAVAILABLE"):
+        c1.relation_readiness(TOKEN, **BINDING)
+    with pytest.raises(A5Error, match="INVALID_C1_RESOURCE"):
+        a5.validate(TOKEN, "ledger-candidate", candidate)
+    assert not feed.calls
+
+
 def test_native_compound_keys_and_binding_feed_a5_without_storage_or_sql_in_a5(scene):
     _, feed, _, c1, port, a5, candidate = scene
     observation = c1.read_relation_structure(TOKEN, **BINDING)

@@ -191,9 +191,15 @@ class KnowledgeQuery(ContextQuery):
 class ConsumerContextQuery(ContextQuery):
     """Select the HTTP consumer policy and wire projection on the existing reader."""
 
+    version: int = 1
+    include_optional: bool = True
+    resource_pins: tuple[tuple[str, int, int], ...] = ()
+
     def __post_init__(self):
         super().__post_init__()
-        if self.view is not View.CONSUMER or self.level is ContextLevel.EXECUTION_CONTEXT:
+        if (self.view is not View.CONSUMER or self.level is ContextLevel.EXECUTION_CONTEXT
+                or type(self.version) is not int or self.version not in (1, 2)
+                or type(self.include_optional) is not bool):
             raise A4Error("INVALID_REQUEST")
 
 

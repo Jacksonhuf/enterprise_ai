@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from threading import Lock
 from typing import Annotated, Literal, Protocol
 
-from pydantic import AwareDatetime, Field, TypeAdapter, ValidationError
+from pydantic import AwareDatetime, Field, TypeAdapter, ValidationError, model_validator
 
 from cognitive_platform.domains.a_assets.a5_model import (
     A5Error, FormalRevision, PublicationOperation, PublicationRecord, candidate_digest, publication_owner,
@@ -22,18 +22,25 @@ from cognitive_platform.shared.security_context import SecurityContext
 
 
 class PublishRequest(Record):
+    action: Literal["PUBLISH", "ENABLE", "PUBLISH_ENABLE", "PUBLISH_GRAPH"] = "PUBLISH_ENABLE"
     operation_id: OperationId
     key: RuntimeKey
     revision: Revision
     mapping_digest: Digest
     expected_generation: Annotated[int, Field(ge=0, lt=2**64 - 1)]
-    before: RuntimePointer
+    before: RuntimePointer | None = None
     expires_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def pointer_for_relational_only(self):
+        if (self.action == "PUBLISH_GRAPH") != (self.before is None):
+            raise ValueError("Runtime pointer is exclusive to relational mappings")
+        return self
 
 
 @dataclass(frozen=True)
 class PublishIntent:
-    """A trusted provider issues this only for an explicit publish-and-enable action."""
+    """A trusted provider binds an explicit action and exact versions to the caller."""
 
     request: PublishRequest
     context: SecurityContext = field(repr=False)
@@ -58,7 +65,7 @@ class CandidateProvisioner(Protocol):
 @dataclass(frozen=True)
 class PublishStatus:
     operation_id: str
-    status: Literal["NOT_PUBLISHED", "PUBLISHED_NOT_ENABLED", "ENABLED", "STATE_UNKNOWN"]
+    status: Literal["NOT_PUBLISHED", "PUBLISHED_NOT_ENABLED", "ENABLED", "STATE_UNKNOWN", "PUBLISHED"]
     published: bool
     finished: bool
     formal: FormalRevision | None = None
@@ -140,7 +147,7 @@ class PublishAndEnableService:
         self._intents, self._identities, self._journal = intents, identities, journal
         self._provisioner, self._confirmations, self._clock = provisioner, confirmations, clock
 
-    def execute(self, evidence, consent):
+    def execute(self, evidence, consent, *, expected=None, preflight=None):
         context = _context(self._identities, evidence)
         try:
             intent = self._intents.resolve(evidence, consent)
@@ -153,6 +160,8 @@ class PublishAndEnableService:
         except ValidationError:
             raise AuthorizationDenied() from None
 
+        if expected is not None and request != expected:
+            raise AuthorizationDenied()
         owner = publication_owner(context)
         prior = self._journal.read(request.operation_id)
         if prior is not None:
@@ -164,9 +173,17 @@ class PublishAndEnableService:
             raise AuthorizationDenied()
         key = request.key
         snapshot = self._a5.get(evidence, key.mapping_id, revision=request.revision)
-        if snapshot.candidate.kind != "RELATIONAL" or candidate_digest(snapshot.candidate) != request.mapping_digest:
+        candidate = snapshot.candidate
+        expected_kind = "PROPERTY_GRAPH" if request.action == "PUBLISH_GRAPH" else "RELATIONAL"
+        if candidate.kind != expected_kind or candidate_digest(candidate) != request.mapping_digest:
             raise AuthorizationDenied()
-        if self._c2.get_runtime_pointer(evidence, key) != request.before:
+        if expected_kind == "PROPERTY_GRAPH" and (candidate.graph is None or preflight is None):
+            raise AuthorizationDenied()
+        if preflight is not None:
+            preflight(request)
+        if request.action == "ENABLE":
+            self._existing_release(evidence, request)
+        if request.action in ("ENABLE", "PUBLISH_ENABLE") and self._c2.get_runtime_pointer(evidence, key) != request.before:
             raise C2Error("ACTIVATION_CONFLICT")
 
         operation = PublicationOperation(request.operation_id, owner, key.mapping_id, request.revision,
@@ -190,13 +207,24 @@ class PublishAndEnableService:
         self._journal.finish(request.operation_id, failure_code)
         return self.get_status(evidence, request.operation_id)
 
+    def _existing_release(self, evidence, request):
+        release = self._a5.get_effective_revision(evidence, request.key.mapping_id)
+        if (release.revision, release.generation) != (request.revision, request.expected_generation):
+            raise A5Error("WRITE_CONFLICT")
+        return release
+
     def _run(self, evidence, intent):
         request = intent.request
         if request.expires_at <= self._clock():
             raise AuthorizationDenied()
-        release = self._a5.publish(evidence, request.key.mapping_id, request.revision,
-                                   expected_generation=request.expected_generation, operation_id=request.operation_id,
-                                   expected_candidate_digest=request.mapping_digest, expected_asset_id=request.key.asset_id)
+        if request.action == "ENABLE":
+            release = self._existing_release(evidence, request)
+        else:
+            release = self._a5.publish(evidence, request.key.mapping_id, request.revision,
+                                       expected_generation=request.expected_generation, operation_id=request.operation_id,
+                                       expected_candidate_digest=request.mapping_digest, expected_asset_id=request.key.asset_id)
+        if request.action in ("PUBLISH", "PUBLISH_GRAPH"):
+            return
         guard = PublicationGuard(operation_id=request.operation_id, before=request.before,
                                  mapping_revision=request.revision, mapping_digest=request.mapping_digest,
                                  approval_ref=release.approval_ref)
@@ -220,18 +248,25 @@ class PublishAndEnableService:
         if record is None or record.owner_ref != owner:
             raise AuthorizationDenied()
         request = PublishRequest.model_validate_json(record.details)
-        state = {"operation_id": operation_id, "published": record.published, "finished": record.finished,
+        # An enable-only operation never moves or marks an A5 publication pointer.
+        published = record.published or request.action == "ENABLE"
+        state = {"operation_id": operation_id, "published": published, "finished": record.finished,
                  "failure_code": record.failure_code}
-        if not record.published:
+        if not published:
             return PublishStatus(status="NOT_PUBLISHED", **state)
         try:
             state["formal"] = self._a5.get_formal_revision(evidence, request.key.mapping_id)
+            if request.action == "PUBLISH_GRAPH":
+                return PublishStatus(status="PUBLISHED", **state)
+            if request.action == "PUBLISH":
+                return PublishStatus(status="PUBLISHED_NOT_ENABLED", **state)
             state["pointer"], state["candidate"] = self._c2.get_publication_candidate(
                 evidence, request.key, operation_id=operation_id, revision=request.before.last_revision + 1,
             )
             formal, pointer, candidate = state["formal"], state["pointer"], state["candidate"]
             if (formal is not None and formal.status == "PUBLISHED" and formal.revision == request.revision
-                    and formal.generation == request.expected_generation + 1 and candidate is not None
+                    and formal.generation == request.expected_generation + (request.action != "ENABLE")
+                    and candidate is not None
                     and pointer.current == candidate.ref and candidate.activation_event_ref is not None):
                 state["candidate"] = self._c2.get_runtime_status(evidence, request.key, ref=candidate.ref)
                 if state["candidate"].status == "ACTIVE":

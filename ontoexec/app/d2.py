@@ -4,8 +4,9 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from . import resolver
+from . import b2_execution, metric_facts, resolver
 from .adapters import DocAdapter, MetricAdapter, RuleAdapter
+from .b2_binding import check_handler
 from .d1 import apply_obligations
 from .errors import DeError
 
@@ -64,7 +65,17 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     }
     if cap == "GRAPH_QUERY" and ctx["obligations"]:
         raise DeError("AUTHORIZATION_DENIED", "Graph traversal cannot apply row obligations", stage="D2")
+    if ctx["obligations"] and (ctx["asset"].get("reviewed_task") or
+                               cap == "RELATIONAL_SEMANTIC_QUERY" and ctx["asset"].get("config_ref")):
+        raise DeError("AUTHORIZATION_DENIED", "当前正式入口无法落实附加行约束", stage="D2")
     payload, skipped = apply_obligations(payload, resolved.get("obligations") or [])
+    asset = ctx["asset"]
+    if asset.get("handler_ref") in (b2_execution.RULE, b2_execution.METRIC):
+        return b2_execution.execute(resolved)
+    if asset.get("handler_ref") == metric_facts.HANDLER:
+        return metric_facts.execute(resolved)
+    if asset.get("kind") in ("B2_METRIC", "B2_RULE"):
+        check_handler({**env, "payload": payload}, asset.get("b2_object_id"), asset.get("handler_ref"))
 
     t0 = time.perf_counter()
     step: dict[str, Any] = {"step": 1, "capability_type": cap}
@@ -73,6 +84,11 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
     try:
         if cap == "RELATIONAL_SEMANTIC_QUERY":
             C2 = resolver.c2()
+            from .c2_inproc import is_collection
+            if is_collection(payload) and not asset.get("from_a4"):
+                raise DeError("CAPABILITY_UNAVAILABLE", "集合查询需要 A4 正式语义配置", stage="D2")
+            if asset.get("from_a4") and (C2.adapter_id == "c2" or not asset.get("config_ref")):
+                raise DeError("CAPABILITY_UNAVAILABLE", "正式查询需要已绑定的 C2", stage="D2")
             out = C2.execute(payload, ctx)
             step["adapter"] = C2.adapter_id
             step["rows"] = out["row_count"]
@@ -86,6 +102,8 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
 
         elif cap == "GRAPH_QUERY":
             adapter = resolver.graph()
+            if asset.get("from_a4") and adapter.adapter_id != "c1-graph-http":
+                raise DeError("CAPABILITY_UNAVAILABLE", "正式图查询需要 C1", stage="D2")
             step["adapter"] = adapter.adapter_id
             out = adapter.execute(payload, ctx)
             step["rows"] = out["row_count"]
@@ -138,6 +156,8 @@ def dispatch(resolved: dict[str, Any]) -> dict[str, Any]:
                       detail={"adapter": step.get("adapter")})
 
     step["duration_ms"] = int((time.perf_counter() - t0) * 1000)
+    if step["duration_ms"] > ctx["timeout_ms"]:
+        raise DeError("EXECUTION_TIMEOUT", "执行超时", stage="D2")
     step["ok"] = True
     if skipped:
         step["obligations_skipped"] = skipped

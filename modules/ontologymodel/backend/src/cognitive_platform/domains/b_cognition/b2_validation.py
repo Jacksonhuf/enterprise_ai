@@ -1,13 +1,40 @@
 """Validate references and static types without invoking an execution provider."""
 
+from pydantic import BaseModel, TypeAdapter, ValidationError
+
 from .b2_model import (
-    B2Error, EvidenceRule, FieldReference, MetricExpression, MetricFactsSource, MetricResultSource, Parameter, Value,
-    literal_valid,
+    B1Reference, B2Error, EvidenceRule, FieldReference, MetricExpression, MetricFactsSource, MetricResultSource,
+    Parameter, Value, literal_valid,
 )
 from .b2_rules import references
+from .metric_drafts import Facts, Result
 
 
 _XSD = "http://www.w3.org/2001/XMLSchema#"
+_SOURCE = TypeAdapter(Facts | Result)
+
+
+def program_references(definition):
+    """Only typed semantic fields in an approved V3 source are dependencies."""
+    program = getattr(definition, "program", None)
+    if program is None:
+        return ()
+    try:
+        source = _SOURCE.validate_json(program.source_json)
+    except ValidationError:
+        raise B2Error("INVALID_EXPRESSION") from None
+
+    def walk(value):
+        if isinstance(value, B1Reference):
+            yield value
+        elif isinstance(value, list):
+            for item in value:
+                yield from walk(item)
+        elif isinstance(value, BaseModel):
+            for field in type(value).model_fields:
+                yield from walk(getattr(value, field))
+
+    return tuple(dict.fromkeys(walk(source)))
 
 
 def expression_references(expression):
@@ -143,7 +170,7 @@ def validate_metric_slice(definition, requested, policy):
                     raise B2Error("INVALID_INPUT")
 
 
-def validate_metric_source(requested, selection, source):
+def validate_metric_source(requested, selection, source, calculation=None):
     """校验单条显式路径的结构。真实范围与来源证明由拥有方签发并在消费时重验。"""
     if selection.mode == "RESULT":
         if type(source) is not MetricResultSource or source.contribution_proof_ref is None:
@@ -163,8 +190,9 @@ def validate_metric_source(requested, selection, source):
     sources = {(item.resource.source_id, item.resource.source_revision) for item in collections}
     if len(sources) != 1 or len({item.name for item in collections}) != len(collections):
         raise B2Error("REFERENCE_UNAVAILABLE")
+    factor = calculation.operands[1] if calculation and calculation.operation == "CONVERT_NET" else None
     for item in collections:
         if (len(set(item.keys)) != len(item.keys) or len(set(item.dimensions)) != len(item.dimensions)
                 or not set(item.dimensions) <= dimensions
-                or (source.requires_common_observation and item.unit != requested.unit)):
+                or (source.requires_common_observation and item.unit != ("1" if item.name == factor else requested.unit))):
             raise B2Error("REFERENCE_UNAVAILABLE")

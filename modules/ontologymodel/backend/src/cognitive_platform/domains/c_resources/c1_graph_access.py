@@ -51,13 +51,16 @@ class GraphGrant:
     relationship: str
     directions: tuple[str, ...]
     # Each node has a stable IRI, native label, business-key property and exact key.
-    nodes: tuple[tuple[str, str, str, str], ...]
+    nodes: tuple[tuple[str, str, str | tuple[str, ...], str | tuple[str, ...]], ...]
     edges: tuple[tuple[str, str, str], ...]  # stable edge IRI, source IRI, target IRI
     fields: tuple[tuple[str, str, str], ...]  # label, approved property, logical type
     version: tuple[tuple[str, str], ...]
     depth: int
     response_bytes: int
     timeout: float
+    mapping_digest: str | None = None
+    edge_fields: tuple[tuple[str, str], ...] = ()
+    reverse: bool = False
 
 
 class GraphPolicy(Protocol):
@@ -93,10 +96,20 @@ def _validate(request):
            and all(type(x) is int and x > 0 for x in (k.source_revision, k.revision, k.mapping_revision, k.generation))
            and all(type(x) is str and 0 < len(x) <= 1024 for x in (request.start, request.predicate))
            and request.direction in ("OUT", "IN")
+           and type(request.edges) is int and 0 <= request.edges <= 512
            and all(type(x) is int and 0 < x <= maximum for x, maximum in (
-               (request.depth, 8), (request.nodes, 256), (request.edges, 512), (request.response_bytes, 1048576)))
+               (request.depth, 8), (request.nodes, 256), (request.response_bytes, 1048576)))
            and type(request.timeout) in (int, float) and isfinite(request.timeout) and 0 < request.timeout <= 30,
            "INVALID_INPUT")
+
+
+def _properties(values, fields, structure):
+    if structure:
+        for name, kind in fields.items():
+            expected_type = "INTEGER NOT NULL" if kind == "integer" else "STRING NOT NULL"
+            _check(values[name] == expected_type, "GRAPH_TYPE_MISMATCH")
+        return fields
+    return {name: _scalar(values[name], kind) for name, kind in fields.items()}
 
 
 def _slice(grant, raw, structure):
@@ -107,21 +120,24 @@ def _slice(grant, raw, structure):
     for iri, labels, properties, version in rows:
         _check(iri in targets and iri not in nodes and version == dict(grant.version))
         label, key, expected = targets[iri]
-        _check(label in labels and properties.get(key) == expected)
+        keys = (key,) if isinstance(key, str) else key
+        expected_values = (expected,) if isinstance(expected, str) else expected
+        _check(label in labels and tuple(properties.get(k) for k in keys) == expected_values)
         fields = {name: kind for owner, name, kind in grant.fields if owner == label}
-        _check(set(properties) == set(fields) | {key})
-        if structure:
-            for name, kind in fields.items():
-                expected_type = "INTEGER NOT NULL" if kind == "integer" else "STRING NOT NULL"
-                _check(properties[name] == expected_type, "GRAPH_TYPE_MISMATCH")
-            values = fields
-        else:
-            values = {name: _scalar(properties[name], kind) for name, kind in fields.items()}
-        nodes[iri] = dict(iri=iri, label=label, key=expected, properties=fields if structure else values)
-    for iri, left, right, kind, version in links:
+        _check(set(properties) == set(fields) | set(keys))
+        nodes[iri] = dict(iri=iri, label=label, key=expected, properties=_properties(properties, fields, structure))
+    edge_fields = dict(grant.edge_fields)
+    for link in links:
+        _check(len(link) == (6 if edge_fields else 5))
+        iri, left, right, kind, version = link[:5]
         _check(iri not in edges and left in nodes and right in nodes and kind == grant.relationship
                and version == dict(grant.version) and (iri, left, right) in grant.edges)
+        if grant.reverse:
+            left, right = right, left
         edges[iri] = dict(iri=iri, start=left, end=right, predicate=grant.predicate)
+        if edge_fields:
+            _check(set(link[5]) == set(edge_fields))
+            edges[iri]["properties"] = _properties(link[5], edge_fields, structure)
     return nodes, edges
 
 
@@ -152,30 +168,46 @@ class C1GraphAccess:
         self._c1, self._policy, self._reader = c1, policy, reader
         self._access = AccessControl(_DelegatedIdentity(identity_provider), policy_provider)
 
-    def _binding(self, evidence, request, structure):
-        key = request.key
+    def _grant(self, evidence, key, structure):
         action = "c1.graph.inspect" if structure else "c1.graph.read"
         scope = frozenset((f"c1/source/{key.source_id}", f"c1/resource/{key.resource_id}",
                            f"c1/source/{key.source_id}/revision/{key.source_revision}",
                            f"c1/resource/{key.resource_id}/revision/{key.revision}",
                            f"a5/mapping/{key.mapping_id}/{key.mapping_revision}/{key.generation}"))
         self._access.authorize(evidence, AccessRequest(action, "c1.graph", scope))
-        grant = self._policy.resolve(evidence, key)
+        return self._policy.resolve(evidence, key)
+
+    def preview(self, evidence, key, start, predicate, direction, depth, *, structure):
+        """Choose the full approved budget on the server. Recheck it before and after the read."""
+        grant = self._grant(evidence, key, structure)
+        if type(grant) is not GraphGrant or grant.key != key:
+            raise AuthorizationDenied()
+        request = GraphRequest(key, start, predicate, direction, depth, len(grant.nodes), len(grant.edges),
+                               grant.response_bytes, grant.timeout)
+        return self._execute(evidence, request, structure)
+
+    def _binding(self, evidence, request, structure):
+        key = request.key
+        grant = self._grant(evidence, key, structure)
         if (type(grant) is not GraphGrant or grant.key != key or not grant.evidence_ref
                 or grant.expires <= datetime.now(UTC) or request.direction not in grant.directions
                 or request.predicate != grant.predicate or request.start not in {n[0] for n in grant.nodes}
                 or not grant.version or not 1 <= len(grant.nodes) <= 256 or len(grant.edges) > 512):
             raise AuthorizationDenied()
-        _check(request.depth <= grant.depth and request.nodes <= len(grant.nodes)
+        _check((request.edges > 0 or not grant.edges) and request.depth <= grant.depth
+               and request.nodes <= len(grant.nodes)
                and request.edges <= len(grant.edges) and request.response_bytes <= grant.response_bytes
                and request.timeout <= grant.timeout, "GRAPH_LIMIT")
         source = self._c1.get_source(evidence, key.source_id)
+        _check(source.get("enabled", True), "GRAPH_VERSION_MISMATCH")
         row = self._c1.get_resource(evidence, key.resource_id, source_ids=(key.source_id,))
         location = row["location"]
         _check((source["source_id"], source["kind"], source["revision"], row["resource_id"], row["revision"],
                 row["source_id"], row["kind"]) == (key.source_id, "NEO4J", key.source_revision,
                 key.resource_id, key.revision, key.source_id, "GRAPH") and source.get("credential_ref")
-               and location.get("database") and location.get("subgraph") and location.get("load_batch_id"),
+               and location.get("database") and location.get("subgraph") and location.get("load_batch_id")
+               and len(dict(grant.version)) == len(grant.version)
+               and dict(grant.version).get("batch") == location["load_batch_id"],
                "GRAPH_VERSION_MISMATCH")
         return grant, source, location
 
@@ -201,8 +233,11 @@ class C1GraphAccess:
             nodes, links = _slice(grant, raw, structure)
             _check(self._binding(evidence, request, structure) == binding, "GRAPH_CHANGED")
             selected, edges = _walk(request, nodes, links)
-            proof = sha256(json.dumps((asdict(request.key), grant.evidence_ref, grant.version,
-                                      grant.nodes, grant.edges, grant.fields), sort_keys=True).encode()).hexdigest()
+            basis = (asdict(request.key), grant.evidence_ref, grant.version, grant.nodes, grant.edges, grant.fields)
+            if grant.mapping_digest is not None:
+                basis += (grant.mapping_digest, grant.predicate, grant.relationship, grant.reverse, grant.edge_fields,
+                          grant.directions, request.start, request.direction, request.depth)
+            proof = sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
             result = dict(key=asdict(request.key), proof=proof, observed_at=datetime.now(UTC).isoformat(),
                           complete=True, kind="STRUCTURE" if structure else "FACTS", nodes=selected, edges=edges)
             _check(len(json.dumps(result, ensure_ascii=False).encode()) <= request.response_bytes, "GRAPH_LIMIT")

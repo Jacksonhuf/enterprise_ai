@@ -9,8 +9,9 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Callable
 
-from . import contracts
+from . import b2_execution, contracts, metric_facts
 from . import resolver
+from .b2_binding import check_handler
 from .config import DATA_DIR
 from .errors import DeError
 from .fg_json_store import read_json
@@ -35,6 +36,8 @@ FORBIDDEN_KEYS = ("sql", "cypher", "sparql", "script")
 
 
 def _c_envelope(env: dict, ctx: dict) -> str:
+    from . import asset_resolver
+
     payload = env.get("payload")
     if isinstance(payload, dict):
         bad = [k for k in FORBIDDEN_KEYS if k in payload]
@@ -46,7 +49,12 @@ def _c_envelope(env: dict, ctx: dict) -> str:
                 detail={"field": "payload", "forbidden": bad,
                         "allowed": sorted(payload.keys())},
             )
-    contracts.envelope(env)
+    if (isinstance(payload, dict) and env.get("capability_type") == "BASIC_RULE"
+            and b2_execution.handler("BASIC_RULE", payload) and asset_resolver.configured() is not None):
+        # The external RulePayload contains only inputs. Resolve the internal adapter on the server.
+        contracts.envelope({**env, "payload": dict(payload, rule_ref=b2_execution.RULE)})
+    else:
+        contracts.envelope(env)
     if env["capability_type"] == "GRAPH_QUERY":
         mode = resolver.graph_mode()
         if mode == "off":
@@ -89,11 +97,7 @@ def _pick_mapping(execution: dict, env: dict) -> dict | None:
     for cand in candidates:
         if not isinstance(cand, dict):
             continue
-        if hints["mapping_id"] and cand.get("mapping_id") == hints["mapping_id"]:
-            matches.append(cand)
-        elif hints["iri"] and cand.get("iri") == hints["iri"]:
-            matches.append(cand)
-        elif hints["semantic_kind"] and cand.get("semantic_kind") == hints["semantic_kind"]:
+        if any(hints.values()) and all(not value or cand.get(k) == value for k, value in hints.items()):
             matches.append(cand)
     if len(matches) == 1:
         return matches[0]
@@ -109,6 +113,10 @@ def _c_asset(env: dict, ctx: dict) -> str:
 
     asset_id = env["target"]["asset_id"]
     a4_resolver = asset_resolver.configured()
+    from . import c2_inproc
+    if (a4_resolver is None and authorization.get() is not None
+            and c2_inproc.configured() is not None and c2_inproc.evidence_var.get() is not None):
+        raise DeError("CAPABILITY_UNAVAILABLE", "正式执行缺少 A4，不允许使用演示资产")
 
     # 正式模式（DE_A4_MODE=abc）：每次执行都从 A4 读 EXECUTION_CONTEXT，
     # 不允许用本地 assets.json 静默兜底（否则正式环境会拿演示资产出结论）。
@@ -122,8 +130,6 @@ def _c_asset(env: dict, ctx: dict) -> str:
         asset_meta = item.get("asset") or {}
         asset_kind = str(asset_meta.get("kind") or "")
         if asset_kind in ("B2_METRIC", "B2_RULE"):
-            from . import capabilities_ext
-
             expected = "BASIC_METRIC" if asset_kind == "B2_METRIC" else "BASIC_RULE"
             if env["capability_type"] != expected:
                 raise DeError("CAPABILITY_UNAVAILABLE",
@@ -133,37 +139,47 @@ def _c_asset(env: dict, ctx: dict) -> str:
             professional = item.get("professional_content") or item.get("professional") or {}
             reference = asset_meta.get("professional_ref") or {}
             object_id = reference.get("object_id") or professional.get("object_id")
-            handler = (capabilities_ext.B2_METRIC_HANDLERS.get(object_id)
-                       if asset_kind == "B2_METRIC"
-                       else capabilities_ext.B2_RULE_HANDLERS.get(object_id))
-            if not handler:
-                raise DeError("CAPABILITY_UNAVAILABLE",
-                              "B2 资产尚未绑定受控处理器",
-                              detail={"asset_id": asset_id, "object_id": object_id,
-                                      "asset_kind": asset_kind})
+            facts = expected == "BASIC_METRIC" and env["payload"].get("metric_ref") == metric_facts.HANDLER
+            reviewed = b2_execution.handler(expected, env["payload"])
+            port = "metric_workbench" if expected == "BASIC_METRIC" else "rule_workbench"
+            if not (reviewed or facts) and getattr(c2_inproc.configured(), port, None):
+                raise DeError("INVALID_REQUEST", "正式提供方不接受客户端指定处理器")
+            handler = reviewed or (metric_facts.HANDLER if facts else check_handler(env, object_id))
             digest = professional.get("definition_digest") or asset_meta.get("digest")
-            if not digest:
-                raise DeError("ASSET_UNAVAILABLE", "B2 专业定义缺少摘要",
+            revision = asset_meta.get("lifecycle_revision", professional.get("activation_revision"))
+            if (not isinstance(digest, str) or not asset_resolver.DIGEST.fullmatch(digest)
+                    or type(revision) is not int or revision < 1 or asset_meta.get("status") != "EFFECTIVE"):
+                raise DeError("ASSET_UNAVAILABLE", "B2 专业版本或生效证据无效",
                               detail={"asset_id": asset_id, "object_id": object_id})
             asset = {
                 "id": asset_id,
                 "version": version,
-                "status": asset_meta.get("status") or "EFFECTIVE",
+                "status": asset_meta["status"],
                 "kind": asset_kind,
                 "name": professional.get("title") or professional.get("name"),
                 "digest": digest,
-                "activation_revision": asset_meta.get("lifecycle_revision")
-                or professional.get("activation_revision"),
+                "activation_revision": revision,
                 "professional_ref": reference or None,
                 "b2_object_id": object_id,
                 "handler_ref": handler,
                 "execution_readiness": item.get("execution_readiness") or "PROFESSIONAL_ONLY",
             }
-            if asset["status"] != "EFFECTIVE":
-                raise DeError("ASSET_UNAVAILABLE", "B2 资产未生效",
-                              detail={"asset_id": asset_id, "status": asset["status"]})
+            if reviewed:
+                task = b2_execution.resolve(asset, env)
+                asset.update(reviewed_task=b2_execution._pin(env, task), execution_readiness="READY")
+            if facts:
+                if env["target"].get("asset_version") != version or not str(version).isdecimal():
+                    raise DeError("VERSION_INCOMPATIBLE", "明细计算要求精确专业版本")
+                task = metric_facts.resolve(asset, env["payload"], env["task_id"])
+                asset.update(fact_review=task["review_ref"], fact_request=task["request"].request_digest,
+                             execution_readiness="READY")
             ctx["asset"] = asset
             return f"{asset_id}@{version} B2 专业资产已核验"
+        if asset_kind == "B2_TERM" or asset_kind.startswith("B3"):
+            raise DeError("CAPABILITY_UNAVAILABLE", "目标不是可执行资产", stage="D1")
+        if asset_kind in ("B1", "B1_MODEL") and env["capability_type"] not in (
+                "RELATIONAL_SEMANTIC_QUERY", "GRAPH_QUERY"):
+            raise DeError("CAPABILITY_UNAVAILABLE", "语义模型目标与执行能力不匹配")
         if item.get("execution_readiness") != "READY":
             raise DeError(
                 "ASSET_UNAVAILABLE",
@@ -186,7 +202,7 @@ def _c_asset(env: dict, ctx: dict) -> str:
             "kind": "B1",
             "name": professional.get("asset_name"),
             # 保留受信 A4 的精确引用，不在 D1 重建/写死 B1 快照
-            "digest": professional.get("package_digest") or item.get("digest"),
+            "digest": professional.get("package_digest") or asset_meta.get("digest") or item.get("digest"),
             "activation_revision": professional.get("activation_revision"),
             "mapping_id": (chosen or {}).get("mapping_id") or config_key.get("mapping_id"),
             "mapping_version": (chosen or {}).get("mapping_id") or config_key.get("mapping_id"),
@@ -198,6 +214,7 @@ def _c_asset(env: dict, ctx: dict) -> str:
             # G1 提供正式 scope_ref 时原样保留；没有就不编造
             "scope_ref": execution.get("scope_ref") or item.get("scope_ref"),
             "execution_refs": execution or None,
+            "from_a4": True,
             "execution_readiness": "READY",
         }
     else:
@@ -208,9 +225,9 @@ def _c_asset(env: dict, ctx: dict) -> str:
                           detail={"asset_id": asset_id, "known": sorted(assets)})
         asset = dict(asset)
         asset_kind = str(asset.get("kind") or "")
+        if asset_kind == "B2_TERM" or asset_kind.startswith("B3"):
+            raise DeError("CAPABILITY_UNAVAILABLE", "目标不是可执行资产", stage="D1")
         if asset_kind in ("B2_METRIC", "B2_RULE"):
-            from . import capabilities_ext
-
             expected = "BASIC_METRIC" if asset_kind == "B2_METRIC" else "BASIC_RULE"
             if env["capability_type"] != expected:
                 raise DeError("CAPABILITY_UNAVAILABLE",
@@ -218,19 +235,10 @@ def _c_asset(env: dict, ctx: dict) -> str:
                               detail={"asset_kind": asset_kind,
                                       "capability_type": env["capability_type"]})
             object_id = asset.get("b2_object_id") or asset.get("object_id")
-            handler = asset.get("handler_ref") or (
-                capabilities_ext.B2_METRIC_HANDLERS.get(object_id)
-                if asset_kind == "B2_METRIC"
-                else capabilities_ext.B2_RULE_HANDLERS.get(object_id)
-            )
-            if not handler:
-                raise DeError("CAPABILITY_UNAVAILABLE",
-                              "B2 资产尚未绑定受控处理器",
-                              detail={"asset_id": asset_id, "object_id": object_id,
-                                      "asset_kind": asset_kind})
+            handler = check_handler(env, object_id, asset.get("handler_ref"))
             digest = asset.get("digest")
-            if not digest:
-                raise DeError("ASSET_UNAVAILABLE", "B2 专业定义缺少摘要",
+            if not isinstance(digest, str) or not asset_resolver.DIGEST.fullmatch(digest) or not asset.get("version"):
+                raise DeError("ASSET_UNAVAILABLE", "B2 专业定义摘要或版本无效",
                               detail={"asset_id": asset_id, "object_id": object_id})
             asset.update({
                 "id": asset_id,

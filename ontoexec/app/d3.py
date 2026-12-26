@@ -88,6 +88,10 @@ def _digest(obj: Any) -> str:
 
 def _snapshot(asset: dict[str, Any]) -> dict[str, Any]:
     """数据时点：资产自己的 data_as_of 优先，缺失时回落到全局快照时间。"""
+    if asset.get("reviewed_task"):
+        return {"as_of": None, "source": "B2_REVIEWED"}
+    if asset.get("config_ref"):
+        return {"as_of": None, "source": "C2"}
     as_of = asset.get("data_as_of")
     source = asset.get("data_source")
     if not as_of:
@@ -218,6 +222,10 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     from .fg_context import authorization
     from .fg_support import downstream_integrated
     steps = outcome.get("steps") or []
+    if steps and steps[0].get("reviewed"):
+        return {"source": "B2_REVIEWED", "receipt": steps[0]["reviewed"]}
+    if steps and steps[0].get("facts"):
+        return {"source": "GOVERNED_C2_FACTS", "receipt": steps[0]["facts"]}
     if env.get("capability_type") == "GRAPH_QUERY":
         if steps and steps[0].get("c1_graph"):
             return {"source": "GOVERNED_C1_GRAPH", "receipt": steps[0]["c1_graph"]}

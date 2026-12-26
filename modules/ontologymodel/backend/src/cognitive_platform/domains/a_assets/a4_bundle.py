@@ -5,9 +5,12 @@ from datetime import UTC, datetime
 import json
 
 from cognitive_platform.domains.b_cognition.b1_model import Model, Version
-from cognitive_platform.domains.b_cognition.b2_model import B1Reference, B2Reference, EvidenceRule
+from cognitive_platform.domains.b_cognition.b2_model import (
+    B1Reference, B2Reference, Comparison, EvidenceRule, RuleMetric, RuleUse,
+)
 from cognitive_platform.domains.b_cognition.b2_rules import RuleContract
-from cognitive_platform.domains.b_cognition.b2_validation import expression_references
+from cognitive_platform.domains.b_cognition.b2_validation import expression_references, program_references
+from cognitive_platform.domains.b_cognition.drafts import DraftError
 from cognitive_platform.domains.b_cognition.b32_model import (
     B32Error, B3Reference, LocalUnit, ReferenceUse, ResourceReference, SemanticReference, local_positions, method_scope,
 )
@@ -16,6 +19,7 @@ from cognitive_platform.shared.security_context import CallMode
 
 from .a123_model import AssetKind, B2_TYPES, B3_TYPES
 from .a4_consumer import project
+from . import a4_consumer_v2 as v2
 from .a4_model import A4Error, ConsumerContextQuery, ContextLevel, ExactReference, KnowledgeQuery, MAX_LINKS, View
 from .be11_professional import b2_version
 
@@ -62,7 +66,8 @@ class _Read:
         self.level = query.level
         self.consumer = type(query) is ConsumerContextQuery
         self.metadata = metadata
-        self.internal = type(query) is KnowledgeQuery
+        self.v2 = self.consumer and query.version == 2
+        self.internal = type(query) is KnowledgeQuery or self.v2
         if self.consumer or self.internal:
             if service._identity is None or service._discovery_scope is None:
                 raise A4Error("UNAVAILABLE")
@@ -170,6 +175,18 @@ class _Read:
         key = (asset_id, actual)
         return key, version, summary, professional
 
+    def _inputs(self, reader, version, *args):
+        if reader is None:
+            return None
+        base = dict(asset_id=version.asset_id, revision=int(version.key.version), digest=version.digest,
+                    lifecycle_revision=version.lifecycle_revision)
+        try:
+            return self.observe.call(reader, base, *args)
+        except DraftError as error:
+            if error.code == "BINDING_REQUIRED":
+                return None
+            raise A4Error("UNAVAILABLE") from None
+
     def _content(self, key, version, summary, professional, level):
         result = {"reference": _reference(key), "asset": summary}
         if level is ContextLevel.SUMMARY:
@@ -188,14 +205,26 @@ class _Read:
             result["professional"] = self.observe.need(
                 self.service._search_sources.semantic_context, version, self.packages[package],
                 professional["model_label"], key[1],
+                **({"paths": True} if self.v2 else {}),
             )
         elif kind in B2_TYPES:
             expression = getattr(professional.definition, "expression", None)
             data = professional.definition.model_dump(mode="json")
             data.pop("references")
+            data.pop("origin", None)  # Workbench provenance is not public B2 content.
+            if data.get("program"):
+                # Execution uses the exact B2 port. Source selectors do not belong in A4 context.
+                data["program"].pop("source_json", None)
             result["professional"] = {"source": "B2/definition", "definition": data,
                                       "technical_validation": professional.validation,
                                       "readiness": professional.readiness}
+            if self.v2:
+                if kind is AssetKind.B2_METRIC:
+                    result["professional"]["inputs"] = self._inputs(self.service._metric_inputs, version)
+                elif kind is AssetKind.B2_RULE and isinstance(expression, EvidenceRule):
+                    result["professional"]["inputs"] = self._inputs(self.service._rule_inputs, version, "a4.describe")
+                elif kind is AssetKind.B2_TERM and professional.definition.origin:
+                    result["professional"]["target_kind"] = professional.definition.origin.kind
             if self.internal and isinstance(expression, EvidenceRule):
                 ref = B2Reference(kind="RULE", object_id=professional.key.object_id,
                                   revision=professional.revision, digest=professional.digest)
@@ -219,6 +248,7 @@ class _Read:
         if (use.target, use.mode) not in self.resolutions:
             self.resolutions[use.target, use.mode] = self.observe.need(
                 self.service._formal_references.resolve, use, versions=self.versions,
+                **({"require_enabled": True} if self.v2 and isinstance(use.target, ResourceReference) else {}),
             )
         item = self.resolutions[use.target, use.mode]
         scopes = (f"a1/asset/{source[0]}", f"a1/asset/{item.asset_id}",
@@ -332,6 +362,9 @@ class _Read:
             eligible = positions | {"asset"}
         previous = fragment.knowledge.get(key)
         fragment.knowledge[key] = (kind, definition, positions | previous[2] if previous else positions)
+        if self.v2 and kind == "B3.2":
+            fragment.contents[key]["method_inputs"] = self._inputs(
+                self.service._method_inputs, version, fragment.knowledge[key][2])
         for use in definition.references:
             if not self.internal and (use.basis or isinstance(use.target, B3Reference) and use.target.local):
                 raise A4Error("UNAVAILABLE")
@@ -356,19 +389,65 @@ class _Read:
             return
         fragment.visited.add(visit)
         obj, revision = b2_version(version.key)
-        targets = self.observe.need(self.service._b2.dependencies, obj, revision)
+        targets = self.observe.need(self.service._b2.dependencies, obj, revision,
+                                    **({"include_program": True} if self.v2 else {}))
+        definition = self.professionals[version.asset_id].definition
         if self.internal:
-            definition = self.professionals[version.asset_id].definition
             declared = (*definition.references, *expression_references(getattr(definition, "expression", None)))
+            if self.v2:
+                declared += program_references(definition)
             if tuple(dict.fromkeys(declared)) != targets:
                 raise A4Error("UNAVAILABLE")
+        origin = getattr(definition, "origin", None)
+        bindings = {}
+        if self.v2 and isinstance(getattr(definition, "expression", None), EvidenceRule):
+            expression = definition.expression
+            for node in (*(expression.applies or ()), *expression.decision):
+                for item in ((node.left, node.right) if isinstance(node, Comparison) else (node,)):
+                    if isinstance(item, (RuleMetric, RuleUse)):
+                        bindings.setdefault(item.reference, []).append(dict(item.bindings))
         for target in targets:
+            position = "method"
+            if self.v2:
+                if origin:
+                    if target == definition.references[0]:
+                        position = "subject_and_target" if origin.kind == "OBJECT" else "subject"
+                    elif len(definition.references) > 1 and target == definition.references[1] and origin.kind != "OBJECT":
+                        position = "name_source"
+                    else:
+                        position = "related"
+                elif getattr(definition, "program", None):
+                    position = "subject" if target == definition.references[0] else "semantic_input"
             if isinstance(target, B1Reference):
                 target = SemanticReference(**target.model_dump())
-            use = ReferenceUse(target=target, purpose="Professional definition or expression", mode="EXACT")
+            use = ReferenceUse(target=target, position=position, purpose="Professional definition or expression", mode="EXACT")
             self._add_dependency(fragment, key, use, depth + 1, authority="B2/definition")
+            if isinstance(target, B2Reference) and target in bindings:
+                fragment.relations[key, use]["input_bindings"] = bindings[target]
+            if (self.v2 and position == "name_source" and origin.kind == "METRIC"
+                    and fragment.relations[key, use]["target"]["asset_id"] != origin.metric_asset_id):
+                raise AuthorizationDenied()
 
     def _read_primary(self, ref):
+        if self.v2:
+            pin = next((pin for pin in self.query.resource_pins if pin[0] == ref.asset_id), None)
+            if pin:
+                self._within_scope(ref.asset_id)
+                service = self.service
+                service._context_access(self.observe, ref.asset_id, self.level, self.query.view)
+                service._read_access(self.observe, ref.asset_id)
+                asset = self.observe.need(service._assets.get_asset, ref.asset_id)
+                if (asset.snapshot.ref.kind is not AssetKind.C1_RESOURCE or service._formal_references is None
+                        or asset.asset_id != ref.asset_id):
+                    raise AuthorizationDenied()
+                item = self.observe.need(service._formal_references.current_resource, ref.asset_id,
+                                         asset.snapshot.ref.object_id)
+                if (item.asset_id, item.target.revision, item.activation_revision) != pin:
+                    raise AuthorizationDenied()
+                self.primary.append(pin)
+                self.required.contents[pin] = dict(reference=dict(asset_id=pin[0], resource_revision=pin[1],
+                                                                  activation_revision=pin[2]), professional=item.resource)
+                return
         if self.metadata and ref.exact and (self.service._projection is None or self.service._search_sources is None):
             raise A4Error("UNAVAILABLE")
         key, version, summary, professional = self._load(ref.asset_id, ref.exact, self.level)
@@ -403,6 +482,8 @@ class _Read:
         if not self.query.include_related or self.level is ContextLevel.SUMMARY or sources is None:
             return
         for source in self.primary:
+            if len(source) == 3:
+                continue
             endpoints = {}
 
             def resolve(endpoint):
@@ -520,6 +601,10 @@ def _document(fragment, before, after, observed_at, *, trimmed=False):
             kind, definition, positions = fragment.knowledge[key]
             if kind == "B3.2":
                 item["professional"] = _method_body(definition, positions, excluded[key])
+                if before.v2 and row.get("method_inputs"):
+                    item["professional"]["results"] = v2.method_results(
+                        item["professional"]["definition"]["steps"], row["method_inputs"],
+                        [edge for edge in visible_relations if edge["source"] == row["reference"]])
             else:
                 hidden = positions if "asset" in excluded[key] else excluded[key]
                 value = {name: part for name, part in definition.model_dump(mode="json").items()
@@ -576,10 +661,18 @@ def _document(fragment, before, after, observed_at, *, trimmed=False):
         limits.append("BUDGET")
     document = {"status": "OK", "level": before.level.value, "view": before.query.view.value, "observed_at": observed_at,
             "depth": before.query.depth, "scope": scope, "completeness": "LIMITED" if limits or followup else "COMPLETE",
-            "limits": limits, "primary": [_reference(key) for key in before.primary],
+            "limits": limits, "primary": [fragment.contents[key]["reference"] for key in before.primary],
             "contents": contents, "relations": relations, "followup": followup}
     if before.internal:
         _coverage(document, methods)
+    if before.v2:
+        if before.level is ContextLevel.SUMMARY:
+            document["dependency_coverage"] = "NOT_CHECKED"
+        if any(excluded[key] & (positions | {"method", "inputs", "outputs", "asset"})
+               for key, (_, _, positions) in fragment.knowledge.items()):
+            limits.append("RESTRICTED_CONTENT")
+            document["completeness"] = "LIMITED"
+            document["dependency_coverage"] = "INCOMPLETE"
     return document
 
 
@@ -696,6 +789,8 @@ def assemble(service, observation, evidence, query, *, metadata=False):
 
     def response(fragment, *, trimmed=False):
         document = _document(fragment, before, after, observed_at, trimmed=trimmed)
+        if before.v2:
+            return v2.project(document)
         return project(document) if before.consumer else document
 
     fragment = before.required

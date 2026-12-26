@@ -92,6 +92,7 @@ class Relational:
     table_comment: str | None = None
     column_comments: tuple[ColumnComment, ...] = ()
     comments_observed_at: str | None = None
+    description: str | None = None
 
     def validate(self):
         _physical_name(self.database)
@@ -100,6 +101,7 @@ class Relational:
         if self.object_type not in ("TABLE", "VIEW") or self.supply_mode not in ("HELD", "REFERENCED"):
             raise C1Error("INVALID_INPUT")
         text(self.table_comment, 2048, optional=True)
+        text(self.description, 2000, optional=True)
         if (type(self.column_comments) is not tuple or len(self.column_comments) > 128
                 or any(type(column) is not ColumnComment for column in self.column_comments)):
             raise C1Error("INVALID_INPUT")
@@ -123,10 +125,15 @@ class Graph:
     database: str
     subgraph: str | None = None
     load_batch_id: str | None = None
+    supply_mode: str | None = None
+    description: str | None = None
 
     def validate(self):
         _physical_name(self.database)
         _physical_name(self.subgraph, optional=True)
+        text(self.description, 2000, optional=True)
+        if self.supply_mode not in (None, "REFERENCED", "HELD"):
+            raise C1Error("INVALID_INPUT")
         if self.load_batch_id is not None and not valid_id(self.load_batch_id):
             raise C1Error("INVALID_INPUT")
 
@@ -136,11 +143,15 @@ class Document:
     storage_key: str
     summary: str | None = None
     external_id: str | None = None
+    document_type: str | None = None
+    author: str | None = None
 
     def validate(self):
         _locator(self.storage_key)
         text(self.summary, 2000, optional=True)
         _physical_name(self.external_id, optional=True)
+        text(self.document_type, 80, optional=True)
+        text(self.author, 160, optional=True)
 
 
 @dataclass(frozen=True)

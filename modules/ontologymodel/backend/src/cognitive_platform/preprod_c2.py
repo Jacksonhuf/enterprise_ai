@@ -36,6 +36,7 @@ from cognitive_platform.domains.c_resources.c2_model import (
     IRI,
     Query,
     QueryRequest,
+    Ref,
     RuntimeKey,
     RuntimeStatus,
     Scope,
@@ -49,6 +50,7 @@ class PreprodC2ConfigurationError(ValueError):
 
 
 _IRI = TypeAdapter(IRI)
+_REF = TypeAdapter(Ref)
 
 
 @dataclass(frozen=True, repr=False)
@@ -58,11 +60,13 @@ class QueryScope:
     operation: str
     subjects: tuple[str, ...]
     objects: tuple[str, ...] = ()
+    batch_ref: str | None = None
+    coverage_ref: str | None = None
 
     @classmethod
     def load(cls, raw: dict) -> "QueryScope":
         if type(raw) is not dict or not {"object_item", "operation", "subjects"} <= raw.keys() or (
-            raw.keys() - {"object_item", "field_item", "operation", "subjects", "objects"}
+            raw.keys() - {"object_item", "field_item", "operation", "subjects", "objects", "batch_ref", "coverage_ref"}
         ):
             raise ValueError("invalid C2 query scope")
         shape = Query.model_validate({key: raw[key] for key in ("object_item", "field_item", "operation") if key in raw})
@@ -74,7 +78,11 @@ class QueryScope:
             raise ValueError("object grants require a field")
         if len(set(subjects)) != len(subjects) or len(set(objects)) != len(objects):
             raise ValueError("duplicate scope IRI")
-        return cls(shape.object_item, shape.field_item, shape.operation, subjects, objects)
+        batch = _REF.validate_python(raw["batch_ref"]) if "batch_ref" in raw else None
+        coverage = _REF.validate_python(raw["coverage_ref"]) if "coverage_ref" in raw else None
+        if coverage and not batch:
+            raise ValueError("complete scope requires an approved batch")
+        return cls(shape.object_item, shape.field_item, shape.operation, subjects, objects, batch, coverage)
 
     @property
     def key(self) -> tuple[str, str | None, str]:
@@ -311,12 +319,14 @@ class PreprodC2Ports:
         if not manifest.permits(context) or request.config != manifest.config:
             return None
         query = request.query
+        batch = coverage = None
         if manifest.query_scopes:
             key = (query.object_item, query.field_item, query.operation)
             allowed = next((item for item in manifest.query_scopes if item.key == key), None)
             if allowed is None:
                 return None
             subjects, objects = allowed.subjects, allowed.objects
+            batch, coverage = allowed.batch_ref, allowed.coverage_ref
         else:
             if query.object_item != "customer-order" or query.field_item is not None:
                 return None
@@ -330,6 +340,8 @@ class PreprodC2Ports:
             expires_at=datetime.now(UTC) + timedelta(minutes=5),
             subjects=subjects,
             objects=objects,
+            batch_ref=batch,
+            coverage_ref=coverage,
         )
 
     def record(self, evidence, event: AuditEvent) -> AuditReceipt:

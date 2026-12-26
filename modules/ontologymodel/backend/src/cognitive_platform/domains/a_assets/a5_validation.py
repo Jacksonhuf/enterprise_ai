@@ -5,6 +5,9 @@ from hashlib import sha256
 import json
 import re
 
+from cognitive_platform.domains.b_cognition.b1_references import property_bounds
+from cognitive_platform.shared.errors import AuthorizationDenied
+
 from .a5_model import ClassItem, DataItem, Diagnostic, RelationStructure, identifier
 
 
@@ -16,6 +19,48 @@ _SCALARS = frozenset(("string", "integer", "decimal", "boolean", "date", "dateTi
 @dataclass(frozen=True)
 class ObservedRelationStructure(RelationStructure):
     native_digest: str
+
+
+@dataclass(frozen=True)
+class SelectedRelation(ObservedRelationStructure):
+    selection_digest: str
+    visible: frozenset[str]
+    unique: tuple[tuple[str, ...], ...]
+    nullable: frozenset[str]
+    foreign: tuple
+
+
+def check_selection(candidate, relations, selections=None):
+    """Do not expose column names, even through diagnostics, after a scope change."""
+    classes = {i.item_id: i for i in candidate.items if isinstance(i, ClassItem)}
+    for item in candidate.items:
+        if isinstance(item, ClassItem):
+            resource, names = item.resource_id, item.keys
+        elif isinstance(item, DataItem):
+            if item.subject not in classes:
+                continue
+            resource = classes[item.subject].resource_id
+            names = (item.column, item.equals[0]) if item.equals else (item.column,)
+        else:
+            resource, names = item.via, item.subject_columns + item.object_columns
+        row = relations.get(resource)
+        if isinstance(row, SelectedRelation) and not row.visible.issuperset(names):
+            raise AuthorizationDenied()
+    if candidate.graph is not None and selections is not None:
+        return len(candidate.resources) == 1 and selections == {
+            candidate.resources[0].resource_id: candidate.graph.manifest_digest}
+    if selections is not None:
+        return (relations.keys() == selections.keys() and all(
+            isinstance(row, SelectedRelation) and selections[key] == row.selection_digest
+            for key, row in relations.items()))
+    return True
+
+
+def _linked(via, names, target, keys):
+    if via.resource_id == target.resource_id and names == keys:
+        return True
+    return any((db, table, pairs) == (target.database, target.table, tuple(zip(names, keys, strict=True)))
+               for _, db, table, pairs in via.foreign)
 
 
 def structure_digest(relations):
@@ -66,7 +111,7 @@ def inspect(candidate, entities, relations):
         if candidate.items:
             add("GRAPH_ITEMS_UNSUPPORTED")
         return tuple(diagnostics)
-    if candidate.graph_import is not None:
+    if candidate.graph_import is not None or candidate.graph is not None:
         add("GRAPH_IMPORT_NOT_APPLICABLE")
     if not candidate.items:
         add("MISSING_ITEMS")
@@ -75,6 +120,10 @@ def inspect(candidate, entities, relations):
     classes = {item.item_id: item for item in candidate.items if isinstance(item, ClassItem)}
     columns = {key: dict(relation.columns) for key, relation in relations.items()}
     ids, stems, definitions = set(), set(), set()
+    check_selection(candidate, relations)
+    if len({(r.source_id, r.source_revision, r.database) for r in relations.values()
+            if isinstance(r, SelectedRelation)}) > 1:
+        add("SPLIT_SOURCE_REQUIRED")
 
     def compatible(class_iri, constraints):
         lineage, pending = set(), [class_iri]
@@ -117,6 +166,9 @@ def inspect(candidate, entities, relations):
             elif len(set(item.keys)) != len(item.keys) or any(
                     columns[item.resource_id].get(key) not in ("string", "integer") for key in item.keys):
                 add("INVALID_KEY", item)
+            elif isinstance(row := relations[item.resource_id], SelectedRelation):
+                if item.keys not in row.unique or row.nullable.intersection(item.keys):
+                    add("UNPROVEN_UNIQUE_KEY", item)
             continue
         subject = classes.get(item.subject)
         if subject is None or subject.resource_id not in columns:
@@ -124,6 +176,17 @@ def inspect(candidate, entities, relations):
             continue
         if not compatible(subject.iri, term.get("domains", ())):
             add("DOMAIN_MISMATCH", item)
+        bound = None
+        if isinstance(relations[subject.resource_id], SelectedRelation):
+            owners, pending = {}, [subject.iri]
+            while pending:
+                iri = pending.pop()
+                if iri not in owners:
+                    owners[iri] = terms.get(iri, {})
+                    pending.extend(owners[iri].get("superclasses", ()))
+            bound = property_bounds(term, owners.values()) if term else None
+            if bound in ("FORBIDDEN", "CONFLICT"):
+                add("CARDINALITY_" + bound, item)
         if isinstance(item, DataItem):
             source_columns = columns[subject.resource_id]
             expected = "integer" if item.conversion == "INT01_BOOLEAN" else item.datatype
@@ -153,4 +216,12 @@ def inspect(candidate, entities, relations):
                     value not in ("string", "integer") for value in actual):
                 add("INVALID_JOIN_COLUMNS", item)
                 break
+            via = relations[item.via]
+            if isinstance(via, SelectedRelation) and not _linked(
+                    via, via_keys, relations[endpoint.resource_id], endpoint.keys):
+                add("UNPROVEN_FOREIGN_KEY", item)
+                break
+        if (bound == "SINGLE" and isinstance(locations[2], SelectedRelation)
+                and item.subject_columns not in locations[2].unique):
+            add("CARDINALITY_NOT_PROVEN", item)
     return tuple(diagnostics)
