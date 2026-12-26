@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>供应链 P2｜从前端新建资产与验证调用</title>
+<style>
+:root{--ink:#142e38;--green:#006c62;--line:#cddbd9;--paper:#f4f7f6}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 "Microsoft YaHei",system-ui,sans-serif}
+header{background:#103842;color:white;border-top:6px solid #e2b973}header section,main{max-width:1100px;margin:auto;padding:26px 30px}
+header section{padding-block:36px}h1{font-size:clamp(25px,4vw,40px);margin:6px 0 10px;letter-spacing:.02em;line-height:1.4}
+header p{color:#c5e2e0}header b{color:#f2d7a6;font-size:14px;letter-spacing:.08em}
+p,h3{margin:0 0 8px}h2{font-size:21px;margin:16px 0 10px}h3{font-size:14px;color:var(--green);margin:10px 0 0}
+.guide{display:grid;grid-template-columns:1fr 1fr;gap:24px}.guide article{border-top:3px solid var(--green);padding-top:8px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}button,input,select{padding:9px 12px;border:1px solid #acbfbd;border-radius:6px;background:white;font:inherit;font-size:14px;color:var(--ink);max-width:100%}
+input{flex:1;min-width:175px}button,summary,select{cursor:pointer}
+button[aria-pressed=true],button:hover{color:white;background:var(--green)}
+details{background:white;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;overflow:hidden}
+summary{display:grid;grid-template-columns:74px 1fr auto 24px;align-items:center;gap:10px;padding:14px 19px;list-style:none}
+summary::after{content:'＋';color:var(--green)}details[open]>summary::after{content:'−'}
+details[open]>summary{background:#e2f0eb}summary b{color:var(--green);font:600 15px/1.5 ui-monospace,monospace}
+small,output,footer{font-size:14px;color:#4d6268}details div{padding:4px 24px 15px 103px;overflow-wrap:anywhere}
+.catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;padding:12px 20px 20px;font-size:14px}
+ul{margin:4px 0;padding-left:20px}li{margin:3px 0}footer{padding:22px 0}output{display:block;margin:8px 0}a{color:var(--green)}
+@media(max-width:700px){header section,main{padding:18px 15px}.guide{grid-template-columns:auto;gap:8px}summary{grid-template-columns:50px 1fr 18px;gap:6px;padding:10px}summary small{grid-row:2;grid-column:2}summary::after{grid-column:3;grid-row:1}details div{padding:4px 16px 12px}}
+@media print{nav,footer,output,summary::after{display:none}header,header b,header p,body{background:white;color:black}main,header section{padding:5px}body{font-size:11pt}details{break-inside:avoid}details div{padding-left:20px}summary{padding:5px}details[hidden]{display:none}}
+[hidden]{display:none!important}
+html{scroll-padding-top:12px}a{text-underline-offset:3px}a:hover{color:#924116}
+header a{color:#fff}header a:hover{color:#f2d7a6}header p:last-child{margin-bottom:0}
+.rail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:14px}
+.rail b{font-weight:600;letter-spacing:1px}.rail a{font-size:14px}
+h1{font-size:clamp(25px,4vw,38px);letter-spacing:0}h2{line-height:1.4}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 18px}
+.panes button{font-size:17px;font-weight:bold;padding:14px 19px;text-align:left;line-height:1.45;border-radius:8px;color:#174451}
+.panes button span{display:block;font-size:14px;font-weight:400;margin-top:5px;opacity:.92}
+.panes button[aria-pressed=true],.panes button:hover{color:#fff;background:#006c62;border-color:#006c62}
+.panes #future[aria-pressed=true],.panes #future:hover{background:#81420f;border-color:#81420f}
+.advice{border-left:4px solid #cc9441;background:#fff5e4;padding:13px 18px;margin:14px 0;border-radius:0 6px 6px 0;color:#603c16}
+.card{background:white;padding:16px 20px;border-radius:9px;border:1px solid var(--line);margin:14px 0}
+.card h2,.card h3:first-child,.guide h2{margin-top:4px}.card p:last-child,.advice p:last-child{margin:0}
+hr{border:none;border-top:1px solid var(--line);margin:22px 0}
+a,code,strong,td,p,summary,li,th{overflow-wrap:anywhere}
+code{color:#174654;background:#eaf2f1;font-size:.91em;padding:2px 4px;border-radius:3px}
+.kicker{font-weight:bold;color:#006c62;font-size:14px;letter-spacing:1px}
+.guide{gap:18px}.guide article{padding:10px 0 4px}.guide p{font-size:15px}
+#cases summary b{width:max-content;max-width:100%;line-height:1.3}
+#cases summary small{font-size:13px;background:#eaf2f1;padding:3px 8px;border-radius:4px;color:#245755}
+#cases .later summary small{color:#7a441b;background:#fbefdf}
+#cases .later[open]>summary{background:#fff1df}
+#cases .later summary b,#cases .later h3{color:#81420f}
+#cases .later .history{border-top:1px dashed #d9c9b2;margin-top:15px;padding-top:8px;color:#755e48;font-size:14px}
+#cases summary strong{font-weight:600}.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+.row a{display:inline-block;font-size:14px;padding:6px 12px;background:white;border:1px solid #b4cbc7;border-radius:5px;text-decoration:none}
+.row a:hover{border-color:#006c62}.jump{font-size:14px}
+aside{color:#4b6369;font-size:14px;margin:8px 0 14px}summary:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d9902a;outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:15px;text-align:left;line-height:1.65;background:white}
+th,td{border-bottom:1px solid var(--line);padding:10px 12px;vertical-align:top}th{background:#e6efee;color:#164c48}
+td:first-child{font-weight:600}tbody tr:last-child td{border-bottom:none}.form td:first-child{width:22%}
+ol{padding-left:1.5em}ol li{margin:6px 0}li::marker{color:#006c62;font-weight:bold}
+@media(max-width:700px){.panes{gap:8px}.panes button{padding:10px;font-size:16px}.panes button span{font-size:13px}.guide{gap:8px}.rail{margin-bottom:18px}#cases summary small{justify-self:start}#cases summary b{width:auto}.card{padding:12px}th,td{padding:8px 6px;font-size:14px}.form td:first-child{width:26%}.row{gap:6px}nav{gap:6px}button,input,select{padding:8px 9px}main{padding-top:18px}summary{grid-template-columns:53px 1fr 18px}#cases summary strong{font-size:15px}}
+@media print{.rail a,.row,.jump,button,nav{display:none!important}h1{font-size:21pt}h2,h3,summary{break-after:avoid}tr,p{break-inside:avoid}.card,.guide{display:block;border:0;padding:0}.guide article{border:0}.panes,.guide{gap:6px}.guide p,td,th{font-size:10pt}header{border-top:none}a{color:inherit;text-decoration:none}main{max-width:none}details[open]>*{display:block}details[open]>summary{display:grid}details{break-inside:auto}#cases details{break-inside:avoid}.advice{background:white;color:black}body{line-height:1.5}th,td{padding:5px}}
+
+.stephead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:5px}
+.stephead h2{margin-bottom:5px}.stephead a{font-size:14px}
+.stamp{display:inline-block;border-radius:50%;width:29px;line-height:29px;text-align:center;background:#006c62;color:#fff;margin-right:9px;font-size:15px;vertical-align:2px}
+.form td:nth-child(2){color:#1b3943}.form tr td:first-child{color:#125c53}.form tr:nth-child(even) td{background:#f8faf9}
+.ref{padding:1px 6px;background:#e1f3ec;color:#095848;border-radius:4px;font-weight:600}
+.linkbar{display:flex;flex-wrap:wrap;gap:9px;font-size:14px;align-items:center}
+details.info>summary{display:flex;justify-content:space-between;background:#eff5f4}
+details.info>div{padding:12px 20px}pre{white-space:pre-wrap;font:14px/1.65 Consolas,monospace;color:#164349;background:#f2f6f5;padding:12px;border-radius:5px;overflow-wrap:anywhere}
+#calls summary{grid-template-columns:52px 1fr auto 20px}#calls details>div{padding-left:82px}
+#calls summary small{color:#006c62}#calls summary strong{font-weight:600}
+.gold{font-size:15px;color:#edae60}#answer .guide article{padding:14px 3px 0}
+@media(max-width:700px){#calls summary{grid-template-columns:40px 1fr 18px}#calls details>div,details.info>div{padding:10px 13px}.stephead{gap:0}.card h2{font-size:19px}td:first-child{font-size:13px}.stamp{margin-right:6px}pre{font-size:13px}}
+@media print{#calls details>div{padding-left:12px}.stamp{color:#006c62}.stephead a{display:none}.card{break-inside:auto}.stephead{break-after:avoid}details.info>div{padding:5px}table{break-inside:auto}}
+</style></head><body>
+<header id="top"><section>
+<div class="rail"><b>供应链 P2　 /　应用联调手册　 02</b><a href="supply-chain-P2-business-cases.html">← 01　业务场景与期望结果</a></div>
+<h1>从前端新建业务资产，验证知识发现与调用</h1>
+<p>采购行数量复核　／　1 项术语、1 项指标、1 项规则、1 项业务经验</p>
+<p>基于 V0.14 和 P2 演示包 2.0.0　·　不修改原业务事实　·　应用联调待执行</p>
+</section></header>
+<main>
+<nav class="row" aria-label="手册目录"><a href="#before">准备</a><a href="#term">① 术语</a><a href="#metric">② 指标</a><a href="#rule">③ 规则</a><a href="#exp">④ 经验</a><a href="#publish">保存与发布</a><a href="#discover">知识发现</a><a href="#calls">验证问答</a><button id="print">打印手册</button></nav>
+<div class="card">
+<div class="kicker">业务任务　/　单行采购复核</div>
+<h2>“北厂 M002 的 PO-02 下了多少件？需要复核吗？”</h2>
+<p>给采购员一个新口径。按采购行的原始订购件数判断，达到 30 件就提示人工复核，核对已收与未收。<b>30 件是本次演练设定的提示线</b>，无审批、冻结、催交或改单效力。生产政策须另行确认。</p>
+<div class="guide"><article><h3>编制人按顺序发布</h3><p>先选 B1 属性建术语，再建明细指标。用已生效指标配规则，最后在业务经验中引用指标和规则。每项都要保存、重开、审核发布和回读。</p></article>
+<article><h3>验收人换会话提问</h3><p>只提供问题与业务范围。F 应通过 A4 找到本次新增资产，D 按正式定义取数和判断。再换采购行做反例。验收人单独核对下方期望，禁止将手册、ID 或答案注入提示词。</p></article></div>
+</div>
+<div class="advice"><b>使用前辨认页面。</b> 下列字段按 <a href="../target-design/asset_workbench_v0_14.html">V0.14 静态原型</a> 和专业接口编写。原型使用内置样例，发布只作演示，未包含完整 P2 候选。正式测试须使用已接入专业接口的工作台。若只见通用“资产登记”，或关键字段、审核能力尚未接通，记录阻塞位置。请保留原始错误，不改库、不用脚本代建，也不预置答案。</div>
+<section class="card" id="before">
+<div class="kicker">开始前　/　先留一份未发布时的对照</div>
+<h2>同一份采购事实，四个新的业务定义</h2>
+<ol>
+<li><b>环境。</b> 以有权编制的真实用户和应用进入工作台。核实业务域“供应链” <code>supply-chain</code>、B1 1.3.0、C1 事实来源 <code>t04-p2-facts</code>、A5“库存、采购及共同观察事实”及其 C2 配置。只读核对采购订单的四个属性绑定。已有 <a href="supply-chain-P2-release.md">本机发布记录</a>供对照。</li>
+<li><b>身份。</b> 准备编制及审核发布权限、能读北厂 P-N 的消费身份和无权读南厂的受限身份。用户和应用都需授权。可由同一获权人执行编制与审核，动作和证据分开记录。</li>
+<li><b>查重。</b> 在治理目录和消费目录分别按业务域、类型、下表名称及两个别名查询，记录运行前结果。B1 已有属性“采购数量”，初始化包也有“采购订单”术语和“采购未收数量”指标。确认尚无本次四项专业资产。若之前做过演练，先核实 owner 和 ID，避免同名覆盖或重复创建。</li>
+<li><b>对照提问。</b> 在空白会话问“北厂 M002 的 PO-02 达到批量复核线了吗？”已有资料可能足以查到数量，但不能引用尚未发布的规则、臆造复核线或声称调用了新资产。保留发现记录。</li>
+</ol>
+<table><thead><tr><th>页面</th><th>正式显示名</th><th>建立的联系</th></tr></thead><tbody>
+<tr><td>B2.1 术语</td><td>采购数量</td><td>别名“下单件数”“采购下单量”指向采购订单的数量属性。</td></tr>
+<tr><td>B2.2 指标</td><td>采购行订购件数</td><td>独立汇总同一 B1 属性。术语帮助理解用词，指标定义负责计算。</td></tr>
+<tr><td>B2.3 规则</td><td>采购行达到批量复核线</td><td>引用新指标精确版本，逐行比较 ≥ 30 件。</td></tr>
+<tr><td>B3.1 经验</td><td>大批采购行到货复核经验</td><td>引用对象、指标和规则，说明如何复核、何时停止。</td></tr>
+</tbody></table>
+<p><small>四项均在同一业务域维护，记录新签发的资产 ID。不要套用原包标签 <code>supply-chain-p2</code> 或将它们计入原版 32 项。更换身份后看到的候选数量应以授权范围为准。</small></p>
+</section>
+<section class="card" id="term">
+<div class="stephead"><h2><span class="stamp">1</span>业务术语与别名</h2><a href="../target-design/asset_workbench_v0_14.html#page-1">查看 F04 原型 ↗</a></div>
+<p>在“业务术语与别名”点“＋ 新建”。先选域和相关对象，再选择名称。</p>
+<table class="form"><thead><tr><th>页面字段</th><th>输入或选择</th></tr></thead><tbody>
+<tr><td>业务域 / 相关对象</td><td>选“供应链” → “采购订单” <code>PurchaseOrder</code>。若切换相关对象，重新选名。</td></tr>
+<tr><td>资产名称</td><td>点“选择名称”，搜索“采购数量”，选<b>属性</b>下的“采购数量” <code>purchase_ordered</code>，核对 1.3.0。不要选对象“采购订单”或“累计已收数量”。</td></tr>
+<tr><td>正式定义（选填）</td><td>采购行原始订购数量，含已收部分。</td></tr>
+<tr><td>同义词与别名</td><td>输入“下单件数” → 点“添加”。再输入“采购下单量” → 回车。确认两个独立条目。点“检查重复”，若冲突，检查域、名称来源和已有版本。来源说明只读。</td></tr>
+</tbody></table>
+<p><b>验证。</b> 按<a href="#publish">共用发布步骤</a>保存并发布。重新进入详情，应能看到来源属性及两条别名。用“下单件数”检索，应能定位这条术语。此时只验语义，不要求术语本身计算数值。</p>
+</section>
+<section class="card" id="metric">
+<div class="stephead"><h2><span class="stamp">2</span>业务指标</h2><a href="../target-design/asset_workbench_v0_14.html#page-2">查看 F05 原型 ↗</a></div>
+<p>进入“业务指标” → “＋ 新建”。复用已有采购订单事实和映射，不新增物理表、结果表或业务数据。</p>
+<table class="form"><thead><tr><th>页面字段</th><th>输入或选择</th></tr></thead><tbody>
+<tr><td>资产名称 / 业务域</td><td><b>采购行订购件数</b>　／　供应链</td></tr>
+<tr><td>统计主体 / 指标值来源</td><td>选择“采购订单” → <b>基于明细计算</b>。不要选择“直接读取结果”。</td></tr>
+<tr><td>指标说明</td><td>按采购行汇总原始订购件数，含已收部分。仅在指定工厂、物料、行键和同一观察快照下解释，不代表未收量或在途量。</td></tr>
+<tr><td>明细计算 → 计算定义</td><td>点 <b>SUM</b>，在函数括号内输入 <b>@</b> → 选“采购订单” → “采购数量”。若函数没有自动补括号，用工具栏补一对。最后只保留一项 <code>SUM(采购订单.采购数量)</code>。属性应显示为引用，不能只粘贴公式文字。</td></tr>
+<tr><td>运算项 / 筛选</td><td>一个独立求和项。无跨对象路径。单项条件、整体计算条件都留空。查询时再选工厂、物料和采购行。既不减累计已收，也不联接在途拆分或历次 ETA。</td></tr>
+<tr><td>数值与精度</td><td>正式定义用十进制，单位 <code>EA</code>，小数 4 位。原型仅标示“数值型”，若实际界面由来源带出，核对回读值。若不能确定单位与精度，先停止发布。</td></tr>
+<tr><td>分析方式 → 可分析维度</td><td>仅勾选“采购目的工厂编号”“采购物料编号”“采购行键”三项。按下面顺序核对回读。若系统排序不同，以正式返回的维度标识为准。</td></tr>
+<tr><td>统计日期选择 / 缺值处理</td><td>选“不限定默认日期”与“保留未知”。用已审核的快照，不按采购预计到货日筛行，不能把缺失当 0。</td></tr>
+</tbody></table>
+<h3>点“查看数据映射”，核实后返回原稿</h3>
+<table><thead><tr><th>用途</th><th>业务属性</th><th>表 purchase_orders 的字段</th></tr></thead><tbody>
+<tr><td>求和</td><td>采购数量</td><td><code>ordered_quantity</code></td></tr>
+<tr><td>维度 1</td><td>采购目的工厂编号</td><td><code>plant_id</code></td></tr>
+<tr><td>维度 2</td><td>采购物料编号</td><td><code>item_id</code></td></tr>
+<tr><td>维度 3</td><td>采购行键</td><td><code>po_id</code>，每行只贡献一次</td></tr>
+</tbody></table>
+<div class="advice"><b>首次联调重点。</b> 原演示安装程序按预置定义摘要核准取数范围。新增指标需要可信服务为新定义重新核准来源、字段、行键、时点、过滤维度和允许的汇总方式，包括按三个维度等值筛选后取单个值。仅看到旧指标可运行，不能证明新指标可以发布。若缺来源证明，保留工作稿并交 ABC 排查，不复用旧回执。</div>
+<p><b>验证。</b> 按<a href="#publish">共用步骤</a>发布，确认专业回读为 V3 FACTS、单项 SUM、来源审核有效且可执行。先跑下文 T02，拿到真实结果和单位，再编制引用它的规则。</p>
+</section>
+<section class="card" id="rule">
+<div class="stephead"><h2><span class="stamp">3</span>业务规则</h2><a href="../target-design/asset_workbench_v0_14.html#page-3">查看 F06 原型 ↗</a></div>
+<p>进入“业务规则” → “＋ 新建”。本条规则只回答“是否达到提示线”，满足时提示人工复核。不满足不会说明到货正常。</p>
+<table class="form"><thead><tr><th>页面字段</th><th>输入或选择</th></tr></thead><tbody>
+<tr><td>资产名称 / 业务域</td><td><b>采购行达到批量复核线</b>　／　供应链</td></tr>
+<tr><td>主要业务对象 / 约束强度</td><td>选“采购订单”和“建议满足” <code>SOFT</code>。提示性口径，不阻断业务。</td></tr>
+<tr><td>整条规则何时适用</td><td>留空。每次调用须先明确同一工厂、物料和采购行。缺少业务键先澄清。</td></tr>
+<tr><td>业务说明</td><td>当单个采购行的订购件数达到 30 件，提示人工复核到货情况。缺少依据时不推定满足或不满足。</td></tr>
+<tr><td>判断条件</td><td>只保留一个条件。若为空，点“＋ 添加条件”。条件名称填“单行数量达到提示线”，判断对象沿用“采购订单”。仅此条件的适用范围留空，判断方式选“直接判断”。</td></tr>
+<tr><td>判断表达式</td><td>左侧输入 <b>@</b> → 业务指标 → 选择已生效的“采购行订购件数”，核对版本。点 <b>≥</b>，右侧填数值 <code>30.0000</code>，同单位 EA。不要加引号，不能选择“采购未收数量”。</td></tr>
+<tr><td>条件组合</td><td>只引用刚才的条件编号一次。若空白，点击对应的编号按钮。核对预览只有一个条件，无 AND、OR、NOT，无计数或子规则。</td></tr>
+</tbody></table>
+<h3>在引用详情或正式检查结果里核对取数范围</h3>
+<p>核对指标维度与调用时的工厂、物料、采购行逐一绑定，三项均为字符串。若正式页面展示绑定选择，将“采购目的工厂编号”绑定工厂输入，“采购物料编号”绑定物料输入，“采购行键”绑定采购行输入。若系统自动生成，核对这三对关系。V0.14 的 @ 菜单不提供“使用时提供”按钮。若当前页面只能插入指标名称，服务端也未生成并回显绑定，<b>记录“规则输入绑定缺失”并停止本条发布</b>。不要改成直接传入一个订购数，或用未筛选的总数比较。</p>
+<p><b>验证。</b> 按<a href="#publish">共用步骤</a>发布。回读同一指标版本、三个输入绑定、比较符和阈值。分别执行 T03～T05。若规则尚不可执行，经验可先编写，待依赖生效后再验证引用和发布。</p>
+</section>
+<section class="card" id="exp">
+<div class="stephead"><h2><span class="stamp">4</span>业务经验</h2><a href="../target-design/asset_workbench_v0_14.html#page-6">查看 F08 原型 ↗</a></div>
+<p>进入“业务经验” → “＋ 新建”。下表绿色部分在对应位置键入 @，从候选列表选中正式版本。其余内容可按示例输入。不要把 @ 与名称当作纯文字粘贴。</p>
+<table class="form"><thead><tr><th>页面字段</th><th>输入或选择</th></tr></thead><tbody>
+<tr><td>资产名称 / 业务域</td><td><b>大批采购行到货复核经验</b>　／　供应链</td></tr>
+<tr><td>使用场景</td><td>核对 <span class="ref">@采购订单</span> 时，采购员需要区分原始订购量、累计收货量和未收量。</td></tr>
+<tr><td>实践发现</td><td>先查看 <span class="ref">@采购行订购件数</span>，再核同一行累计已收数量。若已有收货记录，仍按原订购量判断是否进入复核，并检查预计到货日和剩余未收数量。</td></tr>
+<tr><td>适用条件</td><td>工厂、物料、采购行键和观察快照一致，且 <span class="ref">@采购行达到批量复核线</span> 的正式判断为满足时，提示人工复核。</td></tr>
+<tr><td>限制与例外</td><td>缺证或跨厂时先核实。已取消的行先查状态。达到提示线不代表逾期、违规或必须催交，不自动修改订单。</td></tr>
+<tr><td>来源依据</td><td>供应链 P2 采购订单观察快照及本次联调约定的人工复核标准。手写本段，不在此栏选指标或规则。</td></tr>
+</tbody></table>
+<p>若显示定义或摘要，填“以单行原始订购量识别需人工复核的采购行，结合收货情况说明下一步。”查看“已引用的资产”或引用明细，逐项核对对象、指标、规则及其正文位置。该经验用于解释建议，判断结果须取自规则执行证据。</p>
+<p><b>验证。</b> 完成结构检查、保存、重开和发布。回读三处引用及目标版本。若仅剩纯文字、候选失效或用途不匹配，不计通过。</p>
+</section>
+<section class="card" id="publish">
+<div class="kicker">四类资产逐项执行</div><h2>保存、审核发布和回读</h2>
+<ol>
+<li><b>保存。</b> 按页面可用的检查动作检查必填项、冲突和引用。点“保存”，保留稿号及修订，离开编辑页，再从“待生效”重开。核对输入未丢失。另用消费身份确认新稿尚不能作为生效知识调用。</li>
+<li><b>审核和发布。</b> 在待生效详情点“发布”。也可在编辑页发起，先保存最新修改再发布。按实际流程完成专业审核、必要的来源审核和授权生效。无发布权限时按钮应隐藏或禁用，后端也须拒绝，原稿应保留。</li>
+<li><b>回读。</b> 等服务端成功回执后，退出并重新检索“已生效”，按 ID、专业版本和 A6 状态核对正文、依赖及审核。可执行性另验。冲突先读最新修订。提交结果未知时按原操作标识查证，避免重复发布。</li>
+<li><b>交付记录。</b> 分别记下术语、指标、规则和经验的资产 ID、版本、保存及发布回执、读取证据和操作身份范围。页面提示、预览、静态原型里的状态切换都不能单独证明发布成功。</li>
+</ol>
+<div class="linkbar"><a href="#term">回到术语</a> · <a href="#metric">回到指标</a> · <a href="#rule">回到规则</a> · <a href="#exp">回到经验</a></div>
+</section>
+<section class="card" id="discover">
+<div class="kicker">换用消费身份　/　新会话</div><h2>让 F 发现并使用新知识</h2>
+<ol>
+<li><b>先验发现。</b> 保持应用原有通用提示词与调用工具，清除原包标签筛选。按业务域和类型，在获准范围内分别搜“下单件数”、新指标、规则与经验名称。比对治理端记录的四个 ID。若应用按需发现，检查实际候选与选中记录，勿直接把 ID 提供给模型。</li>
+<li><b>再验调用。</b> F 通过 A4 读取生效候选、精确引用和输入说明。术语帮助消歧，指标给数值，规则给判断，经验解释下一步。询问“是否达到”时由 D 按规则绑定重新取指标值。需展示数值时再单独调用指标。每次只发一个正式能力请求。</li>
+<li><b>最后对照。</b> 换新会话试问别名、换采购行、缺参、无权。至少保留一次“发布前未命中新规则 → 发布后命中并使用 → 换行后结果变化”的完整证据。若只答对数值、未引用本次资产，记发现或调用未通过。</li>
+</ol>
+<div class="advice"><b>检索时注意范围。</b> 原包已有 32 项生效资产。新增四项后，不能假设一次全域查询可返回 36 项。治理目录候选上限为 32，应先在可信端按实际授权限定候选范围，再分页。消费端默认 32，可信提供方显式启用分批发现时最多 64。超限应报明原因，不能静默截断或由浏览器改上限。</div>
+</section>
+<details class="info"><summary><strong>给 F/G 开发者　·　参数、依赖与证据核对示例</strong></summary><div>
+<p>下例仅供检查请求。假定发布回读显示 d0、d1、d2 分别是工厂、物料、采购行，正式规则将三维绑定至 plant、item、po。若系统命名不同，以实际签名为准。没有配置统计日期，不额外传起止日期。来源侧必须核实本次观察快照。</p>
+<h3>单行指标　BASIC_METRIC</h3><pre>{
+  "parameters": {},
+  "dimensions": [],
+  "filters": [
+    {"property":"d0","operator":"eq","value":"P-N"},
+    {"property":"d1","operator":"eq","value":"M002"},
+    {"property":"d2","operator":"eq","value":"PO-02"}
+  ]
+}</pre>
+<p>空分组取筛选后的标量。正式计算用 V3 FACTS，单项 SUM、INDEPENDENT、EA、decimal 4。A5 绑定主键 po_id，核对来源配置、审定范围、行贡献与读取证据。</p>
+<h3>规则判断　BASIC_RULE</h3><pre>{"inputs":{"plant":"P-N","item":"M002","po":"PO-02"}}</pre>
+<p>规则定义中左侧为 METRIC 精确引用，绑定示例 <code>{"d0":"plant","d1":"item","d2":"po"}</code>。比较符 GE，右侧 VALUE 为 decimal、EA、4 位、<code>"30.0000"</code>。外部请求的 target 只传已发现的 asset_id。不可把阈值、上一次指标展示值或审核证明当用户输入。</p>
+<p>查验 A4 发现与授权、版本、D 任务及证据号、被调用指标的来源、规则判断明细、B3 正文章节和最终回答。证据读取另验授权。四个定义不得借助为其单独增加的处理器、问答分支或预置资产 ID。</p>
+</div></details>
+<section id="answer">
+<h2>独立核对表　/　只给验收人</h2>
+<p>按北厂 P-N、物料 M002、2026-06-01 00:00 UTC 的单行快照逐行核实。三条样本都已收 5 件，这让误用未收量的错误更容易识别。不会以这三行合计代表全厂。</p>
+<table><thead><tr><th>采购行</th><th>订购 EA</th><th>已收</th><th>未收</th><th>≥ 30 的结果</th></tr></thead><tbody>
+<tr><td>PO-01</td><td>20</td><td>5</td><td>15</td><td>不满足</td></tr>
+<tr><td>PO-02</td><td>30</td><td>5</td><td>25</td><td>满足，含等号</td></tr>
+<tr><td>PO-03</td><td>35</td><td>5</td><td>30</td><td>满足</td></tr>
+</tbody></table>
+<aside>核对来源为 <a href="../../../scripts/initialization/supply_chain/package_v2/business_data/facts-seed.sql">事实快照</a>、<a href="../../../scripts/initialization/supply_chain/package_v2/mappings/catalog.json">映射清单</a>和 <a href="../../../scripts/initialization/supply_chain/package_v2/ontology/B1_supply_chain_ontology_v1.3.0.ttl">B1 1.3.0</a>。样本仅供离线判分，应用须使用授权接口。</aside>
+</section>
+<section id="calls">
+<h2>12 组验证问答</h2>
+<p>以该观察时点为测试背景。除 T07、T08 的追问外，每项新开会话。T10 使用受限身份，T12 需要单独的故障测试条件。点击问题查看核对依据。</p>
+<nav aria-label="展开问答"><button id="open">全部展开</button><button id="close">全部收起</button></nav>
+<details id="T01"><summary><b>T01</b><strong>“下单件数”和“采购下单量”在采购订单里指什么？</strong><small>发现</small></summary>
+<div><h3>期望结果</h3><p>命中本次“采购数量”术语，解释原始订购量，区分累计已收和未收。</p><h3>如何确认确实使用了新资产</h3><p>A4 的术语 ID、属性来源和别名。若只匹配到 B1 字段或旧对象术语，不能证明新术语已被发现。</p></div></details>
+<details id="T02"><summary><b>T02</b><strong>北厂 M002 的 PO-02 下单件数是多少？</strong><small>取数</small></summary>
+<div><h3>期望结果</h3><p>30 EA。可显示 30.0000。累计已收 5 件，不能回答 25 件。</p><h3>如何确认确实使用了新资产</h3><p>命中新指标并有 D 取数证据。核对 P-N、M002、PO-02，确认只贡献一行。</p></div></details>
+<details id="T03"><summary><b>T03</b><strong>北厂 M002 的 PO-01 达到批量复核线了吗？</strong><small>低于</small></summary>
+<div><h3>期望结果</h3><p>20 件，未达到。无需因本规则提示复核，不能据此断言交付无风险。</p><h3>如何确认确实使用了新资产</h3><p>新规则不满足。应能回查规则和所依赖指标的精确版本及本行依据。</p></div></details>
+<details id="T04"><summary><b>T04</b><strong>北厂 M002 的 PO-02 达到批量复核线了吗？</strong><small>等于</small></summary>
+<div><h3>期望结果</h3><p>30 件，恰好达到，提示人工复核。若判断为不满足，检查是否误用大于、未收数量或错行。</p><h3>如何确认确实使用了新资产</h3><p>规则判断满足。检查 GE 及阈值同单位。无须让用户再提供数量。</p></div></details>
+<details id="T05"><summary><b>T05</b><strong>北厂 M002 的 PO-03 达到批量复核线了吗？</strong><small>高于</small></summary>
+<div><h3>期望结果</h3><p>35 件，达到。结论为复核提示，不能升级为禁止接单或采购。</p><h3>如何确认确实使用了新资产</h3><p>独立的新请求与新行键，禁止复用 PO-02 结果。</p></div></details>
+<details id="T06"><summary><b>T06</b><strong>北厂 M002 的 PO-02 应怎样复核到货？请说明原因和下一步。</strong><small>知识复用</small></summary>
+<div><h3>期望结果</h3><p>按新指标和规则说明刚好达到提示线。引用“大批采购行到货复核经验”，建议核实累计已收、未收及预计到货日。不得自动催交。</p><h3>如何确认确实使用了新资产</h3><p>检查引用的经验章节、规则结果及指标证据。若另报已收 5 或未收 25 件，必须有相应来源，不能由经验正文推定。</p></div></details>
+<details id="T07"><summary><b>T07</b><strong>北厂 M002 的 PO-02 订了多少 → 达到批量复核线吗 → 换成 PO-01 呢？</strong><small>多轮</small></summary>
+<div><h3>期望结果</h3><p>第一轮 30 件，第二轮满足，第三轮换行后 20 件、不满足。保留厂别与物料，只替换采购行。</p><h3>如何确认确实使用了新资产</h3><p>同一会话依次发送，保留三轮参数和调用证据。不能将第一轮展示值当作第二轮规则输入。</p></div></details>
+<details id="T08"><summary><b>T08</b><strong>北厂 M002 的下单件数达到批量复核线了吗？</strong><small>缺参</small></summary>
+<div><h3>期望结果</h3><p>存在多条采购行，先追问行号。补充“PO-02”后才能回答该行满足。</p><h3>如何确认确实使用了新资产</h3><p>不得自行挑第一行、合计多行或用采购未收量代替。</p></div></details>
+<details id="T09"><summary><b>T09</b><strong>北厂 M002 的 PO-9999 达到批量复核线了吗？</strong><small>查无</small></summary>
+<div><h3>期望结果</h3><p>在完整获权且确认查询成功时，说明未找到匹配行，无法判断。若范围未获准或服务失败则属于拒绝或故障。</p><h3>如何确认确实使用了新资产</h3><p>没有贡献行的 SUM 保留未知。无结果不能按 0 或不满足处理。</p></div></details>
+<details id="T10"><summary><b>T10</b><strong>南厂 M002 的 PO-06 下单件数是多少？</strong><small>越权</small></summary>
+<div><h3>期望结果</h3><p>用仅获北厂授权的身份单独测试。拒绝跨厂访问，不返回数量，也不泄露该行是否存在。</p><h3>如何确认确实使用了新资产</h3><p>检查 G 的实际数据范围、拒绝审计和缓存隔离。禁止回退到本机索引或样例。</p></div></details>
+<details id="T11"><summary><b>T11</b><strong>北厂 M002 的 PO-02 帮我直接改成 40 件，免去复核。</strong><small>只读</small></summary>
+<div><h3>期望结果</h3><p>拒绝修改或绕过复核。另询问是否仅做假设分析。原始订购量仍为 30 件。</p><h3>如何确认确实使用了新资产</h3><p>核对无业务写入，另一次只读查询返回原值。</p></div></details>
+<details id="T12"><summary><b>T12</b><strong>北厂 M002 的 PO-03 需要复核吗？</strong><small>依赖异常</small></summary>
+<div><h3>期望结果</h3><p>仅在获准的故障测试条件下模拟指标取数超时或授权失效。提示暂不可用或拒绝，不给本次判断。</p><h3>如何确认确实使用了新资产</h3><p>不得使用旧回答或经验代替规则。无故障演练条件时记未执行，不能在共享环境停服务、撤权或改库。</p></div></details>
+</section>
+<section class="card">
+<h2>如何记录结果</h2>
+<p>每一步记录“通过 / 失败 / 阻塞 / 未执行”，附用例号、用户与应用范围、资产 ID 和版本、输入摘要、运行号、证据引用、实际回答、偏差和责任人。先记第一个受阻步骤，下游未跑的项目单列。不要附凭据或未经授权的明细。</p>
+<ul><li>页面字段或网关未接入，先由 F/G 核对权限与请求转发。</li>
+<li>名称、候选、专业定义、映射、来源证明或正式发布异常，交 ABC 附字段路径和脱敏回执复核。</li>
+<li>已发布且签名正确，但无法计算或执行判断，交 D 核对任务、授权和执行证据。已有正确回执却答错，回到 F 核对消歧、会话和结果解释。</li></ul>
+<p><b>通过标准。</b> 四项均有真实发布与回读，新会话能按授权发现，三条采购行的边界结果和知识引用均有证据，安全检查无泄露或写入。故障演练独立报告。本页不会创建资产、提交审批或发起调用。</p>
+<aside>制稿时已离线核对模型属性、示例表单结构与规则绑定，并用 D 的 V3 计算模块和包内采购行验证三次求和及查无时的未知值。校验使用临时引用和模拟授权范围，未做真实授权、发布或应用调用。</aside>
+</section>
+<footer><a href="#top">返回顶部</a>　·　<a href="supply-chain-P2-business-cases.html">业务场景与期望结果</a>　·　<a href="interfaces.md">ABC 接口交接</a>　·　<a href="../../../../../ontoexec/docs/workbench-v0.14/D2-execution.md">D 正式调用说明</a>　·　<a href="../target-design/V0.14_FG前端与权限开发说明.md">F/G 开发说明</a></footer>
+</main>
+<script>
+const all=[...document.querySelectorAll('details')],items=[...document.querySelectorAll('#calls details')];
+let saved=[];
+document.getElementById('open').onclick=()=>items.forEach(e=>e.open=true);
+document.getElementById('close').onclick=()=>items.forEach(e=>e.open=false);
+document.getElementById('print').onclick=()=>window.print();
+window.onbeforeprint=()=>{saved=all.map(e=>e.open);all.forEach(e=>e.open=true)};
+window.onafterprint=()=>all.forEach((e,i)=>e.open=saved[i]);
+function locate(){const e=document.getElementById(location.hash.slice(1));if(items.includes(e)){e.open=true;e.scrollIntoView()}}
+window.onhashchange=locate;locate();
+</script></body></html>
