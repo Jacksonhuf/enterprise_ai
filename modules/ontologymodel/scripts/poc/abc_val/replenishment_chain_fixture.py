@@ -1,9 +1,14 @@
 """Deterministic SQL and A5 configuration for the isolated governed v1.2 trial."""
 
+from hashlib import sha256
+
 from cognitive_platform.domains.a_assets.a5_model import (
-    Anchor, Association, Candidate, ClassItem, DataItem, ObjectItem, RelationStructure, Resource,
+    Anchor, Association, Candidate, ClassItem, DataItem, DerivationInput, ObjectItem, RelationStructure, Resource, Snapshot,
 )
-from cognitive_platform.domains.c_resources.c2_model import Query
+from cognitive_platform.domains.a_assets.a5_validation import structure_digest
+from cognitive_platform.domains.b_cognition.b1_model import Limits, Member, package
+from cognitive_platform.domains.c_resources.c2_dependencies import ConnectionRef, Observation
+from cognitive_platform.domains.c_resources.c2_model import Dependencies, Query, ResourceRef, RuntimeKey, digest
 
 from .replenishment_mapping import extend_replenishment
 from .scenario import SC, iri
@@ -89,3 +94,31 @@ def query_fixture():
     for root, field, target in SELECTORS:
         yield Query(object_item=root, field_item=field, operation="LIST", limit=10), SUBJECTS[root], (
             SUBJECTS[target] if target else ())
+
+
+def observation(port, reader):
+    candidate = mapping_fixture()
+    types = {"CLASS": "Class", "OBJECT_PROPERTY": "ObjectProperty", "DATA_PROPERTY": "DatatypeProperty"}
+    owl = "http://www.w3.org/2002/07/owl#"
+    ttl = "\n".join(f"<{item.iri}> a <{owl}{types[item.kind]}> ." for item in candidate.items).encode()
+    member = Member("replenishment-fixture.ttl", ttl)
+    _, model_digest, _ = package([member], Limits())
+    candidate = candidate.model_copy(update={"b1": candidate.b1.model_copy(update={"digest": model_digest})})
+    relations = relation_fixture(candidate)
+    checksum = sha256(ttl).hexdigest()
+    structure = structure_digest({r.resource_id: r for r in relations})
+    key = RuntimeKey(asset_id="a" * 32, mapping_id="abc-val-replenishment")
+    connection = ConnectionRef("fixture", 1, "127.0.0.1", port, reader)
+    snapshot = Snapshot(mapping_id=key.mapping_id, revision=1, candidate=candidate,
+                        members=((member.name, checksum),), user="fixture", client="fixture",
+                        recorded_at="synthetic", structure_digest=structure, diagnostics=())
+    dependencies = Dependencies(
+        key=key, lifecycle_revision=1, review_revision=1, review_ref="fixture-review",
+        model_domain=candidate.b1.domain, model_id=candidate.b1.model, model_version=candidate.b1.version,
+        model_digest=model_digest, mapping_revision=1, mapping_digest=digest(candidate.model_dump(mode="json")),
+        mapping_approval_ref="fixture-mapping", structure_digest=structure, source_id="fixture", source_revision=1,
+        resources=tuple(ResourceRef(resource_id=r.resource_id, revision=1, availability_ref="fixture-ready")
+                        for r in sorted(relations, key=lambda row: row.resource_id)),
+        connection_digest=digest((connection.host, port, reader)),
+    )
+    return Observation(dependencies, DerivationInput(snapshot, relations, ((member.name, ttl, checksum),)), connection)

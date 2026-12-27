@@ -182,7 +182,9 @@ def check_d3_query(url, token, delegation, ref, query, expected):
         print("PASS: one direct D execution → live C2/Ontop/MySQL → matching D3 digest and receipt. Synthetic only.")
 
 
-def smoke(ontop_home, mcp=False, d3_check=False):
+def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False):
+    from scripts.poc.abc_val import replenishment_chain_fixture as trial
+
     check((ontop_home / "lib/ontop-cli-5.5.0.jar").is_file(), "Expected Ontop 5.5.0")
     with TemporaryDirectory(prefix="c2-fixture-") as tmp, ExitStack() as stack:
         root = Path(tmp)
@@ -212,30 +214,43 @@ def smoke(ontop_home, mcp=False, d3_check=False):
 
         wait(db, lambda: sql("SELECT 1;").returncode == 0, "Disposable MySQL")
         password = secrets.token_hex(32)
-        fixture = Path(poc.__file__).with_name("fixture.sql").read_text(encoding="utf-8")
-        seeded = sql("CREATE DATABASE ecp_be10_facts;\n" + fixture +
+        schema = trial.SCHEMA if replenishment else "ecp_be10_facts"
+        fixture = ";\n".join(trial.SQL) + ";" if replenishment else (
+            "CREATE DATABASE ecp_be10_facts;\n" + Path(poc.__file__).with_name("fixture.sql").read_text(encoding="utf-8"))
+        seeded = sql(fixture +
                      f"\nCREATE USER '{READER}'@'127.0.0.1' IDENTIFIED BY '{password}';"
-                     f"GRANT SELECT ON ecp_be10_facts.orders TO '{READER}'@'127.0.0.1';")
+                     + "".join(f"GRANT SELECT ON {schema}.{table} TO '{READER}'@'127.0.0.1';"
+                               for table in (("orders", "items", "bom", "stock") if replenishment else ("orders",))))
         check(seeded.returncode == 0, "Synthetic seed failed")
-        rows = sql("SELECT id,parent_id,flag,status FROM ecp_be10_facts.orders ORDER BY id;",
+        rows = sql(trial.EXPECTED_SQL if replenishment else "SELECT id,parent_id,flag,status FROM ecp_be10_facts.orders ORDER BY id;",
                    reader=True, password=password)
-        check(rows.returncode == 0 and rows.stdout.splitlines() == ["1\t2\t1\tOPEN", "2\t3\t0\tOPEN",
-                                                                  "3\t1\t1\tCLOSED", "4\tNULL\t9\tOPEN"],
+        from decimal import Decimal
+        check(rows.returncode == 0 and (Decimal(rows.stdout.strip()) == 68 if replenishment else rows.stdout.splitlines() == ["1\t2\t1\tOPEN", "2\t3\t0\tOPEN",
+                                                                   "3\t1\t1\tCLOSED", "4\tNULL\t9\tOPEN"]),
               "Independent SQL readback did not match")
-        denied = sql("UPDATE ecp_be10_facts.orders SET flag=flag WHERE 1=0;", reader=True, password=password)
+        denied = sql(f"UPDATE {schema}.orders SET {'item_id=item_id' if replenishment else 'flag=flag'} WHERE 1=0;",
+                     reader=True, password=password)
         check(denied.returncode != 0 and "1142" in denied.stderr, "Write denial not confirmed")
 
-        observation = poc.specimen()
-        connection = replace(observation.connection, port=db_port)
-        dependencies = observation.dependencies.model_copy(update={
-            "connection_digest": digest((connection.host, db_port, connection.credential_ref))})
-        config = compile_config(replace(observation, connection=connection, dependencies=dependencies), 1)
         bundle = root / "bundle"
-        poc.prepare(bundle, config)
+        if replenishment:
+            observation = trial.observation(db_port, READER)
+            connection = observation.connection
+            config = compile_config(observation, 1)
+            bundle.mkdir()
+            (bundle / "mapping.obda").write_text(config.obda, encoding="utf-8")
+            (bundle / "ontology.ttl").write_bytes(config.ontology)
+        else:
+            observation = poc.specimen()
+            connection = replace(observation.connection, port=db_port)
+            dependencies = observation.dependencies.model_copy(update={
+                "connection_digest": digest((connection.host, db_port, connection.credential_ref))})
+            config = compile_config(replace(observation, connection=connection, dependencies=dependencies), 1)
+            poc.prepare(bundle, config)
         props = bundle / "ontop.properties"
         fd = os.open(props, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as file:
-            file.write(f"jdbc.url=jdbc:mysql://127.0.0.1:{db_port}/ecp_be10_facts\n"
+            file.write(f"jdbc.url=jdbc:mysql://127.0.0.1:{db_port}/{schema}\n"
                        f"jdbc.driver=com.mysql.cj.jdbc.Driver\njdbc.user={READER}\n"
                        f"jdbc.password={password}\n")
         ontop_port = free_port()
@@ -259,6 +274,35 @@ def smoke(ontop_home, mcp=False, d3_check=False):
             listener = subprocess.check_output(["ss", "-ltnH", f"sport = :{candidate_port}"], text=True)
             check(listener and all(row.split()[3] == f"127.0.0.1:{candidate_port}" for row in listener.splitlines()),
                   name + " endpoint is not isolated")
+        if replenishment:
+            from datetime import UTC, datetime, timedelta
+            from cognitive_platform.domains.c_resources.c2_model import Binding, Limits, QueryRequest, Scope
+            from cognitive_platform.domains.c_resources.c2_ontop import Deployment, OntopAdapter
+            from cognitive_platform.domains.c_resources.c2_query import compile_query, normalize
+            from cognitive_platform.shared.security_context import CallMode, Principal, PrincipalKind, SecurityContext
+            from types import SimpleNamespace
+
+            limits = Limits(timeout=8, rows=10, response_bytes=65536, max_offset=20, scope_iris=10)
+            binding = Binding(config=config.ref, validation_ref="fixture.replenishment", instance_ref="fixture.linux",
+                              ontop_version="5.5.0", readonly_identity_ref=READER, scope_proof_ref="fixture.scope")
+            deployment = Deployment(binding, endpoint, config.obda_digest, config.ontology_digest,
+                                    config.dependencies.connection_digest)
+            adapter = OntopAdapter(SimpleNamespace(resolve=lambda *_: deployment), limits)
+            context = SecurityContext(CallMode.DELEGATED, Principal(PrincipalKind.USER, "fixture"),
+                                      Principal(PrincipalKind.APPLICATION, "fixture"), "fixture")
+            count = 0
+            for count, (query, subjects, objects) in enumerate(trial.query_fixture(), 1):
+                request = QueryRequest(config=config.ref, call_id=f"fixture-replenishment-{count}", query=query)
+                scope = Scope(request, context, "fixture.scope", datetime.now(UTC) + timedelta(seconds=30), subjects, objects)
+                compiled = compile_query(config, query, scope, limits)
+                result = normalize(adapter.execute(config, connection, binding, compiled, timeout=8), compiled,
+                                   edge=bool(objects))
+                check({row["subject"].value for row in result} == set(subjects), "Replenishment source coverage mismatch")
+                if objects:
+                    check({row["value"].value for row in result} == set(objects), "Replenishment relationship range mismatch")
+            check(count == 11, "Missing replenishment source queries")
+            print("PASS: 11 governed replenishment selectors exercised over live Ontop/MySQL; independent SQL shortage=68. Synthetic only.")
+            return
         old = poc.ENDPOINT
         try:
             poc.ENDPOINT = endpoint
@@ -279,5 +323,8 @@ if __name__ == "__main__":
     cli.add_argument("--run-disposable-fixture", action="store_true", required=True)
     cli.add_argument("--mcp", action="store_true", help="Also exercise a real MCP query and C2 audit receipt")
     cli.add_argument("--d3", action="store_true", help="Run a separate direct D query with persisted D3 evidence")
+    cli.add_argument("--replenishment", action="store_true", help="Exercise all eleven replenishment selectors")
     opts = cli.parse_args()
-    smoke(opts.ontop_home.resolve(), mcp=opts.mcp or opts.d3, d3_check=opts.d3)
+    if opts.replenishment and (opts.mcp or opts.d3):
+        cli.error("Replenishment and the single-field MCP/D3 cases run separately")
+    smoke(opts.ontop_home.resolve(), mcp=opts.mcp or opts.d3, d3_check=opts.d3, replenishment=opts.replenishment)
