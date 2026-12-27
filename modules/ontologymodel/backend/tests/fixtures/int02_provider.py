@@ -104,7 +104,8 @@ class Endpoint:
 
 
 class OfflineScene:
-    def __init__(self):
+    def __init__(self, *, live_ontop=None, mysql_port=3306):
+        self.live_ontop = live_ontop
         now = datetime.now(UTC)
         sample = specimen()
         original = sample.derivation.snapshot
@@ -147,19 +148,21 @@ class OfflineScene:
 
         relations = {rel.resource_id: rel for rel in sample.derivation.relations}
         self.c1 = C1Store(relations)
-        self.c1.sources["s"].update(host="127.0.0.1", port=3306, credential_ref=sample.connection.credential_ref)
+        self.c1.sources["s"].update(host="127.0.0.1", port=mysql_port, credential_ref=sample.connection.credential_ref)
         self.mapping = Memory()
         self.mapping.append(original, None)
         release = FormalRevision(mapping_id=KEY.mapping_id, revision=1, generation=1, status="PUBLISHED")
         self.mapping.set_formal_revision(release, 0)
         observed = replace(sample, dependencies=sample.dependencies.model_copy(
-            update={"mapping_approval_ref": release.approval_ref},
-        ))
+            update={"mapping_approval_ref": release.approval_ref,
+                    "connection_digest": digest(("127.0.0.1", mysql_port, sample.connection.credential_ref))},
+        ), connection=replace(sample.connection, port=mysql_port))
         config = compile_config(observed, 1)
         binding = Binding(config=config.ref, validation_ref="offline-validation", instance_ref="offline-instance",
-                          ontop_version="offline-rdflib", readonly_identity_ref="offline-reader",
+                          ontop_version="5.5.0" if live_ontop else "offline-rdflib",
+                          readonly_identity_ref="ecp_be10_ontop_ro" if live_ontop else "offline-reader",
                           scope_proof_ref="offline-scope-proof")
-        self.endpoint = Endpoint(Deployment(binding, ENDPOINT, config.obda_digest, config.ontology_digest,
+        self.endpoint = Endpoint(Deployment(binding, live_ontop or ENDPOINT, config.obda_digest, config.ontology_digest,
                                             config.dependencies.connection_digest))
         self.runtime = RuntimeStore(KEY)
         self.status = RuntimeStatus(ref=config.ref, dependencies=config.dependencies, generator=config.generator,
@@ -192,8 +195,9 @@ class OfflineScene:
                 ("B1Repository", self.b1), ("C1Repository", self.c1), ("MySQLRuntimeRepository", self.runtime),
             ):
                 stack.enter_context(patch.object(abc_provider, constructor, return_value=store))
-            transport = httpx.MockTransport(self.endpoint.respond)
-            stack.enter_context(patch.object(abc_provider, "OntopAdapter", partial(OntopAdapter, transport=transport)))
+            if self.live_ontop is None:
+                transport = httpx.MockTransport(self.endpoint.respond)
+                stack.enter_context(patch.object(abc_provider, "OntopAdapter", partial(OntopAdapter, transport=transport)))
             return abc_provider.build_abc_providers(**(self.ports | options))
 
     def request(self, call_id, *, ref=None, **fields):

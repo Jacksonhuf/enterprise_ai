@@ -5,12 +5,15 @@ from contextlib import ExitStack
 from dataclasses import replace
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import socket
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
-from time import sleep
+from threading import Thread
+from time import sleep, time
 
 import httpx
 
@@ -50,7 +53,89 @@ def wait(process, probe, stage):
     raise RuntimeError(stage + " did not become ready")
 
 
-def smoke(ontop_home):
+def check_mcp_query(endpoint, db_port, expected):
+    """Use actual provider and HTTP adapter; identity and metadata are fixtures."""
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    import uvicorn
+
+    from backend.tests.fixtures.int02_provider import OfflineScene
+    from cognitive_platform.c2_http import mount_c2_http
+
+    root = Path(__file__).resolve().parents[2] / "business-mcp"
+    sys.path[:0] = [str(root), str(root / "tools")]
+    from business_mcp.mcp_broker import Broker, serve
+    from smoke_shared_demo import envelopes
+
+    scene = OfflineScene(live_ontop=endpoint, mysql_port=db_port)
+    providers = scene.build()
+    token, delegation, client = (secrets.token_urlsafe(32) for _ in range(3))
+
+    def evidence(request):
+        if (request.headers.get("Authorization") == "Bearer " + token
+                and request.headers.get("X-Delegation-Token") == delegation
+                and request.headers.get("X-Invocation-Purpose") == "application_turn"):
+            return scene.security.first
+        return None
+
+    app = FastAPI()
+    mount_c2_http(app, providers, SimpleNamespace(a4_evidence=evidence))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        port = sock.getsockname()[1]
+        url = f"http://127.0.0.1:{port}"
+        server = uvicorn.Server(uvicorn.Config(app, log_level="critical", access_log=False))
+        worker = Thread(target=server.run, kwargs={"sockets": [sock]})
+        worker.start()
+        try:
+            for _ in range(40):
+                if server.started:
+                    break
+                sleep(.05)
+            check(server.started, "Fixture C2 HTTP startup failed")
+            broker = Broker(dict(de_url=url, abc_url=url, service_token=token, client_token=client,
+                                 expires_at=int(time()) + 60, delegations={"application_turn": delegation},
+                                 tools=["query_relational_facts"]))
+            with serve(broker, 0) as http:
+                thread = Thread(target=http.serve_forever, kwargs={"poll_interval": .025})
+                thread.start()
+                try:
+                    env = {**os.environ, "COGNARA_MCP_CLIENT_TOKEN": client, "COGNARA_MCP_CLIENT_TOKEN_FILE": "",
+                           "COGNARA_MCP_BROKER_URL": f"http://127.0.0.1:{http.server_port}"}
+                    with subprocess.Popen([sys.executable, "-m", "business_mcp.mcp_server"], cwd=root, env=env,
+                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
+                        try:
+                            call = envelopes(proc)
+                            query = {"object_item": "order", "field_item": "flag", "operation": "LIST",
+                                     "subject": poc.S1}
+                            ref = scene.status.ref.model_dump(mode="json")
+                            result = call("query_relational_facts", {"config": ref, "query": query})
+                            meta = result["meta"]
+                            check(result["rows"] == [{"subject": poc.S1, "value": expected}]
+                                  and meta["has_more"] is False and meta["config"] == ref
+                                  and meta["mapping_revision"] == scene.status.dependencies.mapping_revision
+                                  and re.fullmatch(r"mcp_[0-9a-f]{32}", meta["call_id"])
+                                  and re.fullmatch(r"[0-9a-f]{64}", meta["generated"]["submitted_sparql_digest"]),
+                                  "MCP fact or same-query receipt mismatch")
+                            call("query_relational_facts", {"config": ref, "query": {**query, "subject": poc.S3}},
+                                 error_code="SCOPE_DENIED")
+                            event = scene.audit.record.call_args.args[1]
+                            check(event.kind == "QUERY_REJECTED" and event.call_id != meta["call_id"],
+                                  "Missing rejection audit")
+                        finally:
+                            proc.stdin.close()
+                finally:
+                    http.shutdown()
+                    thread.join(5)
+        finally:
+            server.should_exit = True
+            worker.join(6)
+    print("PASS: MCP stdio → broker → real C2 provider → Ontop → MySQL, SQL match, C2 receipt and audited scope denial. Synthetic only.")
+
+
+def smoke(ontop_home, mcp=False):
     check((ontop_home / "lib/ontop-cli-5.5.0.jar").is_file(), "Expected Ontop 5.5.0")
     with TemporaryDirectory(prefix="c2-fixture-") as tmp, ExitStack() as stack:
         root = Path(tmp)
@@ -134,11 +219,17 @@ def smoke(ontop_home):
         finally:
             poc.ENDPOINT = old
         print("PASS: independent SQL readback, read-only writer denial and five real Ontop query cases. Synthetic only.")
+        if mcp:
+            expected = sql("SELECT CASE WHEN status='OPEN' THEN 'true' ELSE 'false' END "
+                           "FROM ecp_be10_facts.orders WHERE id=1;", reader=True, password=password)
+            check(expected.returncode == 0 and expected.stdout.strip() in ("true", "false"), "SQL comparison unavailable")
+            check_mcp_query(endpoint, db_port, expected.stdout.strip())
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--ontop-home", type=Path, default=Path("/opt/ontop"))
     cli.add_argument("--run-disposable-fixture", action="store_true", required=True)
+    cli.add_argument("--mcp", action="store_true", help="Also exercise a real MCP query and C2 audit receipt")
     opts = cli.parse_args()
-    smoke(opts.ontop_home.resolve())
+    smoke(opts.ontop_home.resolve(), mcp=opts.mcp)

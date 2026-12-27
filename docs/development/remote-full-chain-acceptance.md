@@ -2,6 +2,8 @@
 
 ## 2026-12-27：主线合并后的隔离候选
 
+**同轮只读链（合成数据）**：开发机使用 `smoke_linux_c2_fixture.py --run-disposable-fixture --mcp` 验证 MCP stdio → Broker → 正式 C2 HTTP 路由与 provider → Ontop → MySQL。查询与独立 SQL 对账，核对精确配置、映射修订、调用 ID 和实际提交 SPARQL 的摘要；越界主体返回拒绝并留下 `QUERY_REJECTED`。身份凭据及资产状态是隔离夹具，未经过 F/G 签发或 D/E 测算，不能与下述 F/G→D/E 测试合并计为一次生产业务运行。
+
 **自主联调补充（与现网验收分开）**：开发机已复跑 `TestMCPWithLiveFGDEFixture`，真实 stdio/Broker、F/G 与 D/E 进程在同一次合成补货中关联执行和 D3 证据，另一租户与撤销后的旧委托均被拒。另使用 `deployment/local/smoke_linux_c2_fixture.py --run-disposable-fixture` 启动独立 MySQL 与回环 Ontop 5.5.0，校验合成事实的独立 SQL 回读、仅 SELECT 账号写入拒绝以及五个受控 C2 编译/执行用例，完成后清理临时进程与数据。两条测试尚不是同一次链路：前者 A4 为夹具，后者验证真实关系引擎但输入是合成表且未经过完整 A4/F/G。未使用线上身份、凭据或业务表来跑上述用例，不作公网放行依据。
 
 - 已部署主线 `f3ab88ea727e8a35c525771835b28f943f15e0f9` 的独立代码目录。`cognara-planning-main-f3ab88e.service` 仅监听 `127.0.0.1:18035`；候选使用独立 SQLite 副本，`quick_check` 通过，合成测算开关关闭。现网和原 `18034` 候选未切换。回退本次运行变更只需停止新增单元：`systemctl stop cognara-planning-main-f3ab88e.service`，不改现网或数据库。
