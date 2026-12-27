@@ -19,13 +19,32 @@ def check_anonymous_route(client, url, headers, init):
         raise SystemExit("Anonymous response lacks the MCP Bearer challenge; check the upstream route")
 
 
+def check_order_fact(call, asset_id, subject, expected_quantity):
+    """Opt-in scoped read: use live catalog, never infer authority from a fixture."""
+    catalog = call("describe_relational_queries", {"asset_id": asset_id})["relational_query_catalog"]
+    config = catalog["config"]
+    if config["key"]["asset_id"] != asset_id:
+        raise SystemExit("Unexpected asset configuration")
+    payload = {"config": config, "query": {"object_item": "customer-order", "operation": "LIST",
+               "field_item": "customer-order.quantity", "subject": subject}}
+    fact = call("query_relational_facts", payload)
+    if (fact.get("rows") != [{"subject": subject, "value": expected_quantity}]
+            or fact.get("meta", {}).get("has_more") is not False):
+        raise SystemExit("Order quantity or completeness did not match the independent source")
+    print("PASS: exact scoped order fact agrees with independent source; no service executed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", help="Verified HTTPS /mcp URL")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--token-file", type=Path)
     mode.add_argument("--route-only", action="store_true", help="Check TLS and anonymous routing without credentials")
+    parser.add_argument("--order-fact", nargs=3, metavar=("ASSET", "SUBJECT_IRI", "SOURCE_QUANTITY"),
+                        help="Opt in to one authorized and independently reconciled order quantity read")
     args = parser.parse_args()
+    if args.order_fact and args.route_only:
+        parser.error("--order-fact requires --token-file")
     url = urlsplit(args.url)
     if (url.scheme != "https" or url.path != "/mcp" or not url.hostname
             or url.username is not None or url.password is not None or url.query or url.fragment):
@@ -56,13 +75,26 @@ def main():
         tools = {item["name"] for item in response.json()["result"]["tools"]}
         if "discover_business_assets" not in tools:
             raise SystemExit("Authorized asset discovery is missing")
-        response = client.post(args.url, headers=headers, json={"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                                "params": {"name": "discover_business_assets", "arguments": {}}}, timeout=175)
-        response.raise_for_status()
-        result = response.json()["result"]
-        if result.get("isError") is not False or not result.get("structuredContent", {}).get("items"):
+        request_id = 2
+
+        def call(name, arguments):
+            nonlocal request_id
+            request_id += 1
+            response = client.post(args.url, headers=headers, json={"jsonrpc": "2.0", "id": request_id,
+                                   "method": "tools/call", "params": {"name": name, "arguments": arguments}}, timeout=175)
+            response.raise_for_status()
+            reply = response.json()
+            result = reply.get("result", {})
+            if (reply.get("id") != request_id or result.get("isError") is not False
+                    or not isinstance(result.get("structuredContent"), dict)):
+                raise SystemExit(f"MCP tool {name} did not return a usable authorized result")
+            return result["structuredContent"]
+
+        if not call("discover_business_assets", {}).get("items"):
             raise SystemExit("Asset discovery returned no authorized assets")
         print(f"PASS: TLS, anonymous denial, MCP {protocol}, {len(tools)} tools, authorized asset discovery")
+        if args.order_fact:
+            check_order_fact(call, *args.order_fact)
 
 
 if __name__ == "__main__":
