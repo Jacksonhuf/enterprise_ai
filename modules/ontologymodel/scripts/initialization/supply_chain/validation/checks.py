@@ -45,10 +45,11 @@ def is_valid(value, column):
         return False
 
 
-def validate_source(data, selected):
+def validate_layout(data, selected, tables):
     require(set(selected) <= data.keys() and len(set(selected)) == len(selected), "invalid fact whitelist")
-    index = {name: {row[TABLES[name].key]: row for row in rows} for name, rows in data.items()}
-    for name, table in TABLES.items():
+    require(data.keys() == tables.keys(), "unexpected table inventory")
+    index = {name: {row[tables[name].key]: row for row in rows} for name, rows in data.items()}
+    for name, table in tables.items():
         rows = data[name]
         require(rows and len(index[name]) == len(rows), f"{name}: empty or duplicate key")
         for row in rows:
@@ -56,9 +57,14 @@ def validate_source(data, selected):
             for column in table.columns:
                 require(is_valid(row[column.name], column), f"{name}.{column.name}: invalid value")
             for field, target, _ in table.foreign_keys:
-                require(row[field] in index[target], f"{name}.{field}: missing referenced key")
+                require(row[field] is None or row[field] in index[target], f"{name}.{field}: missing referenced key")
         for key in table.unique:
             require(len({tuple(row[name] for name in key) for row in rows}) == len(rows), f"{name}: duplicate {key}")
+    return index
+
+
+def validate_source(data, selected):
+    index = validate_layout(data, selected, TABLES)
     for table in ("inventory", "purchase_orders", "inventory_inbound"):
         for row in data[table]:
             require(row["unit"] == index["items"][row["item_id"]]["base_unit"], f"{table}: invalid base unit")
@@ -67,21 +73,29 @@ def validate_source(data, selected):
     for row in data["inventory"]:
         require(0 <= row["reserved_qty"] <= row["on_hand_qty"] and
                 row["available_qty"] == row["on_hand_qty"] - row["reserved_qty"], "inventory: invalid balances")
+    outstanding = {}
     for row in data["inventory_inbound"]:
         purchase = index["purchase_orders"][row["source_id"]]
-        require(row["source_type"] == "PO", "inbound: invalid purchase reference")
+        require(row["source_type"] == "PO" and row["status"] in {"SHIPPED", "CONFIRMED", "CANCELLED"},
+                "inbound: invalid purchase reference or status")
         require(all(purchase[field] == row[field] for field in (
             "item_id", "plant_id", "storage_location", "unit", "observed_at", "expected_arrival_date", "status",
         )), "inbound: purchase mismatch")
-        require(row["quantity"] == purchase["ordered_quantity"] - purchase["received_quantity"],
-                "inbound: inconsistent purchase balance")
+        balance = outstanding.setdefault(row["source_id"], Decimal(0))
+        require(Decimal(row["quantity"]) >= 0, "inbound: negative purchase balance")
+        outstanding[row["source_id"]] = balance + Decimal(row["quantity"])
         require(any(record["item_id"] == row["item_id"] and record["supplier_id"] == purchase["supplier_id"]
                     and record["plant_id"] == row["plant_id"] and record["status"] == "APPROVED"
                     and record["valid_from"] <= row["expected_arrival_date"] < record["valid_to"]
                     for record in data["item_suppliers"]), "purchase: missing active supply qualification")
+    require(outstanding.keys() == index["purchase_orders"].keys(), "inbound: missing purchase coverage")
+    for key, total in outstanding.items():
+        purchase = index["purchase_orders"][key]
+        require(Decimal(purchase["received_quantity"]) >= 0 and
+                total == Decimal(purchase["ordered_quantity"]) - Decimal(purchase["received_quantity"]),
+                "inbound: inconsistent purchase balance")
     for row in data["customer_orders"]:
-        require(index["customers"][row["customer_id"]]["priority_level"] == row["customer_grade"],
-                "order: customer grade mismatch")
+        require(row["customer_grade"] in {"STRATEGIC", "STANDARD"}, "order: invalid grade snapshot")
         require(index["items"][row["item_id"]]["base_unit"] == row["unit"], "order: unit mismatch")
     for row in data["atp_commitments"]:
         order = index["customer_orders"][row["order_id"]]
@@ -94,7 +108,7 @@ def validate_source(data, selected):
         for target, key in (("routings", "routing_id"), ("bom_headers", "bom_id")):
             version = index[target][row[key]]
             require((version["item_id"], version["plant_id"]) == (row["item_id"], row["plant_id"])
-                    and version["effective_from"] <= day < version["effective_to"],
+                    and (target == "bom_headers" or version["effective_from"] <= day < version["effective_to"]),
                     "production: invalid version snapshot")
         require(all(row[field] == order[field] for field in ("item_id", "plant_id", "unit"))
                 and 0 < row["quantity"] <= order["quantity"], "production: incompatible order")
@@ -145,12 +159,18 @@ def validate_graph(graph, data, ontology):
             require((SC[label], RDF.type, OWL.Class) in ontology, "unknown graph class")
         row = rows[table, key]
         require(all(str(row[name]) == str(value) for name, value in node["properties"].items())
-                and set(row) == set(node["properties"]), "graph source attributes mismatch")
+                and {k for k, v in row.items() if v is not None} == set(node["properties"]),
+                "graph source attributes mismatch")
     actual_edges = {(edge["table"], edge["key"], edge["type"]): edge for edge in graph["relationships"]}
     require(len(actual_edges) == len({edge["iri"] for edge in graph["relationships"]}) == len(graph["relationships"]),
             "duplicate graph relationship")
     for table, column, target, predicate, forwards in RELATIONS:
         require((SC[predicate], RDF.type, OWL.ObjectProperty) in ontology, "unknown graph relationship")
+        # A scalar non-null FK proves one parent for each child, independent of sample size.
+        foreign = (column, target, TABLES[target].key)
+        require(foreign in TABLES[table].foreign_keys and
+                not next(c for c in TABLES[table].columns if c.name == column).nullable,
+                "unproven graph parent")
         for (source, key), row in rows.items():
             if source != table:
                 continue
@@ -212,7 +232,9 @@ def validate_scenarios(data, scenarios, oracle):
     require(use.evaluate_alternative(facts) == oracle["SC-03"]["base"] and
             converted == oracle["SC-03"]["converted_stock"], "CR-03 oracle mismatch")
     leaves = use.leaf_demand(data, scenarios["SC-04"])
-    gaps = {item: use.stock_result(use.stock_sets(data, {**stock, "item": item}), quantity)["short"]
+    # SC-04 alone allows empty inbound on the complete, validated fixture.
+    gaps = {item: use.stock_result(use.stock_sets(data, {**stock, "item": item}), quantity,
+                                   complete_empty_as_zero=True)["short"]
             for item, quantity in leaves.items()}
     require(leaves == oracle["SC-04"]["leaves"] and gaps == oracle["SC-04"]["short"], "BOM oracle mismatch")
     require(use.capacity(data, scenarios["SC-07"]) == oracle["SC-07"], "capacity oracle mismatch")

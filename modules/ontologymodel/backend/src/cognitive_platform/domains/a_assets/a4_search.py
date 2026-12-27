@@ -105,16 +105,32 @@ class SearchSources:
             iri=iri, kind=kind,
         ))
 
-    def semantic_context(self, evidence, version, entities, label, exact):
+    def semantic_context(self, evidence, version, entities, label, exact, *, paths=False):
         ref = version.key.ref
         key = Version(Model(ref.domain, ref.object_id), version.key.version)
         content, neighbors, limited = self._b1.context(
             evidence, key, version.digest, entities, label=label, iri=exact.iri, kind=exact.semantic_kind,
             annotation_revision=exact.annotation_revision,
         )
-        return {"definition": serialize_content(content),
+        result = {"definition": serialize_content(content),
                 "local_structure": [{"source": "B1/TTL", "kind": field, "direction": direction, "unit": asdict(unit)}
                                     for field, direction, unit in neighbors], "local_structure_limited": limited}
+        if paths:
+            from cognitive_platform.domains.b_cognition.b1_references import property_bounds
+            local = {row["iri"]: row for row in entities if not row["external_placeholder"]}
+            result["paths"] = []
+            if exact.semantic_kind == "CLASS":
+                owner = local[exact.iri]
+                owners = [owner, *(local[p] for p in owner["superclasses"] if p in local)]
+                for field, _, unit in neighbors:
+                    prop = local[unit.iri]
+                    if field == "domains" and set(unit.kinds) & {"DATATYPE_PROPERTY", "OBJECT_PROPERTY"}:
+                        result["paths"].append(dict(iri=unit.iri, direction="OUTGOING",
+                                                    cardinality=property_bounds(prop, owners)))
+                    elif field == "ranges" and "OBJECT_PROPERTY" in unit.kinds:
+                        result["paths"].append(dict(iri=unit.iri, direction="INCOMING",
+                                                    cardinality="SINGLE" if prop.get("inverse_functional") else "UNKNOWN"))
+        return result
 
     def _relation_access(self, evidence, source, target=None):
         scopes = [f"a1/asset/{source}"]
@@ -178,7 +194,7 @@ class SearchSources:
             key, revision = b2_version(version.key)
             try:
                 self._relation_access(evidence, source)
-                refs = self._b2.dependencies(evidence, key, revision)
+                refs = self._b2.dependencies(evidence, key, revision, include_program=True)
             except AuthorizationDenied:
                 continue
             for ref in refs:
@@ -288,7 +304,7 @@ class SearchSources:
         if version.key.ref.kind in B2_TYPES:
             key, revision = b2_version(version.key)
             try:
-                refs = self._b2.dependencies(evidence, key, revision)
+                refs = self._b2.dependencies(evidence, key, revision, include_program=True)
             except (AuthorizationDenied, B2Error):
                 refs = ()
             targets = {}

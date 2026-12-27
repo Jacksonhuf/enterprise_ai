@@ -21,7 +21,7 @@ from .a4_bundle import assemble
 from .a4_model import (
     A4Error, AssociationKind, ConsumerContextQuery, ContextLevel, ContextQuery, DirectAssociation, DiscoverQuery,
     ContextBudget, ContextReference, ExactReference, ExecutionCandidate, KnowledgeQuery,
-    MAX_CANDIDATES, MAX_LINKS, MAX_RESPONSE_BYTES, OBSERVATION_SECONDS, Status, View, asset_key,
+    MAX_CANDIDATES, MAX_DISCOVERY_IDS, MAX_LINKS, MAX_RESPONSE_BYTES, OBSERVATION_SECONDS, Status, View, asset_key,
 )
 from .a4_rank import ambiguous, rank, reference
 from .a6_model import ConsumerDependency, LifecycleStatus
@@ -134,7 +134,9 @@ class A4Service:
     def __init__(self, assets, lifecycle, b1, approvals, *, access, discovery_scope=None,
                  associations=None, execution_references=None, compatibility=None, b2=None, search_sources=None,
                  projection=None, projection_evidence=None, identity_provider=None, cursor_key=None,
-                 b32=None, formal_references=None, b3=None, condition_reader=None):
+                 b32=None, formal_references=None, b3=None, condition_reader=None,
+                 metric_inputs=None, rule_inputs=None, method_inputs=None):
+        self._metric_inputs, self._rule_inputs, self._method_inputs = metric_inputs, rule_inputs, method_inputs
         self._condition_reader = condition_reader
         self._assets = assets
         self._lifecycle = lifecycle
@@ -199,10 +201,7 @@ class A4Service:
                 continue
             selected.append(asset_id)
 
-        rows = observe.need(self._assets.list_assets, tuple(selected)) if selected else ()
-        by_id = {asset.asset_id: asset for asset in rows}
-        if len(by_id) != len(rows) or not by_id.keys() <= set(selected):
-            raise A4Error("UNAVAILABLE")
+        by_id = self._catalog_rows(observe, tuple(selected))
         status = Status.EFFECTIVE if query.view is View.CONSUMER else query.status
         visible = []
         for asset_id in selected:
@@ -241,9 +240,21 @@ class A4Service:
         if self._discovery_scope is None:
             raise A4Error("UNAVAILABLE")
         values = observe.need(self._discovery_scope.asset_ids, view)
-        if type(values) is not tuple or len(values) > MAX_CANDIDATES or not all(asset_key(value) for value in values):
+        batched = getattr(self._discovery_scope, "batched_discovery", False) is True and view is View.CONSUMER
+        limit = MAX_DISCOVERY_IDS if batched else MAX_CANDIDATES
+        if type(values) is not tuple or len(values) > limit or not all(asset_key(value) for value in values):
             raise A4Error("UNAVAILABLE")
         return tuple(sorted(set(values)))
+
+    def _catalog_rows(self, observe, candidates):
+        result = {}
+        for start in range(0, len(candidates), MAX_CANDIDATES):
+            batch = candidates[start:start + MAX_CANDIDATES]
+            for asset in observe.need(self._assets.list_assets, batch):
+                if asset.asset_id not in batch or asset.asset_id in result:
+                    raise A4Error("UNAVAILABLE")
+                result[asset.asset_id] = asset
+        return result
 
     def _document(self, observe, asset, event, *, require_content=False):
         self._check_binding(asset, event)
@@ -284,15 +295,26 @@ class A4Service:
                            if observe.allows("a4.discover", "a4.catalog", _scope(asset_id))
                            and observe.allows("a123.read", "a123.asset", _scope(asset_id))
                            and observe.allows("a6.read", "a6.lifecycle", _scope(asset_id)))
-        rows = observe.need(self._assets.list_assets, candidates) if candidates else ()
-        keys = {asset.asset_id for asset in rows}
-        if len(keys) != len(rows) or not keys <= set(candidates):
-            raise A4Error("UNAVAILABLE")
+        rows = self._catalog_rows(observe, candidates).values()
         rows = [asset for asset in rows if self._supported(asset.snapshot.ref.kind) and _matches(asset, query)]
-        events = observe.need(self._lifecycle.get_lifecycles, tuple(asset.asset_id for asset in rows)) if rows else {}
+        ids = tuple(asset.asset_id for asset in rows if asset.snapshot.ref.kind is not AssetKind.C1_RESOURCE)
+        events = {}
+        for start in range(0, len(ids), MAX_CANDIDATES):
+            batch = ids[start:start + MAX_CANDIDATES]
+            current = observe.need(self._lifecycle.get_lifecycles, batch)
+            if not current.keys() <= set(batch):
+                raise A4Error("UNAVAILABLE")
+            events.update(current)
         docs, versions = {}, {}
         for asset in rows:
             try:
+                if asset.snapshot.ref.kind is AssetKind.C1_RESOURCE:
+                    if query.kind != "C1_RESOURCE":
+                        continue
+                    item = self._resource_document(observe, asset)
+                    if not query.unit_kind:
+                        docs[asset.asset_id] = item
+                    continue
                 event = events.get(asset.asset_id)
                 document = self._document(observe, asset, event)
             except AuthorizationDenied:
@@ -308,13 +330,28 @@ class A4Service:
         if sum(len(document["units"]) for document in docs.values()) > MAX_SEARCH_UNITS:
             raise A4Error("UNAVAILABLE")
         edges, semantic_assets = [], ()
-        if query.include_related and (query.query or query.clues or query.expanded):
+        if versions and query.include_related and (query.query or query.clues or query.expanded):
             permitted = {key: docs[key] for key in versions}
             edges = observe.need(self._search_sources.discovery_edges, versions, permitted)
             semantic_assets = tuple(sorted(key for key, event in versions.items()
                                            if event.key.ref.kind is AssetKind.B1_MODEL
                                            and observe.allows("a4.associations.read", "a4.asset", _scope(key))))
         return docs, edges, semantic_assets
+
+    def _resource_document(self, observe, asset):
+        scope = _scope(asset.asset_id)
+        observe.authorize("a4.context.summary", "a4.asset", scope)
+        observe.authorize("a4.projection.read", "a4.asset", scope)
+        current = observe.need(self._formal_references.current_resource, asset.asset_id, asset.snapshot.ref.object_id)
+        ref = dict(asset_id=asset.asset_id, resource_revision=current.target.revision,
+                   activation_revision=current.activation_revision)
+        summary = dict(_item(asset, None), status="EFFECTIVE", lifecycle_revision=current.activation_revision,
+                       description=None, professional_ref=None, version=None)
+        title = current.resource["title"]
+        entry = dict(unit=None, object_id=asset.asset_id,
+                     sections=[dict(kind="NAME", text=title, source="C1/registry")])
+        return dict(asset=summary, units=[entry], resource_reference=ref, professional_name=title,
+                    professional_domain=None, metadata_revision=asset.metadata_revision)
 
     def _search_identity(self, observe):
         context = observe.need(self._identity.authenticate)
@@ -331,13 +368,15 @@ class A4Service:
         if (self._projection is None or self._search_sources is None or self._identity is None
                 or type(self._cursor_key) is not bytes or len(self._cursor_key) < 32):
             raise A4Error("UNAVAILABLE")
-        if query.kind == "C1_RESOURCE":
+        if query.kind == "C1_RESOURCE" and not getattr(self._formal_references, "supports_resources", False):
             raise A4Error("UNAVAILABLE")
         identity = self._search_identity(observe)
         docs, edges, semantic_assets = self._search_observation(observe, query)
         state = _fingerprint((docs, edges, semantic_assets))
-        persisted = self._projection.read(tuple(docs))
+        persisted = self._projection.read(tuple(docs)) if query.kind != "C1_RESOURCE" else {}
         for key, document in docs.items():
+            if "resource_reference" in document:
+                continue
             stored = persisted.get(key)
             expected = _fingerprint(document)
             if stored is not None and stored[1] == expected and _fingerprint(stored[2]) == expected:

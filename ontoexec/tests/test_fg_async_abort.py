@@ -268,13 +268,14 @@ class AsyncAbortTests(unittest.TestCase):
                 sock.bind(("127.0.0.1", 0))
                 return int(sock.getsockname()[1])
 
-        auth = ThreadingHTTPServer(("127.0.0.1", 0), AuthHandler)
-        auth_thread = threading.Thread(target=auth.serve_forever, daemon=True)
-        auth_thread.start()
-        port = free_port()
-        process = None
-        try:
-            with tempfile.TemporaryDirectory() as temporary:
+        # Stop the worker before Windows removes its locked runtime files.
+        with tempfile.TemporaryDirectory() as temporary:
+            auth = ThreadingHTTPServer(("127.0.0.1", 0), AuthHandler)
+            auth_thread = threading.Thread(target=auth.serve_forever, daemon=True)
+            auth_thread.start()
+            process = None
+            try:
+                port = free_port()
                 data = Path(temporary) / "data"
                 shutil.copytree(root / "data", data)
                 env = {
@@ -395,17 +396,17 @@ class AsyncAbortTests(unittest.TestCase):
                         break
                     time.sleep(0.05)
                 self.assertEqual(state, "CANCELED", body)
-        finally:
-            auth.shutdown()
-            auth.server_close()
-            auth_thread.join(timeout=2)
-            if process is not None and process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=5)
+            finally:
+                auth.shutdown()
+                auth.server_close()
+                auth_thread.join(timeout=2)
+                if process is not None and process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=5)
 
 
 if __name__ == "__main__":

@@ -208,25 +208,28 @@ def test_facts_fail_closed_even_at_zero_production(problem, scoped_c2):
 
 
 def test_v12_service_never_uses_fixture_and_retains_governed_evidence(registry, scoped_c2, monkeypatch):
-    from app import d1
+    from app import asset_resolver, d1, resolver
 
     monkeypatch.setenv("DE_FG_DOWNSTREAM", "integrated")
     monkeypatch.setenv("DE_REPLENISHMENT_V12_ASSET", ASSET)
     fg_support.ensure_fg_validation_services()
-    # Exercise E→D dispatch and persisted evidence; only A4/G1 resolution and
-    # the C2 HTTP transport are replaced. D1 live authorization is not asserted.
-    def validated(env):
-        assert env["target"]["asset_id"] == ASSET
-        assert env["payload"]["rule_ref"] == GOVERNED_RULE_REF
-        return {"envelope": env, "asset": scoped_c2.ctx["asset"], "asset_kind": "B1",
-                "limit": 100, "obligations": [], "timeout_ms": 8000}
+    # Keep D1 active; mock only A4/G1 and the C2 transport.
+    def context(auth, asset, level):
+        assert asset == ASSET and level == "EXECUTION_CONTEXT"
+        return ({"asset": {"kind": "B1_MODEL"}, "execution_readiness": "READY",
+                 "execution": {"config_ref": CONFIG}}, "1.1.1")
 
-    monkeypatch.setattr(d1, "validate", validated)
+    monkeypatch.setattr(asset_resolver, "configured", lambda: SimpleNamespace(context=context))
+    monkeypatch.setattr(resolver, "g1", lambda: SimpleNamespace(decide=lambda *a: {"decision": "ALLOW"}))
     monkeypatch.setattr(d3, "audit", lambda *args: None)
     from app.fg_context import authorization
 
     auth = authorization.set(SimpleNamespace(headers=scoped_c2.ctx["auth_headers"], principal=PRINCIPAL))
     try:
+        with pytest.raises(DeError) as direct:
+            d1._c_asset({"target": {"asset_id": ASSET}, "capability_type": "BASIC_RULE",
+                         "payload": {"rule_ref": GOVERNED_RULE_REF}}, {})
+        assert direct.value.code == "CAPABILITY_UNAVAILABLE"
         result = e.invoke("replenishment-gap", "v1.2", {"order_id": "SO1004", "target_quantity": 350},
                           channel="INTERNAL_APPLICATION", principal=NATIVE)
     finally:

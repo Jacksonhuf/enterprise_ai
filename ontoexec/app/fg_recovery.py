@@ -20,6 +20,9 @@ def recover_completed(auth, operation: str, idem_key: str, digest: str) -> dict:
     if row.get("digest") != digest:
         raise DeError("IDEMPOTENCY_CONFLICT", "原请求摘要不一致")
     direct = operation == "DIRECT_EXECUTION"
+    if direct:
+        from .formal_execution import check_cached
+        check_cached(auth, row)
     result.update(state="COMPLETED")
     result["execution_id" if direct else "service_execution_id"] = row.get(
         "execution_id" if direct else "service_execution_id", "")

@@ -1,0 +1,235 @@
+{
+  "atp_commitments": [
+    "ATP001",
+    "ATP002"
+  ],
+  "bom_alternatives": [
+    "ALT_A100_1"
+  ],
+  "bom_headers": [
+    "BOM_A100",
+    "BOM_B200",
+    "BOM_C300"
+  ],
+  "bom_items": [
+    "BOMI_A100_1",
+    "BOMI_A100_2",
+    "BOMI_A100_3",
+    "BOMI_A100_4",
+    "BOMI_B200_1",
+    "BOMI_B200_2",
+    "BOMI_C300_1",
+    "BOMI_C300_2"
+  ],
+  "component_items": [
+    "COMP_CHIP_X1",
+    "COMP_BOARD_A",
+    "COMP_CASE_A",
+    "COMP_TESTKIT",
+    "COMP_CHIP_X1_ALT",
+    "COMP_PANEL_C"
+  ],
+  "customer_orders": [
+    "SO1001",
+    "SO1002",
+    "SO1003",
+    "SO1004"
+  ],
+  "customers": [
+    "CUST_VIP_01",
+    "CUST_KEY_01",
+    "CUST_STD_01",
+    "CUST_STD_02"
+  ],
+  "finished_items": [
+    "FG_A100",
+    "FG_B200",
+    "FG_C300",
+    "FG_D400"
+  ],
+  "inventory": [
+    "INV001",
+    "INV002",
+    "INV003",
+    "INV004",
+    "INV005",
+    "INV006",
+    "INV007",
+    "INV008",
+    "INV009"
+  ],
+  "inventory_inbound": [
+    "INB001",
+    "INB002"
+  ],
+  "item_suppliers": [
+    "IS001",
+    "IS002",
+    "IS003",
+    "IS004",
+    "IS005",
+    "IS006"
+  ],
+  "items": [
+    "COMP_CHIP_X1",
+    "COMP_BOARD_A",
+    "COMP_CASE_A",
+    "COMP_TESTKIT",
+    "COMP_CHIP_X1_ALT",
+    "COMP_PANEL_C",
+    "FG_A100",
+    "FG_B200",
+    "FG_C300",
+    "FG_D400"
+  ],
+  "operation_dependencies": [
+    "DEP1001",
+    "DEP1002",
+    "DEP1003",
+    "DEP2001",
+    "DEP2002",
+    "DEP2003",
+    "DEP3001",
+    "DEP4001"
+  ],
+  "operations": [
+    "OP1001",
+    "OP1002",
+    "OP1003",
+    "OP1004",
+    "OP2001",
+    "OP2002",
+    "OP2003",
+    "OP2004",
+    "OP3001",
+    "OP3002",
+    "OP4001",
+    "OP4002"
+  ],
+  "plants": [
+    "PLANT1"
+  ],
+  "production_orders": [
+    "WO1001",
+    "WO1002",
+    "WO1003",
+    "WO1004"
+  ],
+  "purchase_orders": [
+    "PO9001",
+    "PO9002"
+  ],
+  "routing_alternatives": [
+    "RA001"
+  ],
+  "routing_operations": [
+    "RTO_A100_10",
+    "RTO_A100_20",
+    "RTO_A100_30",
+    "RTO_A100_40",
+    "RTO_A100_ALT_10",
+    "RTO_A100_ALT_20",
+    "RTO_A100_ALT_30",
+    "RTO_A100_ALT_40",
+    "RTO_B200_10",
+    "RTO_B200_20",
+    "RTO_C300_10",
+    "RTO_C300_20"
+  ],
+  "routings": [
+    "RT_A100_STD",
+    "RT_A100_ALT",
+    "RT_B200_STD",
+    "RT_C300_STD"
+  ],
+  "storage_locations": [
+    "FG",
+    "RM"
+  ],
+  "suppliers": [
+    "SUP001",
+    "SUP002",
+    "SUP003",
+    "SUP004",
+    "SUP005"
+  ],
+  "work_center_calendar": [
+    "WC_SMT_01_1",
+    "WC_SMT_01_2",
+    "WC_SMT_01_3",
+    "WC_SMT_01_4",
+    "WC_SMT_01_5",
+    "WC_SMT_01_6",
+    "WC_SMT_01_7",
+    "WC_SMT_01_8",
+    "WC_SMT_01_9",
+    "WC_SMT_01_10",
+    "WC_SMT_01_11",
+    "WC_SMT_01_12",
+    "WC_SMT_01_13",
+    "WC_SMT_01_14",
+    "WC_ASM_01_1",
+    "WC_ASM_01_2",
+    "WC_ASM_01_3",
+    "WC_ASM_01_4",
+    "WC_ASM_01_5",
+    "WC_ASM_01_6",
+    "WC_ASM_01_7",
+    "WC_ASM_01_8",
+    "WC_ASM_01_9",
+    "WC_ASM_01_10",
+    "WC_ASM_01_11",
+    "WC_ASM_01_12",
+    "WC_ASM_01_13",
+    "WC_ASM_01_14",
+    "WC_TEST_01_1",
+    "WC_TEST_01_2",
+    "WC_TEST_01_3",
+    "WC_TEST_01_4",
+    "WC_TEST_01_5",
+    "WC_TEST_01_6",
+    "WC_TEST_01_7",
+    "WC_TEST_01_8",
+    "WC_TEST_01_9",
+    "WC_TEST_01_10",
+    "WC_TEST_01_11",
+    "WC_TEST_01_12",
+    "WC_TEST_01_13",
+    "WC_TEST_01_14",
+    "WC_PACK_01_1",
+    "WC_PACK_01_2",
+    "WC_PACK_01_3",
+    "WC_PACK_01_4",
+    "WC_PACK_01_5",
+    "WC_PACK_01_6",
+    "WC_PACK_01_7",
+    "WC_PACK_01_8",
+    "WC_PACK_01_9",
+    "WC_PACK_01_10",
+    "WC_PACK_01_11",
+    "WC_PACK_01_12",
+    "WC_PACK_01_13",
+    "WC_PACK_01_14",
+    "WC_MANUAL_01_1",
+    "WC_MANUAL_01_2",
+    "WC_MANUAL_01_3",
+    "WC_MANUAL_01_4",
+    "WC_MANUAL_01_5",
+    "WC_MANUAL_01_6",
+    "WC_MANUAL_01_7",
+    "WC_MANUAL_01_8",
+    "WC_MANUAL_01_9",
+    "WC_MANUAL_01_10",
+    "WC_MANUAL_01_11",
+    "WC_MANUAL_01_12",
+    "WC_MANUAL_01_13",
+    "WC_MANUAL_01_14"
+  ],
+  "work_centers": [
+    "WC_SMT_01",
+    "WC_ASM_01",
+    "WC_TEST_01",
+    "WC_PACK_01",
+    "WC_MANUAL_01"
+  ]
+}

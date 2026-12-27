@@ -1,0 +1,2063 @@
+{
+  "constraints": {
+    "annotation": "按单条关系生成候选。实际清单、授权、批次和修订由 C1 复核。",
+    "approval": "PENDING",
+    "authority": "C1_GRAPH_via_A5",
+    "compatibility": "UNVERIFIED",
+    "kind": "PROPERTY_GRAPH",
+    "model_version": "1.3.0",
+    "purpose": "合同、供货资格、质量认证",
+    "relationships": [
+      {
+        "field": "customer_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#contract_customer",
+        "source": "customer_contracts",
+        "target": "customers",
+        "type": "contract_customer"
+      },
+      {
+        "field": "item_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#contract_item",
+        "source": "customer_contracts",
+        "target": "items",
+        "type": "contract_item"
+      },
+      {
+        "field": "plant_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#applicable_plant",
+        "source": "customer_contracts",
+        "target": "plants",
+        "type": "applicable_plant"
+      },
+      {
+        "field": "supplier_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#qualification_supplier",
+        "source": "item_suppliers",
+        "target": "suppliers",
+        "type": "qualification_supplier"
+      },
+      {
+        "field": "item_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#qualification_item",
+        "source": "item_suppliers",
+        "target": "items",
+        "type": "qualification_item"
+      },
+      {
+        "field": "plant_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#applicable_plant",
+        "source": "item_suppliers",
+        "target": "plants",
+        "type": "applicable_plant"
+      },
+      {
+        "field": "qualification_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#certification_for",
+        "source": "quality_certifications",
+        "target": "item_suppliers",
+        "type": "certification_for"
+      }
+    ],
+    "runtime": "NOT_RUN",
+    "state": "CANDIDATE",
+    "tables": {
+      "customer_contracts": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerContract",
+        "key": "contract_version_id",
+        "label": "CustomerContract",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "contract_version_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#contract_version_key",
+            "property": "contract_version_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "contract_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#contract_number",
+            "property": "contract_id"
+          },
+          {
+            "candidate_type": "INT",
+            "column": "version",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#contract_version",
+            "property": "version"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "customer_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "customer_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "item_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "item_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "plant_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "plant_id"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "valid_from",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_from",
+            "property": "valid_from"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "valid_to",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_to_exclusive",
+            "property": "valid_to"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "status",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#contract_status",
+            "property": "status"
+          },
+          {
+            "candidate_type": "TINYINT(1)",
+            "column": "allows_substitution",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#substitution_permission",
+            "property": "allows_substitution"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "item_suppliers": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#ItemSupplier",
+        "key": "qualification_id",
+        "label": "ItemSupplier",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "qualification_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#qualification_key",
+            "property": "qualification_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "item_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "item_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "supplier_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "supplier_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "plant_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "plant_id"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "valid_from",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_from",
+            "property": "valid_from"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "valid_to",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_to_exclusive",
+            "property": "valid_to"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "status",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#qualification_status",
+            "property": "status"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "quality_certifications": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#QualityCertification",
+        "key": "cert_id",
+        "label": "QualityCertification",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "cert_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#certificate_key",
+            "property": "cert_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "qualification_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "qualification_id"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "valid_from",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_from",
+            "property": "valid_from"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "valid_to",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_to_exclusive",
+            "property": "valid_to"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "status",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#certification_status",
+            "property": "status"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "purpose",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#certification_purpose",
+            "property": "purpose"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      }
+    }
+  },
+  "core-graph": {
+    "annotation": "按单条关系生成候选。实际清单、授权、批次和修订由 C1 复核。",
+    "approval": "PENDING",
+    "authority": "C1_GRAPH_via_A5",
+    "compatibility": "UNVERIFIED",
+    "kind": "PROPERTY_GRAPH",
+    "model_version": "1.3.0",
+    "purpose": "核心实体和工艺结构",
+    "relationships": [
+      {
+        "field": "plant_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#storage_plant",
+        "source": "storage_locations",
+        "target": "plants",
+        "type": "storage_plant"
+      },
+      {
+        "field": "plant_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#applicable_plant",
+        "source": "work_centers",
+        "target": "plants",
+        "type": "applicable_plant"
+      },
+      {
+        "field": "wc_id",
+        "forward": false,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#setup_matrix",
+        "source": "work_center_setup_matrix",
+        "target": "work_centers",
+        "type": "setup_matrix"
+      },
+      {
+        "field": "from_item_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#setup_from_item",
+        "source": "work_center_setup_matrix",
+        "target": "items",
+        "type": "setup_from_item"
+      },
+      {
+        "field": "to_item_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#setup_to_item",
+        "source": "work_center_setup_matrix",
+        "target": "items",
+        "type": "setup_to_item"
+      },
+      {
+        "field": "item_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#routing_item",
+        "source": "routings",
+        "target": "items",
+        "type": "routing_item"
+      },
+      {
+        "field": "plant_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#applicable_plant",
+        "source": "routings",
+        "target": "plants",
+        "type": "applicable_plant"
+      },
+      {
+        "field": "routing_id",
+        "forward": false,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#routing_operations",
+        "source": "routing_operations",
+        "target": "routings",
+        "type": "routing_operations"
+      },
+      {
+        "field": "wc_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#template_resource",
+        "source": "routing_operations",
+        "target": "work_centers",
+        "type": "template_resource"
+      },
+      {
+        "field": "routing_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#main_route",
+        "source": "routing_alternatives",
+        "target": "routings",
+        "type": "main_route"
+      },
+      {
+        "field": "alternative_routing_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#alternative_route",
+        "source": "routing_alternatives",
+        "target": "routings",
+        "type": "alternative_route"
+      },
+      {
+        "field": "routing_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#template_dependency_route",
+        "source": "routing_operation_dependencies",
+        "target": "routings",
+        "type": "template_dependency_route"
+      },
+      {
+        "field": "predecessor_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#template_predecessor",
+        "source": "routing_operation_dependencies",
+        "target": "routing_operations",
+        "type": "template_predecessor"
+      },
+      {
+        "field": "successor_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#template_successor",
+        "source": "routing_operation_dependencies",
+        "target": "routing_operations",
+        "type": "template_successor"
+      }
+    ],
+    "runtime": "NOT_RUN",
+    "state": "CANDIDATE",
+    "tables": {
+      "customers": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Customer",
+        "key": "customer_id",
+        "label": "Customer",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "customer_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#customer_id",
+            "property": "customer_id"
+          },
+          {
+            "candidate_type": "VARCHAR(200)",
+            "column": "customer_name",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#customer_name",
+            "property": "customer_name"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "priority_level",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#priority_level",
+            "property": "priority_level"
+          },
+          {
+            "candidate_type": "INT",
+            "column": "penalty_threshold_days",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#customer_penalty_days",
+            "property": "penalty_threshold_days"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "penalty_rate",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#customer_penalty_rate",
+            "property": "penalty_rate"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "items": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Item",
+        "key": "item_id",
+        "label": "Item",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "item_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#item_id",
+            "property": "item_id"
+          },
+          {
+            "candidate_type": "VARCHAR(200)",
+            "column": "item_description",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#item_description",
+            "property": "item_description"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "item_category",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#item_category",
+            "property": "item_category"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "base_unit",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#item_base_unit",
+            "property": "base_unit"
+          },
+          {
+            "candidate_type": "TINYINT(1)",
+            "column": "is_finished",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "is_finished"
+          },
+          {
+            "candidate_type": "TINYINT(1)",
+            "column": "is_component",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "is_component"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "procurement_mode",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#procurement_mode",
+            "property": "procurement_mode"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "plants": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Plant",
+        "key": "plant_id",
+        "label": "Plant",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "plant_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#plant_id_key",
+            "property": "plant_id"
+          },
+          {
+            "candidate_type": "VARCHAR(200)",
+            "column": "plant_name",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#plant_name",
+            "property": "plant_name"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "routing_alternatives": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#RoutingAlternative",
+        "key": "routing_alternative_id",
+        "label": "RoutingAlternative",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "routing_alternative_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "routing_alternative_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "routing_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "routing_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "alternative_routing_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "alternative_routing_id"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "status",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "status"
+          },
+          {
+            "candidate_type": "VARCHAR(200)",
+            "column": "applicability_condition",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#route_switch_condition",
+            "property": "applicability_condition"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "routing_operation_dependencies": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#RoutingTemplateDependency",
+        "key": "dependency_id",
+        "label": "RoutingTemplateDependency",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "dependency_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "dependency_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "routing_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "routing_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "predecessor_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "predecessor_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "successor_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "successor_id"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "routing_operations": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#OperationTemplate",
+        "key": "routing_operation_id",
+        "label": "OperationTemplate",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "routing_operation_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "routing_operation_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "routing_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "routing_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "wc_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "wc_id"
+          },
+          {
+            "candidate_type": "INT",
+            "column": "operation_sequence",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#template_op_sequence",
+            "property": "operation_sequence"
+          },
+          {
+            "candidate_type": "VARCHAR(200)",
+            "column": "operation_name",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "operation_name"
+          },
+          {
+            "candidate_type": "DECIMAL(10,2)",
+            "column": "standard_hours",
+            "graph_storage": "decimal-string",
+            "iri": null,
+            "property": "standard_hours"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "standard_setup_hours",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#template_standard_setup",
+            "property": "standard_setup_hours"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "standard_process_hours",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#template_standard_process",
+            "property": "standard_process_hours"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "routings": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Routing",
+        "key": "routing_id",
+        "label": "Routing",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "routing_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#routing_id",
+            "property": "routing_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "item_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "item_id"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "routing_version",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#routing_version",
+            "property": "routing_version"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "plant_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "plant_id"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "effective_from",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_from",
+            "property": "effective_from"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "effective_to",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_to_exclusive",
+            "property": "effective_to"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "status",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "status"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "routing_type",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#routing_type",
+            "property": "routing_type"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "total_lead_time_days",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#routing_total_lead_time",
+            "property": "total_lead_time_days"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "min_batch_size",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#min_batch_size",
+            "property": "min_batch_size"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "max_batch_size",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#max_batch_size",
+            "property": "max_batch_size"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "storage_locations": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#StorageLocation",
+        "key": "storage_location",
+        "label": "StorageLocation",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "storage_location",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "storage_location"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "plant_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "plant_id"
+          },
+          {
+            "candidate_type": "VARCHAR(200)",
+            "column": "location_name",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "location_name"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "suppliers": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Supplier",
+        "key": "supplier_id",
+        "label": "Supplier",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "supplier_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#supplier_id",
+            "property": "supplier_id"
+          },
+          {
+            "candidate_type": "VARCHAR(200)",
+            "column": "supplier_name",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#supplier_name",
+            "property": "supplier_name"
+          },
+          {
+            "candidate_type": "INT",
+            "column": "standard_lt_days",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#supplier_lead_days",
+            "property": "standard_lt_days"
+          },
+          {
+            "candidate_type": "INT",
+            "column": "rush_lt_days",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#supplier_rush_days",
+            "property": "rush_lt_days"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "lt_variability",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#supplier_variability",
+            "property": "lt_variability"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "capacity_limit",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#capacity_limit",
+            "property": "capacity_limit"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "on_time_rate",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#supplier_on_time_rate",
+            "property": "on_time_rate"
+          },
+          {
+            "candidate_type": "TINYINT(1)",
+            "column": "single_source_flag",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#single_source_code",
+            "property": "single_source_flag"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "work_center_setup_matrix": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#SetupTimeMatrix",
+        "key": "setup_id",
+        "label": "SetupTimeMatrix",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "setup_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "setup_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "wc_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "wc_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "from_item_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "from_item_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "to_item_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "to_item_id"
+          },
+          {
+            "candidate_type": "DECIMAL(10,2)",
+            "column": "setup_hours",
+            "graph_storage": "decimal-string",
+            "iri": null,
+            "property": "setup_hours"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "work_centers": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#WorkCenter",
+        "key": "wc_id",
+        "label": "WorkCenter",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "wc_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wc_id",
+            "property": "wc_id"
+          },
+          {
+            "candidate_type": "VARCHAR(200)",
+            "column": "wc_name",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wc_name",
+            "property": "wc_name"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "plant_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#plant_id",
+            "property": "plant_id"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "wc_type",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "wc_type"
+          },
+          {
+            "candidate_type": "DECIMAL(10,2)",
+            "column": "standard_capacity_per_day",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#center_daily_hours",
+            "property": "standard_capacity_per_day"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "efficiency_factor",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#center_efficiency",
+            "property": "efficiency_factor"
+          },
+          {
+            "candidate_type": "DECIMAL(10,2)",
+            "column": "overtime_capacity_per_day",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#center_overtime_limit",
+            "property": "overtime_capacity_per_day"
+          },
+          {
+            "candidate_type": "TINYINT(1)",
+            "column": "bottleneck_flag",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#bottleneck_code",
+            "property": "bottleneck_flag"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      }
+    }
+  },
+  "fulfilment": {
+    "approval": "PENDING",
+    "joins": [
+      {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#atp_commitment_order_ref",
+        "object": "customer_orders",
+        "object_column": "order_id",
+        "subject": "atp_commitments",
+        "subject_column": "commitment_id",
+        "via": "atp_commitments"
+      },
+      {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#generates",
+        "object": "atp_commitments",
+        "object_column": "commitment_id",
+        "subject": "customer_orders",
+        "subject_column": "order_id",
+        "via": "atp_commitments"
+      }
+    ],
+    "kind": "RELATIONAL",
+    "model_version": "1.3.0",
+    "purpose": "承诺及履约指标",
+    "runtime": "NOT_RUN",
+    "schema": "cognitive_platform_data",
+    "source": "C1 platform facts",
+    "state": "CANDIDATE",
+    "tables": {
+      "atp_commitments": {
+        "fields": [
+          {
+            "column": "commitment_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#commitment_id"
+          },
+          {
+            "column": "commitment_version",
+            "datatype": "integer",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#commitment_version"
+          },
+          {
+            "column": "committed_date",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#commitment_committed_date"
+          },
+          {
+            "column": "actual_delivery_date",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#actual_delivery_date"
+          },
+          {
+            "column": "committed_qty",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#commitment_quantity"
+          },
+          {
+            "column": "quantity_unit",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#commitment_unit"
+          },
+          {
+            "column": "order_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#atp_order_key"
+          },
+          {
+            "column": "created_at",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#commitment_created_at"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#ATPCommitment",
+        "key": "commitment_id",
+        "template": "https://example.invalid/t04/supply-chain/ATPCommitment/{commitment_id}"
+      },
+      "customer_orders": {
+        "fields": [
+          {
+            "column": "order_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#order_id"
+          },
+          {
+            "column": "customer_grade",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#order_customer_grade"
+          },
+          {
+            "column": "customer_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#order_customer_key"
+          },
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#order_item_key"
+          },
+          {
+            "column": "plant_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#order_plant_key"
+          },
+          {
+            "column": "quantity",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#quantity"
+          },
+          {
+            "column": "unit",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#unit"
+          },
+          {
+            "column": "requested_date",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#requested_date"
+          },
+          {
+            "column": "status",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#order_status"
+          },
+          {
+            "column": "created_at",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#created_at"
+          },
+          {
+            "column": "order_priority",
+            "datatype": "integer",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#order_priority"
+          },
+          {
+            "column": "order_type",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#order_type"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerOrder",
+        "key": "order_id",
+        "template": "https://example.invalid/t04/supply-chain/CustomerOrder/{order_id}"
+      },
+      "metric_results": {
+        "fields": [
+          {
+            "column": "value",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#metric_value"
+          },
+          {
+            "column": "metric_revision",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_metric_revision"
+          },
+          {
+            "column": "eligible_count",
+            "datatype": "integer",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_eligible_count"
+          },
+          {
+            "column": "qualified_count",
+            "datatype": "integer",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_qualified_count"
+          },
+          {
+            "column": "observation_batch",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_observation_batch"
+          },
+          {
+            "column": "contributor_scope",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_contributor_scope"
+          },
+          {
+            "column": "time_role",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_time_role"
+          },
+          {
+            "column": "grain",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_grain"
+          },
+          {
+            "column": "period_start",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#period_start"
+          },
+          {
+            "column": "period_end",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#period_end"
+          },
+          {
+            "column": "customer_grade",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_customer_grade"
+          },
+          {
+            "column": "plant_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_plant_key"
+          },
+          {
+            "column": "unit",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_unit"
+          },
+          {
+            "column": "observed_at",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_observed_at"
+          },
+          {
+            "column": "result_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#result_id"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#OTDResult",
+        "key": "result_id",
+        "template": "https://example.invalid/t04/supply-chain/OTDResult/{result_id}"
+      }
+    }
+  },
+  "product-structure": {
+    "annotation": "按单条关系生成候选。实际清单、授权、批次和修订由 C1 复核。",
+    "approval": "PENDING",
+    "authority": "C1_GRAPH_via_A5",
+    "compatibility": "UNVERIFIED",
+    "kind": "PROPERTY_GRAPH",
+    "model_version": "1.3.0",
+    "purpose": "工厂与版本化 BOM/替代",
+    "relationships": [
+      {
+        "field": "item_id",
+        "forward": false,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#has_bom_header",
+        "source": "bom_headers",
+        "target": "items",
+        "type": "has_bom_header"
+      },
+      {
+        "field": "plant_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#applicable_plant",
+        "source": "bom_headers",
+        "target": "plants",
+        "type": "applicable_plant"
+      },
+      {
+        "field": "bom_id",
+        "forward": false,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#contains_bom_line",
+        "source": "bom_items",
+        "target": "bom_headers",
+        "type": "contains_bom_line"
+      },
+      {
+        "field": "component_item_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#child_item",
+        "source": "bom_items",
+        "target": "items",
+        "type": "child_item"
+      },
+      {
+        "field": "bom_line_id",
+        "forward": false,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#has_line_alternative",
+        "source": "bom_alternatives",
+        "target": "bom_items",
+        "type": "has_line_alternative"
+      },
+      {
+        "field": "alternate_item_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#alt_item_ref",
+        "source": "bom_alternatives",
+        "target": "items",
+        "type": "alt_item_ref"
+      },
+      {
+        "field": "plant_id",
+        "forward": true,
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#applicable_plant",
+        "source": "bom_alternatives",
+        "target": "plants",
+        "type": "applicable_plant"
+      }
+    ],
+    "runtime": "NOT_RUN",
+    "state": "CANDIDATE",
+    "tables": {
+      "bom_alternatives": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#AlternativeItem",
+        "key": "alternative_id",
+        "label": "AlternativeItem",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "alternative_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#alternative_key",
+            "property": "alternative_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "bom_line_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#alternative_line_key",
+            "property": "bom_line_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "alternate_item_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "alternate_item_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "plant_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "plant_id"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "effective_from",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_from",
+            "property": "effective_from"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "effective_to",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_to_exclusive",
+            "property": "effective_to"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "status",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#approval_status",
+            "property": "status"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "substitution_ratio",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#substitution_ratio",
+            "property": "substitution_ratio"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "unit",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#alternative_unit",
+            "property": "unit"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "bom_headers": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMHeader",
+        "key": "bom_id",
+        "label": "BOMHeader",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "bom_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#header_key",
+            "property": "bom_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "item_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#header_item_key",
+            "property": "item_id"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "bom_version",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#header_version",
+            "property": "bom_version"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "plant_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#header_plant_key",
+            "property": "plant_id"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "effective_from",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_from",
+            "property": "effective_from"
+          },
+          {
+            "candidate_type": "DATE",
+            "column": "effective_to",
+            "graph_storage": "iso-date-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#valid_to_exclusive",
+            "property": "effective_to"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "status",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#header_status",
+            "property": "status"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      },
+      "bom_items": {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMLevel",
+        "key": "bom_line_id",
+        "label": "BOMLevel",
+        "properties": [
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "bom_line_id",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#bom_line_key",
+            "property": "bom_line_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "bom_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "bom_id"
+          },
+          {
+            "candidate_type": "VARCHAR(50)",
+            "column": "component_item_id",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "component_item_id"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "quantity_per",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#quantity_per",
+            "property": "quantity_per"
+          },
+          {
+            "candidate_type": "VARCHAR(30)",
+            "column": "unit",
+            "graph_storage": "native",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#line_unit",
+            "property": "unit"
+          },
+          {
+            "candidate_type": "DECIMAL(18,4)",
+            "column": "scrap_rate",
+            "graph_storage": "decimal-string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#scrap_factor",
+            "property": "scrap_rate"
+          },
+          {
+            "candidate_type": "INT",
+            "column": "line_no",
+            "graph_storage": "native",
+            "iri": null,
+            "property": "line_no"
+          }
+        ],
+        "scope_label": "T04SupplyChain"
+      }
+    }
+  },
+  "production-and-capacity": {
+    "approval": "PENDING",
+    "joins": [
+      {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#operation_wo_ref",
+        "object": "production_orders",
+        "object_column": "prod_order_id",
+        "subject": "operations",
+        "subject_column": "operation_id",
+        "via": "operations"
+      },
+      {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_order",
+        "object": "production_orders",
+        "object_column": "prod_order_id",
+        "subject": "wo_bom_freeze",
+        "subject_column": "freeze_id",
+        "via": "wo_bom_freeze"
+      }
+    ],
+    "kind": "RELATIONAL",
+    "model_version": "1.3.0",
+    "purpose": "工单、实际工序及产能事实",
+    "runtime": "NOT_RUN",
+    "schema": "cognitive_platform_data",
+    "source": "C1 platform facts",
+    "state": "CANDIDATE",
+    "tables": {
+      "operation_dependencies": {
+        "fields": [
+          {
+            "column": "dependency_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#op_dep_dependency_id"
+          },
+          {
+            "column": "prod_order_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#op_dep_prod_order_id"
+          },
+          {
+            "column": "predecessor_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#op_dep_predecessor_id"
+          },
+          {
+            "column": "successor_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#op_dep_successor_id"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#OperationDependency",
+        "key": "dependency_id",
+        "template": "https://example.invalid/t04/supply-chain/OperationDependency/{dependency_id}"
+      },
+      "operations": {
+        "fields": [
+          {
+            "column": "operation_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#op_id"
+          },
+          {
+            "column": "prod_order_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#operation_wo_key"
+          },
+          {
+            "column": "wc_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#operation_center_key"
+          },
+          {
+            "column": "planned_hours",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#operation_plan_hours"
+          },
+          {
+            "column": "actual_hours",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#operation_actual_hours"
+          },
+          {
+            "column": "status",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#operation_status"
+          },
+          {
+            "column": "routing_operation_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#operation_template_key"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Operation",
+        "key": "operation_id",
+        "template": "https://example.invalid/t04/supply-chain/Operation/{operation_id}"
+      },
+      "production_orders": {
+        "fields": [
+          {
+            "column": "prod_order_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_id"
+          },
+          {
+            "column": "order_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_order_key"
+          },
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_item_key"
+          },
+          {
+            "column": "plant_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_plant_key"
+          },
+          {
+            "column": "quantity",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#planned_quantity"
+          },
+          {
+            "column": "status",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#production_order_status"
+          },
+          {
+            "column": "unit",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_unit"
+          },
+          {
+            "column": "bom_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_bom_key"
+          },
+          {
+            "column": "routing_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#wo_routing_key"
+          },
+          {
+            "column": "planned_start",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#planned_start"
+          },
+          {
+            "column": "planned_end",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#planned_end"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#ProductionOrder",
+        "key": "prod_order_id",
+        "template": "https://example.invalid/t04/supply-chain/ProductionOrder/{prod_order_id}"
+      },
+      "wo_bom_freeze": {
+        "fields": [
+          {
+            "column": "freeze_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_freeze_id"
+          },
+          {
+            "column": "prod_order_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_prod_order_id"
+          },
+          {
+            "column": "freeze_batch",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_freeze_batch"
+          },
+          {
+            "column": "line_path",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_line_path"
+          },
+          {
+            "column": "bom_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_bom_id"
+          },
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_item_id"
+          },
+          {
+            "column": "plant_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_plant_id"
+          },
+          {
+            "column": "need_date",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_need_date"
+          },
+          {
+            "column": "frozen_at",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_frozen_at"
+          },
+          {
+            "column": "origin",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#freeze_origin"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#WorkOrderBOMFreeze",
+        "key": "freeze_id",
+        "template": "https://example.invalid/t04/supply-chain/WorkOrderBOMFreeze/{freeze_id}"
+      },
+      "work_center_calendar": {
+        "fields": [
+          {
+            "column": "wc_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#calendar_center_key"
+          },
+          {
+            "column": "work_date",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#work_date"
+          },
+          {
+            "column": "available_hours",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#base_hours"
+          },
+          {
+            "column": "maintenance_hours",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#maintenance_hours"
+          },
+          {
+            "column": "calendar_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#calendar_key"
+          },
+          {
+            "column": "overtime_hours",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#overtime_hours"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#CapacityModel",
+        "key": "calendar_id",
+        "template": "https://example.invalid/t04/supply-chain/CapacityModel/{calendar_id}"
+      },
+      "work_center_maintenance_schedule": {
+        "fields": [
+          {
+            "column": "maintenance_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#maintenance_key"
+          },
+          {
+            "column": "wc_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#maintenance_center_key"
+          },
+          {
+            "column": "status",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#maintenance_status"
+          },
+          {
+            "column": "start_datetime",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#maintenance_start"
+          },
+          {
+            "column": "end_datetime",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#maintenance_end"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#MaintenancePlan",
+        "key": "maintenance_id",
+        "template": "https://example.invalid/t04/supply-chain/MaintenancePlan/{maintenance_id}"
+      },
+      "work_center_shifts": {
+        "fields": [
+          {
+            "column": "shift_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#shift_key"
+          },
+          {
+            "column": "wc_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#shift_center_key"
+          },
+          {
+            "column": "shift_name",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#shift_name"
+          },
+          {
+            "column": "start_time",
+            "datatype": "time",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#start_time"
+          },
+          {
+            "column": "end_time",
+            "datatype": "time",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#end_time"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#ShiftDef",
+        "key": "shift_id",
+        "template": "https://example.invalid/t04/supply-chain/ShiftDef/{shift_id}"
+      }
+    }
+  },
+  "stock-and-purchasing": {
+    "approval": "PENDING",
+    "joins": [
+      {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_reference",
+        "object": "purchase_orders",
+        "object_column": "source_id",
+        "subject": "inventory_inbound",
+        "subject_column": "inbound_id",
+        "via": "inventory_inbound"
+      },
+      {
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_purchase",
+        "object": "purchase_orders",
+        "object_column": "po_id",
+        "subject": "purchase_eta_history",
+        "subject_column": "observation_id",
+        "via": "purchase_eta_history"
+      }
+    ],
+    "kind": "RELATIONAL",
+    "model_version": "1.3.0",
+    "purpose": "库存、采购及共同观察事实",
+    "runtime": "NOT_RUN",
+    "schema": "cognitive_platform_data",
+    "source": "C1 platform facts",
+    "state": "CANDIDATE",
+    "tables": {
+      "component_items": {
+        "fields": [
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#component_item_key"
+          },
+          {
+            "column": "safety_stock",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#component_safety_stock"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#ComponentItem",
+        "key": "item_id",
+        "template": "https://example.invalid/t04/supply-chain/ComponentItem/{item_id}"
+      },
+      "finished_items": {
+        "fields": [
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#finished_item_key"
+          },
+          {
+            "column": "safety_stock",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#safety_stock"
+          },
+          {
+            "column": "min_order_quantity",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#min_order_quantity"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#FinishedItem",
+        "key": "item_id",
+        "template": "https://example.invalid/t04/supply-chain/FinishedItem/{item_id}"
+      },
+      "inventory": {
+        "fields": [
+          {
+            "column": "inventory_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_id"
+          },
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_item_key"
+          },
+          {
+            "column": "plant_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_plant_id"
+          },
+          {
+            "column": "storage_location",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#storage_location"
+          },
+          {
+            "column": "on_hand_qty",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_on_hand"
+          },
+          {
+            "column": "reserved_qty",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_reserved"
+          },
+          {
+            "column": "reservation_scope",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#reservation_scope"
+          },
+          {
+            "column": "unit",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inventory_unit"
+          },
+          {
+            "column": "last_updated",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#last_updated"
+          },
+          {
+            "column": "in_transit_qty",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#snapshot_inbound"
+          },
+          {
+            "column": "available_qty",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#nonnegative_stock_balance"
+          },
+          {
+            "column": "reported_available",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#source_reported_available"
+          },
+          {
+            "column": "uncovered_reserved_qty",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#uncovered_reserved_qty"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#Inventory",
+        "key": "inventory_id",
+        "template": "https://example.invalid/t04/supply-chain/Inventory/{inventory_id}"
+      },
+      "inventory_inbound": {
+        "fields": [
+          {
+            "column": "inbound_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inbound_key"
+          },
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inbound_item_key"
+          },
+          {
+            "column": "source_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#po_id"
+          },
+          {
+            "column": "plant_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inbound_plant_key"
+          },
+          {
+            "column": "storage_location",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inbound_location_key"
+          },
+          {
+            "column": "quantity",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#in_transit_detail_quantity"
+          },
+          {
+            "column": "expected_arrival_date",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#expected_arrival"
+          },
+          {
+            "column": "status",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inbound_status"
+          },
+          {
+            "column": "unit",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inbound_unit"
+          },
+          {
+            "column": "observed_at",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inbound_observed_at"
+          },
+          {
+            "column": "source_type",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#inbound_source_type"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#InTransitItem",
+        "key": "inbound_id",
+        "template": "https://example.invalid/t04/supply-chain/InTransitItem/{inbound_id}"
+      },
+      "purchase_eta_history": {
+        "fields": [
+          {
+            "column": "observation_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_observation_id"
+          },
+          {
+            "column": "po_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_po_id"
+          },
+          {
+            "column": "observed_at",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_observed_at"
+          },
+          {
+            "column": "observation_batch",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_observation_batch"
+          },
+          {
+            "column": "supplier_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_supplier_id"
+          },
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_item_id"
+          },
+          {
+            "column": "plant_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_plant_id"
+          },
+          {
+            "column": "storage_location",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_storage_location"
+          },
+          {
+            "column": "unit",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_unit"
+          },
+          {
+            "column": "expected_arrival_date",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_expected_arrival_date"
+          },
+          {
+            "column": "origin",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#eta_origin"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseETAObservation",
+        "key": "observation_id",
+        "template": "https://example.invalid/t04/supply-chain/PurchaseETAObservation/{observation_id}"
+      },
+      "purchase_orders": {
+        "fields": [
+          {
+            "column": "po_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_key"
+          },
+          {
+            "column": "supplier_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_supplier_key"
+          },
+          {
+            "column": "item_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_item_key"
+          },
+          {
+            "column": "plant_id",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_plant_key"
+          },
+          {
+            "column": "ordered_quantity",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_ordered"
+          },
+          {
+            "column": "received_quantity",
+            "datatype": "decimal",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_received"
+          },
+          {
+            "column": "expected_arrival_date",
+            "datatype": "date",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_eta"
+          },
+          {
+            "column": "unit",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_unit"
+          },
+          {
+            "column": "status",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_status"
+          },
+          {
+            "column": "observed_at",
+            "datatype": "dateTime",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_observed_at"
+          },
+          {
+            "column": "storage_location",
+            "datatype": "string",
+            "iri": "urn:enterprise-cognitive-platform:supply-chain#purchase_location_key"
+          }
+        ],
+        "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseOrder",
+        "key": "po_id",
+        "template": "https://example.invalid/t04/supply-chain/PurchaseOrder/{po_id}"
+      }
+    }
+  }
+}

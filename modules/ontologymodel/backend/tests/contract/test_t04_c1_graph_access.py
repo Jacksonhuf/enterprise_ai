@@ -51,6 +51,13 @@ def ledger():
                            policy=policy, reader=reader, raw=read)
 
 
+def test_disabled_source_blocks_graph_before_reader(ledger):
+    ledger.c1.get_source.return_value["enabled"] = 0
+    with pytest.raises(C1Error, match="GRAPH_VERSION_MISMATCH"):
+        ledger.port.inspect(ledger.evidence, ledger.query)
+    ledger.reader.read.assert_not_called()
+
+
 def test_readiness_structure_and_two_way_walk(ledger):
     p, e, q = ledger.port, ledger.evidence, ledger.query
     ready = p.readiness(e, q)

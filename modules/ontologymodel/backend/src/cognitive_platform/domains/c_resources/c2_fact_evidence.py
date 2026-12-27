@@ -78,6 +78,7 @@ class FactApproval(Record):
     mapping_digest: Digest
     observation: FactObservation
     collections: Annotated[tuple[FactSetPlan, ...], Field(min_length=2, max_length=8)] = Field(repr=False)
+    factor: Ref | None = Field(default=None, exclude_if=lambda value: value is None)
     valid_from: AwareDatetime
     valid_until: AwareDatetime
 
@@ -214,7 +215,10 @@ def verify_fact_plan(request: FactRequest, approved: FactApproval) -> None:
     if (len(dimensions) != len(request.dimensions) or request.window.start >= request.window.end
             or approved.observation.window != request.window
             or len({item.name for item in sets}) != len(sets)
-            or len({(item.unit, item.grain, item.time_role) for item in sets}) != 1):
+            or len({(item.grain, item.time_role) for item in sets}) != 1
+            or not approved.factor and len({item.unit for item in sets}) != 1
+            or approved.factor and (len(sets) != 2 or not any(
+                i.name == approved.factor and i.unit == "1" and i.expected_count == 1 for i in sets))):
         raise C2Error("FACT_MISMATCH")
     for item in sets:
         mapping = dict(item.dimension_map)

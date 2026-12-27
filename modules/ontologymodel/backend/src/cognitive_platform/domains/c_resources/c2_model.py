@@ -158,6 +158,14 @@ class Scope:
     expires_at: datetime
     subjects: tuple[str, ...] = field(repr=False)
     objects: tuple[str, ...] = field(default=(), repr=False)
+    # Only the trusted authority can certify complete registration for this exact read.
+    batch_ref: str | None = None
+    coverage_ref: str | None = None
+
+    def same_access(self, other):
+        return (self.scope_ref == other.scope_ref and self.context == other.context
+                and self.subjects == other.subjects and self.objects == other.objects
+                and self.batch_ref == other.batch_ref and self.coverage_ref == other.coverage_ref)
 
 
 class ScopeAuthority(Protocol):

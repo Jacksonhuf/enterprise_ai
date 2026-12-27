@@ -3,7 +3,7 @@
 from collections import Counter
 
 _FIELDS = ("kinds", "labels", "comments", "domains", "ranges", "superclasses",
-           "restrictions", "modeling_status", "external_placeholder")
+           "restrictions", "modeling_status", "external_placeholder", "functional", "inverse_functional")
 _PAGE_SIZE = 30
 _EXPORT_BATCH_SIZE = 250
 _PREVIEW_ITEMS = 12
@@ -11,7 +11,8 @@ _PREVIEW_CHARS = 512
 
 
 def changed_fields(before, after):
-    return [field for field in _FIELDS if before.get(field) != after.get(field)]
+    return [field for field in _FIELDS if before.get(field) != after.get(field)
+            and (field not in ("functional", "inverse_functional") or field in before and field in after)]
 
 
 def _values(value):

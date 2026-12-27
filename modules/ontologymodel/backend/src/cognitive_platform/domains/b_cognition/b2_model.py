@@ -161,7 +161,17 @@ class Definition(Record):
         return value
 
 
+class TermOrigin(Record):
+    kind: Literal["OBJECT", "PROPERTY", "METRIC"]
+    metric_asset_id: Token | None = None
+    draft_key: Digest
+    draft_revision: Revision
+
+
 class Term(Definition):
+    definition: Annotated[str, StringConstraints(max_length=2000, strip_whitespace=True)] = ""
+    # Keep legacy payloads and their approved digests byte-for-byte compatible.
+    origin: TermOrigin | None = Field(default=None, exclude_if=lambda value: value is None)
     kind: Literal["TERM"] = "TERM"
     aliases: Annotated[tuple[Name, ...], Field(max_length=32)] = ()
 
@@ -186,6 +196,20 @@ class QuantityCalculation(Record):
         return self
 
 
+class ProgramInput(Record):
+    name: Token
+    datatype: Literal["date", "dateTime", "integer", "decimal", "boolean", "string"]
+
+
+class MetricProgram(Record):
+    """V3 stores the canonical typed source, never executable text."""
+    schema_version: Literal[3] = 3
+    source_json: Annotated[str, Field(max_length=131072)]
+    output: Literal["integer", "decimal"]
+    scale: Annotated[int, Field(ge=0, le=12)] | None
+    inputs: Annotated[tuple[ProgramInput, ...], Field(max_length=16)]
+
+
 class Metric(Definition):
     kind: Literal["METRIC"] = "METRIC"
     population: Description
@@ -196,10 +220,11 @@ class Metric(Definition):
     formula: Description
     expression: MetricExpression | None = None
     calculation: QuantityCalculation | None = Field(default=None, exclude_if=lambda value: value is None)
+    program: MetricProgram | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def one_calculation(self):
-        if self.calculation and self.expression:
+        if sum(v is not None for v in (self.program, self.calculation, self.expression)) > 1:
             raise ValueError("Ambiguous metric calculation")
         return self
 
@@ -339,7 +364,7 @@ class Snapshot:
 
     @property
     def validation(self):
-        if getattr(self.definition, "calculation", None) is not None:
+        if getattr(self.definition, "calculation", None) is not None or getattr(self.definition, "program", None):
             return "STATIC_PASSED"
         return "STATIC_PASSED" if getattr(self.definition, "expression", None) is not None else "KNOWLEDGE_ONLY"
 

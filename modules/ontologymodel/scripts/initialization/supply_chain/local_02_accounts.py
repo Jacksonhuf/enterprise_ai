@@ -52,18 +52,19 @@ def local_operator():
     return sid
 
 
-def protected_store():
+def protected_store(directory=STORE):
     # Use filesystem DACLs for local isolation. Never follow a replacement link.
-    require(STORE.is_dir() and STORE.resolve() == STORE and not STORE.is_junction(),
+    require(directory.is_dir() and directory.resolve() == directory and not directory.is_junction(),
             "The protected local configuration directory is unavailable")
     sid = local_operator()
-    paths = [STORE] + ([CONFIG] if CONFIG.exists() else [])
+    config = directory / "config.json"
+    paths = [directory] + ([config] if config.exists() else [])
     for path in paths:
         require(path.resolve() == path and not path.is_symlink(), "Unexpected local configuration link")
         # SID rendering is locale-dependent. Verify the ACL with Windows security objects.
         shell = WINDOWS / "WindowsPowerShell" / "v1.0" / "powershell.exe"
         literal = str(path).replace("'", "''")
-        kind = "DirectoryInfo" if path == STORE else "FileInfo"
+        kind = "DirectoryInfo" if path == directory else "FileInfo"
         command = (f"$acl=[IO.{kind}]::new('{literal}').GetAccessControl(); "
                    "$acl.GetOwner([Security.Principal.SecurityIdentifier]).Value; "
                    "$acl.AreAccessRulesProtected; "
@@ -73,7 +74,7 @@ def protected_store():
                                 capture_output=True, text=True, timeout=10, check=False)
         lines = access.stdout.strip().splitlines()
         require(access.returncode == 0 and len(lines) >= 3 and lines[0] == sid
-                and (path != STORE or lines[1] == "True") and set(lines[2:]) == {sid},
+                and (path != directory or lines[1] == "True") and set(lines[2:]) == {sid},
                 "Local configuration must be owned by and accessible only to the Windows operator")
     return sid
 

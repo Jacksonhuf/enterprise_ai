@@ -22,16 +22,17 @@ def literal(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def constraints(table, selected, facts):
-    candidates = facts if table in facts else selected
-    return tuple(key for key in TABLES[table].foreign_keys if key[1] in candidates)
+def constraints(table, selected, facts, *, tables=TABLES):
+    # Two role tables gained facts projections in v2. Retain their original ERP item constraints.
+    candidates = facts if table in facts and table not in ("finished_items", "component_items") else selected
+    return tuple(key for key in tables[table].foreign_keys if key[1] in candidates)
 
 
-def ddl(schema, selected, facts):
+def ddl(schema, selected, facts, *, tables=TABLES):
     lines = ["-- Candidate for a separately approved, empty target. Stop on any error.",
              "SET NAMES utf8mb4;", f"USE {identifier(schema)};", ""]
     for name in selected:
-        table = TABLES[name]
+        table = tables[name]
         fields = []
         for column in table.columns:
             null = "NULL" if column.nullable else "NOT NULL"
@@ -39,7 +40,7 @@ def ddl(schema, selected, facts):
         fields.append(f"PRIMARY KEY ({identifier(table.key)})")
         fields.extend(f"UNIQUE ({', '.join(map(identifier, key))})" for key in table.unique)
         fields.extend(f"FOREIGN KEY ({identifier(column)}) REFERENCES {identifier(parent)} ({identifier(key)})"
-                      for column, parent, key in constraints(name, selected, facts))
+                      for column, parent, key in constraints(name, selected, facts, tables=tables))
         lines.append(f"CREATE TABLE {identifier(name)} (")
         lines.append(",\n".join("    " + field for field in fields))
         lines.append(f") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin "
@@ -47,11 +48,11 @@ def ddl(schema, selected, facts):
     return "\n".join(lines) + "\n"
 
 
-def seed_sql(schema, selected, rows):
+def seed_sql(schema, selected, rows, *, tables=TABLES):
     lines = ["-- Candidate for a separately approved, empty table set. Stop on any error.",
              "SET NAMES utf8mb4;", f"USE {identifier(schema)};", "START TRANSACTION;", ""]
     for name in selected:
-        table = TABLES[name]
+        table = tables[name]
         columns = ", ".join(identifier(column.name) for column in table.columns)
         values = []
         for row in rows[name]:

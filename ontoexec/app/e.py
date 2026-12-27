@@ -484,7 +484,7 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
     step_log: list[dict[str, Any]] = []
     # 每次调用必须是独立 request_id，否则会命中 D 的幂等缓存返回旧结果
     rid = (correlation or {}).get("request_id") or f"req_{uuid.uuid4().hex}"
-    from .fg_context import authorization
+    from .fg_context import authorization, planning_service_step
 
     task_namespace = rid
     if authorization.get() is not None:
@@ -549,10 +549,18 @@ def invoke(service_id: str, version: str, input_data: dict[str, Any],
             env["plan"] = correlation["plan"]
         if (correlation or {}).get("step"):
             env["step"] = correlation["step"]
+        binding = None
+        if (service_id == "replenishment-gap" and channel == "INTERNAL_APPLICATION"
+                and authorization.get() is not None
+                and cap == "BASIC_RULE" and payload.get("rule_ref") in REPLENISHMENT_RULE_REFS | {NETTED_RULE_REF}):
+            binding = (env["target"]["asset_id"], payload["rule_ref"])
+        ticket = planning_service_step.set(binding)
         try:
             result, _ = d.handle(env)
         except DeError:
             raise
+        finally:
+            planning_service_step.reset(ticket)
         execution_ids.append(result["execution_id"])
         evidence_refs.append(result.get("evidence_ref"))
 

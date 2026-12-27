@@ -98,3 +98,18 @@ class _Store:
             (*self._key_args, row.object_id, row.revision, row.definition.domain, row.digest,
              row.definition.model_dump_json()),
         )
+
+    def review(self, object_id, revision=None, *, draft=None):
+        where, values = (("revision=%s", (revision,)) if draft is None else
+                         ("draft_key=%s AND draft_revision=%s", draft))
+        self._cursor.execute(
+            "SELECT revision,version_digest,draft_key,draft_revision,event_json,event_digest "
+            "FROM b3_review_event WHERE kind=%s AND object_id=%s AND " + where,
+            (self._kind, object_id, *values))
+        return self._cursor.fetchone()
+
+    def append_review(self, row, key, revision, event, digest):
+        self._cursor.execute(
+            "INSERT INTO b3_review_event (kind,object_id,revision,version_digest,draft_key,draft_revision,"
+            "event_json,event_digest) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (self._kind, row.object_id, row.revision, row.digest, key, revision, event, digest))

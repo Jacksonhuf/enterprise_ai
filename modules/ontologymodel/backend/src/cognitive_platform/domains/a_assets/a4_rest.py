@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from cognitive_platform.shared.errors import AuthorizationDenied
 
+from . import a4_consumer_v2 as v2
 from .a4_consumer import BundleError, BundleRequest, BundleResponse, REQUEST_BYTES
 from .a4_model import A4Error, A4Reader, ContextLevel, DiscoverQuery, ExactReference, MAX_PAGE, Status, View
 
@@ -136,8 +137,8 @@ def _reject_constant(_):
     raise ValueError("Invalid JSON constant")
 
 
-def _bundle_request_schema():
-    schema = BundleRequest.model_json_schema()
+def _bundle_request_schema(model):
+    schema = model.model_json_schema()
     definitions = schema.pop("$defs")
 
     def inline(value):
@@ -164,16 +165,17 @@ async def _bundle_query(request):
             body.extend(chunk)
     try:
         data = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object, parse_constant=_reject_constant)
-        return BundleRequest.model_validate(data).query()
+        model = v2.BundleRequest if isinstance(data, dict) and "contract_revision" in data else BundleRequest
+        return model.model_validate(data).query()
     except (ValueError, RecursionError, AuthorizationDenied):
         raise A4Error("INVALID_REQUEST") from None
 
 
 @consumer_router.post(
-    "/context-bundle", response_model=BundleResponse,
+    "/context-bundle", response_model=BundleResponse | v2.BundleResponse,
     responses={status: {"model": BundleError} for status in set(_BUNDLE_ERRORS.values())},
     openapi_extra={"requestBody": {"required": True, "content": {"application/json": {
-        "schema": _bundle_request_schema(),
+        "schema": {"oneOf": [_bundle_request_schema(BundleRequest), _bundle_request_schema(v2.BundleRequest)]},
     }}}},
 )
 async def get_context_bundle(request: Request, trusted: TrustedRequest):
@@ -187,7 +189,8 @@ async def get_context_bundle(request: Request, trusted: TrustedRequest):
             if monotonic() - started >= query.budget.seconds:
                 raise A4Error("UNAVAILABLE")
             document = await run_in_threadpool(trusted.service.get_context_bundle, trusted.evidence, query)
-            result = _response(BundleResponse.model_validate(document).model_dump(mode="json", exclude_unset=True))
+            model = v2.BundleResponse if query.version == 2 else BundleResponse
+            result = _response(model.model_validate(document).model_dump(mode="json", exclude_unset=True))
             if monotonic() - started >= query.budget.seconds:
                 raise A4Error("UNAVAILABLE")
             if len(result.body) > query.budget.response_bytes:

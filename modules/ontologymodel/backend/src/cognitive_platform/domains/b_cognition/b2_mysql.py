@@ -68,6 +68,73 @@ class _Store:
     def __init__(self, cursor):
         self._cursor = cursor
 
+    def bound_revision(self, key, draft_key, draft_revision):
+        self._cursor.execute(
+            """SELECT revision FROM b2_metric_review_event
+                WHERE kind='METRIC' AND object_id=%s AND draft_key=%s AND draft_revision=%s
+                  AND purpose IN ('RESULT','FACTS')""",
+            (key.object_id, draft_key, draft_revision))
+        row = self._cursor.fetchone()
+        return row["revision"] if row else None
+
+    def metric_event(self, key, revision, purpose):
+        self._cursor.execute(
+            """SELECT version_digest, draft_key, draft_revision, event_json, event_digest
+                 FROM b2_metric_review_event
+                WHERE kind='METRIC' AND object_id=%s AND revision=%s AND purpose=%s""",
+            (key.object_id, revision, purpose))
+        return self._cursor.fetchone()
+
+    def append_metric_event(self, event):
+        ref = event.grant.reference
+        self._cursor.execute(
+            """INSERT INTO b2_metric_review_event
+                 (kind,object_id,revision,purpose,version_digest,draft_key,draft_revision,event_json,event_digest)
+               VALUES ('METRIC',%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (ref.object_id, ref.revision, event.purpose, ref.digest, event.draft_key, event.draft_revision,
+             event.model_dump_json(), fingerprint(event)))
+
+    def rule_event(self, key, revision):
+        self._cursor.execute(
+            """SELECT version_digest, draft_key, draft_revision, event_json, event_digest
+                 FROM b2_rule_review_event WHERE kind='RULE' AND object_id=%s AND revision=%s""",
+            (key.object_id, revision))
+        return self._cursor.fetchone()
+
+    def rule_revision(self, key, draft_key, draft_revision):
+        self._cursor.execute(
+            """SELECT revision FROM b2_rule_review_event WHERE kind='RULE' AND object_id=%s
+                  AND draft_key=%s AND draft_revision=%s""", (key.object_id, draft_key, draft_revision))
+        row = self._cursor.fetchone()
+        return row["revision"] if row else None
+
+    def append_rule_event(self, event):
+        ref = event.grant.reference
+        self._cursor.execute(
+            """INSERT INTO b2_rule_review_event
+                 (kind,object_id,revision,version_digest,draft_key,draft_revision,event_json,event_digest)
+               VALUES ('RULE',%s,%s,%s,%s,%s,%s,%s)""",
+            (ref.object_id, ref.revision, ref.digest, event.draft_key, event.draft_revision,
+             event.model_dump_json(), fingerprint(event)))
+
+    def review_event(self, reference):
+        self._cursor.execute(
+            """SELECT event_no, version_digest, actor_digest, grant_json, decision_json, decision_digest
+                 FROM b2_term_review_event
+                WHERE kind = 'TERM' AND object_id = %s AND revision = %s
+                ORDER BY event_no DESC LIMIT 1""", (reference.object_id, reference.revision))
+        return self._cursor.fetchone()
+
+    def append_review(self, grant, decision, actor_digest):
+        reference = grant.reference
+        self._cursor.execute(
+            """INSERT INTO b2_term_review_event
+                 (kind, object_id, revision, event_no, version_digest, actor_digest,
+                  grant_json, decision_json, decision_digest)
+               VALUES ('TERM', %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (reference.object_id, reference.revision, decision.revision, reference.digest, actor_digest,
+             grant.model_dump_json(), decision.model_dump_json(), fingerprint(decision)))
+
     def lock_terms(self):
         self._cursor.execute("SELECT guard_id FROM b2_term_guard WHERE guard_id = 1 FOR UPDATE")
         if self._cursor.fetchone() is None:

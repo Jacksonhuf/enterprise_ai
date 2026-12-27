@@ -1,6 +1,8 @@
 """Maintain B2 professional objects independently of A1 identity and A6 lifecycle."""
 
 from datetime import UTC, datetime
+from hashlib import sha256
+import json
 
 from cognitive_platform.domains.g_governance.access_control import AccessControl, AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
@@ -10,10 +12,12 @@ from .b1_model import B1Error, token
 from .b2_model import (
     B1Reference, B2Error, B2Reference, DEFINITIONS, Key, Metric, MetricAcquisition, MetricFactsSource, MetricSlice,
     EffectiveMetric, MetricCoverage, MetricSourceBinding, MetricSourceSelection, ReviewedMetricSource,
-    EvidenceRule, Snapshot, Term, fingerprint,
+    EvidenceRule, Rule, Snapshot, Term, fingerprint,
 )
 from .b2_rules import RuleContract, validate_rule
-from .b2_validation import expression_references, validate_expression, validate_metric_slice, validate_metric_source
+from .b2_validation import (
+    expression_references, program_references, validate_expression, validate_metric_slice, validate_metric_source,
+)
 from .search_content import ContentSection, ProfessionalContent
 
 
@@ -27,6 +31,13 @@ _SECTIONS = {
     "RULE": (("applicability", "APPLICABILITY"), ("decision", "CONDITION"), ("outcomes", "OUTCOME"),
              ("source_note", "SOURCE")),
 }
+
+
+def term_confirmation(draft_key, revision, matches):
+    if not matches:
+        return None
+    payload = (draft_key, revision, sorted(matches))
+    return sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
 
 
 def _key(key):
@@ -157,6 +168,12 @@ class B2Service:
             raise AuthorizationDenied()
         return row
 
+    def metric_definition(self, evidence, reference):
+        """Exact professional content for editing, without implying an approved source."""
+        row = self._metric_version(evidence, reference)
+        self._references(evidence, row.definition)
+        return row.definition
+
     def _reviewed_metric_source(self, evidence, reference, selection, requested, now):
         if self._metric_source_reader is None:
             raise B2Error("REFERENCE_UNAVAILABLE")
@@ -191,12 +208,12 @@ class B2Service:
 
         reviewed = self._reviewed_metric_source(evidence, reference, selection, requested, self._clock())
         validate_metric_slice(row.definition, requested, reviewed.policy)
-        validate_metric_source(requested, selection, reviewed.source)
+        validate_metric_source(requested, selection, reviewed.source, row.definition.calculation)
         calculation = row.definition.calculation
         if calculation and type(reviewed.source) is MetricFactsSource:
-            if (calculation.operation != "SUM_DIFFERENCE_PLUS_SUM"
+            if (calculation.operation not in ("SUM_DIFFERENCE_PLUS_SUM", "CONVERT_NET")
                     or set(calculation.operands) != {item.name for item in reviewed.source.collections}
-                    or any((item.unit, item.grain, item.time_role) != (requested.unit, requested.grain, requested.date_role)
+                    or any((item.grain, item.time_role) != (requested.grain, requested.date_role)
                            for item in reviewed.source.collections)):
                 raise B2Error("REFERENCE_UNAVAILABLE")
         dependencies = ()
@@ -298,19 +315,42 @@ class B2Service:
         self._allow(evidence, "read", f"b2/domain/{snapshot.definition.domain}")
 
     def _conflicts(self, evidence, store, key, term):
-        names = {value.casefold() for value in (term.name, *term.aliases)}
+        return self._matching_terms(evidence, store, key, term.domain, term.name, term.aliases)
+
+    def _matching_terms(self, evidence, store, key, domain, name, aliases):
+        names = {value.casefold() for value in (name, *aliases)}
         for candidate in store.current("TERM", (), None):
             if candidate.key == key:
                 continue
             other = candidate.definition
-            if (other.name.casefold() == term.name.casefold()
-                    or other.domain == term.domain
+            if (other.name.casefold() == name.casefold()
+                    or other.domain == domain
                     and not names.isdisjoint(value.casefold() for value in (other.name, *other.aliases))):
                 try:
                     self._visible(evidence, candidate)
                 except AuthorizationDenied:
                     continue
                 yield candidate
+
+    def check_term_names(self, evidence, *, domain, name, aliases, exclude=None):
+        """Preflight an incomplete draft using the same matching rules as the locked write."""
+        if (not token(domain) or type(aliases) is not tuple or len(aliases) > 32
+                or any(type(s) is not str or not s.strip() or len(s) > 160 for s in (name, *aliases))
+                or exclude is not None and (type(exclude) is not Key or exclude.kind != "TERM")):
+            raise B2Error("INVALID_INPUT")
+        scope = exclude.scope() if exclude else "b2/list/term"
+        self._allow(evidence, "check_conflicts", scope, f"b2/domain/{domain}")
+        with self._repository.transaction(readonly=True) as store:
+            matches = []
+            for item in self._matching_terms(evidence, store, exclude, domain, name, aliases):
+                other = item.definition
+                same_name = name.casefold() == other.name.casefold()
+                reason = ("SAME_NAME" if other.domain == domain else "CROSS_DOMAIN_NAME") if same_name else "ALIAS"
+                overlap = {s.casefold() for s in (other.name, *other.aliases)}
+                matches.append(dict(object_id=item.key.object_id, revision=item.revision, name=other.name,
+                                    domain=other.domain, reason=reason,
+                                    matched=[s for s in (name, *aliases) if s.casefold() in overlap]))
+            return matches
 
     def term_conflicts(self, evidence, key, term):
         term = self._input(evidence, key, term, "check_conflicts")
@@ -403,11 +443,12 @@ class B2Service:
             raise AuthorizationDenied()
         return RuleContract(reference, expression, tuple(deps))
 
-    def dependencies(self, evidence, key, revision):
+    def dependencies(self, evidence, key, revision, *, include_program=False):
         """Read stored dependency selectors. Consumers verify target permissions and effectivity."""
         definition = self.get(evidence, key, revision=revision).definition
         expression = getattr(definition, "expression", None)
-        return tuple(dict.fromkeys((*definition.references, *expression_references(expression))))
+        semantic = program_references(definition) if include_program else ()
+        return tuple(dict.fromkeys((*definition.references, *expression_references(expression), *semantic)))
 
     def create(self, evidence, key, definition, *, confirm_conflicts=False):
         return self._write(evidence, key, definition, None, confirm_conflicts)
@@ -417,7 +458,73 @@ class B2Service:
             raise B2Error("INVALID_REVISION")
         return self._write(evidence, key, definition, expected_revision, confirm_conflicts)
 
-    def _write(self, evidence, key, definition, expected, confirmed):
+    def stage_metric(self, evidence, key, metric, base, ledger, review):
+        if key.kind != "METRIC" or type(metric) is not Metric:
+            raise B2Error("INVALID_INPUT")
+        return self._stage_reviewed(evidence, key, metric, base, ledger, review)
+
+    def stage_rule(self, evidence, key, rule, base, ledger, review):
+        if key.kind != "RULE" or type(rule) is not Rule or type(rule.expression) is not EvidenceRule:
+            raise B2Error("INVALID_INPUT")
+        return self._stage_reviewed(evidence, key, rule, base, ledger, review)
+
+    def _stage_reviewed(self, evidence, key, definition, base, ledger, review):
+        """Lock the professional head and append the definition and its approval together."""
+        action = "edit" if base else "create"
+        definition = self._input(evidence, key, definition, action)
+        self._references(evidence, definition)
+        with self._repository.transaction() as store:
+            current = store.get(key, lock=True)
+            if base and (not current or current.revision < base):
+                raise B2Error("WRITE_CONFLICT")
+            if current:
+                self._visible(evidence, current)
+                if current.definition.domain != definition.domain:
+                    raise B2Error("WRITE_CONFLICT")
+                if current.revision > (base or 0):
+                    previous = ledger.event(store, current, "DEFINITION")
+                    if not previous or previous.draft_key != review.draft_key:
+                        raise B2Error("WRITE_CONFLICT")
+                    if previous.draft_revision == review.draft_revision:
+                        if current.digest != fingerprint(definition) or previous != review:
+                            raise B2Error("WRITE_CONFLICT")
+                        return current
+                    if previous.draft_revision > review.draft_revision:
+                        raise B2Error("WRITE_CONFLICT")
+            revision = current.revision + 1 if current else 1
+            row = Snapshot(key, revision, fingerprint(definition), definition)
+            ledger.verify(evidence, row, review)
+            self._allow(evidence, action, key.scope(), f"b2/domain/{definition.domain}")
+            store.append(row)
+            if key.kind == "RULE":
+                store.append_rule_event(review)
+            else:
+                store.append_metric_event(review)
+            return row
+
+    def stage_term(self, evidence, key, term, base, confirmation):
+        """Recheck the displayed conflict set under the existing B2 term guard."""
+        if key.kind != "TERM" or type(term) is not Term or term.origin is None:
+            raise B2Error("INVALID_INPUT")
+        self._allow(evidence, "check_conflicts", key.scope(), f"b2/domain/{term.domain}")
+        return self._write(evidence, key, term, base, False, selection=(term.origin, confirmation))
+
+    def review_term(self, evidence, row, reviews, grant_for):
+        self._visible(evidence, row)
+        self._allow(evidence, "review", row.key.scope(), f"{row.key.scope()}/version/{row.revision}",
+                    f"b2/domain/{row.definition.domain}")
+        reference = B2Reference(kind="TERM", object_id=row.key.object_id, revision=row.revision, digest=row.digest)
+        if reviews.read_approval(evidence, reference) is None:
+            grant = grant_for(evidence, reference) if grant_for else None
+            if (grant is None or getattr(grant, "reference", None) != reference
+                    or not callable(getattr(reviews, "issue_first", None))):
+                raise B2Error("APPROVAL_REQUIRED")
+            reviews.issue_first(evidence, grant, row.digest)
+        proof = reviews.read_approval(evidence, reference)
+        if proof is None or proof.reference != reference:
+            raise B2Error("APPROVAL_REQUIRED")
+
+    def _write(self, evidence, key, definition, expected, confirmed, *, selection=None):
         action = "create" if expected is None else "edit"
         definition = self._input(evidence, key, definition, action)
         if type(confirmed) is not bool:
@@ -441,6 +548,26 @@ class B2Service:
                     self._visible(evidence, target)
                 if self._rule_context(evidence) != context:
                     raise AuthorizationDenied()
+            if selection:
+                origin, confirmation = selection
+                matches = [(item.key.object_id, item.revision)
+                           for item in self._conflicts(evidence, store, key, definition)]
+                if confirmation != term_confirmation(origin.draft_key, origin.draft_revision, matches):
+                    raise B2Error("TERM_CONFLICT")
+                if matches:
+                    self._allow(evidence, "confirm_conflicts", scope, f"b2/domain/{definition.domain}")
+                # A failed review/activation may already have committed a professional candidate.
+                if current and current.revision > (expected or 0):
+                    prior = current.definition.origin
+                    if not prior or prior.draft_key != origin.draft_key:
+                        raise B2Error("WRITE_CONFLICT")
+                    if current.digest == digest:
+                        self._visible(evidence, current)
+                        return current
+                    if prior.draft_revision >= origin.draft_revision:
+                        raise B2Error("WRITE_CONFLICT")
+                    action = "edit"
+                    expected = current.revision
             if expected is None and current is not None:
                 first = store.get(key, 1)
                 if first.digest == digest:
@@ -449,7 +576,7 @@ class B2Service:
                 raise B2Error("WRITE_CONFLICT")
             if expected is not None and (current is None or current.revision != expected):
                 raise B2Error("WRITE_CONFLICT")
-            if type(definition) is Term and next(self._conflicts(evidence, store, key, definition), None) is not None:
+            if not selection and type(definition) is Term and next(self._conflicts(evidence, store, key, definition), None) is not None:
                 if not confirmed:
                     raise B2Error("TERM_CONFLICT")
                 self._allow(evidence, "confirm_conflicts", scope, f"b2/domain/{definition.domain}")
@@ -461,8 +588,9 @@ class B2Service:
     def content(self, evidence, key, revision):
         row = self.get(evidence, key, revision=revision)
         values = row.definition
-        sections = [ContentSection("NAME", values.name, f"B2/{key.kind}.name"),
-                    ContentSection("DEFINITION", values.definition, f"B2/{key.kind}.definition")]
+        sections = [ContentSection("NAME", values.name, f"B2/{key.kind}.name")]
+        if values.definition:
+            sections.append(ContentSection("DEFINITION", values.definition, f"B2/{key.kind}.definition"))
         for field, kind in _SECTIONS[key.kind]:
             value = getattr(values, field)
             sections.extend(ContentSection(kind, item, f"B2/{key.kind}.{field}")

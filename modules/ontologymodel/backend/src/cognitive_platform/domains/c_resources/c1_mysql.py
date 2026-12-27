@@ -87,14 +87,32 @@ class _Store:
             (source.title, source.host, source.port, source.credential_ref, source.source_id, revision),
         )
 
+    def set_enabled(self, source_id, revision, enabled):
+        return self._write(
+            """UPDATE c1_source SET enabled = %s, revision = revision + 1
+               WHERE source_id = %s AND revision = %s AND enabled <> %s""",
+            (enabled, source_id, revision, enabled),
+        )
+
+    def check_source(self, source_id, revision):
+        rows = self._query("SELECT revision, enabled FROM c1_source WHERE source_id = %s FOR SHARE",
+                           (source_id,))
+        if not rows or rows[0]["revision"] != revision:
+            raise C1Error("WRITE_CONFLICT")
+        if not rows[0]["enabled"]:
+            raise C1Error("SOURCE_DISABLED")
+
     def list_sources(self, source_ids, query):
-        statement = f"""SELECT source_id, kind, title, host, port, credential_ref, revision
+        # 001 installations remain readable until 002 is applied. Project only known keys.
+        statement = f"""SELECT *
                        FROM c1_source WHERE source_id IN ({_placeholders(source_ids)})"""
         parameters = list(source_ids)
         if query is not None:
             statement += " AND (LOCATE(%s, title) > 0 OR LOCATE(%s, CONVERT(source_id USING utf8mb4)) > 0)"
             parameters.extend((query, query))
-        return self._query(statement + " ORDER BY source_id", tuple(parameters))
+        rows = self._query(statement + " ORDER BY source_id", tuple(parameters))
+        fields = ("source_id", "kind", "title", "host", "port", "credential_ref", "revision", "enabled")
+        return [{key: row[key] for key in fields if key in row} for row in rows]
 
     def insert_resource(self, resource):
         self._write(
@@ -103,6 +121,19 @@ class _Store:
             self._resource_values(resource) + (resource.kind, resource.resource_id),
         )
         self._insert_origins(resource)
+
+    def lock_binding(self, resource_id, revision):
+        rows = self._query("SELECT source_id, location FROM c1_resource WHERE resource_id = %s AND revision = %s FOR UPDATE",
+                           (resource_id, revision))
+        if not rows:
+            raise C1Error("WRITE_CONFLICT")
+        return dict(source_id=rows[0]["source_id"], location=json.loads(rows[0]["location"]),
+                    origins=self.origin_ids(resource_id))
+
+    def origin_ids(self, resource_id):
+        rows = self._query("SELECT origin_resource_id FROM c1_resource_origin WHERE resource_id = %s",
+                           (resource_id,))
+        return tuple(r["origin_resource_id"] for r in rows)
 
     def update_resource(self, resource, revision):
         changed = self._write(
@@ -119,6 +150,9 @@ class _Store:
     @staticmethod
     def _resource_values(resource):
         location = asdict(resource.location)
+        for key in ("description", "document_type", "author", "supply_mode"):
+            if location.get(key) is None:
+                location.pop(key, None)
         supply_mode = location.pop("supply_mode") if type(resource.location) is Relational else None
         document_id = location.pop("document_id") if type(resource.location) is Derivative else None
         location.pop("kind", None)

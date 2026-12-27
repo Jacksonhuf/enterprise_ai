@@ -103,7 +103,10 @@ def extract(graph, version):
                          "superclasses": iri_values(graph, subject, RDFS.subClassOf),
                          "restrictions": restrictions(graph, subject) if "CLASS" in types else [], "modeling_status": tags,
                          "external_placeholder": "OPEN_EXTERNAL_ENTITY" in tags})
+        if types.intersection({"OBJECT_PROPERTY", "DATATYPE_PROPERTY"}):
+            entities[-1]["functional"] = (subject, RDF.type, OWL.FunctionalProperty) in graph
         if "OBJECT_PROPERTY" in types:
+            entities[-1]["inverse_functional"] = (subject, RDF.type, OWL.InverseFunctionalProperty) in graph
             for source in domains:
                 if ("CLASS" not in kinds.get(URIRef(source), ()) or
                         any(value[0] == "OPEN_EXTERNAL_ENTITY" for value in literals(graph, URIRef(source), MODEL_STATUS))):

@@ -1,0 +1,666 @@
+{
+  "AlternativeItem": {
+    "aliases": [
+      "备选替代料"
+    ],
+    "definition": "一条物料清单行下的替代候选，须同时核实批准、等效数量、供货资格、认证和合同适用性。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#AlternativeItem",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "B31_EXPERIENCE": {
+    "content": {
+      "definition": "同一采购行连续三个日观察的预计到货日严格后移时，提示交期不稳定。",
+      "sections": {
+        "applicability": [
+          {
+            "segments": [
+              {
+                "text": "用于尚未收齐的采购行。缺日或最新观察和采购快照不符时停止。"
+              }
+            ]
+          }
+        ],
+        "background": [
+          {
+            "segments": [
+              {
+                "text": "一次延迟状态无法证明连续变化。"
+              }
+            ]
+          }
+        ],
+        "insights": [
+          {
+            "segments": [
+              {
+                "text": "核对同一采购行、工厂、供应商、物料、库位和单位，按日期比较三次观察。"
+              },
+              {
+                "ref_id": "subject"
+              }
+            ]
+          }
+        ],
+        "limitations": [
+          {
+            "segments": [
+              {
+                "text": "提示风险不等于认定不能交付。"
+              }
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "segments": [
+              {
+                "text": "采购行预计到货观察历史与当前快照。"
+              }
+            ]
+          }
+        ]
+      },
+      "summary": "同一采购行连续三个日观察的预计到货日严格后移时，提示交期不稳定。"
+    },
+    "domain": "supply-chain",
+    "kind": "B31_EXPERIENCE",
+    "name": "采购到货日连续后移风险",
+    "references": [
+      {
+        "position": "insights",
+        "purpose": "核对业务对象与来源",
+        "ref_id": "subject",
+        "target": {
+          "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+          "domain": "supply-chain",
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseETAObservation",
+          "kind": "CLASS",
+          "model": "supply-chain",
+          "source": "B1",
+          "version": "1.3.0"
+        }
+      }
+    ]
+  },
+  "B32_METHOD": {
+    "content": {
+      "definition": "先核对需求与库存的观察范围，再复核短缺依据及建议边界。",
+      "perspectives": [
+        {
+          "description": [
+            {
+              "segments": [
+                {
+                  "text": "同厂、同物料、同单位与同一观察点。"
+                }
+              ]
+            }
+          ],
+          "id": "supply",
+          "name": "供需核对"
+        }
+      ],
+      "sections": {
+        "objectives": [
+          {
+            "segments": [
+              {
+                "text": "核对单一需求的物料短缺和待补证据。"
+              }
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "scope",
+          "method": [
+            {
+              "text": "识别订单、变化方式、需求日和工厂。查明工单占用，记录可比较的范围。"
+            },
+            {
+              "result": {
+                "id": "scope",
+                "name": "核对范围",
+                "role": "scope"
+              }
+            }
+          ],
+          "name": "确定测算范围",
+          "perspective": "supply"
+        },
+        {
+          "id": "check",
+          "method": [
+            {
+              "text": "在"
+            },
+            {
+              "prior": {
+                "purpose": "供需对齐范围",
+                "result_id": "scope",
+                "role": "scope",
+                "step_id": "scope"
+              }
+            },
+            {
+              "text": "内对照叶子需求、净现货和已验证在途。未核资格与合同时不得抵扣替代量。"
+            },
+            {
+              "result": {
+                "id": "findings",
+                "name": "缺口和待核事项",
+                "role": "findings"
+              }
+            }
+          ],
+          "name": "核实缺口及准入",
+          "perspective": "supply"
+        }
+      ]
+    },
+    "domain": "supply-chain",
+    "kind": "B32_METHOD",
+    "name": "物料缺口与供给证据核查方法"
+  },
+  "B33_JUDGMENT": {
+    "content": {
+      "definition": "分别检查现货超占、到货时间和物料需求变化，区分已证事实与原因推测。",
+      "sections": {
+        "conclusions": [
+          {
+            "segments": [
+              {
+                "text": "分别列示已证缺口、可能原因和待确认数量。"
+              }
+            ]
+          }
+        ],
+        "evidence_basis": [
+          {
+            "segments": [
+              {
+                "text": "核对同厂同物料同一观察时刻的现货、预留与报告口径。"
+              },
+              {
+                "ref_id": "subject"
+              }
+            ]
+          }
+        ],
+        "limitations": [
+          {
+            "segments": [
+              {
+                "text": "没有订单级分配证据时不能归因给某张订单。"
+              }
+            ]
+          }
+        ],
+        "questions": [
+          {
+            "segments": [
+              {
+                "text": "为何报告余额为正仍不能立即供料？"
+              }
+            ]
+          }
+        ],
+        "reasoning": [
+          {
+            "segments": [
+              {
+                "text": "先看现货减占用，再查在途是否已计入、是否按时足量。缺任一项标明未知。"
+              }
+            ]
+          }
+        ],
+        "scenarios": [
+          {
+            "segments": [
+              {
+                "text": "有占用、延期在途或需求上调的订单。"
+              }
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "segments": [
+              {
+                "text": "库存、采购与需求展开依据。"
+              }
+            ]
+          }
+        ]
+      },
+      "summary": "分别检查现货超占、到货时间和物料需求变化，区分已证事实与原因推测。"
+    },
+    "domain": "supply-chain",
+    "kind": "B33_JUDGMENT",
+    "name": "物料短缺成因复核",
+    "references": [
+      {
+        "position": "evidence_basis",
+        "purpose": "核对业务对象与来源",
+        "ref_id": "subject",
+        "target": {
+          "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+          "domain": "supply-chain",
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#Inventory",
+          "kind": "CLASS",
+          "model": "supply-chain",
+          "source": "B1",
+          "version": "1.3.0"
+        }
+      }
+    ]
+  },
+  "B34_DECISION": {
+    "content": {
+      "definition": "先逐候选核实准入，再比较可覆盖量、到货和增量成本。",
+      "sections": {
+        "evaluation": [
+          {
+            "segments": [
+              {
+                "text": "按每替代单位可覆盖的原料量折算。未获许可不得计入正式供应。"
+              }
+            ]
+          }
+        ],
+        "factors": [
+          {
+            "segments": [
+              {
+                "text": "批准、比例、现货、资格、认证及客户合同应指向同一候选。"
+              },
+              {
+                "ref_id": "subject"
+              }
+            ]
+          }
+        ],
+        "limitations": [
+          {
+            "segments": [
+              {
+                "text": "替代路线和替代物料分开比较。"
+              }
+            ]
+          }
+        ],
+        "principles": [
+          {
+            "segments": [
+              {
+                "text": "先排除禁止项，缺证项列待核，合格方案再比较成本和交付。"
+              }
+            ]
+          }
+        ],
+        "questions": [
+          {
+            "segments": [
+              {
+                "text": "是否建议采用替代料？"
+              }
+            ]
+          }
+        ],
+        "scenarios": [
+          {
+            "segments": [
+              {
+                "text": "原料有缺口且同一清单行存在候选。"
+              }
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "segments": [
+              {
+                "text": "替代行、合格供货关系、证书、合同及净现货。"
+              }
+            ]
+          }
+        ]
+      },
+      "summary": "先逐候选核实准入，再比较可覆盖量、到货和增量成本。"
+    },
+    "domain": "supply-chain",
+    "kind": "B34_DECISION",
+    "name": "替代物料准入与方案比较",
+    "references": [
+      {
+        "position": "factors",
+        "purpose": "核对业务对象与来源",
+        "ref_id": "subject",
+        "target": {
+          "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+          "domain": "supply-chain",
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#AlternativeItem",
+          "kind": "CLASS",
+          "model": "supply-chain",
+          "source": "B1",
+          "version": "1.3.0"
+        }
+      }
+    ]
+  },
+  "B35_ACTION": {
+    "content": {
+      "definition": "对存在缺口且有未收采购余额的物料，建议复核采购进度并协调备料。",
+      "sections": {
+        "constraints": [
+          {
+            "segments": [
+              {
+                "text": "不得生成订单、变更采购或直接向客户承诺。"
+              }
+            ]
+          }
+        ],
+        "implementation": [
+          {
+            "segments": [
+              {
+                "text": "先查未收余额、延期记录和近期催交，再建议责任岗位。"
+              }
+            ]
+          }
+        ],
+        "limitations": [
+          {
+            "segments": [
+              {
+                "text": "缺授权或缺实际到货依据时只列核对清单。"
+              }
+            ]
+          }
+        ],
+        "objectives": [
+          {
+            "segments": [
+              {
+                "text": "确认可到数量并减少重复催交。"
+              }
+            ]
+          }
+        ],
+        "recommendations": [
+          {
+            "segments": [
+              {
+                "text": "采购岗复核最新反馈，计划岗核对需求窗口。"
+              }
+            ]
+          }
+        ],
+        "risks": [
+          {
+            "segments": [
+              {
+                "text": "重复占用、重复催交、替代资格缺失。"
+              }
+            ]
+          }
+        ],
+        "situations": [
+          {
+            "segments": [
+              {
+                "text": "按同一工厂、物料和需求日确认短缺并定位采购行。"
+              },
+              {
+                "ref_id": "subject"
+              }
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "segments": [
+              {
+                "text": "采购行、在途和观察历史。"
+              }
+            ]
+          }
+        ]
+      },
+      "summary": "对存在缺口且有未收采购余额的物料，建议复核采购进度并协调备料。"
+    },
+    "domain": "supply-chain",
+    "kind": "B35_ACTION",
+    "name": "缺料催交与备料建议",
+    "references": [
+      {
+        "position": "situations",
+        "purpose": "核对业务对象与来源",
+        "ref_id": "subject",
+        "target": {
+          "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+          "domain": "supply-chain",
+          "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseOrder",
+          "kind": "CLASS",
+          "model": "supply-chain",
+          "source": "B1",
+          "version": "1.3.0"
+        }
+      }
+    ]
+  },
+  "BOMHeader": {
+    "aliases": [
+      "物料清单版本头"
+    ],
+    "definition": "自制父项在特定工厂和有效区间内适用的物料清单版本。区间含起始日，不含终止日。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#BOMHeader",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "CustomerOrder": {
+    "aliases": [
+      "客户需求单"
+    ],
+    "definition": "客户在指定工厂对产品数量和需求日提出的要求。数量变更测算不修改正式订单。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#CustomerOrder",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "Inventory": {
+    "aliases": [
+      "库存快照"
+    ],
+    "definition": "在同一物料、工厂、库位、单位和观察时刻记录现货、预留及报告余额。报告可用量可能已经计入在途。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#Inventory",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "OperationDependency": {
+    "aliases": [
+      "实际工序前置关系"
+    ],
+    "definition": "同一工单中两道实际工序的先后约束，区别于工艺模板的前置关系。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#OperationDependency",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "ProductionOrder": {
+    "aliases": [
+      "制造工单"
+    ],
+    "definition": "生产特定物料的计划和执行载体。计划量不代表已完成量。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#ProductionOrder",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "PurchaseETAObservation": {
+    "aliases": [
+      "采购交期跟踪"
+    ],
+    "definition": "同一采购行在特定时刻记录的预计到货日期。多次观察只描述交期变化，不增加供应量。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseETAObservation",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "PurchaseOrder": {
+    "aliases": [
+      "采购订单行"
+    ],
+    "definition": "按采购行追踪订购、收货和预计到货。剩余数量随实际收货而减少。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#PurchaseOrder",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "Supplier": {
+    "aliases": [
+      "供方"
+    ],
+    "definition": "供应物料的业务主体。存在供货记录不能单独证明资格有效。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#Supplier",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "WorkCenter": {
+    "aliases": [
+      "生产资源中心"
+    ],
+    "definition": "工厂内承担工序的资源单元。名义工时、效率和可用日历分开维护。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#WorkCenter",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  },
+  "WorkOrderBOMFreeze": {
+    "aliases": [
+      "工单冻结版本"
+    ],
+    "definition": "按工单、冻结批次和自制件路径固定生产依据。回放时逐级使用冻结版本，缺失时停止。",
+    "domain": "supply-chain",
+    "kind": "B2_TERM",
+    "name_source": {
+      "kind": "OBJECT"
+    },
+    "subject": {
+      "digest": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+      "domain": "supply-chain",
+      "iri": "urn:enterprise-cognitive-platform:supply-chain#WorkOrderBOMFreeze",
+      "kind": "CLASS",
+      "model": "supply-chain",
+      "source": "B1",
+      "version": "1.3.0"
+    }
+  }
+}

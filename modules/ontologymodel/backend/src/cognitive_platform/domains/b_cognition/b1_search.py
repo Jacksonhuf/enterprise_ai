@@ -2,6 +2,7 @@
 
 from cognitive_platform.shared.errors import AuthorizationDenied
 
+from .b1_browser import _name, _text
 from .b1_model import B1Error
 from .search_content import ContentSection, ProfessionalContent, SemanticUnit
 
@@ -12,11 +13,38 @@ class B1Search:
         self._annotation_verifier = annotation_verifier
 
     def unit(self, evidence, ref):
+        return self._structure(self._entity(evidence, ref))
+
+    def unit_name(self, evidence, ref):
+        return _name(self._entity(evidence, ref))
+
+    def _entity(self, evidence, ref):
         for entity in self._b1.read_search_index(evidence, ref.key(), ref.digest, iri=ref.iri):
             if (entity["iri"] == ref.iri and not entity["external_placeholder"]
                     and ref.kind in entity["kinds"]):
-                return self._structure(entity)
+                return entity
         raise AuthorizationDenied()
+
+    def term_labels(self, evidence, subject):
+        """Only named classes and their own/directly inherited data properties."""
+        root = self._entity(evidence, subject)
+        entities = self._b1.read_search_index(evidence, subject.key(), subject.digest)
+        scope = {row["iri"] for row in entities if row["iri"] in root["superclasses"]
+                 and "CLASS" in row["kinds"] and not row["external_placeholder"]}
+        scope.add(subject.iri)
+        for row in entities:
+            if row["external_placeholder"]:
+                continue
+            if row["iri"] == subject.iri:
+                target = subject
+            elif ("DATATYPE_PROPERTY" in row["kinds"] and row["domains"]
+                  and set(row["domains"]) <= scope):
+                target = subject.model_copy(update={"kind": "DATATYPE_PROPERTY", "iri": row["iri"]})
+            else:
+                continue
+            label = _text(row["labels"]).strip()
+            if label and len(label) <= 160:
+                yield target, label, _text(row["comments"])[:2000]
 
     def exact_annotation(self, evidence, ref):
         self.unit(evidence, ref)

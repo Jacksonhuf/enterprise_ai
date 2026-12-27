@@ -146,6 +146,11 @@ class _Store:
         rows = self.all("SELECT name, content, digest FROM b1_member WHERE version_id = %s ORDER BY name", (version_id,))
         return [(_text(row["name"]), bytes(row["content"]), row["digest"]) for row in rows]
 
+    def manifest(self, version_id):
+        rows = self.all("SELECT name, OCTET_LENGTH(content) AS size, digest FROM b1_member "
+                        "WHERE version_id = %s ORDER BY name", (version_id,))
+        return [dict(name=_text(r["name"]), size=r["size"], digest=r["digest"]) for r in rows]
+
     def browse(self, version_id):
         row = self.one("SELECT graph_metadata FROM b1_version WHERE id = %s", (version_id,))
         rows = self.all(f"""SELECT e.data, a.data AS annotation, a.revision FROM b1_entity e {_CURRENT_ANNOTATION}
@@ -210,6 +215,11 @@ class _Store:
     def reviews(self, version_id):
         rows = self.all("SELECT revision, outcome, created_at FROM b1_review WHERE version_id = %s ORDER BY revision", (version_id,))
         return [{"provenance": "G1", **row} for row in rows]
+
+    def review_actors(self, version_id, revision):
+        row = self.one("SELECT actors FROM b1_review WHERE version_id = %s AND revision = %s",
+                       (version_id, revision))
+        return json.loads(row["actors"])
 
     def search(self, version_ids, query, exact):
         if not version_ids:

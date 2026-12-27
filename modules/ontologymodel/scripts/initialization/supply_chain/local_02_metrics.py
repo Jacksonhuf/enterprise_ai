@@ -132,12 +132,12 @@ class Channels(Connections):
                "metrics_ro": ("cognitive_platform_data", dict.fromkeys(FACTS, ("SELECT",)))}
 
 
-def readonly_channels(active, enroll, channels, prefix, *, rules=False):
+def readonly_channels(active, enroll, channels, prefix, *, rules=False, directory=STORE):
     config = dict(uuid=active.instance, passwords={})
     for domain, (database, tables) in channels.domains.items():
         if rules and domain != "b2":
             continue
-        path = STORE / (prefix + domain + ".dpapi")
+        path = directory / (prefix + domain + ".dpapi")
         user = account(domain)
         principal = f"'{user}'@'{HOST}'"
         if enroll and not path.exists():

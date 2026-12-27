@@ -87,6 +87,8 @@ def _match(document, entry, terms):
 
 
 def reference(document, entry=None, kind=None):
+    if "resource_reference" in document:
+        return document["resource_reference"]
     asset = document["asset"]
     result = {
         "version": asset["version"].get("package_version", asset["version"].get("professional_version")),
@@ -220,5 +222,5 @@ def ambiguous(results):
             for evidence in match["evidence"]:
                 if (evidence["origin"] != "EXPANDED" and evidence["match"] == "EXACT"
                         and evidence["field"] in {"ID", "NAME", "ALIAS", "LOCAL_NAME"}):
-                    candidates[_normal(evidence["clue"])].add(item["asset_id"])
+                    candidates[_normal(evidence["clue"])].add((item["asset_id"], match["reference"].get("iri")))
     return any(len(ids) > 1 for ids in candidates.values())

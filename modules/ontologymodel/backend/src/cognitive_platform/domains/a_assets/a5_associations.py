@@ -10,7 +10,7 @@ from cognitive_platform.domains.g_governance.access_control import AccessRequest
 from cognitive_platform.shared.errors import AuthorizationDenied
 
 from .a123_model import AssetError, AssetKind
-from .a4_model import asset_key
+from .a4_model import MAX_DISCOVERY_IDS, asset_key
 from .a5_model import A5Error, Digest, IRI, Record, Token
 
 
@@ -149,7 +149,7 @@ class AssociationService:
 
     def active_for_discovery(self, evidence, asset_ids, *, check_access):
         """Return authorized active records. A4 checks exact endpoints against its verified view."""
-        if type(asset_ids) is not tuple or len(asset_ids) > 32 or not all(map(asset_key, asset_ids)):
+        if type(asset_ids) is not tuple or len(asset_ids) > MAX_DISCOVERY_IDS or not all(map(asset_key, asset_ids)):
             raise A5Error("INVALID_INPUT")
         allowed = []
         for asset_id in asset_ids:

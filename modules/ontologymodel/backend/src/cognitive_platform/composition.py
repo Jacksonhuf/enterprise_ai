@@ -18,6 +18,7 @@ from cognitive_platform.domains.a_assets.a4_rest import A4Request, a4_request
 from cognitive_platform.domains.a_assets.a4_rest import consumer_router as a4_consumer_router
 from cognitive_platform.domains.a_assets.a4_rest import router as a4_router
 from cognitive_platform.domains.b_cognition.b1_model import Model
+from cognitive_platform.workbench_rest import mount_workbench
 
 
 @dataclass(frozen=True, repr=False)
@@ -72,6 +73,24 @@ def compose_api(
         verify_bearer=runtime.verify_bearer,
         model_scope=runtime.model_scope,
     )
+    if providers.asset_workbench is not None:
+        mount_workbench(target, providers.asset_workbench, runtime.verify_bearer)
+    if providers.model_workbench is not None:
+        mount_workbench(target, providers.model_workbench, runtime.verify_bearer, b1=True)
+    if providers.term_workbench is not None:
+        mount_workbench(target, providers.term_workbench, runtime.verify_bearer, terms=True)
+    if providers.metric_workbench is not None:
+        mount_workbench(target, providers.metric_workbench, runtime.verify_bearer, metrics=True)
+    if providers.rule_workbench is not None:
+        mount_workbench(target, providers.rule_workbench, runtime.verify_bearer, rules=True)
+    if providers.knowledge_workbench is not None:
+        mount_workbench(target, providers.knowledge_workbench, runtime.verify_bearer, knowledge=True)
+    if providers.method_workbench is not None:
+        mount_workbench(target, providers.method_workbench, runtime.verify_bearer, methods=True)
+    if providers.resource_workbench is not None:
+        mount_workbench(target, providers.resource_workbench, runtime.verify_bearer, resources=True)
+    if providers.mapping_workbench is not None:
+        mount_workbench(target, providers.mapping_workbench, runtime.verify_bearer, mappings=True)
     if runtime.workbench is not None:
         target.state.abc_val = runtime.workbench
     return target

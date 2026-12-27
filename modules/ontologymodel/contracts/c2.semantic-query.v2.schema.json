@@ -1,0 +1,426 @@
+{
+  "$defs": {
+    "Expansion": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "maxLength": 1024,
+                "pattern": "^(urn:|https?://)[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$",
+                "type": "string"
+              }
+            ]
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Path",
+          "type": "array"
+        },
+        "mode": {
+          "enum": [
+            "MATCHED",
+            "ALL"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "match": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Match"
+        }
+      },
+      "required": [
+        "path",
+        "mode"
+      ],
+      "title": "Expansion",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "AND",
+            "OR"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "conditions": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "AND": "#/$defs/Group",
+                "EXISTS": "#/$defs/Related",
+                "NOT_EXISTS": "#/$defs/Related",
+                "OR": "#/$defs/Group",
+                "TEST": "#/$defs/Test"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Test"
+              },
+              {
+                "$ref": "#/$defs/Group"
+              },
+              {
+                "$ref": "#/$defs/Related"
+              }
+            ]
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Conditions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "op",
+        "conditions"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "Output": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "property": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "maxLength": 1024,
+              "pattern": "^(urn:|https?://)[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$",
+              "type": "string"
+            }
+          ],
+          "title": "Property"
+        },
+        "at": {
+          "default": 0,
+          "maximum": 4,
+          "minimum": 0,
+          "title": "At",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "property"
+      ],
+      "title": "Output",
+      "type": "object"
+    },
+    "Related": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "EXISTS",
+            "NOT_EXISTS"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "maxLength": 1024,
+                "pattern": "^(urn:|https?://)[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$",
+                "type": "string"
+              }
+            ]
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Path",
+          "type": "array"
+        },
+        "where": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "AND": "#/$defs/Group",
+                  "EXISTS": "#/$defs/Related",
+                  "NOT_EXISTS": "#/$defs/Related",
+                  "OR": "#/$defs/Group",
+                  "TEST": "#/$defs/Test"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Test"
+                },
+                {
+                  "$ref": "#/$defs/Group"
+                },
+                {
+                  "$ref": "#/$defs/Related"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Where"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        }
+      },
+      "required": [
+        "op",
+        "path"
+      ],
+      "title": "Related",
+      "type": "object"
+    },
+    "Test": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "TEST",
+          "title": "Op",
+          "type": "string"
+        },
+        "property": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "maxLength": 1024,
+              "pattern": "^(urn:|https?://)[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$",
+              "type": "string"
+            }
+          ],
+          "title": "Property"
+        },
+        "operator": {
+          "enum": [
+            "eq",
+            "ne",
+            "lt",
+            "le",
+            "gt",
+            "ge",
+            "in"
+          ],
+          "title": "Operator",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "op",
+        "property",
+        "operator",
+        "value"
+      ],
+      "title": "Test",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "query_version": {
+      "maximum": 2,
+      "minimum": 2,
+      "title": "Query Version",
+      "type": "integer"
+    },
+    "object_item": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+          "type": "string"
+        },
+        {
+          "maxLength": 1024,
+          "pattern": "^(urn:|https?://)[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$",
+          "type": "string"
+        }
+      ],
+      "title": "Object Item"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "maxLength": 1024,
+          "pattern": "^(urn:|https?://)[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Subject"
+    },
+    "where": {
+      "anyOf": [
+        {
+          "discriminator": {
+            "mapping": {
+              "AND": "#/$defs/Group",
+              "EXISTS": "#/$defs/Related",
+              "NOT_EXISTS": "#/$defs/Related",
+              "OR": "#/$defs/Group",
+              "TEST": "#/$defs/Test"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Test"
+            },
+            {
+              "$ref": "#/$defs/Group"
+            },
+            {
+              "$ref": "#/$defs/Related"
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Where"
+    },
+    "select": {
+      "items": {
+        "$ref": "#/$defs/Output"
+      },
+      "maxItems": 12,
+      "title": "Select",
+      "type": "array"
+    },
+    "expand": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Expansion"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "operation": {
+      "default": "LIST",
+      "enum": [
+        "LIST",
+        "COUNT"
+      ],
+      "title": "Operation",
+      "type": "string"
+    },
+    "limit": {
+      "default": 100,
+      "maximum": 1000,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "cursor": {
+      "anyOf": [
+        {
+          "pattern": "^[1-9][0-9]{0,18}\\.[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cursor"
+    },
+    "descending": {
+      "default": false,
+      "title": "Descending",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "query_version",
+    "object_item"
+  ],
+  "title": "SetQuery",
+  "type": "object"
+}

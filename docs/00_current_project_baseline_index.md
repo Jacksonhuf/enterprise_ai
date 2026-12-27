@@ -4,6 +4,8 @@
 > **状态**：CURRENT_BASELINE_INDEX（本轮正式文件集入口）  
 > **使用原则**：本索引只指定各范围最新权威文件，不复制其完整内容，也不把OPEN/PROPOSED/CANDIDATE/DEFERRED升级为CONFIRMED。
 
+> 工程任务入口　[认知资产工作台 V0.14 · 三组分工、原型、开发说明与 Codex 提示词](07-optimization/asset-workbench/README.md)。属于专项需求与联调资料，不变更下表权威顺序或契约状态。
+
 ## 1. 当前有效文件集（后续窗口/Codex优先读取）
 
 | 文件 | 当前有效版本 | 权威范围 | 状态 | 主要依赖 |

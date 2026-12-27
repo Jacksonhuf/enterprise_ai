@@ -1,0 +1,4170 @@
+{
+  "observation_batch": "t04-sc-p2-mixed-v2",
+  "resources": [
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "工厂编号",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工厂名称",
+          "name": "plant_name",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        }
+      ],
+      "key": "erp.plants",
+      "logical_foreign_keys": [],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "plant_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "plants",
+      "table_comment": "工厂",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "库位编号",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "所属工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "库位名称",
+          "name": "location_name",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        }
+      ],
+      "key": "erp.storage_locations",
+      "logical_foreign_keys": [
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "storage_location"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "storage_locations",
+      "table_comment": "工厂库位",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "全局物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "物料名称",
+          "name": "item_description",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "物料分类",
+          "name": "item_category",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "基础计量单位",
+          "name": "base_unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "成品角色",
+          "name": "is_finished",
+          "nullable": false,
+          "type": "TINYINT(1)"
+        },
+        {
+          "comment": "组件角色",
+          "name": "is_component",
+          "nullable": false,
+          "type": "TINYINT(1)"
+        },
+        {
+          "comment": "自制或外购",
+          "name": "procurement_mode",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.items",
+      "logical_foreign_keys": [],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "item_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "items",
+      "table_comment": "统一物料身份与角色",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "客户编号",
+          "name": "customer_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "客户名称",
+          "name": "customer_name",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "客户履约等级",
+          "name": "priority_level",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "客户默认违约阈值天数",
+          "name": "penalty_threshold_days",
+          "nullable": true,
+          "type": "INT"
+        },
+        {
+          "comment": "客户默认罚金率",
+          "name": "penalty_rate",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "erp.customers",
+      "logical_foreign_keys": [],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "customer_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "customers",
+      "table_comment": "客户主数据",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "供应商编号",
+          "name": "supplier_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "供应商名称",
+          "name": "supplier_name",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "供应商标准提前天数",
+          "name": "standard_lt_days",
+          "nullable": true,
+          "type": "INT"
+        },
+        {
+          "comment": "供应商加急提前天数",
+          "name": "rush_lt_days",
+          "nullable": true,
+          "type": "INT"
+        },
+        {
+          "comment": "提前期波动",
+          "name": "lt_variability",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "供应上限周期待核",
+          "name": "capacity_limit",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "供应准时率",
+          "name": "on_time_rate",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "来源单一标记",
+          "name": "single_source_flag",
+          "nullable": true,
+          "type": "TINYINT(1)"
+        }
+      ],
+      "key": "erp.suppliers",
+      "logical_foreign_keys": [],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "supplier_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "suppliers",
+      "table_comment": "供应商主数据",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "统一物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "成品名称",
+          "name": "item_description",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "成品分类",
+          "name": "item_category",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "安全库存数量",
+          "name": "safety_stock",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "最小订单量",
+          "name": "min_order_quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "erp.finished_items",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "item_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "finished_items",
+      "table_comment": "成品角色专用属性",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "统一物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "成品名称",
+          "name": "item_description",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "成品分类",
+          "name": "item_category",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "安全库存数量",
+          "name": "safety_stock",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "最小订单量",
+          "name": "min_order_quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "facts.finished_items",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.finished_items"
+      ],
+      "primary_key": [
+        "item_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "finished_items",
+      "table_comment": "成品角色专用属性",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "统一物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "组件名称",
+          "name": "item_description",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "组件计量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "安全库存数量",
+          "name": "safety_stock",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "erp.component_items",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "item_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "component_items",
+      "table_comment": "组件角色专用属性",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "统一物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "组件名称",
+          "name": "item_description",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "组件计量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "安全库存数量",
+          "name": "safety_stock",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "facts.component_items",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.component_items"
+      ],
+      "primary_key": [
+        "item_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "component_items",
+      "table_comment": "组件角色专用属性",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "合同版本记录号",
+          "name": "contract_version_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "合同业务号",
+          "name": "contract_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "合同版本",
+          "name": "version",
+          "nullable": false,
+          "type": "INT"
+        },
+        {
+          "comment": "客户编号",
+          "name": "customer_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "合同适用产品",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "适用工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "生效日起含",
+          "name": "valid_from",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "失效日起不含",
+          "name": "valid_to",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "审核适用状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "明确的替代许可",
+          "name": "allows_substitution",
+          "nullable": false,
+          "type": "TINYINT(1)"
+        }
+      ],
+      "key": "erp.customer_contracts",
+      "logical_foreign_keys": [
+        [
+          "customer_id",
+          "customers",
+          "customer_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "contract_version_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "customer_contracts",
+      "table_comment": "客户合同及适用产品版本",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "contract_id",
+          "version"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "供货资格记录编号",
+          "name": "qualification_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "供货物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "供应商编号",
+          "name": "supplier_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "供货工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "生效日起含",
+          "name": "valid_from",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "失效日起不含",
+          "name": "valid_to",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "供货资格状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.item_suppliers",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "supplier_id",
+          "suppliers",
+          "supplier_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "qualification_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "item_suppliers",
+      "table_comment": "物料供货资格",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "认证编号",
+          "name": "cert_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "对应供货资格",
+          "name": "qualification_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "生效日起含",
+          "name": "valid_from",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "失效日起不含",
+          "name": "valid_to",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "质量认证状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "质量认证适用范围",
+          "name": "purpose",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.quality_certifications",
+      "logical_foreign_keys": [
+        [
+          "qualification_id",
+          "item_suppliers",
+          "qualification_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "cert_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "quality_certifications",
+      "table_comment": "独立质量认证记录",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "销售订单编号",
+          "name": "order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "客户编号",
+          "name": "customer_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "订购物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "订单数量",
+          "name": "quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "订单单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "订单需求日",
+          "name": "requested_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "订单登记承诺日，有效实际承诺使用 ATP",
+          "name": "committed_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "订单状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "建单时间 UTC",
+          "name": "created_at",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "订单工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "由源客户生成的最小客户统计维度",
+          "name": "customer_grade",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "订单优先序",
+          "name": "order_priority",
+          "nullable": true,
+          "type": "INT"
+        },
+        {
+          "comment": "订单类型",
+          "name": "order_type",
+          "nullable": true,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.customer_orders",
+      "logical_foreign_keys": [
+        [
+          "customer_id",
+          "customers",
+          "customer_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "order_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "customer_orders",
+      "table_comment": "客户销售订单",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "销售订单编号",
+          "name": "order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "客户编号",
+          "name": "customer_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "订购物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "订单数量",
+          "name": "quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "订单单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "订单需求日",
+          "name": "requested_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "订单登记承诺日，有效实际承诺使用 ATP",
+          "name": "committed_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "订单状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "建单时间 UTC",
+          "name": "created_at",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "订单工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "由源客户生成的最小客户统计维度",
+          "name": "customer_grade",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "订单优先序",
+          "name": "order_priority",
+          "nullable": true,
+          "type": "INT"
+        },
+        {
+          "comment": "订单类型",
+          "name": "order_type",
+          "nullable": true,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "facts.customer_orders",
+      "logical_foreign_keys": [
+        [
+          "customer_id",
+          "customers",
+          "customer_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.customer_orders"
+      ],
+      "primary_key": [
+        "order_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "customer_orders",
+      "table_comment": "客户销售订单",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "承诺记录编号",
+          "name": "commitment_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "销售订单编号",
+          "name": "order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "同订单承诺版本号",
+          "name": "commitment_version",
+          "nullable": false,
+          "type": "INT"
+        },
+        {
+          "comment": "该版本承诺日",
+          "name": "committed_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "该版本对应实际交付日",
+          "name": "actual_delivery_date",
+          "nullable": true,
+          "type": "DATE"
+        },
+        {
+          "comment": "该版本承诺数量",
+          "name": "committed_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "承诺数量单位",
+          "name": "quantity_unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "生成时间 UTC",
+          "name": "created_at",
+          "nullable": false,
+          "type": "DATETIME"
+        }
+      ],
+      "key": "erp.atp_commitments",
+      "logical_foreign_keys": [
+        [
+          "order_id",
+          "customer_orders",
+          "order_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "commitment_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "atp_commitments",
+      "table_comment": "订单有效承诺及实际交付",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "承诺记录编号",
+          "name": "commitment_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "销售订单编号",
+          "name": "order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "同订单承诺版本号",
+          "name": "commitment_version",
+          "nullable": false,
+          "type": "INT"
+        },
+        {
+          "comment": "该版本承诺日",
+          "name": "committed_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "该版本对应实际交付日",
+          "name": "actual_delivery_date",
+          "nullable": true,
+          "type": "DATE"
+        },
+        {
+          "comment": "该版本承诺数量",
+          "name": "committed_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "承诺数量单位",
+          "name": "quantity_unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "生成时间 UTC",
+          "name": "created_at",
+          "nullable": false,
+          "type": "DATETIME"
+        }
+      ],
+      "key": "facts.atp_commitments",
+      "logical_foreign_keys": [
+        [
+          "order_id",
+          "customer_orders",
+          "order_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.atp_commitments"
+      ],
+      "primary_key": [
+        "commitment_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "atp_commitments",
+      "table_comment": "订单有效承诺及实际交付",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "库存记录号",
+          "name": "inventory_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "统一物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工厂编号",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "库位编号",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "现有库存",
+          "name": "on_hand_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "该库位汇总快照在途，用于对账",
+          "name": "in_transit_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "已预留数量",
+          "name": "reserved_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "现货减占用后可用余额，最低零，未覆盖占用另列",
+          "name": "available_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "补货阈值",
+          "name": "reorder_point",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "快照观察时间 UTC",
+          "name": "last_updated",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "来源系统标识",
+          "name": "data_source",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "库存数量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "预留包含的需求范围",
+          "name": "reservation_scope",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "原系统报告可用量",
+          "name": "reported_available",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "超出现货的占用数量",
+          "name": "uncovered_reserved_qty",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "erp.inventory",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "storage_location",
+          "storage_locations",
+          "storage_location"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "inventory_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "inventory",
+      "table_comment": "物料库存余额快照",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "item_id",
+          "plant_id",
+          "storage_location",
+          "last_updated"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "库存记录号",
+          "name": "inventory_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "统一物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工厂编号",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "库位编号",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "现有库存",
+          "name": "on_hand_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "该库位汇总快照在途，用于对账",
+          "name": "in_transit_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "已预留数量",
+          "name": "reserved_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "现货减占用后可用余额，最低零，未覆盖占用另列",
+          "name": "available_qty",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "补货阈值",
+          "name": "reorder_point",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "快照观察时间 UTC",
+          "name": "last_updated",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "来源系统标识",
+          "name": "data_source",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "库存数量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "预留包含的需求范围",
+          "name": "reservation_scope",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "原系统报告可用量",
+          "name": "reported_available",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "超出现货的占用数量",
+          "name": "uncovered_reserved_qty",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "facts.inventory",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "storage_location",
+          "storage_locations",
+          "storage_location"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.inventory"
+      ],
+      "primary_key": [
+        "inventory_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "inventory",
+      "table_comment": "物料库存余额快照",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "item_id",
+          "plant_id",
+          "storage_location",
+          "last_updated"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "采购订单行编号",
+          "name": "po_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "供应商编号",
+          "name": "supplier_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采购物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "订单数量",
+          "name": "ordered_quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "预计到达日",
+          "name": "expected_arrival_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "采购状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "目的工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "目的库位",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采购数量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "截至观察点已到货量",
+          "name": "received_quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "采购观察时间 UTC",
+          "name": "observed_at",
+          "nullable": false,
+          "type": "DATETIME"
+        }
+      ],
+      "key": "erp.purchase_orders",
+      "logical_foreign_keys": [
+        [
+          "supplier_id",
+          "suppliers",
+          "supplier_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "storage_location",
+          "storage_locations",
+          "storage_location"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "po_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "purchase_orders",
+      "table_comment": "采购订单首期单行",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "采购订单行编号",
+          "name": "po_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "供应商编号",
+          "name": "supplier_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采购物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "订单数量",
+          "name": "ordered_quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "预计到达日",
+          "name": "expected_arrival_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "采购状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "目的工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "目的库位",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采购数量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "截至观察点已到货量",
+          "name": "received_quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "采购观察时间 UTC",
+          "name": "observed_at",
+          "nullable": false,
+          "type": "DATETIME"
+        }
+      ],
+      "key": "facts.purchase_orders",
+      "logical_foreign_keys": [
+        [
+          "supplier_id",
+          "suppliers",
+          "supplier_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "storage_location",
+          "storage_locations",
+          "storage_location"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.purchase_orders"
+      ],
+      "primary_key": [
+        "po_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "purchase_orders",
+      "table_comment": "采购订单首期单行",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "在途明细主键",
+          "name": "inbound_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "统一物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "来源单据类型",
+          "name": "source_type",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "对应采购行",
+          "name": "source_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "当前预计到货日期",
+          "name": "expected_arrival_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "观察点未到货数量",
+          "name": "quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "在途状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "目的工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "目的库位",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "余额单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "在途观察点 UTC",
+          "name": "observed_at",
+          "nullable": false,
+          "type": "DATETIME"
+        }
+      ],
+      "key": "erp.inventory_inbound",
+      "logical_foreign_keys": [
+        [
+          "source_id",
+          "purchase_orders",
+          "po_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "storage_location",
+          "storage_locations",
+          "storage_location"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "inbound_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "inventory_inbound",
+      "table_comment": "独立在途余额",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "在途明细主键",
+          "name": "inbound_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "统一物料号",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "来源单据类型",
+          "name": "source_type",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "对应采购行",
+          "name": "source_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "当前预计到货日期",
+          "name": "expected_arrival_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "观察点未到货数量",
+          "name": "quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "在途状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "目的工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "目的库位",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "余额单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "在途观察点 UTC",
+          "name": "observed_at",
+          "nullable": false,
+          "type": "DATETIME"
+        }
+      ],
+      "key": "facts.inventory_inbound",
+      "logical_foreign_keys": [
+        [
+          "source_id",
+          "purchase_orders",
+          "po_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "storage_location",
+          "storage_locations",
+          "storage_location"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.inventory_inbound"
+      ],
+      "primary_key": [
+        "inbound_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "inventory_inbound",
+      "table_comment": "独立在途余额",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "BOM 版本头记录键",
+          "name": "bom_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "父项物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "BOM 版本",
+          "name": "bom_version",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "适用工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "生效日起含",
+          "name": "effective_from",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "失效日起不含",
+          "name": "effective_to",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "BOM 版本状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.bom_headers",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "bom_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "bom_headers",
+      "table_comment": "按工厂及生效期管理的 BOM 版本头",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "item_id",
+          "plant_id",
+          "bom_version"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "BOM 独立明细键",
+          "name": "bom_line_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "BOM 版本头键",
+          "name": "bom_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "子项物料键",
+          "name": "component_item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "每父项消耗量",
+          "name": "quantity_per",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "子件用量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "用量放大比例，不是良率分母",
+          "name": "scrap_rate",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "头内行号",
+          "name": "line_no",
+          "nullable": false,
+          "type": "INT"
+        }
+      ],
+      "key": "erp.bom_items",
+      "logical_foreign_keys": [
+        [
+          "bom_id",
+          "bom_headers",
+          "bom_id"
+        ],
+        [
+          "component_item_id",
+          "items",
+          "item_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "bom_line_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "bom_items",
+      "table_comment": "独立 BOM 行",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "bom_id",
+          "line_no"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "替代记录键",
+          "name": "alternative_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "适用 BOM 行键",
+          "name": "bom_line_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "替代物料",
+          "name": "alternate_item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "适用工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "生效日起含",
+          "name": "effective_from",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "失效日起不含",
+          "name": "effective_to",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "批准状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "每一替代单位可覆盖的原料单位",
+          "name": "substitution_ratio",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "替代库存计量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.bom_alternatives",
+      "logical_foreign_keys": [
+        [
+          "bom_line_id",
+          "bom_items",
+          "bom_line_id"
+        ],
+        [
+          "alternate_item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "alternative_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "bom_alternatives",
+      "table_comment": "附着具体 BOM 行的替代资格",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "工作中心编号",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工作中心名称",
+          "name": "wc_name",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "工厂编号",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "资源类型",
+          "name": "wc_type",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "日标准工时",
+          "name": "standard_capacity_per_day",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "资源效率",
+          "name": "efficiency_factor",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "每日加班上限",
+          "name": "overtime_capacity_per_day",
+          "nullable": true,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "瓶颈标记",
+          "name": "bottleneck_flag",
+          "nullable": true,
+          "type": "TINYINT(1)"
+        }
+      ],
+      "key": "erp.work_centers",
+      "logical_foreign_keys": [
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "wc_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "work_centers",
+      "table_comment": "工厂工作中心",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "资源日历键",
+          "name": "calendar_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工作中心编号",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "容量业务日期",
+          "name": "work_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "当天基础工时",
+          "name": "available_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "经校验维护占用工时",
+          "name": "maintenance_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "审核的加班额度",
+          "name": "overtime_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        }
+      ],
+      "key": "erp.work_center_calendar",
+      "logical_foreign_keys": [
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "calendar_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "work_center_calendar",
+      "table_comment": "工作中心日期容量",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "wc_id",
+          "work_date"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "资源日历键",
+          "name": "calendar_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工作中心编号",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "容量业务日期",
+          "name": "work_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "当天基础工时",
+          "name": "available_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "经校验维护占用工时",
+          "name": "maintenance_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "审核的加班额度",
+          "name": "overtime_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        }
+      ],
+      "key": "facts.work_center_calendar",
+      "logical_foreign_keys": [
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.work_center_calendar"
+      ],
+      "primary_key": [
+        "calendar_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "work_center_calendar",
+      "table_comment": "工作中心日期容量",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "wc_id",
+          "work_date"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "班次编号",
+          "name": "shift_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工作中心编号",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "班次名称",
+          "name": "shift_name",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "起始时刻",
+          "name": "start_time",
+          "nullable": false,
+          "type": "TIME"
+        },
+        {
+          "comment": "结束时刻",
+          "name": "end_time",
+          "nullable": false,
+          "type": "TIME"
+        },
+        {
+          "comment": "ISO 工作日序号",
+          "name": "available_days",
+          "nullable": false,
+          "type": "JSON"
+        }
+      ],
+      "key": "erp.work_center_shifts",
+      "logical_foreign_keys": [
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "shift_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "work_center_shifts",
+      "table_comment": "工作中心班次",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "班次编号",
+          "name": "shift_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工作中心编号",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "班次名称",
+          "name": "shift_name",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "起始时刻",
+          "name": "start_time",
+          "nullable": false,
+          "type": "TIME"
+        },
+        {
+          "comment": "结束时刻",
+          "name": "end_time",
+          "nullable": false,
+          "type": "TIME"
+        },
+        {
+          "comment": "ISO 工作日序号",
+          "name": "available_days",
+          "nullable": false,
+          "type": "JSON"
+        }
+      ],
+      "key": "facts.work_center_shifts",
+      "logical_foreign_keys": [
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.work_center_shifts"
+      ],
+      "primary_key": [
+        "shift_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "work_center_shifts",
+      "table_comment": "工作中心班次",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "维护记录编号",
+          "name": "maintenance_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工作中心编号",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "维护类别",
+          "name": "maintenance_type",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "维护开始 UTC",
+          "name": "start_datetime",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "维护结束 UTC",
+          "name": "end_datetime",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "维护状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "维护描述",
+          "name": "description",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        }
+      ],
+      "key": "erp.work_center_maintenance_schedule",
+      "logical_foreign_keys": [
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "maintenance_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "work_center_maintenance_schedule",
+      "table_comment": "工作中心维护窗口",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "维护记录编号",
+          "name": "maintenance_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工作中心编号",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "维护类别",
+          "name": "maintenance_type",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "维护开始 UTC",
+          "name": "start_datetime",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "维护结束 UTC",
+          "name": "end_datetime",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "维护状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "维护描述",
+          "name": "description",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        }
+      ],
+      "key": "facts.work_center_maintenance_schedule",
+      "logical_foreign_keys": [
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.work_center_maintenance_schedule"
+      ],
+      "primary_key": [
+        "maintenance_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "work_center_maintenance_schedule",
+      "table_comment": "工作中心维护窗口",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "换型记录键",
+          "name": "setup_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工作中心编号",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "原物料",
+          "name": "from_item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "新物料",
+          "name": "to_item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "换型占用工时",
+          "name": "setup_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        }
+      ],
+      "key": "erp.work_center_setup_matrix",
+      "logical_foreign_keys": [
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ],
+        [
+          "from_item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "to_item_id",
+          "items",
+          "item_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "setup_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "work_center_setup_matrix",
+      "table_comment": "工作中心有向换型耗时",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "工艺路线版本键",
+          "name": "routing_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "加工物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工艺版本",
+          "name": "routing_version",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "适用工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "生效日起含",
+          "name": "effective_from",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "失效日起不含",
+          "name": "effective_to",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "路线状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "路线类别",
+          "name": "routing_type",
+          "nullable": true,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "总提前天数",
+          "name": "total_lead_time_days",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "最小批量",
+          "name": "min_batch_size",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "最大批量",
+          "name": "max_batch_size",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "erp.routings",
+      "logical_foreign_keys": [
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "routing_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "routings",
+      "table_comment": "版本化工艺路线",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "工序模板键",
+          "name": "routing_operation_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "路线版本键",
+          "name": "routing_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "默认工作中心",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "计划工序顺序",
+          "name": "operation_sequence",
+          "nullable": false,
+          "type": "INT"
+        },
+        {
+          "comment": "工序模板名称",
+          "name": "operation_name",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "模板标准工时",
+          "name": "standard_hours",
+          "nullable": true,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "标准准备工时",
+          "name": "standard_setup_hours",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "单位加工工时",
+          "name": "standard_process_hours",
+          "nullable": true,
+          "type": "DECIMAL(18,4)"
+        }
+      ],
+      "key": "erp.routing_operations",
+      "logical_foreign_keys": [
+        [
+          "routing_id",
+          "routings",
+          "routing_id"
+        ],
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "routing_operation_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "routing_operations",
+      "table_comment": "路线工序模板",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "routing_id",
+          "operation_sequence"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "替代工艺记录键",
+          "name": "routing_alternative_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "主路线",
+          "name": "routing_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "替代路线",
+          "name": "alternative_routing_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "替代工艺状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "切换条件说明",
+          "name": "applicability_condition",
+          "nullable": true,
+          "type": "VARCHAR(200)"
+        }
+      ],
+      "key": "erp.routing_alternatives",
+      "logical_foreign_keys": [
+        [
+          "routing_id",
+          "routings",
+          "routing_id"
+        ],
+        [
+          "alternative_routing_id",
+          "routings",
+          "routing_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "routing_alternative_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "routing_alternatives",
+      "table_comment": "独立的替代工艺关系",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "模板依赖记录键",
+          "name": "dependency_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工艺路线版本",
+          "name": "routing_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "前置工序模板",
+          "name": "predecessor_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "后续工序模板",
+          "name": "successor_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        }
+      ],
+      "key": "erp.routing_operation_dependencies",
+      "logical_foreign_keys": [
+        [
+          "routing_id",
+          "routings",
+          "routing_id"
+        ],
+        [
+          "predecessor_id",
+          "routing_operations",
+          "routing_operation_id"
+        ],
+        [
+          "successor_id",
+          "routing_operations",
+          "routing_operation_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "dependency_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "routing_operation_dependencies",
+      "table_comment": "工序模板依赖",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "工单号",
+          "name": "prod_order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "关联客户订单",
+          "name": "order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "生产物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工单数量",
+          "name": "quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "工单数量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "工厂编号",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采用 BOM 头版本",
+          "name": "bom_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采用路线版本",
+          "name": "routing_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "计划开工 UTC",
+          "name": "planned_start",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "计划完工 UTC",
+          "name": "planned_end",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "工单状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.production_orders",
+      "logical_foreign_keys": [
+        [
+          "order_id",
+          "customer_orders",
+          "order_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "bom_id",
+          "bom_headers",
+          "bom_id"
+        ],
+        [
+          "routing_id",
+          "routings",
+          "routing_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "prod_order_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "production_orders",
+      "table_comment": "带 BOM 和工艺版本快照的生产工单",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "工单号",
+          "name": "prod_order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "关联客户订单",
+          "name": "order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "生产物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工单数量",
+          "name": "quantity",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "工单数量单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "工厂编号",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采用 BOM 头版本",
+          "name": "bom_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采用路线版本",
+          "name": "routing_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "计划开工 UTC",
+          "name": "planned_start",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "计划完工 UTC",
+          "name": "planned_end",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "工单状态",
+          "name": "status",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "facts.production_orders",
+      "logical_foreign_keys": [
+        [
+          "order_id",
+          "customer_orders",
+          "order_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "bom_id",
+          "bom_headers",
+          "bom_id"
+        ],
+        [
+          "routing_id",
+          "routings",
+          "routing_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.production_orders"
+      ],
+      "primary_key": [
+        "prod_order_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "production_orders",
+      "table_comment": "带 BOM 和工艺版本快照的生产工单",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "工单工序号",
+          "name": "operation_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工单编号",
+          "name": "prod_order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "实际采用工序模板",
+          "name": "routing_operation_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "实际工作中心",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工时计划",
+          "name": "planned_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "实际有效工时",
+          "name": "actual_hours",
+          "nullable": true,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "工序状态",
+          "name": "status",
+          "nullable": true,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.operations",
+      "logical_foreign_keys": [
+        [
+          "prod_order_id",
+          "production_orders",
+          "prod_order_id"
+        ],
+        [
+          "routing_operation_id",
+          "routing_operations",
+          "routing_operation_id"
+        ],
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "operation_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "operations",
+      "table_comment": "实际工单工序",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "工单工序号",
+          "name": "operation_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工单编号",
+          "name": "prod_order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "实际采用工序模板",
+          "name": "routing_operation_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "实际工作中心",
+          "name": "wc_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工时计划",
+          "name": "planned_hours",
+          "nullable": false,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "实际有效工时",
+          "name": "actual_hours",
+          "nullable": true,
+          "type": "DECIMAL(10,2)"
+        },
+        {
+          "comment": "工序状态",
+          "name": "status",
+          "nullable": true,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "facts.operations",
+      "logical_foreign_keys": [
+        [
+          "prod_order_id",
+          "production_orders",
+          "prod_order_id"
+        ],
+        [
+          "routing_operation_id",
+          "routing_operations",
+          "routing_operation_id"
+        ],
+        [
+          "wc_id",
+          "work_centers",
+          "wc_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.operations"
+      ],
+      "primary_key": [
+        "operation_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "operations",
+      "table_comment": "实际工单工序",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "实际工序依赖键",
+          "name": "dependency_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工单编号",
+          "name": "prod_order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "前置实际工序",
+          "name": "predecessor_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "后续实际工序",
+          "name": "successor_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        }
+      ],
+      "key": "erp.operation_dependencies",
+      "logical_foreign_keys": [
+        [
+          "prod_order_id",
+          "production_orders",
+          "prod_order_id"
+        ],
+        [
+          "predecessor_id",
+          "operations",
+          "operation_id"
+        ],
+        [
+          "successor_id",
+          "operations",
+          "operation_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "dependency_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "operation_dependencies",
+      "table_comment": "实际工序依赖",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "实际工序依赖键",
+          "name": "dependency_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工单编号",
+          "name": "prod_order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "前置实际工序",
+          "name": "predecessor_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "后续实际工序",
+          "name": "successor_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        }
+      ],
+      "key": "facts.operation_dependencies",
+      "logical_foreign_keys": [
+        [
+          "prod_order_id",
+          "production_orders",
+          "prod_order_id"
+        ],
+        [
+          "predecessor_id",
+          "operations",
+          "operation_id"
+        ],
+        [
+          "successor_id",
+          "operations",
+          "operation_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.operation_dependencies"
+      ],
+      "primary_key": [
+        "dependency_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "operation_dependencies",
+      "table_comment": "实际工序依赖",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "结果样板键",
+          "name": "result_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "候选指标口径版本",
+          "name": "metric_revision",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "固定工厂范围",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "客户等级",
+          "name": "customer_grade",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "承诺日范围起始含",
+          "name": "period_start",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "承诺日范围结束不含",
+          "name": "period_end",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "比例结果",
+          "name": "value",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "指标单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "有效已交付订单数",
+          "name": "eligible_count",
+          "nullable": false,
+          "type": "INT"
+        },
+        {
+          "comment": "准时有效订单数",
+          "name": "qualified_count",
+          "nullable": false,
+          "type": "INT"
+        },
+        {
+          "comment": "来源观察点 UTC",
+          "name": "observed_at",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "同源批次",
+          "name": "observation_batch",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "日期角色",
+          "name": "time_role",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "结果粒度",
+          "name": "grain",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "来源切片标识，真实授权和审计另核验",
+          "name": "contributor_scope",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        }
+      ],
+      "key": "erp.metric_results",
+      "logical_foreign_keys": [
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "result_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "metric_results",
+      "table_comment": "OTD 固定切片的结果直读样板",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "结果样板键",
+          "name": "result_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "候选指标口径版本",
+          "name": "metric_revision",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "固定工厂范围",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "客户等级",
+          "name": "customer_grade",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "承诺日范围起始含",
+          "name": "period_start",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "承诺日范围结束不含",
+          "name": "period_end",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "比例结果",
+          "name": "value",
+          "nullable": false,
+          "type": "DECIMAL(18,4)"
+        },
+        {
+          "comment": "指标单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "有效已交付订单数",
+          "name": "eligible_count",
+          "nullable": false,
+          "type": "INT"
+        },
+        {
+          "comment": "准时有效订单数",
+          "name": "qualified_count",
+          "nullable": false,
+          "type": "INT"
+        },
+        {
+          "comment": "来源观察点 UTC",
+          "name": "observed_at",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "同源批次",
+          "name": "observation_batch",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "日期角色",
+          "name": "time_role",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "结果粒度",
+          "name": "grain",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "来源切片标识，真实授权和审计另核验",
+          "name": "contributor_scope",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        }
+      ],
+      "key": "facts.metric_results",
+      "logical_foreign_keys": [
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.metric_results"
+      ],
+      "primary_key": [
+        "result_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "metric_results",
+      "table_comment": "OTD 固定切片的结果直读样板",
+      "type": "RELATIONAL",
+      "unique": []
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "冻结记录键",
+          "name": "freeze_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工单号",
+          "name": "prod_order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "冻结批次",
+          "name": "freeze_batch",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "从根到当前自制件的行键路径",
+          "name": "line_path",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "冻结版本头",
+          "name": "bom_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "当前父项",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "适用厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "独立需求日",
+          "name": "need_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "冻结时间UTC",
+          "name": "frozen_at",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "依据来源",
+          "name": "origin",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.wo_bom_freeze",
+      "logical_foreign_keys": [
+        [
+          "prod_order_id",
+          "production_orders",
+          "prod_order_id"
+        ],
+        [
+          "bom_id",
+          "bom_headers",
+          "bom_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "freeze_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "wo_bom_freeze",
+      "table_comment": "工单按路径冻结的版本证据",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "prod_order_id",
+          "freeze_batch",
+          "line_path"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "冻结记录键",
+          "name": "freeze_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工单号",
+          "name": "prod_order_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "冻结批次",
+          "name": "freeze_batch",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "从根到当前自制件的行键路径",
+          "name": "line_path",
+          "nullable": false,
+          "type": "VARCHAR(200)"
+        },
+        {
+          "comment": "冻结版本头",
+          "name": "bom_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "当前父项",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "适用厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "独立需求日",
+          "name": "need_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "冻结时间UTC",
+          "name": "frozen_at",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "依据来源",
+          "name": "origin",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "facts.wo_bom_freeze",
+      "logical_foreign_keys": [
+        [
+          "prod_order_id",
+          "production_orders",
+          "prod_order_id"
+        ],
+        [
+          "bom_id",
+          "bom_headers",
+          "bom_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.wo_bom_freeze"
+      ],
+      "primary_key": [
+        "freeze_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "wo_bom_freeze",
+      "table_comment": "工单按路径冻结的版本证据",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "prod_order_id",
+          "freeze_batch",
+          "line_path"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "观察键",
+          "name": "observation_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采购行",
+          "name": "po_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "观察时刻UTC",
+          "name": "observed_at",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "观察批次",
+          "name": "observation_batch",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "当期供应商",
+          "name": "supplier_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "库位",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "当次预计到货日",
+          "name": "expected_arrival_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "依据来源",
+          "name": "origin",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "erp.purchase_eta_history",
+      "logical_foreign_keys": [
+        [
+          "po_id",
+          "purchase_orders",
+          "po_id"
+        ],
+        [
+          "supplier_id",
+          "suppliers",
+          "supplier_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "storage_location",
+          "storage_locations",
+          "storage_location"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [],
+      "primary_key": [
+        "observation_id"
+      ],
+      "schema": "ontology_demo_database",
+      "source": "erp",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "REFERENCED",
+      "table": "purchase_eta_history",
+      "table_comment": "采购行预计到货时间观察历史",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "po_id",
+          "observed_at"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "columns": [
+        {
+          "comment": "观察键",
+          "name": "observation_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "采购行",
+          "name": "po_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "观察时刻UTC",
+          "name": "observed_at",
+          "nullable": false,
+          "type": "DATETIME"
+        },
+        {
+          "comment": "观察批次",
+          "name": "observation_batch",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "当期供应商",
+          "name": "supplier_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "物料",
+          "name": "item_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "工厂",
+          "name": "plant_id",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "库位",
+          "name": "storage_location",
+          "nullable": false,
+          "type": "VARCHAR(50)"
+        },
+        {
+          "comment": "单位",
+          "name": "unit",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        },
+        {
+          "comment": "当次预计到货日",
+          "name": "expected_arrival_date",
+          "nullable": false,
+          "type": "DATE"
+        },
+        {
+          "comment": "依据来源",
+          "name": "origin",
+          "nullable": false,
+          "type": "VARCHAR(30)"
+        }
+      ],
+      "key": "facts.purchase_eta_history",
+      "logical_foreign_keys": [
+        [
+          "po_id",
+          "purchase_orders",
+          "po_id"
+        ],
+        [
+          "supplier_id",
+          "suppliers",
+          "supplier_id"
+        ],
+        [
+          "item_id",
+          "items",
+          "item_id"
+        ],
+        [
+          "plant_id",
+          "plants",
+          "plant_id"
+        ],
+        [
+          "storage_location",
+          "storage_locations",
+          "storage_location"
+        ]
+      ],
+      "observed_at": null,
+      "origins": [
+        "erp.purchase_eta_history"
+      ],
+      "primary_key": [
+        "observation_id"
+      ],
+      "schema": "cognitive_platform_data",
+      "source": "facts",
+      "structure": "DDL_DECLARATION",
+      "supply_mode": "HELD",
+      "table": "purchase_eta_history",
+      "table_comment": "采购行预计到货时间观察历史",
+      "type": "RELATIONAL",
+      "unique": [
+        [
+          "po_id",
+          "observed_at"
+        ]
+      ]
+    },
+    {
+      "actual_resource_id": null,
+      "database": null,
+      "declared_relationships": [
+        "alt_item_ref",
+        "alternative_route",
+        "applicable_plant",
+        "certification_for",
+        "child_item",
+        "contains_bom_line",
+        "contract_customer",
+        "contract_item",
+        "has_bom_header",
+        "has_line_alternative",
+        "main_route",
+        "qualification_item",
+        "qualification_supplier",
+        "routing_item",
+        "routing_operations",
+        "setup_from_item",
+        "setup_matrix",
+        "setup_to_item",
+        "storage_plant",
+        "template_dependency_route",
+        "template_predecessor",
+        "template_resource",
+        "template_successor"
+      ],
+      "key": "graph.supply-chain",
+      "labels": {
+        "bom_alternatives": "AlternativeItem",
+        "bom_headers": "BOMHeader",
+        "bom_items": "BOMLevel",
+        "customer_contracts": "CustomerContract",
+        "customers": "Customer",
+        "item_suppliers": "ItemSupplier",
+        "items": "Item",
+        "plants": "Plant",
+        "quality_certifications": "QualityCertification",
+        "routing_alternatives": "RoutingAlternative",
+        "routing_operation_dependencies": "RoutingTemplateDependency",
+        "routing_operations": "OperationTemplate",
+        "routings": "Routing",
+        "storage_locations": "StorageLocation",
+        "suppliers": "Supplier",
+        "work_center_setup_matrix": "SetupTimeMatrix",
+        "work_centers": "WorkCenter"
+      },
+      "observed_at": null,
+      "origins": [
+        "erp.plants",
+        "erp.storage_locations",
+        "erp.items",
+        "erp.customers",
+        "erp.suppliers",
+        "erp.customer_contracts",
+        "erp.item_suppliers",
+        "erp.quality_certifications",
+        "erp.bom_headers",
+        "erp.bom_items",
+        "erp.bom_alternatives",
+        "erp.work_centers",
+        "erp.work_center_setup_matrix",
+        "erp.routings",
+        "erp.routing_operations",
+        "erp.routing_alternatives",
+        "erp.routing_operation_dependencies"
+      ],
+      "scope": "T04SupplyChain",
+      "source": "graph",
+      "structure": "GRAPH_PROJECTION_DECLARATION",
+      "type": "GRAPH"
+    }
+  ],
+  "sources": [
+    {
+      "key": "erp",
+      "kind": "MYSQL",
+      "role": "SOURCE_READ"
+    },
+    {
+      "key": "facts",
+      "kind": "MYSQL",
+      "role": "FACTS_RUNTIME_READ"
+    },
+    {
+      "key": "graph",
+      "kind": "NEO4J",
+      "role": "GRAPH_RUNTIME_READ"
+    }
+  ],
+  "status": "CANDIDATE"
+}

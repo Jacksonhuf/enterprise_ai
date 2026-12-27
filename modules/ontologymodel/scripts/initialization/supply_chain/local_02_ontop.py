@@ -50,6 +50,11 @@ def check_components():
 def reader(config):
     from .local_02_mapping import RESULT_TARGET, STOCK_TARGET, TARGET
 
+    if config.ref.key.mapping_id in ("t04-p2-fulfilment", "t04-p2-stock-and-purchasing",
+                                     "t04-p2-production-and-capacity"):
+        require(config.dependencies.source_id == "t04-p2-facts", "Different P2 runtime source")
+        return "p2_facts_ro"
+
     expected = {TARGET: ("t04-facts-mysql", "facts_ro"),
                 STOCK_TARGET: ("t04-facts-stock-source", "facts_stock_ro"),
                 RESULT_TARGET: ("t04-facts-result-source", "facts_result_ro")}

@@ -1,0 +1,226 @@
+[
+  {
+    "kind": "ACTION_KNOWLEDGE",
+    "code": "B35_ACTION",
+    "name": "缺料催交与备料建议",
+    "version": "1",
+    "asset_id": "58929a7c718a45f7a2eab0d6060c7f2d"
+  },
+  {
+    "kind": "ANALYSIS_METHOD",
+    "code": "B32_METHOD",
+    "name": "物料缺口与供给证据核查方法",
+    "version": "1",
+    "asset_id": "1bd6465bde16492891db8fc77374f8a0"
+  },
+  {
+    "kind": "DECISION_LOGIC",
+    "code": "B34_DECISION",
+    "name": "替代物料准入与方案比较",
+    "version": "1",
+    "asset_id": "0e23c74f234140a3b1eef693619584b3"
+  },
+  {
+    "kind": "EXPERIENCE",
+    "code": "B31_EXPERIENCE",
+    "name": "采购到货日连续后移风险",
+    "version": "1",
+    "asset_id": "b154c7bf6b9b481d9589856d66a823e9"
+  },
+  {
+    "kind": "JUDGMENT",
+    "code": "B33_JUDGMENT",
+    "name": "物料短缺成因复核",
+    "version": "1",
+    "asset_id": "8a8029a637aa4dd69ca389733b4d7c7b"
+  },
+  {
+    "kind": "METRIC",
+    "code": "ordered",
+    "name": "客户订单需求量",
+    "version": "1",
+    "asset_id": "55e45d16ca294288ac74dab42a151b00"
+  },
+  {
+    "kind": "METRIC",
+    "code": "planned",
+    "name": "工单计划生产量",
+    "version": "1",
+    "asset_id": "c79803e48f1441c0ab1ef1b9926f7ffe"
+  },
+  {
+    "kind": "METRIC",
+    "code": "available",
+    "name": "库存即时可用量",
+    "version": "1",
+    "asset_id": "35ec0045f9e9425fa3f90617b7458637"
+  },
+  {
+    "kind": "METRIC",
+    "code": "onhand",
+    "name": "库存现货量",
+    "version": "1",
+    "asset_id": "4c5b0571ede34c8b8f0edeef5767470f"
+  },
+  {
+    "kind": "METRIC",
+    "code": "reserved",
+    "name": "库存预留量",
+    "version": "1",
+    "asset_id": "f2dc70ac63e9422dbcd583de53f94b9a"
+  },
+  {
+    "kind": "METRIC",
+    "code": "otd",
+    "name": "战略客户准时交付率",
+    "version": "1",
+    "asset_id": "6ef278d7ab6240af8f0694c189d0327d"
+  },
+  {
+    "kind": "METRIC",
+    "code": "outstanding",
+    "name": "采购未收数量",
+    "version": "1",
+    "asset_id": "ea175d88608d46618c2d88055491a7ab"
+  },
+  {
+    "kind": "MODEL",
+    "code": "supply-chain",
+    "name": "供应链业务语义本体",
+    "version": "1.3.0",
+    "asset_id": "ce642777c51940fba9c8327f066ab6e2"
+  },
+  {
+    "kind": "RULE",
+    "code": "coverage",
+    "name": "同口径可用量满足需求",
+    "version": "1",
+    "asset_id": "88b12a792b2341a887974cf25bbac58c"
+  },
+  {
+    "kind": "RULE",
+    "code": "reserve",
+    "name": "库存占用未超现货",
+    "version": "1",
+    "asset_id": "a34c664ef70a4daea9a07aff889ae34d"
+  },
+  {
+    "kind": "RULE",
+    "code": "safety",
+    "name": "成品安全库存保护",
+    "version": "1",
+    "asset_id": "8c3463d4053d48beb3857d8a51182dd7"
+  },
+  {
+    "kind": "RULE",
+    "code": "promise",
+    "name": "模拟交期满足客户要求",
+    "version": "1",
+    "asset_id": "66131cf0332347cb95ded2ccf68cba52"
+  },
+  {
+    "kind": "RULE",
+    "code": "receipt",
+    "name": "累计收货不超过订购量",
+    "version": "1",
+    "asset_id": "69f09867607942ddbc360dab96e181a1"
+  },
+  {
+    "kind": "RULE",
+    "code": "batch",
+    "name": "路线单批数量未超上限",
+    "version": "1",
+    "asset_id": "69b0f70a221d466cb106a7806c7957c0"
+  },
+  {
+    "kind": "RULE",
+    "code": "delay",
+    "name": "采购预计到货日后移",
+    "version": "1",
+    "asset_id": "c46e26f86c6d4ecc8753ba576fb0f936"
+  },
+  {
+    "kind": "RULE",
+    "code": "arrival",
+    "name": "预计到货未晚于需求日",
+    "version": "1",
+    "asset_id": "1633a35fdedb493290cd287ca8507fca"
+  },
+  {
+    "kind": "TERM",
+    "code": "BOMHeader",
+    "name": "BOM 版本头",
+    "version": "1",
+    "asset_id": "59f298cb0cb74080a6a2dd322ac0e59f"
+  },
+  {
+    "kind": "TERM",
+    "code": "Supplier",
+    "name": "供应商",
+    "version": "1",
+    "asset_id": "586640d49e27411fa70e82b17cfcb040"
+  },
+  {
+    "kind": "TERM",
+    "code": "CustomerOrder",
+    "name": "客户订单",
+    "version": "1",
+    "asset_id": "e894fdcabc934fc6bbd9b150d58f523c"
+  },
+  {
+    "kind": "TERM",
+    "code": "WorkCenter",
+    "name": "工作中心",
+    "version": "1",
+    "asset_id": "de02c594f8f5452da455453f6531c152"
+  },
+  {
+    "kind": "TERM",
+    "code": "WorkOrderBOMFreeze",
+    "name": "工单按路径冻结的版本证据",
+    "version": "1",
+    "asset_id": "ace2908db41b4ef78d6ab23e28c19758"
+  },
+  {
+    "kind": "TERM",
+    "code": "OperationDependency",
+    "name": "工序依赖关系记录",
+    "version": "1",
+    "asset_id": "cb17f92ada74427d9b6583878a4733a9"
+  },
+  {
+    "kind": "TERM",
+    "code": "Inventory",
+    "name": "库存",
+    "version": "1",
+    "asset_id": "7dc718365dbf4da5a23bbc538f783f07"
+  },
+  {
+    "kind": "TERM",
+    "code": "AlternativeItem",
+    "name": "替代料明细",
+    "version": "1",
+    "asset_id": "7973e3adc301403e94b4b2ad92db5d1b"
+  },
+  {
+    "kind": "TERM",
+    "code": "ProductionOrder",
+    "name": "生产工单",
+    "version": "1",
+    "asset_id": "6521b44d7d62456ca7c0cdb88c6654ef"
+  },
+  {
+    "kind": "TERM",
+    "code": "PurchaseETAObservation",
+    "name": "采购行预计到货时间观察历史",
+    "version": "1",
+    "asset_id": "0c49a48bac4b4118acbd2e658f10c230"
+  },
+  {
+    "kind": "TERM",
+    "code": "PurchaseOrder",
+    "name": "采购订单",
+    "version": "1",
+    "asset_id": "01c2832350b24bda849c56003b913917"
+  }
+]

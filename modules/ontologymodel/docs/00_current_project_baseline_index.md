@@ -10,6 +10,8 @@
 
 技术 V0.3 含 2026-12-13 T04 第 15 章增量，范围及独立验证状态见修订登记。[根索引](../../../docs/00_current_project_baseline_index.md) · [技术架构](../../../docs/03-architecture/03_platform_technical_architecture_consolidated_v0.3.md) · [修订登记](../../../docs/03-architecture/03_baseline_revision_guide_v0.3.md)。模块统一入口以本节为准。下表中的 `./docs/` 从仓库根解释。下方专题及阶段报告保留当时状态。05N 已完成本机有界验收，05O 完成受控回写。真实对端、GATE2 及共享准入未通过验收。
 
+**工作台 V0.14 专项**　[三组协作入口](../../../docs/07-optimization/asset-workbench/README.md) · [A/B/C 开发提示词](../../../docs/07-optimization/asset-workbench/02_ABC资产与资源_Codex.md) · [后端需求](07-optimization/target-design/V0.14_ABCDE后端开发与优化说明.md) · [接口与联调](07-optimization/target-design/V0.14_前后端接口与联调验收.md)。承接 T04 已交付能力，新增需求独立评审。
+
 ## 1. 当前有效文件集（后续窗口/Codex优先读取）
 
 | 文件 | 当前有效版本 | 权威范围 | 状态 | 主要依赖 |

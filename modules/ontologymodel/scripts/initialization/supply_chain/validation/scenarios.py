@@ -1,10 +1,10 @@
 """Offline business acceptance. Nothing here runs inside D, C1, C2 or the platform."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 
-def delivered_otd(data, request):
+def latest_commitments(data):
     selection = {}
     for item in data["atp_commitments"]:
         key = item["order_id"]
@@ -12,6 +12,11 @@ def delivered_otd(data, request):
         previous = selection.get(key)
         if previous is None or ordering > (previous["commitment_version"], previous["commitment_id"]):
             selection[key] = item
+    return selection
+
+
+def delivered_otd(data, request):
+    selection = latest_commitments(data)
     ordered = (order for order in data["customer_orders"] if
                (order["plant_id"], order["customer_grade"]) == (request["plant"], request["grade"]))
     eligible = []
@@ -47,14 +52,16 @@ def direct_otd(results, request, *, authorized_scope):
     return row["value"]
 
 
-def stock_sets(data, request):
+def stock_sets(data, request, *, immediate=False):
     observed = request["observation"].removesuffix("Z").replace("T", " ")
     scope = (request["item"], request["plant"])
     balance = [row for row in data["inventory"] if (row["item_id"], row["plant_id"]) == scope
                and row["last_updated"] == observed]
-    inbound = [row for row in data["inventory_inbound"] if (row["item_id"], row["plant_id"]) == scope
-               and row["observed_at"] == observed and row["expected_arrival_date"] <= request["need_date"]
-               and row["status"] in ("SHIPPED", "CONFIRMED")]
+    inbound = [] if immediate else [
+        row for row in data["inventory_inbound"] if (row["item_id"], row["plant_id"]) == scope
+        and row["observed_at"] == observed and row["expected_arrival_date"] <= request["need_date"]
+        and row["status"] in ("SHIPPED", "CONFIRMED")
+    ]
     if any(row["unit"] != request["unit"] for row in balance + inbound):
         raise ValueError("INCOMPATIBLE_UNIT")
     if any(row["reservation_scope"] != "OTHER_DEMANDS" for row in balance):
@@ -74,7 +81,9 @@ def stock_sets(data, request):
     return result
 
 
-def stock_result(sets, need):
+def stock_result(sets, need, *, complete_empty_as_zero=False):
+    if not sets["inbound"] and not complete_empty_as_zero:
+        raise ValueError("UNPROVEN_EMPTY_INBOUND")
     totals = {name: sum(values.values(), Decimal(0)) for name, values in sets.items()}
     current = totals["on_hand"] - totals["reserved"]
     expected = current + totals["inbound"]
@@ -104,14 +113,23 @@ def alternative_facts(data, scenario, stock_request):
     matches = [row for row in data["bom_alternatives"] if row["alternative_id"] == scenario["alternative"]]
     if not matches:
         return (None, None, None, None), None
+    if len(matches) != 1:
+        raise ValueError("AMBIGUOUS_ALTERNATIVE")
     candidate = matches[0]
+    lines = [row for row in data["bom_items"] if row["bom_line_id"] == scenario["line"]]
+    if (len(lines) != 1 or stock_request["plant"] != scenario["plant"] or order["plant_id"] != scenario["plant"]
+            or lines[0]["component_item_id"] != stock_request["item"] or lines[0]["unit"] != stock_request["unit"]):
+        raise ValueError("INCONSISTENT_ALTERNATIVE_SCOPE")
     alternative = candidate["alternate_item_id"]
     approved = (
         candidate["bom_line_id"] == scenario["line"] and candidate["plant_id"] == scenario["plant"]
         and active(candidate, "effective_from", "effective_to") and candidate["status"] == "APPROVED"
     )
-    availability = stock_result(stock_sets(data, {**stock_request, "item": alternative, "unit": candidate["unit"]}), 0)
-    converted = availability["projected"] * Decimal(str(candidate["substitution_ratio"]))
+    # Immediate substitution uses net stock, independent of possible future deliveries.
+    balances = stock_sets(data, {**stock_request, "item": alternative, "plant": scenario["plant"],
+                                 "unit": candidate["unit"]}, immediate=True)
+    net = sum(balances["on_hand"].values()) - sum(balances["reserved"].values())
+    converted = net * Decimal(str(candidate["substitution_ratio"]))
     qualifications = {row["qualification_id"] for row in data["item_suppliers"]
                       if row["item_id"] == alternative and row["plant_id"] == scenario["plant"]
                       and active(row, "valid_from", "valid_to") and row["status"] == "APPROVED"}
@@ -125,33 +143,116 @@ def alternative_facts(data, scenario, stock_request):
     return (approved, converted >= scenario["need"], certificate, permitted), converted
 
 
-def leaf_demand(data, request, *, budget=100):
+def daily_etas(history, purchase):
+    """Require three consecutive daily observations ending at the selected PO snapshot."""
+    keys = ("po_id", "item_id", "plant_id", "supplier_id", "unit", "storage_location")
+    if any(any(row[key] != purchase[key] for key in keys) for row in history):
+        raise ValueError("DIFFERENT_PURCHASE_SCOPE")
+    end = datetime.fromisoformat(purchase["observed_at"])
+    times = [datetime.fromisoformat(row["observed_at"]) for row in history]
+    if len(times) != len(set(times)) or any(t > end for t in times):
+        raise ValueError("INVALID_OBSERVATION")
+    series = dict(zip(times, (row["expected_arrival_date"] for row in history), strict=True))
+    if end in series and series[end] != purchase["expected_arrival_date"]:
+        raise ValueError("INCONSISTENT_CURRENT_ETA")
+    dates = [end - timedelta(days=n) for n in (2, 1, 0)]
+    if not all(day in series for day in dates):
+        return None
+    return tuple(series[day] for day in dates)
+
+
+def bom_versions(data, item, plant, at, *, frozen=None, path=()):
+    return sorted(row["bom_id"] for row in data["bom_headers"] if row["item_id"] == item and row["plant_id"] == plant
+                  and (row["bom_id"] == frozen.get(path) if frozen is not None else
+                       row["status"] == "RELEASED" and row["effective_from"] <= at < row["effective_to"]))
+
+
+def bom_version(data, item, plant, at, *, frozen=None, path=()):
+    versions = bom_versions(data, item, plant, at, frozen=frozen, path=path)
+    if len(versions) != 1:
+        raise ValueError("MISSING_OR_AMBIGUOUS_BOM")
+    return versions[0]
+
+
+def leaf_demand(data, request, *, budget=100, frozen=None, contributions=None):
     at, plant, unit = request["at"], request["plant"], request["unit"]
-    make = {row["item_id"] for row in data["items"] if row["procurement_mode"] == "MAKE"}
+    items = {row["item_id"]: row for row in data["items"]}
+    selected, paths = set(), []
     per_item = {}
     traversed = 0
 
-    def expand(item, amount, visited):
+    def expand(item, amount, visited, path):
         nonlocal traversed
         traversed += 1
         if traversed > budget or item in visited:
             raise ValueError("BOM_CYCLE_OR_BUDGET")
-        versions = [row for row in data["bom_headers"] if row["item_id"] == item and row["plant_id"] == plant
-                    and row["status"] == "RELEASED" and row["effective_from"] <= at < row["effective_to"]]
-        if not versions and item not in make:
+        if item not in items or items[item]["base_unit"] != unit:
+            raise ValueError("INVALID_ITEM_OR_UNIT")
+        if items[item]["procurement_mode"] == "BUY":
             per_item[item] = per_item.get(item, Decimal(0)) + amount
+            paths.append((item, path, amount))
             return
-        if len(versions) != 1:
-            raise ValueError("MISSING_OR_AMBIGUOUS_BOM")
-        children = [row for row in data["bom_items"] if row["bom_id"] == versions[0]["bom_id"]]
+        if items[item]["procurement_mode"] != "MAKE":
+            raise ValueError("UNKNOWN_PROCUREMENT_MODE")
+        selected.add(path)
+        version = bom_version(data, item, plant, at, frozen=frozen, path=path)
+        children = [row for row in data["bom_items"] if row["bom_id"] == version]
         if not children or any(row["unit"] != unit for row in children):
             raise ValueError("EMPTY_OR_INCOMPATIBLE_BOM")
         for line in children:
             factor = Decimal(str(line["quantity_per"])) * (1 + Decimal(str(line["scrap_rate"])))
-            expand(line["component_item_id"], amount * factor, {*visited, item})
+            expand(line["component_item_id"], amount * factor, {*visited, item}, path + (line["bom_line_id"],))
 
-    expand(request["item"], Decimal(str(request["quantity"])), set())
+    expand(request["item"], Decimal(str(request["quantity"])), set(), ())
+    if frozen is not None and selected != frozen.keys():
+        raise ValueError("EXTRANEOUS_FROZEN_PATH")
+    if len({path for _, path, _ in paths}) != len(paths):
+        raise ValueError("DUPLICATE_BOM_PATH")
+    if contributions is not None:
+        contributions.extend(paths)
     return per_item
+
+
+def april_balance(data, request, *, protect_safety):
+    """Independent arithmetic control. No substitution, promise, scheduling or allocation."""
+    from ..business_data.april import AS_OF, PLANT
+
+    orders = [row for row in data["customer_orders"] if row["order_id"] == request["order"]
+              and row["plant_id"] == PLANT and row["created_at"] <= AS_OF]
+    if len(orders) != 1:
+        raise ValueError("UNKNOWN_ORDER")
+    order = orders[0]
+    target = Decimal(order["quantity"])
+    if "change" in request or "quantity" in request:
+        change = request.get("change")
+        if change not in ("SET", "ADD") or type(request.get("quantity")) is not int or request["quantity"] <= 0:
+            raise ValueError("INVALID_CHANGE")
+        target = request["quantity"] + (target if change == "ADD" else Decimal(0))
+
+    def stock(item):
+        records = [r for r in data["inventory"] if r["plant_id"] == PLANT and r["item_id"] == item
+                   and r["last_updated"] == AS_OF and r["reservation_scope"] == "SOURCE_HORIZON"]
+        if len(records) != 1 or records[0]["unit"] != order["unit"]:
+            raise ValueError("INCOMPLETE_APRIL_STOCK")
+        return records[0]
+
+    product = order["item_id"]
+    balance = Decimal(stock(product)["available_qty"])
+    floor = next(Decimal(r["safety_stock"]) for r in data["finished_items"] if r["item_id"] == product)
+    usable = max(balance - floor, 0) if protect_safety else balance
+    need = max(target - usable, Decimal(0))
+    leaves = leaf_demand(data, dict(plant=PLANT, at=order["requested_date"], item=product,
+                                    unit=order["unit"], quantity=need)) if need else {}
+    gaps = {}
+    for item, amount in leaves.items():
+        row = stock(item)
+        if protect_safety:
+            available = Decimal(row["available_qty"])
+        else:
+            available = Decimal(row["on_hand_qty"]) + Decimal(row["in_transit_qty"]) - Decimal(row["reserved_qty"])
+        if amount > available:
+            gaps[item] = amount - available
+    return dict(target=target, production=need, gaps=gaps)
 
 
 def capacity(data, request):

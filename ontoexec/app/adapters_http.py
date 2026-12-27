@@ -43,6 +43,19 @@ class HttpC2Adapter:
         ir = dict(payload.get("query_ir") or payload)
         asset = ctx.get("asset") or {}
         config_ref = asset.get("config_ref") or {}
+        if asset.get("from_a4"):
+            from .c2_inproc import _intent, is_projection, projection_spec, query_spec
+
+            src, wrapped = _intent(payload)
+            if "config" in wrapped and wrapped["config"] != config_ref:
+                raise DeError("VERSION_INCOMPATIBLE", "请求配置与 A4 不符", stage="D2")
+            limit = ctx.get("limit", 100)
+            if is_projection(src):
+                query = projection_spec(src, limit)
+            else:
+                query = query_spec(payload)
+                query["limit"] = min(limit, query["limit"]) if query["operation"] == "LIST" else None
+            ir = {"query": query}
         if "config" not in ir and config_ref.get("key"):
             ir["config"] = {
                 "key": config_ref.get("key"),
@@ -109,10 +122,20 @@ class HttpC2Adapter:
                 detail={"adapter": self.adapter_id, "status": r.status_code},
             )
         if not 200 <= r.status_code < 300:
+            if r.status_code == 409 and len(r.content) <= 1024:
+                try:
+                    reason = r.json()["error"]["code"]
+                except (ValueError, TypeError, KeyError):
+                    reason = None
+                if reason in ("CURSOR_STALE", "COVERAGE_REQUIRED"):
+                    from .c2_inproc import page_conflict
+                    raise page_conflict(reason)
             known_rejections = {
                 400: ("INVALID_REQUEST", "C2 不接受该查询参数"),
                 401: ("AUTHENTICATION_REQUIRED", "C2 未能验证当前身份"),
                 403: ("AUTHORIZATION_DENIED", "C2 未授权此查询范围"),
+                409: ("VERSION_INCOMPATIBLE", "C2 版本、范围或基数发生冲突"),
+                429: ("RESOURCE_LIMIT_EXCEEDED", "C2 查询超过资源限制"),
             }
             if r.status_code in known_rejections:
                 code, message = known_rejections[r.status_code]
@@ -202,6 +225,15 @@ class HttpC2Adapter:
             raise DeError("EXECUTION_ERROR", "C2 执行回执与请求不匹配", stage="D2",
                           detail={"adapter": self.adapter_id})
         key = config.get("key") if isinstance(config.get("key"), dict) else {}
+        page = {}
+        if isinstance(ir.get("query"), dict) and "query_version" in ir["query"]:
+            from .c2_inproc import verified_page
+
+            if (not mapping_revision or meta.get("model") != {
+                    "version": asset.get("version"), "digest": asset.get("digest"),
+                    "activation_revision": asset.get("activation_revision")}):
+                raise DeError("VERSION_INCOMPATIBLE", "A4 与 C2 模型版本不一致", stage="D2")
+            page = verified_page(ir["query"], meta, rows, columns)
         config_ref = (f"{key.get('asset_id', '')}/{key.get('mapping_id', '')}"
                       f"@{config.get('revision', '')}" if key else None)
         return {
@@ -212,6 +244,8 @@ class HttpC2Adapter:
             "duration_ms": duration_ms,
             "c2": {
                 "call_id": meta.get("call_id") if "config" in ir else ir.get("call_id"),
+                **({"reads": meta["reads"]} if "reads" in meta else {}),
+                **page,
                 "config_ref": config_ref,
                 "config": config or None,
                 "scope_ref": scope_ref,

@@ -111,6 +111,9 @@ class CategoryService:
     def validate(self, evidence, object_id, definition):
         return self._validate(evidence, object_id, definition, "validate")[1]
 
+    def authorize_submission(self, evidence, object_id, definition, *, editing):
+        return self._validate(evidence, object_id, definition, "edit" if editing else "create")[1]
+
     def _validate(self, evidence, object_id, definition, action):
         self._allow(evidence, action, self._scope(object_id))
         try:

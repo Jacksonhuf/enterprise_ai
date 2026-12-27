@@ -124,6 +124,8 @@ class PublicDependencies:
             raise C2Error("UNSUPPORTED_MAPPING")
         source_id, source_revision = refs[0].source_id, refs[0].source_revision
         source = self._c1.get_source(evidence, source_id)
+        if not source.get("enabled", True):
+            raise C2Error("RESOURCE_INACTIVE")
         if (source["source_id"], source["revision"], source["kind"]) != (source_id, source_revision, "MYSQL"):
             raise C2Error("DEPENDENCY_CHANGED")
         resources = []

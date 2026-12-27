@@ -89,6 +89,27 @@ class MySQLRelationReader:
     def read_available(self, source: DataSource, location: Relational) -> NativeRelation:
         return self._read(source, location, probe=True)
 
+    def tables(self, source: DataSource, database: str, allowed: frozenset[str]):
+        """Intersect host-approved names with the physical catalog. Never scan unrelated schemas."""
+        if not allowed:
+            return []
+        if type(allowed) is not frozenset or len(allowed) > 1024:
+            raise C1Error("STRUCTURE_UNAVAILABLE")
+        for name in allowed:
+            Relational(database, name, "TABLE", "REFERENCED").validate()
+        with closing(self._connect(source, database)) as connection:
+            connection.start_transaction(isolation_level="REPEATABLE READ", readonly=True)
+            with closing(connection.cursor()) as cursor:
+                if _metadata(cursor, "SELECT DATABASE()", ()) != [(database,)]:
+                    raise C1Error("STRUCTURE_UNAVAILABLE")
+                marks = ",".join("%s" for _ in allowed)
+                rows = _metadata(cursor, "SELECT TABLE_SCHEMA,TABLE_NAME,TABLE_TYPE FROM information_schema.TABLES "
+                                 f"WHERE TABLE_SCHEMA=%s AND TABLE_NAME IN ({marks}) ORDER BY TABLE_NAME",
+                                 (database, *sorted(allowed)))
+        types = {"BASE TABLE": "TABLE", "VIEW": "VIEW"}
+        return [dict(object_name=name, object_type=types[kind]) for schema, name, kind in rows
+                if schema == database and name in allowed and kind in types]
+
     def _read(self, source, location, *, probe):
         target = (location.database, location.object_name)
         with closing(self._connect(source, location.database)) as connection:

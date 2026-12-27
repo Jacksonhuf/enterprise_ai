@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+from time import monotonic
 from typing import Protocol
 
 from pydantic import TypeAdapter, ValidationError
@@ -358,6 +359,10 @@ class C2Service:
             if (type(scope) is Scope and scope.context == context and scope.request == request
                     and self._remaining(scope) > 0):
                 _REF.validate_python(scope.scope_ref, strict=True)
+                if scope.batch_ref is not None or scope.coverage_ref is not None:
+                    _REF.validate_python(scope.batch_ref, strict=True)
+                if scope.coverage_ref is not None:
+                    _REF.validate_python(scope.coverage_ref, strict=True)
                 return scope
         except Exception:
             pass
@@ -365,6 +370,26 @@ class C2Service:
 
     def _remaining(self, scope):
         return (scope.expires_at - self._clock()).total_seconds()
+
+    def authorize_metric_reuse(self, evidence, request):
+        """Recheck the exact approved slice and both principals without fetching the value again."""
+        if type(request) is FactRequest and self._facts is not None:
+            checkpoint = self._fact_checkpoint
+        elif type(request) is ReviewedResultRequest and self._reviewed_results is not None:
+            checkpoint = self._result_checkpoint
+        else:
+            raise AuthorizationDenied()
+        request = _checked(type(request), request)
+        context = self._identity(evidence)
+        self._authorize(evidence, "query", request.config.key)
+        with self._slot(request.config.key) as slot:
+            config, status = self._entry(slot, request.config)
+            binding = status.binding
+            if (slot.current != config.ref.revision or status.status != "ACTIVE" or binding is None
+                    or binding.config != config.ref or not binding.scope_proof_ref):
+                raise C2Error("CONFIG_NOT_ACTIVE")
+            checkpoint(evidence, context, request, config, binding)
+        return True
 
     def execute_reviewed_result(self, evidence, request: ReviewedResultRequest) -> ReviewedResult:
         """Read one reviewed, already materialized value with separate pre-read and read evidence."""
@@ -626,7 +651,67 @@ class C2Service:
             pass
         raise C2Error("FACT_EVIDENCE_UNAVAILABLE")
 
+    def execute_projection(self, evidence, ref, call_id, intent, timeout):
+        """Read-only composition. Every constituent query has its own G1 decision and receipt."""
+        import json
+        from .c2_projection import Projection, project
+        from .c2_sets import SetQuery, query_sets
+
+        ref = _checked(ConfigRef, ref)
+        self._authorize(evidence, "query", ref.key)
+        context = self._identity(evidence)
+        collection = isinstance(intent, dict) and "query_version" in intent
+        spec = (SetQuery if collection else Projection).model_validate(intent)
+        deadline = monotonic() + timeout
+        with self._slot(ref.key, readonly=True) as slot:
+            config, status = self._entry(slot, ref)
+            if slot.current != ref.revision or status.status != "ACTIVE":
+                raise C2Error("CONFIG_NOT_ACTIVE")
+        grants = []
+
+        def grant(query, index):
+            request = QueryRequest(config=ref, call_id=f"{call_id}/{index}", query=query)
+            scope = self._scope(evidence, context, request)
+            grants.append(scope)
+            return scope
+
+        def fetch(scope):
+            if collection:
+                result = self._execute_query(evidence, scope.request, scope, deadline)
+            else:
+                result = self.execute_semantic_query(evidence, scope.request)
+            if result.scope_ref != scope.scope_ref or result.config != status:
+                raise C2Error("QUERY_DENIED")
+            return result
+
+        def read(query, index):
+            scope = grant(query, index)
+            return fetch(scope), frozenset(scope.subjects)
+
+        if collection:
+            mapping = self._fresh(evidence, config).derivation.snapshot.candidate
+            types = {item.item_id: item.datatype for item in mapping.items if item.kind == "DATA_PROPERTY"}
+            result = query_sets(config, spec, types, self._limits, grant, fetch, deadline)
+            result["page"]["query_digest"] = digest(intent)
+        else:
+            result = project(config, spec, self._limits, read, timeout)
+        self._authorize(evidence, "query", ref.key)
+        if self.get_runtime_status(evidence, ref.key) != status or self._identity(evidence) != context:
+            raise C2Error("CONFIG_NOT_ACTIVE")
+        for scope in grants:
+            current = self._scope(evidence, context, scope.request)
+            if self._remaining(scope) <= 0 or not scope.same_access(current):
+                raise C2Error("QUERY_DENIED")
+        if collection and monotonic() >= deadline:
+            raise C2Error("QUERY_TIMEOUT")
+        if len(json.dumps(result, ensure_ascii=False).encode()) > self._limits.response_bytes:
+            raise C2Error("RESULT_BYTES_LIMIT")
+        return result
+
     def execute_semantic_query(self, evidence, request: QueryRequest):
+        return self._execute_query(evidence, request, None, None)
+
+    def _execute_query(self, evidence, request, expected, deadline):
         request = _checked(QueryRequest, request)
         key = request.config.key
         context = self._identity(evidence)
@@ -639,6 +724,8 @@ class C2Service:
             try:
                 _, field = query_terms(config, request.query, self._limits)
                 scope = self._scope(evidence, context, request)
+                if expected is not None and not expected.same_access(scope):
+                    raise C2Error("QUERY_DENIED")
                 if not status.binding.scope_proof_ref:
                     raise C2Error("SCOPE_UNENFORCEABLE")
                 query = compile_query(config, request.query, scope, self._limits)
@@ -646,14 +733,17 @@ class C2Service:
                 remaining = self._remaining(scope)
                 if remaining <= 0:
                     raise C2Error("QUERY_DENIED")
+                if deadline is not None:
+                    remaining = min(remaining, deadline - monotonic())
+                    if remaining <= 0:
+                        raise C2Error("QUERY_TIMEOUT")
                 payload = self._ontop.execute(config, observed.connection, status.binding, query, timeout=remaining)
                 rows = normalize(payload, query, edge=field is not None and field.target is not None)
                 self._fresh(evidence, config)
                 # Rejection applies to the whole response. The DB scope is set before execution.
                 self._verify_result_scope(scope, query, rows)
                 latest_scope = self._scope(evidence, context, request)
-                if (self._remaining(scope) <= 0 or latest_scope.scope_ref != scope.scope_ref
-                        or latest_scope.subjects != scope.subjects or latest_scope.objects != scope.objects):
+                if self._remaining(scope) <= 0 or not scope.same_access(latest_scope):
                     raise C2Error("QUERY_DENIED")
                 count = request.query.operation == "COUNT"
                 size = request.query.limit or self._limits.rows

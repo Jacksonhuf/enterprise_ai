@@ -97,8 +97,9 @@ class ReferenceReader:
         self._b1, self._semantic, self._b2, self._c1 = b1, semantic, b2, c1
         self._b3_category = b3_category
 
-    def resource(self, evidence, target):
-        row = self._c1.describe_resource(evidence, target.resource_id)
+    def resource(self, evidence, target, *, require_enabled=False):
+        row = self._c1.describe_resource(evidence, target.resource_id,
+                                         **({"require_enabled": True} if require_enabled else {}))
         if (row["resource_id"], row["kind"], row["revision"]) != (target.resource_id, target.kind, target.revision):
             raise AuthorizationDenied()
         return dict(row, title=text(row["title"], 160))
@@ -153,7 +154,24 @@ class FormalReferences:
         self._assets, self._effective, self._reader = assets, effective, reader
         self._resource_effectivity, self._compatibility = resource_effectivity, compatibility
 
-    def resolve(self, evidence, use: ReferenceUse, *, versions=None):
+    @property
+    def supports_resources(self):
+        return self._resource_effectivity is not None
+
+    def current_resource(self, evidence, asset_id, resource_id):
+        if not self.supports_resources:
+            raise AuthorizationDenied()
+        active = self._resource_effectivity.read(evidence, resource_id)
+        if (type(active) is not ResourceEffectivity or type(active.reference) is not ResourceReference
+                or active.reference.resource_id != resource_id):
+            raise AuthorizationDenied()
+        current = self.resolve(evidence, ReferenceUse(target=active.reference, mode="EXACT", purpose="A4 context"),
+                               require_enabled=True)
+        if current.asset_id != asset_id or current.activation_revision != active.activation_revision:
+            raise AuthorizationDenied()
+        return current
+
+    def resolve(self, evidence, use: ReferenceUse, *, versions=None, require_enabled=False):
         target = use.target
         ref = binding(target)
         if isinstance(target, ResourceReference):
@@ -168,7 +186,8 @@ class FormalReferences:
                     or active.reference.kind != target.kind):
                 raise AuthorizationDenied()
             compatibility = self._verify_compatibility(evidence, use, active.reference)
-            resource = self._reader.resource(evidence, active.reference)
+            resource = self._reader.resource(evidence, active.reference,
+                                             **({"require_enabled": True} if require_enabled else {}))
             if self._resource_effectivity.read(evidence, target.resource_id) != active:
                 raise AuthorizationDenied()
             return ResolvedReference(asset_id, active.reference, active.activation_revision, compatibility, resource)

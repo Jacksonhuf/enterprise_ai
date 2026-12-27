@@ -1,0 +1,153 @@
+{
+  "application": "SEE_DEPLOYMENT_RECORD",
+  "april_input_sha256": "394a6b355e6dbe6e25cbb17e4863259f7beff598b5d041cbe695d8403eacd1d0",
+  "batch": "t04-sc-p2-mixed-v2",
+  "facts": [
+    "finished_items",
+    "component_items",
+    "customer_orders",
+    "atp_commitments",
+    "inventory",
+    "purchase_orders",
+    "inventory_inbound",
+    "work_center_calendar",
+    "work_center_shifts",
+    "work_center_maintenance_schedule",
+    "production_orders",
+    "operations",
+    "operation_dependencies",
+    "metric_results",
+    "wo_bom_freeze",
+    "purchase_eta_history"
+  ],
+  "files": {
+    "business_data/april-keys.json": "a743ad9eb9261d6800c5e7bf1078e275b0178a10aa2cb37441e5e884550d6b30",
+    "business_data/facts-schema.sql": "f7292790f68ad9ad5725335b68099a18ecaf25043409253d5e495f27b1b742da",
+    "business_data/facts-seed.sql": "eefc4026bcdd4524537fadbd9aeaaf3a1a5989012254d4b612f7a1559f60ea1c",
+    "business_data/source-schema.sql": "dedd138c0b61da6c83c7078d58823a9f8d705b5c26e9a361c86abab89fd56f11",
+    "business_data/source-seed.sql": "37302ec73b66a9aa89a634f1f7668c95dfe36b8e8f22b0fac26b27c12c77d293",
+    "graph_data/neo4j-parameters.json": "f14b6bf7018d14eca41d88538f7300023dae51ac41a8f85c97ba850450a91413",
+    "graph_data/projection.json": "33562326e3a933e358c077f62ff97a0254c74c10cba242153a9c30732f307729",
+    "knowledge/metrics.json": "bf446f099f93a10bb18d2fbeeb6e1ff4d95a6a55e69bf02fdc889d81ca5a254a",
+    "knowledge/rules.json": "b0c0450781558ea59a42ac0ee9f49bf67b75f593f56b88ed63871c30b7487533",
+    "knowledge/workbench.json": "21d286d381e0058455c1c7359f40322377119d76ad224f94ccadb42baced538e",
+    "mappings/catalog.json": "ce410f9ee1c84f40aaa0f459d83acd34dc92cc9083efc0ce1c49cd78860260e4",
+    "metadata/empty-schema-plan.json": "3df45c12ffd7febd27324974cbced3eb6bd918b002907e73953dfb8b1f8e1b25",
+    "metadata/resources.json": "08706c442bfc769f5a81d8c966a91c6f989c2cc367be931a4adf4826ca036000",
+    "ontology/B1_supply_chain_ontology_v1.3.0.ttl": "934c649a3daa015b22e3cfeeb30c23dc87cf4a01efdb52bb075a43e34d85ef50",
+    "scenarios/april.json": "e816044230ccd2a0889c49e232cfc33b3e52d8f54719f8293951f9d6bef0e990",
+    "scenarios/june-oracle.json": "5aea27c26b255556530e0176475fb5edeae2a4cbed9dac158bbc3144ba0bb915",
+    "scenarios/june.json": "e6a8b66597ddb207d6f0c1c2a9390bc8c85ca7d47fd6bfd0073af54154882dbf"
+  },
+  "graph": {
+    "container": "manufacturing-neo4j",
+    "database": null
+  },
+  "graph_sources": [
+    "plants",
+    "storage_locations",
+    "items",
+    "customers",
+    "customer_contracts",
+    "suppliers",
+    "item_suppliers",
+    "quality_certifications",
+    "bom_headers",
+    "bom_items",
+    "bom_alternatives",
+    "work_centers",
+    "work_center_setup_matrix",
+    "routings",
+    "routing_operations",
+    "routing_alternatives",
+    "routing_operation_dependencies"
+  ],
+  "knowledge": "WORKBENCH_INPUTS",
+  "model": {
+    "levels": [
+      "PASSED",
+      "PASSED",
+      "PASSED",
+      "NOT_APPLICABLE"
+    ],
+    "member": "B1_supply_chain_ontology_v1.3.0.ttl",
+    "member_sha256": "934c649a3daa015b22e3cfeeb30c23dc87cf4a01efdb52bb075a43e34d85ef50",
+    "package_sha256": "0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d",
+    "triples": 2202,
+    "types": {
+      "Class": 44,
+      "DatatypeProperty": 286,
+      "ObjectProperty": 78
+    },
+    "version": "1.3.0"
+  },
+  "ontology": {
+    "domain": "supply-chain",
+    "model": "supply-chain",
+    "version": "1.3.0"
+  },
+  "projection_sha256": "af660b9739b483b951cbfb1f33493f526e579dc3be29882f9af74c210e4b0669",
+  "schemas": {
+    "facts": "cognitive_platform_data",
+    "metadata": "cognitive_platform_metadata",
+    "source": "ontology_demo_database"
+  },
+  "slices": {
+    "april": {
+      "keys": "business_data/april-keys.json",
+      "observed_at": "2026-04-02 08:00:00",
+      "plant": "PLANT1",
+      "timezone_assumption": "UTC"
+    },
+    "june": {
+      "fulfilment_cutoff": "2026-07-02 00:00:00",
+      "observation": {
+        "demand_date": "2026-06-10",
+        "end_inclusive": true,
+        "instant": "2026-06-01T00:00:00Z",
+        "timezone": "UTC"
+      },
+      "plants": [
+        "P-N",
+        "P-S"
+      ]
+    }
+  },
+  "source_rows": {
+    "atp_commitments": 52,
+    "bom_alternatives": 6,
+    "bom_headers": 10,
+    "bom_items": 33,
+    "component_items": 21,
+    "customer_contracts": 5,
+    "customer_orders": 44,
+    "customers": 9,
+    "finished_items": 9,
+    "inventory": 46,
+    "inventory_inbound": 17,
+    "item_suppliers": 15,
+    "items": 29,
+    "metric_results": 1,
+    "operation_dependencies": 17,
+    "operations": 30,
+    "plants": 3,
+    "production_orders": 13,
+    "purchase_eta_history": 3,
+    "purchase_orders": 17,
+    "quality_certifications": 8,
+    "routing_alternatives": 2,
+    "routing_operation_dependencies": 12,
+    "routing_operations": 30,
+    "routings": 10,
+    "storage_locations": 6,
+    "suppliers": 10,
+    "wo_bom_freeze": 2,
+    "work_center_calendar": 105,
+    "work_center_maintenance_schedule": 1,
+    "work_center_setup_matrix": 1,
+    "work_center_shifts": 5,
+    "work_centers": 10
+  },
+  "state": "REPRODUCIBLE_INPUT",
+  "version": "2.0.0"
+}
