@@ -199,7 +199,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
     from scripts.poc.abc_val import replenishment_chain_fixture as trial
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ontoexec"))
-    from app import asset_resolver, config as de_config, d3, e, fg_idempotency, fg_support, resolver, store
+    from app import config as de_config, d3, e, fg_idempotency, fg_support, resolver, store
     from app.fg_context import authorization
     from app.fg_json_store import loads_json
 
@@ -233,6 +233,25 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
         token, delegation = live_fg["token"], live_fg["delegation"]
     headers = {"Authorization": "Bearer " + token, "X-Delegation-Token": delegation}
     app = FastAPI()
+    from fastapi import HTTPException, Request
+
+    a4_reads = []
+    a4_override = {}
+
+    @app.get("/api/a4/assets/{asset_id}/context")
+    def a4_context(asset_id: str, request: Request):
+        if (asset_id != config.ref.key.asset_id or any(request.headers.get(k) != v for k, v in headers.items())
+                or request.query_params.get("level") != "EXECUTION_CONTEXT"
+                or request.query_params.get("view") != "CONSUMER"):
+            raise HTTPException(403)
+        a4_reads.append(request.headers.get("X-Request-ID"))
+        return {"level": "EXECUTION_CONTEXT", "asset": {"asset_id": asset_id, "kind": "B1_MODEL",
+                "status": "EFFECTIVE", "version": {"package_version": "1.0.0", "activation_revision": 1}},
+                "professional": {"package_digest": config.dependencies.model_digest}, "execution": {
+                    "status": "COMPATIBLE", "references": {"config_ref": {"asset_id": asset_id,
+                        "mapping_id": config.ref.key.mapping_id, "revision": config.ref.revision,
+                        "digest": config.ref.digest, **a4_override}}}}
+
     mount_c2_http(app, SimpleNamespace(c2_query=c2), SimpleNamespace(a4_evidence=lambda r: identity
                   if all(r.headers.get(k) == v for k, v in headers.items()) else None))
     ref = config.ref.model_dump(mode="json")
@@ -254,17 +273,15 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
             stack.enter_context(patch.object(de_config, "DATA_DIR", Path(folder)))
             stack.enter_context(patch.object(fg_idempotency, "DATA_DIR", Path(folder)))
             stack.enter_context(patch.object(d3, "audit", lambda *_: None))
-            stack.enter_context(patch.object(asset_resolver, "configured", lambda: SimpleNamespace(context=lambda *_: (
-                {"asset": {"kind": "B1_MODEL"}, "execution_readiness": "READY", "execution": {"config_ref": ref}}, "1.0.0"))))
             stack.enter_context(patch.object(resolver, "g1", lambda: SimpleNamespace(decide=lambda *_: {"decision": "ALLOW"})))
-            stack.enter_context(patch.dict(os.environ, {"DE_A4_URL": url, "DE_FG_DOWNSTREAM": "integrated",
+            stack.enter_context(patch.dict(os.environ, {"DE_A4_MODE": "abc", "DE_A4_URL": url, "DE_FG_DOWNSTREAM": "integrated",
                                                       "DE_MODULE_TRACE": "0", "DE_REPLENISHMENT_V12_ASSET": config.ref.key.asset_id}))
             store.init()
             fg_support.ensure_fg_validation_services()
             if mcp:
                 result = invoke_mcp_replenishment(url, token, delegation, trial.ORDER, stack, folder, live_fg=live_fg)
             else:
-                handle = authorization.set(SimpleNamespace(headers=headers, principal=principal))
+                handle = authorization.set(SimpleNamespace(headers={**headers, "X-Request-ID": "fixture-replenishment"}, principal=principal))
                 try:
                     result = e.invoke("replenishment-gap", "v1.2", {"order_id": trial.ORDER, "target_quantity": 50},
                                       channel="INTERNAL_APPLICATION", principal=principal)
@@ -276,7 +293,8 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
             receipts = evidence["c2"]
             task = store.get_task(evidence["task_id"])
             saved = loads_json(task["result"])["data"]
-            check(len(result["data"]["rows"]) == 1 and Decimal(result["data"]["rows"][0][3]) == expected
+            check(len(a4_reads) == 1 and isinstance(a4_reads[0], str) and a4_reads[0]
+                  and len(result["data"]["rows"]) == 1 and Decimal(result["data"]["rows"][0][3]) == expected
                   and evidence["execution_id"] == eid and evidence["upstream"]["source"] == "GOVERNED_C2"
                   and evidence["result_digest"] == d3._digest(saved)
                   and len(receipts) == len({x["call_id"] for x in receipts}) == len(set(resolved)) == 11
@@ -284,6 +302,17 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
                   and all(x["config"] == ref and x["submitted_sparql_digest"] for x in receipts),
                   "Replenishment SQL, C2 receipts and D3 did not agree")
             print(f"PASS: E v1.2 → D → real C2/Ontop/MySQL → same-run D3 {eid}; shortage={expected:.0f}; 11 receipts. Synthetic only.")
+            a4_override["asset_id"] = "b" * 32
+            before = len(resolved)
+            handle = authorization.set(SimpleNamespace(headers={**headers, "X-Request-ID": "fixture-a4-drift"}, principal=principal))
+            try:
+                refused = e.invoke("replenishment-gap", "v1.2", {"order_id": trial.ORDER, "target_quantity": 50},
+                                   channel="INTERNAL_APPLICATION", principal=principal)
+            finally:
+                authorization.reset(handle)
+            check(refused["status"] == "FAILED" and len(a4_reads) == 2 and len(resolved) == before,
+                  "Unexpected C2 read after invalid A4 binding")
+            print("PASS: real A4 HTTP client accepted exact fixture binding and rejected a mismatched asset before C2")
         finally:
             server.should_exit = True
             worker.join(6)
