@@ -2,6 +2,8 @@
 
 ## 2026-12-27：主线合并后的隔离候选
 
+**补货测算同轮对账（合成数据）**：`smoke_linux_c2_fixture.py --run-disposable-fixture --replenishment` 在开发机启动临时 MySQL/Ontop，先核对 11 个选择器的范围，再经 E v1.2 和 D 发起一次测算，走实际 C2 HTTP 路由与服务。`exe_b567be45a462470aa2b401fac73414fe` 返回原料缺口 68，与独立 SQL 一致；D3 的同轮执行 ID、结果摘要、11 个独立查询 ID、映射配置和 SPARQL 摘要均核对通过。身份、A4 执行配置、C2 元数据存储为隔离夹具；不是经 MCP/F/G 触发，也未读取现网业务数据。
+
 **同次 D→C2→D3（合成数据）**：开发机运行 `smoke_linux_c2_fixture.py --run-disposable-fixture --d3`，在 MCP 只读对账之外另发起一次直接 D 关系查询。在该执行内通过真实 C2/Ontop/MySQL 取数，独立 SQL 一致，存储的 D3 执行 ID、C2 配置与调用回执一致，重算结果摘要匹配。正式关系取数不再归因到旧演示数据，缺少匹配回执标记为未核验；净缺口缺回执也不归为演示数据。A4/G1 身份与元数据仍用夹具，本次 D 调用不是经 MCP/F/G 发起的测算，不作完整业务链验收。
 
 **同轮只读链（合成数据）**：开发机使用 `smoke_linux_c2_fixture.py --run-disposable-fixture --mcp` 验证 MCP stdio → Broker → 正式 C2 HTTP 路由与 provider → Ontop → MySQL。查询与独立 SQL 对账，核对精确配置、映射修订、调用 ID 和实际提交 SPARQL 的摘要；越界主体返回拒绝并留下 `QUERY_REJECTED`。身份凭据及资产状态是隔离夹具，未经过 F/G 签发或 D/E 测算，不能与下述 F/G→D/E 测试合并计为一次生产业务运行。

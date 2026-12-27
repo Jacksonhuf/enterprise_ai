@@ -182,6 +182,106 @@ def check_d3_query(url, token, delegation, ref, query, expected):
         print("PASS: one direct D execution → live C2/Ontop/MySQL → matching D3 digest and receipt. Synthetic only.")
 
 
+def check_replenishment(observation, config, binding, adapter, limits, context, expected):
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from fastapi import FastAPI
+    import uvicorn
+
+    from backend.tests.unit.test_be10_c2_runtime import Repository
+    from cognitive_platform.c2_http import mount_c2_http
+    from cognitive_platform.domains.c_resources.c2_model import AuditReceipt, RuntimeStatus, Scope
+    from cognitive_platform.domains.c_resources.c2_service import C2Service
+    from cognitive_platform.domains.g_governance.access_control import AccessControl, Grant
+    from scripts.poc.abc_val import replenishment_chain_fixture as trial
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ontoexec"))
+    from app import asset_resolver, d3, e, fg_support, resolver, store
+    from app.fg_context import authorization
+    from app.fg_json_store import loads_json
+
+    identity = object()
+    identities = SimpleNamespace(authenticate=lambda evidence: context if evidence is identity else None)
+    policy = SimpleNamespace(grant=lambda principal, request: Grant(principal, request.action, request.resource, request.scope))
+    subjects_for = {(q.object_item, q.field_item, q.operation): (subjects, objects)
+                    for q, subjects, objects in trial.query_fixture()}
+    resolved = []
+
+    def scope(evidence, current, request):
+        q = request.query
+        key = (q.object_item, q.field_item, q.operation)
+        if evidence is not identity or current != context or key not in subjects_for:
+            return None
+        subjects, objects = subjects_for[key]
+        resolved.append((request.call_id, q.field_item))
+        return Scope(request, context, "fixture.scope", datetime.now(UTC) + timedelta(seconds=60), subjects, objects)
+
+    repo = Repository(config.ref.key)
+    repo.slot.append(config, RuntimeStatus(ref=config.ref, dependencies=config.dependencies, generator=config.generator,
+                                           obda_digest=config.obda_digest, ontology_digest=config.ontology_digest,
+                                           status="ACTIVE", binding=binding, activation_event_ref="fixture-activation"))
+    repo.slot.select(config.ref.revision)
+    c2 = C2Service(repo, dependencies=SimpleNamespace(observe=lambda *_: observation), ontop=adapter,
+                   access=AccessControl(identities, policy), identities=identities, confirmations=None,
+                   scopes=SimpleNamespace(resolve=scope), limits=limits,
+                   audit=SimpleNamespace(record=lambda _, event: AuditReceipt(ref="fixture-audit", event=event)))
+    token, delegation = (secrets.token_urlsafe(32) for _ in range(2))
+    headers = {"Authorization": "Bearer " + token, "X-Delegation-Token": delegation}
+    app = FastAPI()
+    mount_c2_http(app, SimpleNamespace(c2_query=c2), SimpleNamespace(a4_evidence=lambda r: identity
+                  if all(r.headers.get(k) == v for k, v in headers.items()) else None))
+    ref = config.ref.model_dump(mode="json")
+    principal = {"tenant_id": "42", "user_id": "fixture", "application_id": "fixture"}
+    with socket.socket() as sock, TemporaryDirectory(prefix="replenishment-d3-") as folder, ExitStack() as stack:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        server = uvicorn.Server(uvicorn.Config(app, log_level="critical", access_log=False))
+        worker = Thread(target=server.run, kwargs={"sockets": [sock]})
+        worker.start()
+        try:
+            for _ in range(60):
+                if server.started:
+                    break
+                sleep(.05)
+            check(server.started, "Fixture replenishment HTTP startup failed")
+            stack.enter_context(patch.object(store, "PLATFORM_DB", Path(folder) / "platform.db"))
+            stack.enter_context(patch.object(d3, "audit", lambda *_: None))
+            stack.enter_context(patch.object(asset_resolver, "configured", lambda: SimpleNamespace(context=lambda *_: (
+                {"asset": {"kind": "B1_MODEL"}, "execution_readiness": "READY", "execution": {"config_ref": ref}}, "1.0.0"))))
+            stack.enter_context(patch.object(resolver, "g1", lambda: SimpleNamespace(decide=lambda *_: {"decision": "ALLOW"})))
+            stack.enter_context(patch.dict(os.environ, {"DE_A4_URL": url, "DE_FG_DOWNSTREAM": "integrated",
+                                                      "DE_MODULE_TRACE": "0", "DE_REPLENISHMENT_V12_ASSET": config.ref.key.asset_id}))
+            store.init()
+            fg_support.ensure_fg_validation_services()
+            handle = authorization.set(SimpleNamespace(headers=headers, principal=principal))
+            try:
+                result = e.invoke("replenishment-gap", "v1.2", {"order_id": trial.ORDER, "target_quantity": 50},
+                                  channel="INTERNAL_APPLICATION", principal=principal)
+            finally:
+                authorization.reset(handle)
+            check(result["status"] == "SUCCESS", "Governed fixture service failed: " + str((result.get("error") or {}).get("code")))
+            eid, = result["execution_ids"]
+            evidence = store.get_evidence_by_execution(eid)
+            receipts = evidence["c2"]
+            task = store.get_task(evidence["task_id"])
+            saved = loads_json(task["result"])["data"]
+            check(len(result["data"]["rows"]) == 1 and Decimal(result["data"]["rows"][0][3]) == expected
+                  and evidence["execution_id"] == eid and evidence["upstream"]["source"] == "GOVERNED_C2"
+                  and evidence["result_digest"] == d3._digest(saved)
+                  and len(receipts) == len({x["call_id"] for x in receipts}) == len(set(resolved)) == 11
+                  and {(x["call_id"], x["field_item"]) for x in receipts} == set(resolved)
+                  and all(x["config"] == ref and x["submitted_sparql_digest"] for x in receipts),
+                  "Replenishment SQL, C2 receipts and D3 did not agree")
+            print(f"PASS: E v1.2 → D → real C2/Ontop/MySQL → same-run D3 {eid}; shortage={expected:.0f}; 11 receipts. Synthetic only.")
+        finally:
+            server.should_exit = True
+            worker.join(6)
+
+
 def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False):
     from scripts.poc.abc_val import replenishment_chain_fixture as trial
 
@@ -282,7 +382,7 @@ def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False):
             from cognitive_platform.shared.security_context import CallMode, Principal, PrincipalKind, SecurityContext
             from types import SimpleNamespace
 
-            limits = Limits(timeout=8, rows=10, response_bytes=65536, max_offset=20, scope_iris=10)
+            limits = Limits(timeout=8, rows=100, response_bytes=65536, max_offset=20, scope_iris=10)
             binding = Binding(config=config.ref, validation_ref="fixture.replenishment", instance_ref="fixture.linux",
                               ontop_version="5.5.0", readonly_identity_ref=READER, scope_proof_ref="fixture.scope")
             deployment = Deployment(binding, endpoint, config.obda_digest, config.ontology_digest,
@@ -302,6 +402,7 @@ def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False):
                     check({row["value"].value for row in result} == set(objects), "Replenishment relationship range mismatch")
             check(count == 11, "Missing replenishment source queries")
             print("PASS: 11 governed replenishment selectors exercised over live Ontop/MySQL; independent SQL shortage=68. Synthetic only.")
+            check_replenishment(observation, config, binding, adapter, limits, context, Decimal(rows.stdout.strip()))
             return
         old = poc.ENDPOINT
         try:
