@@ -182,7 +182,7 @@ def check_d3_query(url, token, delegation, ref, query, expected):
         print("PASS: one direct D execution → live C2/Ontop/MySQL → matching D3 digest and receipt. Synthetic only.")
 
 
-def check_replenishment(observation, config, binding, adapter, limits, context, expected, *, mcp=False):
+def check_replenishment(observation, config, binding, adapter, limits, context, expected, *, mcp=False, live_fg=None):
     from datetime import UTC, datetime, timedelta
     from decimal import Decimal
     from types import SimpleNamespace
@@ -229,6 +229,8 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
                    scopes=SimpleNamespace(resolve=scope), limits=limits,
                    audit=SimpleNamespace(record=lambda _, event: AuditReceipt(ref="fixture-audit", event=event)))
     token, delegation = (secrets.token_urlsafe(32) for _ in range(2))
+    if live_fg:
+        token, delegation = live_fg["token"], live_fg["delegation"]
     headers = {"Authorization": "Bearer " + token, "X-Delegation-Token": delegation}
     app = FastAPI()
     mount_c2_http(app, SimpleNamespace(c2_query=c2), SimpleNamespace(a4_evidence=lambda r: identity
@@ -260,7 +262,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
             store.init()
             fg_support.ensure_fg_validation_services()
             if mcp:
-                result = invoke_mcp_replenishment(url, token, delegation, trial.ORDER, stack, folder)
+                result = invoke_mcp_replenishment(url, token, delegation, trial.ORDER, stack, folder, live_fg=live_fg)
             else:
                 handle = authorization.set(SimpleNamespace(headers=headers, principal=principal))
                 try:
@@ -287,7 +289,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
             worker.join(6)
 
 
-def invoke_mcp_replenishment(abc_url, token, delegation, order, stack, folder):
+def invoke_mcp_replenishment(abc_url, token, delegation, order, stack, folder, *, live_fg=None):
     """Exercise the real D/E HTTP contract using an explicitly fake F/G authority."""
     from unittest.mock import patch
 
@@ -305,6 +307,9 @@ def invoke_mcp_replenishment(abc_url, token, delegation, order, stack, folder):
 
     client, proof_delegation = (secrets.token_urlsafe(32) for _ in range(2))
     release, turn = "fixture-release", "fixture-turn"
+    if live_fg:
+        release, turn = live_fg["release"], live_fg["turn"]
+        proof_delegation = live_fg["evidence_delegation"]
     principal = {"actor_user_id": "fixture", "tenant_id": "42", "application_id": "fixture",
                  "application_release_id": release, "turn_id": turn, "audience": "cognitive-business"}
 
@@ -347,7 +352,7 @@ def invoke_mcp_replenishment(abc_url, token, delegation, order, stack, folder):
                      or (credential == proof_delegation and resource.get("type") == "EXECUTION" and action == "evidence.read"))
         return {"decision": "ALLOW" if permitted and request.headers.get("Authorization") == "Bearer " + token else "DENY"}
 
-    fg_url = within_loopback(fg)
+    fg_url = live_fg["url"] if live_fg else within_loopback(fg)
     stack.enter_context(patch.dict(os.environ, {"DE_FG_URL": fg_url, "COGNARA_SERVICE_TOKEN": token}))
     stack.enter_context(patch.object(fg_events, "deliver_staged_completion_events", lambda *_: None))
     # Mount only the production handlers needed for the fixture; stay out of
@@ -377,7 +382,17 @@ def invoke_mcp_replenishment(abc_url, token, delegation, order, stack, folder):
                     proof = call("get_execution_trace", {"execution_id": eid})
                     check(proof["execution_id"] == eid and proof["answer"]["rows"] == result["result"]["rows"],
                           "MCP result and evidence mismatch")
-                    print("PASS: one MCP request traversed the real D/E HTTP handler and read its same-run evidence; F/G authority is a fixture.")
+                    print("PASS: one MCP request traversed D/E HTTP and read same-run evidence; F/G="
+                          + ("live server with isolated signed identity" if live_fg else "simulated callbacks"))
+                    if live_fg:
+                        with httpx.Client(trust_env=False, follow_redirects=False, timeout=8) as http:
+                            revoked = http.delete(fg_url + "/api/v1/cognitive/governance/grants/grant-service",
+                                                  headers={"Authorization": "Bearer demo-admin"})
+                            check(revoked.status_code == 200, "Isolated F/G grant revocation failed")
+                        call("get_execution_trace", {"execution_id": eid}, error_code="SCOPE_DENIED")
+                        call("invoke_business_service", {"service_id": "replenishment-gap", "version": "v1.2",
+                             "arguments": {"order_id": order, "target_quantity": 50}}, error_code="SCOPE_DENIED")
+                        print("PASS: same signed delegations rejected by live F/G after isolated grant revocation")
                     return {**result, "data": result["result"]}
                 finally:
                     proc.stdin.close()
@@ -386,7 +401,7 @@ def invoke_mcp_replenishment(abc_url, token, delegation, order, stack, folder):
             worker.join(5)
 
 
-def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False, mcp_replenishment=False):
+def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False, mcp_replenishment=False, live_fg=None):
     from scripts.poc.abc_val import replenishment_chain_fixture as trial
 
     check((ontop_home / "lib/ontop-cli-5.5.0.jar").is_file(), "Expected Ontop 5.5.0")
@@ -507,7 +522,7 @@ def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False, mcp_replen
             check(count == 11, "Missing replenishment source queries")
             print("PASS: 11 governed replenishment selectors exercised over live Ontop/MySQL; independent SQL shortage=68. Synthetic only.")
             check_replenishment(observation, config, binding, adapter, limits, context, Decimal(rows.stdout.strip()),
-                                mcp=mcp_replenishment)
+                                mcp=mcp_replenishment, live_fg=live_fg)
             return
         old = poc.ENDPOINT
         try:
@@ -531,8 +546,16 @@ if __name__ == "__main__":
     cli.add_argument("--d3", action="store_true", help="Run a separate direct D query with persisted D3 evidence")
     cli.add_argument("--replenishment", action="store_true", help="Exercise all eleven replenishment selectors")
     cli.add_argument("--mcp-replenishment", action="store_true", help="Drive the replenishment case through MCP and D/E HTTP")
+    cli.add_argument("--live-fg-replenishment", action="store_true", help="Read isolated Go test delegations from stdin")
     opts = cli.parse_args()
-    if (opts.replenishment or opts.mcp_replenishment) and (opts.mcp or opts.d3):
+    if (opts.replenishment or opts.mcp_replenishment or opts.live_fg_replenishment) and (opts.mcp or opts.d3):
         cli.error("Replenishment and the single-field MCP/D3 cases run separately")
+    live_fg = None
+    if opts.live_fg_replenishment:
+        import json
+        live_fg = json.load(sys.stdin)
+        if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", live_fg["url"]):
+            cli.error("Expected an isolated loopback F/G test server")
     smoke(opts.ontop_home.resolve(), mcp=opts.mcp or opts.d3, d3_check=opts.d3,
-          replenishment=opts.replenishment or opts.mcp_replenishment, mcp_replenishment=opts.mcp_replenishment)
+          replenishment=opts.replenishment or opts.mcp_replenishment or opts.live_fg_replenishment,
+          mcp_replenishment=opts.mcp_replenishment or opts.live_fg_replenishment, live_fg=live_fg)

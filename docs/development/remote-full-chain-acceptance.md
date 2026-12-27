@@ -2,6 +2,8 @@
 
 ## 2026-12-27：主线合并后的隔离候选
 
+**真实 F/G + 同次 MCP 补货（合成数据）**：在开发机独立测试目录运行 `COGNARA_REQUIRE_DISPOSABLE_ONTOP=1 go test -count=1 -v ./internal/platform/api -run '^TestMCPWithLiveFGAndOntopFixture$'`（需具备本机 Ontop/MySQL 及 Python 联合依赖）。独立 F/G 使用临时签发密钥和应用状态，签发后验证委托并执行服务和证据授权。执行 `exe_1d3e96a72aee4d10b9a1019886cf2af2` 返回 68，与独立 SQL 一致并绑定 11 条 C2 回执。仅在该 F/G 测试实例撤销 `grant-service` 后，重新使用同一批委托，MCP 测算及此前证据回查均被拒绝。A4 回读配置、C2 元数据/范围由隔离夹具绑定，源表为合成；无公网、客户业务数据或正式 A4 发布验收。未对共享服务签发、撤权或切流。
+
 **MCP 同次补货（合成数据）**：在开发机运行 `smoke_linux_c2_fixture.py --run-disposable-fixture --mcp-replenishment`。同一个执行 `exe_d17b3805b81c438d9e8e2a5263f50837` 贯穿 MCP stdio/Broker → D/E 正式 HTTP 处理器 → v1.2 补货规则 → C2/Ontop/临时 MySQL；返回 68，与独立 SQL 一致。通过 MCP 回读的同轮 D3 与测算返回相符，持久化证据绑定 11 条唯一 C2 回执。F/G 内部身份与权限回调、A4 配置和 C2 元数据仍为隔离夹具；不以本次结果声称实际 F/G 签发、真实业务数据或公网端到端已验收。
 
 **补货测算同轮对账（合成数据）**：`smoke_linux_c2_fixture.py --run-disposable-fixture --replenishment` 在开发机启动临时 MySQL/Ontop，先核对 11 个选择器的范围，再经 E v1.2 和 D 发起一次测算，走实际 C2 HTTP 路由与服务。`exe_b567be45a462470aa2b401fac73414fe` 返回原料缺口 68，与独立 SQL 一致；D3 的同轮执行 ID、结果摘要、11 个独立查询 ID、映射配置和 SPARQL 摘要均核对通过。身份、A4 执行配置、C2 元数据存储为隔离夹具；不是经 MCP/F/G 触发，也未读取现网业务数据。
