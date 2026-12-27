@@ -17,6 +17,15 @@ from smoke_http import check_order_fact
 
 TOOLS = {"describe_relational_queries", "query_relational_facts"}
 PURPOSES = ("application_configuration", "application_turn")
+DE_CANDIDATE_PORTS = (18035, 18036)
+
+
+def check_target(config, *, de_port, fg_port, release):
+    if (de_port not in DE_CANDIDATE_PORTS or not 1 <= fg_port <= 65535
+            or config["de_url"] != f"http://127.0.0.1:{de_port}"
+            or config["abc_url"] != "http://127.0.0.1:18082" or config["release_id"] != release
+            or not config["turn_id"] or set(config["tools"]) != TOOLS):
+        raise ValueError("Expected the loopback read-only candidate configuration")
 
 
 def check_identity(broker, fg_port, expected, *, post=httpx.post):
@@ -43,6 +52,8 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--config", type=Path, required=True)
     cli.add_argument("--fg-port", type=int, default=18081)
+    cli.add_argument("--de-port", type=int, choices=DE_CANDIDATE_PORTS, default=18035,
+                     help="Select the expected isolated D/E candidate; must match the private config")
     cli.add_argument("--tenant", required=True)
     cli.add_argument("--actor", required=True)
     cli.add_argument("--application", required=True)
@@ -55,10 +66,7 @@ def main():
             if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_size > 262144:
                 raise ValueError("Expected a bounded private configuration file")
             config = strict_json(stream.read())
-        if (not 1 <= args.fg_port <= 65535 or config["de_url"] != "http://127.0.0.1:18035"
-                or config["abc_url"] != "http://127.0.0.1:18082" or config["release_id"] != args.release
-                or not config["turn_id"] or set(config["tools"]) != TOOLS):
-            raise ValueError("Expected the loopback read-only candidate configuration")
+        check_target(config, de_port=args.de_port, fg_port=args.fg_port, release=args.release)
         broker = Broker(config)
         check_identity(broker, args.fg_port, {"tenant_id": args.tenant, "actor_user_id": args.actor,
                        "application_id": args.application, "application_release_id": args.release,

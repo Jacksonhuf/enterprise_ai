@@ -48,3 +48,18 @@ def test_checks_every_delegation_against_trusted_introspection(monkeypatch, faul
     else:
         module.check_identity(broker, 18081, expected, post=post)
     assert calls == list(module.PURPOSES)
+
+
+@pytest.mark.parametrize("selected,configured,passes", [
+    (18035, 18035, True), (18036, 18036, True), (18036, 18035, False),
+    (18036, 8033, False), (8033, 8033, False),
+])
+def test_trial_checks_explicit_candidate_and_rejects_shared_service(monkeypatch, selected, configured, passes):
+    module = load(monkeypatch)
+    config = dict(de_url=f"http://127.0.0.1:{configured}", abc_url="http://127.0.0.1:18082",
+                  release_id="r", turn_id="t", tools=sorted(module.TOOLS))
+    if passes:
+        module.check_target(config, de_port=selected, fg_port=18081, release="r")
+    else:
+        with pytest.raises(ValueError):
+            module.check_target(config, de_port=selected, fg_port=18081, release="r")
