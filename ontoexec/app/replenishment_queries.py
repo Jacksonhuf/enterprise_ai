@@ -1,6 +1,7 @@
 """Read complete, bounded C2 facts for a single replenishment execution."""
 import re
 from dataclasses import dataclass, field
+from hashlib import sha256
 from typing import Any
 
 from .adapters_http import HttpC2Adapter
@@ -42,10 +43,13 @@ class ReplenishmentQueries:
         from .module_trace import record, timed
 
         clock = timed()
-        request_call_id = re.sub(
-            r'[^A-Za-z0-9._-]', '-',
-            f'{call_id}-replenishment-{len(self.receipts) + 1}',
-        )[:128]
+        suffix = f'-replenishment-{len(self.receipts) + 1}'
+        prefix = re.sub(r'[^A-Za-z0-9._-]', '-', call_id)
+        budget = 128 - len(suffix)
+        if len(prefix) > budget:
+            marker = sha256(call_id.encode()).hexdigest()[:24]
+            prefix = prefix[:budget - len(marker) - 1] + '-' + marker
+        request_call_id = prefix + suffix
         try:
             result = self.adapter.execute({'query_ir': {'query': query}}, {
                 **self.context, 'call_id': request_call_id,
@@ -58,6 +62,7 @@ class ReplenishmentQueries:
         if (not isinstance(receipt, dict) or receipt.get('config') != config
                 or receipt.get('has_more') is not False or not receipt.get('scope_ref')
                 or (self.strict_receipts and (receipt.get('call_id') != request_call_id
+                    or type(receipt.get('mapping_revision')) is not int or receipt['mapping_revision'] < 1
                     or (self.receipts and any(receipt.get(key) != self.receipts[0].get(key)
                                                for key in ('scope_ref', 'mapping_revision')))))):
             record("C2", "semantic_query", input={"query": query, "call_id": request_call_id},

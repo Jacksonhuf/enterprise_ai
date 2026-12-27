@@ -179,7 +179,8 @@ def test_denied_or_missing_order_stops_before_reading_other_facts(order, code, s
 
 
 @pytest.mark.parametrize("problem", ["missing-row", "missing-bom", "missing-stock", "invalid-quantity",
-                                      "mixed-version", "mixed-plant", "mixed-snapshot", "partial", "wrong-scope"])
+                                      "mixed-version", "mixed-plant", "mixed-snapshot", "partial", "wrong-scope",
+                                      "unversioned-first-receipt", "mapping-revision-drift"])
 def test_facts_fail_closed_even_at_zero_production(problem, scoped_c2):
     facts, meta = scoped_c2.facts, scoped_c2.metadata_override
     selected_bom = ref("bom-line", "FG_C300_1")
@@ -201,10 +202,26 @@ def test_facts_fail_closed_even_at_zero_production(problem, scoped_c2):
         meta["bom-line.bom_version"] = {"has_more": True}
     elif problem == "wrong-scope":
         meta["bom-line.bom_version"] = {"scope_ref": "scope-b"}
+    elif problem == "unversioned-first-receipt":
+        meta["orders"] = {"mapping_revision": None}
+    elif problem == "mapping-revision-drift":
+        meta["bom-line.bom_version"] = {"mapping_revision": 4}
     with pytest.raises(DeError) as result:
         RuleAdapter().evaluate(GOVERNED_RULE_REF, {"order_id": "SO1004", "target_quantity": 10}, scoped_c2.ctx)
     assert result.value.code == "EXECUTION_ERROR"
     assert "secret-provider" not in result.value.message
+
+
+def test_long_call_id_preserves_distinct_c2_receipts(scoped_c2):
+    scoped_c2.ctx["call_id"] = "mcp:" + "x" * 180
+    result = RuleAdapter().evaluate(GOVERNED_RULE_REF, {"order_id": "SO1002", "target_quantity": 350}, scoped_c2.ctx)
+    ids = [receipt["call_id"] for receipt in result["detail"]["c2_receipts"]]
+    assert len(ids) == len(set(ids)) == 11
+    assert all(len(call_id) <= 128 and call_id.endswith(f"-replenishment-{i}")
+               for i, call_id in enumerate(ids, 1))
+    scoped_c2.ctx["call_id"] += "-other-read-group"
+    again = RuleAdapter().evaluate(GOVERNED_RULE_REF, {"order_id": "SO1002", "target_quantity": 350}, scoped_c2.ctx)
+    assert set(ids).isdisjoint(receipt["call_id"] for receipt in again["detail"]["c2_receipts"])
 
 
 def test_v12_service_never_uses_fixture_and_retains_governed_evidence(registry, scoped_c2, monkeypatch):
