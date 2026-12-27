@@ -202,7 +202,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
         AssetVersion, ConsumerDependency, LifecycleEvent, LifecycleStatus, ProfessionalVersion,
     )
     from cognitive_platform.domains.b_cognition.b1_model import Model
-    from cognitive_platform.domains.c_resources.c2_model import AuditReceipt, RuntimeStatus, Scope
+    from cognitive_platform.domains.c_resources.c2_model import ActivationConfirmation, AuditReceipt, C2Error, Scope
     from cognitive_platform.domains.c_resources.c2_service import C2Service
     from cognitive_platform.domains.g_governance.access_control import AccessControl, Grant
     from scripts.poc.abc_val import replenishment_chain_fixture as trial
@@ -229,14 +229,37 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
         return Scope(request, context, "fixture.scope", datetime.now(UTC) + timedelta(seconds=60), subjects, objects)
 
     repo = Repository(config.ref.key)
-    repo.slot.append(config, RuntimeStatus(ref=config.ref, dependencies=config.dependencies, generator=config.generator,
-                                           obda_digest=config.obda_digest, ontology_digest=config.ontology_digest,
-                                           status="ACTIVE", binding=binding, activation_event_ref="fixture-activation"))
-    repo.slot.select(config.ref.revision)
+    confirmation = object()
+    events = []
+
+    def confirm(evidence, ref, current, proof):
+        if evidence is identity and proof is confirmation and ref == config.ref and current is None:
+            return ActivationConfirmation(config=ref, expected_current=current, actor_ref="fixture-operator",
+                                          confirmation_ref="fixture-confirmation")
+        return None
+
+    def audit(_, event):
+        events.append(event)
+        return AuditReceipt(ref=f"fixture-audit-{len(events)}", event=event)
+
     c2 = C2Service(repo, dependencies=SimpleNamespace(observe=lambda *_: observation), ontop=adapter,
-                   access=AccessControl(identities, policy), identities=identities, confirmations=None,
-                   scopes=SimpleNamespace(resolve=scope), limits=limits,
-                   audit=SimpleNamespace(record=lambda _, event: AuditReceipt(ref="fixture-audit", event=event)))
+                   access=AccessControl(identities, policy), identities=identities,
+                   confirmations=SimpleNamespace(verify=confirm), scopes=SimpleNamespace(resolve=scope),
+                   limits=limits, audit=SimpleNamespace(record=audit))
+    prepared = c2.prepare_runtime_config(identity, config.ref.key)
+    check(prepared.status == "PREPARED" and prepared.ref == config.ref, "Prepared C2 configuration mismatch")
+    try:
+        c2.activate_runtime_config(identity, config.ref, expected_current=None, confirmation=confirmation)
+    except C2Error as exc:
+        check(exc.code == "CONFIG_NOT_VALIDATED", "Unexpected early C2 activation failure")
+    else:
+        raise RuntimeError("Unvalidated C2 configuration was activated")
+    validated = c2.validate_runtime_config(identity, config.ref)
+    check(validated.status == "VALIDATED" and validated.binding == binding, "C2 validation did not bind Ontop")
+    active = c2.activate_runtime_config(identity, config.ref, expected_current=None, confirmation=confirmation)
+    check(active.status == "ACTIVE" and active.binding == binding and active.activation_event_ref
+          and any(event.kind == "ACTIVATION_AUTHORIZED" for event in events), "C2 activation proof missing")
+    print("PASS: C2Service prepared, rejected early activation, validated live Ontop and activated with audit")
     token, delegation = (secrets.token_urlsafe(32) for _ in range(2))
     if live_fg:
         token, delegation = live_fg["token"], live_fg["delegation"]
