@@ -2,6 +2,8 @@
 
 ## 2026-12-27：主线合并后的隔离候选
 
+**自主联调补充（与现网验收分开）**：开发机已复跑 `TestMCPWithLiveFGDEFixture`，真实 stdio/Broker、F/G 与 D/E 进程在同一次合成补货中关联执行和 D3 证据，另一租户与撤销后的旧委托均被拒。另使用 `deployment/local/smoke_linux_c2_fixture.py --run-disposable-fixture` 启动独立 MySQL 与回环 Ontop 5.5.0，校验合成事实的独立 SQL 回读、仅 SELECT 账号写入拒绝以及五个受控 C2 编译/执行用例，完成后清理临时进程与数据。两条测试尚不是同一次链路：前者 A4 为夹具，后者验证真实关系引擎但输入是合成表且未经过完整 A4/F/G。未使用线上身份、凭据或业务表来跑上述用例，不作公网放行依据。
+
 - 已部署主线 `f3ab88ea727e8a35c525771835b28f943f15e0f9` 的独立代码目录。`cognara-planning-main-f3ab88e.service` 仅监听 `127.0.0.1:18035`；候选使用独立 SQLite 副本，`quick_check` 通过，合成测算开关关闭。现网和原 `18034` 候选未切换。回退本次运行变更只需停止新增单元：`systemctl stop cognara-planning-main-f3ab88e.service`，不改现网或数据库。
 - 已在服务器分别通过 MCP 97 项、D/E 29 项、ABC 87 项定向测试。临时回环 HTTP 实测无凭据 401，测试凭据可完成握手和列出 12 个工具；这不验证真实业务授权或数据。
 - 本轮复核：`18035` 无凭据发现/执行均 401；ABC C2 无委托 403、C1 图能力 404；候选服务库只有 `replenishment-gap@v1.1` 已发布。公网 `POST /mcp` 仍为 `200 text/html`。未发现部署手册约定的三份 MCP 私有配置文件。保持现网及授权不变，禁止把入口握手或旧补货版本标记为规划服务验收。
