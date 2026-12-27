@@ -182,7 +182,7 @@ def check_d3_query(url, token, delegation, ref, query, expected):
         print("PASS: one direct D execution → live C2/Ontop/MySQL → matching D3 digest and receipt. Synthetic only.")
 
 
-def check_replenishment(observation, config, binding, adapter, limits, context, expected):
+def check_replenishment(observation, config, binding, adapter, limits, context, expected, *, mcp=False):
     from datetime import UTC, datetime, timedelta
     from decimal import Decimal
     from types import SimpleNamespace
@@ -199,7 +199,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
     from scripts.poc.abc_val import replenishment_chain_fixture as trial
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ontoexec"))
-    from app import asset_resolver, d3, e, fg_support, resolver, store
+    from app import asset_resolver, config as de_config, d3, e, fg_idempotency, fg_support, resolver, store
     from app.fg_context import authorization
     from app.fg_json_store import loads_json
 
@@ -249,6 +249,8 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
                 sleep(.05)
             check(server.started, "Fixture replenishment HTTP startup failed")
             stack.enter_context(patch.object(store, "PLATFORM_DB", Path(folder) / "platform.db"))
+            stack.enter_context(patch.object(de_config, "DATA_DIR", Path(folder)))
+            stack.enter_context(patch.object(fg_idempotency, "DATA_DIR", Path(folder)))
             stack.enter_context(patch.object(d3, "audit", lambda *_: None))
             stack.enter_context(patch.object(asset_resolver, "configured", lambda: SimpleNamespace(context=lambda *_: (
                 {"asset": {"kind": "B1_MODEL"}, "execution_readiness": "READY", "execution": {"config_ref": ref}}, "1.0.0"))))
@@ -257,12 +259,15 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
                                                       "DE_MODULE_TRACE": "0", "DE_REPLENISHMENT_V12_ASSET": config.ref.key.asset_id}))
             store.init()
             fg_support.ensure_fg_validation_services()
-            handle = authorization.set(SimpleNamespace(headers=headers, principal=principal))
-            try:
-                result = e.invoke("replenishment-gap", "v1.2", {"order_id": trial.ORDER, "target_quantity": 50},
-                                  channel="INTERNAL_APPLICATION", principal=principal)
-            finally:
-                authorization.reset(handle)
+            if mcp:
+                result = invoke_mcp_replenishment(url, token, delegation, trial.ORDER, stack, folder)
+            else:
+                handle = authorization.set(SimpleNamespace(headers=headers, principal=principal))
+                try:
+                    result = e.invoke("replenishment-gap", "v1.2", {"order_id": trial.ORDER, "target_quantity": 50},
+                                      channel="INTERNAL_APPLICATION", principal=principal)
+                finally:
+                    authorization.reset(handle)
             check(result["status"] == "SUCCESS", "Governed fixture service failed: " + str((result.get("error") or {}).get("code")))
             eid, = result["execution_ids"]
             evidence = store.get_evidence_by_execution(eid)
@@ -282,7 +287,106 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
             worker.join(6)
 
 
-def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False):
+def invoke_mcp_replenishment(abc_url, token, delegation, order, stack, folder):
+    """Exercise the real D/E HTTP contract using an explicitly fake F/G authority."""
+    from unittest.mock import patch
+
+    from fastapi import FastAPI, Request
+    import uvicorn
+
+    from app import fg_api, fg_events
+    from app.fg_sync_runtime import service_runtime
+
+    # FastAPI resolves annotations against module globals.
+    root = Path(__file__).resolve().parents[2] / "business-mcp"
+    sys.path[:0] = [str(root), str(root / "tools")]
+    from business_mcp.mcp_broker import Broker, serve
+    from smoke_shared_demo import envelopes
+
+    client, proof_delegation = (secrets.token_urlsafe(32) for _ in range(2))
+    release, turn = "fixture-release", "fixture-turn"
+    principal = {"actor_user_id": "fixture", "tenant_id": "42", "application_id": "fixture",
+                 "application_release_id": release, "turn_id": turn, "audience": "cognitive-business"}
+
+    def within_loopback(app):
+        listener = stack.enter_context(socket.socket())
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        server = uvicorn.Server(uvicorn.Config(app, log_level="critical", access_log=False))
+        worker = Thread(target=server.run, kwargs={"sockets": [listener]})
+        worker.start()
+
+        def stop_server():
+            server.should_exit = True
+            worker.join(8)
+
+        stack.callback(stop_server)
+        for _ in range(60):
+            if server.started:
+                return f"http://127.0.0.1:{listener.getsockname()[1]}"
+            sleep(.05)
+        raise RuntimeError("Fixture HTTP service unavailable")
+
+    fg = FastAPI()
+    allowed = {"application_turn": delegation, "evidence_read": proof_delegation}
+
+    @fg.post("/internal/v1/identity/introspect")
+    def introspect(request: Request, body: dict):
+        active = (request.headers.get("Authorization") == "Bearer " + token
+                  and body.get("audience") == "cognitive-business" and body.get("purpose") in allowed
+                  and request.headers.get("X-Delegation-Token") == allowed[body["purpose"]])
+        return {"active": active, "principal_context": {**principal, "purpose": body.get("purpose")} if active else {}}
+
+    @fg.post("/internal/v1/authorization/check")
+    def authorize(request: Request, body: dict):
+        resource = body.get("resource", {})
+        action = body.get("action")
+        credential = request.headers.get("X-Delegation-Token")
+        permitted = ((credential == delegation and resource.get("type") == "SERVICE" and
+                      resource.get("id") == "replenishment-gap" and action == "service.invoke")
+                     or (credential == proof_delegation and resource.get("type") == "EXECUTION" and action == "evidence.read"))
+        return {"decision": "ALLOW" if permitted and request.headers.get("Authorization") == "Bearer " + token else "DENY"}
+
+    fg_url = within_loopback(fg)
+    stack.enter_context(patch.dict(os.environ, {"DE_FG_URL": fg_url, "COGNARA_SERVICE_TOKEN": token}))
+    stack.enter_context(patch.object(fg_events, "deliver_staged_completion_events", lambda *_: None))
+    # Mount only the production handlers needed for the fixture; stay out of
+    # production startup/background workers and use the private execution store.
+    de = FastAPI()
+    de.post("/internal/v1/service-executions")(fg_api.invoke)
+    de.get("/internal/v1/executions/{execution_id}/evidence")(fg_api.execution_evidence)
+    stack.enter_context(service_runtime())
+    url = within_loopback(de)
+    broker = Broker(dict(de_url=url, abc_url=abc_url, service_token=token, client_token=client,
+                         expires_at=int(time()) + 60, release_id=release, turn_id=turn, delegations=allowed,
+                         tools=["invoke_business_service", "get_execution_trace"],
+                         service_refs=[{"service_id": "replenishment-gap", "version": "v1.2"}]))
+    with serve(broker, 0) as response:
+        worker = Thread(target=response.serve_forever, kwargs={"poll_interval": .025})
+        worker.start()
+        try:
+            env = {**os.environ, "COGNARA_MCP_CLIENT_TOKEN": client, "COGNARA_MCP_CLIENT_TOKEN_FILE": "",
+                   "COGNARA_MCP_BROKER_URL": f"http://127.0.0.1:{response.server_port}"}
+            with subprocess.Popen([sys.executable, "-m", "business_mcp.mcp_server"], cwd=root, env=env,
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
+                try:
+                    call = envelopes(proc)
+                    result = call("invoke_business_service", {"service_id": "replenishment-gap", "version": "v1.2",
+                                  "arguments": {"order_id": order, "target_quantity": 50}})
+                    eid, = result["execution_ids"]
+                    proof = call("get_execution_trace", {"execution_id": eid})
+                    check(proof["execution_id"] == eid and proof["answer"]["rows"] == result["result"]["rows"],
+                          "MCP result and evidence mismatch")
+                    print("PASS: one MCP request traversed the real D/E HTTP handler and read its same-run evidence; F/G authority is a fixture.")
+                    return {**result, "data": result["result"]}
+                finally:
+                    proc.stdin.close()
+        finally:
+            response.shutdown()
+            worker.join(5)
+
+
+def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False, mcp_replenishment=False):
     from scripts.poc.abc_val import replenishment_chain_fixture as trial
 
     check((ontop_home / "lib/ontop-cli-5.5.0.jar").is_file(), "Expected Ontop 5.5.0")
@@ -402,7 +506,8 @@ def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False):
                     check({row["value"].value for row in result} == set(objects), "Replenishment relationship range mismatch")
             check(count == 11, "Missing replenishment source queries")
             print("PASS: 11 governed replenishment selectors exercised over live Ontop/MySQL; independent SQL shortage=68. Synthetic only.")
-            check_replenishment(observation, config, binding, adapter, limits, context, Decimal(rows.stdout.strip()))
+            check_replenishment(observation, config, binding, adapter, limits, context, Decimal(rows.stdout.strip()),
+                                mcp=mcp_replenishment)
             return
         old = poc.ENDPOINT
         try:
@@ -425,7 +530,9 @@ if __name__ == "__main__":
     cli.add_argument("--mcp", action="store_true", help="Also exercise a real MCP query and C2 audit receipt")
     cli.add_argument("--d3", action="store_true", help="Run a separate direct D query with persisted D3 evidence")
     cli.add_argument("--replenishment", action="store_true", help="Exercise all eleven replenishment selectors")
+    cli.add_argument("--mcp-replenishment", action="store_true", help="Drive the replenishment case through MCP and D/E HTTP")
     opts = cli.parse_args()
-    if opts.replenishment and (opts.mcp or opts.d3):
+    if (opts.replenishment or opts.mcp_replenishment) and (opts.mcp or opts.d3):
         cli.error("Replenishment and the single-field MCP/D3 cases run separately")
-    smoke(opts.ontop_home.resolve(), mcp=opts.mcp or opts.d3, d3_check=opts.d3, replenishment=opts.replenishment)
+    smoke(opts.ontop_home.resolve(), mcp=opts.mcp or opts.d3, d3_check=opts.d3,
+          replenishment=opts.replenishment or opts.mcp_replenishment, mcp_replenishment=opts.mcp_replenishment)

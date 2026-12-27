@@ -2,6 +2,8 @@
 
 ## 2026-12-27：主线合并后的隔离候选
 
+**MCP 同次补货（合成数据）**：在开发机运行 `smoke_linux_c2_fixture.py --run-disposable-fixture --mcp-replenishment`。同一个执行 `exe_d17b3805b81c438d9e8e2a5263f50837` 贯穿 MCP stdio/Broker → D/E 正式 HTTP 处理器 → v1.2 补货规则 → C2/Ontop/临时 MySQL；返回 68，与独立 SQL 一致。通过 MCP 回读的同轮 D3 与测算返回相符，持久化证据绑定 11 条唯一 C2 回执。F/G 内部身份与权限回调、A4 配置和 C2 元数据仍为隔离夹具；不以本次结果声称实际 F/G 签发、真实业务数据或公网端到端已验收。
+
 **补货测算同轮对账（合成数据）**：`smoke_linux_c2_fixture.py --run-disposable-fixture --replenishment` 在开发机启动临时 MySQL/Ontop，先核对 11 个选择器的范围，再经 E v1.2 和 D 发起一次测算，走实际 C2 HTTP 路由与服务。`exe_b567be45a462470aa2b401fac73414fe` 返回原料缺口 68，与独立 SQL 一致；D3 的同轮执行 ID、结果摘要、11 个独立查询 ID、映射配置和 SPARQL 摘要均核对通过。身份、A4 执行配置、C2 元数据存储为隔离夹具；不是经 MCP/F/G 触发，也未读取现网业务数据。
 
 **同次 D→C2→D3（合成数据）**：开发机运行 `smoke_linux_c2_fixture.py --run-disposable-fixture --d3`，在 MCP 只读对账之外另发起一次直接 D 关系查询。在该执行内通过真实 C2/Ontop/MySQL 取数，独立 SQL 一致，存储的 D3 执行 ID、C2 配置与调用回执一致，重算结果摘要匹配。正式关系取数不再归因到旧演示数据，缺少匹配回执标记为未核验；净缺口缺回执也不归为演示数据。A4/G1 身份与元数据仍用夹具，本次 D 调用不是经 MCP/F/G 发起的测算，不作完整业务链验收。
