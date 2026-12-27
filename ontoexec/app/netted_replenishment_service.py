@@ -106,7 +106,7 @@ def evaluate_netted_rule(inputs: dict, ctx: dict) -> dict:
             raise ValueError("qualification coverage is not complete")
         snapshot = facts["snapshot"]
         if not isinstance(snapshot, datetime) or snapshot.utcoffset() is None:
-            snapshot = snapshot.astimezone(timezone.utc)
+            raise ValueError("Missing unambiguous primary inventory snapshot")
         if required is None:
             required = snapshot.date()
         base_c2 = list(known_raw["detail"].get("c2_receipts") or [])
@@ -133,8 +133,13 @@ def evaluate_netted_rule(inputs: dict, ctx: dict) -> dict:
         stocks = []
         for item in facts["inventory"]:
             units = alternate_units.get(item["item_id"], set())
-            uom = next(iter(units)) if len(units) == 1 else ("AMBIGUOUS_UNIT" if units else "UNSPECIFIED")
-            stocks.append(AlternateStock(item["stock_id"], item["item_id"], uom, item["plant_id"], snapshot, item["available"]))
+            if not units:
+                continue
+            uom = next(iter(units)) if len(units) == 1 else "AMBIGUOUS_UNIT"
+            observed = datetime.fromisoformat(item["updated"])
+            if observed.tzinfo is None:
+                observed = observed.replace(tzinfo=timezone.utc)
+            stocks.append(AlternateStock(item["stock_id"], item["item_id"], uom, item["plant_id"], observed, item["available"]))
         stock_receipts = tuple(receipt.get("call_id") for receipt in base_c2
                                if isinstance(receipt, dict) and isinstance(receipt.get("call_id"), str))
         projection = execute_substitution(
