@@ -2,6 +2,8 @@
 
 ## 2026-12-27：主线合并后的隔离候选
 
+**同次 D→C2→D3（合成数据）**：开发机运行 `smoke_linux_c2_fixture.py --run-disposable-fixture --d3`，在 MCP 只读对账之外另发起一次直接 D 关系查询。在该执行内通过真实 C2/Ontop/MySQL 取数，独立 SQL 一致，存储的 D3 执行 ID、C2 配置与调用回执一致，重算结果摘要匹配。正式关系取数不再归因到旧演示数据，缺少匹配回执标记为未核验；净缺口缺回执也不归为演示数据。A4/G1 身份与元数据仍用夹具，本次 D 调用不是经 MCP/F/G 发起的测算，不作完整业务链验收。
+
 **同轮只读链（合成数据）**：开发机使用 `smoke_linux_c2_fixture.py --run-disposable-fixture --mcp` 验证 MCP stdio → Broker → 正式 C2 HTTP 路由与 provider → Ontop → MySQL。查询与独立 SQL 对账，核对精确配置、映射修订、调用 ID 和实际提交 SPARQL 的摘要；越界主体返回拒绝并留下 `QUERY_REJECTED`。身份凭据及资产状态是隔离夹具，未经过 F/G 签发或 D/E 测算，不能与下述 F/G→D/E 测试合并计为一次生产业务运行。
 
 **自主联调补充（与现网验收分开）**：开发机已复跑 `TestMCPWithLiveFGDEFixture`，真实 stdio/Broker、F/G 与 D/E 进程在同一次合成补货中关联执行和 D3 证据，另一租户与撤销后的旧委托均被拒。另使用 `deployment/local/smoke_linux_c2_fixture.py --run-disposable-fixture` 启动独立 MySQL 与回环 Ontop 5.5.0，校验合成事实的独立 SQL 回读、仅 SELECT 账号写入拒绝以及五个受控 C2 编译/执行用例，完成后清理临时进程与数据。两条测试尚不是同一次链路：前者 A4 为夹具，后者验证真实关系引擎但输入是合成表且未经过完整 A4/F/G。未使用线上身份、凭据或业务表来跑上述用例，不作公网放行依据。

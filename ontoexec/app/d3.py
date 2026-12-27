@@ -226,13 +226,13 @@ def record(resolved: dict[str, Any], outcome: dict[str, Any], task_id: str) -> d
                       "obligations": resolved.get("obligations") or [],
                   })},
         "c2": c2_value,
-        "upstream": _upstream_block(env, outcome),
+        "upstream": _upstream_block(env, outcome, asset),
     }
     store.save_evidence(evidence_id, execution_id, evidence, evidence["executed_at"])
     return {"evidence_id": evidence_id, "execution_id": execution_id}
 
 
-def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, Any]:
+def _upstream_block(env: dict[str, Any], outcome: dict[str, Any], asset: dict | None = None) -> dict[str, Any]:
     """记录这次执行引用了上游 A/B/C 的什么——联调时用来对账。"""
     from .fg_context import authorization
     from .fg_support import downstream_integrated
@@ -256,7 +256,14 @@ def _upstream_block(env: dict[str, Any], outcome: dict[str, Any]) -> dict[str, A
     if (isinstance(detail, dict) and detail.get("c2_receipts") and rule_ref == NETTED_RULE_REF):
         return {"source": "GOVERNED_SYNTHETIC_C2",
                 "package": "受权订单、物料清单、可用库存及合成替代资格（仅验收）"}
-    if rule_ref == GOVERNED_RULE_REF:
+    if rule_ref in (GOVERNED_RULE_REF, NETTED_RULE_REF):
+        return {"source": "C2_FACTS_NOT_VERIFIED"}
+    if env.get("capability_type") == "RELATIONAL_SEMANTIC_QUERY" and (asset or {}).get("from_a4"):
+        ref = asset.get("config_ref")
+        receipt = outcome.get("c2")
+        if (ref and isinstance(receipt, dict) and receipt.get("config") == ref
+                and receipt.get("scope_ref") and receipt.get("call_id")):
+            return {"source": "GOVERNED_C2", "package": "受权语义关系查询"}
         return {"source": "C2_FACTS_NOT_VERIFIED"}
     if authorization.get() is not None and not downstream_integrated():
         return {

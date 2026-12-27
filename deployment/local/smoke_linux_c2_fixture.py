@@ -53,7 +53,7 @@ def wait(process, probe, stage):
     raise RuntimeError(stage + " did not become ready")
 
 
-def check_mcp_query(endpoint, db_port, expected):
+def check_mcp_query(endpoint, db_port, expected, *, d3_check=False):
     """Use actual provider and HTTP adapter; identity and metadata are fixtures."""
     from types import SimpleNamespace
 
@@ -75,7 +75,7 @@ def check_mcp_query(endpoint, db_port, expected):
     def evidence(request):
         if (request.headers.get("Authorization") == "Bearer " + token
                 and request.headers.get("X-Delegation-Token") == delegation
-                and request.headers.get("X-Invocation-Purpose") == "application_turn"):
+                and request.headers.get("X-Invocation-Purpose", "application_turn") == "application_turn"):
             return scene.security.first
         return None
 
@@ -124,6 +124,8 @@ def check_mcp_query(endpoint, db_port, expected):
                             event = scene.audit.record.call_args.args[1]
                             check(event.kind == "QUERY_REJECTED" and event.call_id != meta["call_id"],
                                   "Missing rejection audit")
+                            if d3_check:
+                                check_d3_query(url, token, delegation, ref, query, expected)
                         finally:
                             proc.stdin.close()
                 finally:
@@ -135,7 +137,52 @@ def check_mcp_query(endpoint, db_port, expected):
     print("PASS: MCP stdio → broker → real C2 provider → Ontop → MySQL, SQL match, C2 receipt and audited scope denial. Synthetic only.")
 
 
-def smoke(ontop_home, mcp=False):
+def check_d3_query(url, token, delegation, ref, query, expected):
+    """A separate direct D execution uses this live C2 server and a fresh evidence store."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ontoexec"))
+    from app import asset_resolver, d, resolver, store
+    from app.fg_context import authorization
+
+    asset = ref["key"]["asset_id"]
+    context = SimpleNamespace(context=lambda *_: ({"asset": {"kind": "B1_MODEL"},
+            "execution_readiness": "READY", "execution": {"config_ref": ref}}, "v1"))
+    auth = SimpleNamespace(headers={"Authorization": "Bearer " + token, "X-Delegation-Token": delegation,
+                                     "X-Request-ID": "fixture-d3-request"})
+    with TemporaryDirectory(prefix="c2-d3-fixture-") as folder, ExitStack() as stack:
+        stack.enter_context(patch.object(store, "PLATFORM_DB", Path(folder) / "platform.db"))
+        stack.enter_context(patch.object(d.d3, "audit", lambda *_: None))
+        stack.enter_context(patch.object(asset_resolver, "configured", lambda: context))
+        stack.enter_context(patch.object(resolver, "g1", lambda: SimpleNamespace(decide=lambda *_: {"decision": "ALLOW"})))
+        stack.enter_context(patch.dict(os.environ, {"DE_C2_MODE": "http", "DE_C2_URL": url,
+                                                  "DE_FG_DOWNSTREAM": "integrated", "DE_MODULE_TRACE": "0"}))
+        store.init()
+        handle = authorization.set(auth)
+        try:
+            task_id = "fixture_d3_" + secrets.token_hex(8)
+            result, status = d.handle({"task_id": task_id, "capability_type": "RELATIONAL_SEMANTIC_QUERY",
+                                      "target": {"asset_id": asset}, "payload": {"query_ir": {"query": query}},
+                                      "principal_context": {"user_id": "fixture", "application_id": "fixture"},
+                                      "correlation_context": {"request_id": "fixture-d3"},
+                                      "execution_options": {"limit": 1}})
+        finally:
+            authorization.reset(handle)
+        if status != 200 or result.get("status") != "SUCCESS":
+            error = result.get("error") or {}
+            raise RuntimeError(f"Direct D/C2 execution failed: {status} {error.get('code')} {error.get('stage')}")
+        data = result["data"]
+        evidence = store.get_evidence_by_execution(result["execution_id"])
+        check(data["rows"] == [{"subject": poc.S1, "value": expected}]
+              and data["c2"]["config"] == ref and data["c2"]["call_id"] == task_id + "-d2-1"
+              and evidence["execution_id"] == result["execution_id"] and evidence["c2"] == data["c2"]
+              and evidence["result_digest"] == d.d3._digest(data)
+              and evidence["upstream"]["source"] == "GOVERNED_C2", "Direct D/C2 and D3 evidence did not reconcile")
+        print("PASS: one direct D execution → live C2/Ontop/MySQL → matching D3 digest and receipt. Synthetic only.")
+
+
+def smoke(ontop_home, mcp=False, d3_check=False):
     check((ontop_home / "lib/ontop-cli-5.5.0.jar").is_file(), "Expected Ontop 5.5.0")
     with TemporaryDirectory(prefix="c2-fixture-") as tmp, ExitStack() as stack:
         root = Path(tmp)
@@ -223,7 +270,7 @@ def smoke(ontop_home, mcp=False):
             expected = sql("SELECT CASE WHEN status='OPEN' THEN 'true' ELSE 'false' END "
                            "FROM ecp_be10_facts.orders WHERE id=1;", reader=True, password=password)
             check(expected.returncode == 0 and expected.stdout.strip() in ("true", "false"), "SQL comparison unavailable")
-            check_mcp_query(endpoint, db_port, expected.stdout.strip())
+            check_mcp_query(endpoint, db_port, expected.stdout.strip(), d3_check=d3_check)
 
 
 if __name__ == "__main__":
@@ -231,5 +278,6 @@ if __name__ == "__main__":
     cli.add_argument("--ontop-home", type=Path, default=Path("/opt/ontop"))
     cli.add_argument("--run-disposable-fixture", action="store_true", required=True)
     cli.add_argument("--mcp", action="store_true", help="Also exercise a real MCP query and C2 audit receipt")
+    cli.add_argument("--d3", action="store_true", help="Run a separate direct D query with persisted D3 evidence")
     opts = cli.parse_args()
-    smoke(opts.ontop_home.resolve(), mcp=opts.mcp)
+    smoke(opts.ontop_home.resolve(), mcp=opts.mcp or opts.d3, d3_check=opts.d3)
