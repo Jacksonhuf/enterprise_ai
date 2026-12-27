@@ -44,16 +44,19 @@ func TestFGABCModeWithLiveDE(t *testing.T) {
 		case "/api/a4/assets/inventory-policy/context", "/api/a4/assets/chip-gap-metric/context", "/api/a4/assets/6e06968946e1884650d4a753851ec88d/context", "/api/a4/assets/" + validationRuleAssetID + "/context":
 			assetID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/a4/assets/"), "/context")
 			kind, objectID := "B3_METHOD", "inventory-policy"
+			versionField := "package_version"
 			if assetID == validationRuleAssetID {
 				kind, objectID = "B2_RULE", "rule.fg.so1002_replenishment"
+				versionField = "professional_version"
 			} else if assetID == "chip-gap-metric" || assetID == "6e06968946e1884650d4a753851ec88d" {
 				kind, objectID = "B2_METRIC", "metric-shortage-qty"
+				versionField = "professional_version"
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"level": r.URL.Query().Get("level"),
 				"asset": map[string]any{
 					"asset_id": assetID, "kind": kind, "name": "fixture asset", "status": "EFFECTIVE",
-					"version":          map[string]any{"package_version": "v1", "activation_revision": 1},
+					"version":          map[string]any{versionField: "v1", "activation_revision": 1},
 					"professional_ref": map[string]any{"object_id": objectID},
 				},
 				"professional": map[string]any{"object_id": objectID, "definition": "fixture definition", "definition_digest": strings.Repeat("a", 64)},

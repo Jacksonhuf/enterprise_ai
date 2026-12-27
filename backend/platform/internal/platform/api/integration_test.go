@@ -200,21 +200,24 @@ func newA4Fixture(t *testing.T, key []byte, serviceToken string) *httptest.Serve
 			assetID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/a4/assets/"), "/context")
 			kind := "B3_METHOD"
 			objectID := "inventory-policy"
+			versionField := "package_version"
 			if assetID == validationRuleAssetID {
 				kind = "B2_RULE"
 				objectID = "rule.fg.so1002_replenishment"
+				versionField = "professional_version"
 			} else if assetID == "chip-gap-metric" || assetID == "6e06968946e1884650d4a753851ec88d" {
 				kind = "B2_METRIC"
 				objectID = "metric-shortage-qty"
+				versionField = "professional_version"
 			}
 			body := fmt.Sprintf(`{
 				"level":%q,
 				"asset":{"asset_id":%q,"kind":%q,"name":"fixture asset","status":"EFFECTIVE",
-					"version":{"package_version":"v1","activation_revision":1},
+					"version":{%q:"v1","activation_revision":1},
 					"professional_ref":{"object_id":%q}},
 				"professional":{"object_id":%q,"definition":"fixture definition","definition_digest":"%s"},
 				"execution":{"status":"COMPATIBLE","references":{"config_ref":null}}
-			}`, r.URL.Query().Get("level"), assetID, kind, objectID, objectID, strings.Repeat("a", 64))
+			}`, r.URL.Query().Get("level"), assetID, kind, versionField, objectID, objectID, strings.Repeat("a", 64))
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(body))
 		default:

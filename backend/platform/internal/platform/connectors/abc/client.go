@@ -621,7 +621,7 @@ func MapContextResponse(a4 map[string]any) map[string]any {
 		out["associations"] = associations
 	}
 	if ver, ok := asset["version"].(map[string]any); ok {
-		if pv, ok := ver["package_version"].(string); ok {
+		if pv := contextVersion(asset, ver); pv != "" {
 			out["resolved_version"] = pv
 		}
 		if rev, ok := ver["activation_revision"]; ok && rev != nil {
@@ -737,7 +737,7 @@ func MapContextItem(assetID string, a4 map[string]any) map[string]any {
 	}
 	if v, ok := a4["asset"].(map[string]any); ok {
 		if ver, ok := v["version"].(map[string]any); ok {
-			if pv, ok := ver["package_version"].(string); ok {
+			if pv := contextVersion(v, ver); pv != "" {
 				item["resolved_version"] = pv
 			}
 			if rev, ok := ver["activation_revision"]; ok && rev != nil {
@@ -746,6 +746,20 @@ func MapContextItem(assetID string, a4 map[string]any) map[string]any {
 		}
 	}
 	return item
+}
+
+func contextVersion(asset, version map[string]any) string {
+	kind, _ := asset["kind"].(string)
+	keys := []string{"package_version", "professional_version"}
+	if strings.HasPrefix(kind, "B2_") || strings.HasPrefix(kind, "B3_") {
+		keys[0], keys[1] = keys[1], keys[0]
+	}
+	for _, key := range keys {
+		if v, ok := version[key].(string); ok && strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func normalizeContextExecution(exec map[string]any) map[string]any {
