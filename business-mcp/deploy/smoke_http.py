@@ -36,10 +36,19 @@ def check_order_fact(call, asset_id, subject, expected_quantity):
     payload = {"config": config, "query": {"object_item": "customer-order", "operation": "LIST",
                "field_item": "customer-order.quantity", "subject": subject}}
     fact = call("query_relational_facts", payload)
+    meta = fact.get("meta")
+    if (not isinstance(meta, dict) or meta.get("config") != config
+            or type(meta.get("mapping_revision")) is not int or meta["mapping_revision"] < 1
+            or not isinstance(meta.get("scope_ref"), str) or not meta["scope_ref"]
+            or not isinstance(meta.get("call_id"), str) or not re.fullmatch(r"mcp_[0-9a-f]{32}", meta["call_id"])
+            or not isinstance(meta.get("generated"), dict)
+            or not isinstance(meta["generated"].get("submitted_sparql_digest"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", meta["generated"]["submitted_sparql_digest"])):
+        raise SystemExit("Missing or mismatched C2 execution receipt")
     rows = fact.get("rows")
     if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
             or set(rows[0]) != {"subject", "value"} or rows[0]["subject"] != subject
-            or fact.get("meta", {}).get("has_more") is not False
+            or meta.get("has_more") is not False
             or parse_quantity(rows[0]["value"]) != expected):
         raise SystemExit("Order quantity or completeness did not match the independent source")
     print("PASS: exact scoped order fact agrees with independent source; no service executed")
