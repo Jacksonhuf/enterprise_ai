@@ -2,6 +2,8 @@
 
 ## 2026-12-27：主线合并后的隔离候选
 
+**实际 A4Service 参与同轮补货（合成数据）**：开发机 `TestMCPWithLiveFGAndOntopFixture` 中，A4 不再直接返回手写执行配置；由 `A4Service` 检查生效资产、专业版本与审核，并从活动 C2 绑定生成上下文。执行 `exe_9ce223b2d2a546cabc26788483f799e5` 仍返回 68 并同轮核对 11 条 C2 回执和 D3；隔离撤权后旧委托不能测算或读证。另使依赖不可用，A4 不提供可执行配置，D 在第一次 C2 取数前停止。资产/审核记录与访问策略仍注入独立测试夹具，不等于通过正式发布工作台或验收真实业务源。
+
 **A4 HTTP 合同复验（合成数据）**：同一 `TestMCPWithLiveFGAndOntopFixture` 改用实际 A4 HTTP 客户端获取执行上下文，不再替换 D 的解析器。`exe_df59a9c5b1ab4f1e9bfd55266fd19b6a` 使用精确配置完成补货，独立 SQL 与返回缺口均为 68，D3 可回查 11 条回执；试用授权撤销后原委托仍被拒。另对受控 A4 夹具注入不匹配的资产标识，D 在任何 C2 查询前拒绝。A4 HTTP 提供方仍为测试夹具，并未验证真实资产发布、真实源或公网。
 
 **真实 F/G + 同次 MCP 补货（合成数据）**：在开发机独立测试目录运行 `COGNARA_REQUIRE_DISPOSABLE_ONTOP=1 go test -count=1 -v ./internal/platform/api -run '^TestMCPWithLiveFGAndOntopFixture$'`（需具备本机 Ontop/MySQL 及 Python 联合依赖）。独立 F/G 使用临时签发密钥和应用状态，签发后验证委托并执行服务和证据授权。执行 `exe_1d3e96a72aee4d10b9a1019886cf2af2` 返回 68，与独立 SQL 一致并绑定 11 条 C2 回执。仅在该 F/G 测试实例撤销 `grant-service` 后，重新使用同一批委托，MCP 测算及此前证据回查均被拒绝。A4 回读配置、C2 元数据/范围由隔离夹具绑定，源表为合成；无公网、客户业务数据或正式 A4 发布验收。未对共享服务签发、撤权或切流。

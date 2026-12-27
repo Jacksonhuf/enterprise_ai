@@ -193,6 +193,15 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
 
     from backend.tests.unit.test_be10_c2_runtime import Repository
     from cognitive_platform.c2_http import mount_c2_http
+    from cognitive_platform.domains.a_assets.a123_model import (
+        Actor, Asset, AssetKind, Metadata, ProfessionalRef, ProfessionalSnapshot, Responsibility, SubjectRef,
+    )
+    from cognitive_platform.domains.a_assets.a4_model import ContextLevel, ExecutionCandidate, ExecutionConfigRef
+    from cognitive_platform.domains.a_assets.a4_service import A4Service
+    from cognitive_platform.domains.a_assets.a6_model import (
+        AssetVersion, ConsumerDependency, LifecycleEvent, LifecycleStatus, ProfessionalVersion,
+    )
+    from cognitive_platform.domains.b_cognition.b1_model import Model
     from cognitive_platform.domains.c_resources.c2_model import AuditReceipt, RuntimeStatus, Scope
     from cognitive_platform.domains.c_resources.c2_service import C2Service
     from cognitive_platform.domains.g_governance.access_control import AccessControl, Grant
@@ -236,7 +245,35 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
     from fastapi import HTTPException, Request
 
     a4_reads = []
-    a4_override = {}
+    a4_ready = True
+    dep = config.dependencies
+    model = Model(dep.model_domain, dep.model_id)
+    professional = ProfessionalRef(AssetKind.B1_MODEL, model.model, model.domain)
+    version = AssetVersion(config.ref.key.asset_id, dep.lifecycle_revision,
+                           ProfessionalVersion(professional, dep.model_version), dep.model_digest,
+                           dep.review_revision, dep.review_ref)
+    now, actor = datetime.now(UTC), Actor("fixture")
+    asset = Asset(version.asset_id, ProfessionalSnapshot(professional, "Synthetic replenishment", "SEMANTIC_MODEL"),
+                  now, now, actor, Metadata("Synthetic replenishment", "Disposable trial", ("fixture",), ("B1",),
+                                            ("SEMANTIC_MODEL",), ()), Responsibility(SubjectRef("USER", "fixture")))
+    event = LifecycleEvent(dep.lifecycle_revision, version, LifecycleStatus.EFFECTIVE, None, actor, now,
+                           "fixture", "1" * 32)
+    dependency = ConsumerDependency("be08.query", "fixture-replenishment", config.ref.digest)
+
+    def execution_references(evidence, current):
+        if evidence is not identity or current != version or not a4_ready:
+            return None
+        status = c2.get_runtime_status(evidence, config.ref.key)
+        if status.status != "ACTIVE" or status.ref != config.ref:
+            return None
+        return ExecutionCandidate(current, dependency, config_ref=ExecutionConfigRef(
+            status.ref.key.asset_id, status.ref.key.mapping_id, status.ref.revision, status.ref.digest))
+
+    a4 = A4Service(SimpleNamespace(get_asset=lambda *_: asset), SimpleNamespace(get_lifecycle=lambda *_: event),
+                   SimpleNamespace(catalog=lambda *_: ({"key": model, "label": "Synthetic replenishment"},)),
+                   SimpleNamespace(read_approval=lambda *_: (version.digest, version.review_revision, version.review_ref)),
+                   access=AccessControl(identities, policy), execution_references=SimpleNamespace(read=execution_references),
+                   compatibility=SimpleNamespace(proof_ref=lambda _, d, v: "fixture.compat" if d == dependency and v == version else None))
 
     @app.get("/api/a4/assets/{asset_id}/context")
     def a4_context(asset_id: str, request: Request):
@@ -245,12 +282,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
                 or request.query_params.get("view") != "CONSUMER"):
             raise HTTPException(403)
         a4_reads.append(request.headers.get("X-Request-ID"))
-        return {"level": "EXECUTION_CONTEXT", "asset": {"asset_id": asset_id, "kind": "B1_MODEL",
-                "status": "EFFECTIVE", "version": {"package_version": "1.0.0", "activation_revision": 1}},
-                "professional": {"package_digest": config.dependencies.model_digest}, "execution": {
-                    "status": "COMPATIBLE", "references": {"config_ref": {"asset_id": asset_id,
-                        "mapping_id": config.ref.key.mapping_id, "revision": config.ref.revision,
-                        "digest": config.ref.digest, **a4_override}}}}
+        return a4.get_context(identity, asset_id, level=ContextLevel.EXECUTION_CONTEXT)
 
     mount_c2_http(app, SimpleNamespace(c2_query=c2), SimpleNamespace(a4_evidence=lambda r: identity
                   if all(r.headers.get(k) == v for k, v in headers.items()) else None))
@@ -302,7 +334,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
                   and all(x["config"] == ref and x["submitted_sparql_digest"] for x in receipts),
                   "Replenishment SQL, C2 receipts and D3 did not agree")
             print(f"PASS: E v1.2 → D → real C2/Ontop/MySQL → same-run D3 {eid}; shortage={expected:.0f}; 11 receipts. Synthetic only.")
-            a4_override["asset_id"] = "b" * 32
+            a4_ready = False
             before = len(resolved)
             handle = authorization.set(SimpleNamespace(headers={**headers, "X-Request-ID": "fixture-a4-drift"}, principal=principal))
             try:
@@ -312,7 +344,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
                 authorization.reset(handle)
             check(refused["status"] == "FAILED" and len(a4_reads) == 2 and len(resolved) == before,
                   "Unexpected C2 read after invalid A4 binding")
-            print("PASS: real A4 HTTP client accepted exact fixture binding and rejected a mismatched asset before C2")
+            print("PASS: A4Service produced the exact active C2 binding, then stopped execution before C2 when the dependency was unavailable")
         finally:
             server.should_exit = True
             worker.join(6)
