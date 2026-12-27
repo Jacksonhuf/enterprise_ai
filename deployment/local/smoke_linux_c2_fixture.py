@@ -182,7 +182,8 @@ def check_d3_query(url, token, delegation, ref, query, expected):
         print("PASS: one direct D execution → live C2/Ontop/MySQL → matching D3 digest and receipt. Synthetic only.")
 
 
-def check_replenishment(observation, config, binding, adapter, limits, context, expected, *, mcp=False, live_fg=None):
+def check_replenishment(observation, config, binding, adapter, limits, context, expected, *, publication_scope,
+                        mcp=False, live_fg=None):
     from datetime import UTC, datetime, timedelta
     from decimal import Decimal
     from types import SimpleNamespace
@@ -193,15 +194,9 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
 
     from backend.tests.unit.test_be10_c2_runtime import Repository
     from cognitive_platform.c2_http import mount_c2_http
-    from cognitive_platform.domains.a_assets.a123_model import (
-        Actor, Asset, AssetKind, Metadata, ProfessionalRef, ProfessionalSnapshot, Responsibility, SubjectRef,
-    )
     from cognitive_platform.domains.a_assets.a4_model import ContextLevel, ExecutionCandidate, ExecutionConfigRef
     from cognitive_platform.domains.a_assets.a4_service import A4Service
-    from cognitive_platform.domains.a_assets.a6_model import (
-        AssetVersion, ConsumerDependency, LifecycleEvent, LifecycleStatus, ProfessionalVersion,
-    )
-    from cognitive_platform.domains.b_cognition.b1_model import Model
+    from cognitive_platform.domains.a_assets.a6_model import ConsumerDependency
     from cognitive_platform.domains.c_resources.c2_model import ActivationConfirmation, AuditReceipt, C2Error, Scope
     from cognitive_platform.domains.c_resources.c2_service import C2Service
     from cognitive_platform.domains.g_governance.access_control import AccessControl, Grant
@@ -212,9 +207,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
     from app.fg_context import authorization
     from app.fg_json_store import loads_json
 
-    identity = object()
-    identities = SimpleNamespace(authenticate=lambda evidence: context if evidence is identity else None)
-    policy = SimpleNamespace(grant=lambda principal, request: Grant(principal, request.action, request.resource, request.scope))
+    publication, identity, identities, policy = publication_scope
     subjects_for = {(q.object_item, q.field_item, q.operation): (subjects, objects)
                     for q, subjects, objects in trial.query_fixture()}
     resolved = []
@@ -242,7 +235,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
         events.append(event)
         return AuditReceipt(ref=f"fixture-audit-{len(events)}", event=event)
 
-    c2 = C2Service(repo, dependencies=SimpleNamespace(observe=lambda *_: observation), ontop=adapter,
+    c2 = C2Service(repo, dependencies=publication.dependencies, ontop=adapter,
                    access=AccessControl(identities, policy), identities=identities,
                    confirmations=SimpleNamespace(verify=confirm), scopes=SimpleNamespace(resolve=scope),
                    limits=limits, audit=SimpleNamespace(record=audit))
@@ -269,18 +262,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
 
     a4_reads = []
     a4_ready = True
-    dep = config.dependencies
-    model = Model(dep.model_domain, dep.model_id)
-    professional = ProfessionalRef(AssetKind.B1_MODEL, model.model, model.domain)
-    version = AssetVersion(config.ref.key.asset_id, dep.lifecycle_revision,
-                           ProfessionalVersion(professional, dep.model_version), dep.model_digest,
-                           dep.review_revision, dep.review_ref)
-    now, actor = datetime.now(UTC), Actor("fixture")
-    asset = Asset(version.asset_id, ProfessionalSnapshot(professional, "Synthetic replenishment", "SEMANTIC_MODEL"),
-                  now, now, actor, Metadata("Synthetic replenishment", "Disposable trial", ("fixture",), ("B1",),
-                                            ("SEMANTIC_MODEL",), ()), Responsibility(SubjectRef("USER", "fixture")))
-    event = LifecycleEvent(dep.lifecycle_revision, version, LifecycleStatus.EFFECTIVE, None, actor, now,
-                           "fixture", "1" * 32)
+    version = publication.event.version
     dependency = ConsumerDependency("be08.query", "fixture-replenishment", config.ref.digest)
 
     def execution_references(evidence, current):
@@ -292,9 +274,7 @@ def check_replenishment(observation, config, binding, adapter, limits, context, 
         return ExecutionCandidate(current, dependency, config_ref=ExecutionConfigRef(
             status.ref.key.asset_id, status.ref.key.mapping_id, status.ref.revision, status.ref.digest))
 
-    a4 = A4Service(SimpleNamespace(get_asset=lambda *_: asset), SimpleNamespace(get_lifecycle=lambda *_: event),
-                   SimpleNamespace(catalog=lambda *_: ({"key": model, "label": "Synthetic replenishment"},)),
-                   SimpleNamespace(read_approval=lambda *_: (version.digest, version.review_revision, version.review_ref)),
+    a4 = A4Service(publication.assets, publication.lifecycle, publication.b1, publication.approval,
                    access=AccessControl(identities, policy), execution_references=SimpleNamespace(read=execution_references),
                    compatibility=SimpleNamespace(proof_ref=lambda _, d, v: "fixture.compat" if d == dependency and v == version else None))
 
@@ -538,6 +518,20 @@ def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False, mcp_replen
         bundle = root / "bundle"
         if replenishment:
             observation = trial.observation(db_port, READER)
+            from backend.tests.fixtures.replenishment_publication import publish
+            from cognitive_platform.domains.a_assets.a123_model import SubjectRef
+            from cognitive_platform.domains.g_governance.access_control import Grant
+            from cognitive_platform.shared.security_context import CallMode, Principal, PrincipalKind, SecurityContext
+            from types import SimpleNamespace
+
+            context = SecurityContext(CallMode.DELEGATED, Principal(PrincipalKind.USER, "fixture"),
+                                      Principal(PrincipalKind.APPLICATION, "fixture"), "fixture")
+            identity = object()
+            identities = SimpleNamespace(authenticate=lambda evidence: context if evidence is identity else None)
+            policy = SimpleNamespace(grant=lambda principal, request: Grant(principal, request.action, request.resource, request.scope))
+            publication = publish(observation, identity, SubjectRef("USER", "fixture"), identities, policy)
+            observation = publication.observation
+            print("PASS: B1 import and review, A1 registration, A6 lifecycle and A5 publication generated the C2 dependencies")
             connection = observation.connection
             config = compile_config(observation, 1)
             bundle.mkdir()
@@ -591,8 +585,6 @@ def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False, mcp_replen
             deployment = Deployment(binding, endpoint, config.obda_digest, config.ontology_digest,
                                     config.dependencies.connection_digest)
             adapter = OntopAdapter(SimpleNamespace(resolve=lambda *_: deployment), limits)
-            context = SecurityContext(CallMode.DELEGATED, Principal(PrincipalKind.USER, "fixture"),
-                                      Principal(PrincipalKind.APPLICATION, "fixture"), "fixture")
             count = 0
             for count, (query, subjects, objects) in enumerate(trial.query_fixture(), 1):
                 request = QueryRequest(config=config.ref, call_id=f"fixture-replenishment-{count}", query=query)
@@ -606,6 +598,7 @@ def smoke(ontop_home, mcp=False, d3_check=False, replenishment=False, mcp_replen
             check(count == 11, "Missing replenishment source queries")
             print("PASS: 11 governed replenishment selectors exercised over live Ontop/MySQL; independent SQL shortage=68. Synthetic only.")
             check_replenishment(observation, config, binding, adapter, limits, context, Decimal(rows.stdout.strip()),
+                                publication_scope=(publication, identity, identities, policy),
                                 mcp=mcp_replenishment, live_fg=live_fg)
             return
         old = poc.ENDPOINT

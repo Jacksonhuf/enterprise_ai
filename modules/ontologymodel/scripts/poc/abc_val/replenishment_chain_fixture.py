@@ -100,7 +100,15 @@ def observation(port, reader):
     candidate = mapping_fixture()
     types = {"CLASS": "Class", "OBJECT_PROPERTY": "ObjectProperty", "DATA_PROPERTY": "DatatypeProperty"}
     owl = "http://www.w3.org/2002/07/owl#"
-    ttl = "\n".join(f"<{item.iri}> a <{owl}{types[item.kind]}> ." for item in candidate.items).encode()
+    rdfs = "http://www.w3.org/2000/01/rdf-schema#"
+    classes = {item.item_id: item.iri for item in candidate.items if isinstance(item, ClassItem)}
+    triples = []
+    for item in candidate.items:
+        triples.append(f"<{item.iri}> a <{owl}{types[item.kind]}> .")
+        if not isinstance(item, ClassItem):
+            target = classes[item.object] if isinstance(item, ObjectItem) else "http://www.w3.org/2001/XMLSchema#" + item.datatype
+            triples.append(f"<{item.iri}> <{rdfs}domain> <{classes[item.subject]}> ; <{rdfs}range> <{target}> .")
+    ttl = "\n".join(triples).encode()
     member = Member("replenishment-fixture.ttl", ttl)
     _, model_digest, _ = package([member], Limits())
     candidate = candidate.model_copy(update={"b1": candidate.b1.model_copy(update={"digest": model_digest})})
