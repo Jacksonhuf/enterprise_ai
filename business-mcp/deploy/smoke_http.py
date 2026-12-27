@@ -1,6 +1,7 @@
 """Verify HTTPS MCP from a client machine without printing credentials or facts."""
 
 import argparse
+from decimal import Decimal
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,8 +20,15 @@ def check_anonymous_route(client, url, headers, init):
         raise SystemExit("Anonymous response lacks the MCP Bearer challenge; check the upstream route")
 
 
+def parse_quantity(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,64}(?:\.[0-9]{1,64})?", value):
+        raise SystemExit("Expected a nonnegative decimal quantity")
+    return Decimal(value)
+
+
 def check_order_fact(call, asset_id, subject, expected_quantity):
     """Opt-in scoped read: use live catalog, never infer authority from a fixture."""
+    expected = parse_quantity(expected_quantity)
     catalog = call("describe_relational_queries", {"asset_id": asset_id})["relational_query_catalog"]
     config = catalog["config"]
     if config["key"]["asset_id"] != asset_id:
@@ -28,8 +36,11 @@ def check_order_fact(call, asset_id, subject, expected_quantity):
     payload = {"config": config, "query": {"object_item": "customer-order", "operation": "LIST",
                "field_item": "customer-order.quantity", "subject": subject}}
     fact = call("query_relational_facts", payload)
-    if (fact.get("rows") != [{"subject": subject, "value": expected_quantity}]
-            or fact.get("meta", {}).get("has_more") is not False):
+    rows = fact.get("rows")
+    if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
+            or set(rows[0]) != {"subject", "value"} or rows[0]["subject"] != subject
+            or fact.get("meta", {}).get("has_more") is not False
+            or parse_quantity(rows[0]["value"]) != expected):
         raise SystemExit("Order quantity or completeness did not match the independent source")
     print("PASS: exact scoped order fact agrees with independent source; no service executed")
 
