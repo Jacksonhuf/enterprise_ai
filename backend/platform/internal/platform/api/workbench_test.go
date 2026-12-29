@@ -255,12 +255,12 @@ func TestWorkbenchGatewayRejectsBeforeUpstream(t *testing.T) {
 	}
 
 	response, _ = workbenchPost(t, strings.Replace(save, "/drafts/save", "/drafts/publish", 1), "demo-user",
-		map[string]string{"Idempotency-Key": "k"}, valid)
-	if response.StatusCode == 200 {
-		t.Error("publish is outside profile 0.14.0 and must not be exposed")
+		map[string]string{"Idempotency-Key": "publish-1"}, []byte(`{"draft_id":"draft-1","expected_draft_revision":1}`))
+	if response.StatusCode != 200 {
+		t.Errorf("publish status %d; want 200", response.StatusCode)
 	}
-	if calls := upstream.take(); len(calls) != 0 {
-		t.Fatalf("rejected requests reached the trusted host: %+v", calls)
+	if calls := upstream.take(); len(calls) != 1 || calls[0].Path != "/api/workbench/v1/drafts/publish" || calls[0].Profile != "0.14.1" {
+		t.Fatalf("publish was not forwarded on profile 0.14.1: %+v", calls)
 	}
 
 	response, body := workbenchPost(t, f.host.URL+routes["wbSearch"].Gateway, "demo-user", nil, []byte(`{}`))

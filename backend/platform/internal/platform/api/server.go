@@ -1057,7 +1057,7 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	body := map[string]any{}
-	for _, k := range []string{"query", "cursor", "domain_ref"} {
+	for _, k := range []string{"query", "cursor", "domain_ref", "tag", "kind", "view"} {
 		if v := r.URL.Query().Get(k); v != "" {
 			body[k] = v
 		}
@@ -1075,6 +1075,9 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	cursor, _ := body["cursor"].(string)
 	query, _ := body["query"].(string)
 	domain, _ := body["domain_ref"].(string)
+	tag, _ := body["tag"].(string)
+	kind, _ := body["kind"].(string)
+	view, _ := body["view"].(string)
 	const a4CursorPrefix = "a4:"
 	a4Cursor, fromA4 := strings.CutPrefix(cursor, a4CursorPrefix)
 	if fromA4 && a4Cursor == "" {
@@ -1083,7 +1086,7 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	if cursor != "" && !fromA4 {
 		return fail(400, "INVALID_REQUEST", "分页游标不属于 A4 目录")
 	}
-	return s.discoverA4(w, r, query, domain, a4Cursor, limit, body["asset_types"])
+	return s.discoverA4(w, r, query, domain, tag, kind, view, a4Cursor, limit, body["asset_types"])
 }
 
 func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) error {

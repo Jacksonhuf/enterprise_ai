@@ -299,7 +299,7 @@ async function publish() {
       draft_id: draftId,
       expected_draft_revision: revision.value,
       note: note.value,
-    }, () => authoring("/publish", { id: draftId, note: note.value }));
+    }, () => authoring("/publish", { id: draftId, note: note.value }), crypto.randomUUID());
     dirty.value = false;
     saved.value = "服务端已返回发布结果。";
   } catch (e) {

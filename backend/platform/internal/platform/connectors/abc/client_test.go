@@ -25,6 +25,32 @@ func TestMapContextItemProjectsFlatA4ConfigForC2(t *testing.T) {
 	}
 }
 
+func TestDiscoverForwardsTagAndGovernanceView(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("tag") != "supply-chain-p2" || r.URL.Query().Get("view") != "GOVERNANCE" || r.URL.Query().Get("domain") != "supply-chain" {
+			t.Errorf("unexpected discovery request: %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{{
+				"asset_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "kind": "B2_TERM", "name": "库存",
+				"domains": []string{"supply-chain"}, "tags": []string{"supply-chain-p2"},
+			}},
+			"next_after": nil,
+		})
+	}))
+	defer srv.Close()
+	items, next, err := (&abc.Client{BaseURL: srv.URL}).DiscoverFiltered(context.Background(), "", "supply-chain", "supply-chain-p2", "", "GOVERNANCE", "", 10)
+	if err != nil || len(items) != 1 || next != "" {
+		t.Fatal(err, items, next)
+	}
+	domains, _ := items[0]["domains"].([]any)
+	if len(domains) != 1 || domains[0] != "supply-chain" {
+		t.Fatalf("domains = %v", items[0]["domains"])
+	}
+}
+
 func TestDiscoverMapsA4Items(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/a4/assets" || r.URL.Query().Get("domain") != "supply" {

@@ -60,14 +60,50 @@ func a4SelectorError(err error) error {
 	return fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录暂不可用，请重试")
 }
 
-func (s *Server) discoverA4(w http.ResponseWriter, r *http.Request, query, domain, cursor string, limit int, types any) error {
+func catalogToken(value string) bool {
+	if value == "" || len(value) > 64 {
+		return value == ""
+	}
+	for i, c := range value {
+		switch {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9':
+		case i > 0 && (c == '.' || c == '_' || c == '+' || c == '-'):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+var catalogKinds = map[string]bool{
+	"B1_MODEL": true, "B2_TERM": true, "B2_METRIC": true, "B2_RULE": true,
+	"B31_EXPERIENCE": true, "B32_METHOD": true, "B33_JUDGMENT": true, "B34_DECISION": true, "B35_ACTION": true,
+	"C1_RESOURCE": true, "A5_MAPPING": true,
+}
+
+func (s *Server) discoverA4(w http.ResponseWriter, r *http.Request, query, domain, tag, kind, view, cursor string, limit int, types any) error {
 	p := Principal(r)
+	if !catalogToken(domain) || !catalogToken(tag) {
+		return fail(400, "INVALID_REQUEST", "A4 查询参数无效")
+	}
+	if kind != "" && !catalogKinds[kind] {
+		return fail(400, "INVALID_REQUEST", "A4 查询参数无效")
+	}
+	if view == "" {
+		view = "CONSUMER"
+	}
+	if view != "CONSUMER" && view != "GOVERNANCE" {
+		return fail(400, "INVALID_REQUEST", "A4 查询参数无效")
+	}
+	if view == "GOVERNANCE" && p.Role != "admin" {
+		return fail(403, "AUTHORIZATION_DENIED", "当前账户没有治理目录权限")
+	}
 	p.Purpose = "application_configuration"
 	client, err := s.runtimeA4Client(p)
 	if err != nil {
 		return err
 	}
-	items, next, err := client.Discover(r.Context(), query, domain, cursor, limit)
+	items, next, err := client.DiscoverFiltered(r.Context(), query, domain, tag, kind, view, cursor, limit)
 	if err != nil {
 		return a4SelectorError(err)
 	}

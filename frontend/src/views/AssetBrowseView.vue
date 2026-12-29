@@ -104,7 +104,10 @@ function syncRoute() {
 }
 
 async function collectCatalog(query: string) {
-  const page = await loadAllCatalog(query);
+  const domain = typeof route.query.domain_ref === "string" ? route.query.domain_ref : "";
+  const tag = typeof route.query.tag === "string" ? route.query.tag : "";
+  const view = typeof route.query.view === "string" ? route.query.view : "";
+  const page = await loadAllCatalog(query, 20, 40, { domain, tag, view });
   return page.items;
 }
 

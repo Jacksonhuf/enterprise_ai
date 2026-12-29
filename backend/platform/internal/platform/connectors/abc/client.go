@@ -111,6 +111,11 @@ func (c *Client) setHeaders(req *http.Request) {
 
 // Discover maps GET /api/a4/assets into F/G selector item rows.
 func (c *Client) Discover(ctx context.Context, query, domain, after string, limit int) ([]map[string]any, string, error) {
+	return c.DiscoverFiltered(ctx, query, domain, "", "", "CONSUMER", after, limit)
+}
+
+// DiscoverFiltered forwards A4 catalog filters used by the P2 governance check.
+func (c *Client) DiscoverFiltered(ctx context.Context, query, domain, tag, kind, view, after string, limit int) ([]map[string]any, string, error) {
 	if strings.TrimSpace(c.BaseURL) == "" {
 		return nil, "", fmt.Errorf("ABC_BASE_URL unset")
 	}
@@ -120,11 +125,20 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 	if limit > 20 {
 		limit = 20
 	}
+	if view == "" {
+		view = "CONSUMER"
+	}
 	q := url.Values{}
-	q.Set("view", "CONSUMER")
+	q.Set("view", view)
 	q.Set("limit", strconv.Itoa(limit))
 	if domain != "" {
 		q.Set("domain", domain)
+	}
+	if tag != "" {
+		q.Set("tag", tag)
+	}
+	if kind != "" {
+		q.Set("kind", kind)
 	}
 	if after != "" {
 		q.Set("after", after)
@@ -532,7 +546,7 @@ func MapDiscoverItem(a4 map[string]any) map[string]any {
 		"status":             a4["status"],
 	}
 	for _, key := range []string{
-		"categories", "technical_types", "tags", "professional_name",
+		"domains", "categories", "technical_types", "tags", "professional_name",
 		"professional_domain", "score", "type_preferred", "matches",
 		"associations", "matches_truncated", "match_kind", "exact_reference",
 	} {

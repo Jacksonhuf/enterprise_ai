@@ -27,16 +27,18 @@ const (
 )
 
 type workbenchOperation struct {
-	ID, Path, ABCPath string
-	Write             bool
+	ID, Path, ABCPath, Profile string
+	Write                      bool
 }
 
 var workbenchOperations = []workbenchOperation{
-	{ID: "wbSearch", Path: "/catalog/search", ABCPath: "/api/workbench/v1/catalog/search"},
-	{ID: "wbSelector", Path: "/versions/read", ABCPath: "/api/workbench/v1/versions/read"},
-	{ID: "wbPick", Path: "/references/search", ABCPath: "/api/workbench/v1/references/search"},
-	{ID: "wbCreate", Path: "/drafts/create", ABCPath: "/api/workbench/v1/drafts/create", Write: true},
-	{ID: "wbSave", Path: "/drafts/save", ABCPath: "/api/workbench/v1/drafts/save", Write: true},
+	{ID: "wbSearch", Path: "/catalog/search", ABCPath: "/api/workbench/v1/catalog/search", Profile: "0.14.0"},
+	{ID: "wbSelector", Path: "/versions/read", ABCPath: "/api/workbench/v1/versions/read", Profile: "0.14.0"},
+	{ID: "wbPick", Path: "/references/search", ABCPath: "/api/workbench/v1/references/search", Profile: "0.14.0"},
+	{ID: "wbCreate", Path: "/drafts/create", ABCPath: "/api/workbench/v1/drafts/create", Profile: "0.14.0", Write: true},
+	{ID: "wbSave", Path: "/drafts/save", ABCPath: "/api/workbench/v1/drafts/save", Profile: "0.14.0", Write: true},
+	// ABC accepts generic draft publish only on profile 0.14.1.
+	{ID: "wbPublish", Path: "/drafts/publish", ABCPath: "/api/workbench/v1/drafts/publish", Profile: "0.14.1", Write: true},
 }
 
 var workbenchMessages = map[string]string{
@@ -130,7 +132,11 @@ func (s *Server) forwardWorkbench(w http.ResponseWriter, r *http.Request, op wor
 	request.Header.Set("Authorization", credential)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-Request-ID", rid)
-	request.Header.Set("X-Workbench-Profile", workbenchProfile)
+	profile := op.Profile
+	if profile == "" {
+		profile = workbenchProfile
+	}
+	request.Header.Set("X-Workbench-Profile", profile)
 	if key != "" {
 		request.Header.Set("Idempotency-Key", key)
 	}
