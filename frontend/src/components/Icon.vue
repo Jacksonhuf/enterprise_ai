@@ -12,11 +12,12 @@ import reasoning from "../assets/icon-reasoning.svg";
 import decision from "../assets/icon-decision.svg";
 import action from "../assets/icon-action.svg";
 import data from "../assets/icon-data.svg";
+import mapping from "../assets/icon-mapping.svg";
 import dev from "../assets/icon-dev.svg";
 import assets from "../assets/icon-assets.svg";
 
 const icons: Record<string, string> = {
-  browse, ontology, term, metric, rule, process, policy, experience, analysis, reasoning, decision, action, data, dev, assets,
+  browse, ontology, term, metric, rule, process, policy, experience, analysis, reasoning, decision, action, data, mapping, dev, assets,
 };
 defineProps<{ name: string }>();
 </script>

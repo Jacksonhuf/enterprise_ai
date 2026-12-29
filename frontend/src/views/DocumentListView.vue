@@ -7,6 +7,8 @@ import CreateButton from "../components/CreateButton.vue";
 import FilterBar from "../components/FilterBar.vue";
 import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
+import ListScroll from "../components/ListScroll.vue";
+import { useListScroll } from "../listScroll";
 import { domainChoices } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
 import { assetSearchHit } from "../search";
@@ -41,7 +43,7 @@ const owner = ref("");
 const period = ref("");
 const page = ref(1);
 const pageSize = ref(20);
-const listEl = ref<HTMLElement | null>(null);
+const { list: listEl, top: listTop, bottom: listBottom } = useListScroll();
 const visible = computed(() =>
   items.value
     .filter((item) => !query.value || Boolean(assetSearchHit(item, query.value)))
@@ -103,12 +105,12 @@ function back() {
 <template>
   <div class="content list-page">
     <div class="page-head">
-      <h1>{{ libraryName }}</h1>
+      <h1>文档登记</h1>
       <CreateButton v-if="session.build" label="登记文档" aria-label="登记文档" @click="router.push({ path: '/data/sources/' + id + '/docs/new', query: { from: route.fullPath } })" />
     </div>
     <p class="crumb-line">
       <BackLink label="返回详情" @go="back" />
-      　文档库　/　{{ libraryName }}
+      　{{ libraryName }}
     </p>
     <FilterBar
       v-model:query="query"
@@ -127,7 +129,7 @@ function back() {
     <p v-else-if="denied" class="error">{{ error }}</p>
     <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
     <p v-else-if="!loading && !visible.length" class="empty">当前文档库没有可显示的登记记录。</p>
-    <div v-else-if="!loading && visible.length" class="table-card list-scroll" ref="listEl">
+    <ListScroll v-else-if="!loading && visible.length" ref="listEl" class="table-card">
       <table class="table">
         <thead><tr><th>名称</th><th>资源类型</th><th>所属文档库</th><th>业务域</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
@@ -146,7 +148,7 @@ function back() {
           </tr>
         </tbody>
       </table>
-    </div>
+    </ListScroll>
     <ListPager
       v-if="!loading && !error && !denied"
       :total="visible.length"
@@ -158,8 +160,8 @@ function back() {
       @prev="page -= 1"
       @next="page += 1"
       @go="page = $event"
-      @top="listEl && (listEl.scrollTop = 0)"
-      @bottom="listEl && (listEl.scrollTop = listEl.scrollHeight)"
+      @top="listTop"
+      @bottom="listBottom"
     />
   </div>
 </template>

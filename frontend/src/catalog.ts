@@ -66,6 +66,11 @@ export async function loadAllCatalog(query: string, pageSize = 50, maxPages = 40
   return { items, truncated: true };
 }
 
+export function relatedCatalogName(items: CatalogItem[], value: string) {
+  if (!value) return "";
+  return items.find((item) => item.id === value)?.name || value;
+}
+
 export function filterCatalog(items: CatalogItem[], group: string, kind: string, status: string) {
   return items.filter((item) => {
     if (group !== "all" && browseGroup(item.kind) !== group) return false;

@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { credential } from "./api";
 import { useSession } from "./stores/session";
 
 export const router = createRouter({
@@ -45,7 +44,6 @@ router.beforeEach(async (to) => {
   if (to.meta.public) return true;
   const session = useSession();
   if (!session.user) {
-    if (!credential()) return { path: "/login", query: { next: to.fullPath } };
     try {
       await session.loadUser();
     } catch {

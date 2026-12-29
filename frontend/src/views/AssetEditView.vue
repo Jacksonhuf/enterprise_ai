@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { api, formatError } from "../api";
 import { authoring, saveDraft } from "../authoring";
 import ObjectPicker from "../components/ObjectPicker.vue";
 import PageHeader from "../components/PageHeader.vue";
+import TermNamePicker from "../components/TermNamePicker.vue";
+import type { TermSourceItem } from "../semantic";
 import { loadAllCatalog, type CatalogItem } from "../catalog";
 import { isDocumentLibrary } from "../data";
 import { aliasError, domainChoices, isReviewKind, publishBlocked, termSaveError } from "../forms";
 import { returnTarget } from "../listState";
 import { kindCodes, kindLabels } from "../nav";
+import { localName } from "../ontology";
+import { loadBusinessObjects, termNameSources, termSourceLine, type BusinessObject, type ModelBundle } from "../semantic";
 import { useSession } from "../stores/session";
 
 const route = useRoute();
@@ -36,18 +40,37 @@ const clause = ref("");
 const moreOpen = ref(false);
 const aliases = ref<string[]>([]);
 const aliasInput = ref("");
-const objects = ref<CatalogItem[]>([]);
-const sources = ref<{ id: string; name: string; hint: string }[]>([]);
+const objects = ref<BusinessObject[]>([]);
+const models = ref<CatalogItem[]>([]);
+const bundles = ref(new Map<string, ModelBundle>());
+const sources = ref<TermSourceItem[]>([]);
+const metrics = ref<CatalogItem[]>([]);
 const domains = ref<string[]>([]);
 const documents = ref<CatalogItem[]>([]);
 const revision = ref<number | null>(null);
 const dirty = ref(false);
 const error = ref("");
 const saved = ref("");
+const sourceNotice = ref("");
 const publishOpen = ref(false);
 const note = ref("");
 const title = computed(() => (creating.value ? "新建" : "编辑") + (kindLabels[kind.value] || "资产"));
 const blocked = computed(() => publishBlocked(kind.value) || isReviewKind(kind.value));
+const selectedObject = computed(() => objects.value.find((item) => item.id === objectId.value) || null);
+const selectedSource = computed(() => sources.value.find((item) => item.id === source.value) || null);
+const unboundName = computed(() => kind.value === "terms" && !creating.value && Boolean(name.value) && !selectedSource.value);
+const objectPlaceholder = computed(() => {
+  if (!domain.value) return "请先选择业务域";
+  if (!objects.value.length) return "当前业务域暂无可选对象";
+  return "搜索并选择业务对象";
+});
+const sourceLine = computed(() => {
+  const picked = selectedSource.value;
+  if (!picked) return "";
+  return termSourceLine(picked);
+});
+const saveLabel = computed(() => (kind.value === "terms" ? "保存" : "保存草稿"));
+const processPolicy = computed(() => kind.value === "processes" || kind.value === "policies");
 
 function mark() { dirty.value = true; }
 
@@ -57,7 +80,8 @@ async function loadDirectory() {
   try {
     const page = await loadAllCatalog("");
     domains.value = domainChoices(page.items);
-    objects.value = page.items.filter((item) => item.kind === "ontology");
+    models.value = page.items.filter((item) => item.kind === "ontology");
+    metrics.value = page.items.filter((item) => item.kind === "metrics");
     const libraries = page.items.filter((item) => item.kind === "data" && isDocumentLibrary(item));
     const found: CatalogItem[] = [];
     for (const library of libraries) {
@@ -66,11 +90,11 @@ async function loadDirectory() {
         const raw = detail.documents || detail.items;
         if (!Array.isArray(raw)) continue;
         for (const item of raw as Record<string, unknown>[]) {
-          const id = String(item.id || item.document_id || "");
-          if (!id) continue;
+          const docId = String(item.id || item.document_id || "");
+          if (!docId) continue;
           found.push({
             ...library,
-            id,
+            id: docId,
             name: String(item.name || "未命名文档"),
             summary: String(item.summary || library.name),
           });
@@ -85,36 +109,43 @@ async function loadDirectory() {
   }
 }
 
-async function loadSources() {
-  sources.value = [];
-  if (!objectId.value) return;
-  const selected = objects.value.find((item) => item.id === objectId.value);
-  sources.value.push({ id: objectId.value, name: selected?.name || objectId.value, hint: "对象" });
+async function loadObjects() {
+  objects.value = [];
+  bundles.value = new Map();
+  if (!domain.value) return;
   try {
-    const context = await api<Record<string, unknown>>("/api/v1/cognitive/selectors/assets/" + encodeURIComponent(objectId.value) + "/context?level=STANDARD");
-    const properties = context.properties || context.attributes;
-    if (Array.isArray(properties)) {
-      for (const item of properties as Record<string, unknown>[]) {
-        sources.value.push({ id: String(item.id || item.iri || item.name), name: String(item.name || item.id || "属性"), hint: "属性" });
-      }
-    }
-    const page = await loadAllCatalog("");
-    const selected = objects.value.find((item) => item.id === objectId.value);
-    for (const item of page.items.filter((entry) => entry.kind === "metrics" && entry.status === "已生效")) {
-      if (item.subject && selected && item.subject !== selected.name && item.subject !== objectId.value) continue;
-      sources.value.push({ id: item.id, name: item.name, hint: "已生效指标" });
-    }
+    const page = await loadBusinessObjects(models.value, domain.value);
+    objects.value = page.objects;
+    bundles.value = page.bundles;
   } catch (e) {
     error.value = formatError(e);
   }
 }
 
+function loadSources() {
+  sources.value = [];
+  if (!objectId.value) return;
+  const selected = selectedObject.value;
+  if (!selected) return;
+  const bundle = bundles.value.get(selected.modelId);
+  sources.value = termNameSources(selected, bundle?.entities || [], metrics.value);
+}
+
 const ready = ref(false);
-watch(domain, () => {
-  if (!creating.value || !ready.value) return;
-  objectId.value = "";
-  source.value = "";
-  name.value = "";
+watch(domain, async () => {
+  if (!ready.value) {
+    await loadObjects();
+    loadSources();
+    return;
+  }
+  if (!creating.value) return;
+  if (kind.value === "terms") {
+    objectId.value = "";
+    source.value = "";
+    name.value = "";
+  }
+  await loadObjects();
+  loadSources();
   mark();
 });
 watch(objectId, () => {
@@ -122,20 +153,28 @@ watch(objectId, () => {
     loadSources();
     return;
   }
+  const hadName = Boolean(source.value || name.value);
   source.value = "";
   if (kind.value === "terms") name.value = "";
   loadSources();
+  sourceNotice.value = hadName ? "原名称来源已清除，请重新选择并核对定义与别名。" : "";
   mark();
 });
 watch(source, () => {
   const picked = sources.value.find((item) => item.id === source.value);
-  if (picked && kind.value === "terms") name.value = picked.name;
+  if (picked && kind.value === "terms") {
+    name.value = picked.name;
+    sourceNotice.value = "";
+  }
   if (ready.value) mark();
 });
 
 onMounted(async () => {
   await loadDirectory();
-  if (creating.value || !id.value) return;
+  if (creating.value || !id.value) {
+    await loadObjects();
+    return;
+  }
   try {
     const detail = await api<Record<string, unknown>>("/api/v1/cognitive/selectors/assets/" + encodeURIComponent(id.value) + "/context?level=STANDARD");
     name.value = String(detail.name || "");
@@ -155,10 +194,13 @@ onMounted(async () => {
     clause.value = String(detail.clause || "");
     const raw = detail.lifecycle_revision ?? detail.draft_revision;
     revision.value = typeof raw === "number" ? raw : null;
+    await loadObjects();
+    loadSources();
     dirty.value = false;
   } catch (e) {
     error.value = formatError(e);
   } finally {
+    await nextTick();
     ready.value = true;
   }
 });
@@ -278,19 +320,19 @@ function goBack() {
       <section v-if="kind === 'terms'" class="sheet">
         <div class="pair">
           <label class="field">业务域 <em>*</em>
-            <select v-model="domain"><option value="">请选择业务域</option><option v-for="item in domains" :key="item" :value="item">{{ item }}</option></select>
+            <select v-model="domain" :disabled="!creating && Boolean(domain)"><option value="">请选择业务域</option><option v-for="item in domains" :key="item" :value="item">{{ item }}</option></select>
           </label>
-          <ObjectPicker v-model="objectId" label="相关对象" required :disabled="!domain" :placeholder="domain ? '请选择业务对象' : '请先选择业务域'" :items="objects.map((item) => ({ id: item.id, name: item.name, hint: item.id }))" />
+          <ObjectPicker v-model="objectId" label="相关对象" required :disabled="!domain" :placeholder="objectPlaceholder" :items="objects.map((item) => ({ id: item.id, name: item.name, hint: item.hint }))" />
         </div>
-        <ObjectPicker
-          v-model="source"
-          label="术语名称"
-          required
-          :disabled="!objectId"
-          :placeholder="objectId ? '请选择名称来源' : '请先选择对象'"
-          :items="sources.map((item) => ({ id: item.id, name: item.name, hint: item.hint, group: item.hint }))"
-        />
-        <small class="hint">从相关对象、其属性或已生效指标中选择。</small>
+        <TermNamePicker v-model="source" :items="sources" :disabled="!objectId" />
+        <small v-if="selectedSource" class="source-line">名称来源　{{ sourceLine }}</small>
+        <div v-if="selectedSource?.description">
+          <small class="source-line">来源说明</small>
+          <p class="source-desc">{{ selectedSource.description }}</p>
+        </div>
+        <p v-else-if="unboundName" class="warn-inline">原名称「{{ name }}」。编辑保存前需补选名称来源。</p>
+        <small v-else-if="!selectedSource" class="hint">从相关对象、其属性或已生效指标中选择。</small>
+        <p v-if="sourceNotice" class="warn-inline">{{ sourceNotice }}</p>
         <label class="field">正式定义（选填）<textarea v-model="definition" placeholder="说明术语的业务含义、适用范围和判断条件。" @input="mark" /></label>
         <div class="field">
           <span>同义词与别名</span>
@@ -299,12 +341,12 @@ function goBack() {
           <button class="text-link" type="button" @click="checkAlias">检查重名</button>
         </div>
       </section>
-      <template v-else-if="kind === 'processes' || kind === 'policies'">
+      <template v-else-if="processPolicy">
         <section class="sheet">
           <h2>{{ kind === 'processes' ? '流程定义' : '制度与知识定义' }}</h2>
           <div class="triple">
             <label class="field">{{ kind === 'processes' ? '流程名称' : '制度与知识名称' }} <em>*</em><input v-model="name" :placeholder="kind === 'processes' ? '请输入流程名称' : '请输入制度与知识名称'" @input="mark" /></label>
-            <label class="field">业务域 <em>*</em><select v-model="domain" @change="mark"><option value="">请选择业务域</option><option v-for="item in domains" :key="item" :value="item">{{ item }}</option></select></label>
+            <label class="field">业务域 <em>*</em><select v-model="domain" :disabled="!creating && Boolean(domain)" @change="mark"><option value="">请选择业务域</option><option v-for="item in domains" :key="item" :value="item">{{ item }}</option></select></label>
             <label v-if="kind === 'processes'" class="field">责任角色<input v-model="roles" placeholder="请输入责任角色" @input="mark" /></label>
             <label v-else class="field">文档引用
               <select v-model="documentRef" @change="mark"><option value="">请选择文档</option><option v-for="item in documents" :key="item.id" :value="item.id">{{ item.name }}</option></select>
@@ -340,8 +382,8 @@ function goBack() {
       <span v-if="publishBlocked(kind)">本版本暂不开放发布</span>
       <span v-else-if="isReviewKind(kind)">专业字段仍在评审，当前暂不发布</span>
       <span class="spacer"></span>
-      <button class="ghost" type="button" @click="goBack">取消</button>
-      <button class="ghost" type="button" @click="save">{{ kind === 'terms' || kind === 'processes' || kind === 'policies' || isReviewKind(kind) ? '保存' : '保存草稿' }}</button>
+      <button v-if="!processPolicy" class="ghost" type="button" @click="goBack">取消</button>
+      <button class="ghost" type="button" :disabled="Boolean(validate())" @click="save">{{ saveLabel }}</button>
       <button class="create" type="button" :disabled="blocked || Boolean(validate())" :title="blocked ? '本版本暂不开放发布' : ''" @click="publishOpen = true">发布</button>
     </footer>
     <div v-if="publishOpen" class="overlay" @click.self="publishOpen = false">

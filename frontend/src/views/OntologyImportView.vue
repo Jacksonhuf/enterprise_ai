@@ -174,7 +174,7 @@ async function save() {
         <h2>TTL 模型包</h2>
         <label class="drop" @dragover.prevent @drop="onDrop">
           <strong>拖放 TTL 文件到此处，或选择文件</strong>
-          <span>支持多个 .ttl 文件，最多 16 个，每个 512 KiB，合计 2 MiB。导入后自动解析并检查语法</span>
+          <span>支持多个 .ttl 文件，导入后自动解析并检查语法</span>
           <input type="file" accept=".ttl" multiple @change="onPick" />
         </label>
         <div v-if="files.length" class="ttl-result">
@@ -220,7 +220,7 @@ async function save() {
       <span>保存后不占用发布版本</span>
       <span class="spacer"></span>
       <button class="ghost" type="button" @click="goBack">取消</button>
-      <button class="ghost" type="button" @click="save">保存草稿</button>
+      <button class="ghost" type="button" @click="save">保存</button>
       <button class="create" type="button" :disabled="!canPublish" @click="publishOpen = true">发布</button>
     </footer>
     <div v-if="publishOpen" class="overlay" @click.self="publishOpen = false">

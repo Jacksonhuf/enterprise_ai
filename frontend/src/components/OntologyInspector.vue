@@ -4,6 +4,7 @@ import {
   entityDescription,
   entityName,
   objectAttributes,
+  localName,
   objectRelations,
   toggleExpanded,
   visibleSlice,
@@ -64,6 +65,20 @@ function annotationOf(id: string) {
   return props.annotations[id] || "";
 }
 
+function ownerLabel(iri?: string) {
+  const key = iri || props.entity?.iri || "";
+  const found = props.entities.find((item) => item.iri === key);
+  if (found) return entityName(found);
+  if (props.entity && (!iri || iri === props.entity.iri)) return entityName(props.entity);
+  return key ? localName(key) : "—";
+}
+
+function objectLabel(iri?: string) {
+  if (!iri) return "—";
+  const found = props.entities.find((item) => item.iri === iri);
+  return found ? entityName(found) : localName(iri);
+}
+
 function snapshot() {
   return { expanded: expanded.value, showAllAttrs: showAllAttrs.value, showAllRels: showAllRels.value };
 }
@@ -84,7 +99,7 @@ defineExpose({ expanded, showAllAttrs, showAllRels, reveal, snapshot, restore })
       <p v-if="!entity" class="empty">从左侧对象树选择一个对象。</p>
       <template v-else>
         <p class="object-name">{{ entityName(entity) }}</p>
-        <p class="iri">{{ entity.iri }}</p>
+        <p class="iri">{{ localName(entity.iri) }}</p>
         <p>{{ entityDescription(entity) || "服务端未返回业务描述。" }}</p>
         <h3>主要属性 <span>{{ attributes.length }}</span></h3>
         <p v-if="!attributes.length" class="empty">当前对象没有可展示的属性。</p>
@@ -96,11 +111,11 @@ defineExpose({ expanded, showAllAttrs, showAllRels, reveal, snapshot, restore })
             </svg>
           </button>
           <div v-if="expanded === item.key" class="inspector-detail">
-            <p>标识：{{ item.iri }}</p>
-            <p>业务描述：{{ item.description || "暂无说明" }}</p>
-            <p>所属对象：{{ item.owner }}</p>
-            <p>值域：{{ item.range || "—" }}</p>
-            <p>模型标识 / IRI：{{ item.iri }}</p>
+            <p><small>标识</small>{{ localName(item.iri) }}</p>
+            <p><small>业务描述</small>{{ item.description || "暂无说明" }}</p>
+            <p><small>所属对象</small>{{ ownerLabel(item.owner || entity.iri) }}</p>
+            <p><small>值域</small>{{ item.range ? localName(item.range) : "—" }}</p>
+            <p><small>模型标识 / IRI</small>{{ item.iri }}</p>
             <label v-if="editing" class="anno-label">语义标注
               <textarea :value="annotationOf(item.iri)" rows="3" placeholder="输入语义标注" @input="emit('annotate', item.iri, ($event.target as HTMLTextAreaElement).value)" />
             </label>
@@ -114,21 +129,22 @@ defineExpose({ expanded, showAllAttrs, showAllRels, reveal, snapshot, restore })
         <p v-if="!relations.length" class="empty">当前对象没有可展示的关系。</p>
         <template v-for="item in visibleRels" :key="item.key">
           <button class="inspector-row relation" type="button" :aria-expanded="expanded === item.key" @click="toggle(item)">
+            <span class="rel-dir" aria-hidden="true">{{ item.source === entity.iri ? "→" : "←" }}</span>
             <span>
               <strong>{{ item.name }}</strong>
-              <small>{{ item.target }}</small>
+              <small>{{ objectLabel(item.source === entity.iri ? item.target : item.source) }}</small>
             </span>
             <svg class="chev-mark" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path :d="expanded === item.key ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'" />
             </svg>
           </button>
           <div v-if="expanded === item.key" class="inspector-detail">
-            <p>关系标识：{{ item.iri }}</p>
-            <p>业务描述：{{ item.description || "暂无说明" }}</p>
-            <p>所属对象：{{ item.owner }}</p>
-            <p>来源对象：{{ item.source }}</p>
-            <p>目标对象：{{ item.target }}</p>
-            <p>模型标识 / IRI：{{ item.iri }}</p>
+            <p><small>关系标识</small>{{ localName(item.iri) }}</p>
+            <p><small>业务描述</small>{{ item.description || "暂无说明" }}</p>
+            <p><small>所属对象</small>{{ ownerLabel(item.owner || entity.iri) }}</p>
+            <p><small>值域</small>{{ item.range ? localName(item.range) : "—" }}</p>
+            <p><small>{{ item.source === entity.iri ? "目标对象" : "来源对象" }}</small>{{ objectLabel(item.source === entity.iri ? item.target : item.source) }}</p>
+            <p><small>模型标识 / IRI</small>{{ item.iri }}</p>
             <button v-if="item.target" class="back" type="button" @click="emit('open', item.target)">查看目标对象</button>
             <button v-if="item.source && item.source !== entity.iri" class="back" type="button" @click="emit('open', item.source)">查看来源对象</button>
             <label v-if="editing" class="anno-label">语义标注

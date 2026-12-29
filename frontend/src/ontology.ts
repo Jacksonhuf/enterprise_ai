@@ -76,6 +76,7 @@ export function objectRelations(objectIri: string, entities: OntologyEntity[], e
         iri: edge.predicate,
         description: edge.kind === "PROJECTION" ? "对象属性投影" : "声明关系",
         owner: edge.source,
+        range: predicate?.ranges[0] || "",
         target: edge.target,
         source: edge.source,
       };
@@ -89,6 +90,7 @@ export function objectRelations(objectIri: string, entities: OntologyEntity[], e
       iri: entity.iri,
       description: entityDescription(entity) || "对象属性",
       owner: objectIri,
+      range: entity.ranges[0] || "",
       target: entity.ranges[0] || "",
       source: objectIri,
     }));
@@ -100,6 +102,7 @@ export function objectRelations(objectIri: string, entities: OntologyEntity[], e
     iri: "rdfs:subClassOf",
     description: "父类声明",
     owner: objectIri,
+    range: target,
     target,
     source: objectIri,
   }));

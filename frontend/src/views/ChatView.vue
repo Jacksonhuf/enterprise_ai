@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { api, credential, formatError } from "../api";
 import plus from "../assets/icon-plus.svg";
@@ -14,16 +14,33 @@ const picker = ref(false);
 const attachNote = ref("");
 const apps = ref<{ id: string; name: string }[]>([]);
 const appId = ref(String(route.params.appId || ""));
-const sessionId = String(route.params.sessionId);
+const sessionId = computed(() => String(route.params.sessionId || ""));
+let loadSeq = 0;
 
-onMounted(async () => {
+async function loadChat() {
+  const current = ++loadSeq;
+  messages.value = [];
+  error.value = "";
+  attachNote.value = "";
+  draft.value = "";
+  appId.value = String(route.params.appId || "");
   try {
-    const data = await api<any>("/api/v1/messages/" + encodeURIComponent(sessionId) + "/load");
+    const data = await api<any>("/api/v1/messages/" + encodeURIComponent(sessionId.value) + "/load");
+    if (current !== loadSeq) return;
     const list = data.messages || data.items || [];
     messages.value = list.map((item: any) => ({ role: item.role || "assistant", text: item.content || item.text || "" }));
   } catch (e) {
+    if (current !== loadSeq) return;
     error.value = formatError(e);
   }
+  const pending = typeof route.query.q === "string" ? route.query.q : "";
+  if (pending && current === loadSeq) {
+    draft.value = pending;
+    await send();
+  }
+}
+
+onMounted(async () => {
   try {
     const data = await api<any>("/api/v1/cognitive/apps");
     const list = Array.isArray(data) ? data : data.items || [];
@@ -31,12 +48,11 @@ onMounted(async () => {
   } catch {
     apps.value = [];
   }
-  const pending = typeof route.query.q === "string" ? route.query.q : "";
-  if (pending) {
-    draft.value = pending;
-    await send();
-  }
 });
+
+watch(() => [route.params.appId, route.params.sessionId, route.query.q], () => {
+  loadChat();
+}, { immediate: true });
 
 function closePops() {
   picker.value = false;
@@ -52,9 +68,13 @@ async function send() {
   messages.value.push({ role: "user", text: query });
   draft.value = "";
   try {
-    const response = await fetch("/api/v1/agent-chat/" + encodeURIComponent(sessionId), {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const token = credential();
+    if (token) headers.Authorization = "Bearer " + token;
+    const response = await fetch("/api/v1/agent-chat/" + encodeURIComponent(sessionId.value), {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + credential() },
+      headers,
+      credentials: "same-origin",
       body: JSON.stringify({ query, app_id: appId.value || undefined }),
     });
     if (!response.ok) {

@@ -7,6 +7,8 @@ import CreateButton from "../components/CreateButton.vue";
 import FilterBar from "../components/FilterBar.vue";
 import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
+import ListScroll from "../components/ListScroll.vue";
+import { useListScroll } from "../listScroll";
 import { loadAllCatalog, type CatalogItem } from "../catalog";
 import { domainChoices } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
@@ -42,7 +44,7 @@ const error = ref("");
 const denied = ref(false);
 const loading = ref(true);
 const showLoading = ref(false);
-const listEl = ref<HTMLElement | null>(null);
+const { list: listEl, node: listNode, top: listTop, bottom: listBottom } = useListScroll();
 const requestId = ref(0);
 let loadingTimer = 0;
 const rows = computed(() => {
@@ -146,13 +148,13 @@ async function load() {
       syncRoute();
       await nextTick();
       const memory = readListMemory(listPath("/assets/ontology", currentState()));
-      if (memory && listEl.value) listEl.value.scrollTop = memory.scroll;
+      if (memory && listNode()) listNode()!.scrollTop = memory.scroll;
     }
   }
 }
 
 function openModel(item: { id: string; domain: string }, edit = false) {
-  rememberList(listPath("/assets/ontology", currentState()), listEl.value?.scrollTop || 0, item.id);
+  rememberList(listPath("/assets/ontology", currentState()), listNode()?.scrollTop || 0, item.id);
   router.push({
     path: "/assets/ontology/" + encodeURIComponent(item.id) + (edit ? "/edit" : ""),
     query: { domain: item.domain, from: listPath("/assets/ontology", currentState()) },
@@ -188,7 +190,7 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value,
     <p v-else-if="denied" class="error">{{ error }}</p>
     <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
     <p v-else-if="!loading && !visible.length" class="empty">没有可显示的本体模型。</p>
-    <div v-else-if="!loading && visible.length" class="table-card list-scroll" ref="listEl">
+    <ListScroll v-else-if="!loading && visible.length" ref="listEl" class="table-card">
       <table class="table">
         <thead><tr><th>资产名称</th><th>版本</th><th>责任人</th><th>业务域</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
@@ -211,7 +213,7 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value,
           </tr>
         </tbody>
       </table>
-    </div>
+    </ListScroll>
     <ListPager
       v-if="!loading && !error && !denied"
       :total="visible.length"
@@ -223,8 +225,8 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value,
       @prev="pageNo -= 1"
       @next="pageNo += 1"
       @go="pageNo = $event"
-      @top="listEl && (listEl.scrollTop = 0)"
-      @bottom="listEl && (listEl.scrollTop = listEl.scrollHeight)"
+      @top="listTop"
+      @bottom="listBottom"
     />
   </div>
 </template>

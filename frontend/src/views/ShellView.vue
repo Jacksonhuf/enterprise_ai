@@ -30,7 +30,7 @@ const collapsed = ref(false);
 const searchOpen = ref(false);
 const accountOpen = ref(false);
 const query = ref("");
-const searchTab = ref<"session" | "asset">("session");
+const searchTab = ref<"session" | "asset">("asset");
 const assetHits = ref<{ id: string; name: string; kind: string; domain: string; appId: string; title: string }[]>([]);
 const sessionHits = ref<{ id: string; appId: string; title: string; name: string; kind: string; domain: string }[]>([]);
 const searchError = ref("");
@@ -100,6 +100,7 @@ function closeSearch() {
 
 function openSearch() {
   searchOpen.value = true;
+  searchTab.value = "asset";
   activeHit.value = -1;
   search();
   window.setTimeout(() => searchBox.value?.focus(), 0);
@@ -355,7 +356,7 @@ async function removeRecent(item: { id: string }) {
         <span class="nav-icon"><img :src="section === 'data' ? dataIconActive : dataIcon" alt="" /></span><span v-if="!collapsed">数据</span><span v-if="!collapsed" class="chev-slot"><img class="chev" :class="{ open: section === 'data' }" :src="chevron" alt="" /></span>
       </router-link>
       <nav v-if="section === 'data' && !collapsed" class="subnav subnav-plain" aria-label="数据">
-        <router-link v-for="item in dataNav" :key="item.id" :to="item.path" :class="{ active: item.id === 'sources' ? route.path.startsWith('/data/sources') : route.path === item.path }">{{ item.label }}</router-link>
+        <router-link v-for="item in dataNav" :key="item.id" :to="item.path" :class="{ active: item.id === 'sources' ? route.path.startsWith('/data/sources') : route.path.startsWith(item.path) }">{{ item.label }}</router-link>
       </nav>
       <router-link v-if="devNav.length" class="nav-primary" :class="{ 'section-on': section === 'dev' }" to="/dev/apps">
         <span class="nav-icon"><img class="dev-glyph" :src="section === 'dev' ? devIconActive : devIcon" alt="" /></span><span v-if="!collapsed">开发</span><span v-if="!collapsed" class="chev-slot"><img class="chev" :class="{ open: section === 'dev' }" :src="chevron" alt="" /></span>
@@ -407,7 +408,7 @@ async function removeRecent(item: { id: string }) {
           <input
             ref="searchBox"
             class="search-global"
-            type="search"
+            type="text"
             autocomplete="off"
             v-model="query"
             :placeholder="searchTab === 'session' ? '搜索会话' : '搜索资产名称、术语或关键词'"
@@ -421,6 +422,7 @@ async function removeRecent(item: { id: string }) {
         <div class="search-pills">
           <button type="button" :class="{ on: searchTab === 'session' }" @click="switchTab('session')">会话</button>
           <button type="button" :class="{ on: searchTab === 'asset' }" @click="switchTab('asset')">资产</button>
+          <button v-if="searchTab === 'asset' && !query.trim()" class="search-try" type="button" @click="query = '库存'; search()">试搜「库存」</button>
         </div>
         <p class="search-hint">{{ query.trim() ? "搜索结果" : searchTab === "session" ? "最近会话" : "最近访问的资产" }}</p>
         <p v-if="searchLoading" class="notice">正在搜索。</p>

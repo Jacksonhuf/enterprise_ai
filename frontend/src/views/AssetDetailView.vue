@@ -4,9 +4,12 @@ import { useRoute, useRouter } from "vue-router";
 import { api, APIError, accessNotice } from "../api";
 import PageHeader from "../components/PageHeader.vue";
 import VersionHistory from "../components/VersionHistory.vue";
+import { loadAllCatalog } from "../catalog";
 import { isReviewKind } from "../forms";
 import { returnTarget } from "../listState";
 import { kindLabels, lifecycleLabel } from "../nav";
+import { localName } from "../ontology";
+import { loadBusinessObjects, matchTermSource, termNameSources, termSourceLine, type TermSourceItem } from "../semantic";
 import { useSession } from "../stores/session";
 
 const route = useRoute();
@@ -29,18 +32,54 @@ const aliases = computed(() => {
   const raw = detail.value?.aliases;
   return Array.isArray(raw) ? raw.map(String) : [];
 });
+const resolvedSource = ref<TermSourceItem | null>(null);
 const sourceLine = computed(() => {
   const kindName = String(detail.value?.source_kind || detail.value?.name_source_kind || "");
-  const name = String(detail.value?.source_name || detail.value?.name_source || "");
-  const ident = String(detail.value?.source || detail.value?.name_source_id || "");
-  return [kindName, name, ident].filter(Boolean).join(" · ");
+  const rawName = String(detail.value?.source_name || "");
+  const rawSource = String(detail.value?.name_source || detail.value?.source || detail.value?.name_source_id || "");
+  const name = rawName ? (rawName.includes(":") || rawName.includes("/") || rawName.includes("#") ? localName(rawName) : rawName) : "";
+  const version = String(detail.value?.source_version || detail.value?.name_source_version || "");
+  const subject = String(detail.value?.subject_id || detail.value?.object_id || detail.value?.subject || "");
+  const inferredKind = !kindName && rawSource && subject && localName(rawSource) === localName(subject) ? "对象" : kindName;
+  const inferredName = name || (inferredKind === "对象" ? String(detail.value?.subject_name || "") : "");
+  return termSourceLine(resolvedSource.value, { kind: inferredKind, name: inferredName, id: rawSource, version });
 });
+const sourceDescription = computed(() => String(detail.value?.source_desc || detail.value?.source_description || resolvedSource.value?.description || ""));
+const relatedObject = computed(() => {
+  const name = String(detail.value?.subject_name || "");
+  const raw = String(detail.value?.subject_id || detail.value?.object_id || detail.value?.subject || "");
+  const ident = raw ? localName(raw) : "";
+  const shown = name || (raw && raw === ident ? raw : "");
+  if (shown && ident && shown !== ident) return shown + " · " + ident;
+  return shown || ident || "—";
+});
+
+async function resolveTermSource(record: Record<string, unknown>) {
+  resolvedSource.value = null;
+  if (kind.value !== "terms") return;
+  const sourceId = String(record.name_source || record.source || record.name_source_id || "");
+  const objectId = String(record.subject || record.object_id || record.subject_id || "");
+  if (!sourceId || !objectId) return;
+  try {
+    const page = await loadAllCatalog("");
+    const models = page.items.filter((item) => item.kind === "ontology");
+    const metrics = page.items.filter((item) => item.kind === "metrics");
+    const loaded = await loadBusinessObjects(models, String(record.domain || record.professional_domain || ""));
+    const object = loaded.objects.find((item) => item.id === objectId || localName(item.id) === localName(objectId));
+    if (!object) return;
+    const bundle = loaded.bundles.get(object.modelId);
+    resolvedSource.value = matchTermSource(termNameSources(object, bundle?.entities || [], metrics), sourceId);
+  } catch {
+    resolvedSource.value = null;
+  }
+}
 
 onMounted(async () => {
   try {
     detail.value = await api<Record<string, unknown>>(
       "/api/v1/cognitive/selectors/assets/" + encodeURIComponent(id.value) + "/context?level=STANDARD",
     );
+    if (detail.value) await resolveTermSource(detail.value);
   } catch (e) {
     denied.value = e instanceof APIError && (e.status === 401 || e.status === 403);
     error.value = accessNotice(e, "当前账户没有查看该资产的权限。");
@@ -66,12 +105,17 @@ function back() {
       <section v-if="detail && kind === 'terms'" class="sheet">
         <div class="pair">
           <div><small>业务域</small><p>{{ detail.domain || detail.professional_domain || "—" }}</p></div>
-          <div><small>相关对象</small><p>{{ detail.subject_name || detail.subject || "—" }}</p></div>
+          <div><small>相关对象</small><p>{{ relatedObject }}</p></div>
         </div>
         <div>
           <small>术语名称</small>
           <p>{{ detail.name || "—" }}</p>
           <small v-if="sourceLine">名称来源　{{ sourceLine }}</small>
+          <p v-else-if="detail.name" class="warn-inline">原术语「{{ detail.name }}」需补选名称来源。</p>
+          <div v-if="sourceDescription">
+            <small>来源说明</small>
+            <p class="source-desc">{{ sourceDescription }}</p>
+          </div>
         </div>
         <div>
           <small>正式定义（选填）</small>

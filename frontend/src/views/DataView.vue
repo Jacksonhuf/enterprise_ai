@@ -6,8 +6,10 @@ import CreateButton from "../components/CreateButton.vue";
 import FilterBar from "../components/FilterBar.vue";
 import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
-import { loadAllCatalog, type CatalogItem } from "../catalog";
-import { displayResourceType, filterDataItems, type DataViewKind } from "../data";
+import ListScroll from "../components/ListScroll.vue";
+import { useListScroll } from "../listScroll";
+import { loadAllCatalog, relatedCatalogName, type CatalogItem } from "../catalog";
+import { displayResourceType, filterDataItems, mappingTypeLabel, type DataViewKind } from "../data";
 import { domainChoices } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
 import { assetSearchHit } from "../search";
@@ -37,7 +39,7 @@ const page = ref(stored.page);
 const pageSize = ref(stored.pageSize);
 const requestId = ref(0);
 let loadingTimer = 0;
-const listEl = ref<HTMLElement | null>(null);
+const { list: listEl, top: listTop, bottom: listBottom } = useListScroll();
 const choosing = ref(false);
 
 const title = computed(() => (mapping.value ? "数据映射" : "数据管理"));
@@ -72,6 +74,9 @@ function previewCount(nextOwner: string, nextPeriod: string) {
 const paged = computed(() => pageSlice(visible.value, page.value, pageSize.value));
 const domains = computed(() => domainChoices(items.value));
 const owners = computed(() => [...new Set(items.value.map((item) => item.owner).filter(Boolean))]);
+function relatedLabel(item: CatalogItem) {
+  return relatedCatalogName(items.value, item.subject) || "—";
+}
 
 function syncRoute() {
   const path = mapping.value ? "/data/mappings" : "/data/sources";
@@ -176,7 +181,7 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value]
     <p v-else-if="denied" class="error">{{ error }}</p>
     <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
     <p v-else-if="!loading && !visible.length" class="empty">当前条件下没有可显示的记录。</p>
-    <div v-else-if="!loading && visible.length" class="table-card list-scroll" ref="listEl">
+    <ListScroll v-else-if="!loading && visible.length" ref="listEl" class="table-card">
       <table class="table">
         <thead>
           <tr>
@@ -196,12 +201,12 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value]
           <tr v-for="item in paged" :key="item.id">
             <td>
               <button class="asset-name text-link" type="button" style="color: inherit" @click="open(item)">
-                <span class="asset-icon"><Icon name="data" /></span>{{ item.name }}
+                <span class="asset-icon"><Icon :name="mapping ? 'mapping' : 'data'" /></span>{{ item.name }}
               </button>
             </td>
-            <td v-if="mapping">{{ item.resourceType || "—" }}</td>
+            <td v-if="mapping">{{ mappingTypeLabel(item.resourceType) || item.resourceType || "—" }}</td>
             <td v-else>{{ displayResourceType(item, view) }}</td>
-            <td v-if="mapping || view !== 'sources'">{{ item.subject || "—" }}</td>
+            <td v-if="mapping || view !== 'sources'">{{ relatedLabel(item) }}</td>
             <td v-else>{{ item.owner || "—" }}</td>
             <td>{{ item.domain }}</td>
             <td><span class="status" :class="{ pending: item.status === '待生效', inactive: item.status === '已失效' }">{{ item.status }}</span></td>
@@ -214,7 +219,7 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value]
           </tr>
         </tbody>
       </table>
-    </div>
+    </ListScroll>
     <ListPager
       v-if="!loading && !error && !denied"
       :total="visible.length"
@@ -226,8 +231,8 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value]
       @prev="page -= 1"
       @next="page += 1"
       @go="page = $event"
-      @top="listEl && (listEl.scrollTop = 0)"
-      @bottom="listEl && (listEl.scrollTop = listEl.scrollHeight)"
+      @top="listTop"
+      @bottom="listBottom"
     />
 
     <div v-if="choosing" class="overlay" @click.self="choosing = false">

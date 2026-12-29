@@ -1,6 +1,6 @@
 # Cognara 前端
 
-按独立 UI 基线 V0.28.8 重建的 Vue 3 前端。旧界面在 `archive/frontend-pre-v0.28.8/`。
+按独立 UI 基线 V0.28.8 重建的 Vue 3 前端。旧界面快照保留在重建前提交中，可用 `python3 scripts/restore-archived-frontend.py` 还原到 `archive/frontend-pre-v0.28.8/`。
 
 ```bash
 npm ci

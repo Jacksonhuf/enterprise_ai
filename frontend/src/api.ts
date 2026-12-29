@@ -101,7 +101,10 @@ export async function fetchAuthMode(): Promise<AuthModeInfo> {
 
 export function formatError(error: unknown) {
   if (error instanceof APIError) {
-    return error.requestId ? `${error.message}（请求编号：${error.requestId}）` : error.message;
+    const message = error.status === 409 && (!error.message || error.message === "请求未完成")
+      ? "当前数据已被更新，请刷新后重试。"
+      : error.message;
+    return error.requestId ? `${message}（请求编号：${error.requestId}）` : message;
   }
   return error instanceof Error ? error.message : "操作未完成";
 }

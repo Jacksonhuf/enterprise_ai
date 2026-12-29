@@ -114,8 +114,8 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onDoc));
       <button ref="trigger" class="picker-trigger" type="button" :disabled="disabled" :aria-expanded="open" @click="open = !open">
         <span v-if="selected">{{ selected.name }}<small v-if="selected.hint"> · {{ selected.hint }}</small></span>
         <span v-else class="placeholder">{{ placeholder }}</span>
+        <span v-if="modelValue" class="picker-clear" role="button" tabindex="0" aria-label="移除关联对象" @click.stop="emit('update:modelValue', '')" @keydown.enter.stop.prevent="emit('update:modelValue', '')">×</span>
       </button>
-      <button v-if="modelValue" class="picker-clear" type="button" aria-label="移除关联对象" @click="emit('update:modelValue', '')">×</button>
     </div>
     <div v-if="open" class="picker-panel" :class="{ up: upward }">
       <div class="picker-search">

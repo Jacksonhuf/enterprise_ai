@@ -107,7 +107,8 @@ function back() {
         <label class="field">存储位置或文件名<input v-model="storage" :disabled="!editing" @input="dirty = true" /></label>
         <label v-if="editing" class="field">选择文件
           <span class="file-pick">
-            <input type="file" @change="fileName = (($event.target as HTMLInputElement).files?.[0]?.name || ''); storage = storage || fileName; dirty = true" />
+            <input class="file-native" type="file" @change="fileName = (($event.target as HTMLInputElement).files?.[0]?.name || ''); storage = storage || fileName; dirty = true" />
+            <span class="file-btn">选择文件</span>
             <small>{{ fileName || "未选择文件" }}</small>
           </span>
         </label>

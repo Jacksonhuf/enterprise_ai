@@ -135,7 +135,7 @@ onBeforeUnmount(() => {
       <img :src="searchIcon" alt="" />
       <input
         ref="input"
-        type="search"
+        type="text"
         autocomplete="off"
         :value="query"
         :placeholder="placeholder"

@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assetItems, browseGroup, kindFitsGroup, lifecycleLabel, visibleItems, devItems } from "./nav.ts";
-import { filterCatalog, mapCatalogItem } from "./catalog.ts";
+import { assetItems, browseGroup, kindFitsGroup, kindLabels, lifecycleLabel, visibleItems, devItems } from "./nav.ts";
+import { filterCatalog, mapCatalogItem, relatedCatalogName } from "./catalog.ts";
 import { listPath, readListState, returnTarget } from "./listState.ts";
 import { graphLayout, graphPageCount, localName, nearbyEdges, objectAttributes, objectRelations, pageEdges, toggleExpanded, visibleSlice, type OntologyEntity } from "./ontology.ts";
-import { accessNotice, APIError, searchNotice } from "./api.ts";
+import { accessNotice, APIError, formatError, searchNotice } from "./api.ts";
 import { aliasError, kindIcon, kindListSpec, publishBlocked, termSaveError } from "./forms.ts";
 import { checkTtlBatch, checkTtlText, classifyTtl } from "./ttl.ts";
-import { dataViewOf, factMappingError, filterDataItems, mappedResources, mappingReady, physicalSources, sourcePort } from "./data.ts";
+import { dataViewOf, defaultMappingType, factMappingError, filterDataItems, mappedResources, mappingReady, mappingTypeChoices, mappingTypeLabel, physicalSources, sourcePort } from "./data.ts";
 import { pageSlice, updatedWithin } from "./listPage.ts";
 import { assetSearchHit, matchRank, moreFilterCount, queryText, SEARCH_DEBOUNCE_MS } from "./search.ts";
 import { checkTtlBytes } from "./ttl.ts";
+import { classObjects, fieldNames, fieldRows, mappingProperties, matchTermSource, termNameSources, termSourceLine } from "./semantic.ts";
+import type { CatalogItem } from "./catalog.ts";
 
 test("asset navigation has twelve confirmed entries and three visual groups", () => {
   assert.equal(assetItems.length, 12);
@@ -108,6 +110,8 @@ test("ttl checks reject empty files and keep batch limits", () => {
   assert.equal(checkTtlBatch([{ name: "a.ttl", size: 10 }, { name: "a.ttl", size: 10 }]), "模型包中不能有重名文件。");
   assert.equal(checkTtlBytes("bad.ttl", new Uint8Array([0xff, 0xfe, 0xfd])).issue, "文件不是有效的 UTF-8 编码。");
   assert.equal(checkTtlText("multi.ttl", "@prefix ex: <http://example.org/onto#> .\nex:Order a ex:Class ;\n  ex:name \"订单\" .", 80).ok, true);
+  assert.equal(checkTtlText("literal.ttl", "@prefix ex: <http://example.org/> .\nex:Thing ex:label \"Status: open\" .", 90).ok, true);
+  assert.equal(checkTtlText("iri.ttl", "<urn:example:Thing> <urn:example:label> \"Thing\" .", 60).ok, true);
   assert.deepEqual(classifyTtl("@prefix ex: <http://example.org/onto#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\nex:Order a owl:Class .\nex:qty a owl:DatatypeProperty .\nex:hasLine a owl:ObjectProperty .").objects, ["ex:Order"]);
   assert.equal(matchRank("Inventory", "inv"), 1);
   assert.equal(matchRank("可用库存", "库"), 2);
@@ -137,6 +141,8 @@ test("list paging and mapping checks stay on confirmed frontend rules", () => {
 test("permission, login and graph paging stay separate from concatenated errors", () => {
   assert.equal(accessNotice(new APIError(403, "FORBIDDEN", "当前账户没有应用构建权限"), "当前账户没有查看该资产目录的权限。"), "当前账户没有查看该资产目录的权限。");
   assert.equal(accessNotice(new APIError(401, "UNAUTHENTICATED", "未登录"), "当前账户没有查看该资产目录的权限。"), "当前账户未登录或会话已失效。");
+  assert.equal(formatError(new APIError(409, "CONFLICT", "请求未完成")), "当前数据已被更新，请刷新后重试。");
+  assert.match(formatError(new APIError(409, "CONFLICT", "修订号不匹配", "req-1")), /修订号不匹配/);
   assert.match(searchNotice(new APIError(503, "UPSTREAM", "A4 资产目录未连接"), "无权", "库存"), /搜索失败，请重试/);
   assert.equal(searchNotice(new APIError(403, "FORBIDDEN", "denied"), "当前账户没有查看该资产目录的权限。", "库存"), "当前账户没有查看该资产目录的权限。");
   const edges = [
@@ -168,4 +174,61 @@ test("asset search prefers name hits and more-filter count stays on applied cond
   assert.equal(moreFilterCount("", ""), 0);
   assert.equal(queryText("  库存  "), "库存");
   assert.equal(SEARCH_DEBOUNCE_MS, 300);
+});
+
+test("asset browse keeps confirmed asset kinds and drops data records", () => {
+  const rows = [
+    mapCatalogItem({ asset_id: "m1", name: "供应链本体模型", kind: "B1_MODEL", domain: "供应链", status: "EFFECTIVE" }),
+    mapCatalogItem({ asset_id: "t1", name: "库存", kind: "B2_TERM", domain: "供应链", status: "EFFECTIVE" }),
+    mapCatalogItem({ asset_id: "d1", name: "供应链 MySQL", kind: "C1_RESOURCE", domain: "供应链", status: "EFFECTIVE" }),
+    mapCatalogItem({ asset_id: "a1", name: "库存映射", kind: "A5_MAPPING", domain: "供应链", status: "EFFECTIVE" }),
+  ];
+  assert.deepEqual(rows.filter((item) => Boolean(kindLabels[item.kind])).map((item) => item.name), ["供应链本体模型", "库存"]);
+});
+
+test("term name sources and mapping objects come from the selected model", () => {
+  const object: OntologyEntity = {
+    iri: "ex:Inventory",
+    kinds: ["CLASS"],
+    labels: [["库存"]],
+    comments: [["特定物料在工厂/库位上的库存对象。"]],
+    domains: [],
+    ranges: [],
+    superclasses: [],
+    restrictions: [],
+    external_placeholder: false,
+  };
+  const qty: OntologyEntity = {
+    ...object,
+    iri: "ex:onHand",
+    kinds: ["DATATYPE_PROPERTY"],
+    labels: [["库存数量"]],
+    comments: [["在手数量。"]],
+    domains: ["ex:Inventory"],
+    ranges: ["xsd:decimal"],
+  };
+  const model = mapCatalogItem({ asset_id: "supply", name: "供应链本体模型", kind: "B1_MODEL", domain: "供应链", version: "1.2.0" });
+  const metric = mapCatalogItem({ asset_id: "m-otd", name: "预计可用", kind: "B2_METRIC", domain: "供应链", status: "已生效", subject: "库存", version: "1.2.0" }) as CatalogItem;
+  const objects = classObjects(model, "1.2.0", [object, qty]);
+  assert.equal(objects[0].name, "库存");
+  assert.equal(objects[0].hint, "Inventory");
+  const sources = termNameSources(objects[0], [object, qty], [metric]);
+  assert.deepEqual(sources.map((item) => item.group), ["对象", "属性", "指标"]);
+  assert.equal(termSourceLine(matchTermSource(sources, "ex:Inventory")), "对象 · 库存 · Inventory · 1.2.0");
+  assert.equal(termSourceLine(matchTermSource(sources, "onHand")), "属性 · 库存数量 · onHand · 1.2.0");
+  assert.equal(mappingProperties("ex:Inventory", [object, qty])[0].name, "库存数量");
+  assert.equal(mappingProperties("ex:Inventory", [object, qty])[0].relation, false);
+  assert.deepEqual(fieldNames({ fields: [{ name: "on_hand_qty" }, { field: "item_id" }] }), ["on_hand_qty", "item_id"]);
+  assert.equal(fieldRows({ fields: [{ name: "on_hand_qty", description: "在手数量" }] })[0].description, "在手数量");
+});
+
+test("mapping type follows the selected resource and inspector keeps local identifiers", () => {
+  assert.deepEqual(mappingTypeChoices("图集合"), ["图映射"]);
+  assert.deepEqual(mappingTypeChoices("表"), ["事实映射", "结果绑定"]);
+  assert.equal(defaultMappingType("图集合", "事实映射"), "图映射");
+  assert.equal(defaultMappingType("表", "结果绑定"), "结果绑定");
+  assert.equal(mappingTypeLabel("FACT_MAPPING"), "事实映射");
+  assert.equal(mappingTypeLabel("graph"), "图映射");
+  assert.equal(relatedCatalogName([mapCatalogItem({ asset_id: "src-mysql", name: "供应链 MySQL", kind: "C1_RESOURCE" })], "src-mysql"), "供应链 MySQL");
+  assert.equal(localName("urn:enterprise-cognitive-platform:supply-chain#committed_date"), "committed_date");
 });

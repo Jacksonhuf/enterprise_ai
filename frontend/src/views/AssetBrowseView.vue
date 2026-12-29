@@ -6,6 +6,8 @@ import CreateButton from "../components/CreateButton.vue";
 import FilterBar from "../components/FilterBar.vue";
 import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
+import ListScroll from "../components/ListScroll.vue";
+import { useListScroll } from "../listScroll";
 import { filterCatalog, loadAllCatalog, type CatalogItem } from "../catalog";
 import { domainChoices, kindIcon } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
@@ -36,7 +38,7 @@ const loading = ref(false);
 const showLoading = ref(false);
 const state = ref(readListState(route.query));
 const choosing = ref(false);
-const listEl = ref<HTMLElement | null>(null);
+const { list: listEl, node: listNode, top: listTop, bottom: listBottom } = useListScroll();
 const requestId = ref(0);
 let loadingTimer = 0;
 
@@ -120,11 +122,11 @@ async function load() {
   try {
     const collected = await collectCatalog(state.value.q.trim());
     if (current !== requestId.value) return;
-    items.value = collected;
+    items.value = collected.filter((item) => Boolean(kindLabels[item.kind]));
     syncRoute();
     await nextTick();
     const memory = readListMemory(listPath("/assets", state.value));
-    if (memory && listEl.value) listEl.value.scrollTop = memory.scroll;
+    if (memory && listNode()) listNode()!.scrollTop = memory.scroll;
   } catch (e) {
     if (current !== requestId.value) return;
     items.value = [];
@@ -153,14 +155,14 @@ function resetFilters() {
 }
 
 function open(path: string, id: string) {
-  rememberList(listPath("/assets", state.value), listEl.value?.scrollTop || 0, id);
+  rememberList(listPath("/assets", state.value), listNode()?.scrollTop || 0, id);
   router.push({ path, query: { from: listPath("/assets", state.value) } });
 }
 
 function startCreate(id: string) {
   choosing.value = false;
   const from = listPath("/assets", state.value);
-  rememberList(from, listEl.value?.scrollTop || 0);
+  rememberList(from, listNode()?.scrollTop || 0);
   router.push({ path: id === "ontology" ? "/assets/ontology/import" : "/assets/" + id + "/new", query: { from } });
 }
 
@@ -207,7 +209,7 @@ function statusClass(status: string) {
       当前条件下没有可显示的资产。
       <button v-if="state.q || state.group !== 'all' || state.kind || state.domain || state.status || state.owner || state.period" class="text-link" type="button" @click="resetFilters">重置筛选</button>
     </p>
-    <div v-else-if="!loading && visible.length" class="table-card list-scroll" ref="listEl">
+    <ListScroll v-else-if="!loading && visible.length" ref="listEl" class="table-card">
       <table class="table">
         <thead><tr><th>资产名称</th><th>资产类型</th><th>业务域</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
@@ -234,7 +236,7 @@ function statusClass(status: string) {
           </tr>
         </tbody>
       </table>
-    </div>
+    </ListScroll>
     <ListPager
       v-if="!loading && !error && !denied"
       :total="visible.length"
@@ -246,8 +248,8 @@ function statusClass(status: string) {
       @prev="state.page -= 1"
       @next="state.page += 1"
       @go="state.page = $event"
-      @top="listEl && (listEl.scrollTop = 0)"
-      @bottom="listEl && (listEl.scrollTop = listEl.scrollHeight)"
+      @top="listTop"
+      @bottom="listBottom"
     />
 
     <div v-if="choosing" class="overlay" @click.self="choosing = false">

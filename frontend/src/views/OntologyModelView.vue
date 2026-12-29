@@ -5,7 +5,7 @@ import { api, formatError } from "../api";
 import { authoring, saveDraft } from "../authoring";
 import OntologyInspector from "../components/OntologyInspector.vue";
 import PageHeader from "../components/PageHeader.vue";
-import { graphLayout, graphPageCount, isClass, localName, nearbyEdges, objectAttributes, pageEdges, type GraphEdge, type GraphNode, type OntologyEntity } from "../ontology";
+import { entityName, graphLayout, graphPageCount, isClass, localName, nearbyEdges, objectAttributes, pageEdges, type GraphEdge, type GraphNode, type OntologyEntity } from "../ontology";
 import VersionHistory from "../components/VersionHistory.vue";
 import { returnTarget } from "../listState";
 import { useSession } from "../stores/session";
@@ -188,7 +188,8 @@ async function pickAttr(item: OntologyEntity, key: string) {
 }
 
 function edgeLabel(edge: GraphEdge) {
-  return localName(edge.predicate);
+  const predicate = entities.value.find((item) => item.iri === edge.predicate);
+  return predicate ? entityName(predicate) : localName(edge.predicate);
 }
 
 function nodeLabel(node: GraphNode) {
@@ -205,6 +206,7 @@ function nodeLabel(node: GraphNode) {
       <span>{{ model || "—" }}<template v-if="version">_v{{ version }}</template></span>
       <span>{{ classes.length }} 个对象</span>
       <span>{{ edges.length }} 条关系</span>
+      <span>{{ Object.keys(annotations).length }} 条已标注</span>
       <button v-if="versions.length > 1" class="text-link" type="button" @click="historyOpen = true">版本历史</button>
       <button class="text-link" type="button" @click="router.push({ path: '/data/mappings', query: { from: route.fullPath } })">进入数据映射</button>
     </div>
@@ -215,8 +217,8 @@ function nodeLabel(node: GraphNode) {
         <h2>业务对象　{{ classes.length }}</h2>
         <input v-model="query" placeholder="搜索对象或属性" />
         <div v-for="item in classes" :key="item.iri">
-          <button class="tree-row" :class="{ on: selected?.iri === item.iri }" type="button" @click="selected = item">{{ selected?.iri === item.iri ? "⌄" : "›" }}　{{ item.annotation?.name || item.labels[0]?.[0] || localName(item.iri) }}</button>
-          <button v-for="attr in selected?.iri === item.iri ? objectAttributes(item.iri, entities) : []" :key="attr.key" class="tree-attr" type="button" @click="pickAttr(item, attr.key)">·　{{ attr.name }}</button>
+          <button class="tree-row" :class="{ on: selected?.iri === item.iri }" type="button" @click="selected = item"><span class="tree-mark" aria-hidden="true">{{ selected?.iri === item.iri ? "▾" : "▸" }}</span>{{ item.annotation?.name || item.labels[0]?.[0] || localName(item.iri) }}</button>
+          <button v-for="attr in selected?.iri === item.iri ? objectAttributes(item.iri, entities) : []" :key="attr.key" class="tree-attr" type="button" @click="pickAttr(item, attr.key)"><span class="tree-mark" aria-hidden="true">◇</span>{{ attr.name }}</button>
         </div>
         <p v-if="!classes.length" class="empty">服务端未返回对象列表。</p>
       </section>
@@ -232,9 +234,12 @@ function nodeLabel(node: GraphNode) {
               <text class="graph-edge-label" :x="((layout.find((node) => node.iri === edge.source)?.x || 0) + (layout.find((node) => node.iri === edge.target)?.x || 0)) / 2" :y="((layout.find((node) => node.iri === edge.source)?.y || 0) + (layout.find((node) => node.iri === edge.target)?.y || 0)) / 2 - 6" text-anchor="middle">{{ edgeLabel(edge) }}</text>
             </g>
             <g v-for="node in layout" :key="node.iri" class="graph-node" @click="openObject(node.iri)">
-              <rect :x="node.x - 62" :y="node.y - 24" width="124" height="48" rx="10" :fill="selected?.iri === node.iri ? '#315ef5' : '#fff'" :stroke="selected?.iri === node.iri ? '#315ef5' : '#d5deeb'" />
-              <text :x="node.x" :y="node.y - 2" text-anchor="middle" font-size="12" :fill="selected?.iri === node.iri ? '#fff' : '#192944'">{{ nodeLabel(node) }}</text>
-              <text :x="node.x" :y="node.y + 14" text-anchor="middle" font-size="10" :fill="selected?.iri === node.iri ? '#dbe4ff' : '#66758c'">{{ localName(node.iri) }}</text>
+              <rect :x="node.x - 72" :y="node.y - 26" width="144" height="52" rx="12" :fill="selected?.iri === node.iri ? '#315ef5' : '#fff'" :stroke="selected?.iri === node.iri ? '#315ef5' : '#d5deeb'" />
+              <g :transform="'translate(' + (node.x - 62) + ' ' + (node.y - 8) + ')'">
+                <path d="M2 3h10M2 8h10M2 13h10" :stroke="selected?.iri === node.iri ? '#dbe4ff' : '#315ef5'" stroke-width="1.4" stroke-linecap="round" />
+              </g>
+              <text :x="node.x + 6" :y="node.y - 2" text-anchor="middle" font-size="12" :fill="selected?.iri === node.iri ? '#fff' : '#192944'">{{ nodeLabel(node) }}</text>
+              <text :x="node.x + 6" :y="node.y + 14" text-anchor="middle" font-size="10" :fill="selected?.iri === node.iri ? '#dbe4ff' : '#66758c'">{{ localName(node.iri) }}</text>
             </g>
           </g>
         </svg>

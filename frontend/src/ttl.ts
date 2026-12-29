@@ -51,6 +51,37 @@ export function checkTtlBytes(name: string, bytes: Uint8Array): TtlFileCheck {
   }
 }
 
+function withoutLiteralsAndIris(line: string) {
+  let out = "";
+  let inIri = false;
+  let quote = "";
+  for (let index = 0; index < line.length; index += 1) {
+    const ch = line[index];
+    if (quote) {
+      if (ch === "\\" && index + 1 < line.length) {
+        index += 1;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "<") {
+      inIri = true;
+      continue;
+    }
+    if (ch === ">") {
+      inIri = false;
+      continue;
+    }
+    if (!inIri) out += ch;
+  }
+  return out;
+}
+
 function localToken(token: string) {
   const cut = Math.max(token.lastIndexOf("#"), token.lastIndexOf("/"), token.lastIndexOf(":"));
   return cut >= 0 ? token.slice(cut + 1) : token;
@@ -144,7 +175,7 @@ export function checkTtlText(name: string, text: string, bytes: number): TtlFile
       continue;
     }
     if (/^@base\s+<[^>]+>\s*\.\s*$/i.test(line) || /^BASE\s+<[^>]+>\s*\.?\s*$/i.test(line)) continue;
-    const used = [...line.matchAll(/\b([A-Za-z][\w-]*):/g)].map((item) => item[1]).filter((item) => item !== "http" && item !== "https");
+    const used = [...withoutLiteralsAndIris(line).matchAll(/\b([A-Za-z][\w-]*):/g)].map((item) => item[1]).filter((item) => item !== "http" && item !== "https");
     const missing = used.find((item) => !prefixes.has(item) && item !== "a");
     if (missing) return { name, ok: false, triples, issue: "使用了未声明前缀 " + missing + "。", line: statement.line, snippet: statement.snippet, source: text };
     if (!line.endsWith(".")) {

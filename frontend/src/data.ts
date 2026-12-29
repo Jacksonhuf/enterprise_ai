@@ -54,6 +54,31 @@ export function mappingReady(input: { name: string; modelId: string; sourceId: s
 export interface MappingLink {
   property: string;
   column: string;
+  target?: string;
+  targetKey?: string;
+  via?: string;
+  cardinality?: string;
+}
+
+export function mappingTypeLabel(value: string) {
+  const raw = value.trim();
+  if (!raw) return "";
+  const token = raw.toLowerCase();
+  if (raw.includes("图") || token.includes("graph")) return "图映射";
+  if (raw.includes("结果") || token.includes("result") || token.includes("bind")) return "结果绑定";
+  if (raw.includes("事实") || token.includes("fact")) return "事实映射";
+  return raw;
+}
+
+export function mappingTypeChoices(resourceType: string) {
+  const value = resourceType.toLowerCase();
+  if (value.includes("图") || value.includes("graph") || value.includes("collection")) return ["图映射"];
+  return ["事实映射", "结果绑定"];
+}
+
+export function defaultMappingType(resourceType: string, current = "") {
+  const choices = mappingTypeChoices(resourceType);
+  return choices.includes(current) ? current : choices[0];
 }
 
 export function factMappingError(input: { objectName: string; idColumn: string; iri: string; links: MappingLink[] }) {
