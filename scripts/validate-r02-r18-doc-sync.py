@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "docs/development/fixtures/r02-page-api-acceptance-matrix-v1.45.json"
-MANIFEST = ROOT / "frontend/r18-baselines/manifest.json"
+MANIFEST = Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/r18-baselines/manifest.json"
 MATRIX_DOC = ROOT / "docs/development/r02-page-api-acceptance-matrix-v1.45.md"
 R18_DOC = ROOT / "docs/development/r18-gap-checklist-v1.45.md"
 PLAN = ROOT / "docs/development/remaining-work-and-delivery-plan.md"

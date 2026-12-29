@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RATIOS = ROOT / "frontend/r18-baselines/max-diff-ratio.json"
-MANIFEST = ROOT / "frontend/r18-baselines/manifest.json"
+RATIOS = Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/r18-baselines/max-diff-ratio.json"
+MANIFEST = Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/r18-baselines/manifest.json"
 
 
 def main() -> None:

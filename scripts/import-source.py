@@ -54,8 +54,6 @@ PATCH_LEGACY_BACKOUTS = {
         'cbdcebab-z-authkit-public-routes-v1.patch',
 }
 REQUIRED_SOURCE_FILES = (
-    'frontend/src/components/EmptyState.vue',
-    'frontend/src/upstream-main.ts',
     'backend/platform/internal/agent/act.go',
     'backend/platform/third_party/anydoc-go/go.mod',
 )
@@ -190,8 +188,10 @@ def main():
         actual = subprocess.check_output(['git', '-C', str(checkout), 'rev-parse', 'HEAD'], text=True).strip()
         if actual != REVISION:
             raise SystemExit('Upstream source revision verification failed')
-        copy_missing(checkout/'frontend', REPO_DIR/'frontend')
-        copy_missing(checkout/'frontend/src/main.ts', REPO_DIR/'frontend/src/upstream-main.ts')
+        archive = REPO_DIR/'archive/frontend-pre-v0.28.8'
+        if archive.is_dir():
+            copy_missing(checkout/'frontend', archive)
+            copy_missing(checkout/'frontend/src/main.ts', archive/'src/upstream-main.ts')
         backend=REPO_DIR/'backend/platform'
         for name in ['docs','website-docs','cmd','internal','config','migrations','third_party','licenses','testdata','client','go.mod','go.sum','LICENSE','THIRD_PARTY_NOTICES.md','VERSION']:
             copy_missing(checkout/name, backend/name)
@@ -205,7 +205,7 @@ def main():
         )
     apply_patches()
     STAMP.write_text(REVISION+'\n')
-    print('Source imported into frontend/ and backend/platform/. Product files were preserved.')
+    print('Source imported into backend/platform/. Product files were preserved.')
 
 if __name__ == '__main__':
     main()

@@ -25,7 +25,7 @@ def main() -> None:
     manifest_slugs = {
         s["slug"]
         for s in json.loads(
-            (ROOT / "frontend/r18-baselines/manifest.json").read_text(
+            (Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/r18-baselines/manifest.json").read_text(
                 encoding="utf-8"
             )
         )["spots"]
@@ -40,7 +40,7 @@ def main() -> None:
         slugs = {
             s["slug"]
             for s in json.loads(
-                (ROOT / "frontend/r18-baselines/manifest.json").read_text(
+                (Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/r18-baselines/manifest.json").read_text(
                     encoding="utf-8"
                 )
             )["spots"]

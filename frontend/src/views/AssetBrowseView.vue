@@ -1,0 +1,284 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { APIError, searchNotice } from "../api";
+import CreateButton from "../components/CreateButton.vue";
+import FilterBar from "../components/FilterBar.vue";
+import Icon from "../components/Icon.vue";
+import ListPager from "../components/ListPager.vue";
+import { filterCatalog, loadAllCatalog, type CatalogItem } from "../catalog";
+import { domainChoices, kindIcon } from "../forms";
+import { pageCount, pageSlice, updatedWithin } from "../listPage";
+import { assetSearchHit } from "../search";
+import { listPath, listQuery, readListState } from "../listState";
+import { readListMemory, rememberList } from "../listMemory";
+import { kindFitsGroup, kindLabels } from "../nav";
+import { useSession } from "../stores/session";
+import ontologyIcon from "../assets/icon-create-ontology.svg";
+import termIcon from "../assets/icon-create-term.svg";
+import metricIcon from "../assets/icon-create-metric.svg";
+import ruleIcon from "../assets/icon-create-rule.svg";
+import processIcon from "../assets/icon-create-process.svg";
+import policyIcon from "../assets/icon-create-policy.svg";
+import experienceIcon from "../assets/icon-create-experience.svg";
+import analysisIcon from "../assets/icon-create-analysis.svg";
+import reasoningIcon from "../assets/icon-create-reasoning.svg";
+import decisionIcon from "../assets/icon-create-decision.svg";
+import actionIcon from "../assets/icon-create-action.svg";
+
+const route = useRoute();
+const router = useRouter();
+const session = useSession();
+const items = ref<CatalogItem[]>([]);
+const error = ref("");
+const denied = ref(false);
+const loading = ref(false);
+const showLoading = ref(false);
+const state = ref(readListState(route.query));
+const choosing = ref(false);
+const listEl = ref<HTMLElement | null>(null);
+const requestId = ref(0);
+let loadingTimer = 0;
+
+const choices = [
+  { id: "ontology", label: "本体模型", hint: "导入 TTL 文件，定义业务对象、属性与关系", color: "#315ef5", icon: ontologyIcon, wide: true, group: "业务语义" },
+  { id: "terms", label: "业务术语", hint: "解释业务含义，维护同义词和别名", color: "#3664db", icon: termIcon, group: "业务运营" },
+  { id: "metrics", label: "业务指标", hint: "定义统计口径、计算方法和数据来源", color: "#247cc9", icon: metricIcon, group: "业务运营" },
+  { id: "rules", label: "业务规则", hint: "规定适用条件与必须满足的要求", color: "#ce732c", icon: ruleIcon, group: "业务运营" },
+  { id: "processes", label: "流程与操作规范", hint: "明确办理步骤、责任角色和控制点", color: "#516bd4", icon: processIcon, group: "业务运营" },
+  { id: "policies", label: "制度与业务知识", hint: "记录制度条款并关联原始文档", color: "#7661ce", icon: policyIcon, group: "业务运营" },
+  { id: "experiences", label: "业务经验", hint: "记录实践发现和适用条件", color: "#c27527", icon: experienceIcon, group: "推理与行动" },
+  { id: "analysis", label: "分析方法与路径", hint: "组织分析视角、步骤和前后依赖", color: "#3c70e7", icon: analysisIcon, group: "推理与行动" },
+  { id: "reasoning", label: "业务推理判断", hint: "根据证据推断问题原因与结论", color: "#7d55ca", icon: reasoningIcon, group: "推理与行动" },
+  { id: "decisions", label: "决策逻辑与方法", hint: "比较候选方案，明确如何取舍", color: "#4167bd", icon: decisionIcon, group: "推理与行动" },
+  { id: "actions", label: "业务行动知识", hint: "说明何时行动、由谁执行及注意事项", color: "#a2529f", icon: actionIcon, group: "推理与行动" },
+];
+
+const counted = computed(() =>
+  items.value
+    .filter((item) => !state.value.q || Boolean(assetSearchHit(item, state.value.q)))
+    .filter((item) => !state.value.domain || item.domain === state.value.domain)
+    .filter((item) => !state.value.status || item.status === state.value.status)
+    .filter((item) => !state.value.owner || item.owner === state.value.owner)
+    .filter((item) => updatedWithin(item.updated, state.value.period)),
+);
+const visible = computed(() =>
+  filterCatalog(counted.value, state.value.group, state.value.kind, "")
+);
+function previewCount(nextOwner: string, nextPeriod: string) {
+  return items.value
+    .filter((item) => !state.value.q || Boolean(assetSearchHit(item, state.value.q)))
+    .filter((item) => !state.value.domain || item.domain === state.value.domain)
+    .filter((item) => !state.value.status || item.status === state.value.status)
+    .filter((item) => !nextOwner || item.owner === nextOwner)
+    .filter((item) => updatedWithin(item.updated, nextPeriod))
+    .filter((item) => state.value.group === "all" || filterCatalog([item], state.value.group, "", "").length)
+    .filter((item) => !state.value.kind || item.kind === state.value.kind).length;
+}
+function hitOf(item: CatalogItem) {
+  return assetSearchHit(item, state.value.q);
+}
+function toggleGroup(group: string) {
+  state.value.group = state.value.group === group && group !== "all" ? "all" : group;
+  if (!kindFitsGroup(state.value.kind, state.value.group)) state.value.kind = "";
+  state.value.page = 1;
+}
+const domains = computed(() => domainChoices(items.value));
+const owners = computed(() => [...new Set(items.value.map((item) => item.owner).filter(Boolean))]);
+const counts = computed(() => ({
+  all: counted.value.length,
+  semantic: counted.value.filter((item) => item.kind === "ontology").length,
+  operations: counted.value.filter((item) => ["terms", "metrics", "rules", "processes", "policies"].includes(item.kind)).length,
+  reasoning: counted.value.filter((item) => ["experiences", "analysis", "reasoning", "decisions", "actions"].includes(item.kind)).length,
+}));
+const paged = computed(() => pageSlice(visible.value, state.value.page, state.value.pageSize));
+const kindChoices = computed(() => {
+  const entries = Object.entries(kindLabels).filter(([id]) => kindFitsGroup(id, state.value.group));
+  return Object.fromEntries(entries);
+});
+
+function syncRoute() {
+  router.replace({ path: "/assets", query: listQuery(state.value) });
+}
+
+async function collectCatalog(query: string) {
+  const page = await loadAllCatalog(query);
+  return page.items;
+}
+
+async function load() {
+  const current = requestId.value + 1;
+  requestId.value = current;
+  loading.value = true;
+  showLoading.value = false;
+  error.value = "";
+  denied.value = false;
+  window.clearTimeout(loadingTimer);
+  loadingTimer = window.setTimeout(() => {
+    if (loading.value) showLoading.value = true;
+  }, 300);
+  try {
+    const collected = await collectCatalog(state.value.q.trim());
+    if (current !== requestId.value) return;
+    items.value = collected;
+    syncRoute();
+    await nextTick();
+    const memory = readListMemory(listPath("/assets", state.value));
+    if (memory && listEl.value) listEl.value.scrollTop = memory.scroll;
+  } catch (e) {
+    if (current !== requestId.value) return;
+    items.value = [];
+    denied.value = e instanceof APIError && (e.status === 401 || e.status === 403);
+    error.value = searchNotice(e, "当前账户没有查看该资产目录的权限。", state.value.q);
+  } finally {
+    if (current === requestId.value) {
+      loading.value = false;
+      showLoading.value = false;
+    }
+  }
+}
+
+onMounted(() => load());
+watch(() => [state.value.domain, state.value.kind, state.value.status, state.value.group, state.value.owner, state.value.period, state.value.page, state.value.pageSize], () => {
+  if (!kindFitsGroup(state.value.kind, state.value.group)) state.value.kind = "";
+  syncRoute();
+});
+watch(() => state.value.pageSize, () => {
+  state.value.page = 1;
+});
+
+function resetFilters() {
+  state.value = { ...state.value, q: "", group: "all", kind: "", status: "", domain: "", owner: "", period: "", page: 1, cursor: "" };
+  load();
+}
+
+function open(path: string, id: string) {
+  rememberList(listPath("/assets", state.value), listEl.value?.scrollTop || 0, id);
+  router.push({ path, query: { from: listPath("/assets", state.value) } });
+}
+
+function startCreate(id: string) {
+  choosing.value = false;
+  const from = listPath("/assets", state.value);
+  rememberList(from, listEl.value?.scrollTop || 0);
+  router.push({ path: id === "ontology" ? "/assets/ontology/import" : "/assets/" + id + "/new", query: { from } });
+}
+
+function statusClass(status: string) {
+  if (status === "待生效") return "pending";
+  if (status === "已失效") return "inactive";
+  return "";
+}
+</script>
+
+<template>
+  <div class="content list-page">
+    <div class="page-head">
+      <h1>资产浏览</h1>
+      <CreateButton v-if="session.build" label="新建资产" @click="choosing = true" />
+    </div>
+    <div class="tabs">
+      <button type="button" :class="{ active: state.group === 'all' }" @click="toggleGroup('all')">全部资产 <small v-if="!error && !loading">{{ counts.all }}</small></button>
+      <button type="button" :class="{ active: state.group === 'semantic' }" @click="toggleGroup('semantic')">业务语义资产 <small v-if="!error && !loading">{{ counts.semantic }}</small></button>
+      <button type="button" :class="{ active: state.group === 'operations' }" @click="toggleGroup('operations')">业务运营资产 <small v-if="!error && !loading">{{ counts.operations }}</small></button>
+      <button type="button" :class="{ active: state.group === 'reasoning' }" @click="toggleGroup('reasoning')">推理与行动资产 <small v-if="!error && !loading">{{ counts.reasoning }}</small></button>
+    </div>
+    <FilterBar
+      v-model:query="state.q"
+      v-model:domain="state.domain"
+      v-model:status="state.status"
+      v-model:kind="state.kind"
+      v-model:owner="state.owner"
+      v-model:period="state.period"
+      placeholder="搜索资产名称、别名、标识或描述"
+      :domains="domains"
+      :owners="owners"
+      :kinds="kindChoices"
+      :preview-count="previewCount"
+      :extra-active="state.group !== 'all'"
+      show-kind
+      @search="state.page = 1; load()"
+      @reset="resetFilters"
+    />
+    <p v-if="showLoading" class="notice">正在读取资产目录。</p>
+    <p v-else-if="denied" class="error">{{ error }}</p>
+    <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
+    <p v-else-if="!loading && !visible.length" class="empty">
+      当前条件下没有可显示的资产。
+      <button v-if="state.q || state.group !== 'all' || state.kind || state.domain || state.status || state.owner || state.period" class="text-link" type="button" @click="resetFilters">重置筛选</button>
+    </p>
+    <div v-else-if="!loading && visible.length" class="table-card list-scroll" ref="listEl">
+      <table class="table">
+        <thead><tr><th>资产名称</th><th>资产类型</th><th>业务域</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr v-for="item in paged" :key="item.id">
+            <td>
+              <button class="asset-name text-link" type="button" style="color: inherit" @click="open('/assets/' + (item.kind || 'browse') + '/' + item.id, item.id)">
+                <span class="asset-icon" :class="{ term: item.kind !== 'ontology' }"><Icon :name="kindIcon(item.kind)" /></span>
+                <span>
+                  <mark v-if="hitOf(item)?.nameHit">{{ item.name }}</mark>
+                  <template v-else>{{ item.name }}</template>
+                  <small v-if="hitOf(item) && !hitOf(item)?.nameHit" class="hit-line">{{ hitOf(item)?.field }}　{{ hitOf(item)?.snippet }}</small>
+                </span>
+              </button>
+            </td>
+            <td>{{ item.kindLabel }}</td>
+            <td>{{ item.domain }}</td>
+            <td><span class="status" :class="statusClass(item.status)">{{ item.status }}</span></td>
+            <td>
+              <div class="row-actions">
+                <button type="button" @click="open('/assets/' + (item.kind || 'browse') + '/' + item.id, item.id)">查看</button>
+                <button v-if="session.build" type="button" @click="open('/assets/' + (item.kind || 'browse') + '/' + item.id + '/edit', item.id)">编辑</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ListPager
+      v-if="!loading && !error && !denied"
+      :total="visible.length"
+      :page="state.page"
+      :page-size="state.pageSize"
+      :can-prev="state.page > 1"
+      :can-next="state.page < pageCount(visible.length, state.pageSize)"
+      @size="state.pageSize = $event; state.page = 1"
+      @prev="state.page -= 1"
+      @next="state.page += 1"
+      @go="state.page = $event"
+      @top="listEl && (listEl.scrollTop = 0)"
+      @bottom="listEl && (listEl.scrollTop = listEl.scrollHeight)"
+    />
+
+    <div v-if="choosing" class="overlay" @click.self="choosing = false">
+      <div class="dialog" role="dialog" aria-label="新建资产">
+        <button class="close" type="button" aria-label="关闭" @click="choosing = false">×</button>
+        <h2>新建资产</h2>
+        <p class="label">业务语义</p>
+        <button class="choice wide" type="button" @click="startCreate('ontology')">
+          <span class="tile" style="background: #315ef5"><img :src="ontologyIcon" alt="" /></span>
+          <span><strong>本体模型</strong><small>导入 TTL 文件，定义业务对象、属性与关系</small></span>
+          <span class="go">›</span>
+        </button>
+        <div class="choice-grid">
+          <div>
+            <p class="label">业务运营</p>
+            <button v-for="item in choices.filter((entry) => entry.group === '业务运营')" :key="item.id" class="choice" type="button" @click="startCreate(item.id)">
+              <span class="tile" :style="{ background: item.color }"><img :src="item.icon" alt="" /></span>
+              <span><strong>{{ item.label }}</strong><small>{{ item.hint }}</small></span>
+              <span class="go">›</span>
+            </button>
+          </div>
+          <div>
+            <p class="label">推理与行动</p>
+            <button v-for="item in choices.filter((entry) => entry.group === '推理与行动')" :key="item.id" class="choice" type="button" @click="startCreate(item.id)">
+              <span class="tile" :style="{ background: item.color }"><img :src="item.icon" alt="" /></span>
+              <span><strong>{{ item.label }}</strong><small>{{ item.hint }}</small></span>
+              <span class="go">›</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
