@@ -106,7 +106,19 @@ type ContextSummary struct {
 	Truncated              bool     `json:"truncated,omitempty"`
 	ToolCallID             string   `json:"tool_call_id,omitempty"`
 }
+
+// ToolOutcome records how one controlled tool call ended. It carries no
+// provider text. Only a verified direct execution names its asset, which is
+// already listed in the message resources and binds evidence authorization.
+type ToolOutcome struct {
+	Kind        string `json:"kind"`
+	Status      string `json:"status"`
+	ExecutionID string `json:"execution_id,omitempty"`
+	AssetID     string `json:"asset_id,omitempty"`
+}
+
 type Message struct {
+	ToolOutcomes         []ToolOutcome       `json:"tool_outcomes,omitempty"`
 	HistoryResources     []ResourceUse       `json:"history_resource_uses,omitempty"`
 	Resources            []ResourceUse       `json:"resource_uses,omitempty"`
 	ContextSummaries     []ContextSummary    `json:"context_summaries,omitempty"`
@@ -171,6 +183,7 @@ type ModelContinuation struct {
 	Resources        []ResourceUse    `json:"resources"`
 	HistoryResources []ResourceUse    `json:"history_resources,omitempty"`
 	ContextSummaries []ContextSummary `json:"context_summaries,omitempty"`
+	ToolOutcomes     []ToolOutcome    `json:"tool_outcomes,omitempty"`
 	CallCount        int              `json:"call_count"`
 	Plan             *ExecutionPlan   `json:"plan,omitempty"`
 }

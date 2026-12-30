@@ -23,6 +23,9 @@ type assetTool struct {
 
 func (t *assetTool) Name() string { return t.kind }
 func (t *assetTool) Description() string {
+	if text := t.v2Description(); text != "" {
+		return text
+	}
 	switch t.kind {
 	case "cognitive_discover_assets":
 		return "发现当前用户和发布配置允许的资产。A4 模式返回候选、匹配证据、歧义和 Exact，不读取或执行数据。"
@@ -35,6 +38,13 @@ func (t *assetTool) Description() string {
 	}
 }
 func (t *assetTool) Parameters() json.RawMessage {
+	if schema := t.v2Parameters(); schema != nil {
+		return schema
+	}
+	return t.v1Parameters()
+}
+
+func (t *assetTool) v1Parameters() json.RawMessage {
 	switch t.kind {
 	case "cognitive_discover_assets":
 		return json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string","maxLength":1024},"domain":{"type":"string","maxLength":64},"after":{"type":"string","maxLength":128},"cursor":{"type":"string","maxLength":2048},"limit":{"type":"integer","minimum":1,"maximum":20},"clues":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"expanded":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":100}},"prefer_kinds":{"type":"array","maxItems":8,"items":{"type":"string","minLength":1,"maxLength":64}},"unit_kind":{"type":"string","enum":["CLASS","DATATYPE_PROPERTY","OBJECT_PROPERTY"]},"include_related":{"type":"boolean"},"plan_step_key":{"type":"string","maxLength":64}}}`)
@@ -119,7 +129,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		})
 		if err != nil {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("A4 asset discovery is temporarily unavailable; retry later")
+			return t.run.refuseA4(outcomeDiscovery, err, "A4 asset discovery is temporarily unavailable; retry later")
 		}
 		items := make([]map[string]any, 0, len(page.Items))
 		for _, item := range page.Items {
@@ -128,6 +138,11 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 				items = append(items, item)
 				t.record(id, "asset.discover")
 			}
+		}
+		if len(items) == 0 {
+			t.run.noteOutcome(outcomeDiscovery, app.OutcomeNoMatch, "")
+		} else {
+			t.run.clearNoMatch()
 		}
 		output, err := json.Marshal(map[string]any{
 			"items": items, "next_after": nullableString(page.NextAfter),
@@ -154,10 +169,18 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			IncludeRelated *bool                    `json:"include_related"`
 			Budget         *abc.ContextBundleBudget `json:"budget"`
 			PlanStepKey    string                   `json:"plan_step_key"`
+
+			IncludeOptional    *bool `json:"include_optional"`
+			ResourceRevision   *int  `json:"resource_revision"`
+			ActivationRevision *int  `json:"activation_revision"`
 		}
 		if strictDecode(args, &in) != nil || len(in.Steps) > 12 || len(in.Perspectives) > 12 ||
 			(in.Depth != nil && (*in.Depth < 0 || *in.Depth > 2)) ||
 			(len(in.Exact) > 0 && len(in.ExactReference) > 0) ||
+			(!t.run.contextV2() && (in.IncludeOptional != nil || in.ResourceRevision != nil || in.ActivationRevision != nil)) ||
+			((in.ResourceRevision == nil) != (in.ActivationRevision == nil)) ||
+			(in.ResourceRevision != nil && (*in.ResourceRevision < 1 || *in.ActivationRevision < 1 ||
+				len(in.Exact)+len(in.ExactReference)+len(in.Steps)+len(in.Perspectives) > 0)) ||
 			len(in.PlanStepKey) > 64 {
 			return soft("invalid asset context arguments; require an authorized asset_id and SUMMARY/STANDARD level")
 		}
@@ -173,7 +196,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		}
 		if !t.allowed(in.ID, "asset.context.read") {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("asset is not selected or not authorized for context read")
+			return t.run.refuse(outcomeContext, app.OutcomeDenied, "asset is not selected or not authorized for context read")
 		}
 		if t.run.a4 == nil {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
@@ -187,14 +210,15 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			AssetID: in.ID, Exact: exact, Steps: in.Steps,
 			Perspectives: in.Perspectives, Level: level, Depth: in.Depth,
 			IncludeRelated: in.IncludeRelated, Budget: in.Budget,
+			IncludeOptional: in.IncludeOptional, ResourceRevision: in.ResourceRevision, ResourceActive: in.ActivationRevision,
 		})
 		if err != nil {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("A4 asset context is temporarily unavailable; retry later")
+			return t.run.refuseA4(outcomeContext, err, "A4 asset context is temporarily unavailable; retry later")
 		}
 		if !t.allowed(in.ID, "asset.context.read") {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("asset authorization changed during context read")
+			return t.run.refuse(outcomeContext, app.OutcomeDenied, "asset authorization changed during context read")
 		}
 		output := map[string]any{
 			"bundle": bundle, "content_families": abc.ContextBundleFamilies(bundle),
@@ -221,6 +245,9 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		t.record(in.ID, "asset.context.read")
 		return &ToolResult{Success: true, Output: string(safe)}, nil
 	case "cognitive_execute_relational":
+		if t.run.queryV2 && isCollectionRequest(args) {
+			return t.executeCollection(ctx, args)
+		}
 		var in struct {
 			ID          string `json:"asset_id"`
 			ObjectItem  string `json:"object_item"`
@@ -247,12 +274,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED"); err != nil {
 				return bad(err)
 			}
-			return soft("asset is not selected or not authorized for relational execution")
+			return t.run.refuse(outcomeExecution, app.OutcomeDenied, "asset is not selected or not authorized for relational execution")
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("relational execution context is unavailable; no query was dispatched")
+			return t.run.refuseA4(outcomeExecution, e, "relational execution context is unavailable; no query was dispatched")
 		}
 		var c struct {
 			Items []struct {
@@ -268,12 +295,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			c.Items[0].ID != in.ID || c.Items[0].Version == "" || c.Items[0].Ready != "READY" ||
 			len(c.Items[0].Execution.ConfigRef) == 0 {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("relational execution context is not ready; no query was dispatched")
+			return t.run.refuse(outcomeExecution, app.OutcomeNotReady, "relational execution context is not ready; no query was dispatched")
 		}
 		var configRef map[string]any
 		if json.Unmarshal(c.Items[0].Execution.ConfigRef, &configRef) != nil || len(configRef) == 0 {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("relational execution configuration is unavailable; no query was dispatched")
+			return t.run.refuse(outcomeExecution, app.OutcomeNotReady, "relational execution configuration is unavailable; no query was dispatched")
 		}
 		query := map[string]any{"object_item": in.ObjectItem, "operation": in.Operation}
 		if in.FieldItem != "" {
@@ -312,6 +339,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		if e != nil {
 			t.run.finishPlanDispatchError(ctx, in.PlanStepKey, e)
 			if result := t.run.rejectedExecutionResult(e, "ASSET", in.ID); result != nil {
+				t.run.noteRejection(outcomeExecution, e)
 				return result, nil
 			}
 			return bad(e)
@@ -332,6 +360,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		// execution. The provider response alone has no step_executions field,
 		// so using it as-answer would make recovery reject an otherwise valid turn.
 		b := directExecutionAnswer(in.ID, out.ID, out.Status, out.Result)
+		t.run.noteExecution(in.ID, out.Status, out.ID)
 		t.run.mu.Lock()
 		t.run.last = b
 		t.run.executionID = out.ID
@@ -342,6 +371,9 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		}
 		return &ToolResult{Success: out.Status != "FAILED", Output: string(raw)}, nil
 	default:
+		if t.run.contextV2() && !isLegacyMetricRequest(args) {
+			return t.executeFormalMetric(ctx, args)
+		}
 		var in struct {
 			ID         string `json:"asset_id"`
 			Parameters struct {
@@ -362,12 +394,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 			if err := t.run.finishPlanStep(ctx, in.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED"); err != nil {
 				return bad(err)
 			}
-			return soft("metric asset is not selected or not authorized for execution")
+			return t.run.refuse(outcomeExecution, app.OutcomeDenied, "metric asset is not selected or not authorized for execution")
 		}
 		contextRaw, e := t.context(ctx, in.ID, "EXECUTION_CONTEXT")
 		if e != nil {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("metric execution context is temporarily unavailable; retry with the published B2 metric asset")
+			return t.run.refuseA4(outcomeExecution, e, "metric execution context is temporarily unavailable; retry with the published B2 metric asset")
 		}
 		var c struct {
 			Items []struct {
@@ -378,12 +410,12 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		}
 		if json.Unmarshal(contextRaw, &c) != nil || len(c.Items) != 1 || c.Items[0].ID != in.ID || c.Items[0].Version == "" {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("metric execution context is incomplete; use a READY B2 metric asset_id from the release")
+			return t.run.refuse(outcomeExecution, app.OutcomeNotReady, "metric execution context is incomplete; use a READY B2 metric asset_id from the release")
 		}
 		ready := c.Items[0].Ready
 		if ready != "READY" && ready != "PROFESSIONAL_ONLY" {
 			t.run.releasePlanStep(ctx, in.PlanStepKey)
-			return soft("metric execution context is not ready; choose another authorized READY asset")
+			return t.run.refuse(outcomeExecution, app.OutcomeNotReady, "metric execution context is not ready; choose another authorized READY asset")
 		}
 		id := executionToolCallID(ctx)
 		body := map[string]any{
@@ -402,6 +434,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		if e != nil {
 			t.run.finishPlanDispatchError(ctx, in.PlanStepKey, e)
 			if result := t.run.rejectedExecutionResult(e, "ASSET", in.ID); result != nil {
+				t.run.noteRejection(outcomeExecution, e)
 				return result, nil
 			}
 			return bad(e)
@@ -417,6 +450,7 @@ func (t *assetTool) Execute(ctx context.Context, args json.RawMessage) (*ToolRes
 		}
 		// Keep the existing message result shape for the UI while retaining the authoritative execution ID.
 		b := directExecutionAnswer(in.ID, out.ID, out.Status, out.Result)
+		t.run.noteExecution(in.ID, out.Status, out.ID)
 		t.run.mu.Lock()
 		t.run.last = b
 		t.run.executionID = out.ID

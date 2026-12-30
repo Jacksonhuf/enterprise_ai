@@ -115,7 +115,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		// The model can answer with no tool. An unavailable A4 connector
 		// is reported by the asset tool if the model chooses to call it.
 		a4Client, _ := s.runtimeA4ClientForRelease(p, release)
-		engine := &agentruntime.Engine{Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, Authorize: s.CanResource, RecordPlan: s.planRevisionRecorder(p, session, turn, user, answer.ID), SavePlanState: s.savePlanState(p, session, turn), RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
+		engine := &agentruntime.Engine{Models: s.Models, ResolveHostModel: s.hostModelResolver(p), Client: s.Client, ABC: a4Client, QueryV2: envQueryV2(), Authorize: s.CanResource, RecordPlan: s.planRevisionRecorder(p, session, turn, user, answer.ID), SavePlanState: s.savePlanState(p, session, turn), RecordCall: s.toolCallRecorder(p, session, turn, user, answer.ID), RecordContinuation: s.modelContinuationRecorder(p, session, turn, req.DisableTitle), CheckRun: func(c context.Context) error { return s.checkChatLease(c, p, session, turn) }}
 		visible := s.visibleMessages(p, session)
 		run, err := engine.Run(ctx, agentruntime.Request{
 			Principal: p, Release: release,
@@ -132,6 +132,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) error {
 		answer.Answer = run.Answer
 		answer.Result = run.ServiceResult
 		answer.ContextSummaries = append([]app.ContextSummary(nil), run.ContextSummaries...)
+		answer.ToolOutcomes = append([]app.ToolOutcome(nil), run.ToolOutcomes...)
 		answer.ExecutionID = run.ExecutionID
 		answer.ExecutionIDs = append([]string(nil), run.ExecutionIDs...)
 		answer.PlanID = run.PlanID

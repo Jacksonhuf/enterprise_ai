@@ -162,6 +162,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		ExecutionID: c.ExecutionID, ExecutionIDs: append([]string(nil), c.ExecutionIDs...),
 		CheckedResources: append([]agentruntime.ResourceCheck(nil), c.Resources...),
 		ContextSummaries: append([]app.ContextSummary(nil), c.ContextSummaries...),
+		ToolOutcomes:     append([]app.ToolOutcome(nil), c.ToolOutcomes...),
 	}
 	if len(result.ExecutionIDs) == 0 && result.ExecutionID != "" {
 		result.ExecutionIDs = []string{result.ExecutionID}
@@ -183,6 +184,7 @@ func (s *Server) resumeModelExplanation(w http.ResponseWriter, r *http.Request, 
 		Resources:        append([]app.ResourceUse(nil), result.CheckedResources...),
 		HistoryResources: append([]app.ResourceUse(nil), pending.HistoryResources...),
 		ContextSummaries: append([]app.ContextSummary(nil), result.ContextSummaries...),
+		ToolOutcomes:     append([]app.ToolOutcome(nil), result.ToolOutcomes...),
 	}
 	prepared, err := s.owned(p, session.ID)
 	if err != nil {
@@ -268,15 +270,24 @@ func (s *Server) recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessag
 		var request struct {
 			Payload struct {
 				Parameters json.RawMessage `json:"parameters"`
+				Dimensions json.RawMessage `json:"dimensions"`
+				Filters    json.RawMessage `json:"filters"`
 			} `json:"payload"`
 		}
 		if json.Unmarshal(recoveryRequest, &request) != nil || len(request.Payload.Parameters) == 0 || !json.Valid(request.Payload.Parameters) {
 			return nil, fmt.Errorf("invalid metric recovery request")
 		}
-		return json.Marshal(map[string]any{
+		args := map[string]any{
 			"asset_id":   call.ResourceID,
 			"parameters": request.Payload.Parameters,
-		})
+		}
+		if len(request.Payload.Dimensions) > 0 {
+			args["dimensions"] = request.Payload.Dimensions
+		}
+		if len(request.Payload.Filters) > 0 {
+			args["filters"] = request.Payload.Filters
+		}
+		return json.Marshal(args)
 	case "cognitive_execute_relational":
 		var request struct {
 			Payload struct {
@@ -289,6 +300,7 @@ func (s *Server) recoveryToolArguments(call app.ToolCallReceipt) (json.RawMessag
 			return nil, fmt.Errorf("invalid relational recovery request")
 		}
 		args := request.Payload.QueryIR.Query
+		delete(args, "cursor")
 		args["asset_id"] = call.ResourceID
 		return json.Marshal(args)
 	case "cognitive_execute_task":
@@ -334,6 +346,7 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 	executionIDs := append([]string(nil), base.ExecutionIDs...)
 	lastResult := append(json.RawMessage(nil), base.Result...)
 	lastExecutionID := base.ExecutionID
+	outcomes := append([]app.ToolOutcome(nil), base.ToolOutcomes...)
 	for _, call := range pending.Calls[base.CallCount:] {
 		rejected := agentruntime.IsTerminalToolRejection(call)
 		status := agentruntime.ExecutionReceiptStatus(call)
@@ -357,6 +370,7 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 		if rejected {
 			result, _ := json.Marshal(map[string]any{"status": "REJECTED", "http_status": call.ResponseStatus, "code": call.ErrorCode})
 			messages = appendRecoveryToolResult(messages, call, args, result)
+			outcomes = append(outcomes, agentruntime.RecoveredRejection(call))
 			markRejectedPlanStep(planState, call.ID)
 			continue
 		}
@@ -381,17 +395,21 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 		if len(result) == 0 || json.Unmarshal(result, &resultHeader) != nil || agentruntime.VerifiedExecutionResultStatus(result, call.Operation) != status {
 			return session, fail(409, "REFERENCE_NOT_READY", "原工具没有可核实的续答结果")
 		}
-		messages = appendRecoveryToolResult(messages, call, args, result)
 		if call.Operation == "DIRECT_EXECUTION" {
 			if lookup.ExecutionID == "" {
 				return session, fail(409, "REFERENCE_NOT_READY", "原执行ID缺失")
 			}
+			outcomes = append(outcomes, agentruntime.RecoveredOutcome(call, status, lookup.ExecutionID))
+			result = agentruntime.ProjectCollectionResponse(result)
+			resultHeader.Result = agentruntime.ProjectCollectionResult(resultHeader.Result)
 			lastExecutionID = lookup.ExecutionID
 			lastResult, _ = json.Marshal(map[string]any{
 				"status": status, "result": resultHeader.Result, "target_asset_id": call.ResourceID,
 				"step_executions": []map[string]string{{"execution_id": lastExecutionID}},
 			})
+			messages = appendRecoveryToolResult(messages, call, args, result)
 		} else {
+			messages = appendRecoveryToolResult(messages, call, args, result)
 			var service struct {
 				Steps []struct {
 					ID string `json:"execution_id"`
@@ -401,11 +419,13 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 				return session, fail(409, "REFERENCE_NOT_READY", "原服务子执行ID缺失")
 			}
 			if len(service.Steps) == 0 {
+				outcomes = append(outcomes, agentruntime.RecoveredOutcome(call, status, ""))
 				markRecoveredPlanStep(planState, call.ID, status, "", result)
 				continue
 			}
 			lastResult = append(json.RawMessage(nil), result...)
 			lastExecutionID = service.Steps[0].ID
+			outcomes = append(outcomes, agentruntime.RecoveredOutcome(call, status, lastExecutionID))
 			for _, step := range service.Steps {
 				if step.ID != "" && !containsString(executionIDs, step.ID) {
 					executionIDs = append(executionIDs, step.ID)
@@ -426,6 +446,7 @@ func (s *Server) rebuildPendingContinuation(ctx context.Context, p governance.Pr
 	next.Result = lastResult
 	next.ExecutionID = lastExecutionID
 	next.ExecutionIDs = executionIDs
+	next.ToolOutcomes = outcomes
 	next.CallCount = len(pending.Calls)
 	next.Plan = planState
 	next.Resources = next.Resources[:0]
