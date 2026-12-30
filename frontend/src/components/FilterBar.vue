@@ -16,6 +16,8 @@ const props = defineProps<{
   kinds?: Record<string, string>;
   showKind?: boolean;
   extraActive?: boolean;
+  statuses?: string[];
+  simple?: boolean;
   previewCount?: (owner: string, period: string) => number;
 }>();
 const emit = defineEmits<{
@@ -156,11 +158,9 @@ onBeforeUnmount(() => {
     </select>
     <select :value="status" @change="emit('update:status', ($event.target as HTMLSelectElement).value)">
       <option value="">全部状态</option>
-      <option>已生效</option>
-      <option>待生效</option>
-      <option>已失效</option>
+      <option v-for="item in statuses || ['已生效', '待生效', '已失效']" :key="item">{{ item }}</option>
     </select>
-    <button class="text-filter more" :class="{ on: moreOpen || owner || period }" type="button" :aria-expanded="moreOpen" @click="moreOpen ? closeMore() : (moreOpen = true, draftOwner = owner, draftPeriod = period || '')">
+    <button v-if="!simple" class="text-filter more" :class="{ on: moreOpen || owner || period }" type="button" :aria-expanded="moreOpen" @click="moreOpen ? closeMore() : (moreOpen = true, draftOwner = owner, draftPeriod = period || '')">
       更多筛选{{ appliedCount ? " · " + appliedCount : "" }}
     </button>
     <button class="text-filter reset" type="button" :disabled="!dirty" @click="emit('reset')">重置筛选</button>
