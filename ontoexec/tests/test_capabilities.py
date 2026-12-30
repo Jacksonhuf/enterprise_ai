@@ -177,7 +177,7 @@ expected_metrics = {
 }
 expected_rules = {
     "rule.atp.can_commit", "rule.moq.min_batch", "rule.capacity.overload",
-    "rule.demo.so1002-review", "rule.fg.so1002_replenishment", "rule.vip.protect",
+    "rule.demo.so1002-review", "rule.fg.so1002_replenishment", "rule.fg.governed_replenishment", "rule.vip.protect",
     "rule.inventory.no_double_commit", "rule.inventory.inbound_window", "rule.bom.alternative_allowed",
     "rule.operation.no_skip", "rule.material.shelf_life", "rule.overtime.cost_limit",
     "rule.priority.downgrade_cost",
