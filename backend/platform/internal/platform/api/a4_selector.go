@@ -124,7 +124,7 @@ func (s *Server) discoverA4(w http.ResponseWriter, r *http.Request, query, domai
 			if remote.Code == "RESPONSE_LIMIT" {
 				return fail(413, "RESPONSE_LIMIT", "目录结果超出单页上限，请缩小筛选范围后重试")
 			}
-			if remote.Code == "UNAVAILABLE" {
+			if remote.Code == "UNAVAILABLE" && remote.Status >= 500 {
 				return fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录暂不可用，或可见资产数超出目录上限，请重试或联系管理员")
 			}
 		}
