@@ -13,6 +13,7 @@ import re
 import secrets
 from threading import RLock
 
+from .fg_json_store import loads_json
 from .synthetic_planning import run_case
 
 
@@ -124,7 +125,7 @@ def make_server(service_token, delegations, *, port=0):
             if len(size) != 1 or not re.fullmatch(r"[1-9][0-9]{0,5}", size[0]) or int(size[0]) > LIMIT:
                 return self.reply(400, {"error": {"code": "INVALID_REQUEST"}})
             try:
-                body = json.loads(self.rfile.read(int(size[0])))
+                body = loads_json(self.rfile.read(int(size[0])))
                 if self.path == "/internal/v1/services/discover":
                     if body != {"channel": "INTERNAL_APPLICATION"}:
                         raise ValueError

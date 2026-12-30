@@ -2,12 +2,12 @@
 
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-import json
 import os
 from pathlib import Path
 
 from .adapters_http import HttpC2Adapter
 from .errors import DeError
+from .fg_json_store import loads_json
 from .planning_source_validation import Allocation
 from .replenishment_queries import ReplenishmentQueries
 from .work_center_load import CalendarDay, summarize_allocations
@@ -41,7 +41,7 @@ def load_for_acceptance(ctx, env_name="DE_SYNTHETIC_WORKCENTER_MANIFEST"):
     if not base:
         raise DeError("CAPABILITY_UNAVAILABLE", "缺少受信查询地址", stage="D2")
     try:
-        manifest = json.loads(Path(raw).read_bytes())
+        manifest = loads_json(Path(raw).read_bytes())
         config = manifest["config"]
         subjects = frozenset(manifest["scope"]["subject_iris"])
         if (manifest.get("mapping_id") != "abc-val-work-center-acceptance"

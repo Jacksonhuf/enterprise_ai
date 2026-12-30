@@ -3,13 +3,13 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal, DecimalException, localcontext
 from fractions import Fraction
-import json
 import os
 from pathlib import Path
 import re
 
 from .adapters_http import HttpC2Adapter
 from .errors import DeError
+from .fg_json_store import loads_json
 from .replenishment_queries import ReplenishmentQueries
 from .replenishment_service import NETTED_RULE_REF, ORDER_ID_PATTERN, run
 from .substitution_calculation import AlternateStock, BomLineScope, RawShortage
@@ -51,7 +51,7 @@ def _manifest() -> dict:
     if not raw:
         raise DeError("CAPABILITY_UNAVAILABLE", "净缺口验收未配置替代资格清单", stage="D2")
     try:
-        value = json.loads(Path(raw).read_bytes())
+        value = loads_json(Path(raw).read_bytes())
         config = value["config"]
         key = config["key"]
         scope = value["scope"]
