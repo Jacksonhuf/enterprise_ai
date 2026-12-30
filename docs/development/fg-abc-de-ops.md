@@ -6,6 +6,7 @@
 | `COGNARA_SERVICE_TOKEN` | 与 D/E `COGNARA_SERVICE_TOKEN` 相同的服务令牌 |
 | `DE_FG_URL` | D/E 回调 F/G 基址（须与 F/G 对外 URL 一致） |
 | `ABC_BASE_URL` | 认知平台 HTTP 根（仅服务端；例如 `http://127.0.0.1:8050`） |
+| `COGNARA_A4_CONTEXT_VERSION` / `COGNARA_SEMANTIC_QUERY_VERSION` | 设为 `2` 启用 v2 上下文或集合查询，见 [fg-execution-chain.md](fg-execution-chain.md) |
 | `DE_A4_MODE` | 必须为 `abc`；D/E 执行时独立读取 A4 权威上下文 |
 | `DE_A4_URL` | `DE_A4_MODE=abc` 时的可信 A4 服务端基址 |
 | `DE_A4_TIMEOUT_SECONDS` | A4 上下文读取超时，默认 8 秒，上限 30 秒 |
