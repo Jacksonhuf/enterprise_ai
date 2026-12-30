@@ -624,7 +624,7 @@ func TestR19DualProcessFgApiC2HttpFaultsAndPrincipalForwarding(t *testing.T) {
 	}{
 		{"http_504", http.StatusGatewayTimeout, "EXECUTION_TIMEOUT"},
 		{"http_502", http.StatusBadGateway, "EXECUTION_ERROR"},
-		{"http_429", http.StatusBadGateway, "EXECUTION_ERROR"},
+		{"http_429", http.StatusTooManyRequests, "RESOURCE_LIMIT_EXCEEDED"},
 		{"redirect_302", http.StatusBadGateway, "EXECUTION_ERROR"},
 		{"malformed_json", http.StatusBadGateway, "EXECUTION_ERROR"},
 	} {
@@ -1015,7 +1015,7 @@ func TestR19DualProcessNativeG1AndC2HttpFaultsMatrix(t *testing.T) {
 	}{
 		{"http_504", http.StatusGatewayTimeout, "EXECUTION_TIMEOUT"},
 		{"http_502", http.StatusBadGateway, "EXECUTION_ERROR"},
-		{"http_429", http.StatusBadGateway, "EXECUTION_ERROR"},
+		{"http_429", http.StatusTooManyRequests, "RESOURCE_LIMIT_EXCEEDED"},
 		{"redirect_302", http.StatusBadGateway, "EXECUTION_ERROR"},
 		{"malformed_json", http.StatusBadGateway, "EXECUTION_ERROR"},
 		{"invalid_rows_schema", http.StatusBadGateway, "EXECUTION_ERROR"},
