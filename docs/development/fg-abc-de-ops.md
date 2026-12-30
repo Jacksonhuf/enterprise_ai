@@ -31,7 +31,16 @@ go run ./cmd/cognara-dev --demo --port 8080 --cognitive-url=http://127.0.0.1:803
 export ABC_BASE_URL=http://127.0.0.1:8050   # 本机验证；部署时指向已装配身份验证的可信 A/B 宿主
 ```
 
-F/G 的资产目录、资产上下文、构建器选择器和发布引用检查只允许通过 A4。F/G 先校验当前浏览器身份及构建角色，再把同一 Bearer 凭据转交配置的 A4 源站。A/B 宿主通过 `TrustedHttpRuntime.a4_evidence` 独立核验签发方、受众、租户和权限，并据此构造 A4 请求证据。部署时使用受保护的连接，A4 源站应同时具备必要的撤权能力。
+F/G 的资产目录、资产上下文、构建器选择器和发布引用检查只允许通过 A4。F/G 先校验当前浏览器身份，再用服务凭据和为该用户签发的委托访问配置的 A4 源站，不转发浏览器 Bearer。A/B 宿主通过 `TrustedHttpRuntime.a4_evidence` 独立核验签发方、受众、租户和权限，并据此构造 A4 请求证据。部署时使用受保护的连接，A4 源站应同时具备必要的撤权能力。
+
+`GET /api/v1/cognitive/selectors/assets` 的访问规则：
+
+- 消费视图（`CONSUMER`，默认）和资产上下文向所有已登录用户开放，不要求构建角色。可见范围由 A4 按委托中的用户逐项判定。
+- 治理视图（`GOVERNANCE`）只向管理员开放，A4 仍独立校验。
+- 支持 `query`、`domain_ref`、`tag`、`kind`、`view`、`cursor`、`limit`，每页最多 20 条。
+- 消费视图的关键词检索透传 A4 的 `next_cursor`。翻页时须保持查询条件和 `limit` 不变，否则返回 409。
+- A4 不支持治理视图检索。网关按名称、标识、业务域和标签过滤治理列表，响应带 `search_mode=LOCAL`。单次最多扫描 200 条，未扫完时返回 `truncated=true` 和续读游标。
+- A4 返回 `RESPONSE_LIMIT` 时网关返回 413。可见资产数超出 A4 上限（32 项，启用分批的消费视图为 64 项）时 A4 只返回 `UNAVAILABLE`，网关返回 503 并提示可能超限。
 
 `ABC_BASE_URL` 未配置、A4 拒绝或上游不可用时，F/G 直接失败关闭。代码中不存在 D/E 资产目录、上下文或 `context_receipt` 回退路径。`runtime-status` 固定报告 `catalog_source=ABC_A4`。
 

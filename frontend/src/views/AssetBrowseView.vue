@@ -8,8 +8,8 @@ import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
 import ListScroll from "../components/ListScroll.vue";
 import { useListScroll } from "../listScroll";
-import { catalogTruncatedNotice, filterCatalog, loadAllCatalog, type CatalogItem } from "../catalog";
-import { domainChoices, kindIcon } from "../forms";
+import { catalogTruncatedNotice, facetChoices, filterCatalog, loadAllCatalog, type CatalogItem } from "../catalog";
+import { kindIcon } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
 import { assetSearchHit } from "../search";
 import { listPath, listQuery, readListState } from "../listState";
@@ -33,6 +33,10 @@ const router = useRouter();
 const session = useSession();
 const items = ref<CatalogItem[]>([]);
 const truncated = ref(false);
+const searched = ref("");
+const local = ref(false);
+const knownDomains = ref<string[]>([]);
+const knownTags = ref<string[]>([]);
 const error = ref("");
 const denied = ref(false);
 const loading = ref(false);
@@ -59,8 +63,6 @@ const choices = [
 
 const counted = computed(() =>
   items.value
-    .filter((item) => !state.value.q || Boolean(assetSearchHit(item, state.value.q)))
-    .filter((item) => !state.value.domain || item.domain === state.value.domain)
     .filter((item) => !state.value.status || item.status === state.value.status)
     .filter((item) => !state.value.owner || item.owner === state.value.owner)
     .filter((item) => updatedWithin(item.updated, state.value.period)),
@@ -70,23 +72,29 @@ const visible = computed(() =>
 );
 function previewCount(nextOwner: string, nextPeriod: string) {
   return items.value
-    .filter((item) => !state.value.q || Boolean(assetSearchHit(item, state.value.q)))
-    .filter((item) => !state.value.domain || item.domain === state.value.domain)
     .filter((item) => !state.value.status || item.status === state.value.status)
     .filter((item) => !nextOwner || item.owner === nextOwner)
     .filter((item) => updatedWithin(item.updated, nextPeriod))
     .filter((item) => state.value.group === "all" || filterCatalog([item], state.value.group, "", "").length)
     .filter((item) => !state.value.kind || item.kind === state.value.kind).length;
 }
+// A4 also matches aliases, tags, content and relations, so its hits are kept as returned.
 function hitOf(item: CatalogItem) {
-  return assetSearchHit(item, state.value.q);
+  if (!searched.value) return null;
+  const hit = assetSearchHit({ ...item, summary: "" }, searched.value);
+  if (hit) return hit;
+  const needle = searched.value.toLowerCase();
+  const tag = item.tags.find((t) => t.toLowerCase().includes(needle));
+  if (tag) return { nameHit: false, field: "标签", snippet: tag };
+  return { nameHit: false, field: "命中", snippet: item.match || (local.value ? "业务域" : "资产内容") };
 }
 function toggleGroup(group: string) {
   state.value.group = state.value.group === group && group !== "all" ? "all" : group;
   if (!kindFitsGroup(state.value.kind, state.value.group)) state.value.kind = "";
   state.value.page = 1;
 }
-const domains = computed(() => domainChoices(items.value));
+const governance = computed(() => state.value.view === "GOVERNANCE");
+const canGovern = computed(() => session.user?.role === "admin");
 const owners = computed(() => [...new Set(items.value.map((item) => item.owner).filter(Boolean))]);
 const counts = computed(() => ({
   all: counted.value.length,
@@ -121,10 +129,15 @@ async function load() {
     if (loading.value) showLoading.value = true;
   }, 300);
   try {
-    const collected = await collectCatalog(state.value.q.trim());
+    const query = state.value.q.trim();
+    const collected = await collectCatalog(query);
     if (current !== requestId.value) return;
     truncated.value = collected.truncated;
+    searched.value = query;
+    local.value = collected.local;
     items.value = collected.items.filter((item) => Boolean(kindLabels[item.kind]));
+    knownDomains.value = facetChoices(knownDomains.value, items.value.map((i) => i.domains), state.value.domainRef);
+    knownTags.value = facetChoices(knownTags.value, items.value.map((i) => i.tags), state.value.tag);
     syncRoute();
     await nextTick();
     const memory = readListMemory(listPath("/assets", state.value));
@@ -134,7 +147,9 @@ async function load() {
     items.value = [];
     truncated.value = false;
     denied.value = e instanceof APIError && (e.status === 401 || e.status === 403);
-    error.value = searchNotice(e, "当前账户没有查看该资产目录的权限。", state.value.q);
+    error.value = searchNotice(e, governance.value ? "当前账户没有查看治理目录的权限。" : "当前账户没有查看该资产目录的权限。", state.value.q);
+    knownDomains.value = facetChoices(knownDomains.value, [], state.value.domainRef);
+    knownTags.value = facetChoices(knownTags.value, [], state.value.tag);
   } finally {
     if (current === requestId.value) {
       loading.value = false;
@@ -143,7 +158,21 @@ async function load() {
   }
 }
 
-onMounted(() => load());
+onMounted(() => {
+  // Older links carry the domain as a client-side filter.
+  if (state.value.domain && !state.value.domainRef) Object.assign(state.value, { domainRef: state.value.domain, domain: "" });
+  load();
+});
+function refilter(next: Partial<typeof state.value>) {
+  Object.assign(state.value, next, { page: 1 });
+  syncRoute();
+  load();
+}
+function switchView(view: string) {
+  knownDomains.value = [];
+  knownTags.value = [];
+  refilter({ view, domainRef: "", tag: "", status: "" });
+}
 watch(() => [state.value.domain, state.value.kind, state.value.status, state.value.group, state.value.owner, state.value.period, state.value.page, state.value.pageSize], () => {
   if (!kindFitsGroup(state.value.kind, state.value.group)) state.value.kind = "";
   syncRoute();
@@ -153,7 +182,7 @@ watch(() => state.value.pageSize, () => {
 });
 
 function resetFilters() {
-  state.value = { ...state.value, q: "", group: "all", kind: "", status: "", domain: "", owner: "", period: "", page: 1, cursor: "" };
+  state.value = { ...state.value, q: "", group: "all", kind: "", status: "", domain: "", owner: "", period: "", page: 1, cursor: "", domainRef: "", tag: "" };
   load();
 }
 
@@ -170,7 +199,7 @@ function startCreate(id: string) {
 }
 
 function statusClass(status: string) {
-  if (status === "待生效") return "pending";
+  if (status === "待生效" || status === "已登记") return "pending";
   if (status === "已失效") return "inactive";
   return "";
 }
@@ -180,7 +209,13 @@ function statusClass(status: string) {
   <div class="content list-page">
     <div class="page-head">
       <h1>资产浏览</h1>
-      <CreateButton v-if="session.build" label="新建资产" @click="choosing = true" />
+      <div class="wb-row">
+        <select v-if="canGovern || governance" class="wb-input" aria-label="目录视图" :value="governance ? 'GOVERNANCE' : ''" @change="switchView(($event.target as HTMLSelectElement).value)">
+          <option value="">消费视图</option>
+          <option value="GOVERNANCE">治理视图</option>
+        </select>
+        <CreateButton v-if="session.build" label="新建资产" @click="choosing = true" />
+      </div>
     </div>
     <div class="tabs">
       <button type="button" :class="{ active: state.group === 'all' }" @click="toggleGroup('all')">全部资产 <small v-if="!error && !loading">{{ counts.all }}</small></button>
@@ -190,29 +225,37 @@ function statusClass(status: string) {
     </div>
     <FilterBar
       v-model:query="state.q"
-      v-model:domain="state.domain"
+      :domain="state.domainRef"
+      @update:domain="refilter({ domainRef: $event })"
       v-model:status="state.status"
       v-model:kind="state.kind"
       v-model:owner="state.owner"
       v-model:period="state.period"
       placeholder="搜索资产名称、别名、标识或描述"
-      :domains="domains"
+      :domains="knownDomains"
+      :statuses="governance ? ['已生效', '已登记', '已失效'] : undefined"
       :owners="owners"
       :kinds="kindChoices"
       :preview-count="previewCount"
-      :extra-active="state.group !== 'all'"
+      :extra-active="state.group !== 'all' || Boolean(state.tag)"
       show-kind
       @search="state.page = 1; load()"
       @reset="resetFilters"
-    />
+    >
+      <select aria-label="标签" :value="state.tag" @change="refilter({ tag: ($event.target as HTMLSelectElement).value })">
+        <option value="">全部标签</option>
+        <option v-for="tag in knownTags" :key="tag" :value="tag">{{ tag }}</option>
+      </select>
+    </FilterBar>
     <p v-if="showLoading" class="notice">正在读取资产目录。</p>
     <p v-else-if="denied" class="error">{{ error }}</p>
     <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
     <template v-else>
     <p v-if="truncated" class="notice">{{ catalogTruncatedNotice }}</p>
+    <p v-if="local && !loading" class="notice">治理视图的关键词只匹配资产名称、标识、业务域和标签。按别名或内容检索请切换到消费视图。</p>
     <p v-if="!loading && !visible.length" class="empty">
       当前条件下没有可显示的资产。
-      <button v-if="state.q || state.group !== 'all' || state.kind || state.domain || state.status || state.owner || state.period" class="text-link" type="button" @click="resetFilters">重置筛选</button>
+      <button v-if="state.q || state.group !== 'all' || state.kind || state.domainRef || state.tag || state.status || state.owner || state.period" class="text-link" type="button" @click="resetFilters">重置筛选</button>
     </p>
     <ListScroll v-else-if="!loading && visible.length" ref="listEl" class="table-card">
       <table class="table">
@@ -230,7 +273,7 @@ function statusClass(status: string) {
               </button>
             </td>
             <td>{{ item.kindLabel }}</td>
-            <td>{{ item.domain }}</td>
+            <td>{{ item.domains.join("、") || item.domain }}</td>
             <td><span class="status" :class="statusClass(item.status)">{{ item.status }}</span></td>
             <td>
               <div class="row-actions">

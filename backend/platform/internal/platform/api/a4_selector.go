@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -103,16 +104,90 @@ func (s *Server) discoverA4(w http.ResponseWriter, r *http.Request, query, domai
 	if err != nil {
 		return err
 	}
-	items, next, err := client.DiscoverFiltered(r.Context(), query, domain, tag, kind, view, cursor, limit)
+	query = strings.TrimSpace(query)
+	out := map[string]any{"catalog_source": "ABC_A4"}
+	var items []map[string]any
+	var next string
+	if view == "GOVERNANCE" && query != "" {
+		var limited bool
+		items, next, limited, err = searchGovernance(r.Context(), client, query, domain, tag, kind, cursor, limit)
+		out["search_mode"] = "LOCAL"
+		if limited {
+			out["truncated"] = true
+		}
+	} else {
+		items, next, err = client.DiscoverFiltered(r.Context(), query, domain, tag, kind, view, cursor, limit)
+	}
 	if err != nil {
+		var remote *abc.RemoteError
+		if errors.As(err, &remote) {
+			if remote.Code == "RESPONSE_LIMIT" {
+				return fail(413, "RESPONSE_LIMIT", "目录结果超出单页上限，请缩小筛选范围后重试")
+			}
+			if remote.Code == "UNAVAILABLE" {
+				return fail(503, "CAPABILITY_UNAVAILABLE", "A4 资产目录暂不可用，或可见资产数超出目录上限，请重试或联系管理员")
+			}
+		}
 		return a4SelectorError(err)
 	}
 	if next != "" {
 		next = "a4:" + next
 	}
+	out["items"], out["next_cursor"] = filterAssetTypes(items, types), nullableCursor(next)
 	w.Header().Set("Cache-Control", "no-store")
-	Write(w, map[string]any{"items": filterAssetTypes(items, types), "next_cursor": nullableCursor(next), "catalog_source": "ABC_A4"})
+	Write(w, out)
 	return nil
+}
+
+const governanceScanPages = 10
+
+// searchGovernance filters the governance listing because A4 accepts keywords only in the consumer view.
+func searchGovernance(ctx context.Context, client *abc.Client, query, domain, tag, kind, after string, limit int) ([]map[string]any, string, bool, error) {
+	limit = min(max(limit, 1), 20)
+	needle := strings.ToLower(query)
+	found := []map[string]any{}
+	for range governanceScanPages {
+		items, next, err := client.DiscoverFiltered(ctx, "", domain, tag, kind, "GOVERNANCE", after, 20)
+		if err != nil {
+			return nil, "", false, err
+		}
+		for i, item := range items {
+			if !catalogHit(item, needle) {
+				continue
+			}
+			found = append(found, item)
+			if len(found) == limit {
+				if i == len(items)-1 {
+					return found, next, false, nil
+				}
+				id, _ := item["asset_id"].(string)
+				return found, id, false, nil
+			}
+		}
+		if next == "" {
+			return found, "", false, nil
+		}
+		after = next
+	}
+	return found, after, true, nil
+}
+
+func catalogHit(item map[string]any, needle string) bool {
+	for _, key := range []string{"name", "asset_id", "domains", "tags"} {
+		switch v := item[key].(type) {
+		case string:
+			if strings.Contains(strings.ToLower(v), needle) {
+				return true
+			}
+		case []any:
+			for _, entry := range v {
+				if text, ok := entry.(string); ok && strings.Contains(strings.ToLower(text), needle) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func (s *Server) readA4Context(w http.ResponseWriter, r *http.Request, assetID, level string) error {
