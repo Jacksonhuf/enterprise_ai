@@ -208,12 +208,12 @@ async function send() {
       <p v-else-if="welcome && !messages.length && !failure" class="exec-note">{{ welcome }}</p>
       <div v-for="(item, index) in messages" :key="item.id || 'local' + index" class="chat-msg" :class="item.role">
         <strong>{{ item.role === "user" ? "我" : "助手" }}</strong>
-        <span v-if="item.content_redacted" class="exec-tag bad chat-redacted">访问受限</span>
+        <span v-if="item.content_redacted" class="exec-tag tone-bad chat-redacted">访问受限</span>
         <p class="chat-text">{{ item.content || "服务端已返回，但没有可展示的正文。" }}</p>
         <ExecutionPanel v-if="item.role === 'assistant'" :message="item" :session-id="sessionId" />
       </div>
       <p v-if="busy" class="exec-note" role="status">正在处理，请稍候…</p>
-      <div v-if="failure" class="error" role="alert"><span class="exec-tag" :class="failure.tone">{{ failure.label }}</span> {{ failure.detail }}</div>
+      <div v-if="failure" class="error" role="alert"><span class="exec-tag" :class="'tone-' + failure.tone">{{ failure.label }}</span> {{ failure.detail }}</div>
       <p v-if="error" class="error" role="alert">{{ error }} <button v-if="blocked" type="button" class="exec-link" @click="loadChat">重新读取</button></p>
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       <div v-if="pending" class="notice chat-pending">

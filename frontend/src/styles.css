@@ -614,9 +614,9 @@ mark { background: #fff3bf; color: inherit; padding: 0 1px; }
 .exec-value { font-size: 16px; font-weight: 700; color: var(--ink); }
 .exec-id { color: var(--faint); font-size: 12px; overflow-wrap: anywhere; }
 .exec-tag { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; line-height: 20px; background: #eef1f6; color: #475467; }
-.exec-tag.ok { background: #e7f6ee; color: #13703f; }
-.exec-tag.warn { background: #fff3dc; color: #8a5300; }
-.exec-tag.bad { background: #fdecef; color: #9f1239; }
+.exec-tag.tone-ok { background: #e7f6ee; color: #13703f; }
+.exec-tag.tone-warn { background: #fff3dc; color: #8a5300; }
+.exec-tag.tone-bad { background: #fdecef; color: #9f1239; }
 .exec-link { border: 0; background: none; padding: 0; color: var(--brand); font-size: 14px; }
 .exec-link:disabled { color: var(--faint); cursor: default; }
 .exec-head .exec-link { margin-left: auto; }

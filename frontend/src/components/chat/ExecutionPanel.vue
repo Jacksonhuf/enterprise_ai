@@ -48,7 +48,7 @@ function toggle(id: string) {
     <div v-for="row in rows" :key="row.key" class="exec-row">
       <div class="exec-head">
         <span class="exec-title">{{ row.title }}</span>
-        <span v-if="row.status" class="exec-tag" :class="row.status.tone">{{ row.status.label }}</span>
+        <span v-if="row.status" class="exec-tag" :class="'tone-' + row.status.tone">{{ row.status.label }}</span>
         <span v-if="row.result?.value" class="exec-value">{{ row.result.value }}</span>
         <span v-if="row.executionId" class="exec-id">执行号 <code>{{ row.executionId }}</code></span>
         <button v-if="row.executionId && message.id" type="button" class="exec-link" :aria-expanded="!!panels[row.executionId]?.open" @click="toggle(row.executionId)">
@@ -68,7 +68,7 @@ function toggle(id: string) {
           <button v-if="panels[row.executionId].retry" type="button" class="exec-link" @click="load(row.executionId)">重试</button>
         </p>
         <template v-for="view in panels[row.executionId].view ? [panels[row.executionId].view!] : []" :key="row.executionId">
-          <div v-if="!row.status" class="exec-head"><span class="exec-tag" :class="view.status.tone">{{ view.status.label }}</span></div>
+          <div v-if="!row.status" class="exec-head"><span class="exec-tag" :class="'tone-' + view.status.tone">{{ view.status.label }}</span></div>
           <div v-for="(item, i) in view.tables" :key="i">
             <h4>{{ item.title }}</h4>
             <p v-if="item.summary" class="exec-note">{{ item.summary }}</p>
