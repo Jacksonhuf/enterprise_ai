@@ -21,7 +21,7 @@ onMounted(async () => {
   try {
     const data = await api<any>("/api/v1/cognitive/apps");
     const list = Array.isArray(data) ? data : data.items || [];
-    apps.value = list.map((item: any) => ({ id: String(item.app_id || item.id), name: String(item.name || item.app_id || item.id) })).filter((item: { id: string }) => item.id);
+    apps.value = list.map((item: any) => ({ id: String(item.app_id || item.id), name: String(item.draft?.basic?.name || item.name || item.app_id || item.id) })).filter((item: { id: string }) => item.id);
   } catch (e) {
     error.value = formatError(e);
   }
