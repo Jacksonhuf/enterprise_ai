@@ -100,7 +100,7 @@ async function load() {
     if (loading.value) showLoading.value = true;
   }, 300);
   try {
-    const page = await loadAllCatalog(state.value.q.trim());
+    const page = await loadAllCatalog(state.value.q.trim(), 20, 40, { domain: state.value.domainRef, tag: state.value.tag, view: state.value.view });
     if (current !== requestId.value) return;
     truncated.value = page.truncated;
     items.value = page.items;

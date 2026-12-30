@@ -6,6 +6,7 @@ import { listPath, readListState, returnTarget } from "./listState.ts";
 import { graphLayout, graphPageCount, localName, nearbyEdges, objectAttributes, objectRelations, pageEdges, toggleExpanded, visibleSlice, type OntologyEntity } from "./ontology.ts";
 import { accessNotice, APIError, formatError, searchNotice } from "./api.ts";
 import { aliasError, kindIcon, kindListSpec, publishBlocked, termSaveError } from "./forms.ts";
+import { experienceCreate, experienceSave, publishBody } from "./workbenchDraft.ts";
 import { checkTtlBatch, checkTtlText, classifyTtl } from "./ttl.ts";
 import { dataViewOf, defaultMappingType, factMappingError, filterDataItems, mappedResources, mappingReady, mappingTypeChoices, mappingTypeLabel, physicalSources, sourcePort } from "./data.ts";
 import { pageSlice, updatedWithin } from "./listPage.ts";
@@ -43,6 +44,17 @@ test("catalog mapping and filters use server fields", () => {
 test("list return restores query and rejects external targets", () => {
   const state = readListState({ q: "库存", group: "operations", pageSize: "10", cursor: "a4:2", owner: "林晓", period: "7", page: "2" });
   assert.equal(listPath("/assets", state), "/assets?q=%E5%BA%93%E5%AD%98&group=operations&owner=%E6%9E%97%E6%99%93&period=7&page=2&pageSize=10&cursor=a4%3A2");
+  const scoped = readListState({ domain_ref: "supply-chain", tag: "supply-chain-p2", view: "GOVERNANCE" });
+  assert.equal(listPath("/assets", scoped), "/assets?domain_ref=supply-chain&tag=supply-chain-p2&view=GOVERNANCE");
+  assert.deepEqual(experienceCreate("大批采购行到货复核经验", "supply-chain", "以单行订购量识别复核", ["下单件数"]), {
+    name: "大批采购行到货复核经验",
+    domain_id: "supply-chain",
+    kind: "B31_EXPERIENCE",
+    content: { definition: "以单行订购量识别复核", summary: "", aliases: ["下单件数"], background: [], insights: [], applicability: [], limitations: [], sources: [] },
+  });
+  assert.equal(experienceCreate("经验", "供应链", "", []), null);
+  assert.deepEqual(experienceSave("draft-1", 2, "经验", "supply-chain", "", [])?.references, []);
+  assert.deepEqual(publishBody("draft-1", 2), { draft_id: "draft-1", expected_draft_revision: 2 });
   assert.equal(kindFitsGroup("metrics", "operations"), true);
   assert.equal(kindFitsGroup("metrics", "semantic"), false);
   assert.equal(returnTarget("https://example", "/assets"), "/assets");

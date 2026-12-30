@@ -92,6 +92,9 @@ function syncRoute() {
     page: page.value,
     pageSize: pageSize.value,
     cursor: "",
+    domainRef: "",
+    tag: "",
+    view: "",
   });
   if (!mapping.value) queryState.view = view.value;
   router.replace({ path, query: queryState });

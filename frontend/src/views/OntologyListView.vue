@@ -102,6 +102,9 @@ function currentState() {
     page: pageNo.value,
     pageSize: pageSize.value,
     cursor: "",
+    domainRef: "",
+    tag: "",
+    view: "",
   };
 }
 

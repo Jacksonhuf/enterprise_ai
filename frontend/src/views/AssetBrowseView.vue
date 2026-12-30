@@ -105,10 +105,7 @@ function syncRoute() {
 }
 
 async function collectCatalog(query: string) {
-  const domain = typeof route.query.domain_ref === "string" ? route.query.domain_ref : "";
-  const tag = typeof route.query.tag === "string" ? route.query.tag : "";
-  const view = typeof route.query.view === "string" ? route.query.view : "";
-  return loadAllCatalog(query, 20, 40, { domain, tag, view });
+  return loadAllCatalog(query, 20, 40, { domain: state.value.domainRef, tag: state.value.tag, view: state.value.view });
 }
 
 async function load() {
