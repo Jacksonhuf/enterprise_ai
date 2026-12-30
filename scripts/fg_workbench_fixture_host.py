@@ -35,11 +35,10 @@ from app import b2_execution, metric_program  # noqa: E402
 from backend.tests.contract import test_p1_draft_mysql as drafts  # noqa: E402
 from backend.tests.contract.test_authoring_rest import IMPORT, payload  # noqa: E402
 from backend.tests.contract.test_d01b_publish_enable import Journal  # noqa: E402
-from backend.tests.contract.test_p1_workbench import Store as AssetStore  # noqa: E402
 from backend.tests.contract.test_p2_b1_workbench import Packages  # noqa: E402
 from backend.tests.contract.test_p4_c1_workbench import Store as CatalogStore  # noqa: E402
 from backend.tests.contract.test_p52_metric_publication import MethodStore, Store as B2Store  # noqa: E402
-from backend.tests.fixtures.int02_provider import OfflineScene  # noqa: E402
+from backend.tests.fixtures.int02_provider import AssetStore, LifecycleStore, OfflineScene  # noqa: E402
 from backend.tests.unit.test_a5_mapping import Memory  # noqa: E402
 from backend.tests.unit.test_be10_c2_runtime import Slot  # noqa: E402
 from cognitive_platform import abc_provider as abc  # noqa: E402
@@ -213,6 +212,11 @@ def native_feed(source, database):
     return SimpleNamespace(start_transaction=lambda **_: None, cursor=lambda: cursor, close=lambda: None)
 
 
+class Lifecycle(LifecycleStore):
+    def latest_many(self, ids):
+        return {i: self.latest(i) for i in ids if self.latest(i)}
+
+
 class Runtimes:
     def __init__(self):
         self.slots = {}
@@ -332,7 +336,7 @@ def build(g_url, service_token):
     catalog, journal, deployments, authority, intents = CatalogStore(), Journal(), Deployments(), Authority(), Intents(security)
     knowledge = {}
     scene = OfflineScene()
-    scene.assets = scene.lifecycle = AssetStore()
+    scene.assets, scene.lifecycle = AssetStore(), Lifecycle()
     scene.b1, scene.runtime = Models(), Runtimes()
     scene.mapping = Memory()
     scene.mapping.mark_operation_published = journal.mark_published
