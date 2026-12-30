@@ -25,7 +25,7 @@ def main() -> None:
     entries = matrix.get("entries", [])
     if len(entries) != int(dd.get("required_design_entries", 0)):
         raise SystemExit("required_design_entries mismatch")
-    manifest = json.loads((ROOT / "frontend/r18-baselines/manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/r18-baselines/manifest.json").read_text(encoding="utf-8"))
     manifest_slugs = {s["slug"] for s in manifest.get("spots", [])}
     text = (DOC / dd["r18_gap_doc"]).read_text(encoding="utf-8")
     for entry in entries:

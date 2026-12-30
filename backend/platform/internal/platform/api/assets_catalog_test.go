@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -160,6 +161,27 @@ func TestAssetSelectorUsesAuthKitCookiePrincipalAndServiceDelegation(t *testing.
 	if got := a4Calls.Load(); got != before {
 		t.Fatalf("unauthenticated selector reached A/B/C: calls %d -> %d", before, got)
 	}
+}
+
+func TestAssetSelectorForwardsP2CatalogFilters(t *testing.T) {
+	var got string
+	a4 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.RawQuery
+		fmt.Fprint(w, `{"items":[{"asset_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","kind":"B2_TERM","name":"库存","status":"EFFECTIVE","domains":["supply-chain"],"tags":["supply-chain-p2"],"lifecycle_revision":2}],"next_after":null}`)
+	}))
+	defer a4.Close()
+	f := setup(t)
+	f.server.ABCBaseURL = a4.URL
+	out := decode(t, f.request("demo-admin", "GET", "/api/v1/cognitive/selectors/assets?limit=10&domain_ref=supply-chain&tag=supply-chain-p2&view=GOVERNANCE", nil, 200))
+	if !strings.Contains(got, "domain=supply-chain") || !strings.Contains(got, "tag=supply-chain-p2") || !strings.Contains(got, "view=GOVERNANCE") || !strings.Contains(got, "limit=10") {
+		t.Fatalf("A4 query = %q", got)
+	}
+	items := out["items"].([]any)
+	if len(items) != 1 || items[0].(map[string]any)["domains"].([]any)[0] != "supply-chain" {
+		t.Fatalf("catalog item lost domains: %v", out)
+	}
+	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?limit=10&view=GOVERNANCE", nil, 403)
+	f.request("demo-admin", "GET", "/api/v1/cognitive/selectors/assets?limit=10&tag=bad tag", nil, 400)
 }
 
 func TestAssetSelectorContextFailsClosedWithoutA4(t *testing.T) {

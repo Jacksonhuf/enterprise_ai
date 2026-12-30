@@ -25,6 +25,32 @@ func TestMapContextItemProjectsFlatA4ConfigForC2(t *testing.T) {
 	}
 }
 
+func TestDiscoverForwardsTagAndGovernanceView(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("tag") != "supply-chain-p2" || r.URL.Query().Get("view") != "GOVERNANCE" || r.URL.Query().Get("domain") != "supply-chain" {
+			t.Errorf("unexpected discovery request: %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{{
+				"asset_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "kind": "B2_TERM", "name": "库存",
+				"domains": []string{"supply-chain"}, "tags": []string{"supply-chain-p2"},
+			}},
+			"next_after": nil,
+		})
+	}))
+	defer srv.Close()
+	items, next, err := (&abc.Client{BaseURL: srv.URL}).DiscoverFiltered(context.Background(), "", "supply-chain", "supply-chain-p2", "", "GOVERNANCE", "", 10)
+	if err != nil || len(items) != 1 || next != "" {
+		t.Fatal(err, items, next)
+	}
+	domains, _ := items[0]["domains"].([]any)
+	if len(domains) != 1 || domains[0] != "supply-chain" {
+		t.Fatalf("domains = %v", items[0]["domains"])
+	}
+}
+
 func TestDiscoverMapsA4Items(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/a4/assets" || r.URL.Query().Get("domain") != "supply" {
@@ -282,10 +308,14 @@ func TestDiscoverSearchesAssetIDAndKeepsCursor(t *testing.T) {
 		if got := r.URL.Query().Get("after"); got != "previous-page" {
 			t.Errorf("after = %q, want previous-page", got)
 		}
+		query := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("query")))
+		item := map[string]any{"asset_id": "supply-chain-model", "name": "供应链本体"}
+		items := []map[string]any{}
+		if query == "" || strings.Contains(strings.ToLower(item["asset_id"].(string)), query) || strings.Contains(item["name"].(string), query) {
+			items = append(items, item)
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"items": []map[string]any{{
-				"asset_id": "supply-chain-model", "name": "供应链本体",
-			}},
+			"items":      items,
 			"next_after": "supply-chain-model",
 		})
 	}))
@@ -306,6 +336,25 @@ func TestDiscoverSearchesAssetIDAndKeepsCursor(t *testing.T) {
 				t.Fatalf("items=%v next=%q err=%v", items, next, err)
 			}
 		})
+	}
+}
+
+func TestDiscoverFilteredForwardsQueryAndKeepsA4AliasHit(t *testing.T) {
+	var gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.Query().Get("query")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{{
+				"asset_id": "term-stock", "name": "库存即时可用量", "summary": "按工厂和物料查看",
+				"aliases": []string{"可用库存"},
+			}},
+			"next_after": nil,
+		})
+	}))
+	defer srv.Close()
+	items, _, err := (&abc.Client{BaseURL: srv.URL}).DiscoverFiltered(context.Background(), "可用库存", "supply-chain", "supply-chain-p2", "B2_TERM", "CONSUMER", "", 10)
+	if err != nil || gotQuery != "可用库存" || len(items) != 1 || items[0]["asset_id"] != "term-stock" {
+		t.Fatalf("query=%q items=%v err=%v", gotQuery, items, err)
 	}
 }
 

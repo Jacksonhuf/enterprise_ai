@@ -1,7 +1,7 @@
 {
   "inventory_status": "R18_NARROW_ONLY_DEFER_INVENTORY_V161",
   "defer_rollup_fixture": "r18-headroom-defer-rollup-v1.44.json",
-  "manifest_path": "frontend/r18-baselines/manifest.json",
+  "manifest_path": "archive/frontend-pre-v0.28.8/r18-baselines/manifest.json",
   "deferred_narrow_slugs": [
     "services-narrow",
     "forbidden-user-narrow",

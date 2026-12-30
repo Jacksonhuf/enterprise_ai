@@ -7,13 +7,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FX = ROOT / "docs/development/fixtures"
-ROUTER = ROOT / "frontend/src/cognara/router.ts"
-MANIFEST = ROOT / "frontend/r18-baselines/manifest.json"
+ROUTER = Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/src/cognara/router.ts"
+MANIFEST = Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/r18-baselines/manifest.json"
 SERVER = ROOT / "backend/platform/internal/platform/api/server.go"
 API_RE = re.compile(r"^(GET|POST|PUT|DELETE|PATCH) (/[^\s]+)$")
 REGISTERED_RE = re.compile(r'(?:add|HandleFunc)\("(GET|POST|PUT|DELETE|PATCH) (/[^"]+)"')
 ROUTE_RE = re.compile(r'^[ \t]*(?:\{[ \t]*)?path:[ \t]*"(/[^"]*)"', re.MULTILINE)
 ROUTE_STRING_RE = re.compile(r'^[ \t]*"(/[^"]+)",?[ \t]*$', re.MULTILINE)
+
+
+def archived_view(view: str) -> Path:
+    if view.startswith("frontend/"):
+        return Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8" / view.removeprefix("frontend/")
+    return Path(__file__).resolve().parents[1] / view
 
 
 def path_segments(path: str) -> list[str]:
@@ -97,7 +103,7 @@ def main() -> None:
             if slug not in manifest_slugs:
                 raise SystemExit(f"{entry['design_id']}: unknown r18 slug {slug}")
         for view in entry.get("views", []):
-            vp = ROOT / view
+            vp = archived_view(view)
             if not vp.is_file():
                 raise SystemExit(f"{entry['design_id']}: missing view file {view}")
         primary_apis.extend(entry.get("primary_apis", []))
@@ -110,7 +116,7 @@ def main() -> None:
             if slug not in manifest_slugs:
                 raise SystemExit(f"{label}: unknown r18 slug {slug}")
         for view in block.get("views", []):
-            if view and not (ROOT / view).is_file():
+            if view and not archived_view(view).is_file():
                 raise SystemExit(f"{label}: missing view {view}")
 
     ingest_extra(matrix.get("settings_sections_entry"), "settings_sections")

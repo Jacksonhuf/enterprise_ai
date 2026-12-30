@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SMOKE = ROOT / "frontend/scripts-smoke.mjs"
-BASE = ROOT / "frontend/r18-baselines"
+SMOKE = Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/scripts-smoke.mjs"
+BASE = Path(__file__).resolve().parents[1] / "archive/frontend-pre-v0.28.8/r18-baselines"
 MANIFEST = BASE / "manifest.json"
 IDENTITIES = {"demo-user", "demo-engineer", "demo-admin"}
 

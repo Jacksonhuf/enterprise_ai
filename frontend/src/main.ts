@@ -1,12 +1,7 @@
 import { createApp } from "vue";
 import { createPinia } from "pinia";
-import "tdesign-vue-next/dist/tdesign.css";
-import App from "./cognara/App.vue";
-import { router } from "./cognara/router";
-import "./cognara/theme.css";
-import { installTDesignIconOfflineGuard } from "./utils/tdesign-icon-offline";
-installTDesignIconOfflineGuard();
-const app = createApp(App);
-app.use(createPinia());
-app.use(router);
-app.mount("#app");
+import App from "./App.vue";
+import { router } from "./router";
+import "./styles.css";
+
+createApp(App).use(createPinia()).use(router).mount("#app");
