@@ -95,6 +95,8 @@ type Server struct {
 	// PeerDeliveryURL is an optional outbox reconcile probe target (defaults to PlatformURL).
 	PeerDeliveryURL string
 	ABCBaseURL      string
+	// WorkbenchApplicationID is the application side of delegated workbench calls.
+	WorkbenchApplicationID string
 	// WebDir, when set, serves the Cognara frontend SPA for non-API paths so
 	// pre-production can keep a single public origin for UI and API.
 	WebDir           string
@@ -1234,6 +1236,7 @@ func (s *Server) InternalHandler() http.Handler {
 			h(w, r)
 		}
 	}
+	s.registerWorkbenchInternal(m, wrap)
 	m.HandleFunc("POST /internal/v1/identity/introspect", wrap(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Audience string `json:"audience"`

@@ -14,12 +14,12 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
-// Workbench profile 0.14.0 (docs/07-optimization/asset-workbench/workbench.openapi.json).
-// Shared drafts (Q1) are not gated by role here: the trusted ABC host re-verifies the
-// same user Bearer and decides create, reference and formal-asset rights per object.
+// Workbench profile 0.14.1 (contracts/api/fg-workbench-v0.14.1.openapi.json).
+// The gateway checks the route action, then hands the trusted ABC host a signed
+// delegation. The host asks G again for every object and action.
 const (
 	workbenchPrefix       = "/api/v1/cognitive/workbench/v1"
-	workbenchProfile      = "0.14.0"
+	workbenchProfile      = "0.14.1"
 	workbenchBodyLimit    = 3 * 1024 * 1024
 	workbenchResultLimit  = 4 * 1024 * 1024
 	workbenchRequestIDMax = 160
@@ -27,23 +27,25 @@ const (
 )
 
 type workbenchOperation struct {
-	ID, Path, ABCPath, Profile string
-	Write                      bool
+	ID, Path, ABCPath, Action string
+	Write, Keyless            bool
+	Delegated, Professional   bool
+	Mapping                   bool
 }
 
 var workbenchOperations = []workbenchOperation{
-	{ID: "wbSearch", Path: "/catalog/search", ABCPath: "/api/workbench/v1/catalog/search", Profile: "0.14.0"},
-	{ID: "wbSelector", Path: "/versions/read", ABCPath: "/api/workbench/v1/versions/read", Profile: "0.14.0"},
-	{ID: "wbPick", Path: "/references/search", ABCPath: "/api/workbench/v1/references/search", Profile: "0.14.0"},
-	{ID: "wbCreate", Path: "/drafts/create", ABCPath: "/api/workbench/v1/drafts/create", Profile: "0.14.0", Write: true},
-	{ID: "wbSave", Path: "/drafts/save", ABCPath: "/api/workbench/v1/drafts/save", Profile: "0.14.0", Write: true},
-	// ABC accepts generic draft publish only on profile 0.14.1.
-	{ID: "wbPublish", Path: "/drafts/publish", ABCPath: "/api/workbench/v1/drafts/publish", Profile: "0.14.1", Write: true},
+	{ID: "wbSearch", Path: "/catalog/search", ABCPath: "/api/workbench/v1/catalog/search", Action: "draft.read"},
+	{ID: "wbSelector", Path: "/versions/read", ABCPath: "/api/workbench/v1/versions/read", Action: "@read"},
+	{ID: "wbPick", Path: "/references/search", ABCPath: "/api/workbench/v1/references/search", Action: "draft.read"},
+	{ID: "wbCreate", Path: "/drafts/create", ABCPath: "/api/workbench/v1/drafts/create", Action: "@create", Write: true},
+	{ID: "wbSave", Path: "/drafts/save", ABCPath: "/api/workbench/v1/drafts/save", Action: "draft.save", Write: true},
+	{ID: "wbPublish", Path: "/drafts/publish", ABCPath: "/api/workbench/v1/drafts/publish", Action: "draft.publish", Write: true},
 }
 
 var workbenchMessages = map[string]string{
 	"INVALID_REQUEST":         "请求格式不正确",
 	"AUTHENTICATION_REQUIRED": "请重新登录",
+	"ACTION_DENIED":           "无权执行该操作",
 	"PAYLOAD_TOO_LARGE":       "请求正文过大",
 	"COMMIT_UNKNOWN":          "暂时无法确认结果，请保留原操作标识和内容后重试",
 	"UNAVAILABLE":             "工作台暂不可用",
@@ -52,6 +54,7 @@ var workbenchMessages = map[string]string{
 var workbenchStatuses = map[int]bool{200: true, 400: true, 401: true, 403: true, 404: true, 409: true, 413: true, 422: true, 503: true}
 
 func (s *Server) registerWorkbench(m *http.ServeMux) {
+	m.HandleFunc("GET "+workbenchPrefix+"/access", s.authenticated(s.workbenchAccess))
 	for _, op := range workbenchOperations {
 		m.HandleFunc("POST "+workbenchPrefix+op.Path, s.workbench(op))
 	}
@@ -79,8 +82,7 @@ func (s *Server) workbench(op workbenchOperation) http.HandlerFunc {
 			}
 			return
 		}
-		// Only a Bearer the trusted host can verify itself may cross this hop;
-		// a cookie-only session is never upgraded to a service identity.
+		// Workbench writes stay bound to an explicit Bearer so ambient cookies cannot drive them.
 		credentials := r.Header.Values("Authorization")
 		if len(credentials) != 1 || !strings.HasPrefix(credentials[0], "Bearer ") || strings.TrimSpace(credentials[0][len("Bearer "):]) == "" {
 			writeWorkbenchError(w, rid, 401, "AUTHENTICATION_REQUIRED")
@@ -90,18 +92,18 @@ func (s *Server) workbench(op workbenchOperation) http.HandlerFunc {
 			writeWorkbenchError(w, rid, 503, "UNAVAILABLE")
 			return
 		}
-		status, code := s.forwardWorkbench(w, r, op, rid, credentials[0])
+		status, code := s.forwardWorkbench(w, r, &p, op, rid)
 		s.auditWorkbench(r.Context(), p, op, rid, status, code)
 	}
 }
 
-func (s *Server) forwardWorkbench(w http.ResponseWriter, r *http.Request, op workbenchOperation, rid, credential string) (int, string) {
+func (s *Server) forwardWorkbench(w http.ResponseWriter, r *http.Request, p *governance.Principal, op workbenchOperation, rid string) (int, string) {
 	reject := func(status int, code string) (int, string) {
 		writeWorkbenchError(w, rid, status, code)
 		return status, code
 	}
 	key := ""
-	if op.Write {
+	if op.Write && !op.Keyless {
 		var ok bool
 		if key, ok = workbenchHeader(r, "Idempotency-Key", workbenchKeyMax); !ok || key == "" {
 			return reject(400, "INVALID_REQUEST")
@@ -114,8 +116,37 @@ func (s *Server) forwardWorkbench(w http.ResponseWriter, r *http.Request, op wor
 	if len(body) > workbenchBodyLimit {
 		return reject(413, "PAYLOAD_TOO_LARGE")
 	}
-	if !json.Valid(body) {
+	if !json.Valid(body) || (op.Professional && r.URL.RawQuery != "") {
 		return reject(400, "INVALID_REQUEST")
+	}
+	if op.Delegated {
+		if p.ApplicationID = s.workbenchApplication(); p.ApplicationID == "" {
+			return reject(503, "UNAVAILABLE")
+		}
+	}
+	delegation := governance.WorkbenchDelegation{Principal: *p, Operation: op.ID, RequestID: rid}
+	required := workbenchRequired(op, body)
+	if op.Action == "@execute" {
+		if len(s.SigningKey) == 0 {
+			return reject(503, "UNAVAILABLE")
+		}
+		forward, intent, consent, actions, ok := s.confirmWorkbenchIntent(*p, body)
+		if !ok {
+			return reject(400, "INVALID_REQUEST")
+		}
+		body, delegation.Intent, delegation.Consent = forward, intent, consent
+		required = [][]string{actions}
+	}
+	subjects, allowed := s.workbenchSubjects(r.Context(), *p), false
+	for _, actions := range required {
+		allowed = allowed || holdsAll(subjects, actions...)
+	}
+	if !allowed {
+		return reject(403, "ACTION_DENIED")
+	}
+	credential := governance.SignWorkbench(delegation, s.SigningKey)
+	if credential == "" {
+		return reject(503, "UNAVAILABLE")
 	}
 	unconfirmed := "UNAVAILABLE"
 	if op.Write {
@@ -129,19 +160,19 @@ func (s *Server) forwardWorkbench(w http.ResponseWriter, r *http.Request, op wor
 	if err != nil {
 		return reject(503, "UNAVAILABLE")
 	}
-	request.Header.Set("Authorization", credential)
+	request.Header.Set("Authorization", "Bearer "+credential)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-Request-ID", rid)
-	profile := op.Profile
-	if profile == "" {
-		profile = workbenchProfile
-	}
-	request.Header.Set("X-Workbench-Profile", profile)
+	request.Header.Set("X-Workbench-Profile", workbenchProfile)
 	if key != "" {
 		request.Header.Set("Idempotency-Key", key)
 	}
+	timeout := 20 * time.Second
+	if op.Action == "@execute" {
+		timeout = 2 * time.Minute
+	}
 	client := &http.Client{
-		Timeout: 20 * time.Second,
+		Timeout: timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
@@ -152,13 +183,17 @@ func (s *Server) forwardWorkbench(w http.ResponseWriter, r *http.Request, op wor
 	}
 	defer response.Body.Close()
 	payload, err := io.ReadAll(io.LimitReader(response.Body, workbenchResultLimit+1))
-	if err != nil || len(payload) > workbenchResultLimit || !workbenchStatuses[response.StatusCode] {
+	if err != nil || len(payload) > workbenchResultLimit || !(workbenchStatuses[response.StatusCode] || (op.Mapping && (response.StatusCode == 429 || response.StatusCode == 504))) {
 		return reject(503, unconfirmed)
 	}
 	var envelope struct {
 		Error *struct {
 			Code string `json:"code"`
 		} `json:"error"`
+	}
+	if response.StatusCode == 404 && workbenchUnmounted(payload) {
+		// The host never mounted this route, so nothing was executed.
+		return reject(503, "UNAVAILABLE")
 	}
 	if json.Unmarshal(payload, &envelope) != nil || (response.StatusCode != 200) != (envelope.Error != nil && envelope.Error.Code != "") {
 		return reject(503, unconfirmed)
@@ -167,10 +202,18 @@ func (s *Server) forwardWorkbench(w http.ResponseWriter, r *http.Request, op wor
 	if envelope.Error != nil {
 		code = envelope.Error.Code
 	}
+	if response.StatusCode == 200 {
+		payload = formalWorkbenchActions(op, subjects, payload)
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(response.StatusCode)
 	_, _ = w.Write(payload)
 	return response.StatusCode, code
+}
+
+func workbenchUnmounted(payload []byte) bool {
+	var body map[string]any
+	return json.Unmarshal(payload, &body) == nil && len(body) == 1 && body["detail"] == "Not Found"
 }
 
 // workbenchHeader returns ok=false when the header is repeated, blank, too long or not printable.

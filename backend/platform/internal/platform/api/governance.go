@@ -253,7 +253,11 @@ func (s *Server) createGrant(w http.ResponseWriter, r *http.Request) error {
 	if e := Decode(r, &req); e != nil {
 		return e
 	}
-	if req.Scope != "east" {
+	workbench := req.ResourceType == governance.WorkbenchResourceType
+	if workbench && (req.Scope == "" || len(req.Scope) > 128 || strings.TrimSpace(req.Scope) != req.Scope) {
+		return fail(400, "INVALID_REQUEST", "授权范围无效")
+	}
+	if !workbench && req.Scope != "east" {
 		return fail(400, "INVALID_REQUEST", "验证集当前只支持华东范围")
 	}
 	var subjectVerified bool
@@ -289,11 +293,16 @@ func (s *Server) createGrant(w http.ResponseWriter, r *http.Request) error {
 		case "APPLICATION":
 			subject, ok := st.Apps[req.SubjectID]
 			valid = ok && subject.TenantID == p.TenantID
+			if workbench {
+				valid = true
+			}
 		}
 		if !valid {
 			return fail(400, "INVALID_REQUEST", "授权主体不存在或不属于当前企业")
 		}
-		if req.SubjectType == "APPLICATION" {
+		if workbench {
+			valid = s.validWorkbenchGrant(req.SubjectType, req.SubjectID, req.Action, req.ResourceID)
+		} else if req.SubjectType == "APPLICATION" {
 			switch req.ResourceType {
 			case "SERVICE":
 				valid = req.ResourceID == "replenishment-gap" && req.Action == "service.invoke"
