@@ -94,7 +94,7 @@ function back() {
 <template>
   <div class="form-page">
     <PageHeader back-label="返回列表" :title="String(detail?.name || kindLabels[kind] || '资产')" :status="detail ? status : ''" @back="back">
-      <button v-if="session.build && detail" class="create edit-action" type="button" @click="router.push({ path: '/assets/' + kind + '/' + id + '/edit', query: { from: route.fullPath } })">{{ actionLabel }}</button>
+      <button v-if="session.user && detail" class="create edit-action" type="button" @click="router.push({ path: '/assets/' + kind + '/' + id + '/edit', query: { from: route.fullPath } })">{{ actionLabel }}</button>
     </PageHeader>
     <div class="form-body">
       <p v-if="denied" class="error">{{ error }}</p>

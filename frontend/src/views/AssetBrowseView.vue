@@ -8,7 +8,7 @@ import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
 import ListScroll from "../components/ListScroll.vue";
 import { useListScroll } from "../listScroll";
-import { filterCatalog, loadAllCatalog, type CatalogItem } from "../catalog";
+import { catalogTruncatedNotice, filterCatalog, loadAllCatalog, type CatalogItem } from "../catalog";
 import { domainChoices, kindIcon } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
 import { assetSearchHit } from "../search";
@@ -32,6 +32,7 @@ const route = useRoute();
 const router = useRouter();
 const session = useSession();
 const items = ref<CatalogItem[]>([]);
+const truncated = ref(false);
 const error = ref("");
 const denied = ref(false);
 const loading = ref(false);
@@ -104,8 +105,7 @@ function syncRoute() {
 }
 
 async function collectCatalog(query: string) {
-  const page = await loadAllCatalog(query);
-  return page.items;
+  return loadAllCatalog(query, 20, 40, { domain: state.value.domainRef, tag: state.value.tag, view: state.value.view });
 }
 
 async function load() {
@@ -115,6 +115,7 @@ async function load() {
   showLoading.value = false;
   error.value = "";
   denied.value = false;
+  truncated.value = false;
   window.clearTimeout(loadingTimer);
   loadingTimer = window.setTimeout(() => {
     if (loading.value) showLoading.value = true;
@@ -122,7 +123,8 @@ async function load() {
   try {
     const collected = await collectCatalog(state.value.q.trim());
     if (current !== requestId.value) return;
-    items.value = collected.filter((item) => Boolean(kindLabels[item.kind]));
+    truncated.value = collected.truncated;
+    items.value = collected.items.filter((item) => Boolean(kindLabels[item.kind]));
     syncRoute();
     await nextTick();
     const memory = readListMemory(listPath("/assets", state.value));
@@ -130,6 +132,7 @@ async function load() {
   } catch (e) {
     if (current !== requestId.value) return;
     items.value = [];
+    truncated.value = false;
     denied.value = e instanceof APIError && (e.status === 401 || e.status === 403);
     error.value = searchNotice(e, "当前账户没有查看该资产目录的权限。", state.value.q);
   } finally {
@@ -205,7 +208,9 @@ function statusClass(status: string) {
     <p v-if="showLoading" class="notice">正在读取资产目录。</p>
     <p v-else-if="denied" class="error">{{ error }}</p>
     <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
-    <p v-else-if="!loading && !visible.length" class="empty">
+    <template v-else>
+    <p v-if="truncated" class="notice">{{ catalogTruncatedNotice }}</p>
+    <p v-if="!loading && !visible.length" class="empty">
       当前条件下没有可显示的资产。
       <button v-if="state.q || state.group !== 'all' || state.kind || state.domain || state.status || state.owner || state.period" class="text-link" type="button" @click="resetFilters">重置筛选</button>
     </p>
@@ -230,7 +235,7 @@ function statusClass(status: string) {
             <td>
               <div class="row-actions">
                 <button type="button" @click="open('/assets/' + (item.kind || 'browse') + '/' + item.id, item.id)">查看</button>
-                <button v-if="session.build" type="button" @click="open('/assets/' + (item.kind || 'browse') + '/' + item.id + '/edit', item.id)">编辑</button>
+                <button v-if="session.user" type="button" @click="open('/assets/' + (item.kind || 'browse') + '/' + item.id + '/edit', item.id)">编辑</button>
               </div>
             </td>
           </tr>
@@ -251,6 +256,7 @@ function statusClass(status: string) {
       @top="listTop"
       @bottom="listBottom"
     />
+    </template>
 
     <div v-if="choosing" class="overlay" @click.self="choosing = false">
       <div class="dialog" role="dialog" aria-label="新建资产">

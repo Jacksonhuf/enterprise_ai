@@ -41,10 +41,14 @@ export function mapCatalogItem(raw: Record<string, unknown>): CatalogItem {
   };
 }
 
-export async function loadCatalog(query: string, cursor: string, limit: number) {
-  const params = new URLSearchParams({ limit: String(limit) });
+export async function loadCatalog(query: string, cursor: string, limit: number, filters: { domain?: string; tag?: string; kind?: string; view?: string } = {}) {
+  const params = new URLSearchParams({ limit: String(Math.min(limit, 20)) });
   if (query) params.set("query", query);
   if (cursor) params.set("cursor", cursor);
+  if (filters.domain) params.set("domain_ref", filters.domain);
+  if (filters.tag) params.set("tag", filters.tag);
+  if (filters.kind) params.set("kind", filters.kind);
+  if (filters.view) params.set("view", filters.view);
   const data = await api<{ items?: Record<string, unknown>[]; next_cursor?: string | null }>(
     "/api/v1/cognitive/selectors/assets?" + params.toString(),
   );
@@ -54,17 +58,19 @@ export async function loadCatalog(query: string, cursor: string, limit: number) 
   };
 }
 
-export async function loadAllCatalog(query: string, pageSize = 50, maxPages = 40) {
+export async function loadAllCatalog(query: string, pageSize = 20, maxPages = 40, filters: { domain?: string; tag?: string; kind?: string; view?: string } = {}) {
   const items: CatalogItem[] = [];
   let cursor = "";
   for (let index = 0; index < maxPages; index += 1) {
-    const page = await loadCatalog(query, cursor, pageSize);
+    const page = await loadCatalog(query, cursor, pageSize, filters);
     items.push(...page.items);
     if (!page.next) return { items, truncated: false };
     cursor = page.next;
   }
   return { items, truncated: true };
 }
+
+export const catalogTruncatedNotice = "目录结果超过本次可加载页数，列表未完整显示。请缩小检索条件后重试。";
 
 export function relatedCatalogName(items: CatalogItem[], value: string) {
   if (!value) return "";

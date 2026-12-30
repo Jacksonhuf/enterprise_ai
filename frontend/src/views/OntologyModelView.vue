@@ -200,7 +200,7 @@ function nodeLabel(node: GraphNode) {
 <template>
   <div class="form-page ontology-page">
     <PageHeader :back-label="backLabel" :title="title" :status="status" @back="back">
-      <button v-if="session.build && !editing" class="create edit-action" type="button" @click="startEdit">编辑</button>
+      <button v-if="session.user && !editing" class="create edit-action" type="button" @click="startEdit">编辑</button>
     </PageHeader>
     <div class="onto-meta">
       <span>{{ model || "—" }}<template v-if="version">_v{{ version }}</template></span>

@@ -455,6 +455,7 @@ func (s *Server) Handler() http.Handler {
 	add("POST /api/v1/cognitive/authoring/version-graph", s.browseABCGraph)
 	add("POST /api/v1/cognitive/authoring/model-discovery", s.discoverABCModels)
 	add("POST /api/v1/cognitive/authoring/version-comparison", s.compareABCVersions)
+	s.registerWorkbench(m)
 	add("GET /api/v1/cognitive/selectors/assets/{asset_id}/context", s.assetSelectorContext)
 	add("GET /api/v1/cognitive/selectors/services", s.services)
 	add("GET /api/v1/cognitive/evidence/{execution_id}", s.evidence)
@@ -1051,12 +1052,8 @@ func (s *Server) messages(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
-	p := Principal(r)
-	if e := s.requireBuild(p); e != nil {
-		return e
-	}
 	body := map[string]any{}
-	for _, k := range []string{"query", "cursor", "domain_ref"} {
+	for _, k := range []string{"query", "cursor", "domain_ref", "tag", "kind", "view"} {
 		if v := r.URL.Query().Get(k); v != "" {
 			body[k] = v
 		}
@@ -1074,6 +1071,9 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	cursor, _ := body["cursor"].(string)
 	query, _ := body["query"].(string)
 	domain, _ := body["domain_ref"].(string)
+	tag, _ := body["tag"].(string)
+	kind, _ := body["kind"].(string)
+	view, _ := body["view"].(string)
 	const a4CursorPrefix = "a4:"
 	a4Cursor, fromA4 := strings.CutPrefix(cursor, a4CursorPrefix)
 	if fromA4 && a4Cursor == "" {
@@ -1082,14 +1082,10 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 	if cursor != "" && !fromA4 {
 		return fail(400, "INVALID_REQUEST", "分页游标不属于 A4 目录")
 	}
-	return s.discoverA4(w, r, query, domain, a4Cursor, limit, body["asset_types"])
+	return s.discoverA4(w, r, query, domain, tag, kind, view, a4Cursor, limit, body["asset_types"])
 }
 
 func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) error {
-	p := Principal(r)
-	if e := s.requireBuild(p); e != nil {
-		return e
-	}
 	assetID := strings.TrimSpace(r.PathValue("asset_id"))
 	if assetID == "" {
 		return fail(400, "INVALID_REQUEST", "资产标识不能为空")

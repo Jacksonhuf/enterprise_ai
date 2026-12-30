@@ -8,7 +8,7 @@ import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
 import ListScroll from "../components/ListScroll.vue";
 import { useListScroll } from "../listScroll";
-import { loadAllCatalog, type CatalogItem } from "../catalog";
+import { catalogTruncatedNotice, loadAllCatalog, type CatalogItem } from "../catalog";
 import { domainChoices, isReviewKind, kindIcon, kindListSpec } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
 import { assetSearchHit } from "../search";
@@ -23,6 +23,7 @@ const session = useSession();
 const kind = computed(() => String(route.params.kind || ""));
 const title = computed(() => kindLabels[kind.value] || "资产");
 const items = ref<CatalogItem[]>([]);
+const truncated = ref(false);
 const error = ref("");
 const denied = ref(false);
 const loading = ref(true);
@@ -93,13 +94,15 @@ async function load() {
   showLoading.value = false;
   error.value = "";
   denied.value = false;
+  truncated.value = false;
   window.clearTimeout(loadingTimer);
   loadingTimer = window.setTimeout(() => {
     if (loading.value) showLoading.value = true;
   }, 300);
   try {
-    const page = await loadAllCatalog(state.value.q.trim());
+    const page = await loadAllCatalog(state.value.q.trim(), 20, 40, { domain: state.value.domainRef, tag: state.value.tag, view: state.value.view });
     if (current !== requestId.value) return;
+    truncated.value = page.truncated;
     items.value = page.items;
     await nextTick();
     const memory = readListMemory(listPath("/assets/" + kind.value, state.value));
@@ -107,6 +110,7 @@ async function load() {
   } catch (e) {
     if (current !== requestId.value) return;
     items.value = [];
+    truncated.value = false;
     denied.value = e instanceof APIError && (e.status === 401 || e.status === 403);
     error.value = searchNotice(e, "当前账户没有查看该资产列表的权限。", state.value.q);
   } finally {
@@ -147,7 +151,9 @@ function open(path: string, id: string) {
     <p v-if="showLoading" class="notice">正在读取。</p>
     <p v-else-if="denied" class="error">{{ error }}</p>
     <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
-    <p v-else-if="!loading && !visible.length" class="empty">没有可显示的{{ title }}。</p>
+    <template v-else>
+    <p v-if="truncated" class="notice">{{ catalogTruncatedNotice }}</p>
+    <p v-if="!loading && !visible.length" class="empty">没有可显示的{{ title }}。</p>
     <ListScroll v-else-if="!loading && visible.length" ref="listEl" class="table-card">
       <table class="table">
         <thead>
@@ -179,7 +185,7 @@ function open(path: string, id: string) {
             <td>
               <div class="row-actions">
                 <button type="button" @click="open('/assets/' + kind + '/' + item.id, item.id)">查看</button>
-                <button v-if="session.build" type="button" @click="open('/assets/' + kind + '/' + item.id + '/edit', item.id)">编辑</button>
+                <button v-if="session.user" type="button" @click="open('/assets/' + kind + '/' + item.id + '/edit', item.id)">编辑</button>
               </div>
             </td>
           </tr>
@@ -200,5 +206,6 @@ function open(path: string, id: string) {
       @top="listTop"
       @bottom="listBottom"
     />
+    </template>
   </div>
 </template>

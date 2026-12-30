@@ -111,6 +111,11 @@ func (c *Client) setHeaders(req *http.Request) {
 
 // Discover maps GET /api/a4/assets into F/G selector item rows.
 func (c *Client) Discover(ctx context.Context, query, domain, after string, limit int) ([]map[string]any, string, error) {
+	return c.DiscoverFiltered(ctx, query, domain, "", "", "CONSUMER", after, limit)
+}
+
+// DiscoverFiltered forwards A4 catalog filters used by the P2 governance check.
+func (c *Client) DiscoverFiltered(ctx context.Context, query, domain, tag, kind, view, after string, limit int) ([]map[string]any, string, error) {
 	if strings.TrimSpace(c.BaseURL) == "" {
 		return nil, "", fmt.Errorf("ABC_BASE_URL unset")
 	}
@@ -120,14 +125,26 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 	if limit > 20 {
 		limit = 20
 	}
+	if view == "" {
+		view = "CONSUMER"
+	}
 	q := url.Values{}
-	q.Set("view", "CONSUMER")
+	q.Set("view", view)
 	q.Set("limit", strconv.Itoa(limit))
 	if domain != "" {
 		q.Set("domain", domain)
 	}
+	if tag != "" {
+		q.Set("tag", tag)
+	}
+	if kind != "" {
+		q.Set("kind", kind)
+	}
 	if after != "" {
 		q.Set("after", after)
+	}
+	if query = strings.TrimSpace(query); query != "" {
+		q.Set("query", query)
 	}
 	endpoint := strings.TrimRight(c.BaseURL, "/") + "/api/a4/assets?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
@@ -173,16 +190,8 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 		return nil, "", fmt.Errorf("ABC response must contain a single JSON value")
 	}
 	items := make([]map[string]any, 0, len(parsed.Items))
-	search := strings.ToLower(strings.TrimSpace(query))
 	for _, raw := range parsed.Items {
-		item := MapDiscoverItem(raw)
-		if search != "" &&
-			!strings.Contains(strings.ToLower(item["asset_id"].(string)), search) &&
-			!strings.Contains(strings.ToLower(item["name"].(string)), search) &&
-			!strings.Contains(strings.ToLower(item["summary"].(string)), search) {
-			continue
-		}
-		items = append(items, item)
+		items = append(items, MapDiscoverItem(raw))
 	}
 	return items, parsed.NextAfter, nil
 }
@@ -532,7 +541,7 @@ func MapDiscoverItem(a4 map[string]any) map[string]any {
 		"status":             a4["status"],
 	}
 	for _, key := range []string{
-		"categories", "technical_types", "tags", "professional_name",
+		"domains", "categories", "technical_types", "tags", "professional_name",
 		"professional_domain", "score", "type_preferred", "matches",
 		"associations", "matches_truncated", "match_kind", "exact_reference",
 	} {

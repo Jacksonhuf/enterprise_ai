@@ -9,7 +9,7 @@ import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
 import ListScroll from "../components/ListScroll.vue";
 import { useListScroll } from "../listScroll";
-import { loadAllCatalog, type CatalogItem } from "../catalog";
+import { catalogTruncatedNotice, loadAllCatalog, type CatalogItem } from "../catalog";
 import { domainChoices } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
 import { assetSearchHit } from "../search";
@@ -40,6 +40,7 @@ const pageNo = ref(stored.page);
 const pageSize = ref(stored.pageSize);
 const items = ref<ModelHit[]>([]);
 const catalog = ref<CatalogItem[]>([]);
+const truncated = ref(false);
 const error = ref("");
 const denied = ref(false);
 const loading = ref(true);
@@ -101,6 +102,9 @@ function currentState() {
     page: pageNo.value,
     pageSize: pageSize.value,
     cursor: "",
+    domainRef: "",
+    tag: "",
+    view: "",
   };
 }
 
@@ -115,6 +119,7 @@ async function load() {
   showLoading.value = false;
   error.value = "";
   denied.value = false;
+  truncated.value = false;
   window.clearTimeout(loadingTimer);
   loadingTimer = window.setTimeout(() => {
     if (loading.value) showLoading.value = true;
@@ -122,12 +127,14 @@ async function load() {
   try {
     const page = await authoring<{ items?: ModelHit[] }>("/model-discovery", { query: query.value, after: "" });
     if (current !== requestId.value) return;
+    truncated.value = false;
     items.value = page.items || [];
     catalog.value = [];
   } catch (cause) {
     try {
       const page = await loadAllCatalog(query.value);
       if (current !== requestId.value) return;
+      truncated.value = page.truncated;
       catalog.value = page.items.filter((item) => item.kind === "ontology");
       items.value = [];
       if (!catalog.value.length) {
@@ -138,6 +145,7 @@ async function load() {
       if (current !== requestId.value) return;
       items.value = [];
       catalog.value = [];
+      truncated.value = false;
       denied.value = fallback instanceof APIError && (fallback.status === 401 || fallback.status === 403);
       error.value = searchNotice(fallback, "当前账户没有查看该本体模型列表的权限。", query.value);
     }
@@ -189,7 +197,9 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value,
     <p v-if="showLoading" class="notice">正在读取本体模型。</p>
     <p v-else-if="denied" class="error">{{ error }}</p>
     <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
-    <p v-else-if="!loading && !visible.length" class="empty">没有可显示的本体模型。</p>
+    <template v-else>
+    <p v-if="truncated" class="notice">{{ catalogTruncatedNotice }}</p>
+    <p v-if="!loading && !visible.length" class="empty">没有可显示的本体模型。</p>
     <ListScroll v-else-if="!loading && visible.length" ref="listEl" class="table-card">
       <table class="table">
         <thead><tr><th>资产名称</th><th>版本</th><th>责任人</th><th>业务域</th><th>状态</th><th>操作</th></tr></thead>
@@ -207,7 +217,7 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value,
             <td>
               <div class="row-actions">
                 <button type="button" @click="openModel(item)">查看</button>
-                <button v-if="session.build" type="button" @click="openModel(item, true)">编辑</button>
+                <button v-if="session.user" type="button" @click="openModel(item, true)">编辑</button>
               </div>
             </td>
           </tr>
@@ -228,5 +238,6 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value,
       @top="listTop"
       @bottom="listBottom"
     />
+    </template>
   </div>
 </template>

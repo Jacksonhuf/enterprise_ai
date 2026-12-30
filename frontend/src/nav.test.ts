@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assetItems, browseGroup, kindFitsGroup, kindLabels, lifecycleLabel, visibleItems, devItems } from "./nav.ts";
-import { filterCatalog, mapCatalogItem, relatedCatalogName } from "./catalog.ts";
+import { catalogTruncatedNotice, filterCatalog, mapCatalogItem, relatedCatalogName } from "./catalog.ts";
 import { listPath, readListState, returnTarget } from "./listState.ts";
 import { graphLayout, graphPageCount, localName, nearbyEdges, objectAttributes, objectRelations, pageEdges, toggleExpanded, visibleSlice, type OntologyEntity } from "./ontology.ts";
 import { accessNotice, APIError, formatError, searchNotice } from "./api.ts";
 import { aliasError, kindIcon, kindListSpec, publishBlocked, termSaveError } from "./forms.ts";
+import { experienceCreate, experienceSave, publishBody } from "./workbenchDraft.ts";
 import { checkTtlBatch, checkTtlText, classifyTtl } from "./ttl.ts";
 import { dataViewOf, defaultMappingType, factMappingError, filterDataItems, mappedResources, mappingReady, mappingTypeChoices, mappingTypeLabel, physicalSources, sourcePort } from "./data.ts";
 import { pageSlice, updatedWithin } from "./listPage.ts";
@@ -43,6 +44,17 @@ test("catalog mapping and filters use server fields", () => {
 test("list return restores query and rejects external targets", () => {
   const state = readListState({ q: "库存", group: "operations", pageSize: "10", cursor: "a4:2", owner: "林晓", period: "7", page: "2" });
   assert.equal(listPath("/assets", state), "/assets?q=%E5%BA%93%E5%AD%98&group=operations&owner=%E6%9E%97%E6%99%93&period=7&page=2&pageSize=10&cursor=a4%3A2");
+  const scoped = readListState({ domain_ref: "supply-chain", tag: "supply-chain-p2", view: "GOVERNANCE" });
+  assert.equal(listPath("/assets", scoped), "/assets?domain_ref=supply-chain&tag=supply-chain-p2&view=GOVERNANCE");
+  assert.deepEqual(experienceCreate("大批采购行到货复核经验", "supply-chain", "以单行订购量识别复核", ["下单件数"]), {
+    name: "大批采购行到货复核经验",
+    domain_id: "supply-chain",
+    kind: "B31_EXPERIENCE",
+    content: { definition: "以单行订购量识别复核", summary: "", aliases: ["下单件数"], background: [], insights: [], applicability: [], limitations: [], sources: [] },
+  });
+  assert.equal(experienceCreate("经验", "供应链", "", []), null);
+  assert.deepEqual(experienceSave("draft-1", 2, "经验", "supply-chain", "", [])?.references, []);
+  assert.deepEqual(publishBody("draft-1", 2), { draft_id: "draft-1", expected_draft_revision: 2 });
   assert.equal(kindFitsGroup("metrics", "operations"), true);
   assert.equal(kindFitsGroup("metrics", "semantic"), false);
   assert.equal(returnTarget("https://example", "/assets"), "/assets");
@@ -115,6 +127,11 @@ test("ttl checks reject empty files and keep batch limits", () => {
   assert.deepEqual(classifyTtl("@prefix ex: <http://example.org/onto#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\nex:Order a owl:Class .\nex:qty a owl:DatatypeProperty .\nex:hasLine a owl:ObjectProperty .").objects, ["ex:Order"]);
   assert.equal(matchRank("Inventory", "inv"), 1);
   assert.equal(matchRank("可用库存", "库"), 2);
+});
+
+test("catalog truncation notice asks the user to narrow the query", () => {
+  assert.match(catalogTruncatedNotice, /未完整显示/);
+  assert.match(catalogTruncatedNotice, /缩小检索条件/);
 });
 
 test("data catalog views split sources, tables and graphs", () => {

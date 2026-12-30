@@ -8,7 +8,7 @@ import Icon from "../components/Icon.vue";
 import ListPager from "../components/ListPager.vue";
 import ListScroll from "../components/ListScroll.vue";
 import { useListScroll } from "../listScroll";
-import { loadAllCatalog, relatedCatalogName, type CatalogItem } from "../catalog";
+import { catalogTruncatedNotice, loadAllCatalog, relatedCatalogName, type CatalogItem } from "../catalog";
 import { displayResourceType, filterDataItems, mappingTypeLabel, type DataViewKind } from "../data";
 import { domainChoices } from "../forms";
 import { pageCount, pageSlice, updatedWithin } from "../listPage";
@@ -25,6 +25,7 @@ const view = computed<DataViewKind>(() => {
   return value === "tables" || value === "graphs" ? value : "sources";
 });
 const items = ref<CatalogItem[]>([]);
+const truncated = ref(false);
 const error = ref("");
 const denied = ref(false);
 const loading = ref(true);
@@ -91,6 +92,9 @@ function syncRoute() {
     page: page.value,
     pageSize: pageSize.value,
     cursor: "",
+    domainRef: "",
+    tag: "",
+    view: "",
   });
   if (!mapping.value) queryState.view = view.value;
   router.replace({ path, query: queryState });
@@ -103,6 +107,7 @@ async function load() {
   showLoading.value = false;
   error.value = "";
   denied.value = false;
+  truncated.value = false;
   window.clearTimeout(loadingTimer);
   loadingTimer = window.setTimeout(() => {
     if (loading.value) showLoading.value = true;
@@ -110,11 +115,13 @@ async function load() {
   try {
     const result = await loadAllCatalog(query.value.trim());
     if (current !== requestId.value) return;
+    truncated.value = result.truncated;
     items.value = result.items;
     syncRoute();
   } catch (e) {
     if (current !== requestId.value) return;
     items.value = [];
+    truncated.value = false;
     denied.value = e instanceof APIError && (e.status === 401 || e.status === 403);
     error.value = searchNotice(e, "当前账户没有查看该数据目录的权限。", query.value);
   } finally {
@@ -180,7 +187,9 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value]
     <p v-if="showLoading" class="notice">正在读取服务端记录。</p>
     <p v-else-if="denied" class="error">{{ error }}</p>
     <p v-else-if="error" class="error">{{ error }}　<button class="text-link" type="button" @click="load">重试</button></p>
-    <p v-else-if="!loading && !visible.length" class="empty">当前条件下没有可显示的记录。</p>
+    <template v-else>
+    <p v-if="truncated" class="notice">{{ catalogTruncatedNotice }}</p>
+    <p v-if="!loading && !visible.length" class="empty">当前条件下没有可显示的记录。</p>
     <ListScroll v-else-if="!loading && visible.length" ref="listEl" class="table-card">
       <table class="table">
         <thead>
@@ -234,6 +243,7 @@ watch(() => [query.value, domain.value, status.value, owner.value, period.value]
       @top="listTop"
       @bottom="listBottom"
     />
+    </template>
 
     <div v-if="choosing" class="overlay" @click.self="choosing = false">
       <div class="dialog" role="dialog" aria-label="新建数据映射">

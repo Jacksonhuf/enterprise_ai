@@ -9,6 +9,9 @@ export interface ListState {
   page: number;
   pageSize: number;
   cursor: string;
+  domainRef: string;
+  tag: string;
+  view: string;
 }
 
 const defaults: ListState = {
@@ -22,6 +25,9 @@ const defaults: ListState = {
   page: 1,
   pageSize: 20,
   cursor: "",
+  domainRef: "",
+  tag: "",
+  view: "",
 };
 
 export function readListState(query: Record<string, unknown>): ListState {
@@ -38,6 +44,9 @@ export function readListState(query: Record<string, unknown>): ListState {
     page: Number.isInteger(page) && page > 0 ? page : defaults.page,
     pageSize: [10, 20, 50].includes(pageSize) ? pageSize : defaults.pageSize,
     cursor: typeof query.cursor === "string" ? query.cursor : "",
+    domainRef: typeof query.domain_ref === "string" ? query.domain_ref : "",
+    tag: typeof query.tag === "string" ? query.tag : "",
+    view: typeof query.view === "string" ? query.view : "",
   };
 }
 
@@ -53,6 +62,9 @@ export function listQuery(state: ListState) {
   if (state.page > 1) query.page = String(state.page);
   if (state.pageSize !== 20) query.pageSize = String(state.pageSize);
   if (state.cursor) query.cursor = state.cursor;
+  if (state.domainRef) query.domain_ref = state.domainRef;
+  if (state.tag) query.tag = state.tag;
+  if (state.view) query.view = state.view;
   return query;
 }
 

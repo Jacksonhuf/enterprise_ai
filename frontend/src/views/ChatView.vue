@@ -75,7 +75,7 @@ async function send() {
       method: "POST",
       headers,
       credentials: "same-origin",
-      body: JSON.stringify({ query, app_id: appId.value || undefined }),
+      body: JSON.stringify({ query }),
     });
     if (!response.ok) {
       const data = await response.json();

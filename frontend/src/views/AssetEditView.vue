@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { api, formatError } from "../api";
-import { authoring, saveDraft } from "../authoring";
+import { saveDraft } from "../authoring";
+import { experienceCreate, experienceDomainNotice, experienceSave, professionalDraftNotice, publishBody } from "../workbenchDraft";
 import ObjectPicker from "../components/ObjectPicker.vue";
 import PageHeader from "../components/PageHeader.vue";
 import TermNamePicker from "../components/TermNamePicker.vue";
@@ -11,14 +12,11 @@ import { loadAllCatalog, type CatalogItem } from "../catalog";
 import { isDocumentLibrary } from "../data";
 import { aliasError, domainChoices, isReviewKind, publishBlocked, termSaveError } from "../forms";
 import { returnTarget } from "../listState";
-import { kindCodes, kindLabels } from "../nav";
-import { localName } from "../ontology";
+import { kindLabels } from "../nav";
 import { loadBusinessObjects, termNameSources, termSourceLine, type BusinessObject, type ModelBundle } from "../semantic";
-import { useSession } from "../stores/session";
 
 const route = useRoute();
 const router = useRouter();
-const session = useSession();
 const kind = computed(() => String(route.params.kind || ""));
 const id = computed(() => String(route.params.id || ""));
 const creating = computed(() => route.path.endsWith("/new"));
@@ -241,33 +239,35 @@ async function save() {
   if (error.value) return;
   try {
     const key = crypto.randomUUID();
-    const kindCode = kindCodes[kind.value] || kind.value;
-    const content = { definition: definition.value, object_id: objectId.value, source: source.value, aliases: aliases.value, roles: roles.value, document: documentRef.value, scope: scope.value, body: body.value, source_note: sourceNote.value, io: io.value, control: control.value, exceptions: exceptions.value, clause: clause.value };
+    if (kind.value !== "experiences") {
+      error.value = professionalDraftNotice;
+      return;
+    }
     let savedId = id.value;
     if (creating.value) {
-      const created = await saveDraft<Record<string, unknown>>("/drafts/create", { name: name.value, domain_id: domain.value, kind: kindCode, content }, () =>
-        authoring("/assets", {
-          professional_ref: { kind: kindCode, object_id: objectId.value || name.value, domain: domain.value },
-          owner: { kind: "USER", subject: session.user?.actor_user_id || "" },
-        }), key);
+      const body = experienceCreate(name.value, domain.value, definition.value, aliases.value);
+      if (!body) {
+        error.value = experienceDomainNotice;
+        return;
+      }
+      const created = await saveDraft<Record<string, unknown>>("/drafts/create", body, async () => {
+        throw new Error(professionalDraftNotice);
+      }, key);
       savedId = String(created.draft_id || created.asset_id || created.id || "");
+      if (typeof created.draft_revision === "number") revision.value = created.draft_revision;
     } else {
       if (revision.value == null) {
         error.value = "服务端未返回当前修订号，本次没有提交，以避免覆盖他人修改。";
         return;
       }
-      await saveDraft("/drafts/save", {
-        draft_id: id.value,
-        expected_draft_revision: revision.value,
-        name: name.value,
-        domain_id: domain.value,
-        kind: kindCode,
-        content,
-        references: [],
-      }, () => authoring("/assets", {
-        professional_ref: { kind: kindCode, object_id: id.value, domain: domain.value },
-        owner: { kind: "USER", subject: session.user?.actor_user_id || "" },
-      }), key);
+      const body = experienceSave(id.value, revision.value, name.value, domain.value, definition.value, aliases.value);
+      if (!body) {
+        error.value = experienceDomainNotice;
+        return;
+      }
+      await saveDraft("/drafts/save", body, async () => {
+        throw new Error(professionalDraftNotice);
+      }, key);
     }
     dirty.value = false;
     saved.value = "已保存为待生效。";
@@ -291,15 +291,13 @@ async function publish() {
       error.value = "请先保存草稿，再提交发布。";
       return;
     }
-    if (revision.value == null && !creating.value) {
+    if (revision.value == null) {
       error.value = "服务端未返回当前修订号，本次没有提交发布。";
       return;
     }
-    await saveDraft("/drafts/publish", {
-      draft_id: draftId,
-      expected_draft_revision: revision.value,
-      note: note.value,
-    }, () => authoring("/publish", { id: draftId, note: note.value }));
+    await saveDraft("/drafts/publish", publishBody(draftId, revision.value), async () => {
+      throw new Error(professionalDraftNotice);
+    }, crypto.randomUUID());
     dirty.value = false;
     saved.value = "服务端已返回发布结果。";
   } catch (e) {
