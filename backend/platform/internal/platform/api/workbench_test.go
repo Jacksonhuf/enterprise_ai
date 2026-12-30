@@ -195,7 +195,11 @@ func TestWorkbenchGatewayReplaysContractCases(t *testing.T) {
 			t.Fatalf("%s: forwarded %d times; want 1", c.ID, len(calls))
 		}
 		call := calls[0]
-		if call.Path != route.ABC || call.Authorization != "Bearer "+identity || call.Profile != "0.14.0" ||
+		d, err := governance.VerifyWorkbench(strings.TrimPrefix(call.Authorization, "Bearer "), f.server.SigningKey)
+		if err != nil || d.Principal.UserID != identity || d.Principal.ApplicationID != "" {
+			t.Errorf("%s: delegation %+v %v", c.ID, d, err)
+		}
+		if call.Path != route.ABC || call.Profile != "0.14.1" ||
 			call.RequestID != c.ID || call.Key != c.Headers["Idempotency-Key"] || call.Cookie != "" {
 			t.Errorf("%s: forwarded %+v", c.ID, call)
 		}
@@ -254,7 +258,7 @@ func TestWorkbenchGatewayRejectsBeforeUpstream(t *testing.T) {
 		t.Errorf("repeated idempotency key: status %d; want 400", response.StatusCode)
 	}
 
-	response, _ = workbenchPost(t, strings.Replace(save, "/drafts/save", "/drafts/publish", 1), "demo-user",
+	response, _ = workbenchPost(t, strings.Replace(save, "/drafts/save", "/drafts/publish", 1), "demo-engineer",
 		map[string]string{"Idempotency-Key": "publish-1"}, []byte(`{"draft_id":"draft-1","expected_draft_revision":1}`))
 	if response.StatusCode != 200 {
 		t.Errorf("publish status %d; want 200", response.StatusCode)
