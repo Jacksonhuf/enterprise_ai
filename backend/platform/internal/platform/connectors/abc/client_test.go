@@ -308,10 +308,14 @@ func TestDiscoverSearchesAssetIDAndKeepsCursor(t *testing.T) {
 		if got := r.URL.Query().Get("after"); got != "previous-page" {
 			t.Errorf("after = %q, want previous-page", got)
 		}
+		query := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("query")))
+		item := map[string]any{"asset_id": "supply-chain-model", "name": "供应链本体"}
+		items := []map[string]any{}
+		if query == "" || strings.Contains(strings.ToLower(item["asset_id"].(string)), query) || strings.Contains(item["name"].(string), query) {
+			items = append(items, item)
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"items": []map[string]any{{
-				"asset_id": "supply-chain-model", "name": "供应链本体",
-			}},
+			"items":      items,
 			"next_after": "supply-chain-model",
 		})
 	}))
@@ -332,6 +336,25 @@ func TestDiscoverSearchesAssetIDAndKeepsCursor(t *testing.T) {
 				t.Fatalf("items=%v next=%q err=%v", items, next, err)
 			}
 		})
+	}
+}
+
+func TestDiscoverFilteredForwardsQueryAndKeepsA4AliasHit(t *testing.T) {
+	var gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.Query().Get("query")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{{
+				"asset_id": "term-stock", "name": "库存即时可用量", "summary": "按工厂和物料查看",
+				"aliases": []string{"可用库存"},
+			}},
+			"next_after": nil,
+		})
+	}))
+	defer srv.Close()
+	items, _, err := (&abc.Client{BaseURL: srv.URL}).DiscoverFiltered(context.Background(), "可用库存", "supply-chain", "supply-chain-p2", "B2_TERM", "CONSUMER", "", 10)
+	if err != nil || gotQuery != "可用库存" || len(items) != 1 || items[0]["asset_id"] != "term-stock" {
+		t.Fatalf("query=%q items=%v err=%v", gotQuery, items, err)
 	}
 }
 

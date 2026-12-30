@@ -1052,10 +1052,6 @@ func (s *Server) messages(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
-	p := Principal(r)
-	if e := s.requireBuild(p); e != nil {
-		return e
-	}
 	body := map[string]any{}
 	for _, k := range []string{"query", "cursor", "domain_ref", "tag", "kind", "view"} {
 		if v := r.URL.Query().Get(k); v != "" {
@@ -1090,10 +1086,6 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) assetSelectorContext(w http.ResponseWriter, r *http.Request) error {
-	p := Principal(r)
-	if e := s.requireBuild(p); e != nil {
-		return e
-	}
 	assetID := strings.TrimSpace(r.PathValue("asset_id"))
 	if assetID == "" {
 		return fail(400, "INVALID_REQUEST", "资产标识不能为空")

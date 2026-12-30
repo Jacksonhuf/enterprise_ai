@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assetItems, browseGroup, kindFitsGroup, kindLabels, lifecycleLabel, visibleItems, devItems } from "./nav.ts";
-import { filterCatalog, mapCatalogItem, relatedCatalogName } from "./catalog.ts";
+import { catalogTruncatedNotice, filterCatalog, mapCatalogItem, relatedCatalogName } from "./catalog.ts";
 import { listPath, readListState, returnTarget } from "./listState.ts";
 import { graphLayout, graphPageCount, localName, nearbyEdges, objectAttributes, objectRelations, pageEdges, toggleExpanded, visibleSlice, type OntologyEntity } from "./ontology.ts";
 import { accessNotice, APIError, formatError, searchNotice } from "./api.ts";
@@ -115,6 +115,11 @@ test("ttl checks reject empty files and keep batch limits", () => {
   assert.deepEqual(classifyTtl("@prefix ex: <http://example.org/onto#> .\n@prefix owl: <http://www.w3.org/2002/07/owl#> .\nex:Order a owl:Class .\nex:qty a owl:DatatypeProperty .\nex:hasLine a owl:ObjectProperty .").objects, ["ex:Order"]);
   assert.equal(matchRank("Inventory", "inv"), 1);
   assert.equal(matchRank("可用库存", "库"), 2);
+});
+
+test("catalog truncation notice asks the user to narrow the query", () => {
+  assert.match(catalogTruncatedNotice, /未完整显示/);
+  assert.match(catalogTruncatedNotice, /缩小检索条件/);
 });
 
 test("data catalog views split sources, tables and graphs", () => {

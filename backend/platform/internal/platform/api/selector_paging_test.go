@@ -39,7 +39,12 @@ func TestAssetSelectorPaginatesAuthorizedResults(t *testing.T) {
 		t.Fatal("unrelated domain should be empty", unrelated)
 	}
 	f.request("demo-engineer", "GET", "/api/v1/cognitive/selectors/assets?cursor=bad", nil, 400)
-	f.request("demo-user", "GET", "/api/v1/cognitive/selectors/assets?limit=1", nil, 403)
+	userPage := decode(t, f.request("demo-user", "GET", "/api/v1/cognitive/selectors/assets?limit=1", nil, 200))
+	if len(userPage["items"].([]any)) != 1 {
+		t.Fatal("logged-in consumer should read the authorized A4 catalog", userPage)
+	}
+	f.request("demo-user", "GET", "/api/v1/cognitive/selectors/assets/chip-gap-metric/context?level=STANDARD", nil, 200)
+	f.request("demo-user", "GET", "/api/v1/cognitive/selectors/assets?limit=1&view=GOVERNANCE", nil, 403)
 }
 func TestServiceSelectorForwardsOpaqueCursorAndRejectsInvalidBounds(t *testing.T) {
 	f := setup(t)

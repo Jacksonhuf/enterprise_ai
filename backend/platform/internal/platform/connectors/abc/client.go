@@ -143,6 +143,9 @@ func (c *Client) DiscoverFiltered(ctx context.Context, query, domain, tag, kind,
 	if after != "" {
 		q.Set("after", after)
 	}
+	if query = strings.TrimSpace(query); query != "" {
+		q.Set("query", query)
+	}
 	endpoint := strings.TrimRight(c.BaseURL, "/") + "/api/a4/assets?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -187,16 +190,8 @@ func (c *Client) DiscoverFiltered(ctx context.Context, query, domain, tag, kind,
 		return nil, "", fmt.Errorf("ABC response must contain a single JSON value")
 	}
 	items := make([]map[string]any, 0, len(parsed.Items))
-	search := strings.ToLower(strings.TrimSpace(query))
 	for _, raw := range parsed.Items {
-		item := MapDiscoverItem(raw)
-		if search != "" &&
-			!strings.Contains(strings.ToLower(item["asset_id"].(string)), search) &&
-			!strings.Contains(strings.ToLower(item["name"].(string)), search) &&
-			!strings.Contains(strings.ToLower(item["summary"].(string)), search) {
-			continue
-		}
-		items = append(items, item)
+		items = append(items, MapDiscoverItem(raw))
 	}
 	return items, parsed.NextAfter, nil
 }

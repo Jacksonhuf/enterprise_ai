@@ -70,6 +70,8 @@ export async function loadAllCatalog(query: string, pageSize = 20, maxPages = 40
   return { items, truncated: true };
 }
 
+export const catalogTruncatedNotice = "目录结果超过本次可加载页数，列表未完整显示。请缩小检索条件后重试。";
+
 export function relatedCatalogName(items: CatalogItem[], value: string) {
   if (!value) return "";
   return items.find((item) => item.id === value)?.name || value;
