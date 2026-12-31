@@ -62,6 +62,9 @@ test("cookie logout falls back to AuthKit and reports failure", async () => {
   const calls = serve((path) => (path.includes("/authkit/") ? 200 : 401));
   await endSession("");
   assert.deepEqual(calls, ["/api/v1/cognitive/logout", "/api/v1/authkit/logout"]);
-  serve(() => 503);
+  const failed = serve((path) => (path.includes("/authkit/") ? 200 : 503));
+  await assert.rejects(endSession(""));
+  assert.deepEqual(failed, ["/api/v1/cognitive/logout"]);
+  serve(() => 401);
   await assert.rejects(endSession(""));
 });

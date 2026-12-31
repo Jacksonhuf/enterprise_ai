@@ -102,6 +102,7 @@ export async function endSession(token: string) {
   }
   const response = await post("/api/v1/cognitive/logout").catch(() => null);
   if (response?.ok) return;
-  const fallback = await post("/api/v1/authkit/logout").catch(() => null);
-  if (!fallback?.ok) throw new Error("退出未完成，请重试。");
+  // Only an expired session falls back; other failures mean revocation did not complete.
+  if (response?.status === 401 && (await post("/api/v1/authkit/logout").catch(() => null))?.ok) return;
+  throw new Error("退出未完成，请重试。");
 }
