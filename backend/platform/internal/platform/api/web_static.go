@@ -27,9 +27,13 @@ func (s *Server) withOptionalWebDir(api http.Handler) http.Handler {
 		clean := path.Clean("/" + r.URL.Path)
 		if clean != "/" {
 			if file, err := contentFS.Open(clean); err == nil {
+				info, statErr := file.Stat()
 				_ = file.Close()
-				fileServer.ServeHTTP(w, r)
-				return
+				// Directories are SPA routes: the /assets page shares its name with a build directory.
+				if statErr == nil && !info.IsDir() {
+					fileServer.ServeHTTP(w, r)
+					return
+				}
 			}
 		}
 		http.ServeFile(w, r, index)

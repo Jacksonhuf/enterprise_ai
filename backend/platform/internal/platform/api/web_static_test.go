@@ -40,6 +40,17 @@ func TestWithOptionalWebDirServesSPAAndKeepsAPI(t *testing.T) {
 	if spaResp.Code != 200 || spaResp.Body.String() != "<html>cognara</html>" {
 		t.Fatalf("SPA fallback: code=%d body=%q", spaResp.Code, spaResp.Body.String())
 	}
+
+	if err := os.Mkdir(filepath.Join(dir, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{"/assets", "/assets/", "/assets/terms"} {
+		resp := httptest.NewRecorder()
+		handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, route, nil))
+		if resp.Code != 200 || resp.Body.String() != "<html>cognara</html>" {
+			t.Fatalf("%s should serve the SPA: code=%d body=%q", route, resp.Code, resp.Body.String())
+		}
+	}
 }
 
 func TestWithOptionalWebDirDisabled(t *testing.T) {
