@@ -124,3 +124,21 @@ export function kindFitsGroup(kind: string, group: string) {
   if (!kind || !group || group === "all") return true;
   return browseGroup(kind) === group;
 }
+
+// Must match the narrow-screen media query in styles.css.
+export const NARROW_SHELL_QUERY = "(max-width: 960px)";
+
+export function shellSection(path: string) {
+  if (path.startsWith("/assets")) return "assets";
+  if (path.startsWith("/data")) return "data";
+  if (path.startsWith("/dev")) return "dev";
+  if (path.startsWith("/chat") || path.startsWith("/recent")) return "recent";
+  if (path.startsWith("/settings")) return "settings";
+  return "chat";
+}
+
+// Submenus appear only inside their section, so entering one keeps the drawer open.
+export function keepsDrawerOpen(from: string, to: string, primary: boolean) {
+  const target = shellSection(to);
+  return primary && ["assets", "data", "dev"].includes(target) && target !== shellSection(from);
+}
