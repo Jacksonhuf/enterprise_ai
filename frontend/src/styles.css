@@ -84,7 +84,9 @@ img { display: block; }
 }
 .group::after { content: ""; height: 1px; flex: 1; background: #d7e0ed; }
 .menu-rule { height: 1px; margin: 8px 24px 0; background: #e1e7f0; }
-.recent { margin-top: 8px; padding: 10px 14px 0; min-height: 0; max-height: 220px; overflow: auto; flex: 0 1 auto; }
+.recent { margin-top: 8px; padding: 10px 14px 0; min-height: 0; overflow: auto; flex: 1 1 auto; }
+/* With the asset submenu open, recent keeps its content height (at least three rows) and the submenu scrolls. */
+.sidebar-nav:has(> .subnav:not(.subnav-plain)) > .recent { flex: 0 1 auto; min-height: 138px; }
 .recent h2, .recent-head { display: block; margin: 0 0 4px 12px; color: var(--faint); font-size: 13px; font-weight: 500; }
 .recent-row input { flex: 1; min-width: 0; height: 28px; border: 1px solid #dbe2ee; border-radius: 6px; padding: 0 8px; }
 .recent-row { display: flex; align-items: center; height: 40px; position: relative; }
