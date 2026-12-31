@@ -1,12 +1,19 @@
 export const AUTH_TOKEN_KEY = "cognara_auth_token";
 export const DEMO_IDENTITY_KEY = "cognara_demo_identity";
 
+export interface FieldIssue {
+  path: string;
+  code: string;
+  message?: string;
+}
+
 export class APIError extends Error {
   constructor(
     public status: number,
     public code: string,
     message: string,
     public requestId?: string,
+    public issues: FieldIssue[] = [],
   ) {
     super(message);
   }
@@ -71,6 +78,7 @@ async function parse(response: Response) {
       data?.error?.code || "REQUEST_FAILED",
       data?.error?.message || "请求未完成",
       typeof data?.request_id === "string" ? data.request_id : undefined,
+      Array.isArray(data?.error?.issues) ? data.error.issues : [],
     );
   }
   return data;
