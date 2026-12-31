@@ -27,6 +27,7 @@ func (s *Server) runtimeA4Client(p governance.Principal) (*abc.Client, error) {
 		BaseURL:       base,
 		Authorization: "Bearer " + s.ServiceToken,
 		Delegation:    delegation,
+		ContextV2:     envContextV2(),
 	}, nil
 }
 

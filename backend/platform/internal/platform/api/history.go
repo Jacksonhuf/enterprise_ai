@@ -96,6 +96,7 @@ func (s *Server) visibleMessagesFromState(st app.State, p governance.Principal, 
 			m.ExecutionID = ""
 			m.ExecutionIDs = nil
 			m.Resources = nil
+			m.ToolOutcomes = nil
 			m.HistoryResources = nil
 			m.ContentRedacted = true
 		}

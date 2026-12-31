@@ -45,6 +45,7 @@ func (m *continuationModel) checkpoint(ctx context.Context, messages []chat.Mess
 		ExecutionID: m.tool.executionID, ExecutionIDs: append([]string(nil), m.tool.executionIDs...),
 		CallCount: m.tool.receiptCalls, Plan: app.CloneExecutionPlan(m.tool.plan),
 		ContextSummaries: append([]app.ContextSummary(nil), m.tool.contexts...),
+		ToolOutcomes:     append([]app.ToolOutcome(nil), m.tool.outcomes...),
 	}
 	for _, r := range m.tool.resources {
 		c.Resources = append(c.Resources, r)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +22,8 @@ type Client struct {
 	Delegation    string
 	RequestID     string
 	HTTP          *http.Client
+	// ContextV2 opts in to a4.context-bundle.consumer.v2. A failed v2 read never falls back to v1.
+	ContextV2 bool
 }
 
 type DiscoverOptions struct {
@@ -48,6 +51,7 @@ type DiscoverPage struct {
 }
 
 const ContextBundleContractRevision = "a4.context-bundle.consumer.v1"
+const ContextBundleContractRevisionV2 = "a4.context-bundle.consumer.v2"
 
 type ContextBundleBudget struct {
 	Units         *int `json:"units,omitempty"`
@@ -65,6 +69,10 @@ type ContextBundleOptions struct {
 	Depth          *int
 	IncludeRelated *bool
 	Budget         *ContextBundleBudget
+	// v2 only.
+	IncludeOptional  *bool
+	ResourceRevision *int
+	ResourceActive   *int
 }
 
 type ContextBundleResponse struct {
@@ -82,6 +90,10 @@ type ContextBundleResponse struct {
 	Limits           []string         `json:"limits"`
 	Truncated        bool             `json:"truncated"`
 	Warnings         []string         `json:"warnings"`
+
+	Scope              []map[string]any `json:"scope,omitempty"`
+	DependencyCoverage string           `json:"dependency_coverage,omitempty"`
+	ExecutionReadiness string           `json:"execution_readiness,omitempty"`
 }
 
 func (c *Client) httpClient() *http.Client {
@@ -318,6 +330,9 @@ func (c *Client) DiscoverCatalog(ctx context.Context, options DiscoverOptions) (
 	}, nil
 }
 
+// ErrInvalidContextOptions marks caller-supplied options rejected before any request.
+var ErrInvalidContextOptions = errors.New("invalid context bundle options")
+
 func (c *Client) GetContextBundle(ctx context.Context, options ContextBundleOptions) (ContextBundleResponse, error) {
 	if strings.TrimSpace(c.BaseURL) == "" || strings.TrimSpace(options.AssetID) == "" {
 		return ContextBundleResponse{}, fmt.Errorf("ABC_BASE_URL or asset_id unset")
@@ -347,17 +362,30 @@ func (c *Client) GetContextBundle(ctx context.Context, options ContextBundleOpti
 			{options.Budget.Seconds, 1, 15},
 		} {
 			if bound.value != nil && (*bound.value < bound.min || *bound.value > bound.max) {
-				return ContextBundleResponse{}, fmt.Errorf("invalid context bundle budget")
+				return ContextBundleResponse{}, fmt.Errorf("%w: budget", ErrInvalidContextOptions)
 			}
 		}
 	}
 	reference := map[string]any{"asset_id": options.AssetID}
+	hasExact := len(options.Exact) > 0 && string(options.Exact) != "null"
+	pinned := options.ResourceRevision != nil || options.ResourceActive != nil
+	if !c.ContextV2 && (pinned || options.IncludeOptional != nil) {
+		return ContextBundleResponse{}, fmt.Errorf("option requires context bundle v2")
+	}
+	if pinned {
+		if options.ResourceRevision == nil || options.ResourceActive == nil || *options.ResourceRevision < 1 ||
+			*options.ResourceActive < 1 || hasExact || len(options.Steps) > 0 || len(options.Perspectives) > 0 {
+			return ContextBundleResponse{}, fmt.Errorf("invalid resource reference")
+		}
+		reference["resource_revision"] = *options.ResourceRevision
+		reference["activation_revision"] = *options.ResourceActive
+	}
 	if len(options.Exact) > 0 && string(options.Exact) != "null" {
 		var exact map[string]any
 		decoder := json.NewDecoder(bytes.NewReader(options.Exact))
 		decoder.UseNumber()
 		if err := decoder.Decode(&exact); err != nil {
-			return ContextBundleResponse{}, fmt.Errorf("invalid exact reference")
+			return ContextBundleResponse{}, fmt.Errorf("%w: exact reference", ErrInvalidContextOptions)
 		}
 		if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
 			return ContextBundleResponse{}, fmt.Errorf("exact reference must contain one JSON value")
@@ -374,6 +402,14 @@ func (c *Client) GetContextBundle(ctx context.Context, options ContextBundleOpti
 		"references": []map[string]any{reference},
 		"view":       "CONSUMER",
 		"level":      level,
+	}
+	revision := ContextBundleContractRevision
+	if c.ContextV2 {
+		revision = ContextBundleContractRevisionV2
+		requestBody["contract_revision"] = revision
+		if options.IncludeOptional != nil {
+			requestBody["include_optional"] = *options.IncludeOptional
+		}
 	}
 	if options.Depth != nil {
 		requestBody["depth"] = *options.Depth
@@ -440,7 +476,19 @@ func (c *Client) GetContextBundle(ctx context.Context, options ContextBundleOpti
 	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
 		return ContextBundleResponse{}, fmt.Errorf("ABC response must contain a single JSON value")
 	}
-	if parsed.ContractRevision != ContextBundleContractRevision || parsed.Status != "OK" ||
+	if c.ContextV2 {
+		switch parsed.DependencyCoverage {
+		case "COVERED", "INCOMPLETE", "PENDING", "NOT_CHECKED":
+		default:
+			return ContextBundleResponse{}, fmt.Errorf("ABC context bundle coverage mismatch")
+		}
+		if parsed.ExecutionReadiness != "UNKNOWN" {
+			return ContextBundleResponse{}, fmt.Errorf("ABC context bundle readiness mismatch")
+		}
+	} else {
+		parsed.Scope, parsed.DependencyCoverage, parsed.ExecutionReadiness = nil, "", ""
+	}
+	if parsed.ContractRevision != revision || parsed.Status != "OK" ||
 		parsed.View != "CONSUMER" || len(parsed.Primary) == 0 {
 		return ContextBundleResponse{}, fmt.Errorf("ABC context bundle response mismatch")
 	}

@@ -21,7 +21,10 @@ type taskTool struct {
 
 func (*taskTool) Name() string { return "cognitive_execute_task" }
 
-func (*taskTool) Description() string {
+func (t *taskTool) Description() string {
+	if t.run != nil && t.run.contextV2() {
+		return "执行一个已授权的结构化单步任务。BASIC_METRIC 的 payload 为 {parameters, dimensions, filters}，BASIC_RULE 的 payload 为 {inputs}，只填 v2 上下文中 input_status 为 DESCRIBED 的声明参数。GRAPH_QUERY 和 DOCUMENT_RETRIEVAL 沿用各自的逻辑载荷。不接受 SQL、SPARQL、URL、身份、版本、ConfigRef 或 Mapping。"
+	}
 	return "执行一个已授权的结构化单步任务。只接受 BASIC_METRIC、BASIC_RULE、GRAPH_QUERY 或 DOCUMENT_RETRIEVAL，不接受 SQL、SPARQL、URL、身份、版本、ConfigRef 或 Mapping。"
 }
 
@@ -71,12 +74,12 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 		if err := t.run.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "AUTHORIZATION_DENIED"); err != nil {
 			return fail(err)
 		}
-		return soft("task asset is not selected or not authorized for execution")
+		return t.run.refuse(outcomeExecution, app.OutcomeDenied, "task asset is not selected or not authorized for execution")
 	}
 	contextRaw, err := t.run.assetContext(ctx, input.AssetID, "EXECUTION_CONTEXT")
 	if err != nil {
 		t.run.releasePlanStep(ctx, input.PlanStepKey)
-		return soft("task execution context is unavailable; no task was dispatched")
+		return t.run.refuseA4(outcomeExecution, err, "task execution context is unavailable; no task was dispatched")
 	}
 	var executionContext struct {
 		Items []struct {
@@ -91,7 +94,16 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 		executionContext.Items[0].Version == "" ||
 		executionContext.Items[0].Ready != "READY" {
 		t.run.releasePlanStep(ctx, input.PlanStepKey)
-		return soft("task execution context is not ready; no task was dispatched")
+		return t.run.refuse(outcomeExecution, app.OutcomeNotReady, "task execution context is not ready; no task was dispatched")
+	}
+	if t.run.contextV2() && (input.CapabilityType == "BASIC_METRIC" || input.CapabilityType == "BASIC_RULE") {
+		if problem, status := t.run.checkFormalPayload(ctx, input.CapabilityType, input.AssetID, input.Payload); problem != "" {
+			t.run.releasePlanStep(ctx, input.PlanStepKey)
+			if status == "" {
+				return soft(problem)
+			}
+			return t.run.refuse(outcomeExecution, status, problem)
+		}
 	}
 	callID := executionToolCallID(ctx)
 	body := map[string]any{
@@ -115,6 +127,7 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 	if err != nil {
 		t.run.finishPlanDispatchError(ctx, input.PlanStepKey, err)
 		if result := t.run.rejectedExecutionResult(err, "ASSET", input.AssetID); result != nil {
+			t.run.noteRejection(outcomeExecution, err)
 			return result, nil
 		}
 		return fail(err)
@@ -130,6 +143,7 @@ func (t *taskTool) Execute(ctx context.Context, args json.RawMessage) (*ToolResu
 		_ = t.run.finishPlanStep(ctx, input.PlanStepKey, app.PlanStepFailed, "", "", "", "", "", "CAPABILITY_UNAVAILABLE")
 		return fail(fmt.Errorf("task failed or authorization changed"))
 	}
+	t.run.noteExecution(input.AssetID, output.Status, output.ID)
 	answerRaw := directExecutionAnswer(input.AssetID, output.ID, output.Status, output.Result)
 	t.run.mu.Lock()
 	if t.run.resources == nil {

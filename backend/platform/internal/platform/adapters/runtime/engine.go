@@ -35,6 +35,7 @@ type Result struct {
 	CheckedResources []ResourceCheck
 	HistoryResources []ResourceCheck
 	ContextSummaries []app.ContextSummary
+	ToolOutcomes     []app.ToolOutcome
 	ModelUsage       ProviderUsage
 }
 type Engine struct {
@@ -45,6 +46,7 @@ type Engine struct {
 	ResolveHostModel   func(context.Context, string) (chat.Chat, error)
 	Client             *cognitive.Client
 	ABC                *abc.Client
+	QueryV2            bool
 	Plan               *app.ExecutionPlan
 	RecordPlan         func(context.Context, app.PlanRevisionDraft) (*app.ExecutionPlan, error)
 	SavePlanState      func(context.Context, *app.ExecutionPlan) error
@@ -98,7 +100,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		client: e.Client, a4: e.ABC, plan: app.CloneExecutionPlan(e.Plan),
 		savePlan: e.RecordPlan, savePlanState: e.SavePlanState, request: r, authorize: e.Authorize,
 		cache: map[string]json.RawMessage{}, resources: map[string]ResourceCheck{},
-		recordCall: e.RecordCall,
+		recordCall: e.RecordCall, queryV2: e.QueryV2,
 	}
 	historyStart := max(0, len(r.Session.Messages)-20)
 	safeHistory := true
@@ -200,6 +202,7 @@ func (e *Engine) Run(ctx context.Context, r Request) (Result, error) {
 		CheckedResources: checks,
 		HistoryResources: inherited,
 		ContextSummaries: append([]app.ContextSummary(nil), tool.contexts...),
+		ToolOutcomes:     append([]app.ToolOutcome(nil), tool.outcomes...),
 		ModelUsage:       usage.Snapshot(),
 	}, nil
 }
@@ -244,6 +247,8 @@ func (e *Engine) ContinueRun(
 		cache:         map[string]json.RawMessage{}, resources: resources,
 		recordCall: e.RecordCall,
 		contexts:   append([]app.ContextSummary(nil), c.ContextSummaries...),
+		outcomes:   append([]app.ToolOutcome(nil), c.ToolOutcomes...),
+		queryV2:    e.QueryV2,
 		last:       append(json.RawMessage(nil), c.Result...), executionID: c.ExecutionID,
 		executionIDs: append([]string(nil), c.ExecutionIDs...),
 		calls:        calls, receiptCalls: c.CallCount,
@@ -303,6 +308,7 @@ func (e *Engine) ContinueRun(
 		PlanID: planID, PlanRevision: planRevision,
 		CheckedResources: checks,
 		ContextSummaries: append([]app.ContextSummary(nil), tool.contexts...),
+		ToolOutcomes:     append([]app.ToolOutcome(nil), tool.outcomes...),
 		ModelUsage:       usage.Snapshot(),
 	}, nil
 }
@@ -328,6 +334,9 @@ type serviceTool struct {
 	calls            int
 	receiptCalls     int
 	contexts         []app.ContextSummary
+	outcomes         []app.ToolOutcome
+	queryV2          bool
+	pages            map[string]*collectionPage
 }
 
 func (*serviceTool) Name() string { return "cognitive_call_service" }
@@ -395,7 +404,7 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 		}
 	}
 	if ref.ServiceID == "" || t.authorize == nil || !t.authorize(t.request.Principal, "SERVICE", ref.ServiceID, "service.invoke") {
-		return soft("service is not referenced by this release or not authorized")
+		return t.refuse(outcomeService, app.OutcomeDenied, "service is not referenced by this release or not authorized")
 	}
 	canonical, _ := json.Marshal(input)
 	digest := fmt.Sprintf("%x", sha256.Sum256(canonical))
@@ -429,6 +438,7 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 		if err != nil {
 			t.finishPlanDispatchError(ctx, input.PlanStepKey, err)
 			if result := t.rejectedExecutionResult(err, "SERVICE", ref.ServiceID); result != nil {
+				t.noteRejection(outcomeService, err)
 				return result, nil
 			}
 			return fail(err)
@@ -465,6 +475,11 @@ func (t *serviceTool) Execute(ctx context.Context, args json.RawMessage) (*ToolR
 			stepIDs = append(stepIDs, step.ID)
 		}
 	}
+	first := ""
+	if len(stepIDs) > 0 {
+		first = stepIDs[0]
+	}
+	t.noteOutcome(outcomeService, out.Status, first)
 	t.mu.Lock()
 	if len(stepIDs) > 0 || t.executionID == "" {
 		t.last = append(json.RawMessage(nil), raw...)

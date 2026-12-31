@@ -64,7 +64,7 @@ export interface Principal {
 
 type RoleName = "user" | "engineer" | "admin";
 
-async function parse(response: Response) {
+export async function parse(response: Response) {
   const text = await response.text();
   let data: any = null;
   try {

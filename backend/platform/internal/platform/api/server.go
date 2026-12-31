@@ -346,6 +346,17 @@ func (s *Server) canResource(st app.State, p governance.Principal, kind, id, act
 				continue
 			}
 			for _, m := range session.Messages {
+				if m.ExecutionID != reqExecutionID && m.ReleaseID == p.ReleaseID && m.TurnID == p.TurnID {
+					// Earlier executions of the same turn are bound to their own asset.
+					for _, o := range m.ToolOutcomes {
+						if o.ExecutionID == reqExecutionID && o.AssetID != "" && containsString(m.ExecutionIDs, reqExecutionID) {
+							if !s.canResource(st, p, "ASSET", o.AssetID, "asset.context.read") {
+								return false
+							}
+							kind, id, action = "ASSET", o.AssetID, "execution.invoke"
+						}
+					}
+				}
 				if m.ExecutionID == reqExecutionID && m.ReleaseID == p.ReleaseID && m.TurnID == p.TurnID {
 					var meta struct {
 						Asset string `json:"target_asset_id"`
