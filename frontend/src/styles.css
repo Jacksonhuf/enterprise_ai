@@ -124,7 +124,9 @@ img { display: block; }
 }
 .topbar strong { color: #1d2939; font-size: 15px; font-weight: 500; }
 .topbar span { color: #52617a; font-size: 14px; }
-.topbar img { width: 16px; height: 16px; }
+/* The design places the 5.13 x 9.13 chevron inside a 16px slot, as in the sidebar. */
+.topbar .crumb-sep { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
+.topbar .crumb-sep img { width: 5.13333px; height: 9.13333px; }
 .content { flex: 1; min-height: 0; overflow: auto; padding: 19px 30px 24px; }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .page-head h1 { margin: 0; font-size: 23px; font-weight: 700; color: #192944; }
