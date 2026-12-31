@@ -90,3 +90,17 @@ python scripts/smoke-fg-workbench.py
 - 规则可把指标的必填参数和维度绑定到规则输入。维度来自该指标精确版本的 `binding.filters`。
 - 页面支持一层 AND/OR/NOT 组合和六种比较符。嵌套条件、子规则、存在判断等其他结构原样保留，只读展示。
 - 术语、指标、规则的历史版本只能看到版本记录，知识的历史版本可回读全文。
+
+## 前端数据与映射页面（#493）
+
+`GET /access` 显示已连接，且当前用户在 DELEGATED 模式下持有 `c1.catalog` 或 `a5.catalog` 时，数据管理和数据映射改用工作台页面。其余情况沿用目录页面。
+
+- 数据管理分数据源、数据表与视图、图数据、文档四类。资源地址为 `/data/sources/items/{resource_id}`。读取所需的修订号从 `/resources/catalog` 取得。
+- 没有 `c1.physical` 或 `c1.credential.read` 时只显示目录信息。
+- 映射编辑支持关系映射（对象、标识列、属性、关系）和图映射（一条关系及属性）。已有的筛选条件、关联和备注原样保留。
+- 发布前调用 `/mappings/verify`，用户确认后提交 `/mappings/execute`。结果未确认时用同一 `operation_id` 重试。
+- C2 运行键中的 `asset_id` 取自 `/models/versions`，因此数据角色需要 `b1.list_versions`。
+- `/mappings/catalog` 不含发布和运行状态，列表逐项读取，并发 4。
+- 数据源或资源产生新修订后，A5 拒绝读取引用旧修订的映射，页面提示原因。
+
+夹具加 `--acceptance` 启动时准备 32 项资产、4 个来源、50 项资源、31 项映射和 3 组 C2 运行配置。

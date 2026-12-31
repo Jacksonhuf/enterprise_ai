@@ -15,6 +15,7 @@ import json
 import os
 import sys
 from contextlib import contextmanager
+from dataclasses import replace
 from contextvars import ContextVar
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -53,6 +54,7 @@ from cognitive_platform.domains.b_cognition.b2_model import MetricSlice  # noqa:
 from cognitive_platform.domains.b_cognition.b2_reviews import ReviewGrant  # noqa: E402
 from cognitive_platform.domains.b_cognition.metric_program import MetricResourceRef, Part, WindowProof  # noqa: E402
 from cognitive_platform.domains.b_cognition.metric_reviews import canonical, checksum  # noqa: E402
+from cognitive_platform.domains.c_resources.c1_inputs import GraphManifest  # noqa: E402
 from cognitive_platform.domains.c_resources.c1_mysql import MySQLRepository as C1Repository  # noqa: E402
 from cognitive_platform.domains.c_resources.c1_service import C1Service  # noqa: E402
 from cognitive_platform.domains.c_resources.c1_structure import MySQLRelationReader  # noqa: E402
@@ -328,7 +330,14 @@ class Authority:
         return dict(record, evidence_ref="fixture-evidence-" + record["request_digest"][:12])
 
 
-def build(g_url, service_token):
+def graph_manifest(_, key):
+    return GraphManifest(**key.model_dump(), load_batch_id="june",
+                         nodes=[dict(label="Order", keys=["order_id"], properties=["order_id", "amount"]),
+                                dict(label="Plant", keys=["plant_id"], properties=["plant_id", "name"])],
+                         edges=[dict(start="Order", relationship="FULFILLED_BY", end="Plant", properties=["since"])])
+
+
+def build(g_url, service_token, acceptance=False):
     security = Security(g_url, service_token)
     fixture = getattr(drafts.storage, "__wrapped__", None) or drafts.storage._get_wrapped_function()
     holder = fixture()
@@ -340,6 +349,7 @@ def build(g_url, service_token):
     scene.b1, scene.runtime = Models(), Runtimes()
     scene.mapping = Memory()
     scene.mapping.mark_operation_published = journal.mark_published
+    scene.mapping.active_associations = lambda *_, **__: ()
     scene.c1 = C1Repository(catalog.connect)
     reader = MySQLRelationReader(native_feed)
     identity = dict(identity_provider=security, policy_provider=security)
@@ -369,7 +379,7 @@ def build(g_url, service_token):
             knowledge_workbench=True, method_workbench=True,
             knowledge_support=lambda e, target: target.kind in ("METRIC", "RULE"),
             resource_workbench=abc.C1WorkbenchDependencies(
-                tenant, lambda _: None, ids, reader, lambda *_: frozenset({TABLE, "orders_archive"}), None, None),
+                tenant, lambda _: None, ids, reader, lambda *_: frozenset({TABLE, "orders_archive"}), graph_manifest, None),
             mapping_workbench=abc.MappingDependencies(lambda _: tuple(scene.mapping.rows), intents, deployments),
             confirmation_authority=PublicationConfirmations(security),
             structure_reader=C1StructureReader(C1Service(scene.c1, relation_reader=reader, **identity)),
@@ -382,7 +392,9 @@ def build(g_url, service_token):
     runtime = TrustedHttpRuntime(lambda _: current.get(), lambda _: current.get(),
                                  model_scope=lambda _: (Model(DOMAIN, MODEL),))
     app = compose_api(providers, runtime)
-    seed(app, intents)
+    seeded = seed(app, intents)
+    if acceptance:
+        seed_acceptance(*seeded, scene.assets.assets)
     return Guard(app, security, providers, holder)
 
 
@@ -430,6 +442,51 @@ def seed(app, intents):
     done = post("/api/a5/workbench/execute", dict(intent=intent, consent="seed", selections=selections), True)
     if done["status"] != "ENABLED":
         raise SystemExit(f"seed mapping not enabled: {done}")
+    return post, intents, candidate, selections, intent
+
+
+def seed_acceptance(post, intents, candidate, selections, intent, assets):
+    """Totals used by #493: 32 assets, 4 sources, 50 resources, 31 mappings, 3 C2 runtimes."""
+    sections = {k: [{"segments": [{"text": "示例内容"}]}]
+                for k in ("background", "insights", "applicability", "limitations", "sources")}
+    for i in range(1, 32):
+        saved = post("/api/b3/workbench/knowledge/save", dict(
+            kind="B31_EXPERIENCE", name=f"库存盘点经验{i:02d}", domain=DOMAIN, references=[],
+            content=dict(definition="按月核对库存差异", sections=sections)), True)
+        done = post("/api/b3/workbench/knowledge/publish", dict(
+            kind="B31_EXPERIENCE", draft_id=saved["draft_id"], expected_draft_revision=saved["draft_revision"]), True)
+        uid = done["base"]["asset_id"]
+        meta = replace(assets[uid].metadata, tags=("stock",) if i <= 25 else ("audit",),
+                       business_domains=(DOMAIN,) if i <= 25 else ("finance",))
+        assets[uid] = replace(assets[uid], metadata=meta)
+
+    def source(uid, title, kind, port):
+        post("/api/c1/workbench/sources/save", dict(source_id=uid, title=title, kind=kind, host="db.internal",
+                                                    port=port, credential_ref="SUPPLY.RO"), True)
+        return dict(source_id=uid, source_revision=1)
+
+    def resource(key, uid, title, location):
+        post("/api/c1/workbench/resources/save", dict(key, resource_id=uid, title=title, origins=[], location=location), True)
+
+    graph = source("supply-graph", "供应链关系图", "NEO4J", 7687)
+    resource(graph, "supply-network", "订单履约网络", dict(database="neo4j", subgraph="network", load_batch_id="june",
+                                                    supply_mode="HELD"))
+    stock, finance = source("stock-mysql", "仓储业务库", "MYSQL", 3306), source("finance-mysql", "财务业务库", "MYSQL", 3306)
+    for i in range(48):
+        resource(stock if i < 24 else finance, f"table_{i + 1:02d}", f"业务明细表{i + 1:02d}", dict(
+            database=DB, object_type="TABLE", object_name=f"table_{i + 1:02d}", supply_mode="REFERENCED"))
+    for i in range(2, 32):
+        uid = f"orders-{i:02d}"
+        row = post("/api/a5/workbench/save", dict(mapping_id=uid, selections=selections,
+                                                  candidate=dict(candidate, name=f"客户订单映射{i:02d}")), True)
+        if i <= 3:
+            key = dict(intent["key"], mapping_id=uid)
+            extra = dict(intent, operation_id=uuid4().hex, key=key, mapping_digest=row["mapping_digest"],
+                         before=post("/api/a5/workbench/runtime", key, True)["before"])
+            intents.seeded[uid] = PublishRequest.model_validate_json(json.dumps(extra))
+            done = post("/api/a5/workbench/execute", dict(intent=extra, consent=uid, selections=selections), True)
+            if done["status"] != "ENABLED":
+                raise SystemExit(f"seed mapping not enabled: {done}")
 
 
 class Guard:
@@ -459,11 +516,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--g-url", default="http://127.0.0.1:8080")
+    parser.add_argument("--acceptance", action="store_true", help="seed the #493 catalog and data totals")
     args = parser.parse_args()
     token = os.environ.get("COGNARA_SERVICE_TOKEN")
     if not token:
         raise SystemExit("COGNARA_SERVICE_TOKEN is required")
-    uvicorn.run(build(args.g_url, token), host="127.0.0.1", port=args.port, log_level="warning")
+    uvicorn.run(build(args.g_url, token, args.acceptance), host="127.0.0.1", port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":

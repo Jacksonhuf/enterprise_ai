@@ -18,6 +18,8 @@ const props = defineProps<{
   extraActive?: boolean;
   statuses?: string[];
   simple?: boolean;
+  domainLabel?: string;
+  hideDomain?: boolean;
   previewCount?: (owner: string, period: string) => number;
 }>();
 const emit = defineEmits<{
@@ -148,15 +150,16 @@ onBeforeUnmount(() => {
       />
       <button v-if="query" class="search-clear" type="button" aria-label="清除关键词" @click="clearQuery">×</button>
     </label>
-    <select :value="domain" @change="emit('update:domain', ($event.target as HTMLSelectElement).value)">
-      <option value="">全部业务域</option>
+    <select v-if="!hideDomain" :value="domain" :aria-label="domainLabel || '业务域'" @change="emit('update:domain', ($event.target as HTMLSelectElement).value)">
+      <option value="">全部{{ domainLabel || "业务域" }}</option>
       <option v-for="item in domains" :key="item" :value="item">{{ item }}</option>
     </select>
     <select v-if="showKind" :value="kind" @change="emit('update:kind', ($event.target as HTMLSelectElement).value)">
       <option value="">全部类型</option>
       <option v-for="(label, id) in kinds" :key="id" :value="id">{{ label }}</option>
     </select>
-    <select :value="status" @change="emit('update:status', ($event.target as HTMLSelectElement).value)">
+    <slot />
+    <select v-if="!statuses || statuses.length" :value="status" aria-label="状态" @change="emit('update:status', ($event.target as HTMLSelectElement).value)">
       <option value="">全部状态</option>
       <option v-for="item in statuses || ['已生效', '待生效', '已失效']" :key="item">{{ item }}</option>
     </select>

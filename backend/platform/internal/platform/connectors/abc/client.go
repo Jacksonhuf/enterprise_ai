@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -114,6 +115,9 @@ func (c *Client) Discover(ctx context.Context, query, domain, after string, limi
 	return c.DiscoverFiltered(ctx, query, domain, "", "", "CONSUMER", after, limit)
 }
 
+// A4 signs keyword-search cursors as offset.signature; listing cursors are asset ids.
+var searchCursor = regexp.MustCompile(`^[0-9]{1,2}\.[a-f0-9]{64}$`)
+
 // DiscoverFiltered forwards A4 catalog filters used by the P2 governance check.
 func (c *Client) DiscoverFiltered(ctx context.Context, query, domain, tag, kind, view, after string, limit int) ([]map[string]any, string, error) {
 	if strings.TrimSpace(c.BaseURL) == "" {
@@ -140,10 +144,13 @@ func (c *Client) DiscoverFiltered(ctx context.Context, query, domain, tag, kind,
 	if kind != "" {
 		q.Set("kind", kind)
 	}
-	if after != "" {
+	query = strings.TrimSpace(query)
+	if after != "" && query != "" && searchCursor.MatchString(after) {
+		q.Set("cursor", after)
+	} else if after != "" {
 		q.Set("after", after)
 	}
-	if query = strings.TrimSpace(query); query != "" {
+	if query != "" {
 		q.Set("query", query)
 	}
 	endpoint := strings.TrimRight(c.BaseURL, "/") + "/api/a4/assets?" + q.Encode()
@@ -178,8 +185,9 @@ func (c *Client) DiscoverFiltered(ctx context.Context, query, domain, tag, kind,
 		return nil, "", &RemoteError{Status: resp.StatusCode, Code: code}
 	}
 	var parsed struct {
-		Items     []map[string]any `json:"items"`
-		NextAfter string           `json:"next_after"`
+		Items      []map[string]any `json:"items"`
+		NextAfter  string           `json:"next_after"`
+		NextCursor string           `json:"next_cursor"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
@@ -192,6 +200,9 @@ func (c *Client) DiscoverFiltered(ctx context.Context, query, domain, tag, kind,
 	items := make([]map[string]any, 0, len(parsed.Items))
 	for _, raw := range parsed.Items {
 		items = append(items, MapDiscoverItem(raw))
+	}
+	if parsed.NextCursor != "" {
+		return items, parsed.NextCursor, nil
 	}
 	return items, parsed.NextAfter, nil
 }
