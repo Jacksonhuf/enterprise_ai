@@ -1,3 +1,5 @@
+import { sessionFetch } from "./auth";
+
 export const AUTH_TOKEN_KEY = "cognara_auth_token";
 export const DEMO_IDENTITY_KEY = "cognara_demo_identity";
 
@@ -82,7 +84,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = credential();
   if (token) headers.set("Authorization", "Bearer " + token);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
+  const response = await sessionFetch(path, { ...init, headers, credentials: "same-origin" }, !token);
   return parse(response) as Promise<T>;
 }
 

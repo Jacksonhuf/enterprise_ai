@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import {
   api,
+  APIError,
   clearCredentials,
   fetchAuthMode,
   setAuthToken,
@@ -9,6 +10,7 @@ import {
   type AuthModeInfo,
   type Principal,
 } from "../api";
+import { endSession } from "../auth";
 import { canBuild } from "../nav";
 
 export const useSession = defineStore("session", () => {
@@ -24,7 +26,9 @@ export const useSession = defineStore("session", () => {
   }
 
   async function loadUser() {
-    user.value = await api<Principal>("/api/v1/cognitive/me");
+    const principal = await api<Principal>("/api/v1/cognitive/me");
+    if (!principal?.actor_user_id) throw new APIError(502, "INVALID_RESPONSE", "无法读取当前账户，请稍后重试。");
+    user.value = principal;
     ready.value = true;
     error.value = "";
     return user.value;
@@ -49,19 +53,20 @@ export const useSession = defineStore("session", () => {
     await loadUser();
   }
 
+  async function completeSso() {
+    // A leftover local credential would hide the cookie session issued by the callback.
+    clearCredentials();
+    await loadUser();
+  }
+
   async function logout() {
     const token = sessionStorage.getItem("cognara_auth_token") || "";
+    const demo = !token && Boolean(localStorage.getItem("cognara_demo_identity"));
+    if (!demo) await endSession(token);
     clearCredentials();
     user.value = null;
     ready.value = false;
-    if (token) {
-      await fetch("/api/v1/cognitive/logout", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: "{}",
-      }).catch(() => null);
-    }
   }
 
-  return { user, mode, ready, error, build, loadMode, loadUser, loginDemo, loginHost, logout };
+  return { user, mode, ready, error, build, loadMode, loadUser, loginDemo, loginHost, completeSso, logout };
 });

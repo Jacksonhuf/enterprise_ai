@@ -1,10 +1,12 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { legacyTarget } from "./auth";
 import { useSession } from "./stores/session";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/login", component: () => import("./views/LoginView.vue"), meta: { public: true } },
+    { path: "/auth/oidc/complete", component: () => import("./views/AuthCallbackView.vue"), meta: { public: true } },
     {
       path: "/",
       component: () => import("./views/ShellView.vue"),
@@ -37,6 +39,7 @@ export const router = createRouter({
         { path: "settings", component: () => import("./views/SettingsView.vue") },
       ],
     },
+    { path: "/:pathMatch(.*)*", redirect: (to) => legacyTarget(to.path) },
   ],
 });
 

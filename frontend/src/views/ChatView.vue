@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { api, credential, formatError } from "../api";
+import { sessionFetch } from "../auth";
 import plus from "../assets/icon-plus.svg";
 import sendIcon from "../assets/icon-arrow-up.svg";
 
@@ -71,12 +72,12 @@ async function send() {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const token = credential();
     if (token) headers.Authorization = "Bearer " + token;
-    const response = await fetch("/api/v1/agent-chat/" + encodeURIComponent(sessionId.value), {
+    const response = await sessionFetch("/api/v1/agent-chat/" + encodeURIComponent(sessionId.value), {
       method: "POST",
       headers,
       credentials: "same-origin",
       body: JSON.stringify({ query }),
-    });
+    }, !token);
     if (!response.ok) {
       const data = await response.json();
       throw new Error(data?.error?.message || "运行失败");

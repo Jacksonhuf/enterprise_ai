@@ -273,7 +273,12 @@ function openHit(item: { id: string; kind?: string; appId?: string }) {
 
 async function logout() {
   accountOpen.value = false;
-  await session.logout();
+  try {
+    await session.logout();
+  } catch (e) {
+    window.alert(formatError(e));
+    return;
+  }
   await router.replace("/login");
 }
 
