@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, formatError } from "../api";
 import { kindIcon } from "../forms";
@@ -19,14 +19,21 @@ import chevron from "../assets/icon-chevron.svg";
 import ellipsis from "../assets/icon-ellipsis.svg";
 import crumb from "../assets/icon-breadcrumb.svg";
 import Icon from "../components/Icon.vue";
-import { assetItems, dataItems, devItems, kindLabels, visibleItems } from "../nav";
+import { assetItems, dataItems, devItems, keepsDrawerOpen, kindLabels, NARROW_SHELL_QUERY, shellSection, visibleItems } from "../nav";
 import { loadPins, pinKey, savePins } from "../recentPins";
 import { useSession } from "../stores/session";
 
 const session = useSession();
 const route = useRoute();
 const router = useRouter();
-const collapsed = ref(false);
+const desktopCollapsed = ref(false);
+const narrowQuery = window.matchMedia(NARROW_SHELL_QUERY);
+const narrow = ref(narrowQuery.matches);
+const drawerOpen = ref(false);
+const menuButton = ref<HTMLButtonElement | null>(null);
+const collapseButton = ref<HTMLButtonElement | null>(null);
+const collapsed = computed(() => desktopCollapsed.value && !narrow.value);
+let keepDrawer = false;
 const searchOpen = ref(false);
 const accountOpen = ref(false);
 const query = ref("");
@@ -60,14 +67,7 @@ const formPage = computed(() => {
   if (/^\/data\/(sources|mappings)\/.+/.test(path)) return true;
   return false;
 });
-const section = computed(() => {
-  if (route.path.startsWith("/assets")) return "assets";
-  if (route.path.startsWith("/data")) return "data";
-  if (route.path.startsWith("/dev")) return "dev";
-  if (route.path.startsWith("/chat") || route.path.startsWith("/recent")) return "recent";
-  if (route.path.startsWith("/settings")) return "settings";
-  return "chat";
-});
+const section = computed(() => shellSection(route.path));
 const crumbs = computed(() => {
   const path = route.path;
   if (path.startsWith("/assets/ontology")) return ["资产", "本体模型"];
@@ -90,15 +90,61 @@ const devNav = computed(() => visibleItems(devItems, session.user?.role));
 onMounted(() => {
   loadRecent();
   document.addEventListener("keydown", onSearchKey);
+  narrowQuery.addEventListener("change", onNarrowChange);
 });
-onBeforeUnmount(() => document.removeEventListener("keydown", onSearchKey));
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onSearchKey);
+  narrowQuery.removeEventListener("change", onNarrowChange);
+  stopDrawerWatch();
+});
+
+const stopDrawerWatch = router.afterEach((to, from, failure) => {
+  const keep = keepDrawer && !failure;
+  keepDrawer = false;
+  if (narrow.value && !keep && to.path !== from.path) closeDrawer();
+});
+
+function onNarrowChange() {
+  narrow.value = narrowQuery.matches;
+  drawerOpen.value = false;
+}
+
+async function openDrawer() {
+  drawerOpen.value = true;
+  await nextTick();
+  collapseButton.value?.focus();
+}
+
+async function closeDrawer() {
+  if (!drawerOpen.value) return;
+  drawerOpen.value = false;
+  accountOpen.value = false;
+  recentMenu.value = "";
+  await nextTick();
+  if (!searchOpen.value) menuButton.value?.focus();
+}
+
+function toggleSidebar() {
+  if (narrow.value) closeDrawer();
+  else desktopCollapsed.value = !desktopCollapsed.value;
+}
+
+function onDrawerClick(event: MouseEvent) {
+  if (!narrow.value || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const link = (event.target as Element).closest("a");
+  if (!link) return;
+  const to = link.getAttribute("href") || "/";
+  if (keepsDrawerOpen(route.path, to, link.classList.contains("nav-primary"))) keepDrawer = true;
+  else closeDrawer();
+}
 
 function closeSearch() {
   searchOpen.value = false;
-  searchTrigger.value?.focus();
+  (narrow.value ? menuButton : searchTrigger).value?.focus();
 }
 
 function openSearch() {
+  drawerOpen.value = false;
   searchOpen.value = true;
   searchTab.value = "asset";
   activeHit.value = -1;
@@ -107,7 +153,10 @@ function openSearch() {
 }
 
 function onSearchKey(event: KeyboardEvent) {
-  if (!searchOpen.value) return;
+  if (!searchOpen.value) {
+    if (drawerOpen.value && event.key === "Escape") closeDrawer();
+    return;
+  }
   if (event.key === "Escape") {
     if (query.value && document.activeElement === searchBox.value) {
       event.preventDefault();
@@ -331,14 +380,15 @@ async function removeRecent(item: { id: string }) {
 
 <template>
   <div class="shell" :class="{ 'home-shell': home }">
-    <aside class="sidebar" :class="{ collapsed }">
+    <div v-if="narrow && drawerOpen" class="drawer-mask" @click="closeDrawer"></div>
+    <aside id="shell-sidebar" class="sidebar" :class="{ collapsed, open: drawerOpen }" @click.capture="onDrawerClick">
       <div class="brand-row">
         <router-link class="brand" to="/"><img class="mark" :src="brandMark" alt="" /><span v-if="!collapsed">Cognara</span></router-link>
         <div v-if="!collapsed" class="brand-actions">
           <button ref="searchTrigger" class="icon-btn" type="button" aria-label="全局搜索" @click="openSearch"><img :src="searchIcon" alt="" /></button>
-          <button class="icon-btn" type="button" aria-label="折叠或展开侧栏" @click="collapsed = !collapsed"><img :src="collapseIcon" alt="" /></button>
+          <button ref="collapseButton" class="icon-btn" type="button" :aria-label="narrow ? '关闭菜单' : '折叠或展开侧栏'" @click="toggleSidebar"><img :src="collapseIcon" alt="" /></button>
         </div>
-        <button v-else class="icon-btn" type="button" aria-label="折叠或展开侧栏" @click="collapsed = !collapsed"><img :src="collapseIcon" alt="" /></button>
+        <button v-else class="icon-btn" type="button" aria-label="折叠或展开侧栏" @click="toggleSidebar"><img :src="collapseIcon" alt="" /></button>
       </div>
       <div class="sidebar-nav">
       <router-link class="nav-primary" :class="{ 'active-home': section === 'chat' }" to="/">
@@ -398,11 +448,17 @@ async function removeRecent(item: { id: string }) {
         <button type="button" @click="logout">退出</button>
       </div>
     </aside>
-    <section class="main">
-      <header v-if="!home && !formPage" class="topbar">
-        <strong>{{ crumbs[0] }}</strong>
-        <img :src="crumb" alt="" />
-        <span>{{ crumbs[1] }}</span>
+    <section class="main" :inert="narrow && drawerOpen">
+      <header v-if="narrow || (!home && !formPage)" class="topbar" :class="{ 'topbar-narrow': narrow }">
+        <button v-if="narrow" ref="menuButton" class="icon-btn menu-btn" type="button" aria-label="打开菜单" aria-controls="shell-sidebar" :aria-expanded="drawerOpen" @click="openDrawer">
+          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        </button>
+        <strong v-if="home || formPage">Cognara</strong>
+        <template v-else>
+          <strong>{{ crumbs[0] }}</strong>
+          <img :src="crumb" alt="" />
+          <span>{{ crumbs[1] }}</span>
+        </template>
       </header>
       <router-view />
     </section>

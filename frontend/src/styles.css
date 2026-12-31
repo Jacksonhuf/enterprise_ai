@@ -520,7 +520,11 @@ mark { background: #fff3bf; color: inherit; padding: 0 1px; }
 .ver-box { background: #f6f8fc; border-radius: 8px; padding: 10px 12px; }
 .more-info { border: 0; background: transparent; color: #315ef5; padding: 0; }
 @media (max-width: 960px) {
-  .sidebar { display: none; }
+  .sidebar { position: fixed; inset: 0 auto 0 0; max-width: calc(100% - 48px); z-index: 15; display: none; }
+  .sidebar.open { display: flex; }
+  .drawer-mask { position: fixed; inset: 0; background: rgba(25, 41, 68, 0.36); z-index: 14; }
+  .topbar-narrow { height: 52px; padding: 0 8px; }
+  .menu-btn { color: #1d2939; }
   .ontology, .choice-grid { grid-template-columns: 1fr; }
   .choice.wide { grid-column: auto; }
 }
