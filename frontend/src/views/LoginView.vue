@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { formatError } from "../api";
+import { authErrorMessage, rememberNext, safeNext } from "../auth";
 import { useSession } from "../stores/session";
 
 const session = useSession();
@@ -10,7 +11,7 @@ const route = useRoute();
 const identity = ref("demo-user");
 const email = ref("");
 const password = ref("");
-const error = ref("");
+const error = ref(authErrorMessage(route.query.auth_error));
 const loading = ref(false);
 
 onMounted(async () => {
@@ -28,11 +29,11 @@ async function submit() {
     if (session.mode?.auth_mode === "demo") await session.loginDemo(identity.value);
     else if (session.mode?.host_login_enabled) await session.loginHost(email.value, password.value);
     else if (session.mode?.sso_login_url) {
+      rememberNext(route.query.next);
       location.href = session.mode.sso_login_url;
       return;
     } else throw new Error("当前环境未配置登录方式");
-    const next = typeof route.query.next === "string" ? route.query.next : "/";
-    await router.replace(next);
+    await router.replace(safeNext(route.query.next));
   } catch (e) {
     error.value = formatError(e);
   } finally {
