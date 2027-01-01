@@ -20,16 +20,16 @@ TARGETS = {
 
 
 class Release:
-    def __init__(self, host):
+    def __init__(self, host, *, bound=None):
         self.host = host
-        self.c1, self.editor, self.a5, self.readers, self.resources = local_v2_mappings.release(False, runtime_host=host)
+        self.c1, self.editor, self.a5, self.readers, self.resources = bound or local_v2_mappings.release(False, runtime_host=host)
         self.deps = rt.PublicDependencies(a5=self.a5, b1=host.b1, c1=self.c1, a6=host.lifecycle,
                                           approvals=host.reviews, readiness=rt.C1Readiness(self.c1))
         self.configs = {}
         self.deployments = {}
         for name in ("SESSION", "PROOF", "STOP"):
-            setattr(ot, name, STORE / getattr(ot, name).name)
-        ot.STORE = STORE
+            setattr(ot, name, host.receipt_dir / getattr(ot, name).name)
+        ot.STORE = host.receipt_dir
 
     def resolve(self, configuration, connection):
         return self.deployments[configuration.ref.digest].resolve(configuration, connection)
@@ -49,7 +49,7 @@ class Release:
     def record(self, evidence, event):
         require(self.host.writing and event.config == self.approved, "Unexpected audit target")
         ref = "p2.audit." + uuid4().hex
-        ac.persist(STORE / (ref + ".dpapi"), dict(event=event.model_dump(mode="json"),
+        ac.persist(self.host.receipt_dir / (ref + ".dpapi"), dict(event=event.model_dump(mode="json"),
                    actor=rt.result_context_digest(self.host.authenticate(evidence))))
         return rt.AuditReceipt(ref=ref, event=event)
 
@@ -80,9 +80,9 @@ class Release:
 
     def run(self, mode, group):
         host, e = self.host, self.host.evidence
-        key = rt.RuntimeKey(asset_id=ac.ASSET, mapping_id="t04-p2-" + group)
+        key = rt.RuntimeKey(asset_id=host.model_asset, mapping_id="t04-p2-" + group)
         for action in ("read", "provision", "prepare", "validate", "activate") if host.writing else ("read", "provision"):
-            host.allow("c2." + action, "c2.runtime", "a1/asset/" + ac.ASSET, "a5/mapping/" + key.mapping_id)
+            host.allow("c2." + action, "c2.runtime", "a1/asset/" + host.model_asset, "a5/mapping/" + key.mapping_id)
         cfg = rt.compile_config(self.deps.observe(e, key), 1)
         self.configs[group] = cfg
         service = self.service(cfg)

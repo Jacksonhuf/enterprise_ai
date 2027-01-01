@@ -43,6 +43,9 @@ def unavailable(*args, **kwargs):
 
 
 class LocalHost(DevelopmentAuthority):
+    model_asset = ac.ASSET
+    receipt_dir = STORE
+
     def __init__(self, writing):
         preflight()
         sid, config = daily.enrollment(STORE)
@@ -320,7 +323,7 @@ class WorkbenchHost(LocalHost):
             self.ids.add(base["asset_id"])
             print(code, base["asset_id"], base["revision"], flush=True)
         self.direct = False
-        for asset_id in sorted(self.ids - {ac.ASSET}):
+        for asset_id in sorted(self.ids - {self.model_asset}):
             result = p.a4.get_context_bundle(e, abc.ContextQuery((ContextReference(asset_id),)))
             require(asset_id in str(result), "A4 context missing")
         print("A4 readback", len(self.ids)-1)

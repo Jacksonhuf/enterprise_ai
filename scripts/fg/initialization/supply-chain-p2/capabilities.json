@@ -1,0 +1,19 @@
+{
+  "tool_names": [
+    "cognitive_discover_assets",
+    "cognitive_get_asset_context",
+    "cognitive_execute",
+    "cognitive_execute_relational",
+    "cognitive_execute_task"
+  ],
+  "service_refs": [],
+  "scoped_metrics": {
+    "available": "PLANT1",
+    "reserved": "PLANT1",
+    "onhand": "PLANT1",
+    "outstanding": "P-N",
+    "ordered": "PLANT1",
+    "otd": "P-N",
+    "quantity": "P-N"
+  }
+}

@@ -126,11 +126,20 @@ def sample():
     dims = (("item", "M005"), ("plant", "P-N"), ("need-date", s.READ["demand"]))
     rows = [NS(name=n, rows=[NS(value=v, key=(("inventory_id", "INV-07"),), unit="EA", dimensions=dims)])
             for n, v in (("on_hand", "48"), ("reserved", "0"))]
-    return values, before, NS(collections=[*rows, NS(name="inbound", rows=[])]), data["scenarios/scenarios"]["SC-03"]
+    parts = [*rows, NS(name="inbound", rows=[])]
+    for part in parts:
+        part.evidence_ref = "verified." + part.name
+    return values, before, NS(collections=parts, evidence_ref="verified"), data["scenarios/scenarios"]["SC-03"]
 
 
 def test_four_way_with_separate_graph_keys(sample):
     graph.acceptance(*sample)
+
+
+def test_empty_inbound_needs_its_own_receipt(sample):
+    sample[2].collections[-1].evidence_ref = ""
+    with pytest.raises(ValueError, match="Missing stock coverage"):
+        graph.acceptance(*sample)
 
 
 @pytest.mark.parametrize("change", ["contract", "unit", "day", "association", "purpose", "supplier", "approval"])

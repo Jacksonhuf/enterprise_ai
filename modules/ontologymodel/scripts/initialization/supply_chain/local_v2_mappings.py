@@ -31,7 +31,6 @@ def release(write, *, runtime_host=None):
     require(hasattr(host, "effective"), "Missing effective model")
     if runtime_host is None:
         local_v2_graph.verify(graph)
-    e = host.evidence
     facts = manifest["facts"]
 
     class Readers(Connections):
@@ -47,6 +46,12 @@ def release(write, *, runtime_host=None):
             raise AuthorizationDenied()
         return readers(role)
 
+    return bind(host, write, graph, manifest, mappings, connect, readers, runtime_host)
+
+
+def bind(host, write, graph, manifest, mappings, connect, readers, runtime_host=None,
+         *, fresh_port=None):
+    e, facts = host.evidence, manifest["facts"]
     providers = dict(identity_provider=host, policy_provider=host)
     service = C1Service(c1_mysql.MySQLRepository(lambda: host.connect("c1")),
                         relation_reader=MySQLRelationReader(connect), **providers)
@@ -60,9 +65,13 @@ def release(write, *, runtime_host=None):
     scope = ["c1/source/" + s for s in source_ids] + ["c1/resource/" + i for i in ids.values()]
     for action in ("read", "register", "update") if write else ("read",):
         host.allow("c1." + action, "c1.metadata", *scope)
+    if fresh_port:
+        for src in (DataSource(lineage,"MYSQL","P2 图投影来源",mg.HOST,fresh_port,"P2.ERP_GRAPH_INPUTS_RO"),
+                    DataSource(sources["graph"],"NEO4J","P2 图投影目录","graph.invalid",7687,"P2.GRAPH_RO")):
+            service.register_source(e,src)
     for k in ("erp", "facts"):
         src = DataSource(sources[k], "MYSQL", "供应链演示 · " + ("业务源" if k == "erp" else "平台事实"),
-                         mg.HOST, PORT, "T04R1.P2_" + k.upper() + "_RO")
+                         mg.HOST, fresh_port or PORT, "T04R1.P2_" + k.upper() + "_RO")
         if write and optional(lambda: service.get_source(e, src.source_id)) is None:
             service.register_source(e, src)
         real = service.get_source(e, src.source_id)
@@ -83,6 +92,10 @@ def release(write, *, runtime_host=None):
 
         old = optional(read)
         if sid == lineage:
+            if fresh_port and not old:
+                service.register_resource(e, c1_relational(r, resource_id=rid, source_id=sid, origins=links),
+                                          source_revision=1)
+                old = read()
             require(old and old["source_id"] == lineage and old["location"]["object_name"] == r["table"],
                     "Missing lineage")
         else:
@@ -192,7 +205,7 @@ def release(write, *, runtime_host=None):
         require(snapshot and snapshot.revision == 1 and snapshot.candidate == value, "Unexpected A5 snapshot")
         if write and not a5.get_formal_revision(e, mid):
             a5.publish(e, mid, 1, expected_generation=0, expected_candidate_digest=candidate_digest(value),
-                       expected_asset_id=mg.ap.ASSET)
+                       expected_asset_id=host.model_asset)
         formal = a5.get_formal_revision(e, mid)
         require(formal and formal.generation == 1 and formal.revision == 1 and formal.status == "PUBLISHED",
                 "Publication mismatch")

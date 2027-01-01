@@ -104,12 +104,16 @@ def test_shift_catalog_only_accepts_approved_graph_id(monkeypatch):
     a5 = daily.ap3
     local = Mock()
     ids = [a5.GRAPH_TARGET, a5.RESULT_TARGET]
-    monkeypatch.setattr(a5, "catalog_ids", lambda _: ids)
+    catalog = Mock(return_value=ids)
+    monkeypatch.setattr(a5, "catalog_ids", catalog)
     local.reader.list.return_value = ()
     local.reader.get.side_effect = a5.A5Error("NOT_FOUND")
     local.reader.get_formal_revision.return_value = None
     assert a5.LocalMapping.inspect(local) == (None, None)
+    catalog.assert_called_once_with(local.connections, verification=False)
     local.reader.list.assert_called_once_with(local.evidence, (a5.TARGET,))
+    assert a5.LocalMapping.inspect(local, verification=True) == (None, None)
+    catalog.assert_called_with(local.connections, verification=True)
     ids.append("unknown")
     with pytest.raises(ValueError, match="Additional catalog"):
         a5.LocalMapping.inspect(local)

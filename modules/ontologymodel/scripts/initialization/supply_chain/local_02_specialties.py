@@ -58,14 +58,24 @@ def read(db, domain, tables, seed):
     return data
 
 
-def compare(rows, scenarios, oracle):
+def compare(rows, scenarios, oracle, seed):
     request = scenarios["SC-04"]
     leaves = mg.scenarios.leaf_demand(rows, request, budget=100)
     require(leaves == oracle["SC-04"]["leaves"], "BOM or loss differs")
     projected, missing = {}, {}
+    # Both snapshots must cover the fixed inbound range, including cancelled and late rows.
+    stock = scenarios["SC-02"]
+    observed = stock["observation"].removesuffix("Z").replace("T", " ")
+
+    def inbound(data):
+        return sorted((row for row in data["inventory_inbound"] if row["plant_id"] == stock["plant"]
+                       and row["item_id"] in leaves and row["observed_at"] == observed),
+                      key=lambda row: row["inbound_id"])
+
+    require(inbound(rows) == inbound(seed), "Incomplete inbound coverage")
     for item, need in leaves.items():
-        balances = mg.scenarios.stock_sets(rows, dict(scenarios["SC-02"], item=item))
-        totals = mg.scenarios.stock_result(balances, need)
+        balances = mg.scenarios.stock_sets(rows, dict(stock, item=item))
+        totals = mg.scenarios.stock_result(balances, need, complete_empty_as_zero=True)
         projected[item], missing[item] = totals["projected"], totals["short"]
     require(missing == oracle["SC-04"]["short"], "Wrong leaf coverage")
     print("SC-04 audit only", leaves, projected, missing)
@@ -142,7 +152,7 @@ def audit(enroll):
     require(rows == observe() and valid() and h.auth.graph(), "Observation changed")
     check.authorize(h.e, request)
     print("audit", scope, r.checksum(rows), {k: len(v) for k, v in rows.items()})
-    compare(rows, h.data["scenarios/scenarios"], h.data["scenarios/independent-oracle"])
+    compare(rows, h.data["scenarios/scenarios"], h.data["scenarios/independent-oracle"], seed)
 
 
 if __name__ == "__main__":

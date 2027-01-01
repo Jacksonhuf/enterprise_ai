@@ -70,7 +70,7 @@ def test_specialty_accounts_do_not_duplicate_shift_access():
     assert all(r == ("SELECT",) for r in (*erp.values(), *facts.values()))
 
 
-@pytest.mark.parametrize("change", [None, "order-edge", "shift", "route"])
+@pytest.mark.parametrize("change", [None, "order-edge", "shift", "route", "inbound"])
 def test_template_is_not_order_evidence(change):
     manifest, data, _ = audit.mg.inputs()
     rows = audit.mg.build_rows(manifest["observation"])
@@ -81,7 +81,12 @@ def test_template_is_not_order_evidence(change):
     for name in ("work_center_calendar", "work_center_shifts", "work_center_maintenance_schedule"):
         rows[name] = [x for x in rows[name] if x["wc_id"] == "WC-N1" and
                       x.get("work_date", "2026-06-10") == "2026-06-10"]
-    args = rows, data["scenarios/scenarios"], data["scenarios/independent-oracle"]
+    args = rows, data["scenarios/scenarios"], data["scenarios/independent-oracle"], audit.mg.build_rows(manifest["observation"])
+    if change == "inbound":
+        rows["inventory_inbound"] = [x for x in rows["inventory_inbound"] if x["inbound_id"] != "IN-05"]
+        with pytest.raises(ValueError, match="Incomplete inbound coverage"):
+            audit.compare(*args)
+        return
     if change is None:
         audit.compare(*args)
         return
