@@ -103,6 +103,9 @@ def bind(task, payload):
             require(type(values) is list and 1 <= len(values) <= 64)
             for value in values:
                 typed(value, spec["dimensions"][key]["datatype"])
+            fixed = task["window"].get("fixed_dimensions", {})
+            if key in fixed and any(value != fixed[key] for value in values):
+                raise DeError("AUTHORIZATION_DENIED", "筛选超出已审核的数据范围")
             selected[key] = values
         query = dict(parameters=params, dimensions=axes, filters=selected)
         digest = sha256(json.dumps(query, sort_keys=True, allow_nan=False).encode()).hexdigest()

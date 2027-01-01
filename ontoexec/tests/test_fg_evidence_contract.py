@@ -89,7 +89,7 @@ class EvidenceContractTests(unittest.TestCase):
         )
         self.env.start()
         self.flush = patch("app.fg_api.flush_event_outbox")
-        self.flush.start()
+        self.flush_mock = self.flush.start()
         self.client = TestClient(fg_api.app)
         self.decision = "ALLOW"
 
@@ -121,6 +121,19 @@ class EvidenceContractTests(unittest.TestCase):
         if request_id is not None:
             headers["X-Request-ID"] = request_id
         return headers
+
+    def test_evidence_reads_never_dispatch_pending_events(self):
+        with patch("app.fg_api.httpx.post", side_effect=self.callback):
+            for decision, status in (("ALLOW", 200), ("DENY", 403)):
+                self.decision = decision
+                for suffix in ("", "/graph"):
+                    response = self.client.get(
+                        f"/internal/v1/executions/{EXECUTION_ID}/evidence{suffix}", headers=self.headers()
+                    )
+                    self.assertEqual(response.status_code, status, response.text)
+                    if status == 200 and suffix:
+                        self.assertIn("rule:rule.fixture", response.text)
+        self.flush_mock.assert_not_called()
 
     def test_evidence_projection_matches_formal_schema(self):
         with patch("app.fg_api.httpx.post", side_effect=self.callback):

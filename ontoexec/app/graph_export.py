@@ -94,8 +94,9 @@ def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
               f"{asset_name} · 版本 {asset.get('version') or '—'}", kind=asset.get("kind"))
 
         decision_id = f"decision:{ev.get('task_id') or eid}"
-        for rule in ev.get("rules_applied") or []:
-            rid = str((rule or {}).get("id") or "rule")
+        rule_ids = [str((rule if isinstance(rule, str) else (rule or {}).get("id")) or "rule")
+                    for rule in ev.get("rules_applied") or []]
+        for rid in rule_ids:
             _node(nodes, f"rule:{rid}", "业务规则", f"规则 {rid.split('.')[-1]}",
                   **{"规则内容": RULE_CN.get(rid)})
             _edge(edges, seen, f"rule:{rid}", f"asset:{asset_id}", "判定依据")
@@ -149,8 +150,7 @@ def export(evidence_ids: Iterable[str], data: dict[str, Any] | None = None,
                 timestamp=datetime.now(timezone.utc).isoformat(),
             )
             _edge(edges, seen, "demand", decision_id, "承诺对象")
-            for rule in ev.get("rules_applied") or []:
-                rid = str((rule or {}).get("id") or "rule")
+            for rid in rule_ids:
                 _edge(edges, seen, f"rule:{rid}", decision_id, "判定依据")
 
     # 组合结果（E 场景服务）补充：需求/缺口/产能/决策

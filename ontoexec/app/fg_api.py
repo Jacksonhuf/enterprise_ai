@@ -302,7 +302,9 @@ class FGAuthorization:
         expected = invocation_purpose(request.url.path, header_purpose)
         if header_purpose != expected:
             raise DeError("AUTHENTICATION_REQUIRED", "Invalid invocation purpose")
-        flush_event_outbox(self.headers)
+        # A read must not retry unrelated pending completion events.
+        if header_purpose != "evidence_read":
+            flush_event_outbox(self.headers)
         identity = self.callback(
             "identity/introspect",
             {"audience": "cognitive-business", "purpose": header_purpose},
@@ -646,6 +648,19 @@ def services(request: Request, body: dict | None = Body(default=None)):
         return _unexpected_error_response(request)
 
 
+def _recorded_denial(env, result, status):
+    """A 403 alone cannot settle a claim. Require the original persisted D outcome."""
+    if (status != 403 or not isinstance(result, dict) or result.get("status") != "FAILED"
+            or result.get("task_id") != env["task_id"] or not result.get("execution_id")
+            or (result.get("error") or {}).get("code") != "AUTHORIZATION_DENIED"):
+        return False
+    row = store.get_task(env["task_id"])
+    if not row or row["status"] != "FAILED" or row["execution_id"] != result["execution_id"]:
+        return False
+    return (loads_json(row["envelope"]) == env and loads_json(row["result"]) == result
+            and store.get_evidence_by_execution(result["execution_id"]) is not None)
+
+
 def _execute_request(request: Request, body: dict):
     auth = FGAuthorization(request)
     request_id = request.headers.get("x-request-id", "")
@@ -793,6 +808,8 @@ def _execute_request(request: Request, body: dict):
             retryable = source_error.get("retryable")
             if not isinstance(retryable, bool):
                 retryable = code in _RETRYABLE_ERROR_CODES
+            if _recorded_denial(env, result, status):
+                confirm_completed()
             return _fixed_error_response(
                 request,
                 code,
