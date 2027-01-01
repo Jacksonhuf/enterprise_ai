@@ -100,6 +100,8 @@ export function lifecycleLabel(status: string | undefined) {
     case "ACTIVE":
     case "已生效":
       return "已生效";
+    case "REGISTERED":
+      return "已登记";
     case "PENDING":
     case "DRAFT":
     case "待生效":

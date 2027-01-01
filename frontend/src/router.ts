@@ -1,10 +1,13 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { legacyTarget } from "./auth";
 import { useSession } from "./stores/session";
+import { dataEnabled, granted } from "./dataApi";
 import { enabled, holds, loadAccess } from "./workbench";
 import { specs } from "./workbenchDraft";
 
 const assets = (page: string) => ({ component: () => import("./views/AssetRoute.vue"), props: { page } });
+
+const data = (section: string, page: string, resource = false) => ({ component: () => import("./views/DataRoute.vue"), props: { section, page, resource } });
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -26,14 +29,16 @@ export const router = createRouter({
         { path: "assets/:kind/:mode(new|drafts)/:id?", ...assets("edit"), meta: { build: true } },
         { path: "assets/:kind/:id", ...assets("detail") },
         { path: "assets/:kind/:id/edit", ...assets("edit") },
-        { path: "data/sources", component: () => import("./views/DataView.vue") },
-        { path: "data/mappings", component: () => import("./views/DataView.vue") },
-        { path: "data/sources/new", component: () => import("./views/DataEditView.vue"), meta: { build: true } },
-        { path: "data/mappings/new", component: () => import("./views/DataEditView.vue"), meta: { build: true } },
-        { path: "data/sources/:id", component: () => import("./views/DataDetailView.vue") },
-        { path: "data/mappings/:id", component: () => import("./views/DataDetailView.vue") },
-        { path: "data/sources/:id/edit", component: () => import("./views/DataEditView.vue") },
-        { path: "data/mappings/:id/edit", component: () => import("./views/DataEditView.vue") },
+        { path: "data/sources", ...data("sources", "list") },
+        { path: "data/mappings", ...data("mappings", "list") },
+        { path: "data/sources/new", ...data("sources", "edit"), meta: { build: true } },
+        { path: "data/mappings/new", ...data("mappings", "edit"), meta: { build: true } },
+        { path: "data/sources/:id", ...data("sources", "detail") },
+        { path: "data/mappings/:id", ...data("mappings", "detail") },
+        { path: "data/sources/:id/edit", ...data("sources", "edit") },
+        { path: "data/mappings/:id/edit", ...data("mappings", "edit") },
+        { path: "data/sources/items/:id", ...data("sources", "detail", true) },
+        { path: "data/sources/items/:id/edit", ...data("sources", "edit", true) },
         { path: "data/sources/:id/docs", component: () => import("./views/DocumentListView.vue") },
         { path: "data/sources/:id/docs/new", component: () => import("./views/DocumentEditView.vue") },
         { path: "data/sources/:id/docs/:docId", component: () => import("./views/DocumentEditView.vue") },
@@ -56,6 +61,12 @@ router.beforeEach(async (to) => {
     } catch {
       return { path: "/login", query: { next: to.fullPath } };
     }
+  }
+  if (to.meta.build && !session.build && to.path.startsWith("/data/")) {
+    const mapping = to.path.startsWith("/data/mappings");
+    const access = await loadAccess();
+    const allowed = mapping ? granted(access, "a5.create") : granted(access, "c1.configure") || granted(access, "c1.bind");
+    return dataEnabled(access, mapping) && allowed ? true : { path: "/" };
   }
   if (to.meta.build && !session.build && to.params.mode !== "drafts") {
     const spec = specs[String(to.params.kind || "")];

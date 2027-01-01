@@ -605,3 +605,7 @@ mark { background: #fff3bf; color: inherit; padding: 0 1px; }
 .wb-dl dd { margin: 0; color: #192944; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wb-dl dd p { margin: 0 0 6px; }
 @media (max-width: 720px) { .wb-dl, .wb-fieldset .pair, .wb-fieldset .triple { grid-template-columns: 1fr; } }
+.wb-row > h2 { margin: 0; }
+.wb-row > .wb-grow.wb-input { width: 0; }
+.wb-fieldset .pair, .wb-fieldset .triple { align-content: start; align-items: start; }
+.filters:has(> [aria-label="标签"]) .search-box { flex: 1 1 240px; width: auto; max-width: 520px; }
