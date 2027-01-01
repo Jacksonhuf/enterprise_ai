@@ -74,7 +74,11 @@ async function loadVersions() {
 }
 
 async function loadVersion() {
-  if (!domain.value || !model.value || !version.value) {
+  if (!domain.value || !model.value) {
+    error.value = "缺少业务域或模型标识，无法查询版本。请从本体模型列表打开，并核对资产绑定。";
+    return;
+  }
+  if (!version.value) {
     error.value = "当前还没有可打开的模型版本。";
     return;
   }
@@ -200,13 +204,15 @@ function nodeLabel(node: GraphNode) {
 <template>
   <div class="form-page ontology-page">
     <PageHeader :back-label="backLabel" :title="title" :status="status" @back="back">
-      <button v-if="session.user && !editing" class="create edit-action" type="button" @click="startEdit">编辑</button>
+      <button v-if="session.user && !editing && !loading && !error" class="create edit-action" type="button" @click="startEdit">编辑</button>
     </PageHeader>
     <div class="onto-meta">
       <span>{{ model || "—" }}<template v-if="version">_v{{ version }}</template></span>
-      <span>{{ classes.length }} 个对象</span>
-      <span>{{ edges.length }} 条关系</span>
-      <span>{{ Object.keys(annotations).length }} 条已标注</span>
+      <template v-if="!loading && !error">
+        <span>{{ classes.length }} 个对象</span>
+        <span>{{ edges.length }} 条关系</span>
+        <span>{{ Object.keys(annotations).length }} 条已标注</span>
+      </template>
       <button v-if="versions.length > 1" class="text-link" type="button" @click="historyOpen = true">版本历史</button>
       <button class="text-link" type="button" @click="router.push({ path: '/data/mappings', query: { from: route.fullPath } })">进入数据映射</button>
     </div>
