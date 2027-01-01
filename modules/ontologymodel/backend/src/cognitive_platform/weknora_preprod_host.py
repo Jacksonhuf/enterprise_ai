@@ -66,6 +66,10 @@ _PROJECTION_READS = frozenset({
     ("b1.read", "b1.model"),
     ("b1.read", "b1.version"),
     ("b1.list_versions", "b1.model"),
+    ("b2.read", "b2.definition"),
+    ("b2.list", "b2.definition"),
+    ("b3.read", "b3.knowledge"),
+    ("b32.read", "b32.method"),
 })
 
 
@@ -381,6 +385,17 @@ class ExplicitGrantPolicy:
         elif module == "B3" and object_type == "ANALYSIS_METHOD":
             scope = f"b32/method/{object_id}"
             targets[("b32.read", "b32.method")] = frozenset({scope, f"{scope}/version/1", "b32/domain/supply-chain"})
+        elif module == "B3" and object_type in {
+            "EXPERIENCE", "JUDGMENT", "DECISION_LOGIC", "ACTION_KNOWLEDGE",
+        }:
+            kind = {
+                "EXPERIENCE": "B3.1",
+                "JUDGMENT": "B3.3",
+                "DECISION_LOGIC": "B3.4",
+                "ACTION_KNOWLEDGE": "B3.5",
+            }[object_type]
+            scope = f"b3/{kind}/{object_id}"
+            targets[("b3.read", "b3.knowledge")] = frozenset({scope, f"{scope}/version/1", "b3/domain/supply-chain"})
         elif module == "C1":
             scope = f"c1/resource/{object_id}"
             targets[("c1.read", "c1.metadata")] = frozenset({scope, "c1/source/abc-val-business-source"})
@@ -802,8 +817,14 @@ class A6ProfessionalReviews:
         return None if row is None else MethodApproval(object_id, revision, digest, int(row["review_revision"]), str(row["review_ref"]))
 
     def b3(self, evidence, reference):
-        kind = f"B3_{getattr(reference.kind, 'value', reference.kind).replace('.', '_')}"
-        row = self._event(kind, reference.object_id, reference.revision, reference.digest)
+        kinds = {
+            "B3.1": "B31_EXPERIENCE",
+            "B3.3": "B33_JUDGMENT",
+            "B3.4": "B34_DECISION",
+            "B3.5": "B35_ACTION",
+        }
+        kind = kinds.get(getattr(reference.kind, "value", reference.kind))
+        row = self._event(kind, reference.object_id, reference.revision, reference.digest) if kind else None
         return None if row is None else B3Approval(reference, int(row["review_revision"]), str(row["review_ref"]))
 
     def resource(self, evidence, reference):
