@@ -456,7 +456,7 @@ async function removeRecent(item: { id: string }) {
         <strong v-if="home || formPage">Cognara</strong>
         <template v-else>
           <strong>{{ crumbs[0] }}</strong>
-          <img :src="crumb" alt="" />
+          <span class="crumb-sep"><img :src="crumb" alt="" /></span>
           <span>{{ crumbs[1] }}</span>
         </template>
       </header>
