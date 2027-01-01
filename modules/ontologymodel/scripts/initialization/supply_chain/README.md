@@ -1,5 +1,7 @@
 # T04 ABC 供应链标准初始化
 
+**#486 跨机 P0**　先读[跨机输入包与隔离验证](P2-PORTABLE.md)和[交付状态](../../../docs/07-optimization/workbench-v0.14/P2-486-target.md)。基础演练使用一次性空库。完整模式提供四项扩展和应用配置输入，目标机仍需独立审核发布。
+
 **演示选版**　使用 [package_v2](package_v2/manifest.json) 的 2.0.0、B1 1.3.0。[本机发布记录](../../../docs/07-optimization/workbench-v0.14/supply-chain-P2-release.md) · [F/G 业务用例与期望结果 HTML](../../../docs/07-optimization/workbench-v0.14/supply-chain-P2-business-cases.html)。
 
 在模块根目录按下文设置 Python 路径，运行 `python -B -m scripts.initialization.supply_chain.v2 preview` 看预检，将末尾参数换成 `check` 逐文件复核，`prepare` 仅写新目录或核对相同工件。foundation 为中间步骤。新包 SQL 只供经批准的空目标使用。以下 1.0.0 的 initialize、LOCAL 命令及既有审批不可用于 P2。
