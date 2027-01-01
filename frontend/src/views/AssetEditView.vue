@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { api, formatError } from "../api";
 import { saveDraft } from "../authoring";
-import { experienceCreate, experienceDomainNotice, experienceSave, professionalDraftNotice, publishBody } from "../workbenchDraft";
+import { experienceCreate, experienceDomainNotice, experienceSave, professionalDraftNotice, legacyPublishBody } from "../workbenchDraft";
 import ObjectPicker from "../components/ObjectPicker.vue";
 import PageHeader from "../components/PageHeader.vue";
 import TermNamePicker from "../components/TermNamePicker.vue";
@@ -295,7 +295,7 @@ async function publish() {
       error.value = "服务端未返回当前修订号，本次没有提交发布。";
       return;
     }
-    await saveDraft("/drafts/publish", publishBody(draftId, revision.value), async () => {
+    await saveDraft("/drafts/publish", legacyPublishBody(draftId, revision.value), async () => {
       throw new Error(professionalDraftNotice);
     }, crypto.randomUUID());
     dirty.value = false;

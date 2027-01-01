@@ -1,6 +1,10 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { legacyTarget } from "./auth";
 import { useSession } from "./stores/session";
+import { enabled, holds, loadAccess } from "./workbench";
+import { specs } from "./workbenchDraft";
+
+const assets = (page: string) => ({ component: () => import("./views/AssetRoute.vue"), props: { page } });
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -18,10 +22,10 @@ export const router = createRouter({
         { path: "assets/ontology/models/:domain/:model/:version", component: () => import("./views/OntologyModelView.vue") },
         { path: "assets/ontology/:id", component: () => import("./views/OntologyModelView.vue") },
         { path: "assets/ontology/:id/edit", component: () => import("./views/OntologyModelView.vue") },
-        { path: "assets/:kind", component: () => import("./views/AssetKindView.vue") },
-        { path: "assets/:kind/new", component: () => import("./views/AssetEditView.vue"), meta: { build: true } },
-        { path: "assets/:kind/:id", component: () => import("./views/AssetDetailView.vue") },
-        { path: "assets/:kind/:id/edit", component: () => import("./views/AssetEditView.vue") },
+        { path: "assets/:kind", ...assets("list") },
+        { path: "assets/:kind/:mode(new|drafts)/:id?", ...assets("edit"), meta: { build: true } },
+        { path: "assets/:kind/:id", ...assets("detail") },
+        { path: "assets/:kind/:id/edit", ...assets("edit") },
         { path: "data/sources", component: () => import("./views/DataView.vue") },
         { path: "data/mappings", component: () => import("./views/DataView.vue") },
         { path: "data/sources/new", component: () => import("./views/DataEditView.vue"), meta: { build: true } },
@@ -53,6 +57,10 @@ router.beforeEach(async (to) => {
       return { path: "/login", query: { next: to.fullPath } };
     }
   }
-  if (to.meta.build && !session.build) return { path: "/" };
+  if (to.meta.build && !session.build && to.params.mode !== "drafts") {
+    const spec = specs[String(to.params.kind || "")];
+    const access = spec && (await loadAccess());
+    if (!access || !enabled(access, spec) || !holds(access, spec, "draft.create")) return { path: "/" };
+  }
   return true;
 });

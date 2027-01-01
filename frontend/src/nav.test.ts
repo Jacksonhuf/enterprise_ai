@@ -6,7 +6,7 @@ import { listPath, readListState, returnTarget } from "./listState.ts";
 import { graphLayout, graphPageCount, localName, nearbyEdges, objectAttributes, objectRelations, pageEdges, toggleExpanded, visibleSlice, type OntologyEntity } from "./ontology.ts";
 import { accessNotice, APIError, formatError, searchNotice } from "./api.ts";
 import { aliasError, kindIcon, kindListSpec, publishBlocked, termSaveError } from "./forms.ts";
-import { experienceCreate, experienceSave, publishBody } from "./workbenchDraft.ts";
+import { experienceCreate, experienceSave, legacyPublishBody } from "./workbenchDraft.ts";
 import { checkTtlBatch, checkTtlText, classifyTtl } from "./ttl.ts";
 import { dataViewOf, defaultMappingType, factMappingError, filterDataItems, mappedResources, mappingReady, mappingTypeChoices, mappingTypeLabel, physicalSources, sourcePort } from "./data.ts";
 import { pageSlice, updatedWithin } from "./listPage.ts";
@@ -54,7 +54,7 @@ test("list return restores query and rejects external targets", () => {
   });
   assert.equal(experienceCreate("经验", "供应链", "", []), null);
   assert.deepEqual(experienceSave("draft-1", 2, "经验", "supply-chain", "", [])?.references, []);
-  assert.deepEqual(publishBody("draft-1", 2), { draft_id: "draft-1", expected_draft_revision: 2 });
+  assert.deepEqual(legacyPublishBody("draft-1", 2), { draft_id: "draft-1", expected_draft_revision: 2 });
   assert.equal(kindFitsGroup("metrics", "operations"), true);
   assert.equal(kindFitsGroup("metrics", "semantic"), false);
   assert.equal(returnTarget("https://example", "/assets"), "/assets");
