@@ -138,7 +138,8 @@ def published(api, metrics, supply, storage, monkeypatch, request):
                          term_workbench=abc.TermWorkbenchDependencies(lambda: storage, tenant,
                                                                      lambda *_: "user", api.events.append))
             reviews = SimpleNamespace(read_approval=lambda _, target: B2Approval(target, 1, "isolated"))
-        p = api.host.build(model_workbench=deps, metric_workbench=True, metric_authority=authority, **rules,
+        issuer = getattr(getattr(request, "param", None), "issuer", lambda a: a)(authority)
+        p = api.host.build(model_workbench=deps, metric_workbench=True, metric_authority=issuer, **rules,
                            b2=abc.B2Dependencies(lambda: None, reviews), resource_workbench=resources,
                            discovery_scope=SimpleNamespace(asset_ids=lambda token, view: tuple(api.scene.store.assets)),
                            mapping_workbench=abc.MappingDependencies(lambda _: (), Mock(), Mock()),

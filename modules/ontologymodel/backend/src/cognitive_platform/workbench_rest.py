@@ -30,11 +30,13 @@ from .domains.c_resources.c2_fact_evidence import FactRequest
 from .domains.c_resources.c2_model import QueryRequest, ReviewedResultRequest, RuntimeKey
 from . import mapping_workbench as mapping
 from .graph_workbench import GraphQuery
+from .metric_sources import SOURCE_MESSAGES
 from .shared.errors import AuthorizationDenied, InternalCallError
 from .workbench_service import issues
 
 
 _ERRORS = {
+    **{code: (422, message) for code, message in SOURCE_MESSAGES.items()},
     "INVALID_REQUEST": (400, "请核对请求字段和协议版本。"),
     "AUTHENTICATION_REQUIRED": (401, "请重新登录。"),
     "ACTION_DENIED": (403, "无权执行该操作。"),

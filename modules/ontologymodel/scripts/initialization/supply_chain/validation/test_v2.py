@@ -53,6 +53,42 @@ def test_workbench_scope_and_metric_sources(bundle):
     assert metrics["outstanding"]["form"]["source"]["expression"]["op"] == "SUB"
 
 
+def test_p2_integration_paths_and_windows(bundle):
+    files, manifest, data, _, mappings, _ = bundle
+    assert (manifest["version"], manifest["model"]["version"], manifest["batch"]) == (
+        "2.0.0", "1.3.0", "t04-sc-p2-mixed-v2")
+    assert len(json.loads(files["metadata/resources.json"])["resources"]) == 50
+    assert {key for key, spec in mappings.items() if spec["kind"] == "RELATIONAL"} == {
+        "stock-and-purchasing", "fulfilment", "production-and-capacity"}
+    assert sum(len(spec["relationships"]) for spec in mappings.values() if spec["kind"] == "PROPERTY_GRAPH") == 28
+
+    tables = mappings["stock-and-purchasing"]["tables"]
+    for table, expected in {
+        "finished_items": {"finished_item_key": "item_id", "safety_stock": "safety_stock"},
+        "inventory": {"inventory_id": "inventory_id", "source_reported_available": "reported_available",
+                      "snapshot_inbound": "in_transit_qty", "uncovered_reserved_qty": "uncovered_reserved_qty"},
+        "inventory_inbound": {"inbound_key": "inbound_id", "inbound_status": "status",
+                              "in_transit_detail_quantity": "quantity"},
+    }.items():
+        fields = {f["iri"].split("#")[-1]: f["column"] for f in tables[table]["fields"]}
+        assert expected.items() <= fields.items()
+    # The reorder point happens to equal safety stock. Verify the approved property above as well.
+    item, = (row for row in data["finished_items"] if row["item_id"] == "FG_A100")
+    inv, = (row for row in data["inventory"] if row["inventory_id"] == "INV001")
+    assert inv["item_id"] == item["item_id"] and Decimal(inv["available_qty"]) == Decimal(item["safety_stock"]) == 20
+    chip, = (row for row in data["inventory"] if row["inventory_id"] == "INV004")
+    inbound, = (row for row in data["inventory_inbound"] if row["inbound_id"] == "INB001")
+    assert all(chip[k] == inbound[k] for k in ("item_id", "plant_id", "storage_location", "unit"))
+    assert chip["last_updated"] == inbound["observed_at"] and inbound["status"] == "DELAYED"
+    assert Decimal(chip["in_transit_qty"]) == Decimal(inbound["quantity"]) == 100
+    assert Decimal(chip["reported_available"]) == 60
+
+    june = [r for r in data["purchase_orders"] if r["observed_at"] == "2026-06-01 00:00:00"]
+    assert len(june) == len({r["po_id"] for r in june}) == 14
+    assert sum(r["plant_id"] == "P-N" for r in june) == 13
+    assert [r["po_id"] for r in june if r["plant_id"] == "P-S"] == ["PO-06"]
+
+
 def test_package_is_reproducible(bundle, tmp_path):
     files, manifest, data, graph, *_ = bundle
     assert set(manifest["facts"]) == set(init.load("manifest.json")["facts"]) | {

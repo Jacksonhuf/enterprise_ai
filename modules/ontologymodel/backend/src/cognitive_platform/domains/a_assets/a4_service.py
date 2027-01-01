@@ -240,7 +240,8 @@ class A4Service:
         if self._discovery_scope is None:
             raise A4Error("UNAVAILABLE")
         values = observe.need(self._discovery_scope.asset_ids, view)
-        batched = getattr(self._discovery_scope, "batched_discovery", False) is True and view is View.CONSUMER
+        flag = "batched_governance" if view is View.GOVERNANCE else "batched_discovery"
+        batched = getattr(self._discovery_scope, flag, False) is True
         limit = MAX_DISCOVERY_IDS if batched else MAX_CANDIDATES
         if type(values) is not tuple or len(values) > limit or not all(asset_key(value) for value in values):
             raise A4Error("UNAVAILABLE")

@@ -9,7 +9,8 @@ from .domains.a_assets.a6_model import ProfessionalVersion
 from .domains.a_assets.workbench import BindingProof, Candidate, IncompleteDefinition
 from .domains.b_cognition.b2_model import EffectiveMetric, Key, fingerprint
 from .domains.b_cognition.drafts import DraftError
-from .domains.b_cognition.metric_drafts import Facts, MetricForm, Result
+from .domains.b_cognition.metric_drafts import Facts, MetricForm, MetricIssue, Result, stored_metric
+from .metric_sources import SOURCE_MESSAGES
 from .domains.b_cognition.metric_facts import FactProof, fact_definition, validate_fields
 from .metric_fact_ports import collection_plan, config, fact_request, fact_window
 from .domains.b_cognition.metric_reviews import RESULT_REVIEW_PREFIX, ResultProof
@@ -105,15 +106,22 @@ class Publication:
         self.wb = workbench
 
     def prepare(self, evidence, doc):
-        form = MetricForm.model_validate_json(doc.content)
-        mapping_of(form)
+        form, self.snapshot = stored_metric(doc.content)
         key = Key(kind="METRIC", object_id=doc.object_id)
-        row = self.wb.ledger.bound(evidence, self.wb._b2, key, doc, form)
-        if row:
-            return self._candidate(row, form, doc)
-        checks = self.wb.check(evidence, form)
+        # Recover the receipt of a committed A6 operation even if the source is now offline.
+        if self.snapshot or not self.wb.sources:
+            mapping_of(form)
+            row = self.wb.ledger.bound(evidence, self.wb._b2, key, doc, form)
+            if row:
+                return self._candidate(row, form, doc)
+        resolved, checks, proof = self.wb._prepare(evidence, form, snapshot=self.snapshot)
         if checks["issues"]:
+            for issue in checks["issues"]:
+                if issue["code"] in SOURCE_MESSAGES:
+                    raise MetricIssue(issue["path"], issue["code"])
             raise IncompleteDefinition(tuple(i["path"] for i in checks["issues"]))
+        if self.wb.sources and (resolved != form or not self.snapshot or not proof):
+            raise MetricIssue("source", "SOURCE_CHANGED")
         if form.execution_version == 3:
             self.wb.require_support(definition(form))
         elif isinstance(form.source, Facts):
@@ -158,7 +166,15 @@ class Publication:
                 or active["mapping_digest"] != mapping.mapping_digest
                 or active["approval_ref"] != f"a5.release.{mapping.mapping_id}.{mapping.generation}"):
             raise DraftError("BINDING_REQUIRED")
-        proof = wb.ledger.authority.prove(evidence, form, ConfigRef.model_validate(active["config"]))
+        config_ref = ConfigRef.model_validate(active["config"])
+        if config_ref.key != key or self.snapshot and not wb.sources:
+            raise DraftError("BINDING_REQUIRED")
+        if wb.sources:
+            proof, checks = wb.sources.prove(evidence, form, config_ref, workbench=wb)
+            if self.snapshot != fingerprint(proof):
+                raise MetricIssue("source", "SOURCE_CHANGED")
+        else:
+            proof = wb.ledger.authority.prove(evidence, form, config_ref)
         required = FactProof if isinstance(form.source, Facts) else ResultProof
         if form.execution_version == 3:
             required = WindowProof
@@ -171,7 +187,9 @@ class Publication:
             wb.require_support(self.row.definition)
             if proof.mode != form.source.mode:
                 raise DraftError("BINDING_REQUIRED")
-            validate_layout(form, proof, wb.check(evidence, form), wb._mapping(evidence, form, mapping, window=proof))
+            if not wb.sources:
+                checks = wb.check(evidence, form)
+            validate_layout(form, proof, checks, wb._mapping(evidence, form, mapping, window=proof))
         elif isinstance(proof, FactProof):
             wb.require_support(self.row.definition)
             validate_fields(form, wb.check(evidence, form), proof)
@@ -182,7 +200,8 @@ class Publication:
             for part in proof.collections:
                 collection_plan(part)
         event = wb.ledger.bind(evidence, self.row, form, proof, asset, self.doc.base_revision + 1)
-        if wb._mappings.runtime(evidence, key)["current"] != active or wb.check(evidence, form)["issues"]:
+        if (wb._mappings.runtime(evidence, key)["current"] != active
+                or wb._prepare(evidence, form, snapshot=self.snapshot)[1]["issues"]):
             raise DraftError("REVISION_CONFLICT")
         return BindingProof(candidate, active["config"]["digest"], candidate.dependencies,
                             min(event.binding.reviewed.valid_until, event.grant.expires))

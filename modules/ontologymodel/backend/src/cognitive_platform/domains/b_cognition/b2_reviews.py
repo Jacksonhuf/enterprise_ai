@@ -59,7 +59,7 @@ class ReviewAuthority:
             raise AuthorizationDenied()
         return proof
 
-    def read_approval(self, evidence, reference):
+    def verified_decision(self, evidence, reference):
         try:
             if type(reference) is not B2Reference or reference.kind not in ("TERM", "METRIC", "RULE"):
                 return None
@@ -72,6 +72,18 @@ class ReviewAuthority:
                     or self.authorized(evidence, grant, decision) is not True
                     or not decision.decided <= self.clock() < grant.expires):
                 return None
+            return grant, decision
+        except (AuthorizationDenied, B2Error):
+            raise
+        except Exception:
+            return None
+
+    def read_approval(self, evidence, reference):
+        verified = self.verified_decision(evidence, reference)
+        if verified is None:
+            return None
+        _, decision = verified
+        try:
             return self.approval(reference, decision.revision, decision.evidence_ref)
         except (AuthorizationDenied, B2Error):
             raise
