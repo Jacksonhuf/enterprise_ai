@@ -1,0 +1,84 @@
+{
+  "term": {
+    "kind": "B2_TERM",
+    "name": "采购数量",
+    "subject": "PurchaseOrder",
+    "property": "purchase_ordered",
+    "definition": "采购行原始订购数量，含已收部分。",
+    "aliases": [
+      "下单件数",
+      "采购下单量"
+    ]
+  },
+  "quantity": {
+    "kind": "B2_METRIC",
+    "name": "采购行订购件数 · 北厂联调",
+    "definition": "按采购行汇总原始订购件数，含已收部分。仅在同一观察快照下按工厂、物料及采购行解释。",
+    "subject": "PurchaseOrder",
+    "mapping": "stock-and-purchasing",
+    "table": "purchase_orders",
+    "axes": [
+      "plant_id",
+      "item_id",
+      "po_id"
+    ],
+    "aggregate": "SUM",
+    "field": "ordered_quantity",
+    "fixed_dimensions": {
+      "d0": "P-N"
+    },
+    "unit": "EA",
+    "scale": 4,
+    "empty": "UNKNOWN"
+  },
+  "rule": {
+    "kind": "B2_RULE",
+    "name": "采购行达到批量复核线",
+    "definition": "单个采购行订购达到 30 件时提示人工复核。缺依据不作判断。",
+    "subject": "PurchaseOrder",
+    "metric": "quantity",
+    "bindings": {
+      "d0": "plant",
+      "d1": "item",
+      "d2": "po"
+    },
+    "constraint": "SOFT",
+    "operator": "GE",
+    "value": "30.0000",
+    "unit": "EA",
+    "scale": 4
+  },
+  "experience": {
+    "kind": "B31_EXPERIENCE",
+    "name": "大批采购行到货复核经验",
+    "definition": "以单行原始订购量识别需人工复核的采购行，结合收货情况说明下一步。",
+    "references": [
+      "PurchaseOrder",
+      "quantity",
+      "rule"
+    ],
+    "sections": {
+      "background": [
+        "核对",
+        "@PurchaseOrder",
+        "时，区分原始订购量、累计收货量和未收量。"
+      ],
+      "insights": [
+        "先查看",
+        "@quantity",
+        "，再核同一行累计已收数量。即使已有收货仍按原订购量判断，并检查预计到货日和剩余未收数量。"
+      ],
+      "applicability": [
+        "工厂、物料、采购行键和观察快照一致，且",
+        "@rule",
+        "的正式判断为满足时，提示人工复核。"
+      ],
+      "limitations": [
+        "缺证或跨厂时先核实。已取消的行先查状态。达到提示线不代表逾期、违规或必须催交，不自动修改订单。"
+      ],
+      "sources": [
+        "供应链 P2 采购订单观察快照及本次联调约定的人工复核标准。"
+      ]
+    }
+  }
+}

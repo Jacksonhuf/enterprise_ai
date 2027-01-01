@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "name": "供应链综合认知助手-平台联调",
+  "description": "供应链 P2 · 两册联调 · 指定模型 · 历史快照",
+  "model_id": "p2-handbook-live",
+  "prompt": "system.md",
+  "plants": [
+    "PLANT1",
+    "P-N"
+  ],
+  "conversation_defaults": {
+    "welcome": "请说明业务对象、工厂和时间。当前使用供应链 P2 历史快照。",
+    "suggested_questions": [
+      "四月 PLANT1 的 A100 还有多少？",
+      "北厂六月战略客户准时交付率是多少？",
+      "北厂 M002 的 PO-02 应怎样复核到货？请说明原因和下一步。"
+    ]
+  },
+  "assets": [
+    "B35_ACTION",
+    "B32_METHOD",
+    "B34_DECISION",
+    "B31_EXPERIENCE",
+    "B33_JUDGMENT",
+    "supply-chain",
+    "coverage",
+    "reserve",
+    "safety",
+    "promise",
+    "receipt",
+    "batch",
+    "delay",
+    "arrival",
+    "BOMHeader",
+    "Supplier",
+    "CustomerOrder",
+    "WorkCenter",
+    "WorkOrderBOMFreeze",
+    "OperationDependency",
+    "Inventory",
+    "AlternativeItem",
+    "ProductionOrder",
+    "PurchaseETAObservation",
+    "PurchaseOrder",
+    "available",
+    "reserved",
+    "onhand",
+    "outstanding",
+    "otd",
+    "ordered",
+    "term",
+    "quantity",
+    "rule",
+    "experience"
+  ]
+}
