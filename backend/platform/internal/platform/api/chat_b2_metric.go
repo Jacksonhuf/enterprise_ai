@@ -219,7 +219,7 @@ func (s *Server) executeValidationMetric(
 		"payload": map[string]any{
 			"parameters": map[string]any{"order_id": order, "target_quantity": quantity},
 		},
-		"execution_options": map[string]int{"max_rows": 100, "timeout_ms": cognitive.B2ExecutionTimeoutMS},
+		"execution_options": map[string]int{"max_rows": 100},
 		"principal_context": executionPrincipalContext(p),
 		"correlation_context": map[string]string{
 			"turn_id": turn, "application_release_id": release.ID,

@@ -216,17 +216,6 @@ func uncertainDispatch(err error) bool {
 
 // Only execution operations are journaled. Catalog/context reads remain read-only.
 func (t *serviceTool) dispatchExecution(ctx context.Context, operation, kind, resourceID, path string, body any, key, toolName string) (json.RawMessage, error) {
-	// Set the budget before the digest so recovery replays the same request.
-	if task, ok := body.(map[string]any); ok && operation == "DIRECT_EXECUTION" {
-		switch task["capability_type"] {
-		case "BASIC_METRIC", "BASIC_RULE":
-			if opts, ok := task["execution_options"].(map[string]int); ok && opts != nil {
-				if _, set := opts["timeout_ms"]; !set {
-					opts["timeout_ms"] = cognitive.B2ExecutionTimeoutMS
-				}
-			}
-		}
-	}
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, err

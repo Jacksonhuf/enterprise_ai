@@ -4,7 +4,6 @@ import (
 	"fmt"
 	api "github.com/Tencent/WeKnora/internal/platform/api"
 	app "github.com/Tencent/WeKnora/internal/platform/applications"
-	"github.com/Tencent/WeKnora/internal/platform/connectors/cognitive"
 	"net/http"
 )
 
@@ -27,8 +26,7 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request, p map[string]an
 			Purpose     string `json:"purpose"`
 		} `json:"principal_context"`
 		Options struct {
-			MaxRows   *int `json:"max_rows"`
-			TimeoutMS *int `json:"timeout_ms"`
+			MaxRows *int `json:"max_rows"`
 		} `json:"execution_options"`
 		Correlation struct {
 			Turn    string `json:"turn_id"`
@@ -54,10 +52,6 @@ func (s *Server) execute(w http.ResponseWriter, r *http.Request, p map[string]an
 	}
 	if in.Payload.Parameters.Order != "SO1002" || (in.Options.MaxRows != nil && (*in.Options.MaxRows < 1 || *in.Options.MaxRows > 1000)) || in.Correlation.Turn != p["turn_id"] || in.Correlation.Release != p["application_release_id"] || in.Correlation.Message == "" || in.Correlation.Tool == "" {
 		errResponse(w, 400, "INVALID_REQUEST", "执行参数或关联不匹配")
-		return
-	}
-	if ms := in.Options.TimeoutMS; ms != nil && (*ms < 100 || *ms > cognitive.B2ExecutionTimeoutMS) {
-		errResponse(w, 400, "RESOURCE_LIMIT_EXCEEDED", "执行超时预算超出允许范围")
 		return
 	}
 	if s.authorize(r, "ASSET", in.Target.AssetID, "execution.invoke") != nil || s.authorize(r, "ASSET", in.Target.AssetID, "asset.context.read") != nil {
