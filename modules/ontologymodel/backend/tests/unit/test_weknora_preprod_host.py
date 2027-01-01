@@ -525,3 +525,59 @@ def test_explicit_policy_binds_c2_runtime_and_execution_dependency(config) -> No
         principal,
         AccessRequest("c2.query", "c2.runtime", scopes | {"a5/mapping/other"}),
     ) is None
+
+
+def test_explicit_policy_grants_supply_chain_professional_reads(config) -> None:
+    rows = {
+        ASSET: {"module_code": "B3", "object_type": "EXPERIENCE", "object_id": "experience-one", "domain_key": ""},
+    }
+
+    class Cursor:
+        def execute(self, _sql, params):
+            self.row = rows.get(params[0])
+
+        def fetchone(self):
+            return self.row
+
+    class Connection:
+        def cursor(self, dictionary=False):
+            return Cursor()
+
+        def close(self):
+            return None
+
+    policy = ExplicitGrantPolicy(config.policy_file, lambda: Connection())
+    principal = Principal(PrincipalKind.USER, f"3/{OWNER}")
+    scopes = frozenset({"b3/B3.1/experience-one", "b3/B3.1/experience-one/version/1", "b3/domain/supply-chain"})
+    assert policy.grant(principal, AccessRequest("b3.read", "b3.knowledge", scopes)) is not None
+    method_scopes = frozenset({"b32/method/experience-one", "b32/method/experience-one/version/1", "b32/domain/supply-chain"})
+    assert policy.grant(principal, AccessRequest("b32.read", "b32.method", method_scopes)) is None
+
+
+def test_b3_review_lookup_uses_lifecycle_kind_names() -> None:
+    seen = {}
+
+    class Cursor:
+        def execute(self, _sql, params):
+            seen["kind"] = params[0]
+
+        def fetchone(self):
+            return {
+                "professional_version": "1",
+                "version_digest": "d" * 64,
+                "review_revision": 1,
+                "review_ref": "review-one",
+                "activated_revision": 1,
+            }
+
+    class Connection:
+        def cursor(self, dictionary=False):
+            return Cursor()
+
+        def close(self):
+            return None
+
+    reference = SimpleNamespace(kind="B3.1", object_id="experience-one", revision=1, digest="d" * 64)
+    approval = weknora_preprod_host.A6ProfessionalReviews(lambda: Connection()).b3(None, reference)
+    assert seen["kind"] == "B31_EXPERIENCE"
+    assert approval is not None and approval.evidence_ref == "review-one"
