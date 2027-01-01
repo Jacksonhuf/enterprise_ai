@@ -32,12 +32,12 @@ LABELS = dict(plant_id="工厂", item_id="物料", storage_location="库位", po
 
 
 class Metrics(WorkbenchHost):
-    def setup(self, group):
-        self.release = r = Release(self)
+    def setup(self, group, *, release=None, catalog=None):
+        self.release = r = release or Release(self)
         r.run("verify", group)
         cfg = self.cfg = r.configs[group]
         e = self.evidence
-        self.allow("c2.query", "c2.runtime", "a1/asset/" + ac.ASSET, "a5/mapping/" + cfg.ref.key.mapping_id)
+        self.allow("c2.query", "c2.runtime", "a1/asset/" + self.model_asset, "a5/mapping/" + cfg.ref.key.mapping_id)
         closed = SimpleNamespace(resolve=unavailable, record=unavailable, load=unavailable)
         connect = self.connect
         b2 = lambda: connect("b2")
@@ -51,7 +51,7 @@ class Metrics(WorkbenchHost):
             confirmation_authority=PublicationConfirmations(self), scope_authority=closed, audit_port=closed,
             c2_limits=LIMITS, resource_workbench=r.resources,
             mapping_workbench=abc.MappingDependencies(lambda _: (cfg.ref.key.mapping_id,), closed, closed),
-            b2=abc.B2Dependencies(b2, SimpleNamespace(read_approval=lambda *_: None)),
+            **(catalog or dict(b2=abc.B2Dependencies(b2, SimpleNamespace(read_approval=lambda *_: None)))),
             model_workbench=abc.ModelWorkbenchDependencies(b2, lambda _: DOMAIN, lambda *_: "供应链演示负责人",
                                                            self.trace.append),
             metric_workbench=True, metric_authority=self, program_support=metric_program, window_ports=self)
@@ -124,7 +124,7 @@ class Metrics(WorkbenchHost):
         pk = obj["key"]
         context = self.authenticate(evidence)
         rt.AccessControl(self, self).authorize(evidence, rt.AccessRequest("c2.query", "c2.runtime", frozenset((
-            "a1/asset/" + ac.ASSET, "a5/mapping/" + cfg.ref.key.mapping_id))))
+            "a1/asset/" + self.model_asset, "a5/mapping/" + cfg.ref.key.mapping_id))))
         stamp = {"inventory": "last_updated", "purchase_orders": "observed_at"}.get(table)
         keys = {obj["template"].format(**{pk: row[pk]}): row for row in self.data[table]
                 if not stamp or row[stamp] in ("2026-04-02 08:00:00", "2026-06-01 00:00:00")}
@@ -181,7 +181,7 @@ class Metrics(WorkbenchHost):
         role = "COMMITTED_DATE" if result else "REQUESTED_DATE" if table == "customer_orders" else "SNAPSHOT"
         requested = MetricSlice(date_role=role, grain="month" if result else "row", unit=form.unit,
                                 start=date(2026, 6 if result else 4, 1), end=date(2026, 7 if result else 9, 1))
-        proof = WindowProof(form_digest=digest, mode=form.source.mode, config_asset=ac.ASSET,
+        proof = WindowProof(form_digest=digest, mode=form.source.mode, config_asset=self.model_asset,
                             config_revision=1, config_digest=config.digest, requested=requested,
                             observation="t04-sc-p2-mixed-v2", batch=form.source.batch if result else table,
                             period="MONTH" if result else "WHOLE", labels=labels, collections=(part,),
@@ -211,7 +211,7 @@ class Metrics(WorkbenchHost):
     def record(self, evidence, request, record):
         require(self.authenticate(evidence) and request.config == self.cfg.ref, "Unexpected request")
         ref = "p2.window." + uuid4().hex
-        ac.persist(STORE / (ref + ".dpapi"), dict(**record, operator=self.binding["operator"]))
+        ac.persist(self.receipt_dir / (ref + ".dpapi"), dict(**record, operator=self.binding["operator"]))
         return dict(**record, evidence_ref=ref)
 
     def install(self, code, form, mode):
@@ -221,7 +221,7 @@ class Metrics(WorkbenchHost):
         if mode == "check":
             return
         key = "p2-metric-" + code
-        receipt = STORE / (key + ".dpapi")
+        receipt = self.receipt_dir / (key + ".dpapi")
         if not receipt.exists() and self.writing:
             doc = wb.save(e, MetricSave.model_validate(form.model_dump(exclude_none=True)),
                           key=key + "-save", rid=uuid4().hex)
