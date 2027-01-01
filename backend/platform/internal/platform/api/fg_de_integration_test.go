@@ -192,8 +192,16 @@ func runSO1002Chain(t *testing.T, f *fixture) {
 		t.Fatal("missing execution_id from D/E chain")
 	}
 	mid := answer["id"].(string)
-	evidence := "/api/v1/cognitive/evidence/" + eid + "?session_id=" + id + "&message_id=" + mid
-	f.request("demo-user", "GET", evidence, nil, 200)
+	path := "/api/v1/cognitive/evidence/" + eid
+	query := "?session_id=" + id + "&message_id=" + mid
+	evidence := decode(t, f.request("demo-user", "GET", path+query, nil, 200))
+	graph := decode(t, f.request("demo-user", "GET", path+"/graph"+query, nil, 200))
+	refs, _ := graph["evidence_refs"].([]any)
+	if evidence["execution_id"] != eid || graph["execution_id"] != eid || graph["read_only"] != true || len(refs) == 0 {
+		t.Fatal("missing or mismatched execution evidence")
+	}
+	f.request("demo-user", "GET", path+"/graph"+query+"-other", nil, 404)
+	f.request("demo-outsider", "GET", path+"/graph"+query, nil, 404)
 }
 
 func runExtendedContractCapture(t *testing.T, f *fixture) {

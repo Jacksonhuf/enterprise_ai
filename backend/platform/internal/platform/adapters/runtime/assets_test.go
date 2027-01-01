@@ -229,7 +229,8 @@ func TestCognitiveExecuteAcceptsA4MetricAssetID(t *testing.T) {
 			Preconditions    any            `json:"preconditions"`
 		}
 		if json.NewDecoder(r.Body).Decode(&body) != nil || body.Capability != "BASIC_METRIC" || body.Target.ID != asset ||
-			body.ExecutionOptions["max_rows"] != float64(100) || body.PrincipalContext["actor_user_id"] != "demo-user" ||
+			body.ExecutionOptions["max_rows"] != float64(100) || body.ExecutionOptions["timeout_ms"] != float64(30000) ||
+			body.PrincipalContext["actor_user_id"] != "demo-user" ||
 			body.Preconditions != nil {
 			t.Errorf("unexpected metric body for A4 asset: %+v", body)
 		}

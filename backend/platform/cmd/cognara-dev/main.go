@@ -101,8 +101,12 @@ func main() {
 	if *cognitiveURL != "" {
 		baseURL = *cognitiveURL
 	}
-	client := &cognitive.Client{BaseURL: baseURL, ServiceToken: token, SigningKey: key,
-		HTTP: &http.Client{Timeout: *cognitiveTimeout}}
+	client := &cognitive.Client{BaseURL: baseURL, ServiceToken: token, SigningKey: key}
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "cognitive-timeout" {
+			client.HTTP = &http.Client{Timeout: *cognitiveTimeout}
+		}
+	})
 	models, err := agentruntime.Load(*modelConfig)
 	if err != nil {
 		log.Fatal(err)
