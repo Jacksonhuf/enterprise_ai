@@ -713,6 +713,35 @@ class DirectExecutionContractTests(unittest.TestCase):
         )
         handle.assert_not_called()
 
+    def test_direct_budget_is_resolved_without_changing_the_request(self):
+        from app import d1
+        from app.fg_context import authorization, planning_service_step
+
+        def budget(capability, **options):
+            env = {"capability_type": capability, "target": {}, "execution_options": dict(options)}
+            ctx = {"asset": {}}
+            d1._c_limit(env, ctx)
+            resolved = d1._resolved(env, ctx)
+            self.assertEqual(resolved["envelope"]["execution_options"], options)
+            return resolved["timeout_ms"]
+
+        self.assertEqual(budget("BASIC_METRIC"), 5000)
+        token = authorization.set(object())
+        try:
+            for capability in ("BASIC_METRIC", "BASIC_RULE"):
+                self.assertEqual(budget(capability), 30000)
+                self.assertEqual(budget(capability, timeout_ms=8000), 8000)
+                with self.assertRaises(DeError):
+                    budget(capability, timeout_ms=30001)
+            self.assertEqual(budget("GRAPH_QUERY"), 5000)
+            step = planning_service_step.set(("asset", "rule"))
+            try:
+                self.assertEqual(budget("BASIC_RULE"), 5000)
+            finally:
+                planning_service_step.reset(step)
+        finally:
+            authorization.reset(token)
+
     def test_max_rows_is_normalized_and_ambiguous_limit_is_rejected(self):
         captured = {}
 

@@ -36,9 +36,10 @@ class WindowReceipt(Record):
     coverage: tuple[Digest, ...]
 
 
-def read_window(ports, evidence, request, proof, query_digest):
+def read_window(ports, evidence, request, proof, query_digest, *, scoped=False):
     """The reader and recorder are trusted C ports. G1 covers the full bounded window."""
-    result = WindowRead.model_validate(ports.read(evidence, request))
+    rows = ports.read(evidence, request, proof=proof) if scoped else ports.read(evidence, request)
+    result = WindowRead.model_validate(rows)
     if (not result.complete or result.request_digest != request.request_digest
             or result.batch != request.batch or result.observation != request.observation
             or result.collections.keys() != {p.name for p in proof.collections}

@@ -217,8 +217,12 @@ class MetricReviews(DefinitionReviews):
             metric = EffectiveMetric(reference=professional.grant.reference, asset_id=asset_id,
                                      lifecycle_revision=next_revision, review_revision=1,
                                      review_ref=fingerprint(professional))
-            binding = make_binding(form, proof, metric, prior.binding.reviewed.valid_from if prior else datetime.now(UTC),
-                                   professional.grant.expires)
+            # The reviewer must be able to approve exactly the same V3 candidate on retry.
+            # Use the persisted definition timestamp. Source approval and A6 activation
+            # are still independently required before any execution.
+            start = prior.binding.reviewed.valid_from if prior else (
+                professional.decided if isinstance(proof, metric_program.WindowProof) else datetime.now(UTC))
+            binding = make_binding(form, proof, metric, start, professional.grant.expires)
             if professional.form_json != canonical(form) or binding.reviewed.valid_until <= datetime.now(UTC):
                 raise B2Error("BINDING_REQUIRED")
             self.authorize_read(evidence, binding, proof)

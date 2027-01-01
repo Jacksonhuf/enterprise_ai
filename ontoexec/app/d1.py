@@ -296,7 +296,12 @@ def _c_auth(env: dict, ctx: dict) -> str:
 def _c_limit(env: dict, ctx: dict) -> str:
     opts = env.get("execution_options") or {}
     limit = opts.get("limit", 100)
-    timeout = opts.get("timeout_ms", 5000)
+    from .fg_context import authorization, planning_service_step
+
+    # Keep the v0.3 wire request and the stored idempotency envelope unchanged.
+    direct_b2 = (env.get("capability_type") in ("BASIC_METRIC", "BASIC_RULE")
+                 and authorization.get() is not None and planning_service_step.get() is None)
+    timeout = opts.get("timeout_ms", MAX_TIMEOUT if direct_b2 else 5000)
     if type(limit) is not int or type(timeout) is not int:
         raise DeError("INVALID_REQUEST", "limit 和 timeout_ms 必须为整数",
                       detail={"limit": limit, "timeout_ms": timeout})
@@ -306,6 +311,7 @@ def _c_limit(env: dict, ctx: dict) -> str:
     if timeout < 100 or timeout > MAX_TIMEOUT:
         raise DeError("RESOURCE_LIMIT_EXCEEDED", f"timeout_ms 超过上限 {MAX_TIMEOUT}",
                       detail={"timeout_ms": timeout})
+    ctx["timeout_ms"] = timeout
     return f"limit={limit}, timeout={timeout}ms，均在约束内"
 
 
@@ -348,7 +354,7 @@ def _resolved(env: dict, ctx: dict) -> dict[str, Any]:
         "obligations": decision.get("obligations") or [],
         "policy_id": decision.get("policy_id"),
         "limit": int(opts.get("limit", 100)),
-        "timeout_ms": int(opts.get("timeout_ms", 5000)),
+        "timeout_ms": ctx["timeout_ms"],
     }
 
 

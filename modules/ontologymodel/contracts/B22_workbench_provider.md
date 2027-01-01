@@ -21,6 +21,29 @@ ABC 专用增量。由可信宿主在 build_abc_providers 显式传 metric_workb
 
 新建省略选择器。修改稿件同时提供 draft_id 和 expected_draft_revision，按**完整表单**替换。编辑已生效指标时，先按 asset_id、revision、digest、lifecycle_revision 回读，首次保存把该四元组放在 base。后续传稿号与稿修订。缺少可逆编辑信息的旧版本保留 original，自动带入基本信息，待作者确认主体、日期和来源，不推断映射或改写正式内容。
 
+## 专题一 从已审核来源发布新指标
+
+**F05 正常操作不增加输入、确认或成功弹窗。** 仍用原有八个接口。选统计主体和业务口径后，明细提交结构化计算定义、条件、所选分析维度和日期选择。直读提交精确资源、度量、该度量的维度选择（无维度传空数组）和适用日期。保留“查看数据映射”。无须填写单位、小数位、技术映射、行键、批次或审核证明。切换度量或重写公式时，重新提交业务选择，清除前一来源自动带出的依赖值。显式提交的口径若与来源冲突会阻止发布。
+
+- `check` 和 `save` 只读授权元数据，不取业务行。后台匹配获准的单资源窗口，核对 B1 引用、C1 结构摘要及完整唯一键、A5 已发布版本和 C2 活动配置，生成 V3 定义。检查通过仍是工作稿。草稿正文内部保存来源证明摘要，禁止客户端传入或把它当作审核凭证。
+- `save` 可返回 HTTP 200、`check_status=INCOMPLETE`。保留稿号和修订，显示 `issues[].message`，无消息按 `path/code` 定位，停止自动连发。修正并重新保存后才可继续。若直接发布被拒，使用现有错误窗口显示 `error.message` 和 `error.issues[].path/code`。不得将草稿标为已生效。原有 403、409、503 和脱敏回读处理见下文。
+- `publish` 复核同一快照，分别验证定义审核、来源审核与 A6 生效权限。仅成功后按正式 base 回读。已提交但回执丢失时沿用原键恢复。A4、D 继续消费正式版本，执行前后复核授权和来源，C2 对实际取数核对完整性、行数、摘要、行键、批次和证据。F 不传查询语句或自选物理字段。
+
+| 来源问题（发布时 HTTP 422） | 处理 |
+|---|---|
+| SOURCE_MISSING、SOURCE_AMBIGUOUS | 无唯一授权来源。核对主体、度量和映射，联系数据负责人检查审批范围 |
+| SOURCE_FIELD、SOURCE_MEASURE、SOURCE_GRAIN、SOURCE_TIME | 核对属性、计算方式、维度、粒度和统计日期，禁止猜测多表关联 |
+| SOURCE_UNIT、SOURCE_PRECISION | 核对公式及度量口径，由来源负责人完善元数据 |
+| SOURCE_CHANGED、SOURCE_EXPIRED、SOURCE_MISMATCH | 核对批次、结构、授权有效期和运行配置，重新检查并保存 |
+
+### ABC 受信装配与范围
+
+经 [WindowAuthority 与 SourceWindow](../backend/src/cognitive_platform/metric_sources.py) 接入。宿主向 `build_abc_providers` 传 `metric_authority=WindowAuthority(approvals, catalog)`、D 的 `program_support` 和 C2 的 `window_ports`。沿用现有 B2、模型、资源、映射工作台和双身份策略。未装配时保留原有流程。该路径不自动改变供应链安装器及已发布版本。
+
+1. `approvals.grant_for/authorized` 负责签发和复核精确版本授权。`catalog(evidence)` 只返回当前租户、用户及应用可用、已核准的来源快照。按 B1 主体、模式和已选映射或资源缩小候选范围。每份快照独立于指标名、公式摘要和预置答案，包含精确版本、度量单位及输出精度、允许的聚合、条件列、分组与过滤白名单、时间范围、行键、数据范围、批次、观察标识、行数、摘要和固定到期时间。相同快照应稳定复现，禁止在每次读取时顺延到期时间。
+2. FACTS 支持单类直接属性和已核准聚合、同单位加减、常量缩放。计数为无量纲整数。不能唯一推导的新单位、跨集合推算和跨对象路径不自动批准。RESULT 采用已审核的粒度、固定条件和合并策略，按策略检查贡献列和不重叠证明。业务人员选择的日期和分析维度仍需匹配。
+3. `window_ports.read/record` 接入已有 [C2 窗口契约](../backend/src/cognitive_platform/domains/c_resources/c2_metric_window.py)，按配置、批次、观察标识和审核引用定位完整窗口。集合名取 A5 根项 ID，行保留物理键，明细字段按 A5 数据项 ID、结果按物理列名取值。不能沿用仅按预置指标摘要放行的读取器。已发布旧版的读取与回退须在切换前验证。
+
 ## 表单与引用
 
 最小新建请求如下。

@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from cognitive_platform.domains.c_resources.c2_model import Query, QueryRequest
+from cognitive_platform.domains.a_assets.a6_model import ConsumerDependency
+from cognitive_platform.domains.g_governance.access_control import AccessControl, Grant
 from cognitive_platform.preprod_c2 import PreprodC2ConfigurationError
 from cognitive_platform.preprod_c2_registry import PreprodC2Registry
 from cognitive_platform.shared.security_context import CallMode, Principal, PrincipalKind, SecurityContext
@@ -44,3 +46,54 @@ def test_registry_does_not_merge_app_or_config_authority(tmp_path):
     assert registry.deployment_resolver.resolve(SimpleNamespace(ref=forged.config), None) is None
     with pytest.raises(PreprodC2ConfigurationError, match="distinct"):
         PreprodC2Registry.load([files[0], files[0]], lambda: None)
+
+
+def test_three_mappings_for_one_model_require_exact_config_and_dependency(tmp_path):
+    files = []
+    for i, group in enumerate(("stock", "fulfilment", "production"), start=1):
+        row = manifest_payload(tmp_path)
+        row["mapping_id"] = row["config"]["key"]["mapping_id"] = group
+        row["binding"]["config"] = row["config"]
+        row["query_id"] = group
+        row["dependency_revision"] = str(i) * 64
+        row["scope"]["applications"] = ["3/" + group]
+        file = tmp_path / group
+        file.write_text(json.dumps(row), encoding="utf-8")
+        files.append(file)
+    registry = PreprodC2Registry.load(files, lambda: pytest.fail("no database required"))
+    version = SimpleNamespace(asset_id=row["asset_id"])
+    assert registry.execution_references.read(object(), version) is None
+    user = Principal(PrincipalKind.USER, "3/fixture-user")
+    for port in registry._ports:
+        group = port.manifest.mapping_id
+        ctx = SecurityContext(CallMode.DELEGATED, user, Principal(PrincipalKind.APPLICATION, "3/" + group), "test")
+        for other in registry._ports:
+            request = QueryRequest(config=other.manifest.config, call_id="call",
+                                   query=Query(object_item="customer-order", operation="COUNT"))
+            scope = registry.scope_authority.resolve(object(), ctx, request)
+            assert (scope is not None) == (other is port)
+        port.proof_ref = lambda *args, name=group: name
+    dep = ConsumerDependency("be08.query", "fulfilment", "2" * 64)
+    assert registry.proof_ref(object(), dep, version) == "fulfilment"
+    stale = ConsumerDependency("be08.query", "fulfilment", "1" * 64)
+    assert registry.proof_ref(object(), stale, version) is None
+    # The caller cannot choose a runtime just by supplying an asset ID.
+    client = Principal(PrincipalKind.APPLICATION, "3/stock")
+    identity = SimpleNamespace(authenticate=lambda _: SecurityContext(CallMode.DELEGATED, user, client, "test"))
+    allowed = {user: {"stock", "fulfilment"}, client: {"stock", "production"}}
+
+    def grant(principal, request):
+        if any("a5/mapping/" + mid in request.scope for mid in allowed[principal]):
+            return Grant(principal, request.action, request.resource, request.scope)
+
+    access = AccessControl(identity, SimpleNamespace(grant=grant))
+    scoped = PreprodC2Registry(registry._ports, access=access)
+    for port in scoped._ports:
+        port.read_execution_references = lambda *args, mid=port.manifest.mapping_id: mid
+    assert scoped.execution_references.read(object(), version) == "stock"
+    allowed[client].add("fulfilment")
+    assert scoped.execution_references.read(object(), version) is None
+    allowed[client].clear()
+    assert scoped.execution_references.read(object(), version) is None
+    with pytest.raises(PreprodC2ConfigurationError, match="distinct"):
+        PreprodC2Registry.load(files + files[:1], lambda: None)

@@ -217,6 +217,8 @@ def april_balance(data, request, *, protect_safety):
     """Independent arithmetic control. No substitution, promise, scheduling or allocation."""
     from ..business_data.april import AS_OF, PLANT
 
+    if not isinstance(request.get("order"), str) or not request["order"].strip():
+        raise ValueError("ORDER_REQUIRED")
     orders = [row for row in data["customer_orders"] if row["order_id"] == request["order"]
               and row["plant_id"] == PLANT and row["created_at"] <= AS_OF]
     if len(orders) != 1:

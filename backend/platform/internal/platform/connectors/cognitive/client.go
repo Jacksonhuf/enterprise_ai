@@ -14,6 +14,9 @@ import (
 	"github.com/Tencent/WeKnora/internal/platform/governance"
 )
 
+// B2ExecutionTimeoutMS is D's maximum budget for a direct metric or rule call.
+const B2ExecutionTimeoutMS = 30000
+
 type Client struct {
 	BaseURL                 string
 	ServiceToken            string
@@ -66,6 +69,12 @@ func (c *Client) Do(ctx context.Context, p governance.Principal, method, path st
 	h := http.Client{Timeout: 15 * time.Second}
 	if c.HTTP != nil {
 		h = *c.HTTP
+	} else if task, ok := body.(map[string]any); ok && path == "/internal/v1/executions" {
+		switch task["capability_type"] {
+		case "BASIC_METRIC", "BASIC_RULE":
+			// Allow D's 30s budget plus transport and receipt handling.
+			h.Timeout = B2ExecutionTimeoutMS*time.Millisecond + 5*time.Second
+		}
 	}
 	// Service credentials and signed delegation are scoped to the configured provider.
 	h.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

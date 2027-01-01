@@ -2,8 +2,10 @@ package runtime
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	agentloop "github.com/Tencent/WeKnora/internal/platform/agent"
 	"github.com/Tencent/WeKnora/internal/platform/llm/chat"
@@ -88,6 +90,18 @@ type chatLoopModel struct {
 	inner chat.Chat
 }
 
+// Providers may restart call numbering on every turn. Use the same scoped ID
+// throughout the loop, journal and recovery, without masking empty or duplicate IDs.
+func (m *chatLoopModel) callID(raw string) string {
+	id := strings.TrimSpace(raw)
+	run, ok := m.inner.(*continuationModel)
+	if !ok || run.tool == nil || id == "" || run.tool.request.Principal.TurnID == "" {
+		return id
+	}
+	sum := sha256.Sum256([]byte(run.tool.request.Principal.TurnID + "\x00" + id))
+	return fmt.Sprintf("call_%x", sum[:16])
+}
+
 func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest) (agentloop.ModelResponse, error) {
 	messages := make([]chat.Message, 0, len(request.Messages))
 	for _, message := range request.Messages {
@@ -138,7 +152,7 @@ func (m *chatLoopModel) Chat(ctx context.Context, request agentloop.ModelRequest
 			calls = calls[:0]
 			for _, call := range event.ToolCalls {
 				calls = append(calls, agentloop.ToolCall{
-					ID: call.ID, Name: call.Function.Name, Arguments: json.RawMessage(call.Function.Arguments),
+					ID: m.callID(call.ID), Name: call.Function.Name, Arguments: json.RawMessage(call.Function.Arguments),
 				})
 			}
 		}

@@ -10,11 +10,13 @@ from .domains.a_assets.a6_model import LifecycleStatus
 from .domains.a_assets.workbench import Workbench
 from .domains.b_cognition.b1_browser import PackageSelector
 from .domains.b_cognition.b1_references import ValidateReference
-from .domains.b_cognition.b2_model import B2Reference
+from .domains.b_cognition.b2_model import B2Reference, fingerprint
 from .domains.b_cognition.draft_mysql import MySQLRepository
 from .domains.b_cognition.drafts import Draft, DraftError
 from .domains.b_cognition.metric_checks import MetricCheck
-from .domains.b_cognition.metric_drafts import KIND, Facts, MetricBase, MetricDrafts, MetricForm, MetricIssue, Result
+from .domains.b_cognition.metric_drafts import (
+    KIND, Facts, MetricBase, MetricDrafts, MetricForm, MetricIssue, Result, stored_metric,
+)
 from .domains.b_cognition.metric_facts import FactProof
 from .domains.b_cognition.metric_reviews import definition
 from .domains.b_cognition.metric_program import WindowProof
@@ -23,6 +25,8 @@ from .domains.c_resources.c1_inputs import Selection
 from .domains.c_resources.c2_model import ReviewedResultRequest
 from .mapping_workbench import Lookup
 from .metric_publication import Publication, selection_info
+from .metric_sources import SOURCE_MESSAGES, WindowAuthority
+from .professional_sources import PlantWindows
 from .metric_fact_ports import config, fact_request
 from .term_sources import TermSources, page
 from .shared.errors import AuthorizationDenied, InternalCallError
@@ -43,6 +47,9 @@ class MetricWorkbench:
         self._models, self._resources, self._mappings = models, resources, mappings
         self._assets, self._effective, self._b2 = assets, effective, b2
         self._lifecycle, self.ledger = lifecycle, ledger
+        self.sources = ledger.authority if ledger and isinstance(ledger.authority, WindowAuthority) else None
+        if self.sources and (not program_support or not window_ports):
+            raise ValueError("Reviewed source catalog requires V3 execution and C2 window ports")
         self._options = dict(tenant_for=deps.tenant_for, **providers)
         self._repository = MySQLRepository(deps.connect)
         self._drafts = self._publisher().drafts if ledger else MetricDrafts(
@@ -101,7 +108,8 @@ class MetricWorkbench:
             form = MetricForm.model_validate_json(event.form_json)
             model = self._b2.metric_definition(evidence, ref)
             self.require_support(model)
-            checks = self.check(evidence, form)
+            # Execution is pinned to the recorded proof. Candidate discovery is for authoring only.
+            checks = self._inspect(evidence, form)
             if (model != definition(form) or event.binding.metric.lifecycle_revision != base.lifecycle_revision
                     or checks["issues"]):
                 raise DraftError("REVISION_CONFLICT")
@@ -118,11 +126,15 @@ class MetricWorkbench:
                     or active["approval_ref"] != f"a5.release.{mapping.mapping_id}.{mapping.generation}"
                     or active["mapping_digest"] != mapping.mapping_digest):
                 raise DraftError("REVISION_CONFLICT")
+            window = proof.model_dump(mode="json", exclude={"valid_until", "collections"})
+            if isinstance(self.window_ports, PlantWindows):
+                window["fixed_dimensions"] = self.window_ports.fixed_dimensions(
+                    evidence, request, proof, form.source.dimensions)
             return dict(mode=proof.mode, base=base.model_dump(), metric=ref.model_dump(), request=request,
                         program=model.program.model_dump(mode="json"), datatype=form.output, scale=model.program.scale,
                         requested=proof.requested.model_dump(mode="json"), review_ref=plan.review_ref,
                         batch=proof.batch, observation=proof.observation,
-                        window=proof.model_dump(mode="json", exclude={"valid_until", "collections"}),
+                        window=window,
                         layout=[dict(name=p.name, fields=p.fields, keys=list(p.keys)) for p in proof.collections],
                         types={f["path"]: f["datatype"] for f in checks["fields"]})
         if event.purpose == "FACTS":
@@ -165,7 +177,8 @@ class MetricWorkbench:
         if task["request"] != request or not task.get("program"):
             raise DraftError("REVISION_CONFLICT")
         event = self.ledger.pair(evidence, B2Reference.model_validate(task["metric"]))
-        rows, receipt = read_window(self.window_ports, evidence, request, event.proof, query_digest)
+        rows, receipt = read_window(self.window_ports, evidence, request, event.proof, query_digest,
+                                    scoped=isinstance(self.window_ports, PlantWindows))
         if self.metric_task(evidence, base, request.call_id) != task:
             raise DraftError("REVISION_CONFLICT")
         return rows, receipt
@@ -252,7 +265,7 @@ class MetricWorkbench:
         if self._resources.actor(evidence) != self.actor(evidence):
             raise AuthorizationDenied()
 
-    def _mapping(self, evidence, form, selected, *, collections=(), window=None):
+    def _mapping_candidate(self, evidence, form, selected):
         if not self._mappings:
             raise DraftError("UNAVAILABLE")
         self._check_resource_actor(evidence)
@@ -264,6 +277,11 @@ class MetricWorkbench:
             raise DraftError("REVISION_CONFLICT")
         if (candidate["kind"] != "RELATIONAL" or not form.subject or candidate["b1"] != _package(form.subject)):
             raise DraftError("UNRESOLVED_REFERENCE")
+        return candidate
+
+    def _mapping(self, evidence, form, selected, *, collections=(), window=None, candidate=None):
+        if candidate is None:
+            candidate = self._mapping_candidate(evidence, form, selected)
         if isinstance(form.source, Result):
             r = form.source.resource
             if not r or dict(resource_id=r.resource_id, revision=r.resource_revision, source_id=r.source_id,
@@ -296,7 +314,7 @@ class MetricWorkbench:
                 raise MetricIssue("source.mappings", "BINDING_REQUIRED")
         return candidate["items"]
 
-    def _inspect(self, evidence, form):
+    def _inspect(self, evidence, form, *, candidate=None, structure=None):
         start = form.subject
         checked = {}
         mapped = {}
@@ -347,18 +365,19 @@ class MetricWorkbench:
                 if not self._resources:
                     raise DraftError("UNAVAILABLE")
                 self._check_resource_actor(evidence)
-                structure = self._resources.structure(evidence, Selection(**source.resource.model_dump()))
+                if structure is None:
+                    structure = self._resources.structure(evidence, Selection(**source.resource.model_dump()))
                 if structure["kind"] != "RELATIONAL":
                     raise DraftError("UNRESOLVED_REFERENCE")
                 columns = {c["name"]: c["data_type"].lower() for c in structure["columns"]}
             if source.mapping:
-                available = self._mapping(evidence, form, source.mapping)
+                available = self._mapping(evidence, form, source.mapping, candidate=candidate)
                 columns = {col: typ for col, typ in columns.items() if col in available}
         if isinstance(source, Facts):
             if len({m.mapping_id for m in source.mappings}) != len(source.mappings):
                 raise DraftError("INVALID_REQUEST")
             for mapping in source.mappings:
-                items = self._mapping(evidence, form, mapping)
+                items = self._mapping(evidence, form, mapping, candidate=candidate)
                 classes = {item["item_id"]: item for item in items if item["kind"] == "CLASS"}
                 for item in items:
                     if item["kind"] == "DATA_PROPERTY":
@@ -395,17 +414,41 @@ class MetricWorkbench:
                 checks.update(check_status="INCOMPLETE", issues=[dict(path="source", code="INVALID_DEFINITION")])
         return checks
 
+    def _prepare(self, evidence, form, *, snapshot=None):
+        source = form.source
+        ready = (isinstance(source, Facts) and source.expression or
+                 isinstance(source, Result) and source.resource and source.measure and source.dimensions is not None)
+        if snapshot and not self.sources:
+            raise DraftError("UNAVAILABLE")
+        if self.sources and form.subject and ready:
+            try:
+                resolved, checks, proof = self.sources.resolve(self, evidence, form)
+                if snapshot and proof and fingerprint(proof) != snapshot:
+                    raise MetricIssue("source", "SOURCE_CHANGED")
+                return resolved, checks, proof
+            except MetricIssue as exc:
+                if exc.code not in SOURCE_MESSAGES:
+                    raise
+                # A failed match must never bypass the usual access and redaction checks.
+                self._inspect(evidence, form)
+                return form, dict(check_status="INCOMPLETE", executable=False, parameters={}, fields=[],
+                                  issues=[dict(path=exc.path, code=exc.code, message=SOURCE_MESSAGES[exc.code])]), None
+        checks = self._inspect(evidence, form)
+        if self.sources:
+            # Unit is inferred once the business selection is complete.
+            checks["issues"] = [issue for issue in checks["issues"] if issue["path"] != "unit"]
+        return form, checks, None
+
     def check(self, evidence, data, **_):
-        return self._inspect(evidence, data)
+        return self._prepare(evidence, data)[1]
 
     def save(self, evidence, data, *, key, rid, **_):
-        form = data.form()
-        checks = self._inspect(evidence, form)
+        form, checks, proof = self._prepare(evidence, data.form())
         if data.draft_id:
             previous = self._drafts.read(evidence, data.draft_id, kind=KIND)
             # A redacted read must never turn into a full replacement of inaccessible fields.
             if previous.revision == data.expected_draft_revision:
-                prior = MetricForm.model_validate_json(previous.content)
+                prior, _ = stored_metric(previous.content)
                 try:
                     self._inspect(evidence, prior)
                 except InternalCallError as exc:
@@ -416,7 +459,8 @@ class MetricWorkbench:
                         raise DraftError("REVISION_CONFLICT") from None
                 if previous.asset_id:
                     self._formal(evidence, _base(previous))
-        receipt = self._drafts.save_metric(evidence, data, form, self._formal, key, rid)
+        receipt = self._drafts.save_metric(evidence, data, form, self._formal, key, rid,
+                                          snapshot=fingerprint(proof) if proof else None)
         return dict(draft_id=receipt.id, draft_revision=receipt.revision, request_id=receipt.client_request_id,
                     display_status="PENDING", allowed_actions=self._drafts.supported(receipt.allowed_actions, form),
                     **checks)
@@ -449,12 +493,12 @@ class MetricWorkbench:
                         original=metric.model_dump(mode="json", exclude_none=True), **self._inspect(evidence, form))
 
         doc = self._drafts.read(evidence, data.draft_id, kind=KIND)
-        form = MetricForm.model_validate_json(doc.content)
+        form, snapshot = stored_metric(doc.content)
         result = dict(draft_id=doc.id, draft_revision=doc.revision, display_status="PENDING",
                       allowed_actions=self._drafts.actions(evidence, doc),
                       editor_display=self._owner(evidence, doc.editor))
         try:
-            checks = self._inspect(evidence, form)
+            _, checks, _ = self._prepare(evidence, form, snapshot=snapshot)
             if doc.asset_id:
                 base = _base(doc)
                 original = self._formal(evidence, base)[1]

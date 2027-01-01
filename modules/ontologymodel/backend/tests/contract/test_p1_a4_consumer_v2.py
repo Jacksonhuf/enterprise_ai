@@ -215,6 +215,27 @@ def test_ambiguous_across_pages_and_batches(host, monkeypatch):
     assert_error(host.client.get(url, params=params, headers=HEADERS), 409, "CURSOR_STALE")
 
 
+@pytest.mark.parametrize("host", [35], indirect=True)
+def test_governance_pagination_needs_host_opt_in(host, monkeypatch):
+    service = host.providers.a4._service
+    params = dict(view="GOVERNANCE", kind="B2_TERM", limit=10)
+    url = "/api/a4/assets"
+    monkeypatch.setattr(service._discovery_scope, "batched_discovery", True, raising=False)
+    assert_error(host.client.get(url, params=params, headers=HEADERS), 503, "UNAVAILABLE")
+    monkeypatch.setattr(service._discovery_scope, "batched_governance", True, raising=False)
+    seen = []
+    for size in (10, 10, 10, 6):
+        response = host.client.get(url, params=params, headers=HEADERS)
+        assert response.status_code == 200, response.text
+        page = response.json()
+        assert len(page["items"]) == size
+        seen.extend(row["asset_id"] for row in page["items"])
+        params["after"] = page["next_after"]
+    assert params["after"] is None and len(set(seen)) == 36
+    host.scene.security.asset_ids_allowed = tuple(f"{i:032x}" for i in range(65))
+    assert_error(host.client.get(url, params={"view": "GOVERNANCE"}, headers=HEADERS), 503, "UNAVAILABLE")
+
+
 def test_batched_scope_search_and_context(host, monkeypatch):
     scene = host.scene
     service = host.providers.a4._service

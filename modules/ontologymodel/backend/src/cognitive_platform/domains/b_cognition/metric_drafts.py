@@ -1,6 +1,7 @@
 """B2.2 authoring values. A saved intent is never an executable acquisition."""
 
 from dataclasses import replace
+import json
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -201,7 +202,14 @@ class MetricSave(MetricForm):
         return self
 
     def form(self):
-        return MetricForm.model_validate(self.model_dump(exclude_none=True, include=set(MetricForm.model_fields)))
+        return MetricForm.model_validate(self.model_dump(exclude_unset=True, include=set(MetricForm.model_fields)))
+
+
+def stored_metric(content):
+    """The snapshot fingerprint is internal to the working copy, never a client approval."""
+    data = json.loads(content)
+    pin = data.pop("_source_snapshot", None)
+    return MetricForm.model_validate(data), pin
 
 
 class MetricDrafts(DraftService):
@@ -215,7 +223,7 @@ class MetricDrafts(DraftService):
         tenant, _ = self.actor(evidence)
         self._allow(evidence, "formal.read", tenant, f"asset/{base.asset_id}", f"version/{base.revision}")
 
-    def save_metric(self, evidence, data, form, formal, key, rid):
+    def save_metric(self, evidence, data, form, formal, key, rid, *, snapshot=None):
         action = "save" if data.draft_id else "revise" if data.base else "create"
         body = (data.name, data.domain, KIND, data.base.asset_id if data.base else None,
                 data.model_dump(exclude_none=True))
@@ -229,7 +237,11 @@ class MetricDrafts(DraftService):
             if not doc:
                 uid = uuid4().hex
                 doc = Draft(uid, tenant, user, user, data.name, data.domain, KIND, "", (), object_id=uid)
-            return replace(doc, name=data.name, editor=user, content=form.model_dump_json(exclude_none=True),
+            content = form.model_dump_json(exclude_none=True)
+            if snapshot:
+                content = json.dumps(dict(json.loads(content), _source_snapshot=snapshot),
+                                     ensure_ascii=False, separators=(",", ":"))
+            return replace(doc, name=data.name, editor=user, content=content,
                            revision=previous.revision + 1 if previous else 1)
 
         return self._write(evidence, action, data.draft_id, data.expected_draft_revision, key, body, apply,
@@ -246,7 +258,7 @@ class MetricDrafts(DraftService):
 
     def actions(self, evidence, doc):
         actions = self._draft_actions(evidence, doc.tenant, doc.id)
-        return self.supported(actions, MetricForm.model_validate_json(doc.content)) if "publish" in actions else actions
+        return self.supported(actions, stored_metric(doc.content)[0]) if "publish" in actions else actions
 
     def search(self, evidence, data):
         tenant, _ = self.actor(evidence)
