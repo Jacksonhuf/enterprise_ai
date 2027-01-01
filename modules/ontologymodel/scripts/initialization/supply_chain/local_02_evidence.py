@@ -273,7 +273,11 @@ def acceptance(values, before, stock, scenario):
     require(amounts == {"on_hand": {"INV-07": 48}, "reserved": {"INV-07": 0}, "inbound": {}} and
             all(row.unit == a["unit"] == "EA" and dict(row.dimensions)["item"] == a["alternate_item_id"]
                 and dict(row.dimensions)["need-date"] == day for s in stock.collections for row in s.rows), "Wrong stock")
-    converted = mg.scenarios.stock_result(amounts, 0)["projected"] * Decimal(a["substitution_ratio"])
+    # execute_verified_facts attests even a zero-row terminal page for each collection.
+    require(len(stock.collections) == 3 and stock.evidence_ref
+            and all(part.evidence_ref for part in stock.collections), "Missing stock coverage")
+    projected = mg.scenarios.stock_result(amounts, 0, complete_empty_as_zero=True)["projected"]
+    converted = projected * Decimal(a["substitution_ratio"])
     applicable = [x for x in before["customer_contracts"] if x["status"] == "EFFECTIVE"
                   and x["valid_from"] <= day < x["valid_to"]]
     facts = (a["status"] == "APPROVED" and a["bom_line_id"] == scenario["line"] and a["plant_id"] == plant
