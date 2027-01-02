@@ -1,4 +1,4 @@
-name: P2 #479 isolated term draft phase
+name: P2 #479 term draft readback (read only)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Activate tested exact term workbench without writes
+      - name: Verify exact 11 draft documents and enterprise actor records
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,131 +42,41 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_TERMS_SETUP'
-          """Activate only the tested standalone B2.1 draft stage. No data writes."""
-          import hashlib,json,os,pathlib,re,shutil,stat,subprocess,time,urllib.error,urllib.request
-          from datetime import datetime,timezone
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_TERMS_READBACK'
+          import hashlib,json,pathlib,subprocess
           P=pathlib.Path
-          BASE=P("/opt/cognara/p2-479")
-          STAGE=BASE/"native-candidate-53307290826"
-          COMMIT="1a2450a53611f1b4ac2e804060f6b27fefc934d3"
-          OLD_STAGE=BASE/"native-candidate-53303365951"
-          PKG=BASE/"basic-run-53254348388/p2-basic"
-          ROOT=P("/opt/cognara/p2-479-authkit-runtime")
-          PREFIX="modules/ontologymodel/backend/src/cognitive_platform/"
-          MODULES=ROOT/"module/backend/src/cognitive_platform"
-          TARGETS={"p2_enterprise_host.py":"9043ec0e289da66a00f05b73fddd98b25f66eba96965372a930bf427871cc631","p2_native_terms.py":"5b639d3d735318ac82ea3f2f2921bc88f24464ec3a1bda136203bdad42a55d44","weknora_preprod_host.py":"1cbc4565069fc3d4a261f32c924c30d2c339247b7fa79dd7799996ac7f309bbb"}
-          OLD={"p2_enterprise_host.py":"f3de21f290dea7b66e363c99f8b90a320feb0636bd94a70b1f3d1aef49391f45","weknora_preprod_host.py":"42e3ac4d8437b2e81e2c437d742d10061ab878bd3f8b504fefe3430b5f112fdf"}
-          INPUTS={"workbench.json":("package_v2/knowledge/workbench.json","21d286d381e0058455c1c7359f40322377119d76ad224f94ccadb42baced538e")}
-          UNIT="cognara-p2-479-authkit.service"
-          DB="cognitive_platform_metadata"
-          ASSET="2f982446b06949ff8cb49c40f852340e"
-          ACTOR="0c33533122d7e2f242702d4f4bcd60836236e52e5577e0efaee1a14f9d59bb1f"
-          DIGEST="0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d"
-          MODEL={"domain":"supply-chain","model":"supply-chain","version":"1.3.0"}
+          base=P("/opt/cognara/p2-479")
+          source=base/"basic-run-53254348388/p2-basic/package_v2/knowledge/workbench.json"
           def require(ok,code):
-              if not ok:raise RuntimeError(code)
-          def cmd(args):
-              p=subprocess.run(args,capture_output=True,text=True,timeout=25)
-              require(p.returncode==0,"COMMAND_FAILED_"+P(args[0]).name)
-              return p.stdout.strip()
-          def sys(*args):return cmd(["systemctl",*args])
-          def pid(unit):
-              v=sys("show","-p","MainPID","--value",unit)
-              require(v.isdigit() and int(v)>0,"SERVICE_NOT_ACTIVE")
-              return v
-          def sha(p):
-              h=hashlib.sha256()
-              with p.open("rb") as f:
-                  for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
-              return h.hexdigest()
-          def read(sql):
-              q=subprocess.run(["mysql","--defaults-file="+str(BASE/"native-runtime-479/metadata.cnf"),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","--database="+DB],
-                  input="START TRANSACTION READ ONLY;\n"+sql+"\nCOMMIT;\n",text=True,capture_output=True,timeout=20)
-              require(q.returncode==0,"MYSQL_READ_ONLY_FAILED")
-              return q.stdout.strip().splitlines()
-          def verify_before():
-              require(read("SELECT COUNT(*) FROM a1_asset; SELECT COUNT(*) FROM b1_review; SELECT COUNT(*) FROM a6_asset_lifecycle_event; SELECT COUNT(*) FROM c1_source; SELECT COUNT(*) FROM c1_resource; SELECT COUNT(*) FROM a5_mapping; SELECT COUNT(*) FROM c2_runtime_config; SELECT COUNT(*) FROM b_workbench_draft; SELECT COUNT(*) FROM b2_version; SELECT COUNT(*) FROM b_workbench_operation;")==["1","1","1","3","49","0","0","0","0","0"],"UNEXPECTED_BASELINE_STATE")
-              require(read("SELECT COUNT(*) FROM a6_asset_lifecycle_event WHERE asset_id='"+ASSET+"' AND asset_status='EFFECTIVE' AND revision=1 AND version_digest='"+DIGEST+"' AND review_revision=1;")==["1"],"B1_EFFECTIVE_MISMATCH")
-          def probe(path,method="GET",data=None,headers=None):
-              op=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-              try:
-                  with op.open(urllib.request.Request("http://127.0.0.1:18089"+path,method=method,data=data,headers=headers or {}),timeout=4) as r:return r.status
-              except urllib.error.HTTPError as e:return e.code
-          def main():
-              require(os.geteuid()==0,"ROOT_REQUIRED")
-              require((STAGE/"COMMIT").read_text().strip()==COMMIT,"STAGE_COMMIT_MISMATCH")
-              archive=(STAGE/"ARCHIVE_SHA256").read_text().strip()
-              require(re.fullmatch(r"[a-f0-9]{64}",archive) and sha(STAGE/"source.tar.gz")==archive,"STAGED_ARCHIVE_MISMATCH")
-              for name,digest in TARGETS.items():require(sha(STAGE/(PREFIX+name))==digest,"NEW_MODULE_MISMATCH")
-              for name,digest in OLD.items():require(sha(MODULES/name)==digest,"OLD_MODULE_MISMATCH")
-              for name,(rel,h) in INPUTS.items():require(sha(PKG/rel)==h,"C1_INPUT_MISMATCH")
-              require(not (MODULES/"p2_native_terms.py").exists(),"C1_MODULE_ALREADY_EXISTS")
-              policy_path=ROOT/"policy.json";approval_path=ROOT/"approval.json";env_path=ROOT/"service.env"
-              paths=[*(MODULES/k for k in OLD),policy_path,env_path]
-              source_stat={}
-              for p in [*paths,approval_path]:
-                  st=p.lstat();require(stat.S_ISREG(st.st_mode) and st.st_uid==0 and stat.S_IMODE(st.st_mode)==(0o600 if p.name=="service.env" else 0o640),"FILE_OWNER_MODE_MISMATCH")
-                  source_stat[p]=st
-              current=json.loads(policy_path.read_text())
-              require(len(current.get("principals",{}))==1,"POLICY_PRINCIPAL_MISMATCH")
-              subject,entry=next(iter(current["principals"].items()))
-              require(hashlib.sha256(subject.encode()).hexdigest()==ACTOR and entry=={"assets":[ASSET],"models":[MODEL]},"POLICY_ACTIVATION_MISMATCH")
-              proof=json.loads(approval_path.read_text())
-              require(proof["digest"]==DIGEST and proof["operator"]==subject and proof["review_revision"]==1 and proof["revoked"] is False,"REVIEW_PROOF_CHANGED")
-              require(datetime.fromisoformat(proof["valid_from"])<=datetime.now(timezone.utc)<datetime.fromisoformat(proof["expires_at"]),"REVIEW_AUTHORITY_EXPIRED")
-              proof_hash=sha(approval_path)
-              env=env_path.read_text();require(env.count("ABC_P2_PHASE=c1\n")==1 and "ABC_P2_TERMS_FILE=" not in env and "MYSQL_DATABASE="+DB+"\n" in env and "ABC_P2_ENTERPRISE_SUBJECT="+subject+"\n" in env,"ENV_MISMATCH")
-              verify_before()
-              formal={name:pid(name) for name in ("cognara-fg-main.service","cognara-abc-trusted.service","cognara-public-origin.service","cloudflared.service")}
-              oldpid=pid(UNIT);gid=source_stat[MODULES/"p2_enterprise_host.py"].st_gid
-              backup=BASE/"terms-phase-1a2450a";require(not backup.exists(),"BACKUP_EXISTS");backup.mkdir(mode=0o700)
-              for p in [*paths,approval_path]:shutil.copyfile(p,backup/p.name);os.chmod(backup/p.name,0o600)
-              folder=ROOT/"terms-inputs";require(not folder.exists(),"INPUT_FOLDER_EXISTS")
-              def put(dst,content,old=None):
-                  st=old or source_stat[dst]
-                  tmp=dst.with_name("."+dst.name+".c1-phase");require(not tmp.exists(),"TEMP_EXISTS")
-                  fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-                  with os.fdopen(fd,"wb") as f:
-                      f.write(content);os.fchown(f.fileno(),0,st.st_gid);os.fchmod(f.fileno(),stat.S_IMODE(st.st_mode))
-                  os.replace(tmp,dst)
-              changed=[];added=False;folder_created=False
-              try:
-                  folder.mkdir(mode=0o750);folder_created=True;os.chown(folder,0,gid);os.chmod(folder,0o750)
-                  for name,(rel,h) in INPUTS.items():
-                      put(folder/name,(PKG/rel).read_bytes(),source_stat[MODULES/"p2_enterprise_host.py"])
-                  for name in OLD:
-                      dst=MODULES/name;put(dst,(STAGE/(PREFIX+name)).read_bytes());changed.append(dst)
-                  put(MODULES/"p2_native_terms.py",(STAGE/(PREFIX+"p2_native_terms.py")).read_bytes(),source_stat[MODULES/"p2_enterprise_host.py"]);added=True
-                  put(env_path,(env.replace("ABC_P2_PHASE=c1\n","ABC_P2_PHASE=terms\n")+"ABC_P2_TERMS_FILE="+str(folder/"workbench.json")+"\n").encode());changed.append(env_path)
-                  sys("restart",UNIT)
-                  for _ in range(20):
-                      try:
-                          if probe("/p2-479/")==401:break
-                      except OSError:pass
-                      time.sleep(1)
-                  else:raise RuntimeError("C1_PHASE_NOT_READY")
-                  require(pid(UNIT)!=oldpid and all(sha(MODULES/k)==v for k,v in TARGETS.items()),"C1_MODULE_NOT_ACTIVE")
-                  h={"Origin":"https://app.bennusoar.com","Content-Type":"application/x-www-form-urlencoded"};b=("confirm="+INPUTS["workbench.json"][1]).encode()
-                  for op in ("terms-check","terms-save"):
-                      require(probe("/p2-479/"+op,"POST",b,h)==401,"C1_AUTH_REQUIRED_FAILED")
-                      require(probe("/p2-479/"+op,"POST",b,{**h,"Origin":"null"})==403,"C1_ORIGIN_DENIAL_FAILED")
-                      require(probe("/p2-479/"+op,"POST",b"confirm=wrong",h)==400,"C1_DIGEST_DENIAL_FAILED")
-                  for op in ("import","register","review","activate","c1-graph","c1-erp","c1-lineage","c1-facts","publish"):require(probe("/p2-479/"+op,"POST",b,h)==404,"UNAUTHORIZED_OPERATION_EXPOSED")
-                  verify_before()
-                  require(sha(approval_path)==proof_hash and all(pid(n)==v for n,v in formal.items()),"REVIEW_OR_FORMAL_PID_CHANGED")
-                  print("P2_TERMS_DRAFT_ONLY_PHASE_ACTIVE_11_INPUTS",flush=True)
-                  print("P2_TERMS_AUTH_ORIGIN_DIGEST_OLD_OPERATIONS_DENIED",flush=True)
-                  print("P2_B1_C1_UNCHANGED_ZERO_TERMS_WRITES_FORMAL_PID_UNCHANGED",flush=True)
-              except Exception:
-                  for p in reversed(changed):put(p,(backup/p.name).read_bytes())
-                  if added:(MODULES/"p2_native_terms.py").unlink()
-                  if folder_created:shutil.rmtree(folder)
-                  if changed:sys("restart",UNIT)
-                  print("P2_TERMS_PHASE_ROLLED_BACK",flush=True);raise
-          if __name__=="__main__":
-              try:main()
-              except Exception as e:
-                  v=str(e);print("P2_TERMS_SETUP_STOP="+(v if re.fullmatch(r"[A-Z0-9_]+",v) else type(e).__name__),flush=True)
-                  raise SystemExit(1)
-          P2_TERMS_SETUP
+           if not ok:raise RuntimeError(code)
+          raw=source.read_bytes()
+          require(hashlib.sha256(raw).hexdigest()=="21d286d381e0058455c1c7359f40322377119d76ad224f94ccadb42baced538e","TERMS_INPUT_CHANGED")
+          forms={k:v for k,v in json.loads(raw).items() if v["kind"]=="B2_TERM"}
+          receipt={"AlternativeItem":"69114a4b8f8e4fbfb107e4116cf74cf7","BOMHeader":"af67a903c56240e0b85f77477db9e0f4","CustomerOrder":"3b013f71d270454ba85cbf77e8d6056f","Inventory":"4f37e030578c493ab2f8750988901584","OperationDependency":"d58d7d9b4efc46318935349ae237cdec","ProductionOrder":"c4bab91599b346e683ee6c98d9dd7ec2","PurchaseETAObservation":"617d012c189f4c7eb7bf729e8bc69474","PurchaseOrder":"a40fca196dab423abd019461d583e737","Supplier":"a116612a9fe94672bd652d93d33422c3","WorkCenter":"4e9e17fdbf8145ba8eb2ad631a266bbf","WorkOrderBOMFreeze":"13f3fe8bedb040e5b19c5a69293a752a"}
+          require(set(forms)==set(receipt) and len(receipt)==11,"SCOPE_MISMATCH")
+          def sql(q):
+           p=subprocess.run(["mysql","--defaults-file="+str(base/"native-runtime-479/metadata.cnf"),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","--database=cognitive_platform_metadata"],input="START TRANSACTION READ ONLY;\n"+q+"\nCOMMIT;\n",capture_output=True,text=True,timeout=20)
+           require(p.returncode==0,"MYSQL_READ_ONLY_FAILED")
+           return p.stdout.strip().splitlines()
+          actor="0c33533122d7e2f242702d4f4bcd60836236e52e5577e0efaee1a14f9d59bb1f"
+          hashactor=lambda v:hashlib.sha256(v.encode()).hexdigest()
+          rows=sql("SELECT tenant_id,draft_id,revision,HEX(document_json),asset_id IS NULL,professional_version IS NULL,publication_json IS NULL,pending_json IS NULL FROM b_workbench_draft;")
+          require(len(rows)==11,"DRAFT_COUNT_MISMATCH")
+          remaining={v:k for k,v in receipt.items()}
+          for row in rows:
+           tenant,rid,rev,payload,*flags=row.split("\t")
+           require(tenant=="42" and rev=="1" and flags==["1","1","1","1"] and rid in remaining,"DRAFT_HEADER_MISMATCH")
+           code=remaining.pop(rid);f=forms[code];d=json.loads(bytes.fromhex(payload));c=json.loads(d["content"]);ref=d["references"]
+           require(d["id"]==rid and d["object_id"]==rid and d["tenant"]=="42" and d["domain"]==f["domain"] and d["kind"]=="B2_TERM" and hashactor(d["owner"])==actor and hashactor(d["editor"])==actor and d["revision"]==1 and d["asset_id"] is None,"DRAFT_ACTOR_OR_BODY_MISMATCH")
+           require(c["definition"]==f["definition"] and c["aliases"]==f["aliases"] and c["source_kind"]=="OBJECT","DRAFT_CONTENT_MISMATCH")
+           require(len(ref)==1 and ref[0]["position"]=="subject" and not ref[0]["redacted"] and {k:v for k,v in json.loads(ref[0]["target"]).items() if v is not None}==f["subject"],"DRAFT_B1_REFERENCE_MISMATCH")
+           print("P2_TERM_VERIFIED="+code)
+          require(not remaining,"MISSING_DRAFT")
+          ops=sql("SELECT tenant_id,draft_id,action_name,revision,LOWER(SHA2(actor_id,256)) FROM b_workbench_operation;")
+          require(set(ops)=={"42\t"+rid+"\tcreate\t1\t"+actor for rid in receipt.values()} and len(ops)==11,"DRAFT_OPERATION_MISMATCH")
+          require(sql("SELECT COUNT(*) FROM a1_asset; SELECT COUNT(*) FROM b1_review; SELECT COUNT(*) FROM a6_asset_lifecycle_event; SELECT COUNT(*) FROM c1_source; SELECT COUNT(*) FROM c1_resource; SELECT COUNT(*) FROM c1_resource_origin; SELECT COUNT(*) FROM b2_version; SELECT COUNT(*) FROM b2_term_review_event; SELECT COUNT(*) FROM a5_mapping; SELECT COUNT(*) FROM c2_runtime_config;")==["1","1","1","3","49","16","0","0","0","0"],"OTHER_STAGE_CHANGED")
+          require(sql("SELECT COUNT(*) FROM a6_asset_lifecycle_event WHERE asset_id='2f982446b06949ff8cb49c40f852340e' AND asset_status='EFFECTIVE' AND revision=1 AND version_digest='0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d' AND review_revision=1;")==["1"],"B1_EFFECTIVE_MISMATCH")
+          print("P2_TERM_DRAFTS_VERIFIED=11")
+          print("P2_TERM_CREATE_ACTOR_AUDIT_VERIFIED=11")
+          print("P2_BASELINE_B1_C1_UNCHANGED_NO_TERM_REVIEW_OR_PUBLICATION")
+          P2_TERMS_READBACK
