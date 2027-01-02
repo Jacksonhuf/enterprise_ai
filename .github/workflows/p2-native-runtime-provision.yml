@@ -1,4 +1,4 @@
-name: P2 #479 term draft readback (read only)
+name: P2 #479 exact term review input preflight (read only)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Verify exact 11 draft documents and enterprise actor records
+      - name: Derive the 11 exact professional candidate digests without issuing approvals
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,41 +42,53 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_TERMS_READBACK'
-          import hashlib,json,pathlib,subprocess
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_REVIEW_INPUTS'
+          import hashlib,json,pathlib,subprocess,re
           P=pathlib.Path
           base=P("/opt/cognara/p2-479")
-          source=base/"basic-run-53254348388/p2-basic/package_v2/knowledge/workbench.json"
-          def require(ok,code):
-           if not ok:raise RuntimeError(code)
-          raw=source.read_bytes()
-          require(hashlib.sha256(raw).hexdigest()=="21d286d381e0058455c1c7359f40322377119d76ad224f94ccadb42baced538e","TERMS_INPUT_CHANGED")
+          pkg=base/"basic-run-53254348388/p2-basic/package_v2/knowledge/workbench.json"
+          raw=pkg.read_bytes()
+          if hashlib.sha256(raw).hexdigest()!="21d286d381e0058455c1c7359f40322377119d76ad224f94ccadb42baced538e":raise RuntimeError("PACKAGE_CHANGED")
           forms={k:v for k,v in json.loads(raw).items() if v["kind"]=="B2_TERM"}
-          receipt={"AlternativeItem":"69114a4b8f8e4fbfb107e4116cf74cf7","BOMHeader":"af67a903c56240e0b85f77477db9e0f4","CustomerOrder":"3b013f71d270454ba85cbf77e8d6056f","Inventory":"4f37e030578c493ab2f8750988901584","OperationDependency":"d58d7d9b4efc46318935349ae237cdec","ProductionOrder":"c4bab91599b346e683ee6c98d9dd7ec2","PurchaseETAObservation":"617d012c189f4c7eb7bf729e8bc69474","PurchaseOrder":"a40fca196dab423abd019461d583e737","Supplier":"a116612a9fe94672bd652d93d33422c3","WorkCenter":"4e9e17fdbf8145ba8eb2ad631a266bbf","WorkOrderBOMFreeze":"13f3fe8bedb040e5b19c5a69293a752a"}
-          require(set(forms)==set(receipt) and len(receipt)==11,"SCOPE_MISMATCH")
           def sql(q):
            p=subprocess.run(["mysql","--defaults-file="+str(base/"native-runtime-479/metadata.cnf"),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","--database=cognitive_platform_metadata"],input="START TRANSACTION READ ONLY;\n"+q+"\nCOMMIT;\n",capture_output=True,text=True,timeout=20)
-           require(p.returncode==0,"MYSQL_READ_ONLY_FAILED")
+           if p.returncode:raise RuntimeError("READBACK_FAILED")
            return p.stdout.strip().splitlines()
-          actor="0c33533122d7e2f242702d4f4bcd60836236e52e5577e0efaee1a14f9d59bb1f"
-          hashactor=lambda v:hashlib.sha256(v.encode()).hexdigest()
-          rows=sql("SELECT tenant_id,draft_id,revision,HEX(document_json),asset_id IS NULL,professional_version IS NULL,publication_json IS NULL,pending_json IS NULL FROM b_workbench_draft;")
-          require(len(rows)==11,"DRAFT_COUNT_MISMATCH")
-          remaining={v:k for k,v in receipt.items()}
-          for row in rows:
-           tenant,rid,rev,payload,*flags=row.split("\t")
-           require(tenant=="42" and rev=="1" and flags==["1","1","1","1"] and rid in remaining,"DRAFT_HEADER_MISMATCH")
-           code=remaining.pop(rid);f=forms[code];d=json.loads(bytes.fromhex(payload));c=json.loads(d["content"]);ref=d["references"]
-           require(d["id"]==rid and d["object_id"]==rid and d["tenant"]=="42" and d["domain"]==f["domain"] and d["kind"]=="B2_TERM" and hashactor(d["owner"])==actor and hashactor(d["editor"])==actor and d["revision"]==1 and d["asset_id"] is None,"DRAFT_ACTOR_OR_BODY_MISMATCH")
-           require(c["definition"]==f["definition"] and c["aliases"]==f["aliases"] and c["source_kind"]=="OBJECT","DRAFT_CONTENT_MISMATCH")
-           require(len(ref)==1 and ref[0]["position"]=="subject" and not ref[0]["redacted"] and {k:v for k,v in json.loads(ref[0]["target"]).items() if v is not None}==f["subject"],"DRAFT_B1_REFERENCE_MISMATCH")
-           print("P2_TERM_VERIFIED="+code)
-          require(not remaining,"MISSING_DRAFT")
-          ops=sql("SELECT tenant_id,draft_id,action_name,revision,LOWER(SHA2(actor_id,256)) FROM b_workbench_operation;")
-          require(set(ops)=={"42\t"+rid+"\tcreate\t1\t"+actor for rid in receipt.values()} and len(ops)==11,"DRAFT_OPERATION_MISMATCH")
-          require(sql("SELECT COUNT(*) FROM a1_asset; SELECT COUNT(*) FROM b1_review; SELECT COUNT(*) FROM a6_asset_lifecycle_event; SELECT COUNT(*) FROM c1_source; SELECT COUNT(*) FROM c1_resource; SELECT COUNT(*) FROM c1_resource_origin; SELECT COUNT(*) FROM b2_version; SELECT COUNT(*) FROM b2_term_review_event; SELECT COUNT(*) FROM a5_mapping; SELECT COUNT(*) FROM c2_runtime_config;")==["1","1","1","3","49","16","0","0","0","0"],"OTHER_STAGE_CHANGED")
-          require(sql("SELECT COUNT(*) FROM a6_asset_lifecycle_event WHERE asset_id='2f982446b06949ff8cb49c40f852340e' AND asset_status='EFFECTIVE' AND revision=1 AND version_digest='0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d' AND review_revision=1;")==["1"],"B1_EFFECTIVE_MISMATCH")
-          print("P2_TERM_DRAFTS_VERIFIED=11")
-          print("P2_TERM_CREATE_ACTOR_AUDIT_VERIFIED=11")
-          print("P2_BASELINE_B1_C1_UNCHANGED_NO_TERM_REVIEW_OR_PUBLICATION")
-          P2_TERMS_READBACK
+          rows=sql("SELECT HEX(document_json) FROM b_workbench_draft WHERE tenant_id='42' AND revision=1 AND professional_version IS NULL AND publication_json IS NULL AND pending_json IS NULL AND asset_id IS NULL;")
+          if len(rows)!=11:raise RuntimeError("UNEXPECTED_STATE")
+          docs=[json.loads(bytes.fromhex(row)) for row in rows]
+          if sql("SELECT COUNT(*) FROM b2_version; SELECT COUNT(*) FROM b2_term_review_event; SELECT COUNT(*) FROM a1_asset; SELECT COUNT(*) FROM a6_asset_lifecycle_event; SELECT COUNT(*) FROM c1_resource;")!=["0","0","1","1","49"]:raise RuntimeError("UNEXPECTED_STATE")
+          # Use the deployed professional definition schema and canonical fingerprint function as the unprivileged service user.
+          code=r"""
+          import hashlib,json,sys
+          sys.path.insert(0,"/opt/cognara/p2-479-authkit-runtime/module/backend/src")
+          from pydantic import TypeAdapter
+          from cognitive_platform.domains.b_cognition.drafts import Draft
+          from cognitive_platform.domains.b_cognition.b2_model import Term,TermOrigin,fingerprint
+          from cognitive_platform.domains.b_cognition.workbench_input import TermContent
+          from cognitive_platform.term_workbench import _draft_key
+          from cognitive_platform.term_sources import target
+          payload=json.load(sys.stdin); forms=payload["forms"]
+          expected={v["subject"]["iri"]:(k,v) for k,v in forms.items()}
+          result={}
+          for value in payload["docs"]:
+           doc=TypeAdapter(Draft).validate_json(json.dumps(value))
+           refs=tuple(target(r) for r in doc.references)
+           if len(refs)!=1 or refs[0].iri not in expected:raise RuntimeError("REFERENCE_MISMATCH")
+           name,f=expected.pop(refs[0].iri)
+           content=TermContent.model_validate_json(doc.content)
+           if doc.kind!="B2_TERM" or doc.domain!="supply-chain" or doc.revision!=1 or content.definition!=f["definition"] or content.aliases!=f["aliases"] or doc.asset_id is not None:raise RuntimeError("DRAFT_MISMATCH")
+           origin=TermOrigin(kind=content.source_kind,metric_asset_id=content.metric_asset_id,draft_key=_draft_key(doc),draft_revision=doc.revision)
+           definition=Term(name=doc.name,domain=doc.domain,definition=content.definition,origin=origin,aliases=tuple(content.aliases),designation=content.designation,references=refs)
+           result[name]={"object_id":doc.object_id,"candidate_digest":fingerprint(definition),"revision":1}
+          if expected or len(result)!=11:raise RuntimeError("COUNT_MISMATCH")
+          for k,v in sorted(result.items()):print("P2_REVIEW_CANDIDATE="+k+":"+v["object_id"]+":"+v["candidate_digest"])
+          print("P2_REVIEW_INPUT_SET_SHA256="+hashlib.sha256(json.dumps(result,sort_keys=True,separators=(",",":")).encode()).hexdigest())
+          print("P2_REVIEW_CANDIDATES=11")
+          """
+          p=subprocess.run(["/opt/cognara/ontologymodel-venv/bin/python","-I","-B","-c",code],input=json.dumps(dict(forms=forms,docs=docs)),text=True,capture_output=True,timeout=30,user="cognara-p2-479",group="cognara-p2-479",extra_groups=[],env={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"})
+          if p.returncode:raise RuntimeError("CANDIDATE_COMPUTATION_FAILED")
+          for line in p.stdout.splitlines():
+           if re.fullmatch(r"P2_REVIEW_CANDIDATE=[A-Za-z0-9_]+:[a-f0-9]{32}:[a-f0-9]{64}|P2_REVIEW_INPUT_SET_SHA256=[a-f0-9]{64}|P2_REVIEW_CANDIDATES=11",line):print(line)
+          print("P2_NO_PROFESSIONAL_VERSION_REVIEW_OR_ACTIVATION_WRITTEN")
+          P2_REVIEW_INPUTS
