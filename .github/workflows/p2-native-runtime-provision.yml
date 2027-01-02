@@ -1,4 +1,4 @@
-name: P2 #479 package checksum diagnosis (read only)
+name: P2 #479 full baseline source preflight (read only)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Identify package digest discrepancy without modifications
+      - name: Verify existing actual source files accounts counts and component availability
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,13 +42,72 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_SHA_DIAG'
-          import pathlib,json,hashlib
-          p=pathlib.Path("/opt/cognara/p2-479/basic-run-53254348388/p2-basic")
-          checks=json.loads((p/"checksums.json").read_text())
-          for name in ("plan.json","package_v2/manifest.json","package_v2/metadata/resources.json"):
-              f=p/name
-              h=hashlib.sha256(f.read_bytes()).hexdigest()
-              print("P2_INPUT_HASH "+name+" actual="+h+" listed="+str(checks.get(name))+" size="+str(f.stat().st_size),flush=True)
-          print("P2_MODE="+str(json.loads((p/"plan.json").read_text())["mode"]))
-          P2_SHA_DIAG
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_SOURCE_PREFLIGHT'
+          import os,pathlib,hashlib,json,subprocess,re,sys,stat
+          P=pathlib.Path
+          BASE=P("/opt/cognara/p2-479/basic-run-53254348388")
+          PKG=BASE/"p2-basic"
+          K=PKG/"package_v2"
+          DEST=BASE/"p2-479-source-credentials"
+          def req(ok,label):
+              if not ok:print("P2_PREFLIGHT_STOP="+label,flush=True);sys.exit(1)
+          def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+          def run(args,input=None,env=None,timeout=35):
+              return subprocess.run(args,input=input,text=True,capture_output=True,env=env,timeout=timeout)
+          def mysql(cfg,user,db,sql):
+              s=cfg.lstat();req(stat.S_ISREG(s.st_mode) and s.st_uid==0 and stat.S_IMODE(s.st_mode)==0o600,"UNSAFE_CREDENTIAL_FILE")
+              p=run(["mysql","--defaults-file="+str(cfg),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user="+user,"--batch","--skip-column-names","--database="+db],"START TRANSACTION READ ONLY;\n"+sql+"\nCOMMIT;\n")
+              req(p.returncode==0,"MYSQL_READ_ONLY_FAILED_"+user)
+              return p.stdout.strip().splitlines()
+          req(sha(PKG/"plan.json")=="6bd7492bf6c7d0c503a6212d31d0c0d3c811cebe12421f4787e5b9037869f2f8" and sha(K/"manifest.json")=="040d25e464918cb155bf852d2fb87bd6857a84da90711479c0343964b8e641ce" and sha(K/"metadata/resources.json")=="08706c442bfc769f5a81d8c966a91c6f989c2cc367be931a4adf4826ca036000","INPUT_DIGEST_MISMATCH")
+          plan=json.loads((PKG/"plan.json").read_text());manifest=json.loads((K/"manifest.json").read_text())
+          req(plan["mode"]=="basic" and len(plan["base"])==32,"BASIC_SCOPE_MISMATCH")
+          m=mysql(P("/opt/cognara/p2-479/native-runtime-479/metadata.cnf"),"p2_479_meta_app","cognitive_platform_metadata","SELECT COUNT(*) FROM a1_asset; SELECT COUNT(*) FROM b1_review; SELECT COUNT(*) FROM a6_asset_lifecycle_event; SELECT COUNT(*) FROM c1_source; SELECT COUNT(*) FROM c1_resource; SELECT COUNT(*) FROM a5_mapping; SELECT COUNT(*) FROM c2_runtime_config;")
+          req(len(m)==7 and all(i.isdigit() for i in m),"META_COUNT_UNEXPECTED")
+          print("P2_META_COUNTS assets="+m[0]+" reviews="+m[1]+" activations="+m[2]+" c1_sources="+m[3]+" c1_resources="+m[4]+" a5_mappings="+m[5]+" c2_configs="+m[6],flush=True)
+          req(m[:3]==["1","1","1"],"B1_ALREADY_CHANGED")
+          roles=[("erp","p2_479_erp_ro","source"),("erp_graph_inputs","p2_479_erp_graph_ro","source"),("facts","p2_479_facts_ro","facts")]
+          bindings=json.loads((DEST/"credential-bindings.json").read_text())
+          for role,user,dbkey in roles:
+              s=plan["sources"][role];names=[x.split(".",1)[1] for x in s["resources"]];db=manifest["schemas"][dbkey]
+              req(all(re.fullmatch(r"[a-z0-9_]+",x) for x in names),"BAD_TABLE_SELECTOR")
+              cfg=DEST/(user+".cnf"); binding=bindings[s["credential_ref"]]
+              req(binding=={"host":"127.0.0.1","port":3306,"database":db,"user":user,"options_file":str(cfg),"tables":names,"mode":"READ_ONLY"},"SOURCE_BINDING_MISMATCH")
+              rows=mysql(cfg,user,db,"SELECT CURRENT_USER(); SHOW GRANTS;")
+              req(rows[0]==user+"@127.0.0.1","SCOPE_IDENTITY_MISMATCH")
+              seen=set()
+              for g in rows[1:]:
+                  if g.startswith("GRANT USAGE ON *.* TO "):continue
+                  match=re.match(r"^GRANT SELECT ON `([a-z0-9_]+)`\.`([a-z0-9_]+)` TO ",g)
+                  req(match is not None and "WITH GRANT OPTION" not in g,"UNEXPECTED_SOURCE_GRANT")
+                  seen.add(match.groups())
+              req(seen=={(db,x) for x in names},"SOURCE_GRANTS_MISMATCH")
+              expected=[manifest["source_rows"][n] for n in names]
+              rows=mysql(cfg,user,db,"".join("SELECT COUNT(*) FROM `"+n+"`;" for n in names))
+              req(rows==[str(n) for n in expected],"SOURCE_ROW_COUNT_MISMATCH")
+              print("P2_MYSQL_SOURCE_VERIFIED "+role+" tables="+str(len(names))+" rows="+str(sum(expected))+" read_only=true",flush=True)
+          # Graph check uses the already authorized local credential reference, read only.
+          fd=os.open("/root/.neo4j_password",os.O_RDONLY|os.O_NOFOLLOW)
+          with os.fdopen(fd,"rb") as f:
+              s=os.fstat(f.fileno());req(stat.S_ISREG(s.st_mode) and s.st_uid==0 and 0<s.st_size<4096,"GRAPH_CREDENTIAL_UNSAFE")
+              pw=f.read(4096).rstrip(b"\r\n")
+          req(pw and not any(x<32 or x==127 for x in pw),"GRAPH_CREDENTIAL_FORMAT")
+          env=os.environ.copy();env["NEO4J_USERNAME"]="neo4j";env["NEO4J_PASSWORD"]=pw.decode("utf-8");del pw
+          def graph(q):
+              p=run(["cypher-shell","-a","bolt://127.0.0.1:7687","-u","neo4j","-d","neo4j","--history","in-memory","--format","plain","--access-mode","read"],q+"\n",env,45)
+              if p.returncode!=0:return None
+              return p.stdout
+          digest=manifest["projection_sha256"];req(re.fullmatch(r"[0-9a-f]{64}",digest),"GRAPH_MANIFEST_DIGEST_INVALID")
+          for label,query,expected in (("nodes","MATCH (n:T04SupplyChain) WHERE n.projection_sha256='"+digest+"' RETURN count(n) AS total;",199),("relationships","MATCH (:T04SupplyChain)-[r]->(:T04SupplyChain) WHERE r.projection_sha256='"+digest+"' RETURN count(r) AS total;",311)):
+              out=graph(query);observed=[int(x.strip()) for x in out.splitlines() if re.fullmatch(r"\s*\d+\s*",x)] if out else []
+              print("P2_GRAPH_"+label.upper()+"="+str(observed[0] if len(observed)==1 else "UNAVAILABLE")+" expected="+str(expected),flush=True)
+          edition=graph("CALL dbms.components() YIELD edition RETURN edition;")
+          print("P2_GRAPH_EDITION="+("community" if edition and "community" in edition.lower() else "enterprise" if edition and "enterprise" in edition.lower() else "UNKNOWN"),flush=True)
+          del env["NEO4J_PASSWORD"]
+          java=run(["which","java"])
+          print("P2_JAVA_AVAILABLE="+str(java.returncode==0),flush=True)
+          units=run(["systemctl","list-units","--type=service","--all","--no-legend","--plain"])
+          names=[x.split()[0] for x in units.stdout.splitlines() if x.split() and re.search(r"ontop|cognara|neo4j",x.split()[0],re.I)]
+          print("P2_RELEVANT_SERVICE_NAMES="+",".join(names),flush=True)
+          print("P2_PREFLIGHT_COMPLETE_READ_ONLY",flush=True)
+          P2_SOURCE_PREFLIGHT
