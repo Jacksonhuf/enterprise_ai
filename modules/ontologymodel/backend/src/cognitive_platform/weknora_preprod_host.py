@@ -352,9 +352,10 @@ def _scopes(asset_id: str, owner: str, domain: str, model: str, version: str) ->
 class ExplicitGrantPolicy:
     """Exact pre-production grants; no wildcard or implicit administrator path."""
 
-    def __init__(self, path: Path, connect=None):
+    def __init__(self, path: Path, connect=None, *, p2_same_reviewer_subject=None):
         self._path = path
         self._connect = connect
+        self._p2_same_reviewer_subject = p2_same_reviewer_subject
         self._loaded = None
         self._mtime = None
         self._c2 = None
@@ -537,11 +538,17 @@ class ExplicitGrantPolicy:
                 if type(review) is not dict or set(review) != {"domain", "model", "version"}:
                     raise AuthorizationDenied()
                 version = Version(Model(review["domain"], review["model"]), review["version"])
-                if (not version.valid() or version.scope() not in by_target.get(("b1.read", "b1.version"), ())
-                        or version.model.scope() in by_target.get(("b1.register", "b1.model"), ())
-                        or version.scope() in by_target.get(("a6.activate", "a6.lifecycle"), ())
-                        or ProfessionalRef(AssetKind.B1_MODEL, version.model.model, version.model.domain).scope()
-                            in by_target.get(("a1.register", "a1.binding"), ())):
+                if not version.valid() or version.scope() not in by_target.get(("b1.read", "b1.version"), ()):
+                    raise AuthorizationDenied()
+                conflict = (version.model.scope() in by_target.get(("b1.register", "b1.model"), ())
+                            or version.scope() in by_target.get(("a6.activate", "a6.lifecycle"), ())
+                            or ProfessionalRef(AssetKind.B1_MODEL, version.model.model, version.model.domain).scope()
+                                in by_target.get(("a1.register", "a1.binding"), ()))
+                # Test-only opt-in from the isolated host configuration, not
+                # from the caller or from the grants document.
+                p2_exception = (subject == self._p2_same_reviewer_subject
+                                and version == Version(Model("supply-chain", "supply-chain"), "1.3.0"))
+                if conflict and not p2_exception:
                     raise AuthorizationDenied()
                 target = ("b1.review", "b1.version")
                 by_target[target] = by_target.get(target, frozenset()) | {version.scope()}
@@ -943,7 +950,13 @@ class _ResourceReader:
 def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     config = WeKnoraPreprodConfig.from_environment(settings)
     authority = WeKnoraAuthority(config)
-    policy = ExplicitGrantPolicy(config.policy_file, lambda: _connect(config))
+    same_reviewer = os.getenv("ABC_P2_SAME_REVIEWER_SUBJECT", "").strip()
+    if same_reviewer and (settings.environment != "preprod"
+                          or config.mysql_database != "cognitive_platform_metadata"
+                          or not re.fullmatch(r"[^/\s*]+/[^/\s*]+", same_reviewer)):
+        raise WeKnoraPreprodConfigurationError("P2 same-reviewer exception requires exact isolated preprod identity")
+    policy = ExplicitGrantPolicy(config.policy_file, lambda: _connect(config),
+                                 p2_same_reviewer_subject=same_reviewer or None)
     dependencies = _ReadOnlyOptionalPorts()
 
     def connect():

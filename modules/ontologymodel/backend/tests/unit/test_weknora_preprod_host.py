@@ -748,3 +748,37 @@ def test_named_direct_reviewer_must_explicitly_approve_exact_package(config):
     config.policy_file.write_text(json.dumps(raw))
     with pytest.raises(AuthorizationDenied):
         policy.grant(author.context.user, AccessRequest("b1.review", "b1.version", frozenset({native.VERSION.scope()})))
+
+
+def test_same_reviewer_exception_only_named_p2_subject(config):
+    from cognitive_platform import p2_native_b1 as native
+    raw = json.loads(config.policy_file.read_text())
+    entry = raw["principals"][f"3/{OWNER}"]
+    model = {"domain": native.MODEL.domain, "model": native.MODEL.model, "version": native.VERSION.version}
+    entry["models"] = [model]
+    entry["b1_candidate_imports"] = [model]
+    entry["b1_review_versions"] = [model]
+    config.policy_file.write_text(json.dumps(raw))
+    user = Principal(PrincipalKind.USER, f"3/{OWNER}")
+    req = AccessRequest("b1.review", "b1.version", frozenset({native.VERSION.scope()}))
+    for opt in (None, "4/foreign"):
+        with pytest.raises(AuthorizationDenied):
+            ExplicitGrantPolicy(config.policy_file, p2_same_reviewer_subject=opt).grant(user, req)
+    policy = ExplicitGrantPolicy(config.policy_file, p2_same_reviewer_subject=user.subject)
+    assert policy.grant(user, req)
+    assert policy.grant(Principal(PrincipalKind.APPLICATION, user.subject), req) is None
+    wrong = {**model, "version": "1.4.0"}
+    entry["models"] = [wrong]
+    entry["b1_candidate_imports"] = [wrong]
+    entry["b1_review_versions"] = [wrong]
+    config.policy_file.write_text(json.dumps(raw))
+    with pytest.raises(AuthorizationDenied):
+        policy.grant(user, req)
+
+
+def test_same_reviewer_exception_rejects_live_schema(config, monkeypatch):
+    monkeypatch.setenv("ABC_P2_SAME_REVIEWER_SUBJECT", "3/real-user")
+    monkeypatch.setattr(WeKnoraPreprodConfig, "from_environment", classmethod(lambda cls, settings: config))
+    monkeypatch.setattr(weknora_preprod_host, "_connect", lambda _: nullcontext())
+    with pytest.raises(weknora_preprod_host.WeKnoraPreprodConfigurationError):
+        build_bindings(SimpleNamespace(environment="preprod"))
