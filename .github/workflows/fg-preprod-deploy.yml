@@ -1,6 +1,6 @@
 name: A-G preprod deploy
 
-# Temporary #479 branch: Inventory and privately back up existing ABC metadata before any routing change.
+# Temporary #479 branch: Provision only approved P2 scoped source read-only accounts.
 # Never merge to main. No service restart, routing change or existing-data edit.
 on:
   workflow_dispatch:
@@ -11,9 +11,9 @@ on:
         default: main
         type: string
       dry_run:
-        description: "Read-only: no routing, schema or service changes"
+        description: "Dry run true prevents account provisioning"
         required: false
-        default: true
+        default: false
         type: boolean
       restart_ontop:
         description: Ignored; never restart services here
@@ -29,11 +29,11 @@ concurrency:
 
 jobs:
   diagnose:
-    name: Inventory current ABC data and privately back up previous schemas
+    name: Provision and verify P2 scoped MySQL read-only source identities
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Read-only ABC inventory and private backup
+      - name: Create exactly three new source reader accounts only
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -61,117 +61,123 @@ jobs:
           [[ "$fp" == "$expected_fp" ]] || { echo "Pinned host fingerprint mismatch; stop."; exit 1; }
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
-          [[ "$GITHUB_REF" == refs/heads/codex/p2-479-ssh-preflight-20270102 && "$DRY_RUN" == true && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || exit 1
+          [[ "$GITHUB_REF" == refs/heads/codex/p2-479-ssh-preflight-20270102 && "$DRY_RUN" == false && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || exit 1
           ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "bash --noprofile --norc -s -- '$GITHUB_RUN_ID'" <<'REMOTE'
           set -euo pipefail
           umask 077
           [[ "$(id -u)" == 0 && "$1" =~ ^[0-9]+$ ]] || exit 1
           python3 -I -B - "$1" <<'PYCODE'
-          """Read live ABC binding counts and back up approved old ABC schemas; no modifications to SQL data."""
-          import os, pathlib, re, stat, sys, subprocess, tempfile, gzip, shutil, hashlib, json
+          """Provision P2 C1 source read-only MySQL identities only. No data writes or routing change."""
+          import hashlib,json,os,pathlib,re,secrets,shutil,stat,subprocess,sys,tempfile
+
           BASE=pathlib.Path("/opt/cognara/p2-479/basic-run-53254348388")
-          SCHEMAS=("abc_issue_fix_meta","Ontology_Demo_Database")
-          EXPECTED="cognitive_platform_metadata"
-
-          def fail(s):
-              print(s,flush=True)
-              raise SystemExit(1)
-
+          PLAN="6bd7492bf6c7d0c503a6212d31d0c0d3c811cebe12421f4787e5b9037869f2f8"
+          MANIFEST="040d25e464918cb155bf852d2fb87bd6857a84da90711479c0343964b8e641ce"
+          ROLES=[("erp","p2_479_erp_ro","source"),("erp_graph_inputs","p2_479_erp_graph_ro","source"),("facts","p2_479_facts_ro","facts")]
+          def stop(s): print(s,flush=True);raise SystemExit(1)
           def require(ok,s):
-              if not ok: fail(s)
-
-          def run(argv, **kwargs):
-              return subprocess.run(argv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=15,**kwargs)
-
-          def main():
-              rid=sys.argv[1];require(re.fullmatch(r"[0-9]+",rid),"RUN_ID_INVALID")
-              s=BASE.lstat();require(stat.S_ISDIR(s.st_mode) and s.st_uid==0 and stat.S_IMODE(s.st_mode)==0o700,"PRIVATE_BACKUP_ROOT_UNSAFE")
+              if not ok:stop(s)
+          def private(path,pw):
+              with path.open("x",encoding="utf-8") as f:
+                  f.write('[client]\npassword="'+pw.replace("\\","\\\\").replace('"','\\"')+'"\n')
+              path.chmod(0o600)
+          def root_password():
               fd=os.open("/root/.mysql_root_password",os.O_RDONLY|os.O_NOFOLLOW)
               with os.fdopen(fd,"rb") as f:
-                  s=os.fstat(f.fileno())
-                  require(stat.S_ISREG(s.st_mode) and s.st_uid==0 and 0<s.st_size<4096,"CREDENTIAL_FILE_UNSAFE")
-                  require(not s.st_mode&0o077 or not pathlib.Path("/root").stat().st_mode&0o077,"CREDENTIAL_ACCESS_TOO_BROAD")
+                  st=os.fstat(f.fileno())
+                  require(stat.S_ISREG(st.st_mode) and st.st_uid==0 and 0<st.st_size<4096,"CREDENTIAL_FILE_UNSAFE")
+                  require(not st.st_mode&0o077 or not pathlib.Path("/root").stat().st_mode&0o077,"CREDENTIAL_ACCESS_TOO_BROAD")
                   raw=f.read(4096)
               if raw.endswith(b"\r\n"):raw=raw[:-2]
-              elif raw.endswith(b"\n"): raw=raw[:-1]
-              require(raw and not any(c<32 or c==127 for c in raw),"CREDENTIAL_FORMAT_INVALID")
-              pw=raw.decode("utf-8");del raw
-              with tempfile.TemporaryDirectory(prefix="cognara-abc-backup-",dir="/run") as t:
-                  config=pathlib.Path(t)/"root.cnf"
-                  with config.open("x",encoding="utf-8") as f:
-                      f.write('[client]\npassword="'+pw.replace("\\","\\\\").replace('"','\\"')+'"\n')
-                  config.chmod(0o600);del pw
+              elif raw.endswith(b"\n"):raw=raw[:-1]
+              require(raw and not any(x<32 or x==127 for x in raw),"CREDENTIAL_FORMAT_INVALID")
+              return raw.decode("utf-8")
+          def call(config,user,sql,env,tcp=False,denied=False):
+              argv=["mysql","--defaults-file="+str(config),"--user="+user,"--connect-timeout=5","--batch","--skip-column-names","--default-character-set=utf8mb4"]
+              argv+=["--protocol=tcp","--host=127.0.0.1","--port=3306"] if tcp else ["--protocol=socket"]
+              p=subprocess.run(argv,input=sql+"\n",stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding="utf-8",errors="replace",env=env,timeout=35)
+              if denied:
+                  require(p.returncode and re.search(r"ERROR (1142|1044)\b",p.stderr),"EXPECTED_DENIAL_NOT_OBSERVED")
+                  return ""
+              if p.returncode:
+                  m=re.search(r"ERROR (\d+)",p.stderr)
+                  stop("MYSQL_ERROR="+(m.group(1) if m else "unknown"))
+              return p.stdout.strip()
+          def main():
+              rid=sys.argv[1];require(re.fullmatch(r"[0-9]+",rid),"RUN_ID_INVALID")
+              st=BASE.lstat();require(stat.S_ISDIR(st.st_mode) and st.st_uid==0 and stat.S_IMODE(st.st_mode)==0o700,"PRIVATE_ROOT_UNSAFE")
+              root=BASE/"p2-basic"
+              plan=(root/"plan.json").read_bytes();manifest=(root/"package_v2/manifest.json").read_bytes()
+              require(hashlib.sha256(plan).hexdigest()==PLAN and hashlib.sha256(manifest).hexdigest()==MANIFEST,"P2_INPUT_DIGEST_MISMATCH")
+              p,m=json.loads(plan),json.loads(manifest)
+              require(p["mode"]=="basic" and len(p["base"])==32,"P2_PLAN_SCOPE_MISMATCH")
+              roles=[]
+              for role,user,dbkey in ROLES:
+                  source=p["sources"][role];db=m["schemas"][dbkey]
+                  names=[item.split(".",1)[1] for item in source["resources"]]
+                  require(db in ("ontology_demo_database","cognitive_platform_data") and len(names)==len(set(names)) and all(re.fullmatch(r"[a-z0-9_]+",i) for i in names),"P2_READ_SCOPE_INVALID")
+                  roles.append((source["credential_ref"],user,db,names))
+              require([len(r[3]) for r in roles]==[16,17,16] and set(roles[0][3]).isdisjoint(roles[1][3]) and set(roles[0][3]+roles[1][3])==set(m["source_rows"]),"P2_ROLE_COVERAGE_MISMATCH")
+              dest=BASE/"p2-479-source-credentials"
+              require(not dest.exists() and not dest.is_symlink(),"CREDENTIAL_TARGET_ALREADY_EXISTS_STOP")
+              with tempfile.TemporaryDirectory(prefix="p2-source-root-",dir="/run") as t:
+                  config=pathlib.Path(t)/"root.cnf";private(config,root_password())
                   env=os.environ.copy();env.pop("MYSQL_PWD",None);env.pop("MYSQL_TEST_LOGIN_FILE",None);env["HOME"]=t
-                  def query(sql):
-                      q=subprocess.run(["mysql","--defaults-file="+str(config),"--user=root","--protocol=socket","--connect-timeout=5","-N","-B"],input=sql+"\n",stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding="utf-8",errors="replace",env=env,timeout=30)
-                      if q.returncode:
-                          m=re.search(r"ERROR (\d+)",q.stderr);fail("MYSQL_ERROR="+(m.group(1) if m else "unknown"))
-                      return q.stdout.strip()
-                  who=query("SELECT CURRENT_USER(), VERSION()").split("\t")
-                  require(len(who)==2 and who[0].startswith("root@") and who[1]=="8.4.13","MYSQL_IDENTITY_MISMATCH")
-                  print("MYSQL_ROOT_AUTH_VERIFIED",flush=True)
-                  for schema in (*SCHEMAS,EXPECTED):
-                      names=query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+schema+"' AND TABLE_TYPE='BASE TABLE'").splitlines()
-                      require(bool(names),"ABC_SCHEMA_MISSING")
-                      print("ABC_SCHEMA "+schema+" tables="+str(len(names)),flush=True)
-                      for name in ("a1_asset","a4_search_projection","a6_asset_lifecycle_event","b1_model","b1_version","b1_review","b2_object","b2_version","b3_version","c1_source","c1_resource","a5_mapping","c2_runtime_config","b_workbench_draft"):
-                          if name in names:
-                              n=query("SELECT COUNT(*) FROM `"+schema+"`.`"+name+"`")
-                              require(n.isdigit(),"ABC_COUNT_INVALID")
-                              print("ABC_COUNT "+schema+"."+name+"="+n,flush=True)
-                      if "a1_asset" in names:
-                          counts=query("SELECT module_code, object_type, COUNT(*) FROM `"+schema+"`.a1_asset GROUP BY module_code,object_type ORDER BY module_code,object_type")
-                          for line in counts.splitlines():
-                              fields=line.split("\t")
-                              require(len(fields)==3 and fields[2].isdigit() and all(re.fullmatch(r"[A-Z0-9_]+",x) for x in fields[:2]),"ASSET_KIND_INVALID")
-                              print("ABC_ASSET_KIND "+schema+" "+fields[0]+"/"+fields[1]+"="+fields[2],flush=True)
-                      if "a6_asset_lifecycle_event" in names:
-                          n=query("SELECT COUNT(*) FROM (SELECT asset_status, ROW_NUMBER() OVER(PARTITION BY asset_id ORDER BY revision DESC) AS row_n FROM `"+schema+"`.a6_asset_lifecycle_event) x WHERE row_n=1 AND asset_status='EFFECTIVE'")
-                          require(n.isdigit(),"EFFECTIVE_COUNT_INVALID")
-                          print("ABC_EFFECTIVE_ASSETS "+schema+"="+n,flush=True)
-                  q=query("SELECT COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA IN ('abc_issue_fix_meta','Ontology_Demo_Database')")
-                  require(q.isdigit() and int(q)<=536870912,"ABC_BACKUP_SIZE_GUARD")
-                  d=BASE/("abc-live-backup-"+rid);d.mkdir(mode=0o700)
-                  rawdump=d/"abc-existing.sql.part";compressed=d/"abc-existing.sql.gz.part";dest=d/"abc-existing.sql.gz"
+                  def admin(sql):return call(config,"root",sql,env)
+                  ident=admin("SELECT CURRENT_USER(), VERSION()").split("\t")
+                  require(len(ident)==2 and ident[0].startswith("root@") and ident[1]=="8.4.13","MYSQL_IDENTITY_MISMATCH")
+                  for _,name,db,names in roles:
+                      require(admin("SELECT COUNT(*) FROM mysql.user WHERE User='"+name+"'")=="0","P2_ACCOUNT_ALREADY_EXISTS_STOP")
+                      count=admin("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+db+"' AND TABLE_NAME IN ("+",".join("'"+n+"'" for n in names)+")")
+                      require(count==str(len(names)),"P2_SOURCE_TABLES_MISSING")
+                  print("P2_SOURCE_SCOPES_AND_NEW_ACCOUNT_NAMES_VERIFIED",flush=True)
+                  dest.mkdir(mode=0o700)
+                  created=[]; finished=False;bindings={}
                   try:
-                      with rawdump.open("xb") as f:
-                          cp=subprocess.run(["mysqldump","--defaults-file="+str(config),"--protocol=socket","--user=root",
-                              "--single-transaction","--quick","--skip-lock-tables","--no-tablespaces","--set-gtid-purged=OFF","--column-statistics=0",
-                              "--databases",*SCHEMAS],stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.PIPE,env=env,timeout=120)
-                      if cp.returncode or not rawdump.stat().st_size:
-                          m=re.search(rb"(?:ERROR|error:)\s*(\d+)",cp.stderr)
-                          fail("ABC_BACKUP_FAILED_CODE="+(m.group(1).decode() if m else "unknown"))
-                      with rawdump.open("rb") as src,gzip.open(compressed,"wb",compresslevel=1) as out:shutil.copyfileobj(src,out)
-                      with gzip.open(compressed,"rb") as f:size=sum(len(x) for x in iter(lambda:f.read(1024*1024),b""))
-                      require(size==rawdump.stat().st_size,"ABC_BACKUP_VERIFY_FAILED")
-                      h=hashlib.sha256()
-                      with compressed.open("rb") as f:
-                          for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
-                      compressed.rename(dest)
-                      (d/"SHA256SUMS").write_text(h.hexdigest()+"  "+dest.name+"\n",encoding="ascii")
-                      print("ABC_LIVE_BACKUP=compressed_verified",flush=True)
-                      print("ABC_LIVE_BACKUP_PATH="+str(d),flush=True)
+                      for ref,name,db,names in roles:
+                          account="'"+name+"'@'127.0.0.1'"
+                          password="Aa1!"+secrets.token_hex(24)
+                          admin("CREATE USER "+account+" IDENTIFIED BY '"+password+"' WITH MAX_USER_CONNECTIONS 4;")
+                          created.append(account)
+                          for table in names:
+                              admin("GRANT SELECT ON `"+db+"`.`"+table+"` TO "+account+";")
+                          cfg=dest/(name+".cnf");private(cfg,password);del password
+                          grants=admin("SHOW GRANTS FOR "+account).splitlines()
+                          selectors=set()
+                          for grant in grants:
+                              if grant.startswith("GRANT USAGE ON *.* TO "):continue
+                              q=re.match(r"^GRANT SELECT ON `([a-z0-9_]+)`\.`([a-z0-9_]+)` TO ",grant)
+                              require(q is not None and "WITH GRANT OPTION" not in grant,"UNEXPECTED_ACCOUNT_GRANT")
+                              selectors.add(q.groups())
+                          require(selectors=={(db,n) for n in names},"SCOPE_GRANTS_MISMATCH")
+                          identity=call(cfg,name,"SELECT CURRENT_USER(),CURRENT_ROLE()",env,True).split("\t")
+                          require(identity==[name+"@127.0.0.1","NONE"],"SOURCE_ACCOUNT_IDENTITY_MISMATCH")
+                          rows=call(cfg,name,"".join("SELECT COUNT(*) FROM `"+db+"`.`"+n+"`;" for n in names),env,True).splitlines()
+                          expected=[m["source_rows"][n] for n in names]
+                          require(len(rows)==len(expected) and all(r.isdigit() for r in rows) and list(map(int,rows))==expected,"SOURCE_ACCOUNT_COUNT_MISMATCH")
+                          otherdb="cognitive_platform_data" if db=="ontology_demo_database" else "ontology_demo_database"
+                          call(cfg,name,"SELECT COUNT(*) FROM `"+otherdb+"`.`customer_orders`;",env,True,True)
+                          if name=="p2_479_erp_graph_ro":
+                              call(cfg,name,"SELECT COUNT(*) FROM `ontology_demo_database`.`customer_orders`;",env,True,True)
+                          if name=="p2_479_erp_ro":
+                              call(cfg,name,"SELECT COUNT(*) FROM `ontology_demo_database`.`plants`;",env,True,True)
+                          bindings[ref]={"host":"127.0.0.1","port":3306,"database":db,"user":name,"options_file":str(cfg),"tables":names,"mode":"READ_ONLY"}
+                          print("P2_SOURCE_ACCOUNT "+ref+"=verified tables="+str(len(names))+" rows="+str(sum(expected))+" out_of_scope=denied",flush=True)
+                      index=dest/"credential-bindings.json"
+                      index.write_text(json.dumps(bindings,ensure_ascii=False,indent=2)+"\n",encoding="utf-8");index.chmod(0o600)
+                      finished=True
+                      print("P2_CREDENTIAL_BINDINGS_FILE="+str(index),flush=True)
+                      print("P2_SOURCE_ACCOUNTS_COMPLETE_NO_LIVE_BINDING",flush=True)
                   finally:
-                      rawdump.unlink(missing_ok=True);compressed.unlink(missing_ok=True)
-              for unit in ("cognara-abc-trusted.service","ontologymodel.service","neo4j.service"):
-                  active=run(["systemctl","is-active",unit],text=True).stdout.strip()
-                  print("SERVICE_STATE "+unit+"="+(active if active in ("active","inactive","failed") else "unknown"),flush=True)
-              for title,port,path in (("FG",18080,"/health"),("ABC_TRUSTED",18082,"/health"),("ABC_PUBLIC",8000,"/health"),("DE",8033,"/healthz")):
-                  response=run(["curl","--noproxy","*","-s","-o","/dev/null","--max-time","5","-w","%{http_code}","http://127.0.0.1:"+str(port)+path],text=True)
-                  code=response.stdout.strip()
-                  print("HEALTH "+title+"="+(code if re.fullmatch(r"\d{3}",code) else "000"),flush=True)
-              # Only inspect whether a graph credential is present in the service environment.
-              pid=run(["systemctl","show","-p","MainPID","--value","neo4j.service"],text=True).stdout.strip()
-              if re.fullmatch(r"[1-9]\d*",pid):
-                  names={x.split(b"=",1)[0] for x in pathlib.Path("/proc/"+pid+"/environ").read_bytes().split(b"\0") if b"=" in x}
-                  print("NEO4J_SERVICE_CREDENTIAL_FIELD="+("present" if names.intersection({b"NEO4J_AUTH",b"NEO4J_PASSWORD"}) else "not_detected"),flush=True)
-              # Never guess a graph password or claim an actual graph query.
-              print("NEO4J_GRAPH_QUERY=NOT_RUN_NO_APPROVED_GRAPH_IDENTITY",flush=True)
-              print("ABC_INVENTORY_COMPLETE_NO_SERVICE_CHANGE",flush=True)
-
+                      if not finished:
+                          # Revoke only identities created by this run; never touch any preexisting user.
+                          for account in reversed(created):
+                              admin("DROP USER "+account+";")
+                          shutil.rmtree(dest)
+                          print("P2_NEW_ACCOUNTS_ROLLED_BACK",flush=True)
           if __name__=="__main__":
               try:main()
               except SystemExit:raise
-              except Exception as ex:fail("ABC_INVENTORY_ERROR_CLASS="+type(ex).__name__)
+              except Exception as e:stop("P2_SOURCE_SETUP_FAILED="+type(e).__name__)
           PYCODE
           REMOTE
