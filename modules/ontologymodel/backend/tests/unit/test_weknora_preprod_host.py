@@ -607,3 +607,82 @@ def test_candidate_import_http_requires_live_token_and_exact_grant(config):
         connection.execute("UPDATE auth_tokens SET is_revoked = 1 WHERE token = ?", (value,))
     assert client.post(endpoint, json=body, headers=headers).status_code == 401
     assert len(models.versions) == 1
+
+
+def test_p2_native_import_register_and_block_unreviewed_activation(config):
+    from pathlib import Path
+    from backend.tests.unit.test_be06_a123_service import MemoryRepository as AssetRepository
+    from backend.tests.unit.test_be07_a6_service import MemoryRepository as LifecycleRepository
+    from cognitive_platform import p2_native_b1 as native
+    from cognitive_platform.domains.a_assets.a123_model import AssetError, Responsibility, SubjectRef
+    from cognitive_platform.domains.a_assets.a123_service import AssetService
+    from cognitive_platform.domains.a_assets.a123_sources import ProfessionalSources
+    from cognitive_platform.domains.a_assets.a6_service import B1LifecycleAdapter, LifecycleService
+    from cognitive_platform.weknora_preprod_host import PreprodSelfResponsibility
+
+    value = token(claims())
+    register_token(config, value)
+    authority = WeKnoraAuthority(config)
+    evidence = authority.verify_bearer(value)
+    policy = ExplicitGrantPolicy(config.policy_file)
+    raw = json.loads(config.policy_file.read_text())
+    entry = raw["principals"][f"3/{OWNER}"]
+    model = {"domain": "supply-chain", "model": "supply-chain", "version": "1.3.0"}
+    entry["models"] = [model]
+    entry["b1_candidate_imports"] = [model]
+    entry["b1_asset_registrations"] = [{"domain": "supply-chain", "model": "supply-chain"}]
+    config.policy_file.write_text(json.dumps(raw))
+    b1 = B1Service(_MemoryStore(), identity_provider=authority, policy_provider=policy)
+    directory = PreprodSelfResponsibility(authority)
+    repo = AssetRepository()
+    assets = AssetService(repo, ProfessionalSources(b1=b1, c1=None, a5=None),
+                          identity_provider=authority, policy_provider=policy, directory=directory)
+    events = LifecycleRepository()
+    lifecycle = LifecycleService(events, assets, B1LifecycleAdapter(b1),
+                                 identity_provider=authority, policy_provider=policy)
+    providers = SimpleNamespace(assets=assets, models=b1, activate_version=lifecycle.activate)
+
+    member = Path(__file__).resolve().parents[3] / "scripts/initialization/supply_chain/package_v2/ontology" / native.MEMBER
+    receipt = native.execute(providers, evidence, "import", member=member)
+    assert receipt["digest"] == native.DIGEST
+    with pytest.raises(AuthorizationDenied):
+        assets.register_asset(evidence, native.REF,
+                              responsibility=Responsibility(SubjectRef("USER", "4/foreign")))
+    assert not repo.assets
+    result = native.execute(providers, evidence, "register")
+    asset_id = result["asset_id"]
+    assert repo.assets[asset_id].responsibility.owner.subject == f"3/{OWNER}"
+    assert native.execute(providers, evidence, "register")["asset_id"] == asset_id
+    with pytest.raises(AuthorizationDenied):
+        native.execute(providers, evidence, "activate", asset_id=asset_id, reason="P2")
+    entry["assets"] = [asset_id]
+    entry["b1_lifecycle_activations"] = [{**model, "asset_id": asset_id}]
+    config.policy_file.write_text(json.dumps(raw))
+    with pytest.raises(AssetError, match="B1_APPROVAL_REQUIRED"):
+        native.execute(providers, evidence, "activate", asset_id=asset_id, reason="P2")
+    assert not events.records
+    delegated = authority.request_evidence(Request([f"Bearer {SERVICE_TOKEN}"], delegation_token()))
+    assert not directory.eligible(delegated, SubjectRef("USER", f"3/{OWNER}"))
+    with sqlite3.connect(config.weknora_database) as connection:
+        connection.execute("UPDATE auth_tokens SET is_revoked=1")
+    assert not directory.eligible(evidence, SubjectRef("USER", f"3/{OWNER}"))
+
+
+def test_p2_activation_grant_is_exact_user_only(config):
+    from cognitive_platform.domains.b_cognition.b1_model import Version
+    raw = json.loads(config.policy_file.read_text())
+    entry = raw["principals"][f"3/{OWNER}"]
+    entry["b1_lifecycle_activations"] = [{**entry["models"][0], "asset_id": ASSET}]
+    config.policy_file.write_text(json.dumps(raw))
+    policy = ExplicitGrantPolicy(config.policy_file)
+    user = Principal(PrincipalKind.USER, f"3/{OWNER}")
+    version = Version(Model("abc-val", "supply-chain"), "1.1.0")
+    scope = {f"a1/asset/{ASSET}", version.scope()}
+    req = AccessRequest("a6.activate", "a6.lifecycle", frozenset(scope))
+    assert policy.grant(user, req)
+    assert policy.grant(Principal(PrincipalKind.APPLICATION, user.subject), req) is None
+    assert policy.grant(user, AccessRequest("a6.activate", "a6.lifecycle",
+                                           frozenset({f"a1/asset/{'b'*32}", version.scope()}))) is None
+    assert policy.grant(user, AccessRequest("a6.activate", "a6.lifecycle",
+                                           frozenset({f"a1/asset/{ASSET}", Version(version.model, "wrong").scope()}))) is None
+    assert policy.grant(user, AccessRequest("b1.review", "b1.version", frozenset({version.scope()}))) is None

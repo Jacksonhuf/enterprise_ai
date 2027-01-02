@@ -164,6 +164,7 @@ class AbcProviders:
     knowledge_workbench: KnowledgeWorkbench | None = None
     method_workbench: MethodWorkbench | None = None
     authorize_metric_reuse: Callable | None = None
+    activate_version: Callable | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -483,6 +484,7 @@ def build_abc_providers(
     )
     return AbcProviders(_A4Consumer(a4), _C2Query(c2), c2.get_runtime_status, access.authorize,
                         lifecycle.resolve_effective, assets, b1,
+                        activate_version=lifecycle.activate,
                         rebuild_projection=a4.rebuild_projection if projection_evidence is not None else None,
                         c2_facts=c2.execute_verified_facts if fact_ports is not None else None,
                         authorize_metric_reuse=c2.authorize_metric_reuse if metric_workbench else None,

@@ -26,6 +26,7 @@ from cognitive_platform.abc_provider import (
     AbcConnections, AbcProviders, B2Dependencies, B3Dependencies, build_abc_providers,
 )
 from cognitive_platform.composition import TrustedHttpRuntime
+from cognitive_platform.domains.a_assets.a123_model import AssetKind, ProfessionalRef, SubjectRef
 from cognitive_platform.domains.a_assets.a4_model import A4Error, MAX_CANDIDATES, MAX_DISCOVERY_IDS, View, asset_key
 from cognitive_platform.domains.a_assets.a6_service import (
     ReviewClaim,
@@ -57,7 +58,9 @@ class WeKnoraPreprodConfigurationError(ValueError):
     """Raised when the temporary identity adapter lacks trusted inputs."""
 
 
-_B1_CANDIDATE_WRITES = frozenset({("b1.register", "b1.model"), ("b1.import", "b1.version")})
+_B1_CANDIDATE_WRITES = frozenset({("b1.register", "b1.model"), ("b1.import", "b1.version"),
+                                  ("a1.register", "a1.binding"), ("a3.assign", "a1.binding"),
+                                  ("a6.activate", "a6.lifecycle")})
 
 _PROJECTION_MAINTAINER = "a4-projection-maintenance"
 _PROJECTION_READS = frozenset({
@@ -498,6 +501,34 @@ class ExplicitGrantPolicy:
                 ):
                     target = (action, resource)
                     by_target[target] = by_target.get(target, frozenset()) | {scope}
+            registrations = entry.get("b1_asset_registrations", [])
+            activations = entry.get("b1_lifecycle_activations", [])
+            for entries in (registrations, activations):
+                if (type(entries) is not list or len(entries) > MAX_CANDIDATES
+                        or (entries and not re.fullmatch(r"[^/\s*]+/[^/\s*]+", subject))):
+                    raise AuthorizationDenied()
+            for registration in registrations:
+                if type(registration) is not dict or set(registration) != {"domain", "model"}:
+                    raise AuthorizationDenied()
+                model = Model(registration["domain"], registration["model"])
+                if not model.valid() or model.scope() not in by_target.get(("b1.read", "b1.model"), ()):
+                    raise AuthorizationDenied()
+                ref = ProfessionalRef(AssetKind.B1_MODEL, model.model, model.domain).scope()
+                owner = SubjectRef("USER", subject).scope()
+                for action, scopes in (("a1.register", {ref}), ("a1.read", {ref}),
+                                       ("a3.assign", {ref, owner})):
+                    target = (action, "a1.binding")
+                    by_target[target] = by_target.get(target, frozenset()) | scopes
+            for activation in activations:
+                if (type(activation) is not dict or set(activation) != {"asset_id", "domain", "model", "version"}
+                        or activation["asset_id"] not in assets):
+                    raise AuthorizationDenied()
+                version = Version(Model(activation["domain"], activation["model"]), activation["version"])
+                if not version.valid() or version.scope() not in by_target.get(("b1.read", "b1.version"), ()):
+                    raise AuthorizationDenied()
+                target = ("a6.activate", "a6.lifecycle")
+                by_target[target] = by_target.get(target, frozenset()) | {
+                    f"a1/asset/{activation['asset_id']}", version.scope()}
             for binding in c2_bindings:
                 if binding["asset_id"] not in assets:
                     continue
@@ -590,6 +621,23 @@ class ExplicitGrantPolicy:
         if len(models) > MAX_CANDIDATES:
             raise AuthorizationDenied()
         return tuple(sorted(set(models), key=lambda item: (item.domain, item.model)))
+
+
+class PreprodSelfResponsibility:
+    """Permit only a live, directly authenticated user to own their own asset.
+
+    The exact model and owner must also pass A1/A3 authorization. No group,
+    delegated application or arbitrary owner assignment is enabled here.
+    """
+
+    def __init__(self, authority):
+        self._authority = authority
+
+    def eligible(self, evidence, subject):
+        context = self._authority.authenticate(evidence)
+        return bool(context is not None and context.mode is CallMode.DIRECT
+                    and context.client is None and type(subject) is SubjectRef
+                    and subject.kind == "USER" and subject.subject == context.user.subject)
 
 
 class PreprodDiscoveryScope:
@@ -758,7 +806,7 @@ def _connect_c2(config: WeKnoraPreprodConfig):
     )
 
 
-def _readiness(config: WeKnoraPreprodConfig, connect):
+def _readiness(config: WeKnoraPreprodConfig, connect, *, require_assets=True):
     required = frozenset(
         {
             "a1_asset",
@@ -782,7 +830,7 @@ def _readiness(config: WeKnoraPreprodConfig, connect):
         asset_count = cursor.fetchone()[0]
     finally:
         connection.close()
-    if not required <= present or asset_count < 1:
+    if not required <= present or (require_assets and asset_count < 1):
         raise RuntimeError("pre-production asset schema is not ready")
     if not config.weknora_database.is_file():
         raise RuntimeError("WeKnora auth database is unavailable")
@@ -907,6 +955,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         policy_provider=policy,
         discovery_scope=PreprodDiscoveryScope(authority, policy),
         reviewer_verifier=b1_approval,
+        responsibility_directory=PreprodSelfResponsibility(authority),
         structure_reader=optional,
         resource_readiness=optional,
         deployment_resolver=c2_ports.deployment_resolver if c2_ports is not None else dependencies,
