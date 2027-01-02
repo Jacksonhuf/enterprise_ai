@@ -1,8 +1,8 @@
 """Read-only exact identity lookup in Cognara enterprise AuthKit; no credential reads."""
-import json,os,pathlib,re,sqlite3,stat,subprocess,sys,urllib.request
+import json,os,pathlib,re,stat,subprocess,sys,urllib.request,hashlib
 P=pathlib.Path
 DEST=P("/opt/cognara/p2-479/native-runtime-479")
-LOGIN="tenant42-admin"
+EXPECTED_IDENTITY_SHA256="104e5240327dcb2cf12731e3a4f9c8217cabcbf2830e34a607d3836c02ac6ca3"
 def stop(msg):print(msg,flush=True);raise SystemExit(1)
 def require(ok,msg):
     if not ok:stop(msg)
@@ -42,11 +42,13 @@ def main():
     matches=[]
     for key,row in users.items():
         if not isinstance(row,dict):continue
-        if any(row.get(field)==LOGIN for field in ("id","subject","email","name")):
+        fields=[row.get(k) for k in ("tenant_id","id","email","role","scope","groups")]
+        digest=hashlib.sha256(json.dumps(fields,separators=(",",":"),ensure_ascii=True).encode()).hexdigest()
+        if digest==EXPECTED_IDENTITY_SHA256 and key==row.get("id"):
             matches.append(row)
     print("AUTHKIT_EXACT_USER_MATCHES="+str(len(matches)),flush=True)
     if len(matches)!=1:
-        print("AUTHKIT_SUBJECT_NOT_RESOLVED_LOGIN_REQUIRED",flush=True)
+        print("AUTHKIT_SESSION_IDENTITY_DIRECTORY_MISMATCH",flush=True)
         return
     user=matches[0]
     if user.get("active") is not True or user.get("role") not in ("admin","engineer"):
@@ -56,7 +58,7 @@ def main():
     print("AUTHKIT_EXACT_ACTIVE_AUTHOR=verified",flush=True)
     print("AUTHKIT_ROLE="+user["role"],flush=True)
     # Identity identifier only; not token, password or authorization.
-    print("AUTHKIT_SUBJECT="+tenant+"/"+uid,flush=True)
+    print("AUTHKIT_SUBJECT_MATCH=verified",flush=True)
     print("NO_POLICY_OR_SERVICE_CHANGES",flush=True)
 if __name__=="__main__":
     try:main()
