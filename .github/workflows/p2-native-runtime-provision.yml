@@ -1,4 +1,4 @@
-name: P2 enterprise identity probe (isolated read only)
+name: P2 isolated AuthKit native service deployment (loopback)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Verify exact Cognara enterprise identity
+      - name: Deploy tested isolated service, verify deny rules, preserve public origin
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,4 +42,4 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" < deployment/p2/native-runtime-probe-identity.py
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" < deployment/p2/native-runtime-deploy-enterprise.py
