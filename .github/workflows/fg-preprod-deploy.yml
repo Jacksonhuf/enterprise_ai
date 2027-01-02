@@ -1,7 +1,7 @@
 name: A-G preprod deploy
 
-# Temporary #479 branch: MySQL P2 read-only record verification and private logical backup.
-# Never merge to main. No service restart, DB initialization or state edit.
+# Temporary #479 branch: Explicit approved new P2 metadata schema only.
+# Never merge to main. No service restart, routing change or existing-data edit.
 on:
   workflow_dispatch:
     inputs:
@@ -11,9 +11,9 @@ on:
         default: main
         type: string
       dry_run:
-        description: Read-only diagnosis; no service or data change
+        description: "Dry run flag: true prohibits schema creation"
         required: false
-        default: true
+        default: false
         type: boolean
       restart_ontop:
         description: Ignored; never restart services here
@@ -29,17 +29,18 @@ concurrency:
 
 jobs:
   diagnose:
-    name: Verify P2 record counts and privately back up existing source and fact schemas
+    name: Initialize new P2 metadata schema with scoped temporary migration identity
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
-      - name: Read-only verification and source/fact logical backup
+      - name: Approved creation of new metadata schema only
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
           TARGET_USER: ${{ secrets.ALIYUN_SSH_USER }}
           TARGET_PORT: ${{ secrets.ALIYUN_SSH_PORT }}
           TARGET_KEY: ${{ secrets.ALIYUN_SSH_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           umask 077
@@ -60,185 +61,235 @@ jobs:
           [[ "$fp" == "$expected_fp" ]] || { echo "Pinned host fingerprint mismatch; stop."; exit 1; }
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
-          [[ "$GITHUB_REF" == refs/heads/codex/p2-479-ssh-preflight-20270102 ]] || exit 1
+          [[ "$GITHUB_REF" == refs/heads/codex/p2-479-ssh-preflight-20270102 && "$DRY_RUN" == false && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || exit 1
           ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "bash --noprofile --norc -s -- '$GITHUB_RUN_ID'" <<'REMOTE'
           set -euo pipefail
           umask 077
-          [[ "$(id -u)" == 0 ]] || exit 1
-          [[ "$1" =~ ^[0-9]+$ ]] || exit 1
-          python3 -I -B - "$1" <<'PYCODE'
-          import os
-          import sys
+          [[ "$(id -u)" == 0 && "$1" =~ ^[0-9]+$ ]] || exit 1
+          python_bin=""
+          for candidate in /opt/cognara/ontologymodel-venv/bin/python /opt/cognara/ontoexec-venv/bin/python python3.12 python3.11 python3; do
+            if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -I -B -c 'import sys; assert sys.version_info >= (3,11)' >/dev/null 2>&1; then python_bin="$candidate"; break; fi
+          done
+          [[ -n "$python_bin" ]] || exit 1
+          "$python_bin" -I -B - "$1" <<'PYCODE'
+          """One-time native P2 metadata schema deployment; no live routing change."""
+          import datetime
           import gzip
-          import json
           import hashlib
-          import shutil
+          import json
+          import os
           import pathlib
           import re
+          import secrets
           import stat
           import subprocess
+          import sys
           import tempfile
+
+          TARGET = "cognitive_platform_metadata"
+          BASE = pathlib.Path("/opt/cognara/p2-479/basic-run-53254348388")
+          BACKUP = BASE / "mysql-backup-53257367144"
+          PLAN_SHA = "3df45c12ffd7febd27324974cbced3eb6bd918b002907e73953dfb8b1f8e1b25"
 
           def stop(message):
               print(message, flush=True)
               raise SystemExit(1)
 
-          def query(config, sql, env):
-              try:
-                  result = subprocess.run(["mysql", "--defaults-file="+str(config), "--protocol=socket",
-                      "--connect-timeout=5", "--user=root", "--batch", "--skip-column-names", "-e", sql],
-                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                      text=True, encoding="utf-8", errors="replace", env=env, timeout=20)
-              except Exception:
-                  stop("MYSQL_QUERY_EXECUTION_FAILED")
-              if result.returncode:
-                  match = re.search(r"ERROR (\d{3,5})", result.stderr)
-                  stop("MYSQL_QUERY_ERROR=" + (match.group(1) if match else "unclassified"))
-              return result.stdout.strip()
+          def require(ok, message):
+              if not ok:
+                  stop(message)
 
-          try:
-              fd=os.open("/root/.mysql_root_password", os.O_RDONLY | os.O_NOFOLLOW)
-              with os.fdopen(fd,"rb") as f:
-                  s=os.fstat(f.fileno())
-                  if not stat.S_ISREG(s.st_mode) or s.st_uid != 0 or not (0 < s.st_size < 4096):
-                      stop("CREDENTIAL_FILE_UNSAFE_OR_INVALID")
-                  if s.st_mode & 0o077:
-                      if pathlib.Path("/root").stat().st_mode & 0o077:
-                          stop("CREDENTIAL_FILE_ACCESS_TOO_BROAD")
-                      print("CREDENTIAL_FILE_PROTECTED_BY_ROOT_DIRECTORY",flush=True)
-                  raw=f.read(4096)
-              if raw.endswith(b"\r\n"):
-                  raw=raw[:-2]
-              elif raw.endswith(b"\n"):
-                  raw=raw[:-1]
-              if not raw or any(x < 32 or x == 127 for x in raw):
-                  stop("CREDENTIAL_FILE_UNSUPPORTED_FORMAT")
-              pw=raw.decode("utf-8")
+          def digest(path):
+              h=hashlib.sha256()
+              with path.open("rb") as src:
+                  for chunk in iter(lambda:src.read(1024*1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          def cli(config, user, sql, env, database=None):
+              args=["mysql","--defaults-file="+str(config),"--protocol=socket","--connect-timeout=5",
+                    "--user="+user,"--batch","--skip-column-names","--default-character-set=utf8mb4"]
+              if database:
+                  args.append("--database="+database)
+              try:
+                  p=subprocess.run(args,input=sql+"\n",stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                      text=True,encoding="utf-8",errors="replace",env=env,timeout=90)
+              except Exception:
+                  stop("MYSQL_EXECUTION_FAILED")
+              if p.returncode:
+                  match=re.search(r"ERROR (\d{3,5})",p.stderr)
+                  stop("MYSQL_ERROR="+(match.group(1) if match else "unclassified"))
+              return p.stdout.strip()
+
+          def private_config(path, password):
+              with path.open("x", encoding="utf-8") as f:
+                  f.write('[client]\npassword="'+password.replace("\\","\\\\").replace('"','\\"')+'"\n')
+              path.chmod(0o600)
+
+          def root_password():
+              try:
+                  fd=os.open("/root/.mysql_root_password",os.O_RDONLY|os.O_NOFOLLOW)
+                  with os.fdopen(fd,"rb") as f:
+                      s=os.fstat(f.fileno())
+                      require(stat.S_ISREG(s.st_mode) and s.st_uid==0 and 0<s.st_size<4096,
+                              "CREDENTIAL_FILE_UNSAFE")
+                      require(not (s.st_mode&0o077) or not (pathlib.Path("/root").stat().st_mode&0o077),
+                              "CREDENTIAL_FILE_ACCESS_TOO_BROAD")
+                      raw=f.read(4096)
+                  if raw.endswith(b"\r\n"): raw=raw[:-2]
+                  elif raw.endswith(b"\n"): raw=raw[:-1]
+                  require(raw and not any(x<32 or x==127 for x in raw),"CREDENTIAL_FILE_UNSUPPORTED")
+                  return raw.decode("utf-8")
+              except SystemExit:
+                  raise
+              except Exception:
+                  stop("CREDENTIAL_FILE_UNAVAILABLE")
+
+          def unit_value(unit,prop):
+              return subprocess.run(["systemctl","show","-p",prop,"--value",unit],
+                  stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,timeout=10).stdout.strip()
+
+          def active_binding(unit):
+              state=unit_value(unit,"ActiveState")
+              if state!="active":
+                  print("ABC_BINDING "+unit+"=inactive",flush=True)
+                  return None
+              pid=unit_value(unit,"MainPID")
+              require(bool(re.fullmatch(r"[1-9][0-9]*",pid)),"ABC_PID_UNAVAILABLE")
+              raw=pathlib.Path("/proc/"+pid+"/environ").read_bytes()
+              values={}
+              keys=(b"MYSQL_DATABASE",b"MYSQL_HOST",b"MYSQL_USER",b"NEO4J_URI",b"NEO4J_USERNAME",b"NEO4J_USER",b"NEO4J_PASSWORD")
+              for pair in raw.split(b"\0"):
+                  k,sep,v=pair.partition(b"=")
+                  if sep and k in keys:
+                      values[k]=v
               del raw
-          except SystemExit:
-              raise
-          except Exception:
-              stop("CREDENTIAL_FILE_UNAVAILABLE_OR_INVALID")
-          print("CREDENTIAL_FILE_VERIFIED_LOCAL_ONLY",flush=True)
-          try:
-              with tempfile.TemporaryDirectory(prefix="cognara-mysql-check-", dir="/run") as t:
-                  config=pathlib.Path(t)/"client.cnf"
-                  with config.open("x",encoding="utf-8") as f:
-                      f.write('[client]\npassword="' + pw.replace("\\","\\\\").replace('"','\\"') + '"\n')
-                  config.chmod(0o600)
-                  del pw
+              # Scope only the database name; no secret values are ever logged.
+              db=values.get(b"MYSQL_DATABASE",b"").decode("utf-8","strict")
+              host=values.get(b"MYSQL_HOST",b"").decode("utf-8","strict")
+              if not db:
+                  work=pathlib.Path(unit_value(unit,"WorkingDirectory") or os.readlink("/proc/"+pid+"/cwd"))
+                  candidates=[work/".env",work.parent/".env",pathlib.Path("/opt/cognara/enterprise_ai/modules/ontologymodel/.env")]
+                  found=set()
+                  for f in dict.fromkeys(candidates):
+                      if f.is_file() and f.resolve().is_relative_to(pathlib.Path("/opt/cognara")) and f.stat().st_size<1000000:
+                          for line in f.read_text(encoding="utf-8",errors="strict").splitlines():
+                              if re.match(r"^\s*(?:export\s+)?MYSQL_DATABASE\s*=",line):
+                                  v=line.split("=",1)[1].strip().strip("'\"")
+                                  if re.fullmatch(r"[A-Za-z0-9_]+",v):
+                                      found.add(v)
+                  if len(found)==1:
+                      db=found.pop()
+              require(bool(re.fullmatch(r"[A-Za-z0-9_]+",db)),"ABC_BINDING_UNKNOWN_"+unit)
+              require(db!=TARGET,"ABC_ALREADY_POINTS_AT_TARGET_STOP")
+              print("ABC_BINDING "+unit+"="+db,flush=True)
+              print("ABC_MYSQL_HOST "+unit+"="+("loopback" if host in ("127.0.0.1","localhost","::1") else "unspecified_or_other"),flush=True)
+              print("ABC_GRAPH_CREDENTIAL_FIELDS "+unit+"="+("present" if values.get(b"NEO4J_PASSWORD") and (values.get(b"NEO4J_USERNAME") or values.get(b"NEO4J_USER")) else "not_detected"),flush=True)
+              return db if host in ("127.0.0.1","localhost","::1") else None
+
+          def private_dir(path):
+              s=path.lstat()
+              require(stat.S_ISDIR(s.st_mode) and s.st_uid==0 and stat.S_IMODE(s.st_mode)==0o700,"PRIVATE_DIR_UNSAFE")
+
+          def main():
+              run=sys.argv[1]
+              require(bool(re.fullmatch(r"[0-9]+",run)),"RUN_ID_INVALID")
+              private_dir(BASE); private_dir(BACKUP)
+              gz=BACKUP/"p2-source-and-facts.sql.gz"
+              sums=(BACKUP/"SHA256SUMS").read_text(encoding="ascii").split()
+              require(len(sums)==2 and sums[1]==gz.name and digest(gz)==sums[0],"BACKUP_DIGEST_MISMATCH")
+              with gzip.open(gz,"rb") as f:
+                  while f.read(1024*1024): pass
+              print("EXISTING_DB_BACKUP_VERIFIED",flush=True)
+              bundle=BASE/"p2-basic"
+              plan_path=bundle/"package_v2/metadata/empty-schema-plan.json"
+              require(digest(plan_path)==PLAN_SHA,"PLAN_DIGEST_MISMATCH")
+              plan=json.loads(plan_path.read_bytes())
+              require(plan["target"]==TARGET and plan["table_count"]==35 and len(plan["changes"])==25,"PLAN_SCOPE_MISMATCH")
+              changes=[]; expected=set()
+              for m in plan["changes"]:
+                  path=bundle/m["file"]
+                  require(path.resolve().is_relative_to(bundle.resolve()) and not path.is_symlink() and path.suffix==".sql","MIGRATION_PATH_UNSAFE")
+                  require(digest(path)==m["sha256"],"MIGRATION_DIGEST_MISMATCH")
+                  require(set(m["requires"])<=expected and not expected.intersection(m["creates"]),"MIGRATION_ORDER_INVALID")
+                  expected.update(m["creates"])
+                  sql=path.read_text(encoding="utf-8")
+                  # All files exact-pinned; the sole USE statement targets this schema.
+                  require(not re.search(r"(?im)^\s*USE\s+(?!cognitive_platform_metadata\s*;)",sql),"MIGRATION_CROSS_SCHEMA")
+                  changes.append((m,sql))
+              require(len(expected)==35,"PLAN_TABLE_COUNT_MISMATCH")
+              print("PINNED_MIGRATIONS_VERIFIED=25",flush=True)
+              binding_dbs=set(filter(None,(active_binding("cognara-abc-trusted.service"),active_binding("ontologymodel.service"))))
+              print("NO_ACTIVE_ABC_TARGET_BINDING",flush=True)
+              journal_dir=BASE/("metadata-init-"+run)
+              journal_dir.mkdir(mode=0o700)
+              journal=journal_dir/"migration-journal.jsonl"
+              def record(event,**detail):
+                  with journal.open("a",encoding="utf-8") as f:
+                      f.write(json.dumps(dict(event=event,utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),**detail))+"\n")
+                      f.flush();os.fsync(f.fileno())
+              record("plan_verified",target=TARGET,sha256=PLAN_SHA,migrations=25)
+              with tempfile.TemporaryDirectory(prefix="cognara-p2-migrate-",dir="/run") as t:
+                  config=pathlib.Path(t)/"root.cnf"
+                  private_config(config,root_password())
                   env=os.environ.copy()
-                  env.pop("MYSQL_PWD",None)
-                  env.pop("MYSQL_TEST_LOGIN_FILE",None)
-                  env["HOME"]=t
-                  result=query(config,"SELECT CURRENT_USER(), VERSION()",env).split("\t")
-                  if len(result)!=2 or not result[0].startswith("root@") or not re.fullmatch(r"[0-9A-Za-z._+-]+",result[1]):
-                      stop("MYSQL_AUTH_IDENTITY_OR_VERSION_UNEXPECTED")
-                  print("MYSQL_ROOT_AUTH=verified",flush=True)
-                  print("MYSQL_VERSION="+result[1],flush=True)
-                  for name in ("ontology_demo_database","cognitive_platform_data","cognitive_platform_metadata"):
-                      exists=query(config,"SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='"+name+"'",env)
-                      if exists=="0":
-                          print("P2_SCHEMA "+name+"=absent",flush=True)
-                          continue
-                      if exists!="1":
-                          stop("P2_SCHEMA_INVENTORY_UNEXPECTED")
-                      counts=query(config,"SELECT COUNT(*), COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+name+"'",env).split("\t")
-                      if len(counts)!=2 or not all(re.fullmatch(r"[0-9]+",n) for n in counts):
-                          stop("P2_SCHEMA_INVENTORY_UNEXPECTED")
-                      print("P2_SCHEMA "+name+"=present tables="+counts[0]+" estimated_bytes="+counts[1],flush=True)
-                  run=sys.argv[1]
-                  root=pathlib.Path("/opt/cognara/p2-479/basic-run-53254348388")
-                  rs=root.lstat()
-                  if not stat.S_ISDIR(rs.st_mode) or rs.st_uid!=0 or stat.S_IMODE(rs.st_mode)!=0o700:
-                      stop("BACKUP_ROOT_UNSAFE")
-                  manifest_path=root/"p2-basic/package_v2/manifest.json"
-                  manifest_bytes=manifest_path.read_bytes()
-                  if hashlib.sha256(manifest_bytes).hexdigest()!="040d25e464918cb155bf852d2fb87bd6857a84da90711479c0343964b8e641ce":
-                      stop("P2_MANIFEST_DIGEST_MISMATCH")
-                  manifest=json.loads(manifest_bytes)
-                  print("PINNED_P2_MANIFEST_VERIFIED",flush=True)
-                  targets=("ontology_demo_database","cognitive_platform_data")
-                  for role, schema in zip(("source","facts"),targets):
-                      if manifest["schemas"][role]!=schema:
-                          stop("P2_SCHEMA_BINDING_MISMATCH")
-                      names=list(manifest["source_rows"]) if role=="source" else manifest["facts"]
-                      if not all(re.fullmatch(r"[a-z0-9_]+",n) for n in names):
-                          stop("P2_TABLE_NAME_INVALID")
-                      actual_names=query(config,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+schema+"' AND TABLE_TYPE='BASE TABLE'",env).splitlines()
-                      if set(actual_names)!=set(names):
-                          print("P2_COUNTS "+role+"=TABLE_SET_MISMATCH expected_tables="+str(len(names))+" actual_tables="+str(len(actual_names)),flush=True)
-                          continue
-                      sql="SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ; START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY;"+ "".join("SELECT COUNT(*) FROM `"+schema+"`.`"+table+"`;" for table in names)+"COMMIT;"
-                      rawcounts=query(config,sql,env).splitlines()
-                      if len(rawcounts)!=len(names) or not all(n.isdigit() for n in rawcounts):
-                          stop("P2_ROW_COUNT_UNEXPECTED")
-                      actual=list(map(int,rawcounts))
-                      expected=[manifest["source_rows"][t] for t in names]
-                      mismatch=sum(a!=b for a,b in zip(actual,expected))
-                      print("P2_COUNTS "+role+" tables="+str(len(names))+" expected_rows="+str(sum(expected))+" actual_rows="+str(sum(actual))+" differing_tables="+str(mismatch),flush=True)
-                  total_size=query(config,"SELECT COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA IN ('ontology_demo_database','cognitive_platform_data')",env)
-                  if not total_size.isdigit() or int(total_size)>536870912:
-                      stop("BACKUP_SIZE_GUARD")
-                  if query(config,"SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME IN ('ontology_demo_database','cognitive_platform_data')",env)!="2":
-                      stop("BACKUP_SCHEMA_GUARD")
-                  dest=root/("mysql-backup-"+run)
-                  dest.mkdir(mode=0o700)
-                  rawdump=dest/"p2-source-and-facts.sql.part"
-                  gzpart=dest/"p2-source-and-facts.sql.gz.part"
-                  gzfinal=dest/"p2-source-and-facts.sql.gz"
+                  env.pop("MYSQL_PWD",None);env.pop("MYSQL_TEST_LOGIN_FILE",None);env["HOME"]=t
+                  def admin(sql): return cli(config,"root",sql,env)
+                  identity=admin("SELECT CURRENT_USER(), VERSION()").split("\t")
+                  require(len(identity)==2 and identity[0].startswith("root@") and identity[1]=="8.4.13","MYSQL_TARGET_IDENTITY_MISMATCH")
+                  print("MYSQL_ROOT_AUTH_VERIFIED",flush=True)
+                  for db in sorted(binding_dbs):
+                      count=admin("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+db+"'")
+                      require(count.isdigit(),"ABC_SCHEMA_COUNT_INVALID")
+                      print("CURRENT_ABC_SCHEMA_TABLES "+db+"="+count,flush=True)
+                  require(admin("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='"+TARGET+"'")=="0","METADATA_TARGET_ALREADY_EXISTS_STOP")
+                  record("target_absent")
+                  # CREATE fails safely if any concurrent process created the exact schema.
+                  admin("CREATE DATABASE `"+TARGET+"` CHARACTER SET utf8mb4;")
+                  record("schema_created")
+                  print("METADATA_SCHEMA_CREATED",flush=True)
+                  user="p2m_"+run
+                  pw="Aa1!"+secrets.token_hex(24)
+                  account="'"+user+"'@'localhost'"
+                  created=False
                   try:
-                      with rawdump.open("xb") as out:
-                          help_result=subprocess.run(["mysqldump","--no-defaults","--help"],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=10,text=True,encoding="utf-8",errors="replace")
-                          if help_result.returncode:
-                              stop("MYSQLDUMP_HELP_FAILED")
-                          help_text=help_result.stdout
-                          version_result=subprocess.run(["mysqldump","--no-defaults","--version"],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=10,text=True,encoding="utf-8",errors="replace")
-                          print("MYSQLDUMP_VENDOR="+("MariaDB" if "MariaDB" in version_result.stdout else "MySQL_or_other"),flush=True)
-                          flags=["--single-transaction","--quick","--skip-lock-tables"]
-                          if "--connect-timeout" in help_text:
-                              flags.append("--connect-timeout=5")
-                          if "--no-tablespaces" in help_text:
-                              flags.append("--no-tablespaces")
-                          if "--set-gtid-purged" in help_text:
-                              flags.append("--set-gtid-purged=OFF")
-                          if "--column-statistics" in help_text:
-                              flags.append("--column-statistics=0")
-                          print("MYSQLDUMP_OPTION_FLAGS="+",".join(flags),flush=True)
-                          cp=subprocess.run(["mysqldump","--defaults-file="+str(config),"--protocol=socket","--user=root",
-                              *flags,"--databases",*targets],stdin=subprocess.DEVNULL,stdout=out,
-                              stderr=subprocess.PIPE,env=env,timeout=120)
-                      if cp.returncode or not rawdump.stat().st_size:
-                          err=cp.stderr.decode("utf-8","replace")
-                          print("MYSQLDUMP_EXIT="+str(cp.returncode),flush=True)
-                          m=re.search(r"(?:ERROR|error:|error code:)\s*(\d{3,5})",err)
-                          if m: print("MYSQLDUMP_ERROR_CODE="+m.group(1),flush=True)
-                          low=err.lower()
-                          for keyword in ("unknown variable","unknown option","access denied","permission denied","couldn't execute","table doesn't exist","invalid view","failed to initialize","not supported","connection refused"):
-                              if keyword in low: print("MYSQLDUMP_ERROR_CATEGORY="+keyword,flush=True)
-                          stop("MYSQL_LOGICAL_BACKUP_FAILED")
-                      with rawdump.open("rb") as src, gzip.open(gzpart,"wb",compresslevel=1) as out:
-                          shutil.copyfileobj(src,out)
-                      with gzip.open(gzpart,"rb") as src:
-                          uncompressed_size=sum(len(chunk) for chunk in iter(lambda:src.read(1024*1024),b""))
-                      if uncompressed_size!=rawdump.stat().st_size:
-                          stop("BACKUP_GZIP_VERIFICATION_FAILED")
-                      h=hashlib.sha256()
-                      with gzpart.open("rb") as src:
-                          for chunk in iter(lambda:src.read(1024*1024),b""):
-                              h.update(chunk)
-                      gzpart.rename(gzfinal)
-                      (dest/"SHA256SUMS").write_text(h.hexdigest()+"  "+gzfinal.name+"\n",encoding="ascii")
-                      print("MYSQL_LOGICAL_BACKUP=compressed_verified",flush=True)
-                      print("MYSQL_BACKUP_DIRECTORY="+str(dest),flush=True)
-                      print("MYSQL_BACKUP_COMPRESSED_BYTES="+str(gzfinal.stat().st_size),flush=True)
+                      admin("CREATE USER "+account+" IDENTIFIED BY '"+pw+"';")
+                      created=True
+                      record("migration_identity_created")
+                      admin("GRANT SELECT, INSERT, CREATE, ALTER, INDEX, REFERENCES ON `"+TARGET+"`.* TO "+account+";")
+                      mconf=pathlib.Path(t)/"migration.cnf"
+                      private_config(mconf,pw);del pw
+                      print("SCOPED_MIGRATION_IDENTITY_READY",flush=True)
+                      actual_expected=set()
+                      for n,(m,sql) in enumerate(changes,1):
+                          record("migration_started",order=n,file=m["file"],sha256=m["sha256"])
+                          cli(mconf,user,sql,env,TARGET)
+                          actual_expected.update(m["creates"])
+                          actual=set(admin("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+TARGET+"'").splitlines())
+                          require(actual==actual_expected,"MIGRATION_TABLE_SET_MISMATCH_STEP_"+str(n))
+                          record("migration_completed",order=n,file=m["file"],table_count=len(actual))
+                          print("MIGRATION_COMPLETED="+str(n)+"/25 tables="+str(len(actual)),flush=True)
+                      require(actual_expected==expected,"FINAL_SCHEMA_MISMATCH")
+                      counts={}
+                      for name in sorted(expected):
+                          require(bool(re.fullmatch(r"[a-z0-9_]+",name)),"TABLE_NAME_UNSAFE")
+                          counts[name]=int(admin("SELECT COUNT(*) FROM `"+TARGET+"`.`"+name+"`"))
+                      require(counts.get("b2_term_guard")==1 and sum(counts.values())==1,"UNEXPECTED_METADATA_ROWS")
+                      record("metadata_verified",tables=35,bootstrap_rows=1)
+                      print("METADATA_TABLES=35",flush=True)
+                      print("METADATA_BOOTSTRAP_ROWS=1",flush=True)
                   finally:
-                      rawdump.unlink(missing_ok=True)
-                      gzpart.unlink(missing_ok=True)
-              print("MYSQL_READ_ONLY_INVENTORY_COMPLETE",flush=True)
-          except SystemExit:
-              raise
-          except Exception:
-              stop("MYSQL_DIAGNOSTIC_FAILED")
+                      if created:
+                          admin("DROP USER "+account+";")
+                          record("migration_identity_removed")
+                          print("SCOPED_MIGRATION_IDENTITY_REMOVED",flush=True)
+              record("complete_no_live_routing_change")
+              print("MIGRATION_JOURNAL="+str(journal),flush=True)
+              print("METADATA_NATIVE_INIT_COMPLETE_NO_SERVICE_RESTART",flush=True)
+
+          if __name__=="__main__":
+              try: main()
+              except SystemExit: raise
+              except Exception as exc: stop("NATIVE_INIT_FAILED_CLASS="+type(exc).__name__)
           PYCODE
           REMOTE
