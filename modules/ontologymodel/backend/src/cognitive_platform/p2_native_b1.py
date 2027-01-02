@@ -94,7 +94,8 @@ def execute(providers, evidence, operation, *, member=None, asset_id=None, reaso
     if operation == "activate":
         if not asset_id or not reason:
             raise ValueError("Exact asset and reason required")
-        if providers.assets.find_by_professional_ref(evidence, REF) != asset_id:
+        asset = providers.assets.get_asset(evidence, asset_id)
+        if asset.asset_id != asset_id or asset.snapshot.ref != REF:
             raise AuthorizationDenied()
         # Initial publication only. Subsequent changes use the workbench.
         event = providers.activate_version(

@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from cognitive_platform.p2_enterprise_identity import EnterpriseAuthority, ORIGIN
 from cognitive_platform.p2_native_b1 import DIGEST, execute
 from cognitive_platform.shared.errors import AuthorizationDenied
+from cognitive_platform.domains.a_assets.a4_model import DiscoverQuery
 from cognitive_platform.trusted_host import TrustedHostSettings
 from cognitive_platform.weknora_preprod_host import WeKnoraPreprodConfig, _connect, _readiness, build_bindings
 
@@ -28,6 +29,15 @@ REVIEW_PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta n
 <form method="post" action="/p2-479/review"><button name="confirm" value='"""+DIGEST+"""'>确认审核通过 v1.3.0</button></form>
 <p>审核记录将由 A/B/C 服务以真实用户身份写入，重复提交不追加审核版本。</p></html>"""
 
+ASSET_ID = "2f982446b06949ff8cb49c40f852340e"
+ACTIVATE_REASON = "Issue #479 isolated acceptance: first publication of reviewed supply-chain v1.3.0"
+ACTIVATE_PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cognara #479 资产发布</title><style>body{font:16px system-ui,sans-serif;max-width:680px;margin:60px auto;padding:0 24px;line-height:1.7;color:#243245}button{padding:12px 18px;font:inherit;background:#214a80;color:white;border:0;border-radius:6px;cursor:pointer}code{overflow-wrap:anywhere}</style>
+<h1>#479 供应链资产发布生效</h1><p>仅发布已独立审核通过的供应链模型 v1.3.0。仅限 #479 验收环境，不改变正式环境。</p>
+<p>资产 ID：<code>"""+ASSET_ID+"""</code></p><p>版本摘要：<code>"""+DIGEST+"""</code></p>
+<form method="post" action="/p2-479/activate"><button name="confirm" value='"""+DIGEST+"""'>确认发布生效 v1.3.0</button></form>
+<p><a href="/p2-479/status">查询运行态资产可见性（只读）</a></p></html>"""
+
 def result(status, payload):
     return JSONResponse(payload, status_code=status, headers=HEADER)
 
@@ -38,9 +48,9 @@ def create_app():
     config = WeKnoraPreprodConfig.from_environment(settings)
     _readiness(config, lambda:_connect(config), require_assets=False)
     phase = os.getenv("ABC_P2_PHASE", "candidate")
-    if phase not in ("candidate", "review"):
+    if phase not in ("candidate", "review", "activate"):
         raise RuntimeError("Unknown P2 phase")
-    allowed = ("review",) if phase == "review" else ("import", "register")
+    allowed = {"review": ("review",), "activate": ("activate",), "candidate": ("import", "register")}[phase]
     member = Path(os.environ["ABC_P2_MEMBER_FILE"])
     authority = EnterpriseAuthority(os.environ["ABC_P2_ENTERPRISE_SUBJECT"])
     providers = build_bindings(settings).providers
@@ -50,7 +60,25 @@ def create_app():
     def index(request: Request):
         if authority.request_evidence(request) is None:
             return result(401, {"error":"AUTHENTICATION_REQUIRED","message":"请先登录 Cognara 企业账号"})
-        return HTMLResponse(REVIEW_PAGE if phase == "review" else PAGE,headers=HEADER)
+        return HTMLResponse({"review": REVIEW_PAGE, "activate": ACTIVATE_PAGE, "candidate": PAGE}[phase],headers=HEADER)
+
+    @app.get("/p2-479/status")
+    def status(request: Request):
+        if phase != "activate":
+            return result(404, {"error":"NOT_FOUND"})
+        evidence = authority.request_evidence(request)
+        if evidence is None:
+            return result(401, {"error":"AUTHENTICATION_REQUIRED"})
+        try:
+            page = providers.a4.discover(evidence, DiscoverQuery(kind="B1_MODEL"))
+            items = page["items"]
+            if any(item["asset_id"] != ASSET_ID for item in items) or len(items) > 1:
+                raise AuthorizationDenied()
+            return result(200, {"visible":len(items)==1, "assets":items})
+        except AuthorizationDenied:
+            return result(403, {"error":"AUTHORIZATION_DENIED"})
+        except Exception as exc:
+            return result(409, {"error":"OPERATION_STOPPED","code":str(getattr(exc,"code",type(exc).__name__))})
 
     @app.post("/p2-479/{operation}")
     async def action(operation: str, request: Request):
@@ -69,7 +97,7 @@ def create_app():
             body += part
             if len(body)>128:
                 return result(413, {"error":"INVALID_REQUEST"})
-        if body != ("confirm="+(DIGEST if operation == "review" else operation)).encode():
+        if body != ("confirm="+(DIGEST if operation in ("review", "activate") else operation)).encode():
             return result(400, {"error":"CONFIRMATION_REQUIRED"})
         evidence = await run_in_threadpool(authority.request_evidence, request)
         if evidence is None:
@@ -78,6 +106,9 @@ def create_app():
             if operation == "review":
                 receipt = await run_in_threadpool(execute,providers,evidence,operation,
                                                   approval_path=config.approval_file,approve_digest=DIGEST)
+            elif operation == "activate":
+                receipt = await run_in_threadpool(execute,providers,evidence,operation,
+                                                  asset_id=ASSET_ID,reason=ACTIVATE_REASON)
             else:
                 receipt = await run_in_threadpool(execute,providers,evidence,operation,member=member)
             return result(200, receipt)

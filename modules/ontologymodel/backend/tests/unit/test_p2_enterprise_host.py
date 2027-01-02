@@ -120,3 +120,42 @@ def test_review_phase_requires_exact_digest_and_blocks_other_writes(monkeypatch,
     assert c.post("/p2-479/review",content=body,headers=hdr,cookies=cookie).json()["outcome"]=="APPROVED"
     assert op.call_args.args[2]=="review"
     assert op.call_args.kwargs=={"approval_path":approval,"approve_digest":host.DIGEST}
+
+
+def test_activate_phase_requires_exact_digest_and_only_one_asset(monkeypatch):
+    monkeypatch.setenv("ABC_P2_PHASE","activate")
+    monkeypatch.setenv("ABC_P2_MEMBER_FILE","/tmp/model.ttl")
+    monkeypatch.setenv("ABC_P2_ENTERPRISE_SUBJECT",SUBJECT)
+    monkeypatch.setattr(host.TrustedHostSettings,"from_env",settings)
+    monkeypatch.setattr(host.WeKnoraPreprodConfig,"from_environment",lambda s:object())
+    monkeypatch.setattr(host,"_readiness",lambda *a,**k:None)
+    a4=Mock()
+    a4.discover.return_value={"items":[]}
+    monkeypatch.setattr(host,"build_bindings",lambda s:SimpleNamespace(providers=SimpleNamespace(a4=a4)))
+    a=authority()
+    monkeypatch.setattr(host,"EnterpriseAuthority",lambda subject:a)
+    op=Mock(return_value={"status":"EFFECTIVE","revision":1})
+    monkeypatch.setattr(host,"execute",op)
+    c=TestClient(host.create_app())
+    cookie={COOKIE:TOKEN}
+    hdr={"Origin":ORIGIN,"Content-Type":"application/x-www-form-urlencoded"}
+    body="confirm="+host.DIGEST
+    assert c.get("/p2-479/").status_code==401
+    page=c.get("/p2-479/",cookies=cookie)
+    assert page.status_code==200 and "确认发布生效" in page.text
+    assert host.ASSET_ID in page.text and host.DIGEST in page.text
+    assert c.get("/p2-479/status").status_code==401
+    assert c.get("/p2-479/status",cookies=cookie).json()=={"visible":False,"assets":[]}
+    for action in ("import","register","review"):
+        assert c.post("/p2-479/"+action,content=body,headers=hdr,cookies=cookie).status_code==404
+    assert c.post("/p2-479/activate",content="confirm=wrong",headers=hdr,cookies=cookie).status_code==400
+    assert c.post("/p2-479/activate",content=body,headers=hdr).status_code==401
+    assert c.post("/p2-479/activate",content=body,headers={**hdr,"Origin":"null"},cookies=cookie).status_code==403
+    op.assert_not_called()
+    assert c.post("/p2-479/activate",content=body,headers=hdr,cookies=cookie).json()["status"]=="EFFECTIVE"
+    assert op.call_args.args[2]=="activate"
+    assert op.call_args.kwargs=={"asset_id":host.ASSET_ID,"reason":host.ACTIVATE_REASON}
+    a4.discover.return_value={"items":[{"asset_id":host.ASSET_ID,"status":"EFFECTIVE","lifecycle_revision":1}]}
+    assert c.get("/p2-479/status",cookies=cookie).json()["visible"] is True
+    a4.discover.return_value={"items":[{"asset_id":"b"*32}]}
+    assert c.get("/p2-479/status",cookies=cookie).status_code==403

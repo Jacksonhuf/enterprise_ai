@@ -656,6 +656,8 @@ def test_p2_native_import_register_and_block_unreviewed_activation(config):
     with pytest.raises(AuthorizationDenied):
         native.execute(providers, evidence, "activate", asset_id=asset_id, reason="P2")
     entry["assets"] = [asset_id]
+    del entry["b1_asset_registrations"]
+    del entry["b1_candidate_imports"]
     entry["b1_lifecycle_activations"] = [{**model, "asset_id": asset_id}]
     config.policy_file.write_text(json.dumps(raw))
     with pytest.raises(AssetError, match="B1_APPROVAL_REQUIRED"):
