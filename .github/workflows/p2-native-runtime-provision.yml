@@ -1,4 +1,4 @@
-name: P2 #479 mapping physical preflight (read only)
+name: P2 #479 native graph instance preflight (read only)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Verify original mapping source columns and ontology references
+      - name: Inspect native Neo4j binary, resources and isolated ports
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,70 +42,33 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_MAPPING_CHECK'
-          import hashlib,json,pathlib,subprocess,re
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_GRAPH_PREFLIGHT'
+          import os,shutil,subprocess,pathlib,hashlib,re
           P=pathlib.Path
-          base=P("/opt/cognara/p2-479")
-          pkg=base/"basic-run-53254348388/p2-basic/package_v2"
-          cred=base/"basic-run-53254348388/p2-479-source-credentials"
-          def require(ok,code):
-           if not ok:raise RuntimeError(code)
-          def load(rel,h):
-           b=(pkg/rel).read_bytes();require(hashlib.sha256(b).hexdigest()==h,"PACKAGE_DIGEST_CHANGED");return b
-          catalog=json.loads(load("mappings/catalog.json","ce410f9ee1c84f40aaa0f459d83acd34dc92cc9083efc0ce1c49cd78860260e4"))
-          ttl=load("ontology/B1_supply_chain_ontology_v1.3.0.ttl","934c649a3daa015b22e3cfeeb30c23dc87cf4a01efdb52bb075a43e34d85ef50")
-          def query(cfg,user,db,q):
-           p=subprocess.run(["mysql","--defaults-file="+str(cfg),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user="+user,"--batch","--skip-column-names","--database="+db],input="START TRANSACTION READ ONLY;\n"+q+"\nCOMMIT;\n",capture_output=True,text=True,timeout=20)
-           require(p.returncode==0,"MYSQL_READ_ONLY_FAILED");return [tuple(x.split("\t")) for x in p.stdout.strip().splitlines()]
-          def columns(user,db):
-           out=query(cred/(user+".cnf"),user,db,"SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE();")
-           return set(out)
-          facts=columns("p2_479_facts_ro","cognitive_platform_data")
-          graph=columns("p2_479_erp_graph_ro","ontology_demo_database")
-          meta=query(base/"native-runtime-479/metadata.cnf","p2_479_meta_app","cognitive_platform_metadata","SELECT resource_id,source_id,JSON_UNQUOTE(JSON_EXTRACT(location,'$.object_name')),revision FROM c1_resource;")
-          resources={(s,t) for r,s,t,v in meta if v=="1"}
-          rel=0;relations=0;tables=set();graph_tables=set();joins=0;fields=0;bad=0
-          iris=set()
-          all_graph_tables={t for s in catalog.values() if s['kind']=='PROPERTY_GRAPH' for t in s['tables']}
-          def test(ok,label):
-           global bad
-           if not ok:print("P2_MAPPING_CHECK_FAILED="+label);bad+=1
-          for group,spec in sorted(catalog.items()):
-           test(spec["model_version"]=="1.3.0" and spec["state"]=="CANDIDATE","GROUP_STATE_"+group)
-           if spec["kind"]=="RELATIONAL":
-            rel+=1
-            for t,details in spec["tables"].items():
-             tables.add(t);iris.add(details["iri"])
-             test(("t04-p2-facts",t) in resources,"C1_BINDING_"+t)
-             test((t,details["key"]) in facts,"KEY_"+t)
-             for field in details["fields"]:
-              fields+=1;iris.add(field["iri"]);test((t,field["column"]) in facts,"FIELD_"+t+"."+field["column"])
-            for j in spec["joins"]:
-             joins+=1;iris.add(j["iri"])
-             test((j["via"],j["subject_column"]) in facts and (j["via"],j["object_column"]) in facts,"JOIN_"+group+"."+j["via"])
-           else:
-            for t,detail in spec["tables"].items():
-             graph_tables.add(t);iris.add(detail["iri"])
-             test(("t04-erp-graph-inputs",t) in resources,"GRAPH_INPUT_BINDING_"+t)
-             test((t,detail["key"]) in graph,"GRAPH_KEY_"+t)
-             for field in detail["properties"]:
-              if field["iri"]:iris.add(field["iri"])
-              test((t,field["column"]) in graph,"GRAPH_FIELD_"+t+"."+field["column"])
-            for r in spec["relationships"]:
-             relations+=1;iris.add(r["iri"])
-             test((r["source"],r["field"]) in graph and r["target"] in all_graph_tables,"GRAPH_RELATION_"+group+"."+r["source"]+"."+r["field"])
-          # Parse actual immutable B1 member with the installed RDF library, no network or credentials.
-          code='import sys,json;from rdflib import Graph,URIRef; o=json.load(sys.stdin); g=Graph();g.parse(data=o["ttl"],format="turtle");print(sum(1 for x in o["iris"] if any(g.triples((URIRef(x),None,None)))))'
-          p=subprocess.run(["/opt/cognara/ontologymodel-venv/bin/python","-I","-B","-c",code],input=json.dumps({"ttl":ttl.decode(),"iris":sorted(iris)}),text=True,capture_output=True,timeout=30,user="cognara-p2-479",group="cognara-p2-479",extra_groups=[],env={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"})
-          require(p.returncode==0 and p.stdout.strip().isdigit(),"RDF_VALIDATION_STOPPED")
-          matched=int(p.stdout.strip())
-          print("P2_RELATIONAL_GROUPS_CHECKED="+str(rel))
-          print("P2_RELATIONAL_TABLES_CHECKED="+str(len(tables)))
-          print("P2_RELATIONAL_FIELDS_CHECKED="+str(fields))
-          print("P2_RELATIONAL_JOINS_CHECKED="+str(joins))
-          print("P2_GRAPH_INPUT_TABLES_CHECKED="+str(len(graph_tables)))
-          print("P2_GRAPH_RELATION_INPUTS_CHECKED="+str(relations))
-          print("P2_ONTOLOGY_IRIS_PRESENT="+str(matched)+"/"+str(len(iris)))
-          print("P2_PHYSICAL_PREFLIGHT_MISMATCHES="+str(bad+len(iris)-matched))
-          print("P2_NO_MAPPING_PUBLICATION_OR_GRAPH_PERMISSION_TEST")
-          P2_MAPPING_CHECK
+          def run(a):
+           p=subprocess.run(a,capture_output=True,text=True,timeout=15);return p.returncode,p.stdout.strip()
+          for exe in ("neo4j","neo4j-admin","cypher-shell","java","useradd"):
+           v=shutil.which(exe)
+           print("P2_BIN_"+exe+"="+(str(P(v).resolve()) if v else "MISSING"))
+          for exe in ("neo4j","neo4j-admin","cypher-shell"):
+           v=shutil.which(exe)
+           if v:
+            rc,out=run([v,"--version"]);print("P2_VERSION_"+exe+"="+(out if rc==0 and re.fullmatch(r"[a-zA-Z0-9. +_:-]{1,100}",out) else "UNKNOWN"))
+          for d in ("/usr/share/neo4j","/etc/neo4j","/var/lib/neo4j","/opt/cognara","/opt/cognara/p2-479-graph","/etc/systemd/system/cognara-p2-479-graph.service"):
+           p=P(d);print("P2_PATH "+d+" exists="+str(p.exists()))
+          for unit in ("neo4j.service","cognara-p2-479-authkit.service","cognara-fg-main.service","cognara-abc-trusted.service","cognara-abc-ontop.service"):
+           rc,out=run(["systemctl","show","-p","MainPID","-p","ActiveState","--value",unit]);vals=out.splitlines()
+           print("P2_UNIT "+unit+" "+":".join(v for v in vals if re.fullmatch(r"[0-9]+|active|inactive|failed",v)))
+          rc,out=run(["ss","-ltnH"])
+          for port in (7687,17687,17474,17688):
+           print("P2_PORT_"+str(port)+"="+("BUSY" if any(re.search(r":"+str(port)+r"\s",l) for l in out.splitlines()) else "FREE"))
+          mem={k:int(v.split()[0]) for k,v in (line.split(":",1) for line in P("/proc/meminfo").read_text().splitlines()) if k in ("MemTotal","MemAvailable")}
+          print("P2_RAM_TOTAL_MIB="+str(mem["MemTotal"]//1024))
+          print("P2_RAM_AVAILABLE_MIB="+str(mem["MemAvailable"]//1024))
+          print("P2_DISK_AVAILABLE_MIB="+str(shutil.disk_usage("/opt/cognara").free//(1024**2)))
+          rc,out=run(["getent","passwd","cognara-p2-graph"]);print("P2_OS_ACCOUNT_EXISTS="+str(rc==0))
+          pkg=P("/opt/cognara/p2-479/basic-run-53254348388/p2-basic/package_v2/graph_data")
+          for name,h in (("projection.json","33562326e3a933e358c077f62ff97a0254c74c10cba242153a9c30732f307729"),("neo4j-parameters.json","f14b6bf7018d14eca41d88538f7300023dae51ac41a8f85c97ba850450a91413")):
+           print("P2_PACKAGE_"+name+"_MATCH="+str(hashlib.sha256((pkg/name).read_bytes()).hexdigest()==h))
+          print("P2_READ_ONLY_PREFLIGHT_DONE")
+          P2_GRAPH_PREFLIGHT
