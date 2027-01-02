@@ -172,7 +172,7 @@ jobs:
           if issues_total or total!=156: raise SystemExit(2)
           """
           # Suppress raw Python exceptions/tracebacks, which can expose credentials or database contents.
-          wrapper="import sys\ntry:\n exec(compile(sys.stdin.read(),'<p2-diagnostic>','exec'))\nexcept BaseException as e:\n print('P2_DIAGNOSTIC_STOP='+type(e).__name__,flush=True); raise SystemExit(1)\n"
+          wrapper="import sys\ntry:\n exec(compile(sys.stdin.read(),'<p2-diagnostic>','exec'))\nexcept BaseException as e:\n import traceback\n print('P2_DIAGNOSTIC_STOP='+type(e).__name__+'; errno='+str(getattr(e,'errno',0))+'; line='+str(next((x.lineno for x in reversed(traceback.extract_tb(e.__traceback__)) if x.filename=='<p2-diagnostic>'),0)),flush=True); raise SystemExit(1)\n"
           r=subprocess.run([py,"-I","-B","-c",wrapper],input=code,text=True,capture_output=True,timeout=100,env={"PATH":"/usr/bin:/bin","HOME":"/root"})
           for line in r.stdout.splitlines():
               if line.startswith(("P2_A5_","P2_C2_","P2_DIAGNOSTIC_STOP=")) and all(c.isalnum() or c in " _-;=,." for c in line): print(line,flush=True)
