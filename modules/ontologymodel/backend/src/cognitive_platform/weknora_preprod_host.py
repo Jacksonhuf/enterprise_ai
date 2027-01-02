@@ -1028,7 +1028,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     extra_approval_files = os.getenv("ABC_PREPROD_EXTRA_APPROVAL_FILES", "").strip()
     # Fixed offset proven for the already-recorded #479 review on the
     # isolated MySQL instance. Non-P2 adapters retain existing UTC semantics.
-    p2_offset = 28800 if settings.identity_mode == "authkit-p2" and os.getenv("ABC_P2_PHASE") == "activate" else None
+    p2_offset = 28800 if settings.identity_mode == "authkit-p2" and os.getenv("ABC_P2_PHASE") in ("activate", "c1") else None
     b1_approval = (ReviewedPackageEvidence(connect, config.approval_file, extra_approval_files)
                    if extra_approval_files else MySQLReviewEvidence(connect, config.approval_file,
                                                                      p2_legacy_review_offset=p2_offset))

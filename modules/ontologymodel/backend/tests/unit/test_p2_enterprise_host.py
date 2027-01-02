@@ -159,3 +159,70 @@ def test_activate_phase_requires_exact_digest_and_only_one_asset(monkeypatch):
     assert c.get("/p2-479/status",cookies=cookie).json()["visible"] is True
     a4.discover.return_value={"items":[{"asset_id":"b"*32}]}
     assert c.get("/p2-479/status",cookies=cookie).status_code==403
+
+
+def test_p2_c1_phase_exact_confirm_and_no_prior_writes(monkeypatch):
+    from cognitive_platform import p2_native_c1 as c1
+    from cognitive_platform.domains.c_resources.c1_model import DataSource, DataResource, Relational
+    monkeypatch.setenv("ABC_P2_PHASE","c1")
+    monkeypatch.setenv("ABC_P2_MEMBER_FILE","/tmp/model.ttl")
+    monkeypatch.setenv("ABC_P2_ENTERPRISE_SUBJECT",SUBJECT)
+    monkeypatch.setenv("ABC_P2_C1_INPUTS","/tmp/inputs")
+    monkeypatch.setattr(host.TrustedHostSettings,"from_env",settings)
+    monkeypatch.setattr(host.WeKnoraPreprodConfig,"from_environment",lambda s:object())
+    monkeypatch.setattr(host,"_readiness",lambda *a,**k:None)
+    monkeypatch.setattr(host,"build_bindings",lambda s:SimpleNamespace(providers=object()))
+    a=authority()
+    monkeypatch.setattr(host,"EnterpriseAuthority",lambda subject:a)
+    source=DataSource("t04-p2-erp","MYSQL","ERP","127.0.0.1",3306,"P2.ERP_RO")
+    resource=DataResource("t04-erp-inventory",source.source_id,"inventory",
+                          Relational("ontology_demo_database","inventory","TABLE","REFERENCED"))
+    inputs={"c1-erp":(source,(resource,))}
+    monkeypatch.setattr(c1,"load_inputs",lambda _:inputs)
+    op=Mock(return_value={"source_id":source.source_id,"resources_verified":1})
+    monkeypatch.setattr(c1,"register_group",op)
+    c=TestClient(host.create_app())
+    cookie={COOKIE:TOKEN}
+    hdr={"Origin":ORIGIN,"Content-Type":"application/x-www-form-urlencoded"}
+    body="confirm="+c1.PLAN_DIGEST
+    assert c.get("/p2-479/").status_code==401
+    assert "登记 ERP 业务源" in c.get("/p2-479/",cookies=cookie).text
+    for action in ("review","activate","import","register","c1-graph"):
+        assert c.post("/p2-479/"+action,content=body,headers=hdr,cookies=cookie).status_code==404
+    assert c.post("/p2-479/c1-erp",content=body,headers=hdr).status_code==401
+    assert c.post("/p2-479/c1-erp",content=body,headers={**hdr,"Origin":"null"},cookies=cookie).status_code==403
+    assert c.post("/p2-479/c1-erp",content="confirm=wrong",headers=hdr,cookies=cookie).status_code==400
+    op.assert_not_called()
+    assert c.post("/p2-479/c1-erp",content=body,headers=hdr,cookies=cookie).status_code==200
+    assert op.call_args.args[2:]==("c1-erp",inputs)
+
+
+def test_p2_c1_exact_g1_scope_and_idempotent_registration():
+    from cognitive_platform import p2_native_c1 as c1
+    from cognitive_platform.domains.c_resources.c1_model import C1Error, DataSource, DataResource, Relational
+    from cognitive_platform.domains.g_governance.access_control import AccessRequest
+    from cognitive_platform.shared.security_context import Principal,PrincipalKind
+    source=DataSource("t04-p2-erp","MYSQL","ERP","127.0.0.1",3306,"P2.ERP_RO")
+    resource=DataResource("t04-erp-inventory",source.source_id,"inventory",
+                          Relational("ontology_demo_database","inventory","TABLE","REFERENCED"))
+    inputs={"c1-erp":(source,(resource,))}
+    p=c1.ExactC1Policy(SUBJECT,inputs)
+    scope=frozenset(("c1/source/"+source.source_id,"c1/resource/"+resource.resource_id))
+    assert p.grant(Principal(PrincipalKind.USER,SUBJECT),AccessRequest("c1.register","c1.metadata",scope))
+    for who,action,res,sc in ((Principal(PrincipalKind.USER,"43/foreign"),"c1.register","c1.metadata",scope),
+                              (Principal(PrincipalKind.APPLICATION,SUBJECT),"c1.register","c1.metadata",scope),
+                              (Principal(PrincipalKind.USER,SUBJECT),"c1.update","c1.metadata",scope),
+                              (Principal(PrincipalKind.USER,SUBJECT),"c1.structure.read","c1.metadata",scope),
+                              (Principal(PrincipalKind.USER,SUBJECT),"c1.register","c1.metadata",scope|{"c1/resource/foreign"})):
+        assert p.grant(who,AccessRequest(action,res,sc)) is None
+    s=Mock()
+    source_row={"source_id":source.source_id,"kind":"MYSQL","title":"ERP","host":"127.0.0.1","port":3306,
+                "credential_ref":"P2.ERP_RO","revision":1,"enabled":True}
+    resource_row={"source_id":source.source_id,"resource_id":resource.resource_id,"kind":"RELATIONAL",
+                  "title":"inventory","revision":1,"supply_mode":"REFERENCED","origins":[],
+                  "location":{"database":"ontology_demo_database","object_name":"inventory","object_type":"TABLE"}}
+    s.get_source.side_effect=[C1Error("NOT_FOUND"),source_row,source_row,source_row]
+    s.get_resource.side_effect=[C1Error("NOT_FOUND"),resource_row,resource_row,resource_row]
+    assert c1.register_group(s,object(),"c1-erp",inputs)["resources_created"]==1
+    assert c1.register_group(s,object(),"c1-erp",inputs)["resources_created"]==0
+    assert s.register_source.call_count==s.register_resource.call_count==1
