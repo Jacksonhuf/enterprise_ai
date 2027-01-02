@@ -1,7 +1,7 @@
 name: A-G preprod deploy
 
-# Temporary #479 branch: retire only verified old demo.
-# Never merge to main. No shared database changes.
+# Temporary #479 branch: MySQL and Neo4j read-only diagnostic.
+# Never merge to main. No service restart, DB initialization or state edit.
 on:
   workflow_dispatch:
     inputs:
@@ -11,12 +11,12 @@ on:
         default: main
         type: string
       dry_run:
-        description: Deprecated flag; this workflow retires verified legacy demo only
+        description: Read-only diagnosis; no service or data change
         required: false
-        default: false
+        default: true
         type: boolean
       restart_ontop:
-        description: Ignored; no Ontop restart
+        description: Ignored; never restart services here
         required: false
         default: false
         type: boolean
@@ -28,16 +28,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  retire:
-    name: Back up stopped FG state and retire verified legacy demo
+  diagnose:
+    name: Diagnose native database connectivity without changing server
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Retire only legacy demo through verified SSH
+      - name: Read-only probe using pinned SSH host fingerprint
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -63,116 +59,39 @@ jobs:
           fp="$(ssh-keygen -E sha256 -lf "$tmp/known_hosts" | awk '{print $2}' | sort -u)"
           [[ "$fp" == "$expected_fp" ]] || { echo "Pinned host fingerprint mismatch; stop."; exit 1; }
           echo "HOST_FINGERPRINT_MATCH"
-          [[ "$GITHUB_REF" == refs/heads/codex/p2-479-ssh-preflight-20270102 && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || exit 1
-          run="$GITHUB_RUN_ID"
-          path="/opt/cognara/p2-479/basic-run-53254348388/retire-$run"
-          helper=deployment/preprod/p2-retire-demo.py
-          digest="$(sha256sum "$helper" | awk '{print $1}')"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "bash --noprofile --norc -s -- '$run'" <<'REMOTE'
+          [[ "$GITHUB_REF" == refs/heads/codex/p2-479-ssh-preflight-20270102 ]] || exit 1
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" 'bash --noprofile --norc -s' <<'REMOTE'
           set -euo pipefail
           umask 077
-          [[ "$(id -u)" == 0 && "$1" =~ ^[0-9]+$ ]] || exit 1
-          base=/opt/cognara/p2-479/basic-run-53254348388
-          [[ -d "$base" && ! -L "$base" && "$(stat -c '%u:%a' "$base")" == 0:700 ]] || exit 1
-          mkdir -m700 "$base/retire-$1"
-          REMOTE
-          scp -q "${ssh_opts[@]}" -P "$port" "$helper" "$TARGET_USER@$expected_host:$path/p2-retire-demo.py"
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "bash --noprofile --norc -s -- '$run' '$digest'" <<'REMOTE'
-          set -euo pipefail
-          umask 077
-          run="$1"; digest="$2"
-          [[ "$run" =~ ^[0-9]+$ && "$digest" =~ ^[0-9a-f]{64}$ ]] || exit 1
-          base=/opt/cognara/p2-479/basic-run-53254348388
-          path="$base/retire-$run"
-          [[ "$(id -u)" == 0 && -d "$path" && ! -L "$path" && "$(stat -c '%u:%a' "$path")" == 0:700 ]] || exit 1
-          cd "$path"
-          printf '%s  p2-retire-demo.py\n' "$digest" | sha256sum -c -
-          chmod 600 p2-retire-demo.py
-          unit=cognara-fg-main.service
-          state=/var/lib/cognara/state.json
-          [[ -f "$state" && ! -L "$state" && ! -L /var/lib/cognara ]] || exit 1
-          [[ "$(systemctl show -p WorkingDirectory --value "$unit")" == /opt/cognara/releases/main-8f9847f3/backend/platform ]] || { echo 'Release changed; stop'; exit 1; }
-          systemctl is-active --quiet "$unit"
-          pid="$(systemctl show -p MainPID --value "$unit")"
-          [[ "$pid" =~ ^[1-9][0-9]*$ ]] || exit 1
-          python3 -I -B - "$pid" <<'PY'
-          import pathlib, sys
-          e = dict(x.split(b'=', 1) for x in pathlib.Path('/proc/'+sys.argv[1]+'/environ').read_bytes().split(b'\0') if b'=' in x)
-          assert e.get(b'COGNARA_STORE_DRIVER') == b'json' and e.get(b'COGNARA_STORE_PATH') == b'/var/lib/cognara/state.json', 'Live state binding mismatch'
-          print('LIVE_JSON_STATE_BINDING_VERIFIED')
-          PY
-          health() {
-            [[ "$(curl --noproxy '*' -s -o /dev/null --connect-timeout 2 --max-time 4 -w '%{http_code}' http://127.0.0.1:18080/health || true)" == 200 ]]
-          }
-          health || { echo 'FG unhealthy prior to maintenance'; exit 1; }
-          plan="$(python3 -I -B p2-retire-demo.py "$state" --run "$run")"
-          printf '%s\n' "$plan"
-          if grep -qx 'DEMO_PLAN=already_retired' <<<"$plan"; then echo 'NO_CHANGE_ALREADY_RETIRED'; exit 0; fi
-          grep -qx 'DEMO_PLAN=retire' <<<"$plan"
-          # Preserve currently active data and service. No other services are stopped.
-          backup="$path/fg-state-before.json"
-          candidate="$path/fg-state-candidate.json"
-          stop_requested=0
-          swapped=0
-          finished=0
-          tmpfile=''
-          replace() {
-            local source="$1"
-            tmpfile="$(mktemp /var/lib/cognara/.p2-retire.XXXXXX)"
-            cp --preserve=mode,ownership,timestamps -- "$state" "$tmpfile"
-            cat -- "$source" > "$tmpfile"
-            sync -f "$tmpfile"
-            mv -T -- "$tmpfile" "$state"
-            tmpfile=''
-            sync -f /var/lib/cognara
-          }
-          recover() {
-            local rc=$?
-            trap - EXIT HUP INT TERM
-            if [[ -n "$tmpfile" ]]; then rm -f -- "$tmpfile"; fi
-            if (( finished == 0 && stop_requested == 1 )); then
-              set +e
-              if (( swapped == 1 )); then
-                if cmp -s "$state" "$candidate"; then
-                  systemctl stop "$unit"
-                  if cmp -s "$state" "$candidate"; then
-                    replace "$backup" && echo 'ROLLBACK_RESTORED_SNAPSHOT'
-                  else
-                    echo 'ROLLBACK_DEFERRED_STATE_CHANGED'
-                  fi
-                else
-                  echo 'ROLLBACK_DEFERRED_STATE_CHANGED'
-                fi
-              fi
-              systemctl start "$unit" && echo 'RECOVERY_SERVICE_STARTED'
-              health && echo 'RECOVERY_HEALTH=200'
+          [[ "$(id -u)" == 0 ]] || exit 1
+          echo 'SSH_OS_ROOT=confirmed'
+          for unit in mysqld mysql neo4j; do
+            v="$(systemctl is-active "$unit.service" 2>/dev/null || true)"
+            case "$v" in active|inactive|failed|unknown|activating|deactivating) ;; *) v=unknown;; esac
+            echo "UNIT_$unit=$v"
+          done
+          for cmd in mysql mysqldump mysqld cypher-shell docker; do
+            if command -v "$cmd" >/dev/null 2>&1; then echo "CLI_$cmd=present"; else echo "CLI_$cmd=absent"; fi
+          done
+          if command -v ss >/dev/null 2>&1; then
+            if ss -ltnH | awk '$4 ~ /:3306$/ {found=1} END {exit !found}'; then echo MYSQL_TCP_3306_LISTENING=yes; else echo MYSQL_TCP_3306_LISTENING=no; fi
+            if ss -xlH | grep -Ei 'mysql[^ ]*\.sock|mysqld[^ ]*\.sock' >/dev/null; then echo MYSQL_SOCKET_LISTENING=yes; else echo MYSQL_SOCKET_LISTENING=not_detected; fi
+          fi
+          if command -v mysql >/dev/null 2>&1; then
+            if result="$(timeout 12 mysql --protocol=socket --connect-timeout=5 -N -B -e 'SELECT 1' 2>&1 </dev/null)"; then
+              if [[ "$result" == 1 ]]; then echo 'DEFAULT_SOCKET_SELECT=ok'; else echo 'DEFAULT_SOCKET_SELECT=unexpected_output'; fi
+            else
+              rc="$?"
+              echo "DEFAULT_SOCKET_SELECT_EXIT=$rc"
+              code="$(printf '%s\n' "$result" | grep -oE 'ERROR [0-9]{3,5}' | head -1 | cut -d' ' -f2 || true)"
+              echo "DEFAULT_SOCKET_MYSQL_ERROR=${code:-unclassified}"
+              if [[ "$result" == *'using password: NO'* ]]; then echo DEFAULT_SOCKET_PASSWORD_SUPPLIED=no
+              elif [[ "$result" == *'using password: YES'* ]]; then echo DEFAULT_SOCKET_PASSWORD_SUPPLIED=yes
+              else echo DEFAULT_SOCKET_PASSWORD_SUPPLIED=unknown; fi
+              if [[ "$result" == *"Access denied for user 'root'@'localhost'"* ]]; then echo DEFAULT_SOCKET_IDENTITY=root_localhost; fi
+              unset result
             fi
-            exit "$rc"
-          }
-          trap recover EXIT
-          trap 'exit 1' HUP INT TERM
-          stop_requested=1
-          systemctl stop "$unit"
-          [[ "$(systemctl show -p MainPID --value "$unit")" == 0 ]] || exit 1
-          install -m600 "$state" "$backup"
-          cmp -s "$state" "$backup"
-          (cd "$path"; sha256sum fg-state-before.json > fg-state-before.sha256; sha256sum -c fg-state-before.sha256)
-          echo 'STOPPED_STATE_BACKUP_VERIFIED'
-          python3 -I -B p2-retire-demo.py "$backup" --run "$run" --output "$candidate"
-          python3 -I -B p2-retire-demo.py "$candidate" --run "$run" | grep -x 'DEMO_PLAN=already_retired'
-          cmp -s "$state" "$backup"
-          # Mark before replacing so even a failure during sync enters rollback checks.
-          swapped=1
-          replace "$candidate"
-          echo 'DEMO_STATE_ATOMICALLY_REPLACED'
-          systemctl start "$unit"
-          for i in $(seq 1 30); do if health; then break; fi; sleep 1; done
-          health
-          systemctl is-active --quiet "$unit"
-          python3 -I -B p2-retire-demo.py "$state" --run "$run" | grep -x 'DEMO_PLAN=already_retired'
-          echo 'FG_HEALTH=200'
-          finished=1
-          echo 'DEMO_RETIRE_COMPLETE'
-          awk '/^MemAvailable:/{printf "MEM_AVAILABLE_MIB=%d\n",$2/1024} /^SwapFree:/{printf "SWAP_FREE_MIB=%d\n",$2/1024}' /proc/meminfo
+          fi
+          echo 'READ_ONLY_DATABASE_DIAGNOSTIC_COMPLETE'
           REMOTE
