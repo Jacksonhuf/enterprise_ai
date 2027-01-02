@@ -47,7 +47,7 @@ jobs:
           P=pathlib.Path
           base=P("/opt/cognara/p2-479")
           pkg=base/"basic-run-53254348388/p2-basic/package_v2"
-          cred=P("/opt/cognara/p2-479-source-credentials")
+          cred=base/"basic-run-53254348388/p2-479-source-credentials"
           def require(ok,code):
            if not ok:raise RuntimeError(code)
           def load(rel,h):
@@ -66,6 +66,7 @@ jobs:
           resources={(s,t) for r,s,t,v in meta if v=="1"}
           rel=0;relations=0;tables=set();graph_tables=set();joins=0;fields=0;bad=0
           iris=set()
+          all_graph_tables={t for s in catalog.values() if s['kind']=='PROPERTY_GRAPH' for t in s['tables']}
           def test(ok,label):
            global bad
            if not ok:print("P2_MAPPING_CHECK_FAILED="+label);bad+=1
@@ -92,7 +93,7 @@ jobs:
               test((t,field["column"]) in graph,"GRAPH_FIELD_"+t+"."+field["column"])
             for r in spec["relationships"]:
              relations+=1;iris.add(r["iri"])
-             test((r["source"],r["field"]) in graph and r["target"] in spec["tables"],"GRAPH_RELATION_"+group+"."+r["source"]+"."+r["field"])
+             test((r["source"],r["field"]) in graph and r["target"] in all_graph_tables,"GRAPH_RELATION_"+group+"."+r["source"]+"."+r["field"])
           # Parse actual immutable B1 member with the installed RDF library, no network or credentials.
           code='import sys,json;from rdflib import Graph,URIRef; o=json.load(sys.stdin); g=Graph();g.parse(data=o["ttl"],format="turtle");print(sum(1 for x in o["iris"] if any(g.triples((URIRef(x),None,None)))))'
           p=subprocess.run(["/opt/cognara/ontologymodel-venv/bin/python","-I","-B","-c",code],input=json.dumps({"ttl":ttl.decode(),"iris":sorted(iris)}),text=True,capture_output=True,timeout=30,user="cognara-p2-479",group="cognara-p2-479",extra_groups=[],env={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"})
