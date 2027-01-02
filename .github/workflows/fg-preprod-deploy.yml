@@ -1,9 +1,3 @@
-Traceback (most recent call last):
-  File "<stdin>", line 4, in <module>
-  File "backup", line 124
-    if help_result.returncode:
-                              ^
-IndentationError: unindent does not match any outer indentation level
 name: A-G preprod deploy
 
 # Temporary #479 branch: MySQL P2 read-only record verification and private logical backup.
@@ -196,33 +190,33 @@ jobs:
                   try:
                       with rawdump.open("xb") as out:
                           help_result=subprocess.run(["mysqldump","--no-defaults","--help"],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=10,text=True,encoding="utf-8",errors="replace")
-                    if help_result.returncode:
-                        stop("MYSQLDUMP_HELP_FAILED")
-                    help_text=help_result.stdout
-                    version_result=subprocess.run(["mysqldump","--no-defaults","--version"],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=10,text=True,encoding="utf-8",errors="replace")
-                    print("MYSQLDUMP_VENDOR="+("MariaDB" if "MariaDB" in version_result.stdout else "MySQL_or_other"),flush=True)
-                    flags=["--single-transaction","--quick","--skip-lock-tables"]
-                    if "--connect-timeout" in help_text:
-                        flags.append("--connect-timeout=5")
-                    if "--no-tablespaces" in help_text:
-                        flags.append("--no-tablespaces")
-                    if "--set-gtid-purged" in help_text:
-                        flags.append("--set-gtid-purged=OFF")
-                    if "--column-statistics" in help_text:
-                        flags.append("--column-statistics=0")
-                    print("MYSQLDUMP_OPTION_FLAGS="+",".join(flags),flush=True)
-                    cp=subprocess.run(["mysqldump","--defaults-file="+str(config),"--protocol=socket","--user=root",
-                        *flags,"--databases",*targets],stdin=subprocess.DEVNULL,stdout=out,
-                        stderr=subprocess.PIPE,env=env,timeout=120)
-                if cp.returncode or not rawdump.stat().st_size:
-                    err=cp.stderr.decode("utf-8","replace")
-                    print("MYSQLDUMP_EXIT="+str(cp.returncode),flush=True)
-                    m=re.search(r"(?:ERROR|error:|error code:)\s*(\d{3,5})",err)
-                    if m: print("MYSQLDUMP_ERROR_CODE="+m.group(1),flush=True)
-                    low=err.lower()
-                    for keyword in ("unknown variable","unknown option","access denied","permission denied","couldn't execute","table doesn't exist","invalid view","failed to initialize","not supported","connection refused"):
-                        if keyword in low: print("MYSQLDUMP_ERROR_CATEGORY="+keyword,flush=True)
-                    stop("MYSQL_LOGICAL_BACKUP_FAILED")
+                          if help_result.returncode:
+                              stop("MYSQLDUMP_HELP_FAILED")
+                          help_text=help_result.stdout
+                          version_result=subprocess.run(["mysqldump","--no-defaults","--version"],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=10,text=True,encoding="utf-8",errors="replace")
+                          print("MYSQLDUMP_VENDOR="+("MariaDB" if "MariaDB" in version_result.stdout else "MySQL_or_other"),flush=True)
+                          flags=["--single-transaction","--quick","--skip-lock-tables"]
+                          if "--connect-timeout" in help_text:
+                              flags.append("--connect-timeout=5")
+                          if "--no-tablespaces" in help_text:
+                              flags.append("--no-tablespaces")
+                          if "--set-gtid-purged" in help_text:
+                              flags.append("--set-gtid-purged=OFF")
+                          if "--column-statistics" in help_text:
+                              flags.append("--column-statistics=0")
+                          print("MYSQLDUMP_OPTION_FLAGS="+",".join(flags),flush=True)
+                          cp=subprocess.run(["mysqldump","--defaults-file="+str(config),"--protocol=socket","--user=root",
+                              *flags,"--databases",*targets],stdin=subprocess.DEVNULL,stdout=out,
+                              stderr=subprocess.PIPE,env=env,timeout=120)
+                      if cp.returncode or not rawdump.stat().st_size:
+                          err=cp.stderr.decode("utf-8","replace")
+                          print("MYSQLDUMP_EXIT="+str(cp.returncode),flush=True)
+                          m=re.search(r"(?:ERROR|error:|error code:)\s*(\d{3,5})",err)
+                          if m: print("MYSQLDUMP_ERROR_CODE="+m.group(1),flush=True)
+                          low=err.lower()
+                          for keyword in ("unknown variable","unknown option","access denied","permission denied","couldn't execute","table doesn't exist","invalid view","failed to initialize","not supported","connection refused"):
+                              if keyword in low: print("MYSQLDUMP_ERROR_CATEGORY="+keyword,flush=True)
+                          stop("MYSQL_LOGICAL_BACKUP_FAILED")
                       with rawdump.open("rb") as src, gzip.open(gzpart,"wb",compresslevel=1) as out:
                           shutil.copyfileobj(src,out)
                       with gzip.open(gzpart,"rb") as src:
