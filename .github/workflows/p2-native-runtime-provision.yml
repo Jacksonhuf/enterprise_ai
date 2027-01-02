@@ -1,4 +1,4 @@
-name: P2 #479 isolated activation-only deployment
+name: P2 #479 reviewer proof diagnosis (read only)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy tested activation mode without lifecycle writes
+      - name: Diagnose timestamp and review proof without any writes
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,133 +42,29 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_ACTIVATE_SETUP'
-          """Deploy a single authorized initial publication mode without lifecycle writes."""
-          import hashlib,json,os,pathlib,re,shutil,stat,subprocess,time,urllib.error,urllib.request
-          from datetime import datetime,timezone
-          P=pathlib.Path
-          BASE=P("/opt/cognara/p2-479")
-          STAGE=BASE/"native-candidate-53278147438"
-          COMMIT="2377722eff4c62fc09d805bdd6a7f7ccb0fe285c"
-          OLD_STAGE=BASE/"native-candidate-53277098650"
-          ROOT=P("/opt/cognara/p2-479-authkit-runtime")
-          PREFIX="modules/ontologymodel/backend/src/cognitive_platform/"
-          TARGETS={"p2_enterprise_host.py":"76f6510931207f55a27c34cdb84454aca34863a5a55ab1a5892fe04359271ade","p2_native_b1.py":"36add57cb169da20d505edc86c2379923a19bc7e74edfe245ee66a57cedf5f93"}
-          UNIT="cognara-p2-479-authkit.service"
-          DB="cognitive_platform_metadata"
-          ASSET="2f982446b06949ff8cb49c40f852340e"
-          ACTOR="0c33533122d7e2f242702d4f4bcd60836236e52e5577e0efaee1a14f9d59bb1f"
-          DIGEST="0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d"
-          MODEL={"domain":"supply-chain","model":"supply-chain","version":"1.3.0"}
-          def require(ok,code):
-              if not ok:raise RuntimeError(code)
-          def cmd(args):
-              p=subprocess.run(args,capture_output=True,text=True,timeout=20)
-              require(p.returncode==0,"COMMAND_FAILED_"+P(args[0]).name)
-              return p.stdout.strip()
-          def sys(*args):return cmd(["systemctl",*args])
-          def pid(unit):
-              v=sys("show","-p","MainPID","--value",unit)
-              require(v.isdigit() and int(v)>0,"SERVICE_NOT_ACTIVE")
-              return v
-          def sha(p):
-              h=hashlib.sha256()
-              with p.open("rb") as f:
-                  for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
-              return h.hexdigest()
-          def read(sql):
-              q=subprocess.run(["mysql","--defaults-file="+str(BASE/"native-runtime-479/metadata.cnf"),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","--database="+DB],
-                  input="START TRANSACTION READ ONLY;\n"+sql+"\nCOMMIT;\n",text=True,capture_output=True,timeout=20)
-              require(q.returncode==0,"MYSQL_READ_ONLY_FAILED")
-              return q.stdout.strip().splitlines()
-          def verify_before():
-              require(read("SELECT COUNT(*) FROM a1_asset; SELECT COUNT(*) FROM b1_model; SELECT COUNT(*) FROM b1_version; SELECT COUNT(*) FROM b1_review; SELECT COUNT(*) FROM a6_asset_lifecycle_event;")==["1","1","1","1","0"],"UNEXPECTED_LIFECYCLE_STATE")
-              require(read("SELECT COUNT(*) FROM b1_review r JOIN b1_version v ON r.version_id=v.id JOIN b1_model m ON m.model_key=v.model_key WHERE m.domain_key='supply-chain' AND v.model_key='supply-chain' AND v.version_key='1.3.0' AND v.digest='"+DIGEST+"' AND r.revision=1 AND r.outcome='APPROVED' AND JSON_UNQUOTE(JSON_EXTRACT(r.actors,'$.user'))='"+ACTOR+"' AND JSON_LENGTH(r.actors)=1;")==["1"],"REVIEW_EVIDENCE_MISMATCH")
-              require(read("SELECT COUNT(*) FROM a1_asset a JOIN a3_asset_responsibility r USING(asset_id) WHERE a.asset_id='"+ASSET+"' AND JSON_UNQUOTE(JSON_EXTRACT(a.registered_by,'$.user_digest'))='"+ACTOR+"' AND SHA2(r.owner_subject,256)='"+ACTOR+"';")==["1"],"ASSET_ACTOR_MISMATCH")
-          def probe(path,method="GET",data=None,headers=None):
-              op=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-              try:
-                  with op.open(urllib.request.Request("http://127.0.0.1:18089"+path,method=method,data=data,headers=headers or {}),timeout=4) as r:return r.status
-              except urllib.error.HTTPError as e:return e.code
-          def main():
-              require(os.geteuid()==0,"ROOT_REQUIRED")
-              require((STAGE/"COMMIT").read_text().strip()==COMMIT,"STAGE_COMMIT_MISMATCH")
-              for stage in (STAGE,OLD_STAGE):
-                  archive=(stage/"ARCHIVE_SHA256").read_text().strip()
-                  require(re.fullmatch(r"[a-f0-9]{64}",archive) and sha(stage/"source.tar.gz")==archive,"STAGED_ARCHIVE_MISMATCH")
-              require((OLD_STAGE/"COMMIT").read_text().strip()=="46833f60d94525c3af7d6e0705da0d8edddd564e","OLD_STAGE_MISMATCH")
-              modules={ROOT/"module/backend/src/cognitive_platform"/name:STAGE/(PREFIX+name) for name in TARGETS}
-              for dst,src in modules.items():
-                  require(sha(src)==TARGETS[dst.name] and sha(dst)==sha(OLD_STAGE/(PREFIX+dst.name)),"SOURCE_MODULE_MISMATCH")
-              policy_path=ROOT/"policy.json"
-              approval_path=ROOT/"approval.json"
-              env_path=ROOT/"service.env"
-              paths=[*modules,policy_path,env_path]
-              source_stat={}
-              for p in [*paths,approval_path]:
-                  st=p.lstat()
-                  require(stat.S_ISREG(st.st_mode) and st.st_uid==0 and stat.S_IMODE(st.st_mode)==(0o600 if p.name=="service.env" else 0o640),"P2_FILE_MODE_OR_OWNER_MISMATCH")
-                  source_stat[p]=st
-              current=json.loads(policy_path.read_text())
-              require(type(current.get("principals")) is dict and len(current["principals"])==1,"POLICY_PRINCIPAL_MISMATCH")
-              subject,entry=next(iter(current["principals"].items()))
-              require(hashlib.sha256(subject.encode()).hexdigest()==ACTOR and entry=={"assets":[],"models":[MODEL],"b1_review_versions":[MODEL]},"POLICY_EXPECTED_REVIEW_MISMATCH")
-              proof=json.loads(approval_path.read_text())
-              require(all(proof.get(k)==v for k,v in {**MODEL,"digest":DIGEST,"operator":subject,"identity_mode":"direct","reference":"p2-479-v130-review-20270102","review_revision":1,"revoked":False,"actions":["b1.review"]}.items()) and "application" not in proof,"REVIEW_AUTHORITY_MISMATCH")
-              require(datetime.fromisoformat(proof["valid_from"])<=datetime.now(timezone.utc)<datetime.fromisoformat(proof["expires_at"]),"REVIEW_AUTHORITY_EXPIRED")
-              proof_hash=sha(approval_path)
-              env=env_path.read_text()
-              require(env.count("ABC_P2_PHASE=review\n")==1 and "MYSQL_DATABASE="+DB+"\n" in env and "ABC_P2_ENTERPRISE_SUBJECT="+subject+"\n" in env and "TRUSTED_HOST_IDENTITY_MODE=authkit-p2\n" in env,"ENVIRONMENT_PHASE_MISMATCH")
-              verify_before()
-              formal={name:pid(name) for name in ("cognara-fg-main.service","cognara-abc-trusted.service","cognara-public-origin.service","cloudflared.service")}
-              oldpid=pid(UNIT)
-              backup=BASE/"activate-phase-2377722"
-              require(not backup.exists(),"BACKUP_EXISTS")
-              backup.mkdir(mode=0o700)
-              for p in [*paths,approval_path]:shutil.copyfile(p,backup/p.name);os.chmod(backup/p.name,0o600)
-              def put(dst,content):
-                  st=source_stat[dst]
-                  tmp=dst.with_name("."+dst.name+".activate-phase")
-                  require(not tmp.exists(),"TEMP_EXISTS")
-                  fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
-                  with os.fdopen(fd,"wb") as f:
-                      f.write(content);os.fchown(f.fileno(),0,st.st_gid);os.fchmod(f.fileno(),stat.S_IMODE(st.st_mode))
-                  os.replace(tmp,dst)
-              # Preserve original review authority verbatim; grant initial A6 activation only.
-              policy={"principals":{subject:{"assets":[ASSET],"models":[MODEL],"b1_lifecycle_activations":[{**MODEL,"asset_id":ASSET}]}}}
-              changed=[]
-              try:
-                  for path,content in [(policy_path,(json.dumps(policy)+"\n").encode()),*((p,s.read_bytes()) for p,s in modules.items()),(env_path,env.replace("ABC_P2_PHASE=review\n","ABC_P2_PHASE=activate\n").encode())]:
-                      put(path,content);changed.append(path)
-                  sys("restart",UNIT)
-                  for _ in range(20):
-                      try:
-                          if probe("/p2-479/")==401:break
-                      except OSError:pass
-                      time.sleep(1)
-                  else:raise RuntimeError("ACTIVATION_PHASE_NOT_READY")
-                  require(pid(UNIT)!=oldpid and all(sha(p)==TARGETS[p.name] for p in modules),"ACTIVATION_MODULE_NOT_ACTIVE")
-                  h={"Origin":"https://app.bennusoar.com","Content-Type":"application/x-www-form-urlencoded"}
-                  b=("confirm="+DIGEST).encode()
-                  require(probe("/p2-479/activate","POST",b,h)==401,"ACTIVATION_AUTH_REQUIRED_FAILED")
-                  require(probe("/p2-479/activate","POST",b,{**h,"Origin":"null"})==403,"NULL_ORIGIN_DENIAL_FAILED")
-                  require(probe("/p2-479/activate","POST",b"confirm=wrong",h)==400,"DIGEST_CONFIRMATION_DENIAL_FAILED")
-                  require(probe("/p2-479/status")==401,"STATUS_AUTH_REQUIRED_FAILED")
-                  for action in ("import","register","review"):require(probe("/p2-479/"+action,"POST",b,h)==404,"UNAUTHORIZED_OPERATION_EXPOSED")
-                  verify_before()
-                  require(sha(approval_path)==proof_hash and all(pid(n)==v for n,v in formal.items()),"REVIEW_PROOF_OR_FORMAL_PID_CHANGED")
-                  print("P2_ACTIVATION_ONLY_PHASE_ACTIVE_EXACT_ASSET",flush=True)
-                  print("P2_REAL_REVIEW_PRESERVED_APPROVAL_NOT_REWRITTEN",flush=True)
-                  print("ACTIVATION_401_CROSS_ORIGIN_403_WRONG_DIGEST_400_OLD_WRITES_404_STATUS_401",flush=True)
-                  print("P2_REVIEW_COUNT_ONE_ACTIVATION_ZERO_FORMAL_PID_UNCHANGED",flush=True)
-              except Exception:
-                  for path in reversed(changed):put(path,(backup/path.name).read_bytes())
-                  if changed:sys("restart",UNIT)
-                  print("P2_ACTIVATION_PHASE_ROLLED_BACK",flush=True)
-                  raise
-          if __name__=="__main__":
-              try:main()
-              except Exception as e:
-                  v=str(e);print("P2_ACTIVATION_SETUP_STOP="+(v if re.fullmatch(r"[A-Z0-9_]+",v) else type(e).__name__),flush=True)
-                  raise SystemExit(1)
-          P2_ACTIVATE_SETUP
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_DIAG'
+          import json,subprocess,sys,pathlib,hashlib
+          from datetime import datetime, timezone, timedelta
+          p=pathlib.Path("/opt/cognara/p2-479-authkit-runtime/approval.json")
+          a=json.loads(p.read_text())
+          q=subprocess.run(["mysql","--defaults-file=/opt/cognara/p2-479/native-runtime-479/metadata.cnf","--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","--database=cognitive_platform_metadata"],input="""START TRANSACTION READ ONLY;
+          SELECT @@global.time_zone,@@session.time_zone,@@system_time_zone,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),UTC_TIMESTAMP(6),NOW(6);
+          SELECT r.created_at,JSON_UNQUOTE(JSON_EXTRACT(r.actors,'$.user')),JSON_LENGTH(r.actors),r.outcome,r.revision,v.digest FROM b1_review r JOIN b1_version v ON r.version_id=v.id;
+          SELECT COUNT(*) FROM a6_asset_lifecycle_event;
+          COMMIT;
+          """,text=True,capture_output=True,timeout=20)
+          if q.returncode!=0:print("DIAG_MYSQL_FAILED");sys.exit(1)
+          lines=q.stdout.strip().splitlines()
+          if len(lines)!=3:print("DIAG_UNEXPECTED_ROWS");sys.exit(1)
+          glob,sess,system,offset,utc,local=lines[0].split("\t")
+          created,actor,num,outcome,rev,digest=lines[1].split("\t")
+          from_ = datetime.fromisoformat(a["valid_from"]); expires=datetime.fromisoformat(a["expires_at"])
+          now=datetime.now(timezone.utc); stored=datetime.fromisoformat(created).replace(tzinfo=timezone.utc)
+          adjusted=stored-timedelta(seconds=int(offset))
+          print("MYSQL_GLOBAL_ZONE="+glob+" SESSION_ZONE="+sess+" SYSTEM_ZONE="+system+" SESSION_UTC_OFFSET_SECONDS="+offset)
+          print("DB_UTC_NOW="+utc+" DB_LOCAL_NOW="+local+" RAW_REVIEW_TIME="+created)
+          print("REVIEW_AUTH_WINDOW_START="+from_.isoformat()+" EXPIRY="+expires.isoformat())
+          print("REVIEW_RAW_AS_UTC_IN_WINDOW="+str(from_<=stored<=now)+" OFFSET_NORMALIZED_IN_WINDOW="+str(from_<=adjusted<=now))
+          print("PROOF_ACTOR_DIGEST_REVISION_MATCH="+str(actor==hashlib.sha256(a["operator"].encode()).hexdigest() and num=="1" and outcome=="APPROVED" and rev==str(a["review_revision"]) and digest==a["digest"]))
+          print("A6_ACTIVATION_RECORDS="+lines[2])
+          P2_DIAG
