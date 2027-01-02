@@ -91,7 +91,7 @@ jobs:
           print("P2_FORM_VALID_TOTAL="+str(sum(counts.values())))
           print("P2_FORM_INVALID_TOTAL="+str(bad))
           """
-          p=subprocess.run(["runuser","-u","cognara-p2-479","--","/opt/cognara/ontologymodel-venv/bin/python","-I","-B","-c",check],input=json.dumps(dict(workbench=workbench,rules=rules,metrics=metrics)),text=True,capture_output=True,timeout=30,env={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"})
+          p=subprocess.run(["/opt/cognara/ontologymodel-venv/bin/python","-I","-B","-c",check],input=json.dumps(dict(workbench=workbench,rules=rules,metrics=metrics)),text=True,capture_output=True,timeout=30,user="cognara-p2-479",group="cognara-p2-479",extra_groups=[],env={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"})
           for line in p.stdout.splitlines():
            if re.fullmatch(r"P2_FORM_(VALID|INVALID)( [A-Z0-9_]+ [0-9]+|_TOTAL=[0-9]+)",line):print(line)
           if p.returncode:print("P2_FORM_CHECK_STOPPED="+str(p.returncode))
