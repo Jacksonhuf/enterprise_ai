@@ -1,5 +1,5 @@
 """Read-only exact identity lookup in Cognara enterprise AuthKit; no credential reads."""
-import json,os,pathlib,re,stat,subprocess,sys,urllib.request,hashlib
+import json,os,pathlib,re,stat,subprocess,sys,urllib.request,hashlib,socket,shutil
 P=pathlib.Path
 DEST=P("/opt/cognara/p2-479/native-runtime-479")
 EXPECTED_IDENTITY_SHA256="104e5240327dcb2cf12731e3a4f9c8217cabcbf2830e34a607d3836c02ac6ca3"
@@ -60,6 +60,22 @@ def main():
     # Identity identifier only; not token, password or authorization.
     print("AUTHKIT_SUBJECT_MATCH=verified",flush=True)
     print("NO_POLICY_OR_SERVICE_CHANGES",flush=True)
+    print("NGINX_AVAILABLE="+str(bool(shutil.which("nginx"))).lower(),flush=True)
+    if shutil.which("nginx"):
+        q=subprocess.run(["nginx","-T"],capture_output=True,text=True,timeout=10)
+        print("NGINX_CONFIG_OK="+str(q.returncode==0).lower(),flush=True)
+        current=""
+        for line in q.stdout.splitlines():
+            m=re.fullmatch(r"# configuration file (.+):",line)
+            if m: current=m.group(1)
+            if re.search(r"^\s*server_name\s+[^;]*\bapp\.bennusoar\.com\b",line):
+                if re.fullmatch(r"/etc/nginx/[A-Za-z0-9./_-]+",current):
+                    print("NGINX_VHOST_FILE="+current,flush=True)
+            if re.search(r"^\s*location\s+[^;{]*p2-479",line):
+                print("NGINX_P2_ROUTE_EXISTS",flush=True)
+    with socket.socket() as sock:
+        print("P2_PORT_FREE="+str(sock.connect_ex(("127.0.0.1",18089))!=0).lower(),flush=True)
+    print("SYSTEMD_VERSION="+subprocess.check_output(["systemctl","--version"],text=True,timeout=5).splitlines()[0].split()[1],flush=True)
 if __name__=="__main__":
     try:main()
     except SystemExit:raise
