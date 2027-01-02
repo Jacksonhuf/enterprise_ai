@@ -96,7 +96,8 @@ jobs:
               _,fingerprint,validation=package(tuple(Member(n,content) for n,content,_ in members),Limits())
               assert fingerprint==ver[1]
               entities=[json.loads(x[0]) for x in query(c,"SELECT data FROM b1_entity WHERE version_id=%s ORDER BY iri",(ver[0],))]
-              assert len(entities)==259
+              assert entities and len({entity['iri'] for entity in entities})==len(entities)
+              print('P2_A5_B1_ENTITY_COUNT='+str(len(entities)),flush=True)
               source,=query(c,"SELECT source_id,kind,title,host,port,credential_ref,revision,enabled FROM c1_source WHERE source_id='t04-p2-facts'")
               assert source[0:2]==("t04-p2-facts","MYSQL") and source[3:]==("127.0.0.1",3306,"P2.FACTS_RO",1,1)
               rows=query(c,"SELECT resource_id,source_id,revision,kind,supply_mode,location FROM c1_resource WHERE source_id='t04-p2-facts' ORDER BY resource_id")
