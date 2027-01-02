@@ -1,4 +1,4 @@
-name: P2 #479 exact term review input preflight (read only)
+name: P2 #479 source business oracle (read only)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Derive the 11 exact professional candidate digests without issuing approvals
+      - name: Check first-round business facts with existing read-only identities
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,53 +42,89 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_REVIEW_INPUTS'
-          import hashlib,json,pathlib,subprocess,re
-          P=pathlib.Path
-          base=P("/opt/cognara/p2-479")
-          pkg=base/"basic-run-53254348388/p2-basic/package_v2/knowledge/workbench.json"
-          raw=pkg.read_bytes()
-          if hashlib.sha256(raw).hexdigest()!="21d286d381e0058455c1c7359f40322377119d76ad224f94ccadb42baced538e":raise RuntimeError("PACKAGE_CHANGED")
-          forms={k:v for k,v in json.loads(raw).items() if v["kind"]=="B2_TERM"}
-          def sql(q):
-           p=subprocess.run(["mysql","--defaults-file="+str(base/"native-runtime-479/metadata.cnf"),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","--database=cognitive_platform_metadata"],input="START TRANSACTION READ ONLY;\n"+q+"\nCOMMIT;\n",capture_output=True,text=True,timeout=20)
-           if p.returncode:raise RuntimeError("READBACK_FAILED")
-           return p.stdout.strip().splitlines()
-          rows=sql("SELECT HEX(document_json) FROM b_workbench_draft WHERE tenant_id='42' AND revision=1 AND professional_version IS NULL AND publication_json IS NULL AND pending_json IS NULL AND asset_id IS NULL;")
-          if len(rows)!=11:raise RuntimeError("UNEXPECTED_STATE")
-          docs=[json.loads(bytes.fromhex(row)) for row in rows]
-          if sql("SELECT COUNT(*) FROM b2_version; SELECT COUNT(*) FROM b2_term_review_event; SELECT COUNT(*) FROM a1_asset; SELECT COUNT(*) FROM a6_asset_lifecycle_event; SELECT COUNT(*) FROM c1_resource;")!=["0","0","1","1","49"]:raise RuntimeError("UNEXPECTED_STATE")
-          # Use the deployed professional definition schema and canonical fingerprint function as the unprivileged service user.
-          code=r"""
-          import hashlib,json,sys
-          sys.path.insert(0,"/opt/cognara/p2-479-authkit-runtime/module/backend/src")
-          from pydantic import TypeAdapter
-          from cognitive_platform.domains.b_cognition.drafts import Draft
-          from cognitive_platform.domains.b_cognition.b2_model import Term,TermOrigin,fingerprint
-          from cognitive_platform.domains.b_cognition.workbench_input import TermContent
-          from cognitive_platform.term_workbench import _draft_key
-          from cognitive_platform.term_sources import target
-          payload=json.load(sys.stdin); forms=payload["forms"]
-          expected={v["subject"]["iri"]:(k,v) for k,v in forms.items()}
-          result={}
-          for value in payload["docs"]:
-           doc=TypeAdapter(Draft).validate_json(json.dumps(value))
-           refs=tuple(target(r) for r in doc.references)
-           if len(refs)!=1 or refs[0].iri not in expected:raise RuntimeError("REFERENCE_MISMATCH")
-           name,f=expected.pop(refs[0].iri)
-           content=TermContent.model_validate_json(doc.content)
-           if doc.kind!="B2_TERM" or doc.domain!="supply-chain" or doc.revision!=1 or content.definition!=f["definition"] or content.aliases!=f["aliases"] or doc.asset_id is not None:raise RuntimeError("DRAFT_MISMATCH")
-           origin=TermOrigin(kind=content.source_kind,metric_asset_id=content.metric_asset_id,draft_key=_draft_key(doc),draft_revision=doc.revision)
-           definition=Term(name=doc.name,domain=doc.domain,definition=content.definition,origin=origin,aliases=tuple(content.aliases),designation=content.designation,references=refs)
-           result[name]={"object_id":doc.object_id,"candidate_digest":fingerprint(definition),"revision":1}
-          if expected or len(result)!=11:raise RuntimeError("COUNT_MISMATCH")
-          for k,v in sorted(result.items()):print("P2_REVIEW_CANDIDATE="+k+":"+v["object_id"]+":"+v["candidate_digest"])
-          print("P2_REVIEW_INPUT_SET_SHA256="+hashlib.sha256(json.dumps(result,sort_keys=True,separators=(",",":")).encode()).hexdigest())
-          print("P2_REVIEW_CANDIDATES=11")
-          """
-          p=subprocess.run(["/opt/cognara/ontologymodel-venv/bin/python","-I","-B","-c",code],input=json.dumps(dict(forms=forms,docs=docs)),text=True,capture_output=True,timeout=30,user="cognara-p2-479",group="cognara-p2-479",extra_groups=[],env={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"})
-          if p.returncode:raise RuntimeError("CANDIDATE_COMPUTATION_FAILED")
-          for line in p.stdout.splitlines():
-           if re.fullmatch(r"P2_REVIEW_CANDIDATE=[A-Za-z0-9_]+:[a-f0-9]{32}:[a-f0-9]{64}|P2_REVIEW_INPUT_SET_SHA256=[a-f0-9]{64}|P2_REVIEW_CANDIDATES=11",line):print(line)
-          print("P2_NO_PROFESSIONAL_VERSION_REVIEW_OR_ACTIVATION_WRITTEN")
-          P2_REVIEW_INPUTS
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_SOURCE_ORACLE'
+          import pathlib, subprocess, json, hashlib
+          from decimal import Decimal as D
+          base=pathlib.Path("/opt/cognara/p2-479/basic-run-53254348388/p2-479-source-credentials")
+          inputs=base.parent/"p2-basic/package_v2/manifest.json"
+          if hashlib.sha256(inputs.read_bytes()).hexdigest()!="040d25e464918cb155bf852d2fb87bd6857a84da90711479c0343964b8e641ce": raise RuntimeError("INPUT_CHANGED")
+          def read(role,query):
+              user="p2_479_"+role+"_ro"
+              cfg=base/(user+".cnf")
+              db="cognitive_platform_data" if role=="facts" else "ontology_demo_database"
+              if not query.lstrip().upper().startswith(("SELECT","WITH")) or ";" in query: raise RuntimeError("NON_READ_QUERY")
+              p=subprocess.run(["mysql","--defaults-file="+str(cfg),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user="+user,"--database="+db,"--batch","--raw","--skip-column-names","--connect-timeout=5"],input="START TRANSACTION READ ONLY;\n"+query+";\nCOMMIT;\n",capture_output=True,text=True,timeout=20)
+              if p.returncode: raise RuntimeError("SOURCE_SELECT_FAILED_"+role)
+              return [line.split("\t") for line in p.stdout.splitlines()]
+          def both(query):
+              a=read("erp",query)
+              b=read("facts",query)
+              if a!=b: raise RuntimeError("SOURCE_FACTS_MISMATCH")
+              return a
+          def eq(actual,expected,name):
+              if actual!=expected: raise RuntimeError("MISMATCH_"+name)
+          def say(name,value):
+              print("P2_ORACLE_"+name+"=MATCH",flush=True)
+          def decimals(vals): return [D(x) for x in vals]
+          def inv(item):
+              q="SELECT inventory_id,on_hand_qty,reserved_qty,available_qty,in_transit_qty,reported_available,uncovered_reserved_qty,unit FROM inventory WHERE plant_id='PLANT1' AND last_updated='2026-04-02 08:00:00' AND item_id='"+item+"' ORDER BY inventory_id"
+              row,=both(q)
+              eq(row[-1],"EA","INVENTORY_UNIT")
+              return row[0],decimals(row[1:-1])
+          key,v=inv("FG_A100")
+          safe,=both("SELECT safety_stock FROM finished_items WHERE item_id='FG_A100'")
+          eq(v[:3],[D(40),D(20),D(20)],"Q01_STOCK")
+          eq(D(safe[0]),D(20),"Q01_SAFETY")
+          say("Q01",{"inventory_id":key,"on_hand":40,"reserved":20,"available":20,"safety_stock":20,"available_for_new_commitment":str(max(v[2]-D(safe[0]),0))})
+          key,v=inv("COMP_CHIP_X1")
+          eq(v,[D(180),D(220),D(0),D(100),D(60),D(40)],"Q02_STOCK")
+          inbound,=both("SELECT inbound_id,quantity,status,unit FROM inventory_inbound WHERE plant_id='PLANT1' AND item_id='COMP_CHIP_X1' AND observed_at='2026-04-02 08:00:00' ORDER BY inbound_id")
+          eq([inbound[0],D(inbound[1]),inbound[2],inbound[3]],["INB001",D(100),"DELAYED","EA"],"Q02_INBOUND")
+          say("Q02",{"inventory_id":key,"on_hand":180,"reserved":220,"available":0,"uncovered_reserved":40,"reported_available":60,"delayed_inbound":100,"inbound_id":inbound[0]})
+          rows=both("WITH ranked AS (SELECT a.*,ROW_NUMBER() OVER(PARTITION BY order_id ORDER BY commitment_version DESC,commitment_id DESC) n FROM atp_commitments a) SELECT o.order_id,r.commitment_id,DATEDIFF(r.actual_delivery_date,r.committed_date) FROM customer_orders o JOIN ranked r ON r.order_id=o.order_id AND r.n=1 WHERE o.plant_id='P-N' AND o.customer_grade='STRATEGIC' AND r.committed_date>='2026-06-01' AND r.committed_date<'2026-07-01' AND r.actual_delivery_date IS NOT NULL ORDER BY o.order_id")
+          eq([(r[0],int(r[2])) for r in rows],[("SO-001",-1),("SO-002",0),("SO-003",-2),("SO-004",3)],"SC01_DETAIL")
+          result,=both("SELECT result_id,value,eligible_count,qualified_count,unit,time_role,observation_batch FROM metric_results WHERE plant_id='P-N' AND customer_grade='STRATEGIC' AND period_start='2026-06-01' AND period_end='2026-07-01' ORDER BY result_id")
+          eq([D(result[1]),int(result[2]),int(result[3]),result[4],result[5]],[D(75),4,3,"PERCENT","COMMITTED_DATE"],"SC01_RESULT")
+          eq(result[6],"t04-otd-20260702-v1","SC01_BATCH")
+          say("SC01",{"result_id":result[0],"value_percent":str(D(result[1]).quantize(D(".01"))),"eligible":4,"qualified":3,"detail":rows,"batch":result[6]})
+          eq(both("SELECT order_id FROM customer_orders WHERE order_id='SO9999' AND plant_id='PLANT1' ORDER BY order_id"),[],"Q47_NO_MATCH")
+          say("Q47",{"scope":"PLANT1","order":"SO9999","rows":0,"note":"data absence only"})
+          order_q="SELECT order_id,item_id,quantity,unit,requested_date,created_at FROM customer_orders WHERE plant_id='PLANT1' AND order_id='SO1002'"
+          order,=both(order_q)
+          eq(D(order[2]),D(200),"Q49_ORIGINAL")
+          eq(order[3],"EA","Q49_UNIT")
+          target=D(400)
+          need=target-inv(order[1])[1][2]
+          leaves={}
+          def expand(item,amount,seen):
+              if item in seen or len(seen)>10: raise RuntimeError("BOM_CYCLE")
+              mode,unit=read("erp_graph","SELECT procurement_mode,base_unit FROM items WHERE item_id='"+item+"'")[0]
+              eq(unit,"EA","BOM_UNIT")
+              if mode=="BUY":
+                  leaves[item]=leaves.get(item,D(0))+amount
+                  return
+              eq(mode,"MAKE","BOM_MODE")
+              head,=read("erp_graph","SELECT bom_id FROM bom_headers WHERE item_id='"+item+"' AND plant_id='PLANT1' AND status='RELEASED' AND effective_from<='"+order[4]+"' AND effective_to>'"+order[4]+"'")
+              children=read("erp_graph","SELECT component_item_id,quantity_per,scrap_rate,unit FROM bom_items WHERE bom_id='"+head[0]+"' ORDER BY bom_line_id")
+              if not children:raise RuntimeError("BOM_EMPTY")
+              for child,qty,scrap,unit in children:
+                  eq(unit,"EA","BOM_LINE_UNIT")
+                  expand(child,amount*D(qty)*(1+D(scrap)),seen|{item})
+          expand(order[1],need,set())
+          gaps={}
+          for item,amount in sorted(leaves.items()):
+              _,stock=inv(item)
+              gap=max(amount-(stock[0]+stock[3]-stock[1]),D(0))
+              if gap:gaps[item]=str(gap.quantize(D(".0001")))
+          eq(need,D(380),"Q49_PRODUCTION")
+          eq(D(gaps["COMP_CHIP_X1"]),D("327.6"),"Q49_CHIP")
+          eq(both(order_q),[order],"Q49_ORDER_UNCHANGED")
+          say("Q49",{"original_quantity":200,"simulated_quantity":400,"production":380,"gaps":gaps,"order_unchanged":True,"note":"arithmetic oracle, no formal D invocation"})
+          # Separate reference for phase two: data only, no new professional asset created.
+          purchase=both("SELECT po_id,ordered_quantity,received_quantity,unit FROM purchase_orders WHERE plant_id='P-N' AND item_id='M002' AND observed_at='2026-06-01 00:00:00' AND po_id IN ('PO-01','PO-02','PO-03') ORDER BY po_id")
+          eq([(r[0],D(r[1])) for r in purchase],[("PO-01",D(20)),("PO-02",D(30)),("PO-03",D(35))],"T04_ORDERED")
+          eq(D(purchase[1][2]),D(5),"T04_RECEIVED")
+          eq([r[3] for r in purchase],["EA"]*3,"T04_UNIT")
+          say("PHASE2_REFERENCE",{"ordered":[20,30,35],"threshold_30":[False,True,True],"po02_received":5,"po02_unreceived":25,"note":"raw data reference only; new assets not created"})
+          print("P2_ORACLE_COMPLETED_READ_ONLY; F_G_D_EXECUTION_NOT_RUN; NO_SERVICE_CHANGE; NO_BUSINESS_ROWS_IN_LOGS",flush=True)
+          P2_SOURCE_ORACLE
