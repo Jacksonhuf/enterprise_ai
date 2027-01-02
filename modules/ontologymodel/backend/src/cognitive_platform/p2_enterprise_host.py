@@ -1,0 +1,69 @@
+"""Restricted #479 standalone operator endpoint, not the live ABC API."""
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
+from cognitive_platform.p2_enterprise_identity import EnterpriseAuthority, ORIGIN
+from cognitive_platform.p2_native_b1 import DIGEST, execute
+from cognitive_platform.shared.errors import AuthorizationDenied
+from cognitive_platform.trusted_host import TrustedHostSettings
+from cognitive_platform.weknora_preprod_host import WeKnoraPreprodConfig, _connect, _readiness, build_bindings
+
+HEADER = {"Cache-Control":"no-store", "Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'",
+          "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer", "X-Frame-Options":"DENY"}
+PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cognara #479 专项验收</title><style>body{font:16px system-ui,sans-serif;max-width:680px;margin:60px auto;padding:0 24px;line-height:1.7;color:#243245}button{padding:12px 18px;font:inherit;background:#214a80;color:white;border:0;border-radius:6px;cursor:pointer}code{overflow-wrap:anywhere}</style>
+<h1>#479 独立验收</h1><p>已通过 Cognara 企业认证。当前仅允许导入固定供应链模型 v1.3.0 并登记资产；审核与发布尚未授权。</p>
+<p>模型包 SHA-256：<code>"""+DIGEST+"""</code></p>
+<form method="post" action="/p2-479/import"><button name="confirm" value="import">导入并校验 B1 模型</button></form>
+<form method="post" action="/p2-479/register" style="margin-top:16px"><button name="confirm" value="register">登记 A1 资产</button></form>
+<p>每项操作分别执行并返回真实服务结果。不会自动审核或发布。</p></html>"""
+
+def result(status, payload):
+    return JSONResponse(payload, status_code=status, headers=HEADER)
+
+def create_app():
+    settings = TrustedHostSettings.from_env()
+    if settings.identity_mode != "authkit-p2":
+        raise RuntimeError("Isolated AuthKit mode required")
+    config = WeKnoraPreprodConfig.from_environment(settings)
+    _readiness(config, lambda:_connect(config), require_assets=False)
+    member = Path(os.environ["ABC_P2_MEMBER_FILE"])
+    authority = EnterpriseAuthority(os.environ["ABC_P2_ENTERPRISE_SUBJECT"])
+    providers = build_bindings(settings).providers
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+
+    @app.get("/p2-479/")
+    def index(request: Request):
+        if authority.request_evidence(request) is None:
+            return result(401, {"error":"AUTHENTICATION_REQUIRED","message":"请先登录 Cognara 企业账号"})
+        return HTMLResponse(PAGE,headers=HEADER)
+
+    @app.post("/p2-479/{operation}")
+    async def action(operation: str, request: Request):
+        if operation not in ("import","register"):
+            return result(404, {"error":"NOT_FOUND"})
+        if (request.headers.getlist("origin") != [ORIGIN]
+                or request.headers.get("sec-fetch-site","same-origin") != "same-origin"
+                or request.headers.get("content-type") != "application/x-www-form-urlencoded"):
+            return result(403, {"error":"REQUEST_ORIGIN_DENIED"})
+        body=b""
+        async for part in request.stream():
+            body += part
+            if len(body)>64:
+                return result(413, {"error":"INVALID_REQUEST"})
+        if body != ("confirm="+operation).encode():
+            return result(400, {"error":"CONFIRMATION_REQUIRED"})
+        evidence = await run_in_threadpool(authority.request_evidence, request)
+        if evidence is None:
+            return result(401, {"error":"AUTHENTICATION_REQUIRED"})
+        try:
+            receipt = await run_in_threadpool(execute,providers,evidence,operation,member=member)
+            return result(200, receipt)
+        except AuthorizationDenied:
+            return result(403, {"error":"AUTHORIZATION_DENIED"})
+        except Exception as exc:
+            return result(409, {"error":"OPERATION_STOPPED","code":str(getattr(exc,"code",type(exc).__name__))})
+    return app

@@ -84,10 +84,14 @@ class TrustedHostSettings:
             )
         if not self.mysql_database:
             raise TrustedHostConfigurationError("MYSQL_DATABASE is required")
-        if self.identity_mode not in {"jwks", "weknora-local"}:
+        if self.identity_mode not in {"jwks", "weknora-local", "authkit-p2"}:
             raise TrustedHostConfigurationError(
-                "TRUSTED_HOST_IDENTITY_MODE must be jwks or weknora-local"
+                "TRUSTED_HOST_IDENTITY_MODE must be jwks, weknora-local or authkit-p2"
             )
+        if self.identity_mode == "authkit-p2":
+            if (self.environment != "preprod" or self.mysql_database != "cognitive_platform_metadata"
+                    or self.adapter != "cognitive_platform.weknora_preprod_host:build_bindings"):
+                raise TrustedHostConfigurationError("AuthKit P2 mode requires the exact isolated host")
         if self.environment == "test":
             return
         if not self.issuer or not self.audience:

@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -q -r modules/ontologymodel/requirements.txt
-      - run: python -m pytest -q modules/ontologymodel/backend/tests/unit/test_weknora_preprod_host.py modules/ontologymodel/backend/tests/unit/test_be06_a123_service.py modules/ontologymodel/backend/tests/unit/test_be07_a6_service.py
+      - run: python -m pytest -q modules/ontologymodel/backend/tests/unit/test_weknora_preprod_host.py modules/ontologymodel/backend/tests/unit/test_be06_a123_service.py modules/ontologymodel/backend/tests/unit/test_be07_a6_service.py modules/ontologymodel/backend/tests/unit/test_p2_enterprise_host.py
   stage-native:
     name: Stage verified candidate source without service activation
     needs: candidate-policy

@@ -94,6 +94,30 @@ class WeKnoraPreprodConfig:
 
     @classmethod
     def from_environment(cls, settings: TrustedHostSettings) -> "WeKnoraPreprodConfig":
+        if settings.identity_mode == "authkit-p2":
+            settings.validate()
+            # Legacy WeKnora credentials are not loaded in this mode.
+            if (_required_env("MYSQL_HOST") != "127.0.0.1"
+                    or _required_env("MYSQL_PORT") != "3306"
+                    or _required_env("MYSQL_DATABASE") != "cognitive_platform_metadata"
+                    or _required_env("ABC_APP_USER") != "p2_479_meta_app"
+                    or os.getenv("ABC_A4_PROJECTION_USER") or os.getenv("ABC_A4_PROJECTION_PASSWORD")
+                    or os.getenv("ABC_C2_MYSQL_USER") or os.getenv("ABC_C2_MYSQL_PASSWORD")
+                    or os.getenv("ABC_C2_MANIFEST_FILE") or os.getenv("ABC_C2_MANIFEST_FILES")
+                    or os.getenv("ABC_PREPROD_EXTRA_APPROVAL_FILES")):
+                raise WeKnoraPreprodConfigurationError("P2 enterprise credentials must be isolated")
+            key = bytes.fromhex(_required_env("ABC_P2_CURSOR_KEY"))
+            if len(key) != 32:
+                raise WeKnoraPreprodConfigurationError("P2 cursor key unavailable")
+            return cls(
+                mysql_host="127.0.0.1", mysql_port=3306, mysql_database="cognitive_platform_metadata",
+                mysql_user="p2_479_meta_app", mysql_password=_required_env("ABC_APP_PASSWORD"),
+                weknora_database=Path("/nonexistent"), weknora_jwt_secret=b"",
+                governance_service_token="", governance_signing_key=key,
+                policy_file=Path(_required_env("ABC_PREPROD_POLICY_FILE")),
+                approval_file=Path(_required_env("ABC_PREPROD_APPROVAL_FILE")),
+                issuer=settings.issuer, audience=settings.audience,
+            )
         if settings.identity_mode != "weknora-local":
             raise WeKnoraPreprodConfigurationError(
                 "TRUSTED_HOST_IDENTITY_MODE must be weknora-local"
@@ -862,7 +886,7 @@ def _readiness(config: WeKnoraPreprodConfig, connect, *, require_assets=True):
         connection.close()
     if not required <= present or (require_assets and asset_count < 1):
         raise RuntimeError("pre-production asset schema is not ready")
-    if not config.weknora_database.is_file():
+    if config.weknora_jwt_secret and not config.weknora_database.is_file():
         raise RuntimeError("WeKnora auth database is unavailable")
     if not config.policy_file.is_file() or not config.approval_file.is_file():
         raise RuntimeError("pre-production policy evidence is unavailable")
@@ -949,7 +973,11 @@ class _ResourceReader:
 
 def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     config = WeKnoraPreprodConfig.from_environment(settings)
-    authority = WeKnoraAuthority(config)
+    if settings.identity_mode == "authkit-p2":
+        from cognitive_platform.p2_enterprise_identity import EnterpriseAuthority
+        authority = EnterpriseAuthority(_required_env("ABC_P2_ENTERPRISE_SUBJECT"))
+    else:
+        authority = WeKnoraAuthority(config)
     same_reviewer = os.getenv("ABC_P2_SAME_REVIEWER_SUBJECT", "").strip()
     if same_reviewer and (settings.environment != "preprod"
                           or config.mysql_database != "cognitive_platform_metadata"
