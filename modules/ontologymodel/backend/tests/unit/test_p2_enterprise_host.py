@@ -84,3 +84,39 @@ def test_operator_routes_are_explicit_and_fail_closed(monkeypatch):
     op.assert_not_called()
     assert c.post("/p2-479/import",content="confirm=import",headers=hdr,cookies=cookie).status_code==200
     assert op.call_args.args[2]=="import"
+
+
+def test_review_phase_requires_exact_digest_and_blocks_other_writes(monkeypatch, tmp_path):
+    monkeypatch.setenv("ABC_P2_PHASE","review")
+    monkeypatch.setenv("ABC_P2_MEMBER_FILE","/tmp/model.ttl")
+    monkeypatch.setenv("ABC_P2_ENTERPRISE_SUBJECT",SUBJECT)
+    monkeypatch.setattr(host.TrustedHostSettings,"from_env",settings)
+    approval=tmp_path/"approval.json"
+    monkeypatch.setattr(host.WeKnoraPreprodConfig,"from_environment",lambda s:SimpleNamespace(approval_file=approval))
+    monkeypatch.setattr(host,"_readiness",lambda *a,**k:None)
+    monkeypatch.setattr(host,"build_bindings",lambda s:SimpleNamespace(providers=object()))
+    a=authority()
+    monkeypatch.setattr(host,"EnterpriseAuthority",lambda subject:a)
+    op=Mock(return_value={"review_revision":1,"outcome":"APPROVED"})
+    monkeypatch.setattr(host,"execute",op)
+    c=TestClient(host.create_app())
+    cookie={COOKIE:TOKEN}
+    hdr={"Origin":ORIGIN,"Content-Type":"application/x-www-form-urlencoded"}
+    body="confirm="+host.DIGEST
+    assert c.get("/p2-479/").status_code==401
+    page=c.get("/p2-479/",cookies=cookie)
+    assert page.status_code==200 and "确认审核通过" in page.text
+    assert f"value='{host.DIGEST}'" in page.text
+    for action in ("import","register","activate"):
+        assert c.post("/p2-479/"+action,content="confirm="+action,headers=hdr,cookies=cookie).status_code==404
+    assert c.post("/p2-479/review",content="confirm=review",headers=hdr,cookies=cookie).status_code==400
+    assert c.post("/p2-479/review",content=body,headers=hdr).status_code==401
+    assert c.post("/p2-479/review",content=body,headers={**hdr,"Origin":"null"},cookies=cookie).status_code==403
+    op.assert_not_called()
+    a._opener.open.return_value=Response({**USER,"role":"user"})
+    assert c.post("/p2-479/review",content=body,headers=hdr,cookies=cookie).status_code==401
+    op.assert_not_called()
+    a._opener.open.return_value=Response(USER)
+    assert c.post("/p2-479/review",content=body,headers=hdr,cookies=cookie).json()["outcome"]=="APPROVED"
+    assert op.call_args.args[2]=="review"
+    assert op.call_args.kwargs=={"approval_path":approval,"approve_digest":host.DIGEST}

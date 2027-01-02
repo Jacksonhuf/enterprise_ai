@@ -21,6 +21,13 @@ PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="vi
 <form method="post" action="/p2-479/register" style="margin-top:16px"><button name="confirm" value="register">登记 A1 资产</button></form>
 <p>每项操作分别执行并返回真实服务结果。不会自动审核或发布。</p></html>"""
 
+REVIEW_PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cognara #479 版本审核</title><style>body{font:16px system-ui,sans-serif;max-width:680px;margin:60px auto;padding:0 24px;line-height:1.7;color:#243245}button{padding:12px 18px;font:inherit;background:#214a80;color:white;border:0;border-radius:6px;cursor:pointer}code{overflow-wrap:anywhere}</style>
+<h1>#479 供应链本体版本审核</h1><p>已通过 Cognara 企业认证。仅对已登记的供应链模型 v1.3.0 执行独立审核通过，不发布、不变更正式环境。</p>
+<p>审核版本摘要：<code>"""+DIGEST+"""</code></p>
+<form method="post" action="/p2-479/review"><button name="confirm" value='"""+DIGEST+"""'>确认审核通过 v1.3.0</button></form>
+<p>审核记录将由 A/B/C 服务以真实用户身份写入，重复提交不追加审核版本。</p></html>"""
+
 def result(status, payload):
     return JSONResponse(payload, status_code=status, headers=HEADER)
 
@@ -30,6 +37,10 @@ def create_app():
         raise RuntimeError("Isolated AuthKit mode required")
     config = WeKnoraPreprodConfig.from_environment(settings)
     _readiness(config, lambda:_connect(config), require_assets=False)
+    phase = os.getenv("ABC_P2_PHASE", "candidate")
+    if phase not in ("candidate", "review"):
+        raise RuntimeError("Unknown P2 phase")
+    allowed = ("review",) if phase == "review" else ("import", "register")
     member = Path(os.environ["ABC_P2_MEMBER_FILE"])
     authority = EnterpriseAuthority(os.environ["ABC_P2_ENTERPRISE_SUBJECT"])
     providers = build_bindings(settings).providers
@@ -39,11 +50,11 @@ def create_app():
     def index(request: Request):
         if authority.request_evidence(request) is None:
             return result(401, {"error":"AUTHENTICATION_REQUIRED","message":"请先登录 Cognara 企业账号"})
-        return HTMLResponse(PAGE,headers=HEADER)
+        return HTMLResponse(REVIEW_PAGE if phase == "review" else PAGE,headers=HEADER)
 
     @app.post("/p2-479/{operation}")
     async def action(operation: str, request: Request):
-        if operation not in ("import","register"):
+        if operation not in allowed:
             return result(404, {"error":"NOT_FOUND"})
         # A no-referrer policy causes browser form POSTs to send Origin: null.
         # Retain same-origin referrers only; never accept absent/null/cross-site origins.
@@ -56,15 +67,19 @@ def create_app():
         body=b""
         async for part in request.stream():
             body += part
-            if len(body)>64:
+            if len(body)>128:
                 return result(413, {"error":"INVALID_REQUEST"})
-        if body != ("confirm="+operation).encode():
+        if body != ("confirm="+(DIGEST if operation == "review" else operation)).encode():
             return result(400, {"error":"CONFIRMATION_REQUIRED"})
         evidence = await run_in_threadpool(authority.request_evidence, request)
         if evidence is None:
             return result(401, {"error":"AUTHENTICATION_REQUIRED"})
         try:
-            receipt = await run_in_threadpool(execute,providers,evidence,operation,member=member)
+            if operation == "review":
+                receipt = await run_in_threadpool(execute,providers,evidence,operation,
+                                                  approval_path=config.approval_file,approve_digest=DIGEST)
+            else:
+                receipt = await run_in_threadpool(execute,providers,evidence,operation,member=member)
             return result(200, receipt)
         except AuthorizationDenied:
             return result(403, {"error":"AUTHORIZATION_DENIED"})
