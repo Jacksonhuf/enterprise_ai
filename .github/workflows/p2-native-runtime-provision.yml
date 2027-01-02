@@ -75,7 +75,9 @@ jobs:
           assert len(specs)==3
           def conn(meta=False):
               cfg=root/"native-runtime-479/metadata.cnf" if meta else root/"basic-run-53254348388/p2-479-source-credentials/p2_479_facts_ro.cnf"
-              return mysql.connector.connect(option_files=str(cfg),host="127.0.0.1",port=3306,user="p2_479_meta_app" if meta else "p2_479_facts_ro",database="cognitive_platform_metadata" if meta else "cognitive_platform_data",connection_timeout=5)
+              match=re.fullmatch(r'\[client\]\npassword="(Aa1![0-9a-f]{48})"\n',cfg.read_text(encoding="utf-8"))
+              if match is None: raise RuntimeError("EXACT_CREDENTIAL_FILE_FORMAT")
+              return mysql.connector.connect(password=match.group(1),host="127.0.0.1",port=3306,user="p2_479_meta_app" if meta else "p2_479_facts_ro",database="cognitive_platform_metadata" if meta else "cognitive_platform_data",connection_timeout=5,allow_local_infile=False)
           def query(c,sql,args=()):
               with closing(c.cursor(buffered=True)) as cur:
                   cur.execute(sql,args)
