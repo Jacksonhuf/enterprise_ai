@@ -72,7 +72,7 @@ def main():
     for d in (BASE,STAGE,OLD):secure_dir(d)
     require((STAGE/"COMMIT").read_text().strip()==COMMIT,"CANDIDATE_COMMIT_INVALID")
     recorded=(STAGE/"ARCHIVE_SHA256").read_text().strip()
-    require(re.fullmatch(r"[a-f0-9]{64}",recorded) and sha(STAGE/"source.tar.gz")==recorded,"CANDIDATE_ARCHIVE_INVALID")
+    require(recorded=="e0d7bfcc7d6f60c38288a2f70753b1a20bb1613caf8d3a3e5ff6249233154e89" and sha(STAGE/"source.tar.gz")==recorded,"CANDIDATE_ARCHIVE_INVALID")
     require(sha(MEMBER)=="934c649a3daa015b22e3cfeeb30c23dc87cf4a01efdb52bb075a43e34d85ef50","P2_MEMBER_INVALID")
     require(not DEST.exists() and not DEST.is_symlink() and not UNITFILE.exists(),"P2_DEST_ALREADY_EXISTS")
     try:pwd.getpwnam(ACCOUNT);raise RuntimeError("P2_ACCOUNT_ALREADY_EXISTS")
