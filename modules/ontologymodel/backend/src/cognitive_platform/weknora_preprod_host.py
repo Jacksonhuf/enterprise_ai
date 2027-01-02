@@ -60,7 +60,7 @@ class WeKnoraPreprodConfigurationError(ValueError):
 
 _B1_CANDIDATE_WRITES = frozenset({("b1.register", "b1.model"), ("b1.import", "b1.version"),
                                   ("a1.register", "a1.binding"), ("a3.assign", "a1.binding"),
-                                  ("a6.activate", "a6.lifecycle")})
+                                  ("a6.activate", "a6.lifecycle"), ("b1.review", "b1.version")})
 
 _PROJECTION_MAINTAINER = "a4-projection-maintenance"
 _PROJECTION_READS = frozenset({
@@ -529,6 +529,22 @@ class ExplicitGrantPolicy:
                 target = ("a6.activate", "a6.lifecycle")
                 by_target[target] = by_target.get(target, frozenset()) | {
                     f"a1/asset/{activation['asset_id']}", version.scope()}
+            review_versions = entry.get("b1_review_versions", [])
+            if (type(review_versions) is not list or len(review_versions) > MAX_CANDIDATES
+                    or (review_versions and not re.fullmatch(r"[^/\s*]+/[^/\s*]+", subject))):
+                raise AuthorizationDenied()
+            for review in review_versions:
+                if type(review) is not dict or set(review) != {"domain", "model", "version"}:
+                    raise AuthorizationDenied()
+                version = Version(Model(review["domain"], review["model"]), review["version"])
+                if (not version.valid() or version.scope() not in by_target.get(("b1.read", "b1.version"), ())
+                        or version.model.scope() in by_target.get(("b1.register", "b1.model"), ())
+                        or version.scope() in by_target.get(("a6.activate", "a6.lifecycle"), ())
+                        or ProfessionalRef(AssetKind.B1_MODEL, version.model.model, version.model.domain).scope()
+                            in by_target.get(("a1.register", "a1.binding"), ())):
+                    raise AuthorizationDenied()
+                target = ("b1.review", "b1.version")
+                by_target[target] = by_target.get(target, frozenset()) | {version.scope()}
             for binding in c2_bindings:
                 if binding["asset_id"] not in assets:
                     continue
@@ -718,10 +734,17 @@ class MySQLReviewEvidence:
             reviewed_at = claim.reviewed_at
             if reviewed_at.tzinfo is None:
                 reviewed_at = reviewed_at.replace(tzinfo=UTC)
-            expected = {
-                "user": sha256(approval["operator"].encode()).hexdigest(),
-                "application": sha256(approval["application"].encode()).hexdigest(),
-            }
+            expected = {"user": sha256(approval["operator"].encode()).hexdigest()}
+            # Legacy and delegated proofs retain the dual identity requirement.
+            # A named human reviewer is accepted only under an explicit direct
+            # authority record with no application identity.
+            if approval.get("identity_mode") == "direct":
+                if "application" in approval:
+                    return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
+            elif approval.get("identity_mode", "delegated") == "delegated":
+                expected["application"] = sha256(approval["application"].encode()).hexdigest()
+            else:
+                return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
             observed = json.loads(row[0]) if row is not None else None
             stored_at = row[1].replace(tzinfo=UTC) if row is not None else None
             if (

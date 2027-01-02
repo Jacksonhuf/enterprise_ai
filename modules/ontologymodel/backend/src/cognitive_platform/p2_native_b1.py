@@ -2,12 +2,14 @@
 
 Only the isolated P2 database is accepted. An actual user access token is
 required, and normal G1/A1/B1/A6 services decide each operation. No reviews
-are created here: activation still requires verified independent review evidence.
+are auto-created: a named reviewer must explicitly execute the review with a valid authority record.
 Run with the isolated host's explicit environment, not the live service env.
 """
 import argparse
 from base64 import b64encode
 from getpass import getpass
+from datetime import UTC, datetime
+import re
 import json
 from pathlib import Path
 import sys
@@ -17,6 +19,7 @@ from .domains.a_assets.a123_model import AssetKind, ProfessionalRef, Responsibil
 from .domains.a_assets.a6_model import ProfessionalVersion
 from .domains.b_cognition.b1_model import Limits, Member, Model, Version, package
 from .shared.errors import AuthorizationDenied
+from .shared.security_context import CallMode
 from .trusted_host import TrustedHostSettings
 from .weknora_preprod_host import (
     WeKnoraAuthority, WeKnoraPreprodConfig, _connect, _readiness, build_bindings,
@@ -39,7 +42,27 @@ def _verified_package(providers, evidence):
     return result
 
 
-def execute(providers, evidence, operation, *, member=None, asset_id=None, reason=None):
+def _review_authority(path, evidence):
+    """Check the existing operator authorization record; never write or mint it."""
+    try:
+        approval = json.loads(path.read_text(encoding="utf-8"))
+        now = datetime.now(UTC)
+        if (evidence.context.mode is not CallMode.DIRECT or evidence.context.client is not None
+                or approval.get("identity_mode") != "direct" or "application" in approval
+                or approval["operator"] != evidence.context.user.subject
+                or approval["domain"] != MODEL.domain or approval["model"] != MODEL.model
+                or approval["version"] != VERSION.version or approval["digest"] != DIGEST
+                or type(approval["review_revision"]) is not int or approval["review_revision"] != 1
+                or approval["revoked"] is not False or approval["actions"] != ["b1.review"]
+                or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", approval["reference"])
+                or not datetime.fromisoformat(approval["valid_from"]) <= now < datetime.fromisoformat(approval["expires_at"])):
+            raise ValueError
+    except (AttributeError, KeyError, OSError, TypeError, ValueError):
+        raise AuthorizationDenied() from None
+
+
+def execute(providers, evidence, operation, *, member=None, asset_id=None, reason=None,
+            approval_path=None, approve_digest=None):
     """Use the existing public domain operations, with the immutable P2 selector."""
     if operation == "import":
         if member is None or member.name != MEMBER or member.stat().st_size > Limits().member_bytes:
@@ -60,6 +83,14 @@ def execute(providers, evidence, operation, *, member=None, asset_id=None, reaso
         if providers.assets.find_by_professional_ref(evidence, REF) != result:
             raise ValueError("P2 registration readback differs")
         return {"asset_id": result, "package_digest": DIGEST, "status": "REGISTERED"}
+    if operation == "review":
+        if approve_digest != DIGEST or approval_path is None:
+            raise AuthorizationDenied()
+        _review_authority(approval_path, evidence)
+        result = providers.models.record_review(evidence, VERSION, "APPROVED",
+                                               expected_revision=0, expected_digest=DIGEST)
+        return {"review_revision": result["revision"], "outcome": result["outcome"],
+                "package_digest": DIGEST}
     if operation == "activate":
         if not asset_id or not reason:
             raise ValueError("Exact asset and reason required")
@@ -78,10 +109,11 @@ def execute(providers, evidence, operation, *, member=None, asset_id=None, reaso
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("import", "register", "activate"))
+    parser.add_argument("operation", choices=("import", "register", "review", "activate"))
     parser.add_argument("--member", type=Path)
     parser.add_argument("--asset-id")
     parser.add_argument("--reason")
+    parser.add_argument("--approve-digest", help="Reviewer must explicitly confirm the exact P2 digest")
     args = parser.parse_args()
     settings = TrustedHostSettings.from_env()
     if (settings.environment != "preprod" or settings.mysql_database != DATABASE
@@ -103,7 +135,8 @@ def main():
     bindings = build_bindings(settings)
     try:
         receipt = execute(bindings.providers, evidence, args.operation, member=args.member,
-                          asset_id=args.asset_id, reason=args.reason)
+                          asset_id=args.asset_id, reason=args.reason,
+                          approval_path=config.approval_file, approve_digest=args.approve_digest)
     except Exception as error:
         # Do not print DB connection exceptions, inputs or opaque evidence.
         code = getattr(error, "code", type(error).__name__)

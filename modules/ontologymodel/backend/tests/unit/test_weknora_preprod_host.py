@@ -686,3 +686,65 @@ def test_p2_activation_grant_is_exact_user_only(config):
     assert policy.grant(user, AccessRequest("a6.activate", "a6.lifecycle",
                                            frozenset({f"a1/asset/{ASSET}", Version(version.model, "wrong").scope()}))) is None
     assert policy.grant(user, AccessRequest("b1.review", "b1.version", frozenset({version.scope()}))) is None
+
+
+def test_named_direct_reviewer_must_explicitly_approve_exact_package(config):
+    from pathlib import Path
+    from cognitive_platform import p2_native_b1 as native
+    from cognitive_platform.domains.a_assets.a6_model import ProfessionalVersion
+    from cognitive_platform.domains.a_assets.a6_service import ReviewClaim, ReviewDecision
+    class ReviewStore(_MemoryStore):
+        def review(self, stored_id, outcome, actors):
+            result = super().review(stored_id, outcome, actors)
+            result["created_at"] = datetime.now(UTC)
+            return result
+
+        def review_actors(self, stored_id, revision):
+            return self.reviews(stored_id)[revision - 1]["actors"]
+
+    author_token, reviewer_token = token(claims()), token(claims(user_id="reviewer"))
+    register_token(config, author_token)
+    register_token(config, reviewer_token)
+    authority = WeKnoraAuthority(config)
+    author, reviewer = authority.verify_bearer(author_token), authority.verify_bearer(reviewer_token)
+    model = {"domain": native.MODEL.domain, "model": native.MODEL.model, "version": native.VERSION.version}
+    raw = json.loads(config.policy_file.read_text())
+    entry = raw["principals"][f"3/{OWNER}"]
+    entry["models"] = [model]
+    entry["b1_candidate_imports"] = [model]
+    raw["principals"]["3/reviewer"] = {"assets": [], "models": [model], "b1_review_versions": [model]}
+    config.policy_file.write_text(json.dumps(raw))
+    policy = ExplicitGrantPolicy(config.policy_file)
+    models = B1Service(ReviewStore(), identity_provider=authority, policy_provider=policy)
+    providers = SimpleNamespace(assets=None, models=models)
+    member = Path(__file__).resolve().parents[3] / "scripts/initialization/supply_chain/package_v2/ontology" / native.MEMBER
+    native.execute(providers, author, "import", member=member)
+    proof = {**model, "digest": native.DIGEST, "operator": "3/reviewer", "identity_mode": "direct",
+             "reference": "p2-test-authorization", "review_revision": 1, "revoked": False,
+             "actions": ["b1.review"], "valid_from": (datetime.now(UTC) - timedelta(minutes=1)).isoformat(),
+             "expires_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat()}
+    config.approval_file.write_text(json.dumps(proof))
+    kwargs = {"approval_path": config.approval_file, "approve_digest": native.DIGEST}
+    with pytest.raises(AuthorizationDenied):
+        native.execute(providers, author, "review", **kwargs)
+    with pytest.raises(AuthorizationDenied):
+        native.execute(providers, reviewer, "review", **(kwargs | {"approve_digest": "wrong"}))
+    assert not models.read_package(reviewer, native.VERSION)["reviews"]
+    result = native.execute(providers, reviewer, "review", **kwargs)
+    assert result["review_revision"] == 1 and result["outcome"] == "APPROVED"
+    row = models.read_package(reviewer, native.VERSION)["reviews"][0]
+    cursor = Mock()
+    cursor.fetchone.return_value = (json.dumps(row["actors"]), row["created_at"])
+    verifier = MySQLReviewEvidence(lambda: SimpleNamespace(cursor=lambda: cursor, close=lambda: None),
+                                  config.approval_file)
+    claim = ReviewClaim(ProfessionalVersion(native.REF, native.VERSION.version), native.DIGEST,
+                        1, row["created_at"])
+    assert verifier.verify(claim).decision is ReviewDecision.ALLOW
+    config.approval_file.write_text(json.dumps(proof | {"revoked": True}))
+    assert verifier.verify(claim).decision is ReviewDecision.UNKNOWN
+    config.approval_file.write_text(json.dumps(proof | {"application": "3/app"}))
+    assert verifier.verify(claim).decision is ReviewDecision.UNKNOWN
+    entry["b1_review_versions"] = [model]
+    config.policy_file.write_text(json.dumps(raw))
+    with pytest.raises(AuthorizationDenied):
+        policy.grant(author.context.user, AccessRequest("b1.review", "b1.version", frozenset({native.VERSION.scope()})))
