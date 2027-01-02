@@ -1,4 +1,4 @@
-name: P2 #479 isolated business component regression
+name: P2 #479 live A5 structure and C2 compiler diagnostic
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -8,37 +8,179 @@ concurrency:
   group: p2-479-native-runtime
   cancel-in-progress: false
 jobs:
-  business-regression:
+  runtime:
     if: github.ref == 'refs/heads/codex/p2-479-native-runtime-20270102'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      PYTHON_DOTENV_DISABLED: '1'
-      DE_SKIP_TEST_BOOTSTRAP: '1'
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: 1a2450a53611f1b4ac2e804060f6b27fefc934d3
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install existing test dependencies on ephemeral CI runner
-        run: python -m pip install -q -r modules/ontologymodel/requirements.txt -r ontoexec/requirements.txt
-      - name: Business input and independent boundary regression
-        working-directory: modules/ontologymodel
+      - name: Read exact C1/B1 metadata and check candidate mapping compiler on real source structure (no writes)
+        shell: bash
         env:
-          PYTHONPATH: .:backend/src
-        run: python -m pytest -q scripts/initialization/supply_chain/validation/test_v2.py scripts/initialization/supply_chain/validation/test_p2_boundaries.py
-      - name: Professional asset contract regression (test fixture only)
-        if: ${{ !cancelled() }}
-        working-directory: modules/ontologymodel
-        env:
-          PYTHONPATH: .:backend/src
-        run: python -m pytest -q backend/tests/contract/test_p3_term_workbench.py backend/tests/contract/test_p52_metric_publication.py backend/tests/contract/test_p62_rule_publication.py backend/tests/contract/test_p71_knowledge_workbench.py
-      - name: D metric and query payload regression (fixture only)
-        if: ${{ !cancelled() }}
-        working-directory: ontoexec
-        env:
-          PYTHONPATH: .:../modules/ontologymodel:../modules/ontologymodel/backend/src
-        run: python -m pytest -q tests/test_p2_supply_contract.py
+          TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
+          TARGET_USER: ${{ secrets.ALIYUN_SSH_USER }}
+          TARGET_PORT: ${{ secrets.ALIYUN_SSH_PORT }}
+          TARGET_KEY: ${{ secrets.ALIYUN_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          expected_host=120.76.61.91
+          expected_fp='SHA256:c4HU0NDZ46bMZVGElBWrFaulfkn+na9cxgcIW5b88fM'
+          [[ "$TARGET_HOST" == "$expected_host" ]] || { echo "Configured SSH host differs from approved host or is missing; stop."; exit 1; }
+          [[ "$TARGET_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ && -n "$TARGET_KEY" ]] || { echo "Missing or invalid SSH credentials; stop."; exit 1; }
+          port="${TARGET_PORT:-22}"
+          [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 )) || { echo "Invalid SSH port; stop."; exit 1; }
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          printf '%s\n' "$TARGET_KEY" | sed 's/\\n/\n/g' >"$tmp/key"
+          unset TARGET_KEY
+          chmod 600 "$tmp/key"
+          timeout 5 ssh-keygen -y -P '' -f "$tmp/key" >/dev/null 2>&1 || { echo "SSH key is invalid or requires a passphrase; stop."; exit 1; }
+          ssh-keyscan -T 10 -t ed25519 -p "$port" "$expected_host" >"$tmp/known_hosts" 2>/dev/null || { echo "SSH host key scan failed; stop."; exit 1; }
+          fp="$(ssh-keygen -E sha256 -lf "$tmp/known_hosts" | awk '{print $2}' | sort -u)"
+          [[ "$fp" == "$expected_fp" ]] || { echo "Pinned host fingerprint mismatch; stop."; exit 1; }
+          echo "HOST_FINGERPRINT_MATCH"
+          ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
+          [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_A5_CHECK'
+          import pathlib,subprocess,os
+          p=pathlib.Path("/opt/cognara/p2-479/native-candidate-53307290826")
+          expected="1a2450a53611f1b4ac2e804060f6b27fefc934d3"
+          if (p/"COMMIT").read_text().strip()!=expected:raise SystemExit("CANDIDATE_COMMIT_MISMATCH")
+          py="/opt/cognara/ontologymodel-venv/bin/python"
+          code=r"""
+          from contextlib import closing
+          from hashlib import sha256
+          from types import SimpleNamespace
+          from pathlib import Path
+          import json,sys,re
+          import mysql.connector
+          sys.path[:0]=["/opt/cognara/p2-479/native-candidate-53307290826/modules/ontologymodel","/opt/cognara/p2-479/native-candidate-53307290826/modules/ontologymodel/backend/src"]
+          from cognitive_platform.domains.b_cognition.b1_model import Member,Limits,package
+          from cognitive_platform.domains.c_resources.c1_model import DataSource,Relational
+          from cognitive_platform.domains.c_resources.c1_structure import MySQLRelationReader
+          from cognitive_platform.domains.a_assets.a5_model import Anchor,Resource,candidate_digest
+          from cognitive_platform.domains.a_assets.a5_validation import SelectedRelation,inspect,structure_digest,structure_matches
+          from cognitive_platform.domains.a_assets.a5_service import _MYSQL_SCALARS
+          from cognitive_platform.domains.c_resources.c2_model import Dependencies,ResourceRef,RuntimeKey
+          from cognitive_platform.domains.c_resources.c2_obda import compile_config
+          from scripts.initialization.supply_chain.mappings.catalog import candidate
+          root=Path("/opt/cognara/p2-479")
+          basic=root/"basic-run-53254348388/p2-basic/package_v2"
+          assert sha256((basic/"manifest.json").read_bytes()).hexdigest()=="040d25e464918cb155bf852d2fb87bd6857a84da90711479c0343964b8e641ce"
+          manifest=json.loads((basic/"manifest.json").read_bytes())
+          mapping_raw=(basic/"mappings/catalog.json").read_bytes()
+          assert sha256(mapping_raw).hexdigest()==manifest["files"]["mappings/catalog.json"]=="ce410f9ee1c84f40aaa0f459d83acd34dc92cc9083efc0ce1c49cd78860260e4"
+          specs={k:v for k,v in json.loads(mapping_raw).items() if v["kind"]=="RELATIONAL"}
+          assert len(specs)==3
+          def conn(meta=False):
+              cfg=root/"native-runtime-479/metadata.cnf" if meta else root/"basic-run-53254348388/p2-479-source-credentials/p2_479_facts_ro.cnf"
+              return mysql.connector.connect(option_files=str(cfg),host="127.0.0.1",port=3306,user="p2_479_meta_app" if meta else "p2_479_facts_ro",database="cognitive_platform_metadata" if meta else "cognitive_platform_data",connection_timeout=5)
+          def query(c,sql,args=()):
+              with closing(c.cursor(buffered=True)) as cur:
+                  cur.execute(sql,args)
+                  return cur.fetchall()
+          tables=("a5_mapping","a5_mapping_revision","a5_mapping_formal","a5_publish_operation","c2_runtime_slot","c2_runtime_config","b_workbench_draft","a6_asset_lifecycle_event")
+          def state(c):
+              return tuple(query(c,"SELECT COUNT(*) FROM "+name)[0][0] for name in tables)
+          with closing(conn(True)) as c:
+              c.start_transaction(isolation_level="REPEATABLE READ",readonly=True)
+              before=state(c)
+              assert before==(0,0,0,0,0,0,11,1)
+              ver,=query(c,"SELECT id,digest FROM b1_version WHERE model_key=%s AND version_key=%s",(b"supply-chain",b"1.3.0"))
+              assert ver[1]=="0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d"
+              members=tuple((bytes(n).decode(),bytes(d),h) for n,d,h in query(c,"SELECT name,content,digest FROM b1_member WHERE version_id=%s ORDER BY name",(ver[0],)))
+              assert members and all(sha256(content).hexdigest()==checksum for _,content,checksum in members)
+              _,fingerprint,validation=package(tuple(Member(n,content) for n,content,_ in members),Limits())
+              assert fingerprint==ver[1]
+              entities=[json.loads(x[0]) for x in query(c,"SELECT data FROM b1_entity WHERE version_id=%s ORDER BY iri",(ver[0],))]
+              assert len(entities)==259
+              source,=query(c,"SELECT source_id,kind,title,host,port,credential_ref,revision,enabled FROM c1_source WHERE source_id='t04-p2-facts'")
+              assert source[0:2]==("t04-p2-facts","MYSQL") and source[3:]==("127.0.0.1",3306,"P2.FACTS_RO",1,1)
+              rows=query(c,"SELECT resource_id,source_id,revision,kind,supply_mode,location FROM c1_resource WHERE source_id='t04-p2-facts' ORDER BY resource_id")
+              assert len(rows)==16
+              actual={row[0]:row for row in rows}
+              c.rollback()
+          source_obj=DataSource(*source[:6])
+          source_obj.validate()
+          def source_conn(s,db):
+              assert s==source_obj and db=="cognitive_platform_data"
+              return conn()
+          reader=MySQLRelationReader(source_conn)
+          anchor=Anchor(**manifest["ontology"],digest=ver[1])
+          total=0
+          issues_total=0
+          for name,spec in sorted(specs.items()):
+              refs={}; relations={}
+              assert spec["schema"]=="cognitive_platform_data"
+              for table in spec["tables"]:
+                  rid="t04-facts-"+table.replace("_","-")
+                  row=actual[rid]
+                  assert row[:5]==(rid,source[0],1,"RELATIONAL","HELD")
+                  loc=json.loads(row[5])
+                  assert loc["database"]==spec["schema"] and loc["object_name"]==table and loc["object_type"]=="TABLE"
+                  location=Relational(spec["schema"],table,"TABLE",row[4],loc.get("schema"))
+                  native=reader.read_available(source_obj,location)
+                  ref=Resource(resource_id=rid,source_id=source[0],revision=row[2],source_revision=source[6])
+                  refs[table]=ref
+                  columns=tuple((v.name,_MYSQL_SCALARS.get(v.data_type,"unsupported")) for v in native.columns)
+                  unique=[native.primary_key] if native.primary_key else []
+                  unique.extend(tuple(n for n,_ in parts) for _,parts in native.unique_keys if parts and all(prefix is None for _,prefix in parts))
+                  # Diagnostic-only structural projection from the actual read-only SQL account.
+                  # This is not a G1 decision and is never passed to a publication API.
+                  selection=sha256(("diagnostic-only:"+native.digest).encode()).hexdigest()
+                  relation=SelectedRelation(source[0],source[6],rid,row[2],spec["schema"],table,columns,native.digest,
+                                            selection,frozenset(n for n,_ in columns),tuple(unique),frozenset(v.name for v in native.columns if v.nullable),native.foreign_keys)
+                  assert structure_matches(relation,ref,loc)
+                  relations[rid]=relation
+              value=candidate(spec["purpose"],spec,anchor,refs)
+              diagnostics=inspect(value,entities,relations)
+              if diagnostics:
+                  issues_total+=len(diagnostics)
+                  print("P2_A5_DIAGNOSTIC_"+name+"="+",".join(sorted({d.code for d in diagnostics})),flush=True)
+                  continue
+              print("P2_A5_STRUCTURAL_"+name+"=PASS; table_count="+str(len(refs))+"; assertion_count="+str(len(value.items)),flush=True)
+              # Compile in memory using the same fixture pattern as test_foundation.check_obda.
+              # Explicit diagnostic-only identifiers cannot constitute formal approval or an ACTIVE pointer.
+              deps=Dependencies(key=RuntimeKey(asset_id="a"*32,mapping_id="diagnostic-"+name),lifecycle_revision=1,review_revision=1,
+                  review_ref="diagnostic-only",model_domain=anchor.domain,model_id=anchor.model,model_version=anchor.version,model_digest=anchor.digest,
+                  mapping_revision=1,mapping_digest=candidate_digest(value),mapping_approval_ref="diagnostic-only",
+                  structure_digest=structure_digest(relations),source_id=source[0],source_revision=source[6],connection_digest="0"*64,
+                  resources=tuple(ResourceRef(resource_id=rid,revision=1,availability_ref="diagnostic-only") for rid in sorted(relations)))
+              derivation=SimpleNamespace(snapshot=SimpleNamespace(candidate=value),relations=tuple(relations.values()),members=members)
+              observation=SimpleNamespace(dependencies=deps,derivation=derivation)
+              cfg=compile_config(observation,1)
+              repeated=compile_config(observation,1)
+              assert cfg==repeated and len(cfg.terms)==len(value.items) and sha256(cfg.obda.encode()).hexdigest()==cfg.obda_digest and sha256(cfg.ontology).hexdigest()==cfg.ontology_digest
+              sqls=[line.removeprefix("source\t\t") for line in cfg.obda.splitlines() if line.startswith("source\t\t")]
+              assert len(sqls)==len(value.items)
+              with closing(conn()) as c:
+                  c.start_transaction(isolation_level="REPEATABLE READ",readonly=True)
+                  assert query(c,"SELECT CURRENT_USER()")==[("p2_479_facts_ro@127.0.0.1",)]
+                  for sql in sqls:
+                      assert sql.startswith("SELECT ") and ";" not in sql and "ontology_demo_database" not in sql
+                      # EXPLAIN checks parsing, privileges and real physical bindings without executing the SELECT.
+                      assert query(c,"EXPLAIN "+sql)
+                  c.rollback()
+              total+=len(sqls)
+              print("P2_C2_CANDIDATE_COMPILER_"+name+"=PASS; MYSQL_EXPLAIN_COUNT="+str(len(sqls))+"; NO_RUNTIME_ACTIVATION",flush=True)
+          with closing(conn(True)) as c:
+              c.start_transaction(isolation_level="REPEATABLE READ",readonly=True)
+              assert state(c)==before
+              c.rollback()
+          print("P2_A5_DIAGNOSTIC_COUNT="+str(issues_total)+"; P2_C2_SQL_EXPLAIN_TOTAL="+str(total)+"; NO_METADATA_WRITES",flush=True)
+          if issues_total or total!=156: raise SystemExit(2)
+          """
+          # Suppress raw Python exceptions/tracebacks, which can expose credentials or database contents.
+          wrapper="import sys\ntry:\n exec(compile(sys.stdin.read(),'<p2-diagnostic>','exec'))\nexcept BaseException as e:\n print('P2_DIAGNOSTIC_STOP='+type(e).__name__,flush=True); raise SystemExit(1)\n"
+          r=subprocess.run([py,"-I","-B","-c",wrapper],input=code,text=True,capture_output=True,timeout=100,env={"PATH":"/usr/bin:/bin","HOME":"/root"})
+          for line in r.stdout.splitlines():
+              if line.startswith(("P2_A5_","P2_C2_","P2_DIAGNOSTIC_STOP=")) and all(c.isalnum() or c in " _-;=,." for c in line): print(line,flush=True)
+          # Independently inspect service state and resource envelope; do not start a new JVM.
+          def active(unit):return subprocess.run(["systemctl","is-active",unit],capture_output=True,text=True,timeout=5).stdout.strip()=="active"
+          print("P2_EXISTING_ONTOP_SERVICE_ACTIVE="+str(active("cognara-abc-ontop.service")).upper(),flush=True)
+          available=int(next(x.split()[1] for x in pathlib.Path("/proc/meminfo").read_text().splitlines() if x.startswith("MemAvailable:")))//1024
+          print("P2_AVAILABLE_MEMORY_MIB="+str(available),flush=True)
+          print("P2_NO_SERVICE_RESTART_NO_NEW_JVM",flush=True)
+          if r.returncode: raise SystemExit(1)
+          P2_A5_CHECK
