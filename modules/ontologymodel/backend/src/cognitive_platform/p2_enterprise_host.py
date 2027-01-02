@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from cognitive_platform.p2_enterprise_identity import EnterpriseAuthority, ORIGIN
 from cognitive_platform.p2_native_b1 import DIGEST, execute
 from cognitive_platform import p2_native_c1 as c1
+from cognitive_platform import p2_native_terms as terms
 from cognitive_platform.domains.c_resources import c1_mysql
 from cognitive_platform.domains.c_resources.c1_service import C1Service
 from cognitive_platform.shared.errors import AuthorizationDenied
@@ -49,6 +50,12 @@ C1_PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name=
                             ("c1-facts","登记事实来源及 16 项资源"))
 ) + '<p>图谱接入与委托查询另行验收。</p><a href="/p2-479/status">查看已生效本体（只读）</a></html>'
 
+TERMS_PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>#479 基线术语草稿</title>
+<h1>#479 基线术语草稿</h1><p>只检查和保存原包 11 项术语；不审核或发布，不包含第二阶段新增资产。</p>""" + "".join(
+    f'<form method="post" action="/p2-479/{op}"><button name="confirm" value="{terms.INPUT_DIGEST}">{label}</button></form>'
+    for op,label in (("terms-check","核验 11 项原包术语"),("terms-save","保存 11 项原包术语草稿"))
+) + '<a href="/p2-479/status">查看已生效本体（只读）</a></html>'
+
 def result(status, payload):
     return JSONResponse(payload, status_code=status, headers=HEADER)
 
@@ -59,9 +66,9 @@ def create_app():
     config = WeKnoraPreprodConfig.from_environment(settings)
     _readiness(config, lambda:_connect(config), require_assets=False)
     phase = os.getenv("ABC_P2_PHASE", "candidate")
-    if phase not in ("candidate", "review", "activate", "c1"):
+    if phase not in ("candidate", "review", "activate", "c1", "terms"):
         raise RuntimeError("Unknown P2 phase")
-    allowed = {"review": ("review",), "activate": ("activate",), "candidate": ("import", "register"), "c1": tuple(c1.GROUPS)}[phase]
+    allowed = {"review": ("review",), "activate": ("activate",), "candidate": ("import", "register"), "c1": tuple(c1.GROUPS), "terms": terms.OPERATIONS}[phase]
     member = Path(os.environ["ABC_P2_MEMBER_FILE"])
     authority = EnterpriseAuthority(os.environ["ABC_P2_ENTERPRISE_SUBJECT"])
     providers = build_bindings(settings).providers
@@ -69,17 +76,21 @@ def create_app():
         c1_inputs = c1.load_inputs(Path(os.environ["ABC_P2_C1_INPUTS"]))
         c1_service = C1Service(c1_mysql.MySQLRepository(lambda:_connect(config)),
                                identity_provider=authority,policy_provider=c1.ExactC1Policy(authority.subject,c1_inputs))
+    if phase == "terms":
+        term_inputs = terms.load_inputs(Path(os.environ["ABC_P2_TERMS_FILE"]))
+        if providers.term_workbench is None:
+            raise RuntimeError("P2 term workbench unavailable")
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
 
     @app.get("/p2-479/")
     def index(request: Request):
         if authority.request_evidence(request) is None:
             return result(401, {"error":"AUTHENTICATION_REQUIRED","message":"请先登录 Cognara 企业账号"})
-        return HTMLResponse({"review": REVIEW_PAGE, "activate": ACTIVATE_PAGE, "candidate": PAGE, "c1": C1_PAGE}[phase],headers=HEADER)
+        return HTMLResponse({"review": REVIEW_PAGE, "activate": ACTIVATE_PAGE, "candidate": PAGE, "c1": C1_PAGE, "terms": TERMS_PAGE}[phase],headers=HEADER)
 
     @app.get("/p2-479/status")
     def status(request: Request):
-        if phase not in ("activate","c1"):
+        if phase not in ("activate","c1","terms"):
             return result(404, {"error":"NOT_FOUND"})
         evidence = authority.request_evidence(request)
         if evidence is None:
@@ -112,7 +123,7 @@ def create_app():
             body += part
             if len(body)>128:
                 return result(413, {"error":"INVALID_REQUEST"})
-        if body != ("confirm="+(c1.PLAN_DIGEST if operation in c1.GROUPS else DIGEST if operation in ("review", "activate") else operation)).encode():
+        if body != ("confirm="+(c1.PLAN_DIGEST if operation in c1.GROUPS else terms.INPUT_DIGEST if operation in terms.OPERATIONS else DIGEST if operation in ("review", "activate") else operation)).encode():
             return result(400, {"error":"CONFIRMATION_REQUIRED"})
         evidence = await run_in_threadpool(authority.request_evidence, request)
         if evidence is None:
@@ -120,6 +131,8 @@ def create_app():
         try:
             if operation in c1.GROUPS:
                 receipt = await run_in_threadpool(c1.register_group,c1_service,evidence,operation,c1_inputs)
+            elif operation in terms.OPERATIONS:
+                receipt=await run_in_threadpool(terms.run,providers.term_workbench,evidence,operation,term_inputs)
             elif operation == "review":
                 receipt = await run_in_threadpool(execute,providers,evidence,operation,
                                                   approval_path=config.approval_file,approve_digest=DIGEST)

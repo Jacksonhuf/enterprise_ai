@@ -226,3 +226,57 @@ def test_p2_c1_exact_g1_scope_and_idempotent_registration():
     assert c1.register_group(s,object(),"c1-erp",inputs)["resources_created"]==1
     assert c1.register_group(s,object(),"c1-erp",inputs)["resources_created"]==0
     assert s.register_source.call_count==s.register_resource.call_count==1
+
+
+def test_p2_baseline_terms_only_draft_policy():
+    from pathlib import Path
+    from cognitive_platform import p2_native_terms as t
+    from cognitive_platform.domains.g_governance.access_control import AccessRequest
+    from cognitive_platform.shared.security_context import Principal,PrincipalKind
+    forms=t.load_inputs(Path(__file__).resolve().parents[3]/"scripts/initialization/supply_chain/package_v2/knowledge/workbench.json")
+    assert len(forms)==11
+    base=Mock();base.grant.return_value=None
+    policy=t.ExactDraftPolicy(base,SUBJECT,forms)
+    user=Principal(PrincipalKind.USER,SUBJECT)
+    other=Principal(PrincipalKind.USER,"42/usr_other123")
+    create=AccessRequest("draft.create","b.workbench",frozenset(("tenant/42","domain/supply-chain","kind/B2_TERM")))
+    publish=AccessRequest("draft.publish","b.workbench",frozenset(("tenant/42","draft/"+"a"*32)))
+    assert policy.grant(user,create) is None
+    token=t._ACTIVE.set("terms-save")
+    try:
+        assert policy.grant(user,create)
+        assert policy.grant(other,create) is None
+        assert policy.grant(user,publish) is None
+        ref=next(iter(forms.values())).subject.model_dump_json()
+        good=AccessRequest("draft.reference","b.workbench",frozenset(("tenant/42","position/subject","target/"+ref)))
+        assert policy.grant(user,good)
+        assert policy.grant(user,AccessRequest("draft.reference","b.workbench",frozenset(("tenant/42","position/subject","target/unknown")))) is None
+    finally:t._ACTIVE.reset(token)
+
+
+def test_p2_terms_host_has_only_exact_draft_actions(monkeypatch):
+    from cognitive_platform import p2_native_terms as t
+    monkeypatch.setenv("ABC_P2_PHASE","terms")
+    monkeypatch.setenv("ABC_P2_MEMBER_FILE","/tmp/model.ttl")
+    monkeypatch.setenv("ABC_P2_TERMS_FILE","/tmp/workbench.json")
+    monkeypatch.setenv("ABC_P2_ENTERPRISE_SUBJECT",SUBJECT)
+    monkeypatch.setattr(host.TrustedHostSettings,"from_env",settings)
+    monkeypatch.setattr(host.WeKnoraPreprodConfig,"from_environment",lambda s:object())
+    monkeypatch.setattr(host,"_readiness",lambda *a,**k:None)
+    monkeypatch.setattr(host,"build_bindings",lambda s:SimpleNamespace(providers=SimpleNamespace(term_workbench=object())))
+    monkeypatch.setattr(host,"EnterpriseAuthority",lambda subject:authority())
+    monkeypatch.setattr(t,"load_inputs",lambda _:{"fixture":object()})
+    op=Mock(return_value={"status":"PENDING_NOT_PUBLISHED"})
+    monkeypatch.setattr(t,"run",op)
+    c=TestClient(host.create_app());cookie={COOKIE:TOKEN}
+    headers={"Origin":ORIGIN,"Content-Type":"application/x-www-form-urlencoded"}
+    body="confirm="+t.INPUT_DIGEST
+    assert c.get("/p2-479/").status_code==401
+    assert "保存 11 项原包术语草稿" in c.get("/p2-479/",cookies=cookie).text
+    for action in ("publish","review","activate","c1-erp","import"):
+        assert c.post("/p2-479/"+action,content=body,headers=headers,cookies=cookie).status_code==404
+    assert c.post("/p2-479/terms-save",content=body,headers=headers).status_code==401
+    assert c.post("/p2-479/terms-save",content="confirm=wrong",headers=headers,cookies=cookie).status_code==400
+    assert c.post("/p2-479/terms-save",content=body,headers={**headers,"Origin":"null"},cookies=cookie).status_code==403
+    op.assert_not_called()
+    assert c.post("/p2-479/terms-save",content=body,headers=headers,cookies=cookie).json()["status"]=="PENDING_NOT_PUBLISHED"

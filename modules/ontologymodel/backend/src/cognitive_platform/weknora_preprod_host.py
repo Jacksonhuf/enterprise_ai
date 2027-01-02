@@ -1004,6 +1004,12 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         raise WeKnoraPreprodConfigurationError("P2 same-reviewer exception requires exact isolated preprod identity")
     policy = ExplicitGrantPolicy(config.policy_file, lambda: _connect(config),
                                  p2_same_reviewer_subject=same_reviewer or None)
+    term_drafts = None
+    if settings.identity_mode == "authkit-p2" and os.getenv("ABC_P2_PHASE") == "terms":
+        from cognitive_platform import p2_native_terms as p2terms
+        forms = p2terms.load_inputs(Path(_required_env("ABC_P2_TERMS_FILE")))
+        policy = p2terms.ExactDraftPolicy(policy, authority.subject, forms)
+        term_drafts = p2terms.dependencies(lambda: _connect(config))
     dependencies = _ReadOnlyOptionalPorts()
 
     def connect():
@@ -1028,7 +1034,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     extra_approval_files = os.getenv("ABC_PREPROD_EXTRA_APPROVAL_FILES", "").strip()
     # Fixed offset proven for the already-recorded #479 review on the
     # isolated MySQL instance. Non-P2 adapters retain existing UTC semantics.
-    p2_offset = 28800 if settings.identity_mode == "authkit-p2" and os.getenv("ABC_P2_PHASE") in ("activate", "c1") else None
+    p2_offset = 28800 if settings.identity_mode == "authkit-p2" and os.getenv("ABC_P2_PHASE") in ("activate", "c1", "terms") else None
     b1_approval = (ReviewedPackageEvidence(connect, config.approval_file, extra_approval_files)
                    if extra_approval_files else MySQLReviewEvidence(connect, config.approval_file,
                                                                      p2_legacy_review_offset=p2_offset))
@@ -1054,6 +1060,7 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
         projection_evidence=authority.projection_evidence if config.projection_user else None,
         version_compatibility=c2_ports,
         b2=B2Dependencies(connect, _B2Reviews(reviews)),
+        term_workbench=term_drafts,
         b3=B3Dependencies(
             connect, _B32Reviews(reviews), _B3Reviews(reviews),
             resource_effectivity=_ResourceReader(reviews),
