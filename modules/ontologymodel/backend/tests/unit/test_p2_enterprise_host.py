@@ -70,9 +70,13 @@ def test_operator_routes_are_explicit_and_fail_closed(monkeypatch):
     c=TestClient(host.create_app())
     assert c.get("/p2-479/").status_code==401
     cookie={COOKIE:TOKEN}
-    assert c.get("/p2-479/",cookies=cookie).status_code==200
+    page=c.get("/p2-479/",cookies=cookie)
+    assert page.status_code==200
+    assert page.headers["referrer-policy"]=="same-origin"
     hdr={"Origin":ORIGIN,"Content-Type":"application/x-www-form-urlencoded"}
     assert c.post("/p2-479/import",content="confirm=import",headers={**hdr,"Origin":"https://other.invalid"},cookies=cookie).status_code==403
+    assert c.post("/p2-479/import",content="confirm=import",headers={**hdr,"Origin":"null"},cookies=cookie).status_code==403
+    assert c.post("/p2-479/import",content="confirm=import",headers={**hdr,"Sec-Fetch-Site":"cross-site"},cookies=cookie).status_code==403
     assert c.post("/p2-479/import",content="confirm=wrong",headers=hdr,cookies=cookie).status_code==400
     assert c.post("/p2-479/import",content="confirm=import",headers=hdr).status_code==401
     assert c.post("/p2-479/review",content="confirm=review",headers=hdr,cookies=cookie).status_code==404

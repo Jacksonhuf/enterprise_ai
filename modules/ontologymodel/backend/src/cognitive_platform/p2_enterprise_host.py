@@ -12,7 +12,7 @@ from cognitive_platform.trusted_host import TrustedHostSettings
 from cognitive_platform.weknora_preprod_host import WeKnoraPreprodConfig, _connect, _readiness, build_bindings
 
 HEADER = {"Cache-Control":"no-store", "Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'",
-          "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer", "X-Frame-Options":"DENY"}
+          "X-Content-Type-Options":"nosniff", "Referrer-Policy":"same-origin", "X-Frame-Options":"DENY"}
 PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cognara #479 专项验收</title><style>body{font:16px system-ui,sans-serif;max-width:680px;margin:60px auto;padding:0 24px;line-height:1.7;color:#243245}button{padding:12px 18px;font:inherit;background:#214a80;color:white;border:0;border-radius:6px;cursor:pointer}code{overflow-wrap:anywhere}</style>
 <h1>#479 独立验收</h1><p>已通过 Cognara 企业认证。当前仅允许导入固定供应链模型 v1.3.0 并登记资产；审核与发布尚未授权。</p>
@@ -45,10 +45,14 @@ def create_app():
     async def action(operation: str, request: Request):
         if operation not in ("import","register"):
             return result(404, {"error":"NOT_FOUND"})
-        if (request.headers.getlist("origin") != [ORIGIN]
-                or request.headers.get("sec-fetch-site","same-origin") != "same-origin"
-                or request.headers.get("content-type") != "application/x-www-form-urlencoded"):
-            return result(403, {"error":"REQUEST_ORIGIN_DENIED"})
+        # A no-referrer policy causes browser form POSTs to send Origin: null.
+        # Retain same-origin referrers only; never accept absent/null/cross-site origins.
+        if request.headers.getlist("origin") != [ORIGIN]:
+            return result(403, {"error":"REQUEST_ORIGIN_DENIED","reason":"ORIGIN_MISMATCH"})
+        if request.headers.get("sec-fetch-site","same-origin") != "same-origin":
+            return result(403, {"error":"REQUEST_ORIGIN_DENIED","reason":"FETCH_SITE_MISMATCH"})
+        if request.headers.get("content-type") != "application/x-www-form-urlencoded":
+            return result(403, {"error":"REQUEST_ORIGIN_DENIED","reason":"CONTENT_TYPE_MISMATCH"})
         body=b""
         async for part in request.stream():
             body += part
