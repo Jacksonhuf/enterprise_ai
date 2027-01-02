@@ -1,6 +1,6 @@
 name: A-G preprod deploy
 
-# Temporary #479 branch: MySQL and Neo4j read-only diagnostic.
+# Temporary #479 branch: MySQL authorized local credential and scoped schema inventory.
 # Never merge to main. No service restart, DB initialization or state edit.
 on:
   workflow_dispatch:
@@ -29,11 +29,11 @@ concurrency:
 
 jobs:
   diagnose:
-    name: Diagnose native database connectivity without changing server
+    name: Verify authorized MySQL credentials and inventory P2 schemas
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Read-only probe using pinned SSH host fingerprint
+      - name: Read-only MySQL verification with server-local password file
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -65,33 +65,86 @@ jobs:
           set -euo pipefail
           umask 077
           [[ "$(id -u)" == 0 ]] || exit 1
-          echo 'SSH_OS_ROOT=confirmed'
-          for unit in mysqld mysql neo4j; do
-            v="$(systemctl is-active "$unit.service" 2>/dev/null || true)"
-            case "$v" in active|inactive|failed|unknown|activating|deactivating) ;; *) v=unknown;; esac
-            echo "UNIT_$unit=$v"
-          done
-          for cmd in mysql mysqldump mysqld cypher-shell docker; do
-            if command -v "$cmd" >/dev/null 2>&1; then echo "CLI_$cmd=present"; else echo "CLI_$cmd=absent"; fi
-          done
-          if command -v ss >/dev/null 2>&1; then
-            if ss -ltnH | awk '$4 ~ /:3306$/ {found=1} END {exit !found}'; then echo MYSQL_TCP_3306_LISTENING=yes; else echo MYSQL_TCP_3306_LISTENING=no; fi
-            if ss -xlH | grep -Ei 'mysql[^ ]*\.sock|mysqld[^ ]*\.sock' >/dev/null; then echo MYSQL_SOCKET_LISTENING=yes; else echo MYSQL_SOCKET_LISTENING=not_detected; fi
-          fi
-          if command -v mysql >/dev/null 2>&1; then
-            if result="$(timeout 12 mysql --protocol=socket --connect-timeout=5 -N -B -e 'SELECT 1' 2>&1 </dev/null)"; then
-              if [[ "$result" == 1 ]]; then echo 'DEFAULT_SOCKET_SELECT=ok'; else echo 'DEFAULT_SOCKET_SELECT=unexpected_output'; fi
-            else
-              rc="$?"
-              echo "DEFAULT_SOCKET_SELECT_EXIT=$rc"
-              code="$(printf '%s\n' "$result" | grep -oE 'ERROR [0-9]{3,5}' | head -1 | cut -d' ' -f2 || true)"
-              echo "DEFAULT_SOCKET_MYSQL_ERROR=${code:-unclassified}"
-              if [[ "$result" == *'using password: NO'* ]]; then echo DEFAULT_SOCKET_PASSWORD_SUPPLIED=no
-              elif [[ "$result" == *'using password: YES'* ]]; then echo DEFAULT_SOCKET_PASSWORD_SUPPLIED=yes
-              else echo DEFAULT_SOCKET_PASSWORD_SUPPLIED=unknown; fi
-              if [[ "$result" == *"Access denied for user 'root'@'localhost'"* ]]; then echo DEFAULT_SOCKET_IDENTITY=root_localhost; fi
-              unset result
-            fi
-          fi
-          echo 'READ_ONLY_DATABASE_DIAGNOSTIC_COMPLETE'
+          python3 -I -B - <<'PYCODE'
+          import os
+          import pathlib
+          import re
+          import stat
+          import subprocess
+          import tempfile
+
+          def stop(message):
+              print(message, flush=True)
+              raise SystemExit(1)
+
+          def query(config, sql, env):
+              try:
+                  result = subprocess.run(["mysql", "--defaults-file="+str(config), "--protocol=socket",
+                      "--connect-timeout=5", "--user=root", "--batch", "--skip-column-names", "-e", sql],
+                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                      text=True, encoding="utf-8", errors="replace", env=env, timeout=20)
+              except Exception:
+                  stop("MYSQL_QUERY_EXECUTION_FAILED")
+              if result.returncode:
+                  match = re.search(r"ERROR (\d{3,5})", result.stderr)
+                  stop("MYSQL_QUERY_ERROR=" + (match.group(1) if match else "unclassified"))
+              return result.stdout.strip()
+
+          try:
+              fd=os.open("/root/.mysql_root_password", os.O_RDONLY | os.O_NOFOLLOW)
+              with os.fdopen(fd,"rb") as f:
+                  s=os.fstat(f.fileno())
+                  if not stat.S_ISREG(s.st_mode) or s.st_uid != 0 or not (0 < s.st_size < 4096):
+                      stop("CREDENTIAL_FILE_UNSAFE_OR_INVALID")
+                  if s.st_mode & 0o077:
+                      if pathlib.Path("/root").stat().st_mode & 0o077:
+                          stop("CREDENTIAL_FILE_ACCESS_TOO_BROAD")
+                      print("CREDENTIAL_FILE_PROTECTED_BY_ROOT_DIRECTORY",flush=True)
+                  raw=f.read(4096)
+              if raw.endswith(b"\r\n"):
+                  raw=raw[:-2]
+              elif raw.endswith(b"\n"):
+                  raw=raw[:-1]
+              if not raw or any(x < 32 or x == 127 for x in raw):
+                  stop("CREDENTIAL_FILE_UNSUPPORTED_FORMAT")
+              pw=raw.decode("utf-8")
+              del raw
+          except SystemExit:
+              raise
+          except Exception:
+              stop("CREDENTIAL_FILE_UNAVAILABLE_OR_INVALID")
+          print("CREDENTIAL_FILE_VERIFIED_LOCAL_ONLY",flush=True)
+          try:
+              with tempfile.TemporaryDirectory(prefix="cognara-mysql-check-", dir="/run") as t:
+                  config=pathlib.Path(t)/"client.cnf"
+                  with config.open("x",encoding="utf-8") as f:
+                      f.write('[client]\npassword="' + pw.replace("\\","\\\\").replace('"','\\"') + '"\n')
+                  config.chmod(0o600)
+                  del pw
+                  env=os.environ.copy()
+                  env.pop("MYSQL_PWD",None)
+                  env.pop("MYSQL_TEST_LOGIN_FILE",None)
+                  env["HOME"]=t
+                  result=query(config,"SELECT CURRENT_USER(), VERSION()",env).split("\t")
+                  if len(result)!=2 or not result[0].startswith("root@") or not re.fullmatch(r"[0-9A-Za-z._+-]+",result[1]):
+                      stop("MYSQL_AUTH_IDENTITY_OR_VERSION_UNEXPECTED")
+                  print("MYSQL_ROOT_AUTH=verified",flush=True)
+                  print("MYSQL_VERSION="+result[1],flush=True)
+                  for name in ("ontology_demo_database","cognitive_platform_data","cognitive_platform_metadata"):
+                      exists=query(config,"SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='"+name+"'",env)
+                      if exists=="0":
+                          print("P2_SCHEMA "+name+"=absent",flush=True)
+                          continue
+                      if exists!="1":
+                          stop("P2_SCHEMA_INVENTORY_UNEXPECTED")
+                      counts=query(config,"SELECT COUNT(*), COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+name+"'",env).split("\t")
+                      if len(counts)!=2 or not all(re.fullmatch(r"[0-9]+",n) for n in counts):
+                          stop("P2_SCHEMA_INVENTORY_UNEXPECTED")
+                      print("P2_SCHEMA "+name+"=present tables="+counts[0]+" estimated_bytes="+counts[1],flush=True)
+              print("MYSQL_READ_ONLY_INVENTORY_COMPLETE",flush=True)
+          except SystemExit:
+              raise
+          except Exception:
+              stop("MYSQL_DIAGNOSTIC_FAILED")
+          PYCODE
           REMOTE
