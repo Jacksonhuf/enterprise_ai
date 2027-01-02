@@ -1,0 +1,64 @@
+"""Read-only exact identity lookup in Cognara enterprise AuthKit; no credential reads."""
+import json,os,pathlib,re,sqlite3,stat,subprocess,sys,urllib.request
+P=pathlib.Path
+DEST=P("/opt/cognara/p2-479/native-runtime-479")
+LOGIN="tenant42-admin"
+def stop(msg):print(msg,flush=True);raise SystemExit(1)
+def require(ok,msg):
+    if not ok:stop(msg)
+def main():
+    require(os.geteuid()==0,"ROOT_REQUIRED")
+    st=DEST.lstat();require(stat.S_ISDIR(st.st_mode) and st.st_uid==0 and stat.S_IMODE(st.st_mode)==0o700,"PRIVATE_RUNTIME_UNSAFE")
+    pid=subprocess.check_output(["systemctl","show","-p","MainPID","--value","cognara-fg-main.service"],text=True,timeout=5).strip()
+    require(pid.isdigit() and int(pid)>0,"FG_NOT_RUNNING")
+    # Read selected nonsecret runtime configuration fields only.
+    selected={}
+    names={"COGNARA_AUTHKIT_ENABLED","COGNARA_AUTHKIT_STORE_PATH"}
+    for item in P("/proc/"+pid+"/environ").read_bytes().split(b"\0"):
+        k,_,v=item.partition(b"=");k=k.decode("utf-8","ignore")
+        if k in names:selected[k]=v.decode("utf-8")
+    enabled=selected.get("COGNARA_AUTHKIT_ENABLED","").lower() in ("1","true")
+    print("AUTHKIT_RUNTIME_ENABLED="+str(enabled).lower(),flush=True)
+    try:
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open("http://127.0.0.1:18080/api/v1/authkit/config",timeout=5) as response:
+            data=json.loads(response.read(65536))
+            print("AUTHKIT_CONFIG_HTTP="+str(response.status),flush=True)
+            if isinstance(data,dict) and isinstance(data.get("enabled"),bool):
+                print("AUTHKIT_PUBLIC_ENABLED="+str(data["enabled"]).lower(),flush=True)
+    except Exception as ex: print("AUTHKIT_CONFIG_HTTP_UNAVAILABLE="+type(ex).__name__,flush=True)
+    if not enabled: return
+    raw=selected.get("COGNARA_AUTHKIT_STORE_PATH")
+    require(bool(raw),"AUTHKIT_DIRECTORY_PATH_MISSING")
+    store=P(raw)
+    if not store.is_absolute():store=P(os.readlink("/proc/"+pid+"/cwd"))/store
+    store=store.resolve()
+    require(store.is_file() and store.stat().st_size<=50*1024*1024,"AUTHKIT_DIRECTORY_UNAVAILABLE")
+    with store.open(encoding="utf8") as f:
+        data=json.load(f)
+    # Access only users; never enumerate or expose sessions, tokens or secret values.
+    users=data.get("users")
+    require(type(users) is dict,"AUTHKIT_USER_DIRECTORY_FORMAT_INVALID")
+    matches=[]
+    for key,row in users.items():
+        if not isinstance(row,dict):continue
+        if any(row.get(field)==LOGIN for field in ("id","subject","email","name")):
+            matches.append(row)
+    print("AUTHKIT_EXACT_USER_MATCHES="+str(len(matches)),flush=True)
+    if len(matches)!=1:
+        print("AUTHKIT_SUBJECT_NOT_RESOLVED_LOGIN_REQUIRED",flush=True)
+        return
+    user=matches[0]
+    if user.get("active") is not True or user.get("role") not in ("admin","engineer"):
+        print("AUTHKIT_USER_INACTIVE_OR_ROLE_DENIED",flush=True);return
+    uid=user.get("id");tenant=user.get("tenant_id")
+    require(isinstance(uid,str) and isinstance(tenant,str) and re.fullmatch(r"[^/\s*]+/[^/\s*]+",tenant+"/"+uid),"AUTHKIT_SUBJECT_INVALID")
+    print("AUTHKIT_EXACT_ACTIVE_AUTHOR=verified",flush=True)
+    print("AUTHKIT_ROLE="+user["role"],flush=True)
+    # Identity identifier only; not token, password or authorization.
+    print("AUTHKIT_SUBJECT="+tenant+"/"+uid,flush=True)
+    print("NO_POLICY_OR_SERVICE_CHANGES",flush=True)
+if __name__=="__main__":
+    try:main()
+    except SystemExit:raise
+    except Exception as e:stop("AUTHKIT_PROBE_FAILED="+type(e).__name__)
