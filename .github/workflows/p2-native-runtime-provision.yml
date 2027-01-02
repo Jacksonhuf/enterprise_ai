@@ -1,4 +1,4 @@
-name: P2 #479 baseline authoring readiness (read only)
+name: P2 #479 mapping physical preflight (read only)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Verify 31 original forms, current metadata and safe runtime blockers
+      - name: Verify original mapping source columns and ontology references
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,68 +42,69 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_AUTHORING_CHECK'
-          import hashlib,json,os,pathlib,re,stat,subprocess
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_MAPPING_CHECK'
+          import hashlib,json,pathlib,subprocess,re
           P=pathlib.Path
           base=P("/opt/cognara/p2-479")
-          pkg=base/"basic-run-53254348388/p2-basic"
-          runtime=P("/opt/cognara/p2-479-authkit-runtime")
-          src=runtime/"module/backend/src"
+          pkg=base/"basic-run-53254348388/p2-basic/package_v2"
+          cred=P("/opt/cognara/p2-479-source-credentials")
           def require(ok,code):
            if not ok:raise RuntimeError(code)
           def load(rel,h):
-           raw=(pkg/rel).read_bytes();require(hashlib.sha256(raw).hexdigest()==h,"PACKAGE_DIGEST_CHANGED");return json.loads(raw)
-          workbench=load("package_v2/knowledge/workbench.json","21d286d381e0058455c1c7359f40322377119d76ad224f94ccadb42baced538e")
-          rules=load("package_v2/knowledge/rules.json","b0c0450781558ea59a42ac0ee9f49bf67b75f593f56b88ed63871c30b7487533")
-          metrics=load("package_v2/knowledge/metrics.json","bf446f099f93a10bb18d2fbeeb6e1ff4d95a6a55e69bf02fdc889d81ca5a254a")
-          def sql(q):
-           p=subprocess.run(["mysql","--defaults-file="+str(base/"native-runtime-479/metadata.cnf"),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","--database=cognitive_platform_metadata"],input="START TRANSACTION READ ONLY;\n"+q+"\nCOMMIT;\n",capture_output=True,text=True,timeout=20)
-           require(p.returncode==0,"MYSQL_READ_ONLY_FAILED")
-           return p.stdout.strip().splitlines()
-          tables=["a1_asset","b1_review","a6_asset_lifecycle_event","c1_source","c1_resource","c1_resource_origin","b2_version","b3_version","b32_version","b_workbench_draft","a5_mapping","c2_runtime_config"]
-          values=sql("".join("SELECT COUNT(*) FROM "+t+";" for t in tables))
-          require(len(values)==len(tables),"METADATA_READBACK_INCOMPLETE")
-          for t,v in zip(tables,values):print("P2_DB_"+t.upper()+"="+v)
-          require(values[:6]==["1","1","1","3","49","16"],"BASELINE_CHANGED")
-          require(sql("SELECT COUNT(*) FROM a6_asset_lifecycle_event WHERE asset_id='2f982446b06949ff8cb49c40f852340e' AND asset_status='EFFECTIVE' AND revision=1 AND version_digest='0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d' AND review_revision=1;")==["1"],"B1_EFFECTIVE_MISMATCH")
-          for unit in ("cognara-p2-479-authkit.service","cognara-abc-ontop.service","cognara-fg-main.service","cognara-abc-trusted.service"):
-           p=subprocess.run(["systemctl","is-active",unit],capture_output=True,text=True,timeout=5)
-           print("P2_UNIT_"+unit+"="+(p.stdout.strip() if p.stdout.strip() in ("active","inactive","failed","activating","deactivating") else "unknown"))
-          # Only run validation using the already-deployed code with no service credentials or outgoing calls.
-          check = r"""
-          import sys,json,collections
-          sys.path.insert(0,"/opt/cognara/p2-479-authkit-runtime/module/backend/src")
-          from cognitive_platform.domains.b_cognition import term_drafts as td,metric_drafts as md,rule_drafts as rd,knowledge_drafts as kd,method_drafts as mtd
-          from pydantic import ValidationError
-          payload=json.load(sys.stdin)
-          counts=collections.Counter();bad=0
-          for key,form in payload["workbench"].items():
-           kind=form["kind"];cls=td.TermSave if kind=="B2_TERM" else mtd.Save if kind=="B32_METHOD" else kd.Save
-           try:cls.model_validate(form);counts[kind]+=1
-           except ValidationError as e:
-            print("P2_FORM_INVALID "+kind+" "+str(e.error_count()));bad+=1
-          for kind,rows,cls in [("B2_METRIC",payload["metrics"],md.MetricSave),("B2_RULE",payload["rules"],rd.RuleSave)]:
-           for key,row in rows.items():
-            try:cls.model_validate(row["form"] if kind=="B2_METRIC" else row);counts[kind]+=1
-            except ValidationError as e:
-             print("P2_FORM_INVALID "+kind+" "+str(e.error_count()));bad+=1
-          for kind,n in sorted(counts.items()):print("P2_FORM_VALID "+kind+" "+str(n))
-          print("P2_FORM_VALID_TOTAL="+str(sum(counts.values())))
-          print("P2_FORM_INVALID_TOTAL="+str(bad))
-          """
-          p=subprocess.run(["/opt/cognara/ontologymodel-venv/bin/python","-I","-B","-c",check],input=json.dumps(dict(workbench=workbench,rules=rules,metrics=metrics)),text=True,capture_output=True,timeout=30,user="cognara-p2-479",group="cognara-p2-479",extra_groups=[],env={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"})
-          for line in p.stdout.splitlines():
-           if re.fullmatch(r"P2_FORM_(VALID|INVALID)( [A-Z0-9_]+ [0-9]+|_TOTAL=[0-9]+)",line):print(line)
-          if p.returncode:print("P2_FORM_CHECK_STOPPED="+str(p.returncode))
-          # Confirm actual deployed binding from immutable code, not production configuration or credentials.
-          host=(src/"cognitive_platform/weknora_preprod_host.py").read_bytes()
-          identity=(src/"cognitive_platform/p2_enterprise_identity.py").read_bytes()
-          require(hashlib.sha256(host).hexdigest()=="42e3ac4d8437b2e81e2c437d742d10061ab878bd3f8b504fefe3430b5f112fdf","HOST_DIGEST_MISMATCH")
-          print("P2_HOST_C2_CONFIG_EXPLICITLY_DENIED="+str(b'or os.getenv("ABC_C2_MANIFEST_FILE")' in host))
-          print("P2_IDENTITY_DIRECT_ONLY="+str(b'CallMode.DIRECT' in identity and b'CallMode.DELEGATED' not in identity))
-          print("P2_WORKBENCH_BINDING_TERMS="+str(b'term_workbench=' in host))
-          print("P2_WORKBENCH_BINDING_METRICS="+str(b'metric_workbench=' in host))
-          print("P2_WORKBENCH_BINDING_RULES="+str(b'rule_workbench=' in host))
-          print("P2_WORKBENCH_BINDING_KNOWLEDGE="+str(b'knowledge_workbench=' in host))
-          print("P2_NO_SERVICE_CHANGE_NO_DB_WRITE")
-          P2_AUTHORING_CHECK
+           b=(pkg/rel).read_bytes();require(hashlib.sha256(b).hexdigest()==h,"PACKAGE_DIGEST_CHANGED");return b
+          catalog=json.loads(load("mappings/catalog.json","ce410f9ee1c84f40aaa0f459d83acd34dc92cc9083efc0ce1c49cd78860260e4"))
+          ttl=load("ontology/B1_supply_chain_ontology_v1.3.0.ttl","934c649a3daa015b22e3cfeeb30c23dc87cf4a01efdb52bb075a43e34d85ef50")
+          def query(cfg,user,db,q):
+           p=subprocess.run(["mysql","--defaults-file="+str(cfg),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user="+user,"--batch","--skip-column-names","--database="+db],input="START TRANSACTION READ ONLY;\n"+q+"\nCOMMIT;\n",capture_output=True,text=True,timeout=20)
+           require(p.returncode==0,"MYSQL_READ_ONLY_FAILED");return [tuple(x.split("\t")) for x in p.stdout.strip().splitlines()]
+          def columns(user,db):
+           out=query(cred/(user+".cnf"),user,db,"SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE();")
+           return set(out)
+          facts=columns("p2_479_facts_ro","cognitive_platform_data")
+          graph=columns("p2_479_erp_graph_ro","ontology_demo_database")
+          meta=query(base/"native-runtime-479/metadata.cnf","p2_479_meta_app","cognitive_platform_metadata","SELECT resource_id,source_id,JSON_UNQUOTE(JSON_EXTRACT(location,'$.object_name')),revision FROM c1_resource;")
+          resources={(s,t) for r,s,t,v in meta if v=="1"}
+          rel=0;relations=0;tables=set();graph_tables=set();joins=0;fields=0;bad=0
+          iris=set()
+          def test(ok,label):
+           global bad
+           if not ok:print("P2_MAPPING_CHECK_FAILED="+label);bad+=1
+          for group,spec in sorted(catalog.items()):
+           test(spec["model_version"]=="1.3.0" and spec["state"]=="CANDIDATE","GROUP_STATE_"+group)
+           if spec["kind"]=="RELATIONAL":
+            rel+=1
+            for t,details in spec["tables"].items():
+             tables.add(t);iris.add(details["iri"])
+             test(("t04-p2-facts",t) in resources,"C1_BINDING_"+t)
+             test((t,details["key"]) in facts,"KEY_"+t)
+             for field in details["fields"]:
+              fields+=1;iris.add(field["iri"]);test((t,field["column"]) in facts,"FIELD_"+t+"."+field["column"])
+            for j in spec["joins"]:
+             joins+=1;iris.add(j["iri"])
+             test((j["via"],j["subject_column"]) in facts and (j["via"],j["object_column"]) in facts,"JOIN_"+group+"."+j["via"])
+           else:
+            for t,detail in spec["tables"].items():
+             graph_tables.add(t);iris.add(detail["iri"])
+             test(("t04-erp-graph-inputs",t) in resources,"GRAPH_INPUT_BINDING_"+t)
+             test((t,detail["key"]) in graph,"GRAPH_KEY_"+t)
+             for field in detail["properties"]:
+              if field["iri"]:iris.add(field["iri"])
+              test((t,field["column"]) in graph,"GRAPH_FIELD_"+t+"."+field["column"])
+            for r in spec["relationships"]:
+             relations+=1;iris.add(r["iri"])
+             test((r["source"],r["field"]) in graph and r["target"] in spec["tables"],"GRAPH_RELATION_"+group+"."+r["source"]+"."+r["field"])
+          # Parse actual immutable B1 member with the installed RDF library, no network or credentials.
+          code='import sys,json;from rdflib import Graph,URIRef; o=json.load(sys.stdin); g=Graph();g.parse(data=o["ttl"],format="turtle");print(sum(1 for x in o["iris"] if any(g.triples((URIRef(x),None,None)))))'
+          p=subprocess.run(["/opt/cognara/ontologymodel-venv/bin/python","-I","-B","-c",code],input=json.dumps({"ttl":ttl.decode(),"iris":sorted(iris)}),text=True,capture_output=True,timeout=30,user="cognara-p2-479",group="cognara-p2-479",extra_groups=[],env={"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"})
+          require(p.returncode==0 and p.stdout.strip().isdigit(),"RDF_VALIDATION_STOPPED")
+          matched=int(p.stdout.strip())
+          print("P2_RELATIONAL_GROUPS_CHECKED="+str(rel))
+          print("P2_RELATIONAL_TABLES_CHECKED="+str(len(tables)))
+          print("P2_RELATIONAL_FIELDS_CHECKED="+str(fields))
+          print("P2_RELATIONAL_JOINS_CHECKED="+str(joins))
+          print("P2_GRAPH_INPUT_TABLES_CHECKED="+str(len(graph_tables)))
+          print("P2_GRAPH_RELATION_INPUTS_CHECKED="+str(relations))
+          print("P2_ONTOLOGY_IRIS_PRESENT="+str(matched)+"/"+str(len(iris)))
+          print("P2_PHYSICAL_PREFLIGHT_MISMATCHES="+str(bad+len(iris)-matched))
+          print("P2_NO_MAPPING_PUBLICATION_OR_GRAPH_PERMISSION_TEST")
+          P2_MAPPING_CHECK
