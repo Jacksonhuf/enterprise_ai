@@ -9,7 +9,7 @@ integration.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from hashlib import sha256
 import base64
 import hmac
@@ -714,9 +714,10 @@ class PreprodModelScope:
 
 
 class MySQLReviewEvidence:
-    def __init__(self, connect, approval_file: Path):
+    def __init__(self, connect, approval_file: Path, *, p2_legacy_review_offset=None):
         self._connect = connect
         self._approval_file = approval_file
+        self._p2_legacy_review_offset = p2_legacy_review_offset
 
     def verify(self, claim: ReviewClaim) -> ReviewerAuthorization:
         try:
@@ -743,8 +744,20 @@ class MySQLReviewEvidence:
             connection = self._connect()
             try:
                 cursor = connection.cursor()
+                # The isolated existing #479 DATETIME was written by MySQL
+                # in UTC+08:00. Only this explicit legacy proof uses local
+                # storage time; confirm the session offset in the same read.
+                local_offset = self._p2_legacy_review_offset
+                if local_offset is not None and (
+                    local_offset != 28800 or approval.get("identity_mode") != "direct"
+                    or reference != "p2-479-v130-review-20270102"
+                    or (approval["domain"], approval["model"], approval["version"]) !=
+                       ("supply-chain", "supply-chain", "1.3.0")
+                ):
+                    return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
+                offset_column = ", TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW())" if local_offset is not None else ""
                 cursor.execute(
-                    """SELECT r.actors, r.created_at
+                    "SELECT r.actors, r.created_at" + offset_column + """
                          FROM b1_review r
                          JOIN b1_version v ON v.id = r.version_id
                          JOIN b1_model m ON m.model_key = v.model_key
@@ -763,8 +776,14 @@ class MySQLReviewEvidence:
             finally:
                 connection.close()
             reviewed_at = claim.reviewed_at
+            storage_zone = UTC
+            if self._p2_legacy_review_offset is not None:
+                if (row is None or len(row) != 3 or row[2] != self._p2_legacy_review_offset
+                        or reviewed_at.tzinfo is not None or row[1].tzinfo is not None):
+                    return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
+                storage_zone = timezone(timedelta(seconds=self._p2_legacy_review_offset))
             if reviewed_at.tzinfo is None:
-                reviewed_at = reviewed_at.replace(tzinfo=UTC)
+                reviewed_at = reviewed_at.replace(tzinfo=storage_zone).astimezone(UTC)
             expected = {"user": sha256(approval["operator"].encode()).hexdigest()}
             # Legacy and delegated proofs retain the dual identity requirement.
             # A named human reviewer is accepted only under an explicit direct
@@ -777,7 +796,7 @@ class MySQLReviewEvidence:
             else:
                 return ReviewerAuthorization(claim, ReviewDecision.UNKNOWN)
             observed = json.loads(row[0]) if row is not None else None
-            stored_at = row[1].replace(tzinfo=UTC) if row is not None else None
+            stored_at = row[1].replace(tzinfo=storage_zone).astimezone(UTC) if row is not None else None
             if (
                 observed != expected
                 or stored_at != reviewed_at
@@ -1007,8 +1026,12 @@ def build_bindings(settings: TrustedHostSettings) -> TrustedHostBindings:
     optional = c2_ports or dependencies
     reviews = A6ProfessionalReviews(connect)
     extra_approval_files = os.getenv("ABC_PREPROD_EXTRA_APPROVAL_FILES", "").strip()
+    # Fixed offset proven for the already-recorded #479 review on the
+    # isolated MySQL instance. Non-P2 adapters retain existing UTC semantics.
+    p2_offset = 28800 if settings.identity_mode == "authkit-p2" and os.getenv("ABC_P2_PHASE") == "activate" else None
     b1_approval = (ReviewedPackageEvidence(connect, config.approval_file, extra_approval_files)
-                   if extra_approval_files else MySQLReviewEvidence(connect, config.approval_file))
+                   if extra_approval_files else MySQLReviewEvidence(connect, config.approval_file,
+                                                                     p2_legacy_review_offset=p2_offset))
 
     providers = build_abc_providers(
         connections=AbcConnections(

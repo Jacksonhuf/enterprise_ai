@@ -784,3 +784,35 @@ def test_same_reviewer_exception_rejects_live_schema(config, monkeypatch):
     monkeypatch.setattr(weknora_preprod_host, "_connect", lambda _: nullcontext())
     with pytest.raises(weknora_preprod_host.WeKnoraPreprodConfigurationError):
         build_bindings(SimpleNamespace(environment="preprod", identity_mode="weknora-local"))
+
+
+def test_p2_legacy_review_local_datetime_requires_exact_offset_and_original_proof(config):
+    from cognitive_platform import p2_native_b1 as native
+    from cognitive_platform.domains.a_assets.a6_model import ProfessionalVersion
+    from cognitive_platform.domains.a_assets.a6_service import ReviewClaim, ReviewDecision
+    now = datetime.now(UTC)
+    reviewed = now - timedelta(seconds=10)
+    local = (reviewed + timedelta(hours=8)).replace(tzinfo=None)
+    proof = {"domain":"supply-chain","model":"supply-chain","version":"1.3.0",
+             "digest":native.DIGEST,"operator":"42/real-user","identity_mode":"direct",
+             "reference":"p2-479-v130-review-20270102","review_revision":1,"revoked":False,
+             "actions":["b1.review"],"valid_from":(now-timedelta(minutes=1)).isoformat(),
+             "expires_at":(now+timedelta(minutes=5)).isoformat()}
+    config.approval_file.write_text(json.dumps(proof))
+    actors = json.dumps({"user":sha256(proof["operator"].encode()).hexdigest()})
+    cursor=Mock()
+    connection=lambda: SimpleNamespace(cursor=lambda:cursor,close=lambda:None)
+    claim=ReviewClaim(ProfessionalVersion(native.REF,native.VERSION.version),native.DIGEST,1,local)
+    cursor.fetchone.return_value=(actors,local,28800)
+    v=MySQLReviewEvidence(connection,config.approval_file,p2_legacy_review_offset=28800)
+    assert v.verify(claim).decision is ReviewDecision.ALLOW
+    assert MySQLReviewEvidence(connection,config.approval_file).verify(claim).decision is ReviewDecision.UNKNOWN
+    cursor.fetchone.return_value=(actors,local,0)
+    assert v.verify(claim).decision is ReviewDecision.UNKNOWN
+    cursor.fetchone.return_value=(actors,local+timedelta(seconds=1),28800)
+    assert v.verify(claim).decision is ReviewDecision.UNKNOWN
+    cursor.fetchone.return_value=(actors,local,28800)
+    for change in ({"revoked":True},{"reference":"different-proof"},
+                   {"valid_from":now.isoformat()},{"operator":"42/foreign"}):
+        config.approval_file.write_text(json.dumps(proof|change))
+        assert v.verify(claim).decision is ReviewDecision.UNKNOWN
