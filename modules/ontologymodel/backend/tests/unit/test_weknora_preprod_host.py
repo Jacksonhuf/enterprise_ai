@@ -338,7 +338,7 @@ def test_build_bindings_wires_verified_model_scope(config, monkeypatch) -> None:
         classmethod(lambda cls, settings: config),
     )
     monkeypatch.setattr(weknora_preprod_host, "_connect", lambda _: nullcontext())
-    bindings = build_bindings(SimpleNamespace())
+    bindings = build_bindings(SimpleNamespace(identity_mode="weknora-local"))
     value = token(claims())
     register_token(config, value)
     evidence = WeKnoraAuthority(config).request_evidence(Request([f"Bearer {value}"]))
@@ -378,7 +378,7 @@ def test_projection_maintenance_uses_separate_connection(config, monkeypatch) ->
     configured = replace(config, projection_user="a4-test-writer", projection_password="fixture-only")
     monkeypatch.delenv("ABC_C2_MANIFEST_FILE", raising=False)
     monkeypatch.setattr(WeKnoraPreprodConfig, "from_environment", classmethod(lambda cls, settings: configured))
-    settings = SimpleNamespace(environment="preprod", adapter=f"{weknora_preprod_host.__name__}:build_bindings")
+    settings = SimpleNamespace(environment="preprod", identity_mode="weknora-local", adapter=f"{weknora_preprod_host.__name__}:build_bindings")
     monkeypatch.setattr(weknora_preprod_host.TrustedHostSettings, "from_env", classmethod(lambda cls: settings))
     factory = Mock(wraps=weknora_preprod_host.build_abc_providers)
     monkeypatch.setattr(weknora_preprod_host, "build_abc_providers", factory)
@@ -781,4 +781,4 @@ def test_same_reviewer_exception_rejects_live_schema(config, monkeypatch):
     monkeypatch.setattr(WeKnoraPreprodConfig, "from_environment", classmethod(lambda cls, settings: config))
     monkeypatch.setattr(weknora_preprod_host, "_connect", lambda _: nullcontext())
     with pytest.raises(weknora_preprod_host.WeKnoraPreprodConfigurationError):
-        build_bindings(SimpleNamespace(environment="preprod"))
+        build_bindings(SimpleNamespace(environment="preprod", identity_mode="weknora-local"))
