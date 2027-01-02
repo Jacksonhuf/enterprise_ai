@@ -1,4 +1,4 @@
-name: P2 isolated AuthKit form origin hotfix
+name: P2 #479 model and asset readback (read only)
 on:
   push:
     branches: [codex/p2-479-native-runtime-20270102]
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Replace only verified operator module and test fail-closed security settings
+      - name: Verify exact model, asset, real actor, and review state
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -42,96 +42,41 @@ jobs:
           echo "HOST_FINGERPRINT_MATCH"
           ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
           [[ "$GITHUB_REF" == refs/heads/codex/p2-479-native-runtime-20270102 ]] || exit 1
-          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_HOTFIX'
-          """Swap only reviewed P2 operator module; leave formal services and all DB rows intact."""
-          import hashlib,json,os,pathlib,re,shutil,stat,subprocess,time,urllib.error,urllib.request
-          P=pathlib.Path
-          BASE=P("/opt/cognara/p2-479")
-          STAGE=BASE/"native-candidate-53276347406"
-          COMMIT="b90d5c3343fa871b722b162a15f14b0f0a19d64c"
-          DEST=P("/opt/cognara/p2-479-authkit-runtime/module/backend/src/cognitive_platform/p2_enterprise_host.py")
-          REL="modules/ontologymodel/backend/src/cognitive_platform/p2_enterprise_host.py"
-          DIGEST="a4c0b31fea7bc39c4b377d73d78a09c046469ce48969978e85546ac8dcfbee37"
-          
-          UNIT="cognara-p2-479-authkit.service"
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "umask 077; python3 -I -B -" <<'P2_READBACK'
+          import os,subprocess,re,json
+          from pathlib import Path
+          DB="cognitive_platform_metadata"
+          ASSET="2f982446b06949ff8cb49c40f852340e"
+          DIGEST="0de51b2b82e1882ee44ef6cf4954d559ce7facea4f7f96803529f3006c99624d"
+          ACTOR="0c33533122d7e2f242702d4f4bcd60836236e52e5577e0efaee1a14f9d59bb1f"
+          MEMBER="934c649a3daa015b22e3cfeeb30c23dc87cf4a01efdb52bb075a43e34d85ef50"
           def require(ok,code):
               if not ok:raise RuntimeError(code)
-          def cmd(args):
-              r=subprocess.run(args,capture_output=True,text=True,timeout=20)
-              require(r.returncode==0,"COMMAND_FAILED_"+P(args[0]).name)
-              return r.stdout.strip()
-          def sys(*args):return cmd(["systemctl",*args])
-          def pid(name):
-              v=sys("show","-p","MainPID","--value",name)
-              require(v.isdigit() and int(v)>0,"SERVICE_NOT_ACTIVE")
-              return v
-          def sha(p):
-              with p.open("rb") as f:
-                  h=hashlib.sha256()
-                  for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
-                  return h.hexdigest()
-          def probe(path,method="GET",data=None,headers=None):
-              opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-              req=urllib.request.Request("http://127.0.0.1:18089"+path,data=data,method=method,headers=headers or {})
-              try:
-                  with opener.open(req,timeout=4) as r:return r.status
-              except urllib.error.HTTPError as e:return e.code
-          def count():
-              q=cmd(["mysql","--defaults-file="+str(BASE/"native-runtime-479/metadata.cnf"),"--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","-e",
-                 "SELECT (SELECT COUNT(*) FROM cognitive_platform_metadata.a1_asset),(SELECT COUNT(*) FROM cognitive_platform_metadata.b1_model),(SELECT COUNT(*) FROM cognitive_platform_metadata.b1_version),(SELECT COUNT(*) FROM cognitive_platform_metadata.b1_review),(SELECT COUNT(*) FROM cognitive_platform_metadata.a6_asset_lifecycle_event)"])
-              require(q=="0\t0\t0\t0\t0","P2_METADATA_NOT_EMPTY")
+          def read(sql):
+              q=subprocess.run(["mysql","--defaults-file=/opt/cognara/p2-479/native-runtime-479/metadata.cnf","--protocol=tcp","--host=127.0.0.1","--port=3306","--user=p2_479_meta_app","--batch","--skip-column-names","--database="+DB],input="START TRANSACTION READ ONLY;\n"+sql+"\nCOMMIT;\n",text=True,capture_output=True,timeout=20)
+              require(q.returncode==0,"MYSQL_READ_ONLY_FAILED")
+              return q.stdout.strip().splitlines()
           def main():
               require(os.geteuid()==0,"ROOT_REQUIRED")
-              require((STAGE/"COMMIT").read_text().strip()==COMMIT,"STAGE_COMMIT_MISMATCH")
-              recorded=(STAGE/"ARCHIVE_SHA256").read_text().strip()
-              require(re.fullmatch(r"[a-f0-9]{64}",recorded) and sha(STAGE/"source.tar.gz")==recorded,"ARCHIVE_MISMATCH")
-              src=STAGE/REL
-              require(sha(src)==DIGEST,"MODULE_DIGEST_MISMATCH")
-              read=DEST.lstat()
-              require(stat.S_ISREG(read.st_mode) and read.st_uid==0 and stat.S_IMODE(read.st_mode)==0o640,"CURRENT_MODULE_UNSAFE")
-              require('"Referrer-Policy":"no-referrer"' in DEST.read_text(),"EXPECTED_PRIOR_MODULE_NOT_FOUND")
-              oldpid=pid(UNIT)
-              formal={n:pid(n) for n in ("cognara-fg-main.service","cognara-abc-trusted.service","cognara-public-origin.service","cloudflared.service")}
-              count()
-              backup=BASE/"hotfix-origin-b90d5c3"
-              require(not backup.exists(),"BACKUP_ALREADY_EXISTS")
-              backup.mkdir(mode=0o700)
-              prior=backup/"original.py";shutil.copyfile(DEST,prior);os.chmod(prior,0o600)
-              temp=DEST.with_name(".p2_enterprise_host.origin-hotfix.py")
-              require(not temp.exists(),"TEMP_ALREADY_EXISTS")
-              changed=False
-              def replace_file(source):
-                  shutil.copyfile(source,temp);os.chown(temp,0,read.st_gid);os.chmod(temp,0o640)
-                  os.replace(temp,DEST)
-              try:
-                  replace_file(src);changed=True
-                  sys("restart",UNIT)
-                  for _ in range(20):
-                      try:
-                          if probe("/p2-479/")==401:break
-                      except OSError:pass
-                      time.sleep(1)
-                  else:raise RuntimeError("P2_HOTFIX_NOT_READY")
-                  require(pid(UNIT)!=oldpid and sha(DEST)==DIGEST,"HOTFIX_DEPLOY_NOT_VERIFIED")
-                  headers={"Content-Type":"application/x-www-form-urlencoded","Origin":"https://app.bennusoar.com"}
-                  require(probe("/p2-479/import","POST",b"confirm=import",headers)==401,"AUTH_REQUIRED_EXPECTED")
-                  require(probe("/p2-479/import","POST",b"confirm=import",{**headers,"Origin":"null"})==403,"NULL_ORIGIN_DENIAL_FAILED")
-                  require(probe("/p2-479/import","POST",b"confirm=import",{**headers,"Origin":"https://wrong.invalid"})==403,"CROSS_SITE_DENIAL_FAILED")
-                  require(probe("/p2-479/import","POST",b"confirm=import",{**headers,"Sec-Fetch-Site":"cross-site"})==403,"FETCH_SITE_DENIAL_FAILED")
-                  require(probe("/p2-479/review","POST",b"confirm=review")==404,"REVIEW_DENIAL_FAILED")
-                  count()
-                  require(all(pid(n)==v for n,v in formal.items()),"FORMAL_SERVICE_PID_CHANGED")
-                  print("P2_SAME_ORIGIN_HOTFIX_ACTIVE",flush=True)
-                  print("AUTH_401_NULL_ORIGIN_403_CROSS_SITE_403_REVIEW_404",flush=True)
-                  print("P2_DB_EMPTY_FORMAL_SERVICE_PIDS_UNCHANGED",flush=True)
-              except Exception:
-                  if changed:replace_file(prior);sys("restart",UNIT)
-                  print("P2_HOTFIX_ROLLED_BACK",flush=True)
-                  raise
+              q=read("SELECT COUNT(*) FROM a1_asset; SELECT COUNT(*) FROM b1_model; SELECT COUNT(*) FROM b1_version; SELECT COUNT(*) FROM b1_member; SELECT COUNT(*) FROM b1_review; SELECT COUNT(*) FROM a6_asset_lifecycle_event;")
+              require(q==["1","1","1","1","0","0"],"EXPECTED_P2_COUNTS_MISMATCH")
+              require(read("SELECT COUNT(*) FROM a1_asset a JOIN a3_asset_responsibility r USING(asset_id) WHERE a.asset_id='"+ASSET+"' AND a.module_code='B1' AND a.object_type='MODEL' AND a.domain_key='supply-chain' AND a.object_id='supply-chain' AND JSON_UNQUOTE(JSON_EXTRACT(a.registered_by,'$.user_digest'))='"+ACTOR+"' AND r.owner_kind='USER' AND SHA2(r.owner_subject,256)='"+ACTOR+"';")==["1"],"A1_A3_ACTOR_BINDING_MISMATCH")
+              require(read("SELECT COUNT(*) FROM b1_version v JOIN b1_model m ON v.model_key=m.model_key JOIN b1_member b ON b.version_id=v.id WHERE m.domain_key='supply-chain' AND v.model_key='supply-chain' AND v.version_key='1.3.0' AND v.digest='"+DIGEST+"' AND SHA2(b.content,256)='"+MEMBER+"';")==["1"],"B1_PACKAGE_DIGEST_MISMATCH")
+              val=read("SELECT validation FROM b1_version WHERE digest='"+DIGEST+"';")
+              require(len(val)==1,"B1_VALIDATION_MISSING")
+              stages=json.loads(val[0])
+              require([(x.get("stage"),x.get("status")) for x in stages]==[(1,"PASSED"),(2,"PASSED"),(3,"PASSED"),(4,"NOT_APPLICABLE")],"B1_VALIDATION_MISMATCH")
+              n=read("SELECT COUNT(*) FROM b1_entity; SELECT COUNT(*) FROM b1_entity WHERE is_object=1;")
+              require(len(n)==2 and all(x.isdigit() for x in n),"ENTITY_COUNTS_INVALID")
+              print("B1_PACKAGE_DIGEST_AND_VALIDATION_VERIFIED",flush=True)
+              print("A1_A3_EXACT_USER_AND_OWNER_VERIFIED",flush=True)
+              print("P2_COUNTS_ASSET=1_MODEL=1_VERSION=1_MEMBER=1_REVIEW=0_ACTIVATION=0",flush=True)
+              print("P2_B1_ENTITIES="+n[0]+" OBJECTS="+n[1],flush=True)
+              print("NO_DATABASE_WRITES",flush=True)
           if __name__=="__main__":
               try:main()
-              except RuntimeError as e:
-                  v=str(e);print("P2_HOTFIX_STOP="+(v if re.fullmatch(r"[A-Za-z0-9_]+",v) else "RUNTIME_FAILURE"),flush=True);raise SystemExit(1)
-              except Exception as e:
-                  print("P2_HOTFIX_STOP="+type(e).__name__,flush=True);raise SystemExit(1)
-          P2_HOTFIX
+              except Exception as exc:
+                  code=str(exc)
+                  print("READBACK_STOP="+(code if re.fullmatch(r"[A-Z0-9_]+",code) else type(exc).__name__),flush=True)
+                  raise SystemExit(1)
+          P2_READBACK
