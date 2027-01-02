@@ -525,3 +525,85 @@ def test_explicit_policy_binds_c2_runtime_and_execution_dependency(config) -> No
         principal,
         AccessRequest("c2.query", "c2.runtime", scopes | {"a5/mapping/other"}),
     ) is None
+
+
+def _candidate_policy(config, candidates):
+    raw = json.loads(config.policy_file.read_text(encoding="utf-8"))
+    entry = raw["principals"][f"3/{OWNER}"]
+    entry["b1_candidate_imports"] = candidates
+    if isinstance(candidates, list) and candidates and candidates[0].get("domain") == "p2-supply":
+        entry["models"] = [{"domain": "p2-supply", "model": "p2-model", "version": "1.3.0"}]
+    config.policy_file.write_text(json.dumps(raw), encoding="utf-8")
+
+
+def test_candidate_import_is_opt_in_exact_and_never_grants_approval(config):
+    from cognitive_platform.domains.b_cognition.b1_model import Version
+    version = Version(Model("p2-supply", "p2-model"), "1.3.0")
+    user = Principal(PrincipalKind.USER, f"3/{OWNER}")
+    policy = ExplicitGrantPolicy(config.policy_file)
+    register = AccessRequest("b1.register", "b1.model", frozenset({version.model.scope()}))
+    import_ = AccessRequest("b1.import", "b1.version", frozenset({version.scope()}))
+    assert policy.grant(user, register) is None
+    assert policy.grant(user, import_) is None
+    _candidate_policy(config, [{"domain": "p2-supply", "model": "p2-model", "version": "1.3.0"}])
+    assert policy.grant(user, register) is not None
+    assert policy.grant(user, import_) is not None
+    assert policy.grant(Principal(PrincipalKind.APPLICATION, user.subject), import_) is None
+    assert policy.grant(Principal(PrincipalKind.USER, "4/real-user"), import_) is None
+    for action, scope in (
+        ("b1.import", Version(version.model, "1.4.0").scope()),
+        ("b1.review", version.scope()),
+        ("b1.annotate", version.scope()),
+    ):
+        assert policy.grant(user, AccessRequest(action, "b1.version", frozenset({scope}))) is None
+    _candidate_policy(config, [])
+    assert policy.grant(user, import_) is None
+
+
+@pytest.mark.parametrize("candidates", [
+    [{"domain": "*", "model": "p2-model", "version": "1.3.0"}],
+    [{"domain": "p2-supply", "model": "p2-model", "version": "../1"}],
+    [{"domain": "p2-supply", "model": "p2-model", "version": "1.3.0", "approval": True}],
+    {"domain": "p2-supply", "model": "p2-model", "version": "1.3.0"},
+])
+def test_invalid_candidate_import_policy_fails_closed(config, candidates):
+    _candidate_policy(config, candidates)
+    policy = ExplicitGrantPolicy(config.policy_file)
+    with pytest.raises(AuthorizationDenied):
+        policy.grant(
+            Principal(PrincipalKind.USER, f"3/{OWNER}"),
+            AccessRequest("b1.register", "b1.model", frozenset({"b1/model/p2-supply/p2-model"})),
+        )
+
+
+def test_candidate_import_http_requires_live_token_and_exact_grant(config):
+    value = token(claims())
+    register_token(config, value)
+    authority = WeKnoraAuthority(config)
+    policy = ExplicitGrantPolicy(config.policy_file)
+    models = _MemoryStore()
+    service = B1Service(models, identity_provider=authority, policy_provider=policy)
+    app = FastAPI()
+    app.include_router(authoring_router)
+    bind_authoring(app, assets=None, models=service, verify_bearer=authority.verify_bearer)
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {value}"}
+    endpoint = "/api/b1/model-imports"
+    from pathlib import Path
+    member = Path(__file__).resolve().parents[1] / "fixtures" / "b1" / "target.ttl"
+    body = {"domain": "p2-supply", "model": "p2-model", "name": "P2 candidate",
+            "version": "1.3.0", "members": [{"name": "model.ttl",
+                                             "content_base64": base64.b64encode(member.read_bytes()).decode()}]}
+    assert client.post(endpoint, json=body).status_code == 401
+    assert client.post(endpoint, json=body, headers=headers).status_code == 403
+    assert not models.versions
+    _candidate_policy(config, [{"domain": "p2-supply", "model": "p2-model", "version": "1.3.0"}])
+    result = client.post(endpoint, json=body, headers=headers)
+    assert result.status_code == 200, result.json()
+    assert result.json()["technical_status"] == "CANDIDATE"
+    assert len(models.versions) == 1
+    assert client.post(endpoint, json={**body, "version": "1.4.0"}, headers=headers).status_code == 403
+    with sqlite3.connect(config.weknora_database) as connection:
+        connection.execute("UPDATE auth_tokens SET is_revoked = 1 WHERE token = ?", (value,))
+    assert client.post(endpoint, json=body, headers=headers).status_code == 401
+    assert len(models.versions) == 1

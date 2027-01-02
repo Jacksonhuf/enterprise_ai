@@ -36,7 +36,7 @@ from cognitive_platform.domains.a_assets.be11_professional import B2Approval
 from cognitive_platform.domains.a_assets.be13_professional import (
     B3Approval, MethodApproval, ResourceEffectivity,
 )
-from cognitive_platform.domains.b_cognition.b1_model import Model
+from cognitive_platform.domains.b_cognition.b1_model import Model, Version
 from cognitive_platform.domains.b_cognition.b2_model import B2Reference
 from cognitive_platform.domains.b_cognition.b32_model import B3Reference
 from cognitive_platform.domains.c_resources.c2_model import Limits
@@ -56,6 +56,8 @@ from cognitive_platform.trusted_host import TrustedHostBindings, TrustedHostSett
 class WeKnoraPreprodConfigurationError(ValueError):
     """Raised when the temporary identity adapter lacks trusted inputs."""
 
+
+_B1_CANDIDATE_WRITES = frozenset({("b1.register", "b1.model"), ("b1.import", "b1.version")})
 
 _PROJECTION_MAINTAINER = "a4-projection-maintenance"
 _PROJECTION_READS = frozenset({
@@ -476,6 +478,26 @@ class ExplicitGrantPolicy:
                 ):
                     target = (action, resource)
                     by_target[target] = by_target.get(target, frozenset()) | {scope}
+            # Candidate authoring is opt-in and scoped to a named user and exact
+            # B1 selectors. It never supplies review, activation or application
+            # privileges. The domain service still validates the package.
+            candidates = entry.get("b1_candidate_imports", [])
+            if (type(candidates) is not list or len(candidates) > MAX_CANDIDATES
+                    or (candidates and (subject == _PROJECTION_MAINTAINER
+                                        or not re.fullmatch(r"[^/\s*]+/[^/\s*]+", subject)))):
+                raise AuthorizationDenied()
+            for candidate in candidates:
+                if type(candidate) is not dict or set(candidate) != {"domain", "model", "version"}:
+                    raise AuthorizationDenied()
+                version = Version(Model(candidate["domain"], candidate["model"]), candidate["version"])
+                if not version.valid():
+                    raise AuthorizationDenied()
+                for action, resource, scope in (
+                    ("b1.register", "b1.model", version.model.scope()),
+                    ("b1.import", "b1.version", version.scope()),
+                ):
+                    target = (action, resource)
+                    by_target[target] = by_target.get(target, frozenset()) | {scope}
             for binding in c2_bindings:
                 if binding["asset_id"] not in assets:
                     continue
@@ -503,6 +525,10 @@ class ExplicitGrantPolicy:
         grants = self._load()
         target = (request.action, request.resource)
         subject = principal.subject
+        # Even an application sharing the same identifier as a user cannot
+        # acquire candidate authoring permissions from the user entry.
+        if target in _B1_CANDIDATE_WRITES and principal.kind is not PrincipalKind.USER:
+            return None
         prefix = f"{_PROJECTION_MAINTAINER}:"
         if subject.startswith(prefix) and asset_key(asset_id := subject.removeprefix(prefix)):
             scope = f"a1/asset/{asset_id}"

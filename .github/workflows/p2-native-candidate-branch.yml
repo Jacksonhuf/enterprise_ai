@@ -1,0 +1,22 @@
+name: P2 native candidate authorization (branch only)
+on:
+  push:
+    branches: [codex/p2-479-native-host-20270102]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate-policy:
+    if: github.ref == 'refs/heads/codex/p2-479-native-host-20270102'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONPATH: modules/ontologymodel:modules/ontologymodel/backend/src
+      PYTHON_DOTENV_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q -r modules/ontologymodel/requirements.txt
+      - run: python -m pytest -q modules/ontologymodel/backend/tests/unit/test_weknora_preprod_host.py
