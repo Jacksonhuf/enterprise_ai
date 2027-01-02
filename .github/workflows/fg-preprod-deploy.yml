@@ -1,6 +1,6 @@
 Traceback (most recent call last):
-  File "<stdin>", line 5, in <module>
-  File "remote-local-backup", line 124
+  File "<stdin>", line 4, in <module>
+  File "backup", line 124
     if help_result.returncode:
                               ^
 IndentationError: unindent does not match any outer indentation level
@@ -202,6 +202,8 @@ jobs:
                     version_result=subprocess.run(["mysqldump","--no-defaults","--version"],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=10,text=True,encoding="utf-8",errors="replace")
                     print("MYSQLDUMP_VENDOR="+("MariaDB" if "MariaDB" in version_result.stdout else "MySQL_or_other"),flush=True)
                     flags=["--single-transaction","--quick","--skip-lock-tables"]
+                    if "--connect-timeout" in help_text:
+                        flags.append("--connect-timeout=5")
                     if "--no-tablespaces" in help_text:
                         flags.append("--no-tablespaces")
                     if "--set-gtid-purged" in help_text:
@@ -210,7 +212,7 @@ jobs:
                         flags.append("--column-statistics=0")
                     print("MYSQLDUMP_OPTION_FLAGS="+",".join(flags),flush=True)
                     cp=subprocess.run(["mysqldump","--defaults-file="+str(config),"--protocol=socket","--user=root",
-                        "--connect-timeout=5",*flags,"--databases",*targets],stdin=subprocess.DEVNULL,stdout=out,
+                        *flags,"--databases",*targets],stdin=subprocess.DEVNULL,stdout=out,
                         stderr=subprocess.PIPE,env=env,timeout=120)
                 if cp.returncode or not rawdump.stat().st_size:
                     err=cp.stderr.decode("utf-8","replace")
