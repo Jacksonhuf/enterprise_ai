@@ -1,38 +1,55 @@
 name: A-G preprod deploy
 
-# Temporary #479 connectivity-only branch. Do not merge to main.
-# Every dispatch of this branch is inspection-only, regardless of input.
+# Temporary #479 branch: stage verified Basic inputs and private backups only.
+# Never merge to main. No service restart, DB initialization or state edit.
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Reference for record only (no checkout or deploy)
+        description: Fixed P2 source commit is used; input is a record only
         required: false
         default: main
         type: string
       dry_run:
-        description: Always read-only on this branch
+        description: Always stage inputs and backups only
         required: false
         default: true
         type: boolean
       restart_ontop:
-        description: Ignored; never restart services on this branch
+        description: Ignored; never restart services here
         required: false
         default: false
         type: boolean
 
-permissions: {}
+permissions:
+  contents: read
 concurrency:
   group: cognara-p2-479-preflight
   cancel-in-progress: false
 
 jobs:
-  inspect:
-    name: Verify pinned SSH host and inspect runtime (read-only)
+  stage:
+    name: Prepare Basic input and securely back up existing data
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
-      - name: Verify server identity and run fixed read-only checks
+      - uses: actions/checkout@v4
+        with:
+          ref: 8f9847f3ef8b4be3062add38b51db0f7590f7f78
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and verify Basic from pinned source
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=modules/ontologymodel/scripts/initialization/supply_chain/p2_portable.py
+          python -I -B "$src" preflight basic
+          python -I -B "$src" prepare basic "$RUNNER_TEMP/p2-basic"
+          python -I -B "$RUNNER_TEMP/p2-basic/p2_portable.py" verify
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/p2-basic.tar.gz" p2-basic
+      - name: Stage and back up through verified SSH
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -58,65 +75,105 @@ jobs:
           fp="$(ssh-keygen -E sha256 -lf "$tmp/known_hosts" | awk '{print $2}' | sort -u)"
           [[ "$fp" == "$expected_fp" ]] || { echo "Pinned host fingerprint mismatch; stop."; exit 1; }
           echo "HOST_FINGERPRINT_MATCH"
-          ssh -T -F /dev/null -i "$tmp/key" -p "$port" \
-            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null \
-            -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 \
-            -o ServerAliveInterval=10 -o ServerAliveCountMax=2 \
-            "$TARGET_USER@$expected_host" 'bash --noprofile --norc -s' <<'REMOTE'
-          set -eu
-          echo "SSH_LOGIN_OK"
-          printf 'KERNEL='; uname -srm
-          printf 'MEMORY_MIB='; awk '/^MemTotal:/{printf "%d\n",$2/1024}' /proc/meminfo
-          printf 'DISK_FREE_KIB='; df -Pk /opt/cognara 2>/dev/null | awk 'NR==2 {print $4}'
-          for unit in cognara-fg-main cognara-abc-trusted ontologymodel ontoexec keycloak keycloak-admin-gateway cognara-abc-ontop mysql mysqld neo4j cognara-public-origin; do
-            state="$(systemctl is-active "$unit.service" 2>/dev/null || true)"
-            case "$state" in active|inactive|failed|activating|deactivating|unknown|maintenance) ;; *) state=unknown;; esac
-            printf 'SERVICE %s=%s\n' "$unit" "$state"
-          done
-          for unit in cognara-fg-main cognara-abc-trusted ontologymodel ontoexec; do
-            work="$(systemctl show -p WorkingDirectory --value "$unit.service" 2>/dev/null || true)"
-            rev="$(printf '%s\n' "$work" | grep -oE '/releases/main-[0-9a-f]{8,40}' | head -1 || true)"
-            if [ -n "$rev" ]; then printf 'UNIT_RELEASE %s=%s\n' "$unit" "${rev##*/}"; else printf 'UNIT_RELEASE %s=UNKNOWN\n' "$unit"; fi
-          done
-          if git -C /opt/cognara/enterprise_ai rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-            printf 'HOST_CHECKOUT_SHA='; git -C /opt/cognara/enterprise_ai rev-parse HEAD
-          else
-            echo 'HOST_CHECKOUT_SHA=UNKNOWN'
-          fi
-          probe() {
-            code="$(curl --noproxy '*' -sS -o /dev/null --connect-timeout 2 --max-time 4 -w '%{http_code}' "$2" 2>/dev/null || true)"
-            case "$code" in [0-9][0-9][0-9]) ;; *) code=000;; esac
-            printf 'HEALTH %s=%s\n' "$1" "$code"
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || exit 1
+          run="$GITHUB_RUN_ID"
+          path="/opt/cognara/p2-479/basic-run-$run"
+          digest="$(sha256sum "$RUNNER_TEMP/p2-basic.tar.gz" | awk '{print $1}')"
+          ssh_opts=(-F /dev/null -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=12 -o ConnectionAttempts=1 -o ServerAliveInterval=10 -o ServerAliveCountMax=3)
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "bash --noprofile --norc -s -- '$run'" <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          [[ "$(id -u)" == 0 ]] || { echo 'Require approved root deployment identity'; exit 1; }
+          run="$1"
+          [[ "$run" =~ ^[0-9]+$ ]] || exit 1
+          parent=/opt/cognara/p2-479
+          if [[ ! -e "$parent" ]]; then mkdir -m 700 "$parent"; fi
+          [[ -d "$parent" && ! -L "$parent" && "$(stat -c '%u:%a' "$parent")" == 0:700 ]] || { echo 'Unsafe staging root'; exit 1; }
+          path="$parent/basic-run-$run"
+          mkdir -m700 "$path"
+          mkdir -m700 "$path/backup"
+          printf 'STAGING_ROOT=%s\n' "$path"
+          backup() {
+            local src="$1" name="$2" dst="$path/backup/$2" ok=0 attempt
+            if [[ ! -f "$src" ]]; then printf 'BACKUP %s=absent\n' "$name"; return 0; fi
+            for attempt in 1 2 3; do
+              install -m600 -- "$src" "$dst"
+              if cmp -s -- "$src" "$dst"; then ok=1; break; fi
+              sleep 1
+            done
+            [[ "$ok" == 1 ]] || { echo "Backup changed during snapshot: $name"; exit 1; }
+            printf 'BACKUP %s=verified_copy\n' "$name"
           }
-          probe FG http://127.0.0.1:18080/health
-          probe ABC_TRUSTED http://127.0.0.1:18082/health
-          probe ABC_PUBLIC http://127.0.0.1:8000/health
-          probe DE http://127.0.0.1:8033/healthz
-          for p in /var/lib/cognara/state.json /opt/cognara/models.json; do
-            if [ -f "$p" ]; then printf 'FILE_PRESENT %s=yes\n' "${p##*/}"; else printf 'FILE_PRESENT %s=no\n' "${p##*/}"; fi
-          done
-          if command -v python3 >/dev/null 2>&1; then
-            python3 -I -B - <<'PY'
-          import json, pathlib
-          p = pathlib.Path('/var/lib/cognara/state.json')
-          # Known JSON state file only; emit aggregate app facts, never raw content.
-          try:
-              if not p.is_file() or p.stat().st_size > 50_000_000:
-                  print('JSON_APP_STATE=UNAVAILABLE')
-              else:
-                  state = json.loads(p.read_bytes())
-                  apps = state.get('apps')
-                  if not isinstance(apps, dict):
-                      print('JSON_APP_STATE=UNKNOWN_SCHEMA')
-                  else:
-                      print('JSON_APP_COUNT=' + str(len(apps)))
-                      print('JSON_LEGACY_APP=' + ('present' if 'channel-replenishment' in apps else 'absent'))
-                      names = [a.get('draft', {}).get('basic', {}).get('name') for a in apps.values() if isinstance(a, dict)]
-                      print('JSON_P2_FULL_APP=' + ('present' if '供应链综合认知助手-平台联调' in names else 'absent'))
-          except Exception:
-              print('JSON_APP_STATE=UNREADABLE')
-          PY
+          backup /var/lib/cognara/state.json fg-state.json
+          backup /var/lib/cognara/authkit.json authkit.json
+          backup /opt/cognara/models.json models.json
+          backup /etc/systemd/system/cognara-fg-main.service fg-unit.service
+          work="$(systemctl show -p WorkingDirectory --value cognara-fg-main.service 2>/dev/null || true)"
+          if [[ "$work" =~ ^/opt/cognara/releases/main-[0-9a-f]{8,40}/backend/platform$ ]]; then
+            override="${work%/backend/platform}/runtime/accept/override.env"
+            backup "$override" fg-override.env
+            if [[ -f "$override" ]]; then
+              driver="$(grep -E '^COGNARA_STORE_DRIVER=(json|mysql|sqlite|postgres)$' "$override" | tail -1 | cut -d= -f2 || true)"
+              printf 'CONFIGURED_FG_STORE_DRIVER=%s\n' "${driver:-UNKNOWN}"
+            fi
           fi
-          echo "READ_ONLY_INSPECTION_COMPLETE"
+          # Do not expose any secret, raw data or database names outside this approved list.
+          if command -v mysql >/dev/null && command -v mysqldump >/dev/null && mysql --protocol=socket --connect-timeout=5 -N -B -e 'SELECT 1' >/dev/null 2>&1; then
+            echo 'MYSQL_SOCKET_AUTH=available'
+            mysql --protocol=socket --connect-timeout=5 -N -B -e 'SELECT VERSION()' | sed 's/^/MYSQL_VERSION=/'
+            for db in ontology_demo_database cognitive_platform_data cognitive_platform_metadata; do
+              exists="$(mysql --protocol=socket -N -B -e "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$db'" 2>/dev/null)"
+              if [[ "$exists" != 1 ]]; then printf 'DB_BACKUP %s=absent\n' "$db"; continue; fi
+              size="$(mysql --protocol=socket -N -B -e "SELECT COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$db'" 2>/dev/null)"
+              if [[ ! "$size" =~ ^[0-9]+$ ]] || (( size > 536870912 )); then printf 'DB_BACKUP %s=deferred_size_guard\n' "$db"; continue; fi
+              dest="$path/backup/$db.sql.gz"
+              if timeout 120 mysqldump --protocol=socket --single-transaction --quick --skip-lock-tables --no-tablespaces --databases "$db" 2>/dev/null | gzip -1 >"$dest.part"; then
+                gzip -t "$dest.part"
+                mv -- "$dest.part" "$dest"
+                printf 'DB_BACKUP %s=compressed_verified\n' "$db"
+              else
+                printf 'DB_BACKUP %s=failed_no_data_changed\n' "$db"
+              fi
+            done
+          else
+            echo 'MYSQL_SOCKET_AUTH=unavailable'
+            echo 'DB_BACKUP=not_run'
+          fi
+          (cd "$path/backup"; find . -maxdepth 1 -type f ! -name '*.part' ! -name SHA256SUMS -exec sha256sum {} + >SHA256SUMS; sha256sum -c SHA256SUMS >/dev/null)
+          echo 'PRIVATE_BACKUP_CHECKSUMS_VERIFIED'
+          REMOTE
+          scp -q "${ssh_opts[@]}" -P "$port" "$RUNNER_TEMP/p2-basic.tar.gz" "$TARGET_USER@$expected_host:$path/p2-basic.tar.gz"
+          ssh -T "${ssh_opts[@]}" -p "$port" "$TARGET_USER@$expected_host" "bash --noprofile --norc -s -- '$run' '$digest'" <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          run="$1"; digest="$2"
+          [[ "$run" =~ ^[0-9]+$ && "$digest" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          path="/opt/cognara/p2-479/basic-run-$run"
+          [[ -d "$path" && ! -L "$path" && "$(stat -c '%u:%a' "$path")" == 0:700 ]] || exit 1
+          cd "$path"
+          printf '%s  p2-basic.tar.gz\n' "$digest" | sha256sum -c -
+          chmod 600 p2-basic.tar.gz
+          [[ ! -e p2-basic ]] || exit 1
+          tar -xzf p2-basic.tar.gz
+          python_bin=''
+          for candidate in /opt/cognara/ontologymodel-venv/bin/python /opt/cognara/ontoexec-venv/bin/python python3.12 python3.11 python3; do
+            if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -I -B -c 'import sys; assert sys.version_info >= (3,11)' >/dev/null 2>&1; then python_bin="$candidate"; break; fi
+          done
+          [[ -n "$python_bin" ]] || { echo 'P2 verifier needs Python 3.11+; inputs staged but not verified'; exit 1; }
+          "$python_bin" -I -B p2-basic/p2_portable.py verify
+          echo 'BASIC_INPUT_STAGED_AND_VERIFIED'
+          if command -v docker >/dev/null 2>&1; then
+            echo 'DOCKER_CLI=available'
+            if docker info --format '{{.ServerVersion}}' >/dev/null 2>&1; then
+              echo 'DOCKER_ENGINE=available'
+              for img in mysql:8.4.13 neo4j:5; do
+                if docker image inspect "$img" >/dev/null 2>&1; then printf 'IMAGE %s=present\n' "$img"; else printf 'IMAGE %s=absent\n' "$img"; fi
+              done
+            else
+              echo 'DOCKER_ENGINE=unavailable'
+            fi
+          else
+            echo 'DOCKER_CLI=absent'
+          fi
+          echo 'STAGE_COMPLETE_NO_SHARED_DB_WRITE_OR_SERVICE_RESTART'
           REMOTE
