@@ -29,11 +29,11 @@ concurrency:
 
 jobs:
   diagnose:
-    name: Provision and verify P2 scoped MySQL read-only source identities
+    name: Provision P2 source readers and verify Neo4j projection without graph writes
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Create exactly three new source reader accounts only
+      - name: Create three readers and verify Neo4j using approved server-local credential
         shell: bash
         env:
           TARGET_HOST: ${{ secrets.ALIYUN_SSH_HOST }}
@@ -66,7 +66,8 @@ jobs:
           set -euo pipefail
           umask 077
           [[ "$(id -u)" == 0 && "$1" =~ ^[0-9]+$ ]] || exit 1
-          python3 -I -B - "$1" <<'PYCODE'
+          accounts_status=0
+          python3 -I -B - "$1" <<'PYCODE' || accounts_status=$?
           """Provision P2 C1 source read-only MySQL identities only. No data writes or routing change."""
           import hashlib,json,os,pathlib,re,secrets,shutil,stat,subprocess,sys,tempfile
 
@@ -180,4 +181,64 @@ jobs:
               except SystemExit:raise
               except Exception as e:stop("P2_SOURCE_SETUP_FAILED="+type(e).__name__)
           PYCODE
+          graph_status=0
+          python3 -I -B - <<'GRAPH' || graph_status=$?
+          """Read-only counts for the explicitly supplied local Neo4j password file."""
+          import hashlib,json,os,pathlib,re,stat,subprocess
+
+          BASE=pathlib.Path("/opt/cognara/p2-479/basic-run-53254348388/p2-basic")
+          MANIFEST="040d25e464918cb155bf852d2fb87bd6857a84da90711479c0343964b8e641ce"
+
+          def fail(s):print(s,flush=True);raise SystemExit(1)
+          def require(ok,s):
+              if not ok:fail(s)
+          def main():
+              data=(BASE/"package_v2/manifest.json").read_bytes()
+              require(hashlib.sha256(data).hexdigest()==MANIFEST,"GRAPH_MANIFEST_MISMATCH")
+              digest=json.loads(data)["projection_sha256"]
+              require(re.fullmatch(r"[0-9a-f]{64}",digest),"GRAPH_DIGEST_INVALID")
+              fd=os.open("/root/.neo4j_password",os.O_RDONLY|os.O_NOFOLLOW)
+              with os.fdopen(fd,"rb") as f:
+                  st=os.fstat(f.fileno())
+                  require(stat.S_ISREG(st.st_mode) and st.st_uid==0 and 0<st.st_size<4096,"NEO4J_CREDENTIAL_FILE_UNSAFE")
+                  require(not st.st_mode&0o077 or not pathlib.Path("/root").stat().st_mode&0o077,"NEO4J_CREDENTIAL_ACCESS_TOO_BROAD")
+                  raw=f.read(4096)
+              if raw.endswith(b"\r\n"):raw=raw[:-2]
+              elif raw.endswith(b"\n"):raw=raw[:-1]
+              require(raw and not any(x<32 or x==127 for x in raw),"NEO4J_CREDENTIAL_FORMAT_UNSUPPORTED")
+              env=os.environ.copy()
+              env["NEO4J_USERNAME"]="neo4j"
+              env["NEO4J_PASSWORD"]=raw.decode("utf-8");del raw
+              def query(cypher):
+                  p=subprocess.run(["cypher-shell","-a","bolt://127.0.0.1:7687","-u","neo4j","-d","neo4j",
+                      "--history","in-memory","--format","plain","--access-mode","read"],input=cypher+"\n",
+                      stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding="utf-8",errors="replace",env=env,timeout=45)
+                  if p.returncode:
+                      err=p.stderr+"\n"+p.stdout
+                      match=re.search(r"Neo\.[.A-Za-z0-9_]+",err)
+                      category="authentication" if ("unauthorized" in err.lower() or "authentication" in err.lower()) else "connection" if ("connection" in err.lower() or "connect" in err.lower()) else "unclassified"
+                      fail("NEO4J_QUERY_ERROR="+(match.group(0) if match else category))
+                  numbers=[int(x.strip()) for x in p.stdout.splitlines() if re.fullmatch(r"\s*\d+\s*",x)]
+                  require(len(numbers)==1,"NEO4J_RESPONSE_FORMAT_UNEXPECTED")
+                  return numbers[0]
+              require(query("RETURN 1 AS total;")==1,"NEO4J_READ_PROBE_UNEXPECTED")
+              print("NEO4J_LOCAL_AUTH_READ_PROBE=verified",flush=True)
+              tagged_nodes=query("MATCH (n:T04SupplyChain) RETURN count(n) AS total;")
+              tagged_rels=query("MATCH (:T04SupplyChain)-[r]->(:T04SupplyChain) RETURN count(r) AS total;")
+              nodes=query("MATCH (n:T04SupplyChain) WHERE n.projection_sha256='"+digest+"' RETURN count(n) AS total;")
+              rels=query("MATCH (:T04SupplyChain)-[r]->(:T04SupplyChain) WHERE r.projection_sha256='"+digest+"' RETURN count(r) AS total;")
+              print("NEO4J_T04_TOTAL_NODES="+str(tagged_nodes),flush=True)
+              print("NEO4J_T04_TOTAL_RELATIONSHIPS="+str(tagged_rels),flush=True)
+              print("NEO4J_P2_PROJECTION_NODES="+str(nodes)+" expected=199",flush=True)
+              print("NEO4J_P2_PROJECTION_RELATIONSHIPS="+str(rels)+" expected=311",flush=True)
+              require(nodes==199 and rels==311,"NEO4J_P2_PROJECTION_COUNT_MISMATCH")
+              print("NEO4J_P2_READONLY_PROJECTION_MATCH",flush=True)
+              del env["NEO4J_PASSWORD"]
+          if __name__=="__main__":
+              try:main()
+              except SystemExit:raise
+              except Exception as e:fail("NEO4J_CHECK_FAILED_CLASS="+type(e).__name__)
+          GRAPH
+          printf 'SOURCE_ACCOUNTS_EXIT=%s GRAPH_VERIFY_EXIT=%s\n' "$accounts_status" "$graph_status"
+          [[ "$accounts_status" == 0 && "$graph_status" == 0 ]]
           REMOTE
